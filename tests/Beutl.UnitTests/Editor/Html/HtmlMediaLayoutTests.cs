@@ -154,6 +154,42 @@ public sealed class HtmlMediaLayoutTests
     }
 
     [Test]
+    public void An_image_that_Beutl_cannot_open_stays_in_the_page_whatever_size_the_browser_gives_it()
+    {
+        // The browser has loaded the picture, at 40 by 20 pixels, and the decoders of Beutl cannot open it.
+        var provider = new FakeProvider((_, id) => id == "pic" ? Shown("pic") : null);
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(
+            _file, new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider));
+        Element pic = Named(import, "pic");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pic.Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(pic.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("pic"));
+            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("Beutl cannot open its picture"));
+            Assert.That(import.Plan.LayoutNotes, Has.None.Contain("is not known"), "one reason is enough");
+        }
+    }
+
+    [Test]
+    public void A_video_whose_size_Beutl_cannot_tell_is_still_Beutls_own_with_the_size_the_browser_gives_it()
+    {
+        var provider = new FakeProvider((_, id) => id == "clip" ? Shown("clip", "video") : null);
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(
+            _file, new HtmlCompositionServices(MediaSize: (_, _) => null, Pages: provider));
+        Element clip = Named(import, "clip");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clip.Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
+            Assert.That(TransformOf(clip).Children, Has.Count.EqualTo(2), "a place and a size, from the browser's own size of the picture");
+            Assert.That(import.Plan.LayoutNotes ?? [], Has.None.Contain("'clip'"), "nothing of the video is left out");
+        }
+    }
+
+    [Test]
     public void A_picture_that_is_shown_smaller_than_its_box_is_centered_in_it_as_the_browser_does_for_contain()
     {
         // A box of 200 by 100 at (100, 50), and a picture of 40 by 40 inside it: 100 by 100, centered in the box.

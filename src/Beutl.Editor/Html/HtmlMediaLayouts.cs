@@ -164,7 +164,15 @@ internal static class HtmlMediaLayouts
 
         (double Width, double Height)? natural = services.MediaSize?.Invoke(
             HtmlCompositionPlanner.ResolveLocalPath(folder, clip.Source!)!, clip.Kind);
-        if (natural is null && shown.Count > 0 && shown[shown.Count / 2] is { NaturalWidth: > 0, NaturalHeight: > 0 } seen)
+        bool cannotOpen = false;
+        if (natural is null && isImage && services.MediaSize is not null)
+        {
+            // Beutl was asked for the size of the picture and cannot open it (an SVG that its loader refuses is one): an element of
+            // Beutl's would draw nothing where the page draws it, whatever size the browser gives it, so the page goes on drawing it.
+            dropped.Add("Beutl cannot open its picture");
+            cannotOpen = true;
+        }
+        else if (natural is null && shown.Count > 0 && shown[shown.Count / 2] is { NaturalWidth: > 0, NaturalHeight: > 0 } seen)
         {
             natural = (seen.NaturalWidth, seen.NaturalHeight);
         }
@@ -199,7 +207,7 @@ internal static class HtmlMediaLayouts
                     layout = layouts[layouts.Count / 2];
                 }
             }
-            else
+            else if (!cannotOpen)
             {
                 dropped.Add("the size of its picture is not known");
             }

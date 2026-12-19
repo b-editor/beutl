@@ -14,6 +14,7 @@ internal static class SelfTest
         string folder = spec;
         int width = 640, height = 360;
         float scale = 1f;
+        bool shared = false;
         double[] times = [0, 0.5, 1];
         string output = Path.Combine(Path.GetTempPath(), "beutl-cef-selftest");
         foreach (string part in Environment.GetEnvironmentVariable("BEUTL_CEF_SELFTEST")?.Split(';') ?? [])
@@ -29,6 +30,7 @@ internal static class SelfTest
                 case "w": width = int.Parse(kv[1]); break;
                 case "h": height = int.Parse(kv[1]); break;
                 case "scale": scale = float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture); break;
+                case "shared": shared = kv[1] == "1"; break;
                 case "times": times = [.. kv[1].Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture))]; break;
                 case "out": output = kv[1]; break;
             }
@@ -36,10 +38,10 @@ internal static class SelfTest
 
         Directory.CreateDirectory(output);
         var session = new PageSession(new PageOptions(
-            folder, "index.html", width, height, scale, "{}", TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30)));
+            folder, "index.html", width, height, scale, "{}", TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30), shared));
         PageInfo info = await session.OpenAsync(CancellationToken.None);
         WorkerLog.Information(
-            $"opened: contract={info.HasFrameContract} duration={info.Duration} load={info.LoadMilliseconds:0}ms warnings=[{string.Join("; ", info.Warnings)}]");
+            $"opened: contract={info.HasFrameContract} duration={info.Duration} load={info.LoadMilliseconds:0}ms warnings=[{string.Join("; ", info.Warnings)}] textures={info.SharedTextureKind ?? "none"}");
         int pixelWidth = session.PixelWidth, pixelHeight = session.PixelHeight;
         byte[] buffer = new byte[pixelWidth * pixelHeight * 4];
         GCHandle pin = GCHandle.Alloc(buffer, GCHandleType.Pinned);
@@ -48,6 +50,13 @@ internal static class SelfTest
             foreach (double t in times)
             {
                 PageFrameResult frame = await session.RenderAsync(t, "{}", pin.AddrOfPinnedObject(), buffer.Length, CancellationToken.None);
+                if (frame.SharedTexture is { } texture)
+                {
+                    // The pixels are on the GPU: the host reads them; here the frame is only reported.
+                    WorkerLog.Information($"t={t}: a texture, handle 0x{texture.Handle:x}, {texture.Width}x{texture.Height}, paint={frame.PaintMilliseconds:0.0}ms");
+                    continue;
+                }
+
                 string path = Path.Combine(output, $"frame-{t:0.###}.png");
                 WritePng(path, buffer, frame.PixelWidth, frame.PixelHeight);
                 int alpha0 = 0;

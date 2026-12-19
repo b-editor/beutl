@@ -152,6 +152,17 @@ internal sealed unsafe class VulkanDevice : IDisposable
             if (availableNames.Contains("VK_EXT_metal_objects"))
                 extensions.Add("VK_EXT_metal_objects");
         }
+        else if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+        {
+            // Opens the textures that the HTML renderer's browser draws with Direct3D 11 (the base extension is core from 1.1).
+            if (availableNames.Contains("VK_KHR_external_memory_win32"))
+            {
+                if (availableNames.Contains("VK_KHR_external_memory"))
+                    extensions.Add("VK_KHR_external_memory");
+
+                extensions.Add("VK_KHR_external_memory_win32");
+            }
+        }
 
         return extensions.ToArray();
     }

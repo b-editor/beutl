@@ -332,7 +332,9 @@ public sealed class HtmlWorkerProcess : IDisposable
 
     /// <summary>
     /// Handles an answer that nobody waits for. An open that was cancelled while the worker was loading the page still ends with the
-    /// page in the worker, and its id reaches nobody who could close it, so it is closed here.
+    /// page in the worker, and its id reaches nobody who could close it, so it is closed here. A frame that was cancelled while the
+    /// worker drew it (a pause stops the frames in flight) still ends, on Windows, with the handle of a texture that the worker gave
+    /// this process, and no frame takes it over to close it: it is closed here, or the texture would live until the editor quits.
     /// </summary>
     internal void OnDroppedResponse(IpcConnection connection, IpcMessage message)
     {
@@ -343,6 +345,14 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             // This runs on the connection's receive loop, which has to go on to read the answer to the close.
             _ = CloseAbandonedPageAsync(connection, opened.PageId);
+        }
+        else if (OperatingSystem.IsWindows()
+            && message.Type == MessageType.RenderHtmlFrameResult
+            && message.Error is null
+            && message.GetPayload<HtmlRenderFrameResponse>() is { SharedTexture.Handle: not 0 } rendered)
+        {
+            // Only Windows gives this process a handle of its own; a macOS surface is looked up by its id and holds nothing here.
+            HtmlPageFrame.CloseHandle((nint)rendered.SharedTexture.Handle);
         }
     }
 

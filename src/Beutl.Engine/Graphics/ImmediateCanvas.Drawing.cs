@@ -1,5 +1,6 @@
 ﻿using Beutl.Graphics.Rendering;
 using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.Media.Source;
 using Beutl.Media.TextFormatting;
 using SkiaSharp;
@@ -62,6 +63,40 @@ public partial class ImmediateCanvas
     // Draw a bitmap into a logical destination rect (Mitchell resample).
     public void DrawBitmapScaled(Bitmap bmp, Rect dest, Brush.Resource? fill)
         => DrawBitmapCore(bmp, fill, pen: null, dest);
+
+    // Draws a frame of an HTML page into a logical destination rect, resampled as a bitmap is. A frame that is a texture of the GPU is
+    // sampled where it is; it takes the place of the bitmap, so what the draw borrows is the bitmap of a frame in memory and the
+    // frame itself for a texture.
+    internal void DrawHtmlFrameScaled(HtmlFrame frame, Rect dest, Brush.Resource? fill)
+    {
+        if (frame.Bitmap is { } bitmap)
+        {
+            DrawBitmapCore(bitmap, fill, pen: null, dest);
+            return;
+        }
+
+        if (frame.Texture is not { } texture || frame.ByteCount <= 0)
+            return;
+
+        VerifyPixelOperation();
+        VerifyCallbackResource(frame, nameof(frame));
+        VerifyCallbackResource(fill, nameof(fill));
+        ConfigureFillPaint(new(dest.Size), fill);
+
+        using SKImage? image = texture.CreateImage(Canvas.Context, out IDisposable? cleanup);
+        try
+        {
+            if (image is null)
+                return;
+
+            var src = SKRect.Create(texture.Width, texture.Height);
+            Canvas.DrawImage(image, src, dest.ToSKRect(), s_bitmapSampling, SharedFillPaint);
+        }
+        finally
+        {
+            cleanup?.Dispose();
+        }
+    }
 
     // cachedImage, when given, is the bitmap's own image and is borrowed, not disposed.
     private void DrawBitmapCore(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen,
