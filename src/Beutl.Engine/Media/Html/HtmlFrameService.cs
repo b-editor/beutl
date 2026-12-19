@@ -97,6 +97,23 @@ internal sealed class HtmlFrameService
     /// <exception cref="HtmlPageException">The page could not be opened or drawn.</exception>
     public Counter<Bitmap> GetFrame(
         HtmlPageRequest request, long revision, double seconds, double frameRate, string variablesJson, CancellationToken cancellationToken)
+        => GetFrame(request, revision, seconds, frameRate, variablesJson, clipId: null, cancellationToken);
+
+    /// <summary>
+    /// Gives one clip of the page of <paramref name="request"/> at <paramref name="seconds"/>, as the frame above does the page.
+    /// </summary>
+    /// <param name="clipId">
+    /// The <c>id</c> of the top-level timed clip to draw alone; empty for the page without its clips; null for the whole page.
+    /// Frames of one page are kept apart by it, so each clip has its own.
+    /// </param>
+    public Counter<Bitmap> GetFrame(
+        HtmlPageRequest request,
+        long revision,
+        double seconds,
+        double frameRate,
+        string variablesJson,
+        string? clipId,
+        CancellationToken cancellationToken)
     {
         var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
@@ -109,7 +126,7 @@ internal sealed class HtmlFrameService
             }
         }
 
-        FrameKey key = MakeKey(page, seconds, fps, variablesJson);
+        FrameKey key = MakeKey(page, seconds, fps, variablesJson, clipId);
         if (TryGetCached(key, out Counter<Bitmap>? cached))
         {
             return cached;
@@ -129,7 +146,7 @@ internal sealed class HtmlFrameService
                 // The duration is known now, if the page said it for these variables, and a frame past the page's end is the frame at
                 // its end. A page can give its length from a variable, and that of other variables is not known.
                 seconds = Clamp(seconds, entry.DurationFor(variablesJson));
-                key = MakeKey(page, seconds, fps, variablesJson);
+                key = MakeKey(page, seconds, fps, variablesJson, clipId);
                 if (TryGetCached(key, out cached))
                 {
                     return cached;
@@ -138,7 +155,7 @@ internal sealed class HtmlFrameService
                 Bitmap bitmap;
                 try
                 {
-                    bitmap = entry.Page.Render(key.Seconds, variablesJson, cancellationToken);
+                    bitmap = entry.Page.Render(key.Seconds, variablesJson, clipId, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -244,8 +261,8 @@ internal sealed class HtmlFrameService
 
     // The time a frame is drawn at is what makes its pixels, so it is what the frame is kept by: frame 15 of 30 fps and frame 30 of
     // 60 fps are the same frame, and frame 15 of 60 fps is not.
-    private static FrameKey MakeKey(PageKey page, double seconds, double fps, string variablesJson)
-        => new(page, Math.Round(seconds * fps) / fps, variablesJson);
+    private static FrameKey MakeKey(PageKey page, double seconds, double fps, string variablesJson, string? clipId)
+        => new(page, Math.Round(seconds * fps) / fps, variablesJson, clipId);
 
     private PageEntry GetOrOpenPage(PageKey key, HtmlPageRequest request, CancellationToken cancellationToken)
     {
@@ -427,7 +444,7 @@ internal sealed class HtmlFrameService
 
     private readonly record struct PageKey(string Folder, string EntryFile, int Width, int Height, float Scale, long Revision);
 
-    private readonly record struct FrameKey(PageKey Page, double Seconds, string Variables);
+    private readonly record struct FrameKey(PageKey Page, double Seconds, string Variables, string? Clip);
 
     private readonly record struct DurationKey(PageKey Page, string Variables);
 

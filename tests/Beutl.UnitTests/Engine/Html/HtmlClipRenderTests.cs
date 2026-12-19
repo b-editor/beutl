@@ -228,6 +228,86 @@ public sealed class HtmlClipRenderTests
         });
     }
 
+    [Test]
+    public void A_clip_of_a_composition_is_at_the_time_of_the_scene_and_asks_the_page_for_itself()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 10 };
+        HtmlClip clip = CreateClip();
+        clip.ClipId.Value = "intro";
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            // The element starts at 2 seconds: 3 seconds of the scene are 3 seconds into the composition, and 1 into the element.
+            RenderFrame(renderer, 1).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderedClips, Has.Count.EqualTo(1));
+                Assert.That(provider.RenderedClips[0].Seconds, Is.EqualTo(3).Within(1e-9));
+                Assert.That(provider.RenderedClips[0].ClipId, Is.EqualTo("intro"));
+            }
+        });
+    }
+
+    [Test]
+    public void The_page_without_its_clips_asks_for_an_empty_clip_id_and_a_page_that_is_whole_for_none()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 10 };
+        HtmlClip background = CreateClip();
+        background.ClipId.Value = string.Empty;
+        HtmlClip whole = CreateClip();
+
+        WithRenderer(background, provider, renderer =>
+        {
+            RenderFrame(renderer, 1).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderedClips.Select(r => r.ClipId), Is.EquivalentTo(new string?[] { string.Empty, null }));
+                Assert.That(provider.RenderedClips.Single(r => r.ClipId is null).Seconds, Is.EqualTo(1).Within(1e-9), "a whole page is at the time of its element");
+                Assert.That(provider.RenderedClips.Single(r => r.ClipId is not null).Seconds, Is.EqualTo(3).Within(1e-9));
+            }
+        }, extra: whole);
+    }
+
+    [Test]
+    public void Two_clips_of_one_page_at_one_time_are_two_frames_and_one_open_page()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 10 };
+        HtmlClip a = CreateClip();
+        a.ClipId.Value = "a";
+        HtmlClip b = CreateClip();
+        b.ClipId.Value = "b";
+
+        WithRenderer(a, provider, renderer =>
+        {
+            RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 1).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.Opened, Has.Count.EqualTo(1));
+                Assert.That(provider.RenderedClips.Select(r => r.ClipId), Is.EquivalentTo(new[] { "a", "b" }), "each clip is kept apart, and each frame once");
+            }
+        }, extra: b);
+    }
+
+    [Test]
+    public void The_length_of_the_page_is_not_the_length_of_one_of_its_clips()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 10 };
+        HtmlClip clip = CreateClip();
+        clip.ClipId.Value = "intro";
+        HtmlClip whole = CreateClip();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clip.HasOriginalDuration(), Is.False);
+            Assert.That(whole.HasOriginalDuration(), Is.True);
+            Assert.That(clip.TryGetOriginalDuration(out _, new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider }), Is.False);
+        }
+    }
+
     private HtmlClip CreateClip() => new() { Source = { Value = HtmlSource.Open(_folder) } };
 
     private static void WithRenderer(

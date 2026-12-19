@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Thêm lớp điều chỉnh</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>Thêm bố cục HTML...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Lớp điều chỉnh</value>
   </data>

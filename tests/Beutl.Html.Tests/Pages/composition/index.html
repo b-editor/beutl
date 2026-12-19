@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 400px; height: 200px; }
+  #bar { position: absolute; left: 0; top: 150px; width: 400px; height: 50px; background: rgb(0, 0, 255); }
+  .box { position: absolute; width: 100px; height: 100px; }
+  #a { left: 0; top: 0; background: rgb(255, 0, 0); z-index: 1; }
+  #b { left: 50px; top: 50px; background: rgb(0, 255, 0); z-index: 2; }
+  #c { left: 300px; top: 0; background: rgb(255, 255, 255); z-index: 3; }
+  #logo { position: absolute; left: 200px; top: 0; width: 100px; height: 100px; background: rgb(255, 255, 0); z-index: 4; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="400" data-height="200">
+  <div id="bar"></div>
+  <div id="a" class="box" data-start="0" data-duration="2" data-track-index="1"></div>
+  <div id="b" class="box" data-start="1" data-duration="2" data-track-index="2"></div>
+  <div id="c" class="box" data-start="2" data-duration="1" data-track-index="1"></div>
+  <img id="logo" data-start="0" data-duration="3" data-track-index="3">
+</div>
+<script>
+  // What HyperFrames' runtime does for a page: a clip is there in its own window, and nowhere else.
+  window.__hf = {
+    duration: 3,
+    seek: function (t) {
+      var clips = document.querySelectorAll('[data-start]');
+      for (var i = 0; i < clips.length; i++) {
+        var el = clips[i];
+        if (el.hasAttribute('data-composition-id')) continue;
+        var start = parseFloat(el.getAttribute('data-start'));
+        var end = start + parseFloat(el.getAttribute('data-duration'));
+        el.style.visibility = (t >= start && t < end) ? 'visible' : 'hidden';
+      }
+    }
+  };
+</script>
+</body>
+</html>

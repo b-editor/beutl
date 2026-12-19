@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>Biến</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>ID clip</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Xử lý ảnh bằng shader Skia tùy chỉnh viết bằng SkSL (Skia shader, custom shader).</value>
   </data>

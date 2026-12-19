@@ -187,7 +187,8 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             try
             {
                 frame = await mainThread.InvokeAsync(
-                    () => entry.Session.RenderAsync(request.Time, request.VariablesJson, pointer + (nint)offset, checked((int)entry.FrameBytes), ct));
+                    () => entry.Session.RenderAsync(
+                        request.Time, request.VariablesJson, request.ClipId, pointer + (nint)offset, checked((int)entry.FrameBytes), ct));
             }
             finally
             {

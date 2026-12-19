@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Добавить корректирующий слой</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>Добавить HTML-композицию...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Корректирующий слой</value>
   </data>

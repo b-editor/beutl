@@ -111,6 +111,57 @@ internal sealed class PageSession : IPageEvents
         })()
         """;
 
+    // Draws one top-level timed clip of a composition and not the rest of the page. The clips are the elements that have an id and
+    // a data-start and that no other timed element or composition holds, in the root (the outermost data-composition-id, or the
+    // body); the editor's reader of compositions says the same. With a clip's id, everything that is not that clip or inside it is
+    // hidden, the root and the body with their backgrounds included, and the clip keeps the visibility that the page gave it, so a
+    // page that hides a clip outside its window still does. With an empty id only the clips are hidden, which leaves the page
+    // itself. With null the style is taken away. A style sheet does it, and not the elements' own style, so what a page sets
+    // while it seeks is left as it is.
+    private const string IsolationStyleScript = """
+        (function (only) {
+          var id = 'hf-clip-isolation';
+          var old = document.getElementById(id);
+          if (old) old.remove();
+          if (only === null) return 0;
+          var root = document.querySelector('[data-composition-id]') || document.body;
+          if (!root) return 0;
+          var quote = function (name) { return '[id="' + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var seen = {};
+          var clips = [];
+          var all = root.querySelectorAll('[data-start]');
+          for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            var name = el.getAttribute('id');
+            if (el === root || !name || seen[name] === true) continue;
+            var nested = false;
+            for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
+              if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
+            }
+            if (nested) continue;
+            seen[name] = true;
+            clips.push({ id: name, element: el });
+          }
+          var css;
+          if (only === '') {
+            if (clips.length === 0) return 0;
+            css = clips.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
+          } else {
+            var target = null;
+            for (var k = 0; k < clips.length; k++) { if (clips[k].id === only) { target = clips[k]; break; } }
+            var q = quote(only);
+            css = 'html, html *:not(' + q + '):not(' + q + ' *) { visibility: hidden !important; } html, body { background: transparent !important; }';
+            // What the page made of the clip before the style, which is read with the style gone.
+            if (target) css += ' ' + q + ' { visibility: ' + getComputedStyle(target.element).visibility + ' !important; }';
+          }
+          var style = document.createElement('style');
+          style.id = id;
+          style.textContent = css;
+          (document.head || document.documentElement).appendChild(style);
+          return clips.length;
+        })(
+        """;
+
     // Takes away the peer connection from every document, before its own scripts run: its sockets go to the servers that its
     // own configuration names, past the request filter and the name rule, and nothing that is drawn needs one. It is a script
     // of its own, installed once, that does not depend on anything a page or a caller supplies.
@@ -178,6 +229,7 @@ internal sealed class PageSession : IPageEvents
     private int _paintedWidth;
     private int _paintedHeight;
     private string? _loadedVariablesJson;
+    private bool _isolationApplied;
     private string? _bootstrapId;
     private string? _fault;
     private bool _closing;
@@ -359,7 +411,14 @@ internal sealed class PageSession : IPageEvents
     /// Draws the page at <paramref name="seconds"/> into <paramref name="destination"/>, whose size is
     /// <see cref="PixelWidth"/> × <see cref="PixelHeight"/> pixels of 4 bytes each.
     /// </summary>
-    public async Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
+    public Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clipId: null, destination, capacity, ct);
+
+    /// <summary>
+    /// Draws one clip of the composition, or the page without its clips (<paramref name="clipId"/> empty), as the frame above does the page.
+    /// </summary>
+    public async Task<PageFrameResult> RenderAsync(
+        double seconds, string? variablesJson, string? clipId, nint destination, int capacity, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -388,6 +447,13 @@ internal sealed class PageSession : IPageEvents
             _warnings.Add("seek threw: " + failure.GetString());
         }
 
+        // After the seek, which can build the clips of the page, and before the paint that shows them.
+        if (clipId is not null || _isolationApplied)
+        {
+            await EvaluateAsync(IsolationStyleScript + (clipId is null ? "null" : JsonSerializer.Serialize(clipId)) + ")", awaitPromise: false, ct);
+            _isolationApplied = clipId is not null;
+        }
+
         double seekMs = watch.Elapsed.TotalMilliseconds;
         watch.Restart();
         _target = destination;
@@ -410,6 +476,8 @@ internal sealed class PageSession : IPageEvents
     {
         await InstallBootstrapAsync(variablesJson, ct);
         await LoadAsync(ct);
+        // A new document has none of the style the old one had.
+        _isolationApplied = false;
     }
 
     // The script that runs in every document before its own scripts do. A set of values is one script; the one before it goes.

@@ -16,6 +16,9 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
     public List<(double Seconds, string? Variables)> Renders { get; } = [];
 
+    /// <summary>The time and the clip of each draw; the clip is null for a draw of the whole page.</summary>
+    public List<(double Seconds, string? ClipId)> RenderedClips { get; } = [];
+
     public int DisposedPages => Volatile.Read(ref _disposedPages);
 
     public double? Duration { get; set; } = 2;
@@ -87,12 +90,16 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         public double? Duration => owner.Duration;
 
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => Render(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
             // A closed page draws nothing, as the real one.
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             lock (owner._lock)
             {
                 owner.Renders.Add((seconds, variablesJson));
+                owner.RenderedClips.Add((seconds, clipId));
             }
 
             if (owner.RenderFailure?.Invoke(seconds, variablesJson) is { } failure)

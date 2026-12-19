@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>Değişkenler</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>Klip kimliği</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Görüntüyü SkSL ile yazılmış özel bir Skia gölgelendiricisiyle işler (Skia gölgelendirici, özel gölgelendirici / Skia shader, custom shader).</value>
   </data>

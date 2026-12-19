@@ -377,6 +377,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>添加调整图层</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>添加 HTML 合成...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>调整图层</value>
   </data>

@@ -2893,6 +2893,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>変数</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>クリップID</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>SkSLで書いたSkiaシェーダーで画像を加工します（Skiaシェーダー、カスタムシェーダー / Skia shader, custom shader）。</value>
   </data>

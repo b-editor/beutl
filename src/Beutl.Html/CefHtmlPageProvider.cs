@@ -98,11 +98,14 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         public double? Duration => _page.Duration;
 
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => Render(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         {
             HtmlPageFrame frame;
             try
             {
-                frame = Task.Run(() => _page.RenderAsync(seconds, variablesJson, cancellationToken), cancellationToken)
+                frame = Task.Run(() => _page.RenderAsync(seconds, variablesJson, clipId, cancellationToken), cancellationToken)
                     .GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
