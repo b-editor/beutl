@@ -245,7 +245,7 @@ public partial class ModelSource : EngineObject, IFileSource
             }
 
             // Process materials first
-            _toYUp = GetRotationToYUp(scene, path);
+            _toYUp = GetRotationToYUp(path);
             string extension = System.IO.Path.GetExtension(path);
             bool isGltf = extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
                 || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
@@ -268,41 +268,11 @@ public partial class ModelSource : EngineObject, IFileSource
         }
     }
 
-    // The rotation that turns the file's up axis into +Y. Formats that record it (FBX among them) say so in
-    // the scene metadata; 3DS and Blender files are Z-up by convention; anything else is taken as Y-up.
-    private static unsafe Matrix4x4 GetRotationToYUp(Scene* scene, string path)
-    {
-        int? upAxis = null;
-        int upSign = 1;
-        Metadata* metadata = scene->MMetaData;
-        if (metadata != null)
-        {
-            for (uint i = 0; i < metadata->MNumProperties; i++)
-            {
-                MetadataEntry entry = metadata->MValues[i];
-                if (entry.MType != MetadataType.Int32 || entry.MData == null)
-                    continue;
-
-                string key = metadata->MKeys[i].AsString;
-                if (key == "UpAxis")
-                    upAxis = *(int*)entry.MData;
-                else if (key == "UpAxisSign")
-                    upSign = *(int*)entry.MData < 0 ? -1 : 1;
-            }
-        }
-
-        upAxis ??= System.IO.Path.GetExtension(path).ToLowerInvariant() is ".3ds" or ".blend" ? 2 : 1;
-        float half = MathF.PI / 2;
-        return (upAxis, upSign) switch
-        {
-            (0, 1) => Matrix4x4.CreateRotationZ(half),
-            (0, _) => Matrix4x4.CreateRotationZ(-half),
-            (2, 1) => Matrix4x4.CreateRotationX(-half),
-            (2, _) => Matrix4x4.CreateRotationX(half),
-            (_, -1) => Matrix4x4.CreateRotationX(MathF.PI),
-            _ => Matrix4x4.Identity,
-        };
-    }
+    // Assimp turns the up axis of every format to +Y but Blender's.
+    private static Matrix4x4 GetRotationToYUp(string path)
+        => Path.GetExtension(path).Equals(".blend", StringComparison.OrdinalIgnoreCase)
+            ? Matrix4x4.CreateRotationX(-MathF.PI / 2)
+            : Matrix4x4.Identity;
 
     private unsafe void ProcessMaterials(Assimp assimp, Scene* scene, bool isGltf)
     {
