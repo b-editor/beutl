@@ -24,6 +24,19 @@ internal sealed record PageInfo(
     IReadOnlyList<string> Warnings,
     double LoadMilliseconds);
 
+/// <summary>The parts of a composition's page that a render draws: its clips by <c>id</c>, and the page without its clips.</summary>
+internal sealed record ClipSelection(bool IncludePage, IReadOnlyList<string> ClipIds)
+{
+    /// <summary>What a clip id of a request that names one part stands for: empty is the page alone, null is the whole page.</summary>
+    public static ClipSelection? FromClipId(string? clipId)
+        => clipId is null ? null : clipId.Length == 0 ? new ClipSelection(true, []) : new ClipSelection(false, [clipId]);
+}
+
+/// <summary>What the page says of one top-level timed clip.</summary>
+/// <param name="Id">The <c>id</c> of the clip.</param>
+/// <param name="PaintOrder">Where the browser paints the clip among the clips it paints: 1 for the lowest, and a greater one is above.</param>
+internal sealed record PageClipFact(string Id, int PaintOrder);
+
 /// <summary>One rendered frame: the pixels were written to the buffer the caller handed in.</summary>
 internal sealed record PageFrameResult(
     int PixelWidth,
@@ -111,24 +124,15 @@ internal sealed class PageSession : IPageEvents
         })()
         """;
 
-    // Draws one top-level timed clip of a composition and not the rest of the page. The clips are the elements that have an id and
-    // a data-start and that no other timed element or composition holds, in the root (the outermost data-composition-id, or the
-    // body); the editor's reader of compositions says the same. With a clip's id, everything that is not that clip or inside it is
-    // hidden, the root and the body with their backgrounds included, and the clip keeps the visibility that the page gave it, so a
-    // page that hides a clip outside its window still does. With an empty id only the clips are hidden, which leaves the page
-    // itself. With null the style is taken away. A style sheet does it, and not the elements' own style, so what a page sets
-    // while it seeks is left as it is.
-    private const string IsolationStyleScript = """
-        (function (only) {
-          var id = 'hf-clip-isolation';
-          var old = document.getElementById(id);
-          if (old) old.remove();
-          if (only === null) return 0;
+    // The top-level timed clips of a composition: the elements that have an id and a data-start and that no other timed element or
+    // composition holds, in the root (the outermost data-composition-id, or the body); the editor's reader of compositions says the same.
+    // Each is its id and its element, in the order of the document.
+    private const string FindClipsFunction = """
+        var findClips = function () {
           var root = document.querySelector('[data-composition-id]') || document.body;
-          if (!root) return 0;
-          var quote = function (name) { return '[id="' + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var found = [];
+          if (!root) return found;
           var seen = {};
-          var clips = [];
           var all = root.querySelectorAll('[data-start]');
           for (var i = 0; i < all.length; i++) {
             var el = all[i];
@@ -140,19 +144,44 @@ internal sealed class PageSession : IPageEvents
             }
             if (nested) continue;
             seen[name] = true;
-            clips.push({ id: name, element: el });
+            found.push({ id: name, element: el });
           }
+          return found;
+        };
+        """;
+
+    // Draws some of the top-level timed clips of a composition, and the page itself or not, and hides the rest. Given
+    // { page, clips: [ids] }: with the page, only the clips that are not named are hidden, which leaves the page and the named clips as
+    // they compose; without it, everything that is not a named clip or inside one is hidden, the root and the body with their
+    // backgrounds included, and each clip keeps the visibility that the page gave it, so a page that hides a clip outside its window
+    // still does. A clip that the page does not have is not drawn. Given null, the style is taken away. A style sheet does it, and
+    // not the elements' own style, so what a page sets while it seeks is left as it is.
+    private const string IsolationStyleHead = """
+        (function (spec) {
+          var id = 'hf-clip-isolation';
+          var old = document.getElementById(id);
+          if (old) old.remove();
+          if (spec === null) return 0;
+        """;
+
+    private const string IsolationStyleBody = """
+          var clips = findClips();
+          var quote = function (name) { return '[id="' + name.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var named = {};
+          for (var n = 0; n < spec.clips.length; n++) named[spec.clips[n]] = true;
           var css;
-          if (only === '') {
-            if (clips.length === 0) return 0;
-            css = clips.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
+          if (spec.page) {
+            var hidden = clips.filter(function (c) { return named[c.id] !== true; });
+            if (hidden.length === 0) return clips.length;
+            css = hidden.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
           } else {
-            var target = null;
-            for (var k = 0; k < clips.length; k++) { if (clips[k].id === only) { target = clips[k]; break; } }
-            var q = quote(only);
-            css = 'html, html *:not(' + q + '):not(' + q + ' *) { visibility: hidden !important; } html, body { background: transparent !important; }';
-            // What the page made of the clip before the style, which is read with the style gone.
-            if (target) css += ' ' + q + ' { visibility: ' + getComputedStyle(target.element).visibility + ' !important; }';
+            var shown = clips.filter(function (c) { return named[c.id] === true; });
+            var except = shown.map(function (c) { var q = quote(c.id); return ':not(' + q + '):not(' + q + ' *)'; }).join('');
+            css = 'html, html *' + except + ' { visibility: hidden !important; } html, body { background: transparent !important; }';
+            // What the page made of each clip before the style, which is read with the style gone.
+            for (var k = 0; k < shown.length; k++) {
+              css += ' ' + quote(shown[k].id) + ' { visibility: ' + getComputedStyle(shown[k].element).visibility + ' !important; }';
+            }
           }
           var style = document.createElement('style');
           style.id = id;
@@ -161,6 +190,20 @@ internal sealed class PageSession : IPageEvents
           return clips.length;
         })(
         """;
+
+    private const string IsolationStyleScript = IsolationStyleHead + "\n" + FindClipsFunction + "\n" + IsolationStyleBody;
+
+    // The ids of the top-level timed clips, in the order of the document.
+    private const string ClipIdsHead = """
+        (function () {
+        """;
+
+    private const string ClipIdsBody = """
+          return findClips().map(function (c) { return c.id; });
+        })()
+        """;
+
+    private const string ClipIdsScript = ClipIdsHead + "\n" + FindClipsFunction + "\n" + ClipIdsBody;
 
     // Takes away the peer connection from every document, before its own scripts run: its sockets go to the servers that its
     // own configuration names, past the request filter and the name rule, and nothing that is drawn needs one. It is a script
@@ -412,13 +455,21 @@ internal sealed class PageSession : IPageEvents
     /// <see cref="PixelWidth"/> × <see cref="PixelHeight"/> pixels of 4 bytes each.
     /// </summary>
     public Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, clipId: null, destination, capacity, ct);
+        => RenderAsync(seconds, variablesJson, selection: null, destination, capacity, ct);
 
     /// <summary>
     /// Draws one clip of the composition, or the page without its clips (<paramref name="clipId"/> empty), as the frame above does the page.
     /// </summary>
-    public async Task<PageFrameResult> RenderAsync(
+    public Task<PageFrameResult> RenderAsync(
         double seconds, string? variablesJson, string? clipId, nint destination, int capacity, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, ClipSelection.FromClipId(clipId), destination, capacity, ct);
+
+    /// <summary>
+    /// Draws the parts of the composition that <paramref name="selection"/> names, in one render, composed by the page; null draws the
+    /// whole page.
+    /// </summary>
+    public async Task<PageFrameResult> RenderAsync(
+        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -432,26 +483,14 @@ internal sealed class PageSession : IPageEvents
         }
 
         _warnings.Clear();
-        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
-        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
-        {
-            // A page reads its variables while it starts, so a new set starts it again.
-            await ReloadAsync(variablesJson, ct);
-        }
-
         var watch = Stopwatch.StartNew();
-        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        JsonElement seek = await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct);
-        if (seek.ValueKind == JsonValueKind.Object && seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
-        {
-            _warnings.Add("seek threw: " + failure.GetString());
-        }
+        await SeekAsync(seconds, variablesJson, ct);
 
         // After the seek, which can build the clips of the page, and before the paint that shows them.
-        if (clipId is not null || _isolationApplied)
+        if (selection is not null || _isolationApplied)
         {
-            await EvaluateAsync(IsolationStyleScript + (clipId is null ? "null" : JsonSerializer.Serialize(clipId)) + ")", awaitPromise: false, ct);
-            _isolationApplied = clipId is not null;
+            await EvaluateAsync(IsolationStyleScript + SerializeSelection(selection) + ")", awaitPromise: false, ct);
+            _isolationApplied = selection is not null;
         }
 
         double seekMs = watch.Elapsed.TotalMilliseconds;
@@ -470,6 +509,174 @@ internal sealed class PageSession : IPageEvents
 
         double paintMs = watch.Elapsed.TotalMilliseconds;
         return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray());
+    }
+
+    // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
+    private async Task SeekAsync(double seconds, string? variablesJson, CancellationToken ct)
+    {
+        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
+        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
+        {
+            // A page reads its variables while it starts, so a new set starts it again.
+            await ReloadAsync(variablesJson, ct);
+        }
+
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        JsonElement seek = await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct);
+        if (seek.ValueKind == JsonValueKind.Object && seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
+        {
+            _warnings.Add("seek threw: " + failure.GetString());
+        }
+    }
+
+    private static string SerializeSelection(ClipSelection? selection)
+    {
+        if (selection is null)
+        {
+            return "null";
+        }
+
+        var builder = new StringBuilder("{\"page\":").Append(selection.IncludePage ? "true" : "false").Append(",\"clips\":[");
+        for (int i = 0; i < selection.ClipIds.Count; i++)
+        {
+            if (i > 0)
+            {
+                builder.Append(',');
+            }
+
+            builder.Append(JsonSerializer.Serialize(selection.ClipIds[i]));
+        }
+
+        return builder.Append("]}").ToString();
+    }
+
+    /// <summary>
+    /// Says where the browser paints each top-level timed clip of the page at <paramref name="seconds"/>: the page is put at the time,
+    /// and the browser is asked for the paint order of the boxes it holds, which counts the stacking contexts and z-indexes of the page.
+    /// Nothing is painted.
+    /// </summary>
+    public async Task<IReadOnlyList<PageClipFact>> QueryAsync(double seconds, string? variablesJson, CancellationToken ct)
+    {
+        if (_fault is not null)
+        {
+            throw new InvalidOperationException($"The page is no longer usable: {_fault}");
+        }
+
+        _warnings.Clear();
+        await SeekAsync(seconds, variablesJson, ct);
+
+        // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
+        if (_isolationApplied)
+        {
+            await EvaluateAsync(IsolationStyleScript + "null)", awaitPromise: false, ct);
+            _isolationApplied = false;
+        }
+
+        JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
+        if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
+        {
+            return [];
+        }
+
+        var ids = new List<string>(found.GetArrayLength());
+        foreach (JsonElement id in found.EnumerateArray())
+        {
+            if (id.GetString() is { Length: > 0 } text)
+            {
+                ids.Add(text);
+            }
+        }
+
+        using JsonDocument snapshot = await CallAsync(
+            "DOMSnapshot.captureSnapshot", "{\"computedStyles\":[],\"includePaintOrder\":true}", ct);
+        return ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
+    }
+
+    /// <summary>
+    /// Ranks the clips <paramref name="ids"/> by where the browser paints them, from a DOM snapshot: a clip is where the first of the boxes
+    /// of the element that has the <c>id</c>, and of everything in it, is painted, which counts the page's stacking contexts and
+    /// z-indexes; clips that are in one stacking context, such as boxes in the flow of the page, are painted in the order of the document.
+    /// A clip that paints nothing, such as one that is not displayed or is hidden, is left out.
+    /// </summary>
+    internal static IReadOnlyList<PageClipFact> ReadPaintOrder(JsonElement snapshot, IReadOnlyList<string> ids)
+    {
+        JsonElement strings = snapshot.GetProperty("strings");
+        JsonElement document = snapshot.GetProperty("documents")[0];
+        JsonElement nodes = document.GetProperty("nodes");
+        JsonElement layout = document.GetProperty("layout");
+
+        JsonElement parentIndex = nodes.GetProperty("parentIndex");
+        int count = parentIndex.GetArrayLength();
+        var parents = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            parents[i] = parentIndex[i].GetInt32();
+        }
+
+        var wanted = new HashSet<string>(ids, StringComparer.Ordinal);
+        var nodeOfId = new Dictionary<string, int>(StringComparer.Ordinal);
+        int node = 0;
+        foreach (JsonElement attributes in nodes.GetProperty("attributes").EnumerateArray())
+        {
+            int length = attributes.GetArrayLength();
+            for (int a = 0; a + 1 < length; a += 2)
+            {
+                if (strings[attributes[a].GetInt32()].GetString() == "id"
+                    && strings[attributes[a + 1].GetInt32()].GetString() is { } value
+                    && wanted.Contains(value))
+                {
+                    nodeOfId.TryAdd(value, node);
+                }
+            }
+
+            node++;
+        }
+
+        // The nodes are listed in the order of the document, parents first, so one pass from the end gives each node the smallest order of
+        // its subtree.
+        var smallest = new int[count];
+        Array.Fill(smallest, int.MaxValue);
+        JsonElement layoutNodes = layout.GetProperty("nodeIndex");
+        JsonElement paintOrders = layout.GetProperty("paintOrders");
+        int boxes = Math.Min(layoutNodes.GetArrayLength(), paintOrders.GetArrayLength());
+        for (int i = 0; i < boxes; i++)
+        {
+            int owner = layoutNodes[i].GetInt32();
+            int order = paintOrders[i].GetInt32();
+            // A box that is not painted, such as one that is hidden, has no order.
+            if ((uint)owner < (uint)count && order > 0)
+            {
+                smallest[owner] = Math.Min(smallest[owner], order);
+            }
+        }
+
+        for (int i = count - 1; i > 0; i--)
+        {
+            int parent = parents[i];
+            if (parent >= 0 && smallest[i] < smallest[parent])
+            {
+                smallest[parent] = smallest[i];
+            }
+        }
+
+        var painted = new List<(string Id, int Order, int Node)>(ids.Count);
+        foreach (string id in ids)
+        {
+            if (nodeOfId.TryGetValue(id, out int index) && smallest[index] != int.MaxValue)
+            {
+                painted.Add((id, smallest[index], index));
+            }
+        }
+
+        // Boxes of one stacking context share an order, and are painted in the order of the document.
+        painted.Sort(static (x, y) => x.Order != y.Order ? x.Order.CompareTo(y.Order) : x.Node.CompareTo(y.Node));
+        var facts = new List<PageClipFact>(painted.Count);
+        for (int i = 0; i < painted.Count; i++)
+        {
+            facts.Add(new PageClipFact(painted[i].Id, i + 1));
+        }
+
+        return facts;
     }
 
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)

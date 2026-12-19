@@ -25,6 +25,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     /// <summary>What happens when CEF is not installed, or null when nothing is done about it.</summary>
     public ICefInstallPolicy? InstallPolicy => _installPolicy;
 
+    /// <summary>The pages draw several clips of a composition in one render, and say in what order the browser paints them.</summary>
+    public bool SupportsClipSets => true;
+
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -101,18 +104,32 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+            => ToBitmap(Draw(() => _page.RenderAsync(seconds, variablesJson, clipId, cancellationToken), cancellationToken));
+
+        public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
-            HtmlPageFrame frame;
+            ArgumentNullException.ThrowIfNull(clips);
+            return ToBitmap(Draw(() => _page.RenderAsync(seconds, variablesJson, clips, cancellationToken), cancellationToken));
+        }
+
+        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => Draw(() => _page.QueryPaintOrderAsync(seconds, variablesJson, cancellationToken), cancellationToken);
+
+        // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
+        private static T Draw<T>(Func<Task<T>> ask, CancellationToken cancellationToken)
+        {
             try
             {
-                frame = Task.Run(() => _page.RenderAsync(seconds, variablesJson, clipId, cancellationToken), cancellationToken)
-                    .GetAwaiter().GetResult();
+                return Task.Run(ask, cancellationToken).GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
             {
                 throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
             }
+        }
 
+        private Bitmap ToBitmap(HtmlPageFrame frame)
+        {
             using (frame)
             {
                 Report(frame.Warnings);

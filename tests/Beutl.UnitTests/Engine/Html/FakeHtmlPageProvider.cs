@@ -11,13 +11,26 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 {
     private readonly Lock _lock = new();
     private int _disposedPages;
+    private int _paintOrderQueries;
 
     public List<HtmlPageRequest> Opened { get; } = [];
 
     public List<(double Seconds, string? Variables)> Renders { get; } = [];
 
-    /// <summary>The time and the clip of each draw; the clip is null for a draw of the whole page.</summary>
+    /// <summary>The time and the clip of each draw of one part of a page; the clip is null for a draw of the whole page.</summary>
     public List<(double Seconds, string? ClipId)> RenderedClips { get; } = [];
+
+    /// <summary>The time and the parts of every draw: null for the whole page, a set for a part or for several clips in one draw.</summary>
+    public List<(double Seconds, HtmlClipSet? Parts)> RenderedParts { get; } = [];
+
+    /// <summary>Whether the pages draw several clips in one render, as the browser's do; without it, the engine draws each clip alone.</summary>
+    public bool SupportsClipSets { get; set; }
+
+    /// <summary>What the pages say of the order they paint their clips in, or null for pages that cannot say.</summary>
+    public IReadOnlyDictionary<string, int>? PaintOrder { get; set; }
+
+    /// <summary>How many times the pages were asked for their order.</summary>
+    public int PaintOrderQueries => Volatile.Read(ref _paintOrderQueries);
 
     public int DisposedPages => Volatile.Read(ref _disposedPages);
 
@@ -33,6 +46,9 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
     /// <summary>Draws a frame in place of the default picture.</summary>
     public Func<HtmlPageRequest, double, string?, Bitmap>? Draw { get; set; }
+
+    /// <summary>Draws a frame in place of the default picture, knowing which parts of the page it is asked for.</summary>
+    public Func<HtmlPageRequest, double, HtmlClipSet?, Bitmap>? DrawParts { get; set; }
 
     public int RenderCount
     {
@@ -96,18 +112,56 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         {
             // A closed page draws nothing, as the real one.
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            HtmlClipSet? parts = HtmlClipSet.FromClipId(clipId);
             lock (owner._lock)
             {
                 owner.Renders.Add((seconds, variablesJson));
                 owner.RenderedClips.Add((seconds, clipId));
+                owner.RenderedParts.Add((seconds, parts));
             }
 
+            return Draw(seconds, variablesJson, parts);
+        }
+
+        public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        {
+            if (clips.TryGetSingle(out string? clipId))
+            {
+                return Render(seconds, variablesJson, clipId, cancellationToken);
+            }
+
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            if (!owner.SupportsClipSets)
+            {
+                throw new NotSupportedException("This page draws one part of a composition at a time.");
+            }
+
+            lock (owner._lock)
+            {
+                owner.Renders.Add((seconds, variablesJson));
+                owner.RenderedParts.Add((seconds, clips));
+            }
+
+            return Draw(seconds, variablesJson, clips);
+        }
+
+        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            Interlocked.Increment(ref owner._paintOrderQueries);
+            return owner.SupportsClipSets ? owner.PaintOrder : null;
+        }
+
+        private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)
+        {
             if (owner.RenderFailure?.Invoke(seconds, variablesJson) is { } failure)
             {
                 throw failure;
             }
 
-            return owner.Draw?.Invoke(request, seconds, variablesJson) ?? DrawDefault(request, seconds);
+            return owner.DrawParts?.Invoke(request, seconds, parts)
+                ?? owner.Draw?.Invoke(request, seconds, variablesJson)
+                ?? DrawDefault(request, seconds);
         }
 
         public void Dispose()

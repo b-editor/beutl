@@ -74,6 +74,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             {
                 MessageType.OpenHtmlPage => await mainThread.InvokeAsync(() => OpenPageAsync(message, ct)),
                 MessageType.RenderHtmlFrame => await RenderFrameAsync(message, ct),
+                MessageType.QueryHtmlPage => await QueryPageAsync(message, ct),
                 MessageType.CloseHtmlPage => await mainThread.InvokeAsync(() => ClosePageAsync(message)),
                 MessageType.QueryHtmlWorker => QueryWorker(message),
                 _ => IpcMessage.CreateError(message.Id, $"Unknown message type: {message.Type}"),
@@ -186,9 +187,13 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             PageFrameResult frame;
             try
             {
+                // The clips that the request names win over a clip id, which is how a request for one part of the page was made before.
+                ClipSelection? selection = request.ClipIds is { } ids
+                    ? new ClipSelection(request.IncludePage, ids)
+                    : ClipSelection.FromClipId(request.ClipId);
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
-                        request.Time, request.VariablesJson, request.ClipId, pointer + (nint)offset, checked((int)entry.FrameBytes), ct));
+                        request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes), ct));
             }
             finally
             {
@@ -205,6 +210,33 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PaintMilliseconds = frame.PaintMilliseconds,
                 TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
                 Warnings = [.. frame.Warnings],
+            });
+        }
+        finally
+        {
+            entry.Gate.Release();
+        }
+    }
+
+    private async Task<IpcMessage> QueryPageAsync(IpcMessage message, CancellationToken ct)
+    {
+        HtmlQueryPageRequest request = message.GetPayload<HtmlQueryPageRequest>()
+            ?? throw new InvalidOperationException("Missing payload for QueryHtmlPage.");
+        PageEntry entry = await mainThread.InvokeAsync(() => Task.FromResult(
+            _pages.TryGetValue(request.PageId, out PageEntry? found)
+                ? found
+                : throw new InvalidOperationException($"There is no page {request.PageId}.")));
+
+        // Asking a page puts it at a time, as drawing it does, so the two take turns.
+        await entry.Gate.WaitAsync(ct);
+        try
+        {
+            IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
+                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, ct));
+            return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
+            {
+                PageId = request.PageId,
+                Clips = [.. facts.Select(static fact => new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder })],
             });
         }
         finally

@@ -14,6 +14,13 @@ public interface IHtmlPageProvider
     /// <summary>Opens the page of <paramref name="request"/> and waits until it can be drawn at any time.</summary>
     /// <exception cref="HtmlPageException">The browser could not be started or the page not loaded.</exception>
     IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether the pages that this opens draw several clips of a composition in one render, and say in what order the page paints them.
+    /// Clips that are next to each other on the timeline are drawn together then, so that the browser composes them; without it, each
+    /// clip is drawn on its own and Beutl composes the pictures.
+    /// </summary>
+    bool SupportsClipSets => false;
 }
 
 /// <summary>A page to open: the folder it is served from, its entry file and the size it is laid out at.</summary>
@@ -67,6 +74,40 @@ public interface IHtmlPage : IDisposable
     /// </remarks>
     Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
         => Render(seconds, variablesJson, cancellationToken);
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names, in one render, and nothing else of the page: the clips of the
+    /// set are composed by the page as it says, so a clip that blends with or filters what is behind it sees the clips below it.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clips">What is drawn: the page itself, and the clips by their <c>id</c>.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The frame, as <see cref="Render(double, string?, CancellationToken)"/> gives it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <exception cref="NotSupportedException">The set names more than one part, and the page can draw one at a time only.</exception>
+    /// <remarks>
+    /// The engine asks for a set of several parts only of a provider whose <see cref="IHtmlPageProvider.SupportsClipSets"/> is true. A set of one
+    /// part is drawn as <see cref="Render(double, string?, string?, CancellationToken)"/> draws it.
+    /// </remarks>
+    Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        return clips.TryGetSingle(out string? clipId)
+            ? Render(seconds, variablesJson, clipId, cancellationToken)
+            : throw new NotSupportedException("This page draws one part of a composition at a time.");
+    }
+
+    /// <summary>
+    /// Says in what order the page paints the top-level timed clips of the composition: a clip with a greater number is painted above one
+    /// with a smaller number, where the page is at <paramref name="seconds"/>. A clip that the page does not show has no number.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>, so that clips that the page builds in its seek are there.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The number of each clip by its <c>id</c>, or null when the page cannot say, which is what the default does.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
 }
 
 /// <summary>Why a page could not be drawn.</summary>

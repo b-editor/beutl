@@ -44,6 +44,9 @@ public sealed record CompositionConditions
     /// <summary>Optional scene queries. Detached evaluations need not provide these services.</summary>
     public ICompositionEvaluationServices? EvaluationServices { get; init; }
 
+    /// <summary>The device pixels per logical unit of the output the frame is drawn for, so that a page can be asked for the density it is shown at.</summary>
+    internal float OutputScale { get; init; } = 1f;
+
     /// <summary>Objects whose resources this evaluation reconciles as disabled, as if they were turned off.</summary>
     /// <remarks>
     /// An editor reads the colors an effect receives from a frame rendered without it, so that what the effect does

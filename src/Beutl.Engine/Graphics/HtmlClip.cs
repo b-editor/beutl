@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Beutl.Composition;
 using Beutl.Engine;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Logging;
@@ -59,8 +60,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     /// elements of their own; null for the whole page, as a clip that opens one page draws it.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A clip of a composition is at the time of the composition, which is the time of the scene, and not at the time of its own element:
     /// the composition says when the clip is in it, and the element is where the timeline shows that.
+    /// </para>
+    /// <para>
+    /// The clips of one page that are next to each other on the timeline, with no Beutl element between them and no Beutl change to
+    /// one of them alone (an effect, a transform, an opacity, a blend mode, a matte, a transition), are drawn in one render of the page, by
+    /// the lowest of them, and the page composes them as it says. A clip that is not next to such a clip is drawn alone. The same
+    /// goes for the page itself, which is the clip whose id is empty.
+    /// </para>
     /// </remarks>
     [Display(Name = nameof(GraphicsStrings.HtmlClip_ClipId), ResourceType = typeof(GraphicsStrings))]
     public IProperty<string?> ClipId { get; } = Property.CreateValue<string?>(null);
@@ -220,6 +229,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private string _variablesJson = "{}";
         private string? _loggedError;
 
+        // What the scene decided for the frame this was evaluated in: the parts of the page that its render draws, and whether it is the
+        // one that draws them. None draws its own part, as a clip does when it has no neighbour to share a render with.
+        private HtmlGroupAssignment? _group;
+
+        // The page as this clip asks for it, worked out when it is evaluated, so that the scene can tell whether two clips ask for the
+        // same one before anything is drawn. Null where that cannot be known.
+        private HtmlPageRequest? _plannedRequest;
+
         private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(HtmlClip));
 
         /// <summary>Why the page could not be drawn the last time it was asked for, or null.</summary>
@@ -268,6 +285,119 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 _variablesJson = json;
                 Version++;
             }
+
+            _plannedRequest = context.TargetDomain is { } domain ? BuildRequest(domain.Size, context.Conditions.OutputScale) : null;
+            context.HtmlGroups?.Register(this);
+        }
+
+        // The page this clip draws at the size the scene gives it, and the density the output asks for.
+        private HtmlPageRequest? BuildRequest(Size available, float outputScale)
+        {
+            if (Source is not { IsOffline: false, Folder: { } folder, EntryFile: { } entry })
+            {
+                return null;
+            }
+
+            Size size = MeasureCore(available);
+            int width = (int)size.Width;
+            int height = (int)size.Height;
+            if (width <= 0 || height <= 0 || (long)width * height > MaxPixels)
+            {
+                return null;
+            }
+
+            return new HtmlPageRequest(folder, entry, width, height, PageScale(outputScale, width, height));
+        }
+
+        // A page is drawn at the density it is shown at, so its text stays sharp in a zoomed or enlarged output.
+        private static float PageScale(float outputScale, int width, int height)
+        {
+            float scale = MathF.Round(Math.Clamp(outputScale, 1f, 4f) * 4f) / 4f;
+            while (scale > 1f && (long)(width * scale) * (long)(height * scale) > MaxPixels)
+            {
+                scale = Math.Max(1f, scale - 0.25f);
+            }
+
+            return scale;
+        }
+
+        /// <summary>
+        /// Whether this clip can be drawn together with the clips next to it, and what it is to them. A clip that Beutl changes (an
+        /// effect, a transform, an opacity, a blend mode) is drawn on its own, so that the change applies to it and to nothing else.
+        /// </summary>
+        internal bool TryGetGroupCandidate(out HtmlGroupCandidate candidate)
+        {
+            candidate = default;
+            if (!IsEnabled
+                || _isThumbnail
+                || ClipId is not { } clipId
+                || _provider is not { SupportsClipSets: true }
+                || _plannedRequest is not { } request
+                || Source is not { } source)
+            {
+                return false;
+            }
+
+            if (Opacity != 100f
+                || BlendMode != Graphics.BlendMode.SrcOver
+                || !IsPlain(FilterEffect)
+                || (Transform is { } transform && !transform.Matrix.IsIdentity))
+            {
+                return false;
+            }
+
+            candidate = new HtmlGroupCandidate(
+                new HtmlGroupKey(
+                    request.Folder,
+                    request.EntryFile,
+                    source.Revision,
+                    request.Width,
+                    request.Height,
+                    request.DeviceScaleFactor,
+                    _variablesJson,
+                    AlignmentX,
+                    AlignmentY,
+                    TransformOrigin),
+                clipId);
+            return true;
+        }
+
+        // An effect that is not there, or is turned off, or holds only such effects, changes nothing.
+        private static bool IsPlain(FilterEffect.Resource? effect)
+            => effect is null || !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
+
+        /// <summary>
+        /// Says in what order the page paints these clips, or null when it cannot: a clip painted above another has a greater number.
+        /// </summary>
+        internal IReadOnlyDictionary<string, int>? GetPaintOrder(IReadOnlyCollection<string> clipIds)
+        {
+            if (_provider is not { } provider || _plannedRequest is not { } request || Source is not { } source)
+            {
+                return null;
+            }
+
+            try
+            {
+                return HtmlFrameService.For(provider).GetPaintOrder(
+                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, clipIds, _cancellationToken);
+            }
+            catch (HtmlPageException)
+            {
+                // The page that cannot be asked cannot be drawn either, and the draw says why; until then the clips are drawn alone.
+                return null;
+            }
+        }
+
+        /// <summary>Gives the clip what its render draws, or none for the part of the page that is its own.</summary>
+        internal void AssignGroup(HtmlGroupAssignment? group)
+        {
+            if (Equals(_group, group))
+            {
+                return;
+            }
+
+            _group = group;
+            Version++;
         }
 
         private static string WriteVariables(IReadOnlyList<HtmlVariable.Resource> variables)
@@ -345,17 +475,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 return;
             }
 
-            // A page is drawn at the density it is shown at, so its text stays sharp in a zoomed or enlarged output.
-            float scale = MathF.Round(Math.Clamp(context.OutputScale, 1f, 4f) * 4f) / 4f;
-            while (scale > 1f && (long)(width * scale) * (long)(height * scale) > MaxPixels)
-            {
-                scale = Math.Max(1f, scale - 0.25f);
-            }
+            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
 
-            var request = new HtmlPageRequest(folder, entry, width, height, scale);
-            context.DrawNode((Clip: this, Request: request, Provider: provider, Size: new Size(width, height)),
-                static p => new HtmlFrameRenderNode(p.Clip, p.Request, p.Provider, p.Size),
-                static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size));
+            // A clip that is drawn with the clips next to it asks for all of them in one render, and only the lowest of them does.
+            HtmlClipSet? parts = _group?.Clips ?? HtmlClipSet.FromClipId(ClipId);
+            bool draws = _group?.DrawsGroup ?? true;
+            context.DrawNode((Clip: this, Request: request, Provider: provider, Size: new Size(width, height), Parts: parts, Draws: draws),
+                static p => new HtmlFrameRenderNode(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws),
+                static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws));
         }
 
         private void Report(string? error)
@@ -375,7 +502,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         /// <summary>Gives the frame of the clip's time, or null, with the reason in <see cref="Error"/>.</summary>
-        private Counter<Bitmap>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request)
+        /// <param name="parts">What the frame draws of the page: the clip's own part, or the parts of the group it draws for.</param>
+        private Counter<Bitmap>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
         {
             if (Source is not { } source)
             {
@@ -385,7 +513,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             try
             {
                 Counter<Bitmap> frame = HtmlFrameService.For(provider).GetFrame(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, ClipId, _cancellationToken);
+                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
                 Report(null);
                 return frame;
             }
@@ -406,19 +534,30 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             private HtmlPageRequest _request;
             private IHtmlPageProvider _provider;
             private Size _size;
+            private HtmlClipSet? _parts;
+            private bool _draws;
             private Counter<Bitmap>? _frame;
 
-            public HtmlFrameRenderNode(Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size)
+            public HtmlFrameRenderNode(
+                Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
             {
                 _request = request;
                 _provider = provider;
                 _size = size;
+                _parts = parts;
+                _draws = draws;
                 Fetch(clip);
             }
 
-            public bool Update(Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size)
+            public bool Update(
+                Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
             {
-                if (clip.Compare(_clip) && request == _request && ReferenceEquals(provider, _provider) && size == _size)
+                if (clip.Compare(_clip)
+                    && request == _request
+                    && ReferenceEquals(provider, _provider)
+                    && size == _size
+                    && Equals(parts, _parts)
+                    && draws == _draws)
                 {
                     return false;
                 }
@@ -426,6 +565,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 _request = request;
                 _provider = provider;
                 _size = size;
+                _parts = parts;
+                _draws = draws;
                 Fetch(clip);
                 MarkChanged();
                 return true;
@@ -433,8 +574,18 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             private void Fetch(Resource clip)
             {
-                // Drawing a page takes a few milliseconds, so it is done once, when the clip moves to another frame.
-                Counter<Bitmap>? next = clip.FetchFrame(_provider, _request);
+                // Drawing a page takes a few milliseconds, so it is done once, when the clip moves to another frame. A clip that a
+                // group is drawn by another of does not draw: it has no frame, and no failure to report.
+                Counter<Bitmap>? next = null;
+                if (_draws)
+                {
+                    next = clip.FetchFrame(_provider, _request, _parts);
+                }
+                else
+                {
+                    clip.Report(null);
+                }
+
                 _frame?.Release();
                 _frame = next;
                 _clip = clip.Capture();
@@ -444,6 +595,23 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             {
                 if (_frame is not { } frame)
                 {
+                    if (!_draws)
+                    {
+                        // The group's picture is drawn by another clip, but this one is still there for the editor: it has its place in
+                        // the frame, so that what is picked at a point and what is selected stay what the timeline holds.
+                        context.Publish(context.PaintedSource(
+                            state: _size,
+                            draw: static (_, _, _, _) => { },
+                            fill: null,
+                            pen: null,
+                            outputBounds: new Rect(_size),
+                            hitTest: RenderHitTestContract.OutputBounds,
+                            scale: RenderScaleContract.Vector,
+                            directReplayAtExactIntegerReduction: false,
+                            deviceGridSensitivity: RenderDeviceGridSensitivity.Insensitive,
+                            supportsDirectDstOut: true));
+                    }
+
                     return;
                 }
 
