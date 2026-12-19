@@ -284,6 +284,11 @@ public sealed class SharedMediaFolderCaptureTests
                 gitOrigin: origin,
                 listedRemote: listed,
                 keepFolder: true);
+            // The warning names the remote this computer's folder came from, which a user sees as a URL. The local
+            // origin was only there to push the media.
+            const string thisComputer = "https://github.com/example-studio/footage.git";
+            await GitTestSupport.RunGitAsync(git.GitPath, fixture.Footage, "remote", "set-url", "origin", thisComputer);
+            await SharedMediaFolderCloneTestSupport.Service.RefreshRemotesAsync(CancellationToken.None);
             await TestShell.Project.CloseProjectAsync();
             HeadlessTestHelpers.Settle();
             var view = new MainView { DataContext = TestShell.MainViewModel };
@@ -305,7 +310,7 @@ public sealed class SharedMediaFolderCaptureTests
                 string expected = string.Format(
                     MissingMediaStrings.RemoteMismatch,
                     "footage",
-                    origin,
+                    thisComputer,
                     listed);
                 await HeadlessTestHelpers.WaitUntilAsync(() =>
                 {
