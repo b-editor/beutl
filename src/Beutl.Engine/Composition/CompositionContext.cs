@@ -33,6 +33,10 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
 
     internal FlowNode? ReplayedFlow { get; set; }
 
+    // Set by a scene that evaluates a whole frame: the clips of HTML compositions evaluated in it, which it then gives what to draw.
+    // Not for a time sample or a layer query, whose resources are not part of the frame.
+    internal HtmlGroupRegistry? HtmlGroups { get; set; }
+
     internal Drawable? SampledDrawable { get; set; }
 
     internal IReadOnlyList<FilterEffectInputBoundary> InputBoundaries { get; set; } = [];
@@ -125,6 +129,7 @@ public class CompositionContext(MediaTime time) : EvaluationContext(time)
         result.Flow = null;
         result.FlowOwner = null;
         result.ReplayedFlow = null;
+        result.HtmlGroups = null;
         return result;
     }
 

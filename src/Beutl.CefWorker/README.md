@@ -21,18 +21,37 @@ into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the pag
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
 page declares in `data-composition-variables`.
 
-### One clip of a composition
+### Some clips of a composition
 
-A frame can be asked for one top-level timed clip of a composition (`clipId` of the frame request): the elements that have an `id`
-and `data-start`, in the root (the outermost `data-composition-id`, or the body), and that no other timed element or composition
-holds. A nested composition is one clip, and what is inside it stays in the page. After the seek, a style sheet hides everything
-that is not that clip or inside it, the root and the body with their backgrounds included, and pins the clip to the visibility the
-page gave it, so a page that hides a clip outside its window still does. An empty `clipId` hides only the clips, which leaves the page
-itself (its background and whatever is outside the clips), and no `clipId` draws the page whole. The style sheet is the worker's: the
-page's own elements are not touched, and it is taken away for a frame of the whole page. A clip drawn alone does not blend with the
-others (`mix-blend-mode` and `backdrop-filter` see nothing behind it), which is left to the timeline that composes the clips.
-A frame of one clip is handed over as the frame of the whole page is: as a texture of the GPU where the page has them (below), and as pixels
-in the shared memory otherwise.
+A frame can be asked for some of the top-level timed clips of a composition: the elements that have an `id` and `data-start`, in
+the root (the outermost `data-composition-id`, or the body), and that no other timed element or composition holds. A nested
+composition is one clip, and what is inside it stays in the page. The request names the clips (`clipIds`) and whether the page
+itself is drawn with them (`includePage`); the older `clipId`, one clip, is the same as a request for it alone. After the seek, a
+style sheet hides what the request leaves out:
+
+- with the page, only the clips that are not named are hidden, which leaves the page (its background and whatever is outside the
+  clips) and the named clips as the browser composes them: a `mix-blend-mode` or a `backdrop-filter` of a clip sees the clips below it;
+- without the page, everything that is not a named clip or inside one is hidden, the root and the body with their backgrounds
+  included, and each named clip is pinned to the visibility the page gave it, so a page that hides a clip outside its window still does;
+- no request for clips draws the page whole.
+
+The style sheet is the worker's: the page's own elements are not touched, the scripts keep running (a hidden clip is still in the
+page, and is seeked with it), and the style is taken away for a frame of the whole page.
+
+The engine draws the clips of a composition that sit next to each other on the timeline in one such frame, and splits them where
+a Beutl element goes between them or Beutl changes one of them alone. Where it asks for clips in one frame it first asks the page how
+it paints them (`QueryHtmlPage`): the worker seeks the page, takes the browser's DOM snapshot with its paint order, and ranks the
+clips that paint, from the lowest, with boxes in one stacking context in the order of the document. A clip that the page has and
+that paints nothing, such as one that is hidden, is said to have 0, and one that it does not have is left out of the answer. The
+engine keeps the clips of a group together only where the timeline agrees with that order, so that a layer the user moved in the
+timeline is still in front, and it does not group a clip that the answer leaves out with the clips around it.
+A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
+time. The question costs the snapshot, which grows with the number of nodes in the page: a fraction of a millisecond more than a
+render for a small page, and a few milliseconds for a thousand boxes.
+A clip that is drawn alone, or one that the engine could not group, does not blend with the others (`mix-blend-mode` and
+`backdrop-filter` see nothing behind it), which is left to the timeline that composes the pictures.
+A frame of some clips is handed over as the frame of the whole page is: as a texture of the GPU where the page has them
+(below), and as pixels in the shared memory otherwise.
 
 ## Frames as textures of the GPU
 

@@ -56,6 +56,8 @@ public enum MessageType
     QueryHtmlWorkerResult = 67,
     MeasureHtmlClips = 68,
     MeasureHtmlClipsResult = 69,
+    QueryHtmlPage = 70,
+    QueryHtmlPageResult = 71,
 
     // エラー
     Error = 99,

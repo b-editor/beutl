@@ -88,6 +88,16 @@ public sealed class HtmlRenderFrameRequest
     /// </summary>
     public string? ClipId { get; set; }
 
+    /// <summary>
+    /// The <c>id</c>s of the top-level timed clips to draw together, and nothing else of the page besides the page itself when
+    /// <see cref="IncludePage"/> is set. When this is not null it says what to draw and <see cref="ClipId"/> is not read: a render of one
+    /// part of the page is the same as it was asked for with that clip id.
+    /// </summary>
+    public string[]? ClipIds { get; set; }
+
+    /// <summary>With <see cref="ClipIds"/>: whether the page without its clips is drawn as well.</summary>
+    public bool IncludePage { get; set; }
+
     /// <summary>The place in the page's buffer the frame is written to, counted in frames.</summary>
     public int Slot { get; set; }
 
@@ -210,6 +220,40 @@ public sealed class HtmlMeasuredClip
 public sealed class HtmlClosePageRequest
 {
     public int PageId { get; set; }
+}
+
+/// <summary>Asks an open page what it knows of its clips at a time, which takes a seek and no paint.</summary>
+public sealed class HtmlQueryPageRequest
+{
+    public int PageId { get; set; }
+
+    /// <summary>The time the page is put at before it is asked, in seconds from the start of the page.</summary>
+    public double Time { get; set; }
+
+    /// <summary>As in <see cref="HtmlRenderFrameRequest.VariablesJson"/>.</summary>
+    public string? VariablesJson { get; set; }
+}
+
+public sealed class HtmlQueryPageResponse
+{
+    public int PageId { get; set; }
+
+    /// <summary>What the page says of each top-level timed clip that it paints, from the lowest.</summary>
+    public HtmlClipFact[] Clips { get; set; } = [];
+}
+
+/// <summary>What a page says of one of its top-level timed clips.</summary>
+public sealed class HtmlClipFact
+{
+    /// <summary>The <c>id</c> of the clip.</summary>
+    public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Where the browser paints the clip among the clips of the page that it paints at all: 1 for the lowest, so that a clip with a
+    /// greater number is painted above one with a smaller number. It counts the page's stacking contexts and z-indexes, and the order of
+    /// the document for clips that are in one stacking context. A clip that paints nothing is not listed.
+    /// </summary>
+    public int PaintOrder { get; set; }
 }
 
 public sealed class HtmlWorkerInfoResponse

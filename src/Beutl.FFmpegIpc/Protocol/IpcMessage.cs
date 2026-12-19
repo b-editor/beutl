@@ -107,6 +107,8 @@ public sealed class IpcMessage
 [JsonSerializable(typeof(HtmlClosePageRequest))]
 [JsonSerializable(typeof(HtmlMeasureClipsRequest))]
 [JsonSerializable(typeof(HtmlMeasureClipsResponse))]
+[JsonSerializable(typeof(HtmlQueryPageRequest))]
+[JsonSerializable(typeof(HtmlQueryPageResponse))]
 [JsonSerializable(typeof(HtmlWorkerInfoResponse))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

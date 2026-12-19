@@ -302,7 +302,102 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <param name="ct">Cancels the wait.</param>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public async Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken ct)
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken ct)
+        => RenderAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipId = clipId,
+                Slot = 0,
+                RequirePixels = requirePixels,
+            },
+            ct);
+
+    /// <summary>Draws the parts of the page that <paramref name="clips"/> names in one render, composed by the page, at <paramref name="seconds"/>.</summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clips">The page without its clips, if it includes it, and the top-level timed clips that it names; the rest is hidden.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clips, requirePixels: false, ct);
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names, with the frame in memory where <paramref name="requirePixels"/> says so.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clips">As in the overload without <paramref name="requirePixels"/>.</param>
+    /// <param name="requirePixels">
+    /// Gives the pixels even where the page hands frames over as textures: for a caller that could not open the last texture it got.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        return RenderAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipIds = [.. clips.ClipIds],
+                IncludePage = clips.IncludesPage,
+                Slot = 0,
+                RequirePixels = requirePixels,
+            },
+            ct);
+    }
+
+    /// <summary>
+    /// Asks the page where the browser paints each of its top-level timed clips at <paramref name="seconds"/>, which takes a seek and
+    /// paints nothing: a clip painted above another has a greater number. A clip with no box, such as one that is not displayed, has none.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>, so that clips that the page builds in its seek are there.</param>
+    /// <param name="variablesJson">The values of the variables, as in <see cref="RenderAsync(double, string?, string?, CancellationToken)"/>.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public async Task<IReadOnlyDictionary<string, int>> QueryPaintOrderAsync(double seconds, string? variablesJson, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (!IsUsable)
+        {
+            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
+        }
+
+        await _renderGate.WaitAsync(ct);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            HtmlQueryPageResponse response = await Request<HtmlQueryPageRequest, HtmlQueryPageResponse>(
+                _process,
+                _connection,
+                MessageType.QueryHtmlPage,
+                MessageType.QueryHtmlPageResult,
+                new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson },
+                _frameTimeout + TimeSpan.FromSeconds(10),
+                ct);
+            var order = new Dictionary<string, int>(response.Clips.Length, StringComparer.Ordinal);
+            foreach (HtmlClipFact clip in response.Clips)
+            {
+                order[clip.Id] = clip.PaintOrder;
+            }
+
+            return order;
+        }
+        finally
+        {
+            _renderGate.Release();
+        }
+    }
+
+    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -321,15 +416,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 _connection,
                 MessageType.RenderHtmlFrame,
                 MessageType.RenderHtmlFrameResult,
-                new HtmlRenderFrameRequest
-                {
-                    PageId = _pageId,
-                    Time = seconds,
-                    VariablesJson = variablesJson,
-                    ClipId = clipId,
-                    Slot = 0,
-                    RequirePixels = requirePixels,
-                },
+                frameRequest,
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
             double worker = watch.Elapsed.TotalMilliseconds;

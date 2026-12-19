@@ -26,6 +26,10 @@ public sealed partial class SceneCompositor : ICompositor
     // One presenter per transition draws it for this compositor; it lives as long as the transition does.
     private readonly ConditionalWeakTable<ClipTransition, ClipTransitionPresenter> _transitionPresenters = new();
 
+    // The clips of HTML compositions that a frame evaluates, which it then gives what to draw. One for the compositor: a frame is
+    // evaluated one at a time, and a scene without such clips never puts anything in it.
+    private readonly HtmlGroupRegistry _htmlGroups = new();
+
     // Mute flags are read live from the layers inside the snapshot, so only the
     // lookup shape (membership, ZIndex) and HasSolo require invalidation.
     private volatile SceneLayerSnapshot? _layerSnapshot;
@@ -80,6 +84,9 @@ public sealed partial class SceneCompositor : ICompositor
 
     public bool ForceOriginalSource { get; init; }
 
+    /// <summary>The device pixels per logical unit of the renderer that draws this compositor's frames.</summary>
+    internal float OutputScale { get; init; } = 1f;
+
     /// <summary>Objects this compositor's frames evaluate as disabled; see <see cref="CompositionConditions.DisabledObjects"/>.</summary>
     /// <remarks>Set it before the first frame. Nested scenes inherit it with the rest of the conditions.</remarks>
     internal IReadOnlySet<EngineObject>? DisabledObjects { get; set; }
@@ -115,6 +122,7 @@ public sealed partial class SceneCompositor : ICompositor
             {
                 DisableResourceShare = context.DisableResourceShare,
                 ForceOriginalSource = forceOriginalSource,
+                OutputScale = context.Conditions.OutputScale,
             };
         }
     }
@@ -156,6 +164,7 @@ public sealed partial class SceneCompositor : ICompositor
                     && (compositor.Services.EditorConfig?.PreviewSourceMode.Value ?? PreviewSourceMode.PreferProxy) == PreviewSourceMode.PreferProxy,
                 PreferredProxyPreset = ToPreset(compositor.Services.ProxyConfig?.DefaultPreset.Value ?? ProxyStoreConfig.DefaultPresetValue),
                 TargetDomain = new Rect(default, compositor.Scene.FrameSize.Value.ToSize(1)),
+                OutputScale = compositor.OutputScale,
                 FrameRate = compositor.Scene.GetFrameRate(),
                 EvaluationServices = services?.Fork(compositor, this) ?? new EvaluationServices(compositor, this),
                 DisabledObjects = compositor.DisabledObjects,
@@ -271,6 +280,12 @@ public sealed partial class SceneCompositor : ICompositor
         using var allResources = new PooledList<EngineObject.Resource>();
         var ctx = new CompositorContext(time, this, flow, currentElements, CompositionTarget.Graphics);
         ctx.InheritConditions(conditions);
+        // Only a frame of the scene's own is planned: a layer query holds one layer of it, whose clips have neighbours that it does not draw.
+        if (layer is null)
+        {
+            _htmlGroups.Clear();
+            ctx.HtmlGroups = _htmlGroups;
+        }
         if (bypassedFilterEffect is not null)
             ctx.Conditions = ctx.Conditions with { BypassedFilterEffect = bypassedFilterEffect };
         if (conditions is null)
@@ -299,6 +314,9 @@ public sealed partial class SceneCompositor : ICompositor
             beneath?.Ranges.Add(new FrameRange(element, allResources.Count, flow.Count));
             allResources.AddRange(flow.Span);
         }
+
+        // The clips of HTML compositions that are next to each other in what the frame draws are drawn together.
+        ctx.HtmlGroups?.Plan(allResources.Span);
 
         var frame = new CompositionFrame(
             [.. allResources],

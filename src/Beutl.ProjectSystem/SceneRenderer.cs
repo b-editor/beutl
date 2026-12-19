@@ -26,6 +26,7 @@ public sealed class SceneRenderer : Renderer
         {
             DisableResourceShare = disableResourceShare,
             ForceOriginalSource = forceOriginalSource,
+            OutputScale = renderScale,
         };
     }
 
