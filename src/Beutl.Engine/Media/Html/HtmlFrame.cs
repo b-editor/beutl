@@ -7,6 +7,12 @@ public enum HtmlSharedTextureKind
 {
     /// <summary>The id of an <c>IOSurface</c> (macOS), which a process of the same user opens with <c>IOSurfaceLookup</c>.</summary>
     IOSurface = 1,
+
+    /// <summary>
+    /// An NT handle of a Direct3D 11 texture (Windows), valid in this process. The frame that is made of it owns the handle, and closes
+    /// it when it is disposed, or at once when it cannot be opened.
+    /// </summary>
+    Win32Handle = 2,
 }
 
 /// <summary>
@@ -55,6 +61,13 @@ public sealed class HtmlFrame : IDisposable
         HtmlTexture? opened = HtmlTexture.TryOpen(texture);
         return opened is null ? null : new HtmlFrame(null, opened);
     }
+
+    /// <summary>
+    /// Whether the thread that asks can open a texture of this kind now. Some kinds can be opened only on the render thread, by the
+    /// device that draws there (a Direct3D 11 texture is opened as an image of the renderer's Vulkan device), and a caller that is not
+    /// on it takes the pixels of the frame instead, this time and not for good.
+    /// </summary>
+    public static bool CanOpenSharedTextures(HtmlSharedTextureKind kind) => HtmlTexture.CanOpen(kind);
 
     /// <summary>The pixels of a frame that is in memory, or null for a texture of the GPU.</summary>
     public Bitmap? Bitmap => _bitmap;
@@ -109,6 +122,14 @@ internal abstract class HtmlTexture : IDisposable
 
     public abstract void Dispose();
 
+    public static bool CanOpen(HtmlSharedTextureKind kind) => kind switch
+    {
+        HtmlSharedTextureKind.IOSurface => OperatingSystem.IsMacOS(),
+        HtmlSharedTextureKind.Win32Handle => OperatingSystem.IsWindows()
+            && global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.CanOpenOnThisThread(),
+        _ => false,
+    };
+
     public static HtmlTexture? TryOpen(in HtmlSharedTexture texture)
     {
         if (texture.Width <= 0 || texture.Height <= 0)
@@ -120,6 +141,8 @@ internal abstract class HtmlTexture : IDisposable
         {
             HtmlSharedTextureKind.IOSurface when OperatingSystem.IsMacOS()
                 => global::Beutl.Graphics.Backend.Metal.MetalIOSurfaceTexture.TryOpenSurface(texture),
+            HtmlSharedTextureKind.Win32Handle when OperatingSystem.IsWindows()
+                => global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.TryOpenHandle(texture),
             _ => null,
         };
     }
