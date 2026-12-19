@@ -316,13 +316,18 @@ internal sealed class PageSession : IPageEvents
             };
             return [one(parts[0], width), one(parts.length > 1 ? parts[1] : parts[0], height)];
           };
+          // Only a translation leaves the box, the radii of its corners and a blur in the pixels of the page. A rotation, a skew, 3D and a
+          // scale (of the transform, of the property of that name, and a zoom) leave the box scaled or turned and the rest as it was written.
+          var one = function (text) { return Math.abs(parseFloat(text) - 1) < 1e-6; };
           var turned = function (cs) {
             if (!none(cs.rotate) || !none(cs.perspective) || cs.transformStyle === 'preserve-3d') return true;
+            if (!none(cs.scale) && !String(cs.scale).split(/\s+/).every(one)) return true;
+            if (cs.zoom !== undefined && !one(cs.zoom)) return true;
             if (none(cs.transform)) return false;
             var m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
             if (!m) return true;
             var v = m[1].split(',').map(parseFloat);
-            return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6;
+            return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6 || !one(v[0]) || !one(v[3]);
           };
           var out = [];
           for (var i = 0; i < ids.length; i++) {

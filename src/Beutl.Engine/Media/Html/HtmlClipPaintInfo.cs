@@ -21,7 +21,11 @@ public sealed record HtmlClipPaintInfo(int PaintOrder, HtmlClipStyle? Style = nu
 /// </param>
 /// <param name="StackingContext">Whether the element is a stacking context: what is in it blends inside it.</param>
 /// <param name="BackdropRoot">Whether the element is a backdrop root: what is in it filters the backdrop inside it.</param>
-/// <param name="ShapedBox">Whether the element's area is not the rectangle of its box: it is turned, skewed or in 3D, or clipped or masked.</param>
+/// <param name="ShapedBox">
+/// Whether the element's area is not the rectangle of its box in the pixels of the page: it is turned, skewed, scaled (by its transform, its
+/// scale property or a zoom) or in 3D, or clipped or masked. A translation is not. What is written in the page's pixels (a blur, the radii of
+/// the corners) would not be the same pixels against a scaled box.
+/// </param>
 /// <param name="DescendantBlend">Whether something in the clip, and not its element, has a <c>mix-blend-mode</c>.</param>
 /// <param name="DescendantBackdrop">Whether something in the clip, and not its element, has a <c>backdrop-filter</c>.</param>
 public sealed record HtmlClipStyle(

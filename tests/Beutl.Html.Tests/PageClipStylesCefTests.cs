@@ -15,7 +15,7 @@ public sealed class PageClipStylesCefTests
         <meta charset="utf-8">
         <style>
           html, body { margin: 0; background: transparent; }
-          #root { position: relative; width: 400px; height: 600px; }
+          #root { position: relative; width: 400px; height: 800px; }
           .c { position: absolute; left: 10px; width: 120px; height: 40px; }
           #plain { top: 0; background: #c00; }
           #mult { top: 50px; background: #0c0; mix-blend-mode: multiply; }
@@ -29,10 +29,15 @@ public sealed class PageClipStylesCefTests
           #deepglass { top: 400px; }
           #rootglass { top: 450px; backdrop-filter: blur(2px); }
           #rounded { top: 500px; backdrop-filter: blur(2px); border-radius: 50%; }
+          #scaled { top: 550px; backdrop-filter: blur(2px); transform: scale(1.5); }
+          #scaleprop { top: 600px; backdrop-filter: blur(2px); scale: 1.5 2; }
+          #zoomed { top: 650px; backdrop-filter: blur(2px); zoom: 1.2; }
+          #moved { top: 700px; backdrop-filter: blur(2px); transform: translate(10px, 5px); translate: 4px 2px; }
+          #unit { top: 750px; backdrop-filter: blur(2px); transform: scale(1); scale: 1; }
         </style>
         </head>
         <body>
-        <div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="400" data-height="600">
+        <div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="400" data-height="800">
           <div id="plain" class="c" data-start="0" data-duration="4"></div>
           <div id="mult" class="c" data-start="0" data-duration="4"></div>
           <div id="glass" class="c" data-start="0" data-duration="4"></div>
@@ -44,6 +49,11 @@ public sealed class PageClipStylesCefTests
           <div id="deepglass" class="c" data-start="0" data-duration="4"><span style="backdrop-filter: blur(2px)">x</span></div>
           <div id="rootglass" class="c" data-start="0" data-duration="4"><span style="backdrop-filter: blur(1px)">x</span></div>
           <div id="rounded" class="c" data-start="0" data-duration="4"></div>
+          <div id="scaled" class="c" data-start="0" data-duration="4"></div>
+          <div id="scaleprop" class="c" data-start="0" data-duration="4"></div>
+          <div id="zoomed" class="c" data-start="0" data-duration="4"></div>
+          <div id="moved" class="c" data-start="0" data-duration="4"></div>
+          <div id="unit" class="c" data-start="0" data-duration="4"></div>
         </div>
         <script>
           window.__hf = { duration: 4, seek: function (t) { } };
@@ -79,7 +89,7 @@ public sealed class PageClipStylesCefTests
     public async Task The_style_of_a_clip_says_what_it_does_to_what_is_behind_it()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 600 });
+        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
 
         IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
         HtmlClipStyle Style(string id) => clips[id].Style ?? throw new AssertionException($"{id} has no style");
@@ -122,16 +132,55 @@ public sealed class PageClipStylesCefTests
     }
 
     [Test]
+    public async Task A_scale_leaves_the_box_scaled_against_the_radii_and_the_blur_that_are_written_in_the_pixels_of_the_page()
+    {
+        var client = new HtmlWorkerClient(_process);
+        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
+
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+        bool Shaped(string id) => (clips[id].Style ?? throw new AssertionException($"{id} has no style")).ShapedBox;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Shaped("scaled"), Is.True, "a scale of the transform");
+            Assert.That(Shaped("scaleprop"), Is.True, "the property that is called scale");
+            Assert.That(Shaped("zoomed"), Is.True, "a zoom");
+            Assert.That(Shaped("moved"), Is.False, "a translation, by the transform and by the property of that name, moves the box and nothing else");
+            Assert.That(Shaped("unit"), Is.False, "a scale of one is no scale");
+        }
+    }
+
+    [Test]
+    public async Task A_scale_of_what_holds_a_clip_scales_the_clip_too()
+    {
+        // The composition's root is scaled, as a page does to fit a screen: the box of each clip that the browser reports is scaled with it.
+        File.WriteAllText(
+            Path.Combine(_folder, "index.html"),
+            File.ReadAllText(Path.Combine(_folder, "index.html"))
+                .Replace("#root { position: relative; width: 400px; height: 800px; }", "#root { position: relative; width: 400px; height: 800px; transform: scale(1.25); transform-origin: 0 0; }", StringComparison.Ordinal));
+        var client = new HtmlWorkerClient(_process);
+        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 500, Height = 1000 });
+
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clips["plain"].Style!.ShapedBox, Is.True);
+            Assert.That(clips["moved"].Style!.ShapedBox, Is.True);
+        }
+    }
+
+    [Test]
     public async Task The_styles_are_left_out_of_an_answer_that_does_not_ask_for_them()
     {
         var client = new HtmlWorkerClient(_process);
-        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 600 });
+        await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 800 });
 
         IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clips, Has.Count.EqualTo(11));
+            Assert.That(clips, Has.Count.EqualTo(16));
             Assert.That(clips.Values.Select(c => c.Style), Is.All.Null);
             Assert.That(clips["plain"].PaintOrder, Is.GreaterThan(0));
         }

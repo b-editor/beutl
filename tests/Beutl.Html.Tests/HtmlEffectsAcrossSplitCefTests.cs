@@ -164,6 +164,41 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         });
     }
 
+    [TestCase("transform: scale(1.25);", TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_transform_is_drawn_by_the_page")]
+    [TestCase("scale: 1.25;", TestName = "A_backdrop_filter_on_a_clip_that_scales_by_its_scale_property_is_drawn_by_the_page")]
+    public void A_backdrop_filter_on_a_clip_that_scales_is_drawn_by_the_page(string scale)
+    {
+        // The glass is scaled up from its center, so its box is larger than the 160 by 120 that is written, and the blur and the radii of its
+        // corners are written in the pixels of the page and not of the scaled box: Beutl does not map it, and the page does it over a copy.
+        (string, string) scaled = ("border-radius: 16px;", "border-radius: 16px; " + scale);
+        var area = new Rect(0, 0, 120, 100);
+        string whole = Reference("composition-split", area, s_gray, zIndex: 15, scaled);
+        string folder = Page("composition-split", scaled);
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, folder, (scene, renderer) =>
+        {
+            AddRect(scene, "stripes", area, s_gray);
+            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using Bitmap frame = RenderAt(renderer, 1);
+            using Bitmap reference = Whole(page, 1);
+            SaveIfRequested(frame, "backdrop-filter-scaled-scene");
+            SaveIfRequested(reference, "backdrop-filter-scaled-reference");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(counter.DrawsOver.Select(d => d.Parts.ToString()), Is.EqualTo(new[] { "glass+label+mult" }), "the page draws the glass, and the clips above it, over a copy");
+                // Down the edge between the gray and the green, inside the scaled glass: the page's own, since the page drew it.
+                foreach (int y in new[] { 84, 92, 98, 100, 102, 108, 116 })
+                {
+                    AssertNear(Pixel(frame, 60, y), Pixel(reference, 60, y), $"the blurred edge at y = {y}", tolerance: 8);
+                }
+
+                // The glass reaches the left edge of the frame once it is scaled, where it did not, and it is not cut at its old box.
+                AssertNear(Pixel(frame, 4, 130), Pixel(reference, 4, 130), "the scaled glass past its box", tolerance: 8);
+            }
+        });
+    }
+
     [Test]
     public void A_mix_blend_mode_right_above_a_split_multiplies_with_what_beutl_drew_below_it()
     {
