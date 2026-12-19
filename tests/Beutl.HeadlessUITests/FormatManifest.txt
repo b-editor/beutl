@@ -906,6 +906,23 @@ Beutl.Utilities
 [Beutl.Engine]Beutl.Graphics:FallbackDrawable
   sealed
   keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Id, IsEnabled, Name, Opacity, Transform, TransformOrigin
+[Beutl.Engine]Beutl.Graphics:HtmlBooleanVariable
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:HtmlClip
+  sealed
+  keys: AlignmentX, AlignmentY, Animations, BlendMode, Expressions, FilterEffect, Height, Id, IsEnabled, Name, Opacity, Source, Transform, TransformOrigin, Variables, Width
+[Beutl.Engine]Beutl.Graphics:HtmlColorVariable
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:HtmlNumberVariable
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:HtmlTextVariable
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name, Value
+[Beutl.Engine]Beutl.Graphics:HtmlVariable
+  abstract
 [Beutl.Engine]Beutl.Graphics:ImageScriptParameter
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name, Value
@@ -941,6 +958,9 @@ Beutl.Utilities
   unsealed
   keys: Bitrate, CodecOptions, DestinationSize, FrameRate, Id, KeyframeRate, Name, SourceSize
 [Beutl.Engine]Beutl.Media.Source:CubeSource
+  sealed
+  keys: Animations, Expressions, Id, IsEnabled, Name
+[Beutl.Engine]Beutl.Media.Source:HtmlSource
   sealed
   keys: Animations, Expressions, Id, IsEnabled, Name
 [Beutl.Engine]Beutl.Media.Source:ImageSource

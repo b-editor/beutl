@@ -18,6 +18,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Beutl.Html\Beutl.Html.csproj" />
+    <!-- The tests that draw an HTML clip render a scene, and export it the way the editor and the agents do. -->
+    <ProjectReference Include="..\..\src\Beutl.ProjectSystem\Beutl.ProjectSystem.csproj" />
+    <ProjectReference Include="..\..\src\Beutl.Editor\Beutl.Editor.csproj" />
     <!-- The worker's request policy and file serving are tested in process. It compiles the version pin as well, as the
          host library does, so its types are reached through an alias. Referencing it also puts it next to the tests
          as a program of its own, as the application carries it, which is what the tests that draw real pages start. -->
@@ -26,6 +29,11 @@
 
   <ItemGroup>
     <None Include="Pages\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The shared GPU gate: a scene renders on the GPU, so a test that renders one says what it needs. -->
+    <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
   </ItemGroup>
 
 </Project>

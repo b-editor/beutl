@@ -1,0 +1,37 @@
+<ui:FAContentDialog x:Class="Beutl.Views.Dialogs.HtmlRendererInstallDialog"
+                    xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+                    xmlns:lang="using:Beutl.Language"
+                    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+                    xmlns:ui="using:FluentAvalonia.UI.Controls"
+                    xmlns:viewModels="clr-namespace:Beutl.ViewModels.Dialogs"
+                    Title="{x:Static lang:Strings.HtmlRendererInstallTitle}"
+                    d:DesignHeight="200"
+                    d:DesignWidth="400"
+                    x:CompileBindings="True"
+                    x:DataType="viewModels:HtmlRendererInstallDialogViewModel"
+                    CloseButtonText="{Binding CloseButtonText.Value}"
+                    mc:Ignorable="d">
+    <ui:FAContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMinWidth">480</x:Double>
+        <x:Double x:Key="ContentDialogMaxWidth">480</x:Double>
+    </ui:FAContentDialog.Resources>
+
+    <StackPanel Spacing="12">
+        <TextBlock IsVisible="{Binding !IsCompleted.Value}"
+                   Opacity="0.8"
+                   Text="{Binding Description}"
+                   TextWrapping="Wrap" />
+
+        <!-- Selectable so that the person can copy the reason an installation failed. -->
+        <SelectableTextBlock FontWeight="SemiBold"
+                             Text="{Binding ProgressText.Value}"
+                             TextWrapping="Wrap" />
+
+        <ProgressBar IsIndeterminate="{Binding IsIndeterminate.Value}"
+                     IsVisible="{Binding !IsCompleted.Value}"
+                     Maximum="{Binding ProgressMax.Value}"
+                     Value="{Binding ProgressValue.Value}" />
+    </StackPanel>
+</ui:FAContentDialog>

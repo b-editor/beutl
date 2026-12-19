@@ -123,7 +123,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 OnFrameRendered = renderedScene =>
                 {
                     graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(renderedScene);
-                    IReadOnlyList<string> failures = NodeGraphDiagnostics.CollectRenderFailures(graphRoots);
+                    IReadOnlyList<string> failures =
+                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderFailures(renderedScene)];
                     lock (graphWarningsLock)
                     {
                         foreach (string failure in failures)

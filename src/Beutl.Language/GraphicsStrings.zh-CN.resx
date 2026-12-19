@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>使用 C# 脚本和可编辑的参数绘制形状、文本和图像（程序化图形、画布 / procedural graphics, canvas）。</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>HTML 页面</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>按元素自身的时间逐帧绘制 HTML 页面；页面可以读取在此设置的变量（网页、浏览器 / web page, HTML, CSS, JavaScript, HyperFrames）。</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>变量</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>使用 SkSL 编写的 Skia 着色器处理图像（Skia 着色器、自定义着色器 / Skia shader, custom shader）。</value>
   </data>

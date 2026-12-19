@@ -14,6 +14,7 @@
         <InternalsVisibleTo Include="Beutl.Editor.Components" />
         <InternalsVisibleTo Include="Beutl.E2ETests" />
         <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
+        <InternalsVisibleTo Include="Beutl.Html.Tests" />
         <InternalsVisibleTo Include="Beutl.UnitTests" />
         <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     </ItemGroup>

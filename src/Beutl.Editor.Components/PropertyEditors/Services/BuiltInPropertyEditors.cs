@@ -103,6 +103,7 @@ internal static class BuiltInPropertyEditors
         Add<TextureSource?>(registry, p => new TextureSourceEditorViewModel(p), () => new TextureSourceEditor());
         Add<ModelSource?>(registry, p => new ModelSourceEditorViewModel(p), () => new ModelSourceEditor());
         Add<CubeSource?>(registry, p => new CubeSourceEditorViewModel(p), () => new CubeSourceEditor());
+        Add<HtmlSource?>(registry, p => new HtmlSourceEditorViewModel(p), () => new HtmlSourceEditor());
 
         Add<Brush?>(registry, p => new BrushEditorViewModel(p), () => new BrushEditor());
         Add<Pen?>(registry, p => new PenEditorViewModel(p), () => new PenEditor());

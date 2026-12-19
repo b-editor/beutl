@@ -560,6 +560,39 @@
   <data name="Cancel" xml:space="preserve">
     <value>Anuluj</value>
   </data>
+  <data name="HtmlRendererTitle" xml:space="preserve">
+    <value>Moduł renderowania HTML</value>
+  </data>
+  <data name="HtmlRendererMissing" xml:space="preserve">
+    <value>Strony HTML są rysowane za pomocą Chromium, który nie jest jeszcze zainstalowany.</value>
+  </data>
+  <data name="HtmlRendererInstall" xml:space="preserve">
+    <value>Zainstaluj</value>
+  </data>
+  <data name="HtmlRendererInstallTitle" xml:space="preserve">
+    <value>Zainstaluj moduł renderowania HTML</value>
+  </data>
+  <data name="HtmlRendererInstallDescription" xml:space="preserve">
+    <value>Strony HTML są rysowane za pomocą Chromium (CEF). Jest on pobierany jednorazowo z serwera kompilacji CEF, sprawdzany na podstawie sumy kontrolnej i zachowywany do dalszego użytku.</value>
+  </data>
+  <data name="HtmlRendererPreparing" xml:space="preserve">
+    <value>Przygotowywanie...</value>
+  </data>
+  <data name="HtmlRendererDownloading" xml:space="preserve">
+    <value>Pobieranie... {0} / {1} MB</value>
+  </data>
+  <data name="HtmlRendererVerifying" xml:space="preserve">
+    <value>Weryfikowanie pobranego pliku...</value>
+  </data>
+  <data name="HtmlRendererExtracting" xml:space="preserve">
+    <value>Rozpakowywanie...</value>
+  </data>
+  <data name="HtmlRendererInstalled" xml:space="preserve">
+    <value>Moduł renderowania HTML został zainstalowany.</value>
+  </data>
+  <data name="HtmlRendererInstallFailed" xml:space="preserve">
+    <value>Nie udało się zainstalować modułu renderowania HTML: {0}</value>
+  </data>
   <data name="Yes" xml:space="preserve">
     <value>Tak</value>
   </data>

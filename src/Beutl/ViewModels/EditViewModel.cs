@@ -185,6 +185,19 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
+        // The clips whose pages could not be drawn for want of the browser draw them once it is installed.
+        Observable.FromEvent(
+                handler => HtmlRendererInstallPolicy.Installed += handler,
+                handler => HtmlRendererInstallPolicy.Installed -= handler)
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ =>
+            {
+                if (_disposed || FrameCacheManager.Value.IsDisposed) return;
+                Renderer.Value.ClearAllCaches();
+                FrameCacheManager.Value.Clear();
+                Player.QueuePreviewRender();
+            })
+            .DisposeWith(_disposables);
         _fonts.Changed += OnFontsChanged;
         Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
             .DisposeWith(_disposables);

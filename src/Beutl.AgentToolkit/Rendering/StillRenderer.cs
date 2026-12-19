@@ -38,7 +38,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             time,
             renderScale,
             static (renderedScene, renderer, _) =>
-                (renderer.Snapshot(), NodeGraphDiagnostics.CollectRenderFailures(renderedScene)),
+                (renderer.Snapshot(), CollectRenderFailures(renderedScene)),
             fonts,
             cancellationToken).ConfigureAwait(false);
         using Bitmap snapshot = rendered;
@@ -58,6 +58,10 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             analysis,
             CreateActiveElementSummaries(scene, time));
     }
+
+    // What a node graph or an HTML clip failed on while the scene was drawn, which the render itself did not stop on.
+    private static IReadOnlyList<string> CollectRenderFailures(Scene scene)
+        => [.. NodeGraphDiagnostics.CollectRenderFailures(scene), .. HtmlClipDiagnostics.CollectRenderFailures(scene)];
 
     public ValueTask<Bitmap> RenderBitmapAsync(
         Scene scene,
@@ -91,7 +95,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
                 IReadOnlyList<RenderedTextBounds> textBounds =
                     CreateRenderedTextBounds(renderedScene, renderer, renderedTime);
                 Bitmap snapshot = renderer.Snapshot();
-                IReadOnlyList<string> graphFailures = NodeGraphDiagnostics.CollectRenderFailures(renderedScene);
+                IReadOnlyList<string> graphFailures = CollectRenderFailures(renderedScene);
                 return new RenderedFrameAnalysis(renderedTime, snapshot, textBounds, graphFailures);
             },
             fonts,

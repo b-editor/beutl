@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>Vẽ hình, văn bản và hình ảnh bằng script C# với các tham số có thể chỉnh sửa (procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>Trang HTML</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>Vẽ một trang HTML từng khung hình theo thời gian riêng của phần tử; trang có thể đọc các biến được đặt tại đây (trang web, trình duyệt / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>Biến</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Xử lý ảnh bằng shader Skia tùy chỉnh viết bằng SkSL (Skia shader, custom shader).</value>
   </data>

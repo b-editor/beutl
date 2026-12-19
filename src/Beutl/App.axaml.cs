@@ -25,6 +25,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Graphics.Backend;
 using Beutl.Helpers;
+using Beutl.Html;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.NodeGraph.Composition;
@@ -84,7 +85,11 @@ public sealed class App : Application
         _notifications = new NotificationService(new NotificationServiceHandler(() => _windows?.FindLastUsedView()));
         _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig, () => _runtime?.LastUsedWindow);
         _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications, () => _runtime);
-        _decoders = new DecoderRegistry(configuration.ExtensionConfig);
+        _decoders = new DecoderRegistry(configuration.ExtensionConfig)
+        {
+            // HTML clips are drawn by CEF in a worker. It is installed when the person agrees to it.
+            HtmlPages = new CefHtmlPageProvider(new HtmlRendererInstallPolicy(_notifications)),
+        };
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
         _sessionId = sessionId;

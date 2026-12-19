@@ -1,0 +1,210 @@
+﻿using Beutl.Media;
+using Beutl.Media.Html;
+using Beutl.Media.Pixel;
+
+namespace Beutl.Html.Tests;
+
+/// <summary>The engine's browser, backed by the worker: what it opens, what it draws, and what it does without CEF.</summary>
+[TestFixture]
+[NonParallelizable]
+public sealed class CefHtmlPageProviderTests
+{
+    private HtmlWorkerProcess? _process;
+
+    [TearDown]
+    public void StopWorker() => _process?.Dispose();
+
+    private CefHtmlPageProvider CreateProvider(Func<string?> root, ICefInstallPolicy? policy = null)
+    {
+        _process = new HtmlWorkerProcess(root, AppContext.BaseDirectory);
+        return new CefHtmlPageProvider(policy, new HtmlWorkerClient(_process));
+    }
+
+    private static HtmlPageRequest Request(string page, int width = 400, int height = 200, float scale = 1f)
+        => new(CefTestEnvironment.PageFolder(page), "index.html", width, height, scale);
+
+    [Test]
+    public void A_page_file_that_is_not_there_is_reported_without_starting_a_worker()
+    {
+        CefHtmlPageProvider provider = CreateProvider(() => null);
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(
+            () => provider.Open(new HtmlPageRequest(Path.GetTempPath(), "beutl-missing-" + Guid.NewGuid().ToString("N") + ".html", 8, 8), CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.PageMissing));
+            Assert.That(_process!.IsRunning, Is.False);
+        }
+    }
+
+    [Test]
+    public void Without_CEF_the_browser_is_reported_as_missing_and_the_policy_is_asked_once()
+    {
+        int asked = 0;
+        CefHtmlPageProvider provider = CreateProvider(() => null, new DelegatePolicy((CancellationToken _, out string? failure) =>
+        {
+            asked++;
+            failure = "Not installed, and the person said no.";
+            return false;
+        }));
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
+            Assert.That(failure.Message, Is.EqualTo("Not installed, and the person said no."));
+            Assert.That(asked, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void Without_a_policy_the_browser_is_reported_as_missing_too()
+    {
+        CefHtmlPageProvider provider = CreateProvider(() => null);
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+
+        Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
+    }
+
+    [Test]
+    public void A_policy_that_cannot_install_is_not_asked_again_by_the_same_open()
+    {
+        int asked = 0;
+        // It says it installed, but CEF is still not there: the page is not opened in a loop.
+        CefHtmlPageProvider provider = CreateProvider(() => null, new DelegatePolicy((CancellationToken _, out string? failure) =>
+        {
+            asked++;
+            failure = null;
+            return true;
+        }));
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
+            Assert.That(asked, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void A_policy_that_installs_lets_the_same_open_go_on_and_draw_the_page()
+    {
+        CefTestEnvironment.RequireRenderer();
+        bool installed = false;
+        CefHtmlPageProvider provider = CreateProvider(() => installed ? CefTestEnvironment.Root : null, new DelegatePolicy((CancellationToken _, out string? failure) =>
+        {
+            installed = true;
+            failure = null;
+            return true;
+        }));
+
+        using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
+        using Bitmap frame = page.Render(0.5, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(installed, Is.True);
+            Assert.That(page.HasFrameContract, Is.True);
+            Assert.That(page.Duration, Is.EqualTo(2.0));
+            Assert.That(frame.Width, Is.EqualTo(400));
+            Assert.That(frame.Height, Is.EqualTo(200));
+        }
+    }
+
+    [Test]
+    public void A_page_is_drawn_as_premultiplied_srgb_pixels_that_are_transparent_where_nothing_is_drawn()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+
+        using IHtmlPage page = provider.Open(Request("alpha", 400, 200), CancellationToken.None);
+        using Bitmap frame = page.Render(0, null, CancellationToken.None);
+
+        Bgra8888 half = frame.GetRow<Bgra8888>(50)[50];
+        Bgra8888 solid = frame.GetRow<Bgra8888>(50)[150];
+        Bgra8888 empty = frame.GetRow<Bgra8888>(150)[300];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(frame.ColorType, Is.EqualTo(BitmapColorType.Bgra8888));
+            Assert.That(frame.AlphaType, Is.EqualTo(BitmapAlphaType.Premul));
+            Assert.That(frame.ColorSpace.IsSrgb, Is.True);
+            Assert.That((solid.B, solid.G, solid.R, solid.A), Is.EqualTo(((byte)255, (byte)0, (byte)0, (byte)255)));
+            // Half red over nothing, multiplied by its alpha: red is half, and so is alpha.
+            Assert.That(half.A, Is.InRange(126, 129));
+            Assert.That(half.R, Is.InRange(126, 129));
+            Assert.That((half.G, half.B), Is.EqualTo(((byte)0, (byte)0)));
+            Assert.That((empty.B, empty.G, empty.R, empty.A), Is.EqualTo(((byte)0, (byte)0, (byte)0, (byte)0)));
+        }
+    }
+
+    [Test]
+    public void A_page_is_seeked_to_each_time_it_is_asked_to_draw_and_is_drawn_at_twice_the_density_when_asked()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+
+        using IHtmlPage page = provider.Open(Request("seek-box", 400, 200, 2f), CancellationToken.None);
+        using Bitmap atStart = page.Render(0, null, CancellationToken.None);
+        using Bitmap atHalf = page.Render(0.5, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((atStart.Width, atStart.Height), Is.EqualTo((800, 400)));
+            // The box is 100 CSS pixels wide, at 0 and then at 100 pixels.
+            Assert.That(atStart.GetRow<Bgra8888>(200)[100].R, Is.EqualTo(255));
+            Assert.That(atStart.GetRow<Bgra8888>(200)[300].A, Is.Zero);
+            Assert.That(atHalf.GetRow<Bgra8888>(200)[100].A, Is.Zero);
+            Assert.That(atHalf.GetRow<Bgra8888>(200)[300].R, Is.EqualTo(255));
+        }
+    }
+
+    [Test]
+    public void The_variables_given_to_a_page_are_the_ones_it_reads_and_a_change_loads_it_again()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+
+        using IHtmlPage page = provider.Open(
+            Request("variables-seek", 100, 100) with { VariablesJson = """{"color":"#ff0000"}""" }, CancellationToken.None);
+        using Bitmap red = page.Render(0, """{"color":"#ff0000"}""", CancellationToken.None);
+        using Bitmap blue = page.Render(0, """{"color":"#0000ff"}""", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(red.GetRow<Bgra8888>(50)[50].R, Is.EqualTo(255));
+            Assert.That(blue.GetRow<Bgra8888>(50)[50].B, Is.EqualTo(255));
+            Assert.That(blue.GetRow<Bgra8888>(50)[50].R, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void A_worker_that_is_killed_fails_the_next_frame_with_the_providers_exception_and_a_new_page_opens()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
+        using (page)
+        {
+            page.Render(0, null, CancellationToken.None).Dispose();
+            _process!.Kill();
+
+            HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => page.Render(0.5, null, CancellationToken.None));
+            Assert.That(failure!.Failure, Is.EqualTo(HtmlPageFailure.Failed));
+        }
+
+        using IHtmlPage again = provider.Open(Request("seek-box"), CancellationToken.None);
+        using Bitmap frame = again.Render(0.5, null, CancellationToken.None);
+        Assert.That(frame.GetRow<Bgra8888>(100)[150].R, Is.EqualTo(255));
+    }
+
+    private sealed class DelegatePolicy(DelegatePolicy.TryEnsure ensure) : ICefInstallPolicy
+    {
+        public delegate bool TryEnsure(CancellationToken cancellationToken, out string? failure);
+
+        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure) => ensure(cancellationToken, out failure);
+    }
+}

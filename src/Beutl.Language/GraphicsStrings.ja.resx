@@ -2884,6 +2884,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>C# スクリプトで図形やテキスト、画像を描きます。編集可能なパラメーターで描画内容を変えられます（プロシージャル描画、キャンバス / procedural graphics, canvas）。</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>HTMLページ</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>要素自身の時間に合わせてHTMLページを1フレームずつ描画します。ページはここで設定した変数を読み取れます（Webページ、ブラウザー / web page, HTML, CSS, JavaScript, HyperFrames）。</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>変数</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>SkSLで書いたSkiaシェーダーで画像を加工します（Skiaシェーダー、カスタムシェーダー / Skia shader, custom shader）。</value>
   </data>
