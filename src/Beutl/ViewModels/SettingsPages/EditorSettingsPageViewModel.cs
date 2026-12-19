@@ -23,7 +23,9 @@ public sealed class SharedMediaFolderRowViewModel(string name, string location, 
 
     public bool HasRemote => Remote is not null;
 
-    public string RepositoryText { get; } = string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
+    public string? RepositoryText { get; } = string.IsNullOrEmpty(remote)
+        ? null
+        : string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
 
     public bool CanPublish => !IsMissing && !HasRemote;
 }

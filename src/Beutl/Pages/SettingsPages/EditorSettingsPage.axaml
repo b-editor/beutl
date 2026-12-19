@@ -165,8 +165,7 @@
                                 <DataTemplate x:DataType="vm:SharedMediaFolderRowViewModel">
                                     <ctrls:OptionsDisplayItem Header="{Binding Name}"
                                                               Description="{Binding Location}"
-                                                              DescriptionLine="{Binding RepositoryText}"
-                                                              DescriptionLineVisible="{Binding HasRemote}">
+                                                              DescriptionLine="{Binding RepositoryText}">
                                         <ctrls:OptionsDisplayItem.Icon>
                                             <icons:FluentIcon Icon="Folder" />
                                         </ctrls:OptionsDisplayItem.Icon>

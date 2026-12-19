@@ -84,7 +84,7 @@
                                                   FontSize="12"
                                                   FontWeight="Normal"
                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                  IsVisible="{TemplateBinding DescriptionLineVisible}"
+                                                  IsVisible="{TemplateBinding DescriptionLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                   TextTrimming="CharacterEllipsis"
                                                   TextWrapping="Wrap" />
                             </StackPanel>
