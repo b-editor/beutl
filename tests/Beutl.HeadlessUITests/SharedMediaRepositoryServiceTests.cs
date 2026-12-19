@@ -335,6 +335,48 @@ public sealed class SharedMediaRepositoryServiceTests
         }
     }
 
+    // Two scene tabs wait for the same pull, and the tab that started it closes while it runs.
+    [AvaloniaTest]
+    public async Task PullIfStaleAsync_finishes_a_shared_pull_for_another_caller_when_the_caller_that_started_it_stops_waiting()
+    {
+        using var environment = new IsolatedGitEnvironment();
+        string gitExe = FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-pull-shared-").FullName;
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(gitExe, Path.Combine(work, "origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await InitializeRepositoryAsync(gitExe, footage, origin);
+            await CommitAndPushAsync(gitExe, footage, "existing.png", "old\n", "initial media");
+            string peer = Path.Combine(work, "peer");
+            await RunGitAsync(gitExe, work, "clone", "--branch", "main", origin, peer);
+            await RunGitAsync(gitExe, peer, "config", "user.name", "Peer");
+            await RunGitAsync(gitExe, peer, "config", "user.email", "peer@example.invalid");
+            await RunGitAsync(gitExe, peer, "config", "commit.gpgsign", "false");
+            await CommitAndPushFileAsync(gitExe, peer, "new.png", s_png, "peer media");
+
+            using var service = new SharedMediaRepositoryService(CreateLocator(gitExe));
+            using var first = new CancellationTokenSource();
+            service.PullAttemptedForTesting = _ => first.Cancel();
+
+            Task<bool> firstWait = service.PullIfStaleAsync(footage, first.Token);
+            Task<bool> secondWait = service.PullIfStaleAsync(footage, CancellationToken.None);
+
+            bool pulled = await secondWait;
+            Assert.CatchAsync<OperationCanceledException>(() => firstWait);
+            byte[] pulledBytes = await File.ReadAllBytesAsync(Path.Combine(footage, "new.png"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(pulled, Is.True);
+                Assert.That(pulledBytes, Is.EqualTo(s_png));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     internal static GitInstallationLocator CreateLocator(string gitExe)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitExe } });
 

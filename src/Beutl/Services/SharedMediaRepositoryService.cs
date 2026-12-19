@@ -27,6 +27,7 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         new(StringComparer.FromComparison(PathBoundary.Comparison));
     private readonly Dictionary<string, DateTimeOffset> _lastPullAttempts =
         new(StringComparer.FromComparison(PathBoundary.Comparison));
+    private readonly CancellationTokenSource _lifetime = new();
     private bool _disposed;
 
     public SharedMediaRepositoryService(
@@ -83,6 +84,7 @@ internal sealed class SharedMediaRepositoryService : IDisposable
 
         Task<bool> pull;
         TaskCompletionSource<bool>? completion = null;
+        CancellationToken lifetime = default;
         lock (_locationLock)
         {
             if (_disposed)
@@ -102,11 +104,14 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                 completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                 pull = completion.Task;
                 _inFlightPulls[key] = pull;
+                lifetime = _lifetime.Token;
             }
         }
 
+        // Every scan that waits for the folder shares the pull, so it runs as long as the service does: a caller's token
+        // only ends that caller's wait, and closing one tab does not stop the pull another tab waits for.
         if (completion is not null)
-            _ = RunPullAsync(key, location, completion, ct);
+            _ = RunPullAsync(key, location, completion, lifetime);
 
         return await pull.WaitAsync(ct).ConfigureAwait(false);
     }
@@ -118,12 +123,15 @@ internal sealed class SharedMediaRepositoryService : IDisposable
             if (_disposed)
                 return;
             _disposed = true;
+            _lifetime.Cancel();
             foreach (SemaphoreSlim gate in _locationGates.Values)
                 gate.Dispose();
             _locationGates.Clear();
             _inFlightPulls.Clear();
             _lastPullAttempts.Clear();
         }
+
+        _lifetime.Dispose();
     }
 
     private async Task RunPullAsync(
