@@ -249,6 +249,47 @@ public sealed class HtmlClipEditorTests
     }
 
     [AvaloniaTest]
+    public void The_install_notification_comes_again_when_no_window_could_show_it()
+    {
+        if (!CefInstaller.IsSupported)
+        {
+            Assert.Ignore("CEF is not offered for this operating system and processor.");
+        }
+
+        var notifications = new HostlessNotifications();
+        var policy = new HtmlRendererInstallPolicy(notifications);
+        string? previous = Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable);
+        // A folder that holds no CEF, so that none is installed.
+        Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, _directory);
+        try
+        {
+            // The first page asks, but nothing can show the question, which the service reports to the notification.
+            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
+            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
+
+            Assert.That(notifications.Shown, Is.EqualTo(2), "Nobody was asked by the first, so the next page asks again.");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, previous);
+        }
+    }
+
+    // The real notification service with nothing behind it: it cannot show a notification, and says so to the notification.
+    private sealed class HostlessNotifications : INotificationService
+    {
+        private readonly NotificationService _service = new();
+
+        public int Shown { get; private set; }
+
+        public void Show(Notification notification)
+        {
+            Shown++;
+            _service.Show(notification);
+        }
+    }
+
+    [AvaloniaTest]
     public void The_install_dialog_shows_the_progress_of_a_download()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
