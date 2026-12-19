@@ -17,6 +17,9 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
     /// <summary>What each question about the order of the clips was asked at, and what the page said.</summary>
     public List<(double Seconds, string Answer)> Orders { get; } = [];
 
+    /// <summary>The time of each question about the clips, and whether it wanted their styles.</summary>
+    public List<(double Seconds, bool Styles)> Questions { get; } = [];
+
     public int Opened { get; private set; }
 
     public int DrawCount
@@ -100,14 +103,23 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
         }
 
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => QueryClips(seconds, variablesJson, includeStyles: false, cancellationToken)
+                ?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
+
+        // The question the engine asks, which is about the order and, where something is behind the clips, about their styles too.
+        public IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
         {
-            IReadOnlyDictionary<string, int>? order = owner.SupportsClipSets ? page.GetPaintOrder(seconds, variablesJson, cancellationToken) : null;
+            IReadOnlyDictionary<string, HtmlClipInfo>? clips = owner.SupportsClipSets
+                ? page.QueryClips(seconds, variablesJson, includeStyles, cancellationToken)
+                : null;
             lock (owner._lock)
             {
-                owner.Orders.Add((seconds, order is null ? "null" : string.Join(",", order.OrderBy(p => p.Value).Select(p => $"{p.Key}={p.Value}"))));
+                owner.Orders.Add((seconds, clips is null ? "null" : string.Join(",", clips.OrderBy(p => p.Value.PaintOrder).Select(p => $"{p.Key}={p.Value.PaintOrder}"))));
+                owner.Questions.Add((seconds, includeStyles));
             }
 
-            return order;
+            return clips;
         }
 
         public void Dispose() => page.Dispose();

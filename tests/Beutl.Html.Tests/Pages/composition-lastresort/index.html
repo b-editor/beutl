@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 400px; height: 200px; }
+  .clip { position: absolute; }
+  /* Three stripes, red over green over blue. */
+  #stripes { left: 0; top: 0; width: 400px; height: 200px; z-index: 10;
+             background: linear-gradient(to bottom, rgb(255, 0, 0) 0 33%, rgb(0, 200, 0) 33% 66%, rgb(0, 0, 255) 66% 100%); }
+  /* A panel that turns what is behind it to sepia, which Beutl has no effect for. */
+  #sepia { left: 40px; top: 30px; width: 200px; height: 140px; z-index: 20; backdrop-filter: sepia(1); }
+  /* A label that moves with the time, over the rest. */
+  #label { top: 150px; width: 60px; height: 30px; z-index: 30; background: rgb(255, 255, 255); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="400" data-height="200">
+  <div id="stripes" class="clip" data-start="0" data-duration="4" data-track-index="0"></div>
+  <div id="sepia" class="clip" data-start="0" data-duration="4" data-track-index="1"></div>
+  <div id="label" class="clip" data-start="0" data-duration="4" data-track-index="2"></div>
+  <!--beutl-->
+</div>
+<script>
+  window.__hf = {
+    duration: 4,
+    seek: function (t) { document.getElementById('label').style.left = (10 + t * 80) + 'px'; }
+  };
+</script>
+</body>
+</html>

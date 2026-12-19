@@ -986,9 +986,9 @@ internal sealed class PageSession : IPageEvents
             facts.Add(new PageClipFact(painted[i].Id, i + 1, stacking?.Contains(painted[i].Node) == true));
         }
 
-        foreach ((string id, int node) in unpainted)
+        foreach ((string id, int nodeIndex) in unpainted)
         {
-            facts.Add(new PageClipFact(id, 0, stacking?.Contains(node) == true));
+            facts.Add(new PageClipFact(id, 0, stacking?.Contains(nodeIndex) == true));
         }
 
         return facts;
