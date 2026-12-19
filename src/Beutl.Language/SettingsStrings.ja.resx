@@ -683,7 +683,7 @@
   </data>
 
   <data name="AiAgents_ManualRemoval" xml:space="preserve">
-    <value>コメントを保持するため、{0} から beutl-agent と、旧設定の beutl-live があれば手動で削除してください。</value>
+    <value>{0} から beutl-agent と、旧設定の beutl-live があれば手動で削除してください。</value>
   </data>
 
   <data name="AiAgents_InstallCompleted" xml:space="preserve">

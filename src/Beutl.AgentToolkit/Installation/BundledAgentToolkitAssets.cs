@@ -61,6 +61,17 @@ public static class BundledAgentToolkitAssets
             "Beutl.AgentToolkit.Installation.Assets.agents.beutl-agent-look-applier.md"),
     ];
 
+    // Before the manifest stored the kind, subagents shipped as standalone Markdown files
+    // or their Codex TOML equivalents. Skill files live inside a skill folder.
+    internal static AgentToolkitAssetKind LegacyKind(string path)
+    {
+        string name = Path.GetFileName(path);
+        return s_descriptors.Any(asset => asset.Kind == AgentToolkitAssetKind.Subagent
+            && (asset.RelativePath == name || Path.ChangeExtension(asset.RelativePath, ".toml") == name))
+            ? AgentToolkitAssetKind.Subagent
+            : AgentToolkitAssetKind.Skill;
+    }
+
     public static IReadOnlyList<AgentToolkitAsset> Load()
     {
         Assembly assembly = typeof(BundledAgentToolkitAssets).Assembly;

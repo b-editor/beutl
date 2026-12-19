@@ -687,7 +687,7 @@
   </data>
 
   <data name="AiAgents_ManualRemoval" xml:space="preserve">
-    <value>To preserve comments, remove beutl-agent and any old beutl-live entry manually from {0}.</value>
+    <value>Remove beutl-agent and any old beutl-live entry manually from {0}.</value>
   </data>
 
   <data name="AiAgents_InstallCompleted" xml:space="preserve">

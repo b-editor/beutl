@@ -50,7 +50,10 @@ public static class AgentToolkitInstaller
             await File.WriteAllTextAsync(targetPath, content, cancellationToken).ConfigureAwait(false);
             installedFiles.Add(targetPath);
             assetFileRecords.Add(new InstalledFileRecord(
-                targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content)));
+                targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content))
+            {
+                Kind = asset.Kind,
+            });
         }
 
         string? mcpConfigPath = null;
@@ -82,19 +85,22 @@ public static class AgentToolkitInstaller
         };
     }
 
-    // A commented JSON file needs a manual edit. Keep its target recorded until the edit is done.
+    internal static string[] ServerNames() => [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
+
+    // Keep the target recorded until any required manual edit is done.
     internal static async Task<bool> RemoveMcpAsync(
-        string path, McpConfigFormat format, string serversProperty, CancellationToken cancellationToken = default)
+        InstalledMcpTarget target, McpConfigFormat fallbackFormat, string fallbackProperty,
+        CancellationToken cancellationToken = default)
     {
-        path = FilePathComparison.ResolveCanonicalPath(path);
+        string path = FilePathComparison.ResolveCanonicalPath(target.Location);
         if (!File.Exists(path))
             return true;
 
         string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
-        string[] names = [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
-        string? updated = format == McpConfigFormat.CodexToml
-            ? CodexMcpConfigWriter.Remove(text, serversProperty, names)
-            : JsonMcpConfigWriter.Remove(text, path, serversProperty, names);
+        string property = target.ServersPropertyName ?? fallbackProperty;
+        string? updated = (target.ConfigFormat ?? fallbackFormat) == McpConfigFormat.CodexToml
+            ? CodexMcpConfigWriter.Remove(text, property, ServerNames())
+            : JsonMcpConfigWriter.Remove(text, path, property, ServerNames(), target.ServersPropertyName is null);
         if (updated is null)
             return false;
 

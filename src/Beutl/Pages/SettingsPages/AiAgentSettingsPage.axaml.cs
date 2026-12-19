@@ -1,17 +1,17 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input.Platform;
-using Avalonia.Media;
-using Beutl.Editor.Components.Helpers;
-using FluentAvalonia.UI.Controls;
-using UninstallDestinations = Beutl.ViewModels.SettingsPages.AiAgentSettingsPageViewModel.UninstallDestinations;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Beutl.Editor.Components;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.ViewModels.SettingsPages;
+using FluentAvalonia.UI.Controls;
 using FluentIcons.Avalonia.Fluent;
 using FluentIcons.Common;
+using UninstallDestinations = Beutl.ViewModels.SettingsPages.AiAgentSettingsPageViewModel.UninstallDestinations;
 
 namespace Beutl.Pages.SettingsPages;
 

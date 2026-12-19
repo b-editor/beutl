@@ -540,6 +540,128 @@ public sealed class AiAgentSettingsPageViewModelTests
     }
 
     [AvaloniaTest]
+    [TestCase("skills", "skills/agents", true, false)]
+    [TestCase("agents/skills", "agents", false, false)]
+    [TestCase("shared", "shared", true, true)]
+    [TestCase("skills", "skills/agents", true, true)]
+    public async Task Overlapping_destinations_preserve_the_unchecked_component(
+        string skills, string agents, bool removeSkills, bool legacy)
+    {
+        string path = AgentToolkitInstallManifestStore.GetDefaultPath();
+        File.Delete(path);
+        using var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig());
+        vm.SelectedAgent.Value = Choice(vm, AiAgentSettingsPageViewModel.CustomAgentId);
+        vm.ProjectRoot.Value = Path.Combine(BeutlHomeIsolation.CurrentHome!, Guid.NewGuid().ToString("N"));
+        vm.SkillsDirectory.Value = skills;
+        vm.SubagentsDirectory.Value = agents;
+        vm.InstallMcp.Value = false;
+        await vm.InstallAsync();
+
+        var manifest = AgentToolkitInstallManifestStore.Load(path)!;
+        var keep = removeSkills ? AgentToolkitAssetKind.Subagent : AgentToolkitAssetKind.Skill;
+        string[] expected = manifest.Files.Where(f => f.Kind == keep).Select(f => f.Path).ToArray();
+        Assert.That(expected, Is.Not.Empty);
+        if (legacy)
+            AgentToolkitInstallManifestStore.Save(path, manifest with
+            {
+                Files = manifest.Files.Select(f => f with { Kind = null }).ToArray(),
+            });
+
+        vm.InstallSkills.Value = removeSkills;
+        vm.InstallSubagents.Value = !removeSkills;
+        await vm.InstallAsync();
+        Assert.That(manifest.Files.All(f => File.Exists(f.Path)), Is.True, vm.Status.Value);
+        await vm.UninstallAsync(d => ConfirmAll(removeSkills ? d with { Subagents = null } : d with { Skills = null }));
+        Assert.That(manifest.Files.Select(f => f.Path).Where(File.Exists), Is.EquivalentTo(expected), vm.Status.Value);
+        Assert.That(AgentToolkitInstallManifestStore.Load(path)!.Files.Select(f => f.Path), Is.EquivalentTo(expected));
+        UninstallDestinations? offered = null;
+        await vm.UninstallAsync(d =>
+        {
+            offered = d;
+            return ConfirmAll(d);
+        });
+        Assert.That(offered, Is.Not.Null);
+        Assert.That(offered!.Skills is null, Is.EqualTo(removeSkills));
+        Assert.That(offered.Subagents is null, Is.EqualTo(!removeSkills));
+        Assert.That(vm.IsInstalled.Value, Is.False);
+    }
+
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Invalid_unused_destinations_do_not_hide_uninstall(bool mcpOnly)
+    {
+        using var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig());
+        vm.SelectedAgent.Value = Choice(vm, AiAgentSettingsPageViewModel.CustomAgentId);
+        vm.ProjectRoot.Value = Path.Combine(BeutlHomeIsolation.CurrentHome!, Guid.NewGuid().ToString("N"));
+        vm.InstallSkills.Value = !mcpOnly;
+        vm.InstallSubagents.Value = false;
+        vm.InstallMcp.Value = mcpOnly;
+        vm.McpCommand.Value = "beutl-mcp";
+        vm.SkillsDirectory.Value = mcpOnly ? "../unused" : "skills";
+        vm.SubagentsDirectory.Value = "../unused";
+        vm.McpConfigFileName.Value = mcpOnly ? "config.json" : "../unused";
+        await vm.InstallAsync();
+        Assert.That(vm.IsInstalled.Value, Is.True, vm.Status.Value);
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(vm.IsInstalled.Value, Is.False, vm.Status.Value);
+    }
+
+    [AvaloniaTest]
+    public async Task Legacy_json_registration_survives_a_changed_property_until_removed()
+    {
+        string path = AgentToolkitInstallManifestStore.GetDefaultPath();
+        string root = FilePathComparison.ResolveCanonicalPath(
+            Directory.CreateDirectory(Path.Combine(BeutlHomeIsolation.CurrentHome!, Guid.NewGuid().ToString("N"))).FullName);
+        string config = Path.Combine(root, ".mcp.json");
+        const string original = """{"amp":{"mcpServers":{"beutl-agent":{},"other":{}}}}""";
+        File.WriteAllText(config, original);
+        AgentToolkitInstallManifestStore.Save(path, new AgentToolkitInstallManifest(
+            "old", [], 1, [new InstalledMcpTarget(config, true, 1)]));
+        using var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig());
+        vm.SelectedAgent.Value = Choice(vm, AiAgentSettingsPageViewModel.CustomAgentId);
+        vm.ProjectRoot.Value = root;
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(File.ReadAllText(config), Is.EqualTo(original));
+        Assert.That(vm.IsInstalled.Value, Is.True);
+        Assert.That(vm.Status.Value, Does.Contain(config));
+
+        vm.McpServersPropertyName.Value = "amp.mcpServers";
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(File.ReadAllText(config), Does.Contain("other").And.Not.Contain("beutl-agent"));
+        Assert.That(vm.IsInstalled.Value, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task Cli_removal_retries_legacy_failure_when_the_current_entry_is_already_gone()
+    {
+        string path = AgentToolkitInstallManifestStore.GetDefaultPath();
+        AgentToolkitInstallManifestStore.Save(path, new AgentToolkitInstallManifest(
+            "old", [], 1, [new InstalledMcpTarget("Claude Code (Global)", false, 1)]));
+        var calls = new List<string>();
+        using var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig())
+        {
+            RunMcpCli = command =>
+            {
+                calls.Add(command.Arguments.Last());
+                return Task.FromResult(calls.Count switch
+                {
+                    2 => new McpCliResult(false, 1, "access denied"),
+                    3 => new McpCliResult(false, 1, "No MCP server named \"beutl-agent\" in user scope"),
+                    _ => new McpCliResult(true, 0, ""),
+                });
+            },
+        };
+
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(vm.Status.Value, Does.Contain("access denied"));
+        Assert.That(vm.IsInstalled.Value, Is.True);
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(calls, Is.EqualTo(new[] { "beutl-agent", "beutl-live", "beutl-agent", "beutl-live" }));
+        Assert.That(vm.IsInstalled.Value, Is.False);
+    }
+
+    [AvaloniaTest]
     public async Task Uninstall_keeps_commented_json_and_retries_after_manual_removal()
     {
         File.Delete(AgentToolkitInstallManifestStore.GetDefaultPath());

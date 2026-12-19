@@ -4,7 +4,10 @@ using System.Text.Json;
 
 namespace Beutl.AgentToolkit.Installation;
 
-public sealed record InstalledFileRecord(string Path, string Sha256);
+public sealed record InstalledFileRecord(string Path, string Sha256)
+{
+    public AgentToolkitAssetKind? Kind { get; init; }
+}
 
 /// <summary>
 /// One place an install put the Beutl MCP entry, with the layout it wrote there: a configuration
