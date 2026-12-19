@@ -208,7 +208,15 @@ internal sealed class HtmlCompositionSync : IDisposable
 
             foreach (string path in Paths)
             {
-                ReconcileCore(path, force: true, historyName: null);
+                try
+                {
+                    ReconcileCore(path, force: true, historyName: null);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // A composition that cannot be followed is left as it is, and does not keep the scene from opening.
+                    s_logger.LogError(ex, "The composition {Path} could not be read when the scene was opened.", path);
+                }
             }
 
             _following = true;
@@ -266,6 +274,19 @@ internal sealed class HtmlCompositionSync : IDisposable
             return;
         }
 
+        try
+        {
+            FollowChildren(e);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // What an element holds can be anything a file says; it must never break an edit of the scene.
+            s_logger.LogError(ex, "Following the elements of scene {Scene} failed.", _scene.Id.Value);
+        }
+    }
+
+    private void FollowChildren(NotifyCollectionChangedEventArgs e)
+    {
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             foreach (Element element in _watched.Keys.ToArray())
@@ -578,20 +599,27 @@ internal sealed class HtmlCompositionSync : IDisposable
             return;
         }
 
-        if (HtmlCompositionElements.FindTie(element) is not { } tie
-            || HtmlCompositionElements.GetPath(tie) is not { } path
-            || tie.ClipId.Value is not { Length: > 0 } clipId)
+        try
         {
-            return;
-        }
+            if (HtmlCompositionElements.FindTie(element) is not { } tie
+                || HtmlCompositionElements.GetPath(tie) is not { } path
+                || tie.ClipId.Value is not { Length: > 0 } clipId)
+            {
+                return;
+            }
 
-        Placement placement = EnsurePlacement(path);
-        lock (_gate)
+            Placement placement = EnsurePlacement(path);
+            lock (_gate)
+            {
+                placement.Dirty[clipId] = placement.Dirty.GetValueOrDefault(clipId) | kind;
+            }
+
+            _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            placement.Dirty[clipId] = placement.Dirty.GetValueOrDefault(clipId) | kind;
+            s_logger.LogError(ex, "Noting an edit of element {Element} failed.", element.Id.Value);
         }
-
-        _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
     }
 
     private void MarkVariable(Placement placement, HtmlVariable variable)

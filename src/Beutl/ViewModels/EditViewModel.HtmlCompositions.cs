@@ -22,7 +22,15 @@ public sealed partial class EditViewModel
         var sync = new HtmlCompositionSync(Scene, new HtmlCompositionHost(this));
         _htmlCompositions = sync;
         sync.DisposeWith(_disposables);
-        sync.Start();
+        try
+        {
+            sync.Start();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // The scene opens without its compositions followed, rather than not at all.
+            _logger.LogError(ex, "Following the HTML compositions of scene ({SceneId}) failed.", SceneId);
+        }
     }
 
     private sealed class HtmlCompositionHost(EditViewModel editor) : IHtmlCompositionHost
