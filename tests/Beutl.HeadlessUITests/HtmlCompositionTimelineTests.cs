@@ -193,7 +193,7 @@ public sealed class HtmlCompositionTimelineTests
             HeadlessCapture.SaveIfRequested(window, "html-composition", "timeline");
 
             string?[] shown = [.. view.GetVisualDescendants().OfType<ElementView>().Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value)];
-            Assert.That(shown, Is.SupersetOf(new[] { "index", "intro", "scene-2", "title", "Caption" }));
+            Assert.That(shown, Is.SupersetOf(new[] { "film", "intro", "scene-2", "title", "Caption" }));
         }
         finally
         {

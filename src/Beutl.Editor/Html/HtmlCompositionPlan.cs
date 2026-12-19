@@ -156,8 +156,8 @@ internal static class HtmlCompositionPlanner
     /// </summary>
     /// <remarks>
     /// A composition is a file that anyone can write, and Beutl opens what it names without asking, so a source that leaves the
-    /// folder of the composition (a path above it, an absolute path, a network share or a link that leads out) is not read: the clip
-    /// stays in the page, which reaches only its own folder as well.
+    /// folder of the composition (a path above it, an absolute path, a network share) or that goes through a link is not read: the
+    /// clip stays in the page, which reaches only its own folder as well.
     /// </remarks>
     public static string? ResolveLocalPath(string folder, string src)
     {
@@ -197,7 +197,7 @@ internal static class HtmlCompositionPlanner
 
         string root = System.IO.Path.GetFullPath(folder);
         string full = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, text.Replace('/', System.IO.Path.DirectorySeparatorChar)));
-        return IsInside(root, full) && !LeavesThroughLink(root, full) ? full : null;
+        return IsInside(root, full) && !PassesThroughLink(root, full) ? full : null;
     }
 
     private static bool IsInside(string root, string full)
@@ -206,24 +206,17 @@ internal static class HtmlCompositionPlanner
         return full.StartsWith(prefix, OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
     }
 
-    // Whether the file, or a folder on the way to it, is a link that ends outside the root.
-    private static bool LeavesThroughLink(string root, string full)
+    // Whether the file, or a folder on the way down to it from the root, is a link. A link is not followed, and where it leads is not
+    // looked at: a composition could have it lead to a share on another machine, which opening it would sign in to, and a path
+    // that has been resolved through links is only as good as the moment it was looked at. Media behind a link is not read.
+    private static bool PassesThroughLink(string root, string full)
     {
         try
         {
-            string realRoot = new DirectoryInfo(root).ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? root;
             FileSystemInfo current = new FileInfo(full);
-            for (int depth = 0; depth < 64 && current is not null; depth++)
+            while (current.FullName.Length > root.Length)
             {
-                if (current.FullName.Length <= root.Length)
-                {
-                    break;
-                }
-
-                if (current.LinkTarget is not null
-                    && current.ResolveLinkTarget(returnFinalTarget: true) is { } target
-                    && !IsInside(realRoot, target.FullName)
-                    && !IsInside(root, target.FullName))
+                if (current.LinkTarget is not null)
                 {
                     return true;
                 }
@@ -231,7 +224,7 @@ internal static class HtmlCompositionPlanner
                 current = current is FileInfo file ? file.Directory! : ((DirectoryInfo)current).Parent!;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NullReferenceException)
         {
             // A path that cannot be looked at is not one to open.
             return true;

@@ -227,7 +227,7 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
-    public void A_link_that_leads_out_of_the_folder_is_not_a_source_of_media()
+    public void Media_behind_a_link_is_not_read_wherever_the_link_leads()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -247,7 +247,8 @@ public sealed class HtmlCompositionImporterTests
             {
                 Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "file-link.png"), Is.Null);
                 Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "folder-link/secret.png"), Is.Null);
-                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "inside-link.png"), Is.Not.Null, "a link that stays inside is fine");
+                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "inside-link.png"), Is.Null, "a link is not followed even where it stays inside");
+                Assert.That(HtmlCompositionPlanner.ResolveLocalPath(_folder, "inside.png"), Is.Not.Null, "the file itself is");
             }
         }
         finally
