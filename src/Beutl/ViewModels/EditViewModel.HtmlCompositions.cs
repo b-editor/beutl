@@ -33,6 +33,32 @@ public sealed partial class EditViewModel
         }
     }
 
+    // What was done to the elements in the last moments is written to the files before the scene is saved or closed: the files are
+    // where the clips are kept, and the next time the scene opens it takes the times of its elements from them.
+    internal void FlushHtmlCompositions()
+    {
+        if (_htmlCompositions is not { } sync)
+        {
+            return;
+        }
+
+        try
+        {
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+            {
+                sync.Flush();
+            }
+            else
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Invoke(sync.Flush);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Writing the HTML compositions of scene ({SceneId}) failed.", SceneId);
+        }
+    }
+
     private sealed class HtmlCompositionHost(EditViewModel editor) : IHtmlCompositionHost
     {
         public bool AutoAdjustDuration

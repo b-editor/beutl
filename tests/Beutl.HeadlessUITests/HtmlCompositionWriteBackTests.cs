@@ -144,6 +144,32 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task What_was_done_a_moment_before_the_scene_is_saved_is_written_to_the_html_by_the_save()
+    {
+        EditViewModel editor = await OpenAsync("html-save");
+
+        Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+        // Saved before the moment that the sync waits to write has passed.
+        Assert.That(await editor.SaveAsync(), Is.True);
+
+        Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""));
+    }
+
+    [AvaloniaTest]
+    public async Task What_was_done_a_moment_before_the_editor_is_closed_is_written_to_the_html()
+    {
+        EditViewModel editor = await OpenAsync("html-close");
+
+        Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+        // The editors are closed, as the application does when a project is.
+        await TestReset.ResetShellAsync();
+
+        Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""));
+    }
+
+    [AvaloniaTest]
     public async Task A_change_an_agent_makes_to_the_file_reaches_the_timeline_and_what_was_lost_is_said_and_one_undo_takes_it_back()
     {
         EditViewModel editor = await OpenAsync("html-reload");
