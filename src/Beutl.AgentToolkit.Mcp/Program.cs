@@ -11,6 +11,9 @@ using Microsoft.Extensions.Logging;
 // running Beutl editor; a call without one edits project files headlessly.
 var builder = Host.CreateApplicationBuilder(args);
 
+// The protocol travels on the process's standard output, which the transport opens itself. Extensions of installed packages
+// run in this process, so what they write with Console goes to standard error and cannot break the stream.
+Console.SetOut(Console.Error);
 builder.Logging.ClearProviders();
 ConfigureConsoleLogging(builder.Logging);
 

@@ -29,6 +29,29 @@ public sealed class McpToolExtensionAuthoringContractTests
         }
     }
 
+    // An extension compiled before the line existed keeps working: it has none, and says so with null.
+    [Test]
+    public void AnExtension_MayDescribeWhatItCanMake_AndNeedNotTo()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new PluginToolExtension().Capabilities, Is.EqualTo("Converts text to upper case."));
+            Assert.That(new UndescribedToolExtension().Capabilities, Is.Null);
+        }
+    }
+
+    [Test]
+    public void ADescriptor_NamesThePackageThatHoldsTheExtension_WhenThereIsOne()
+    {
+        var id = new ExtensionId(Guid.NewGuid());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(new ExtensionDescriptor(id, "Vendor.Tools").PackageId, Is.Null);
+            Assert.That(new ExtensionDescriptor(id, "Vendor.Tools") { PackageId = "Vendor.Package" }.PackageId, Is.EqualTo("Vendor.Package"));
+        }
+    }
+
     [TestCase("")]
     [TestCase("has space")]
     [TestCase("ツール")]
@@ -104,8 +127,18 @@ public sealed class McpToolExtensionAuthoringContractTests
             "vendor.tool", JsonSerializer.SerializeToElement(1), null, new Services()));
     }
 
+    private sealed class UndescribedToolExtension : McpToolExtension
+    {
+        public override IReadOnlyList<McpToolDefinition> Tools { get; } = [];
+
+        public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
+            => new(McpToolResult.Text("done"));
+    }
+
     private sealed class PluginToolExtension : McpToolExtension
     {
+        public override string? Capabilities => "Converts text to upper case.";
+
         public override IReadOnlyList<McpToolDefinition> Tools { get; } =
         [
             new McpToolDefinition(

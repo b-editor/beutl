@@ -36,7 +36,8 @@ internal static class CoreLibraries
 
     public static IEnumerable<Dependency> CollectPackageDependencies()
     {
-        DependencyContext depsContext = LoadBeutlDependencyContext();
+        if (LoadBeutlDependencyContext() is not { } depsContext)
+            return [];
 
         var library = new HashSet<Dependency>();
 
@@ -50,7 +51,8 @@ internal static class CoreLibraries
 
     public static IEnumerable<Dependency> CollectRuntimeDependencies()
     {
-        DependencyContext depsContext = LoadBeutlDependencyContext();
+        if (LoadBeutlDependencyContext() is not { } depsContext)
+            return [];
 
         var library = new HashSet<Dependency>();
 
@@ -78,10 +80,15 @@ internal static class CoreLibraries
         return library;
     }
 
-    private static DependencyContext LoadBeutlDependencyContext()
+    // What the host brings: the editor's, and for a host that has no editor, such as the installed MCP server, those of the
+    // program that runs, or none when it has no dependency file.
+    private static DependencyContext? LoadBeutlDependencyContext()
     {
-        var assembly = Assembly.LoadFile(Path.Combine(AppContext.BaseDirectory, "Beutl.dll"));
-        return DependencyContextLoader.Default.Load(assembly)
+        string editor = Path.Combine(AppContext.BaseDirectory, "Beutl.dll");
+        if (!File.Exists(editor))
+            return DependencyContext.Default;
+
+        return DependencyContextLoader.Default.Load(Assembly.LoadFile(editor))
             ?? throw new InvalidOperationException();
     }
 

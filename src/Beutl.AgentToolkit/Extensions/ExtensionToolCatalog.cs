@@ -3,39 +3,45 @@ using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Beutl.Extensibility;
-using Beutl.Logging;
-using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace Beutl.AgentHost;
+namespace Beutl.AgentToolkit.Extensions;
 
-// Mirrors McpToolExtension contributions as MCP tools. The endpoint serves each stateless request
-// from the snapshot current at that time, so installed or removed packages need no restart.
-internal sealed class ExtensionMcpToolCatalog : IDisposable
+// Mirrors McpToolExtension contributions as MCP tools, under the prefix of their extension. The editor serves each
+// stateless request from the snapshot current at that time, so installed or removed packages need no restart there; the
+// installed server adds the tools once, as the extensions it loaded at start.
+internal sealed class ExtensionToolCatalog : IDisposable, IExtensionCapabilitySource
 {
-    private static readonly ILogger s_logger = Log.CreateLogger<ExtensionMcpToolCatalog>();
-    private readonly EditorService _editorService;
-    private readonly IEditorContextServices _services;
+    private readonly IExtensionProvider _extensions;
+    private readonly IExtensionToolRunner _runner;
+    private readonly ILogger _logger;
     private readonly object _gate = new();
-    private Snapshot _snapshot = new([], FrozenSet<string>.Empty);
+    private Snapshot _snapshot = Snapshot.Empty;
     private bool _disposed;
 
-    public ExtensionMcpToolCatalog(EditorService editorService)
+    public ExtensionToolCatalog(IExtensionProvider extensions, IExtensionToolRunner runner, ILogger logger)
     {
-        _editorService = editorService;
-        _services = new EditorContextServices(editorService, editorService.ExtensionProvider);
-        editorService.ExtensionProvider.ExtensionsChanged += OnExtensionsChanged;
+        ArgumentNullException.ThrowIfNull(extensions);
+        ArgumentNullException.ThrowIfNull(runner);
+        ArgumentNullException.ThrowIfNull(logger);
+        _extensions = extensions;
+        _runner = runner;
+        _logger = logger;
+        extensions.ExtensionsChanged += OnExtensionsChanged;
         Rebuild();
     }
 
-    public IReadOnlyList<ExtensionMcpTool> Tools => Volatile.Read(ref _snapshot).Tools;
+    public IReadOnlyList<ExtensionTool> Tools => Volatile.Read(ref _snapshot).Tools;
 
     // Raised after the set of tool names changed, on the thread that changed the extensions and
     // outside the catalog's lock.
     public event EventHandler? ToolsChanged;
+
+    // The extensions that offer tools now, for get_started.
+    public IReadOnlyList<ExtensionCapability> GetCapabilities() => Volatile.Read(ref _snapshot).Capabilities;
 
     // Built-in tools are already in the collection, so they win a name collision.
     public void AddTo(McpServerOptions options)
@@ -45,11 +51,11 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
             return;
 
         McpServerPrimitiveCollection<McpServerTool> tools = options.ToolCollection ??= [];
-        foreach (ExtensionMcpTool tool in snapshot.Tools)
+        foreach (ExtensionTool tool in snapshot.Tools)
         {
             if (!tools.TryAdd(tool) && snapshot.ReportedConflicts.TryAdd(tool.ProtocolTool.Name, 0))
             {
-                s_logger.LogWarning(
+                _logger.LogWarning(
                     "Ignoring MCP tool {ToolName} from {ExtensionType}: a built-in tool has the same name.",
                     tool.ProtocolTool.Name,
                     tool.ExtensionType);
@@ -65,8 +71,8 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
                 return;
 
             _disposed = true;
-            _editorService.ExtensionProvider.ExtensionsChanged -= OnExtensionsChanged;
-            Volatile.Write(ref _snapshot, new Snapshot([], FrozenSet<string>.Empty));
+            _extensions.ExtensionsChanged -= OnExtensionsChanged;
+            Volatile.Write(ref _snapshot, Snapshot.Empty);
         }
     }
 
@@ -81,12 +87,12 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
             if (_disposed)
                 return;
 
-            var tools = new List<ExtensionMcpTool>();
+            var tools = new List<ExtensionTool>();
+            var capabilities = new List<ExtensionCapability>();
             var names = new HashSet<string>(StringComparer.Ordinal);
-            IExtensionProvider extensions = _editorService.ExtensionProvider;
-            foreach (ExtensionDescriptor descriptor in extensions.GetDescriptors<McpToolExtension>())
+            foreach (ExtensionDescriptor descriptor in _extensions.GetDescriptors<McpToolExtension>())
             {
-                if (!extensions.TryAcquire(descriptor.Id, out IExtensionLease<McpToolExtension>? lease))
+                if (!_extensions.TryAcquire(descriptor.Id, out IExtensionLease<McpToolExtension>? lease))
                     continue;
 
                 using (lease)
@@ -98,21 +104,34 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
                     }
                     catch (Exception ex)
                     {
-                        s_logger.LogWarning(ex, "Ignoring the MCP tools of {ExtensionType}.", descriptor.TypeName);
+                        _logger.LogWarning(ex, "Ignoring the MCP tools of {ExtensionType}.", descriptor.TypeName);
                         continue;
                     }
 
+                    // The extension's own name is the prefix only when it is not from a package.
+                    string prefix = ExtensionToolNames.CreatePrefix(
+                        descriptor.PackageId,
+                        string.IsNullOrWhiteSpace(descriptor.PackageId) ? ReadName(lease.Extension, descriptor) : null,
+                        lease.Extension.GetType());
+                    var listed = new List<string>();
                     foreach (McpToolDefinition? definition in definitions)
                     {
-                        if (CreateTool(descriptor, definition, names) is { } tool)
+                        if (CreateTool(descriptor, prefix, definition, names) is { } tool)
+                        {
                             tools.Add(tool);
+                            listed.Add(tool.ProtocolTool.Name);
+                        }
                     }
+
+                    if (listed.Count > 0)
+                        capabilities.Add(new ExtensionCapability(prefix, ReadCapabilities(lease.Extension, descriptor), listed));
                 }
             }
 
             Snapshot previous = _snapshot;
             Volatile.Write(ref _snapshot, new Snapshot(
                 [.. tools],
+                [.. capabilities],
                 previous.RemovedNames
                     .Concat(previous.Tools.Select(tool => tool.ProtocolTool.Name))
                     .Where(name => !names.Contains(name))
@@ -124,9 +143,36 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
             ToolsChanged?.Invoke(this, EventArgs.Empty);
     }
 
+    // Extension code that a host reads while it lists tools may throw; the extension is then named by its type.
+    private string? ReadName(McpToolExtension extension, ExtensionDescriptor descriptor)
+    {
+        try
+        {
+            return extension.Name;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the name of {ExtensionType}.", descriptor.TypeName);
+            return null;
+        }
+    }
+
+    private string? ReadCapabilities(McpToolExtension extension, ExtensionDescriptor descriptor)
+    {
+        try
+        {
+            return ExtensionToolNames.NormalizeCapabilities(extension.Capabilities);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the capabilities of {ExtensionType}.", descriptor.TypeName);
+            return null;
+        }
+    }
+
     // Provider plus advertised definition: when another package takes over a name, the schema and
     // handler behind it change even though the name does not.
-    private static HashSet<string> Fingerprints(IEnumerable<ExtensionMcpTool> tools)
+    private static HashSet<string> Fingerprints(IEnumerable<ExtensionTool> tools)
         => tools
             .Select(tool => tool.ExtensionType + "\n" + JsonSerializer.Serialize(tool.ProtocolTool, McpJsonUtilities.DefaultOptions))
             .ToHashSet(StringComparer.Ordinal);
@@ -146,18 +192,19 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
             return false;
         }
 
-        result = ExtensionMcpTool.CreateUnavailableResult(name);
+        result = ExtensionTool.CreateUnavailableResult(name);
         return true;
     }
 
-    private ExtensionMcpTool? CreateTool(
+    private ExtensionTool? CreateTool(
         ExtensionDescriptor descriptor,
+        string prefix,
         McpToolDefinition? definition,
         HashSet<string> names)
     {
         if (definition is null)
         {
-            s_logger.LogWarning("Ignoring a null MCP tool definition from {ExtensionType}.", descriptor.TypeName);
+            _logger.LogWarning("Ignoring a null MCP tool definition from {ExtensionType}.", descriptor.TypeName);
             return null;
         }
 
@@ -166,25 +213,36 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
             && properties.TryGetProperty("instanceId", out _))
         {
             // The instance router adds and consumes instanceId on every tool.
-            s_logger.LogWarning(
+            _logger.LogWarning(
                 "Ignoring MCP tool {ToolName} from {ExtensionType}: the instanceId argument is reserved.",
                 definition.Name,
                 descriptor.TypeName);
             return null;
         }
 
-        if (!names.Add(definition.Name))
+        if (ExtensionToolNames.Compose(prefix, definition.Name) is not { } listedName)
         {
-            s_logger.LogWarning(
-                "Ignoring MCP tool {ToolName} from {ExtensionType}: another extension already provides it.",
+            _logger.LogWarning(
+                "Ignoring MCP tool {ToolName} from {ExtensionType}: with the prefix {Prefix} its name is longer than {MaxLength} characters.",
                 definition.Name,
+                descriptor.TypeName,
+                prefix,
+                ExtensionToolNames.MaxLength);
+            return null;
+        }
+
+        if (!names.Add(listedName))
+        {
+            _logger.LogWarning(
+                "Ignoring MCP tool {ToolName} from {ExtensionType}: another extension already provides it.",
+                listedName,
                 descriptor.TypeName);
             return null;
         }
 
         var protocolTool = new Tool
         {
-            Name = definition.Name,
+            Name = listedName,
             Title = definition.Title,
             Description = definition.Description,
             InputSchema = definition.InputSchema.Clone(),
@@ -198,12 +256,17 @@ internal sealed class ExtensionMcpToolCatalog : IDisposable
                     OpenWorldHint = definition.OpenWorldHint
                 }
         };
-        return new ExtensionMcpTool(descriptor.Id, descriptor.TypeName, protocolTool, _editorService, _services);
+        return new ExtensionTool(
+            descriptor.Id, descriptor.TypeName, definition.Name, protocolTool, _extensions, _runner, _logger);
     }
 
-    private sealed class Snapshot(ExtensionMcpTool[] tools, FrozenSet<string> removedNames)
+    private sealed class Snapshot(ExtensionTool[] tools, ExtensionCapability[] capabilities, FrozenSet<string> removedNames)
     {
-        public ExtensionMcpTool[] Tools { get; } = tools;
+        public static Snapshot Empty { get; } = new([], [], FrozenSet<string>.Empty);
+
+        public ExtensionTool[] Tools { get; } = tools;
+
+        public ExtensionCapability[] Capabilities { get; } = capabilities;
 
         // Names an extension provided earlier in this session that no loaded extension provides now.
         public FrozenSet<string> RemovedNames { get; } = removedNames;

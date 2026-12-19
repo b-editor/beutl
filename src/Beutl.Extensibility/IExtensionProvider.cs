@@ -23,6 +23,12 @@ public sealed class ExtensionDescriptor
     public ExtensionId Id { get; }
 
     public string TypeName { get; }
+
+    /// <summary>
+    /// The ID of the package that holds the extension, which stays the same across the package's versions,
+    /// or <see langword="null"/> for an extension that is not from a package.
+    /// </summary>
+    public string? PackageId { get; init; }
 }
 
 /// <summary>

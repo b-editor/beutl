@@ -19,6 +19,10 @@ internal static class ExtensionGuard
 
     public static void SetPackage(Extension extension, LocalPackage package) => s_packages.AddOrUpdate(extension, package);
 
+    // The ID of the package the extension came from, or null for an extension of Beutl's own.
+    public static string? GetPackageId(Extension extension)
+        => s_packages.TryGetValue(extension, out LocalPackage? package) ? package.Name : null;
+
     // The notifications a context offers. A context can come from an extension, so the lookup is extension code
     // that may throw; a failure yields null so that the caller falls back to the host's notifications.
     public static INotificationService? FindNotifications(object? context)

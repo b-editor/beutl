@@ -105,8 +105,8 @@ public sealed class AgentHostExtensionInstallTests
         Assert.That(installed["status"]!.GetValue<string>(), Is.EqualTo("installed"));
         Assert.That(installed["version"]!.GetValue<string>(), Is.EqualTo(package.Version.ToString()));
         Assert.That(registry.Read().Single().ToolsVersion, Is.EqualTo(1));
-        Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ToolName));
-        CallToolResult result = await client.CallToolAsync(ToolName);
+        Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ListedName(package)));
+        CallToolResult result = await client.CallToolAsync(ListedName(package));
         Assert.That(result.Content.OfType<TextContentBlock>().Single().Text, Is.EqualTo("from the installed extension"));
 
         JsonObject listed = FindExtension(Success(await client.CallToolAsync("list_installed_extensions")), package.Id);
@@ -188,7 +188,7 @@ public sealed class AgentHostExtensionInstallTests
             JsonObject response = Success(await client.CallToolAsync("install_extension",
                 new Dictionary<string, object?> { ["path"] = path }));
             Assert.That(response["status"]!.GetValue<string>(), Is.EqualTo("restart_required"));
-            Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain(ToolName));
+            Assert.That((await client.ListToolsAsync()).Select(tool => tool.Name), Does.Not.Contain(ListedName(package)));
             var status = FindExtension(Success(await client.CallToolAsync("list_installed_extensions")), package.Id);
             Assert.That(status["installedVersion"]!.GetValue<string>(), Is.EqualTo(package.Version.ToString()));
             Assert.That(status["restartRequired"]!.GetValue<bool>(), Is.True);
@@ -201,7 +201,7 @@ public sealed class AgentHostExtensionInstallTests
         await using var reopenedHost = CreateHost(reopenedEditor, _directory, "extension-install-token");
         await reopenedHost.StartAsync();
         await using McpClient reopenedClient = await ConnectAsync(reopenedHost);
-        Assert.That((await reopenedClient.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ToolName));
+        Assert.That((await reopenedClient.ListToolsAsync()).Select(tool => tool.Name), Does.Contain(ListedName(package)));
         await UnloadAsync(reopened, package);
     }
 
@@ -429,6 +429,9 @@ public sealed class AgentHostExtensionInstallTests
         var manager = app.GetResource<PackageManager>();
         await manager.Unload(manager.FindLoadedPackage(package.Id).Single());
     }
+
+    // Beutl lists a tool of a package under the package's ID.
+    private static string ListedName(PackageIdentity package) => $"{package.Id}.{ToolName}";
 
     private static BeutlApiApplication CreateApplication(PackageStore store, out EditorService editor)
     {

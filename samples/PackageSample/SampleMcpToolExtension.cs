@@ -12,10 +12,14 @@ public sealed class SampleMcpToolExtension : McpToolExtension
 
     public override string DisplayName => "SampleMcpToolExtension";
 
+    // get_started lists this line beside the tool names. Agents see the tool as
+    // Beutl.Extensions.SamplePackage.count_elements: Beutl adds the package ID as the prefix.
+    public override string? Capabilities => "Counts the elements on a layer of the scene that is open in the Beutl editor.";
+
     public override IReadOnlyList<McpToolDefinition> Tools { get; } =
     [
         new McpToolDefinition(
-            "sample.count_elements",
+            "count_elements",
             "Counts the elements on one layer of the scene open in the Beutl editor.",
             JsonDocument.Parse("""
                 {

@@ -1,27 +1,27 @@
 ﻿using System.Text.Json;
-using Avalonia.Threading;
 using Beutl.AgentToolkit.Common;
 using Beutl.Extensibility;
-using Beutl.Logging;
-using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
-namespace Beutl.AgentHost;
+namespace Beutl.AgentToolkit.Extensions;
 
 // Holds only copied metadata and the extension ID. Each call leases the extension, so a removed
-// package is never rooted by the endpoint and unloads only after its running calls finish.
-internal sealed class ExtensionMcpTool(
+// package is never rooted by the server and unloads only after its running calls finish.
+internal sealed class ExtensionTool(
     ExtensionId extensionId,
     string extensionType,
+    string declaredName,
     Tool protocolTool,
-    EditorService editorService,
-    IEditorContextServices services) : McpServerTool
+    IExtensionProvider extensions,
+    IExtensionToolRunner runner,
+    ILogger logger) : McpServerTool
 {
-    private static readonly ILogger s_logger = Log.CreateLogger<ExtensionMcpTool>();
-
     public string ExtensionType => extensionType;
+
+    // The name the extension declared, which it is called by; the agent calls the listed name, which has the prefix.
+    public string DeclaredName => declaredName;
 
     public override Tool ProtocolTool => protocolTool;
 
@@ -31,7 +31,7 @@ internal sealed class ExtensionMcpTool(
         RequestContext<CallToolRequestParams> request,
         CancellationToken cancellationToken = default)
     {
-        if (!editorService.ExtensionProvider.TryAcquire(extensionId, out IExtensionLease<McpToolExtension>? lease))
+        if (!extensions.TryAcquire(extensionId, out IExtensionLease<McpToolExtension>? lease))
             return CreateUnavailableResult(protocolTool.Name);
 
         using (lease)
@@ -39,24 +39,9 @@ internal sealed class ExtensionMcpTool(
             try
             {
                 JsonElement arguments = CreateArguments(request.Params?.Arguments);
-                AgentTurnHistoryTracker.Turn? turn = AgentTurnHistoryTracker.RequestTurn;
-                Task<McpToolResult> invocation = await Dispatcher.UIThread.InvokeAsync(
-                    () =>
-                    {
-                        // An Agent tab thread's call works in the thread's own editor; another client's in the selected tab.
-                        IEditorContext? editor = turn is null
-                            ? editorService.SelectedTabItem.Value?.Context.Value
-                            : AgentRequestEditor.Resolve(editorService, turn);
-                        var call = new McpToolCall(
-                            protocolTool.Name,
-                            arguments,
-                            editor,
-                            services);
-                        return lease.Extension.InvokeAsync(call, cancellationToken).AsTask();
-                    },
-                    DispatcherPriority.Normal,
-                    cancellationToken);
-                McpToolResult? result = await invocation.ConfigureAwait(false);
+                McpToolResult? result = await runner
+                    .InvokeAsync(lease.Extension, declaredName, arguments, cancellationToken)
+                    .ConfigureAwait(false);
                 return result is null
                     ? Failed("The extension returned no result.")
                     : ToProtocolResult(result);
@@ -67,7 +52,7 @@ internal sealed class ExtensionMcpTool(
             }
             catch (Exception ex)
             {
-                s_logger.LogWarning(ex, "MCP tool {ToolName} from {ExtensionType} failed.", protocolTool.Name, extensionType);
+                logger.LogWarning(ex, "MCP tool {ToolName} from {ExtensionType} failed.", protocolTool.Name, extensionType);
                 return Failed(ex.Message);
             }
         }
