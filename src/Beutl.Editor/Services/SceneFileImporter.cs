@@ -193,7 +193,7 @@ internal sealed class SceneFileImporter(
         {
             // A page larger than a composition can be is one element, and reading it whole to find out what it has would cost more
             // than the page.
-            if (new FileInfo(file).Length > HtmlCompositionPlanner.MaxFileBytes)
+            if (IsLargerThanAComposition(file))
             {
                 return false;
             }
@@ -207,11 +207,29 @@ internal sealed class SceneFileImporter(
         }
     }
 
-    private static HtmlClip CreatePageClip(string file)
+    internal static HtmlClip CreatePageClip(string file)
     {
         var clip = new HtmlClip { Source = { Value = HtmlSource.Open(file) } };
-        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(file), removeUndeclared: true);
+        // The variables are declared at the start of a page; a page larger than a composition can be is not read whole to find them.
+        if (!IsLargerThanAComposition(file))
+        {
+            clip.SyncVariables(HtmlVariableDeclaration.ReadFile(file), removeUndeclared: true);
+        }
+
         return clip;
+    }
+
+    // A file that cannot be told the size of is read, and reports why it cannot be.
+    private static bool IsLargerThanAComposition(string file)
+    {
+        try
+        {
+            return new FileInfo(file).Length > HtmlCompositionPlanner.MaxFileBytes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // Some containers, such as .webm, are registered for both video and audio.
