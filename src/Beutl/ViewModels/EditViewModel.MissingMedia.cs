@@ -27,6 +27,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
     private readonly MediaReferenceIndex _mediaReferences;
     private readonly EditedElements _unsavedElements;
     private HashSet<(object Source, Uri? Uri)>? _mediaReferenceKeys;
+    private readonly HashSet<string> _cloningSharedMediaFolders = new(StringComparer.Ordinal);
 
     // In-place URI repairs do not produce property-history entries. Retain this
     // flag if saving fails, until an explicit save succeeds.
@@ -159,6 +160,18 @@ public sealed partial class EditViewModel : IMediaRepairHost
         if (!EditorService.TryOpenSharedMediaFolderNotice(folder.Name, owner, out CancellationToken token))
             return;
 
+        List<NotificationAction> actions = [];
+        if (folder.Remote is { } remote)
+        {
+            actions.Add(new NotificationAction(
+                MissingMediaStrings.CloneFolder,
+                () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, token),
+                DismissOnInvoke: false));
+        }
+        actions.Add(new NotificationAction(
+            MissingMediaStrings.ChooseFolder,
+            () => _ = ChooseSharedMediaFolderAsync(folder.Name),
+            DismissOnInvoke: false));
         this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
             Strings.SharedMediaFolder,
             string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name),
@@ -169,10 +182,72 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 if (token.IsCancellationRequested) return;
                 EditorService.CloseSharedMediaFolderNoticeByUser(folder.Name, owner);
             },
-            Actions: [new(MissingMediaStrings.ChooseFolder, () => _ = ChooseSharedMediaFolderAsync(folder.Name), DismissOnInvoke: false)])
+            Actions: actions)
         {
             CancellationToken = token
         });
+    }
+
+    // The clone belongs to the project notice and stays when this scene's tab closes, so it reaches the host and API
+    // through the app services rather than the editor's own.
+    private async Task CloneSharedMediaFolderAsync(string name, string remote, CancellationToken cancellationToken)
+    {
+        if (!_cloningSharedMediaFolders.Add(name))
+            return;
+
+        INotificationService notifications = this.GetRequiredService<INotificationService>();
+        using var cloningNotice = new CancellationTokenSource();
+        notifications.Show(new Beutl.Services.Notification(
+            Strings.SharedMediaFolder,
+            string.Format(MissingMediaStrings.CloningFolder, name),
+            NotificationType.Information,
+            Expiration: Timeout.InfiniteTimeSpan)
+        {
+            CancellationToken = cloningNotice.Token,
+        });
+        try
+        {
+            if (EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
+            {
+                notifications.ShowError(Strings.SharedMediaFolder,
+                    string.Format(MissingMediaStrings.CloneFailed, name, Strings.HostedGit_CloneFailed));
+                return;
+            }
+
+            SharedMediaCloneResult result = await host.CloneAsync(
+                name, remote, EditorService.ApiApplication, cancellationToken);
+            if (cancellationToken.IsCancellationRequested)
+                return;
+
+            switch (result)
+            {
+                case SharedMediaCloneResult.Cloned:
+                    EditorService.ClosePresentSharedMediaFolderNotices();
+                    break;
+                case SharedMediaCloneResult.SignInRequired:
+                    notifications.ShowError(Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneSignInRequired, name));
+                    break;
+                case SharedMediaCloneResult.Failed failed:
+                    notifications.ShowError(Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason));
+                    break;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not clone shared media folder {Name}.", name);
+            notifications.ShowError(Strings.SharedMediaFolder,
+                string.Format(MissingMediaStrings.CloneFailed, name, ex.Message));
+        }
+        finally
+        {
+            _cloningSharedMediaFolders.Remove(name);
+            cloningNotice.Cancel();
+        }
     }
 
     // The notice belongs to the project and stays when this scene's tab closes, so this runs on a closed editor too: its

@@ -35,7 +35,9 @@ public sealed class TestApp : Application
         Decoders = new DecoderRegistry(Configuration.ExtensionConfig);
         Fonts = new Beutl.Media.FontManager(Configuration.FontConfig);
         Templates = new(new SceneRenderServices(Fonts, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig));
-        _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(Configuration.EditorConfig);
+        _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(
+            Configuration.EditorConfig,
+            new GitInstallationLocator(Configuration.VersionControlConfig));
         _sharedMediaRepositories = new Beutl.Services.SharedMediaRepositoryService(
             new GitInstallationLocator(Configuration.VersionControlConfig));
         Services = new Beutl.Editor.Services.EditorServiceRegistry()

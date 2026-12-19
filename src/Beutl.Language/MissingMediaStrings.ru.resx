@@ -115,4 +115,19 @@
   <data name="FilesCount" xml:space="preserve">
     <value>Файлов: {0}</value>
   </data>
+  <data name="CloneFolder" xml:space="preserve">
+    <value>Клонировать</value>
+  </data>
+  <data name="CloningFolder" xml:space="preserve">
+    <value>Клонирование {0}…</value>
+  </data>
+  <data name="CloneSignInRequired" xml:space="preserve">
+    <value>Войдите в Beutl, чтобы клонировать {0}.</value>
+  </data>
+  <data name="CloneFailed" xml:space="preserve">
+    <value>Не удалось клонировать {0}: {1}</value>
+  </data>
+  <data name="RemoteMismatch" xml:space="preserve">
+    <value>{0} на этом компьютере получен из {1}, но этот проект указывает {2}. Beutl использует папку на этом компьютере и сохранит её удалённый репозиторий при следующем сохранении.</value>
+  </data>
 </root>

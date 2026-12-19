@@ -1,4 +1,7 @@
 ﻿using System.Collections.Specialized;
+using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
@@ -15,12 +18,20 @@ internal sealed class SharedMediaFoldersChangedEventArgs(
     public Beutl.Serialization.SharedMediaFolders Current { get; } = current;
 }
 
+internal sealed class SharedMediaFolderArrivedEventArgs(string name, string location) : EventArgs
+{
+    public string Name { get; } = name;
+
+    public string Location { get; } = location;
+}
+
 // Keeps the shared media folders of the editor current with the setting, and lets the editor name and move folders on
 // this computer.
 internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDisposable
 {
     private readonly EditorConfig _editorConfig;
     private readonly GitInstallationLocator? _installation;
+    private readonly GitRepositoryCloner? _cloner;
     private readonly string? _defaultRoot;
     private readonly object _refreshLock = new();
     private readonly SemaphoreSlim _runGate = new(1, 1);
@@ -46,6 +57,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         ArgumentNullException.ThrowIfNull(editorConfig);
         _editorConfig = editorConfig;
         _installation = installation;
+        _cloner = installation is null ? null : new GitRepositoryCloner(installation);
         _defaultRoot = defaultRoot;
         _current = CreateFolders();
         editorConfig.SharedMediaFolders.CollectionChanged += OnFoldersChanged;
@@ -59,6 +71,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     public event EventHandler<SharedMediaFoldersChangedEventArgs>? Changed;
 
+    public event EventHandler<SharedMediaFolderArrivedEventArgs>? FolderArrived;
+
     public string Add(string folderPath)
         => SharedMediaFolderNaming.Add(_editorConfig.SharedMediaFolders, folderPath);
 
@@ -68,6 +82,50 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     public void Remove(string name)
     {
         _editorConfig.SharedMediaFolders.Remove(name);
+    }
+
+    public async Task<SharedMediaCloneResult> CloneAsync(
+        string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken)
+    {
+        if (_cloner is null)
+            return new SharedMediaCloneResult.Failed(Strings.VersionControl_GitNotInstalled);
+
+        string destination = Current.GetLocation(name);
+        try
+        {
+            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
+            {
+                if (api?.AuthenticatedUser.Value is not { } owner)
+                    return new SharedMediaCloneResult.SignInRequired();
+
+                HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
+                GitRepositorySummary repository = await service.GetAsync(id, cancellationToken, owner)
+                    .ConfigureAwait(false);
+                await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
+                    (hostedRemote, token) => _cloner.CloneAsync(
+                        hostedRemote, destination, revision: null, progress: null, token),
+                    cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await _cloner.CloneAsync(remote, destination, progress: null,
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            string reason = ex is GitOperationException { Stderr.Length: 0 }
+                ? Strings.HostedGit_CloneFailed : ex.Message;
+            return new SharedMediaCloneResult.Failed(reason);
+        }
+
+        await RefreshRemotesAsync(cancellationToken).ConfigureAwait(false);
+        FolderArrived?.Invoke(this, new SharedMediaFolderArrivedEventArgs(name, destination));
+        return new SharedMediaCloneResult.Cloned(destination);
     }
 
     // Starts a remote refresh, canceling one still going, and awaits the new run. Later stages call it after a clone

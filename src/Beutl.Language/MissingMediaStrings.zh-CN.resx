@@ -49,4 +49,19 @@
   <data name="FilesCount" xml:space="preserve">
     <value>{0} 个文件</value>
   </data>
+  <data name="CloneFolder" xml:space="preserve">
+    <value>克隆</value>
+  </data>
+  <data name="CloningFolder" xml:space="preserve">
+    <value>正在克隆 {0}…</value>
+  </data>
+  <data name="CloneSignInRequired" xml:space="preserve">
+    <value>请登录 Beutl 以克隆 {0}。</value>
+  </data>
+  <data name="CloneFailed" xml:space="preserve">
+    <value>无法克隆 {0}：{1}</value>
+  </data>
+  <data name="RemoteMismatch" xml:space="preserve">
+    <value>此计算机上的 {0} 来自 {1}，但此项目记录为 {2}。Beutl 将使用此计算机上的文件夹，并在下次保存时记录其远程地址。</value>
+  </data>
 </root>
