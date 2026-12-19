@@ -167,6 +167,31 @@ public sealed class KeepIdsOnRebuildTests
         });
     }
 
+    // A group held in a member without an Id is the one the scene holds there, so it is updated in place with the children
+    // that keep their Ids: a plain value the document leaves out of one of them keeps what it was, as in every kept entry.
+    [Test]
+    public void A_group_held_in_a_member_is_updated_in_place_with_its_children()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        Read(Rebuild(session, scene, [Card("Intro", 0, WithTransform(Rect("Backdrop"), Translate("shift", 30, 120)))]));
+        var group = (TransformGroup)((RectShape)scene.Children[0].Objects[0]).Transform.Value!;
+        var shift = (TranslateTransform)group.Children[0];
+
+        // The second build leaves the shift's X out.
+        JsonObject[] elements = [Card("Intro", 0, WithTransform(Rect("Backdrop"), Translate("shift", 30, 120)))];
+        elements[0]["Objects"]![0]!["Transform"]!["Children"]![0]!.AsObject().Remove("X");
+        Read(Rebuild(session, scene, elements));
+
+        var rebuilt = (TransformGroup)((RectShape)scene.Children[0].Objects[0]).Transform.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(rebuilt, Is.SameAs(group));
+            Assert.That(rebuilt.Children.Single(), Is.SameAs(shift));
+            Assert.That(shift.X.Value, Is.EqualTo(30));
+        });
+    }
+
     // Matching by place would hand each entry the Id of whatever stood there before; the name decides.
     [Test]
     public void A_rebuild_in_another_order_keeps_each_id_with_its_name()

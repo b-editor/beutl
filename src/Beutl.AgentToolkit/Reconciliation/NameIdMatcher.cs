@@ -60,6 +60,7 @@ internal sealed class NameIdMatcher
                     MatchList(currentList, desiredList, $"{path}/{name}");
                     break;
                 case (JsonObject desiredObject, JsonObject currentObject) when IsSameObject(currentObject, desiredObject):
+                    KeepHeldId(currentObject, desiredObject);
                     MatchMembers(currentObject, desiredObject, $"{path}/{name}");
                     break;
             }
@@ -67,7 +68,7 @@ internal sealed class NameIdMatcher
     }
 
     // An object the document holds in a member is the one the scene holds there when it says so by Id, or leaves the Id out and
-    // has the same type. Only the lists inside it are looked at: it takes no Id, and is applied as it was.
+    // has the same type.
     private static bool IsSameObject(JsonObject current, JsonObject desired)
     {
         if (desired.ContainsKey(nameof(CoreObject.Id)))
@@ -78,6 +79,19 @@ internal sealed class NameIdMatcher
         }
 
         return ReadType(current) == ReadType(desired);
+    }
+
+    // An object held in a member that leaves its Id out takes the Id of the one the scene holds there, unless the document
+    // names that Id elsewhere, so it is updated in place with the entries that keep their Ids in it, as a kept entry is.
+    // Without it a new object would replace it, and those entries would start from the defaults.
+    private void KeepHeldId(JsonObject current, JsonObject desired)
+    {
+        if (!desired.ContainsKey(nameof(CoreObject.Id))
+            && CollectionReconciler.TryGetId(current, out Guid id)
+            && _named.Add(id))
+        {
+            desired[nameof(CoreObject.Id)] = id.ToString();
+        }
     }
 
     private void MatchList(JsonArray current, JsonArray desired, string path)

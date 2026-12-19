@@ -162,6 +162,7 @@ public sealed class NameIdMatcherTests
         }
 
         desired["Elements"]![0]!["Transform"] = held;
+        string? heldId = held["Id"]?.GetValue<string>();
 
         NameIdMatches matches = NameIdMatcher.Match(current, desired);
 
@@ -169,8 +170,9 @@ public sealed class NameIdMatcherTests
         {
             Assert.That(held["Children"]![0]!.AsObject().ContainsKey("Id"), Is.EqualTo(matched));
             Assert.That(matches.Kept.Select(item => item.Name), matched ? Is.EqualTo(new[] { "Title", "shift" }) : Is.EqualTo(new[] { "Title" }));
-            // The group itself is applied as it was: it takes no Id.
-            Assert.That(held.ContainsKey("Id"), Is.EqualTo(id is not null));
+            // A group that omits its Id and is the same object takes the Id of the one the scene holds there, so it is updated
+            // in place; one that carries an Id keeps it, and one of another type takes none.
+            Assert.That(held["Id"]?.GetValue<string>(), Is.EqualTo(id is null && matched ? group.ToString() : heldId));
         });
     }
 
