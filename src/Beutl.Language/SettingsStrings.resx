@@ -1336,4 +1336,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Restart Beutl to apply {0}?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Shared media folders</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Media in these folders is saved by the folder's name, so a project finds it on another computer that has the same folder.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Not on this computer</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Add folder</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Change location</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
 </root>

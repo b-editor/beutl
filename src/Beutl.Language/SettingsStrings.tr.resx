@@ -1168,4 +1168,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>{0} dilini uygulamak için Beutl yeniden başlatılsın mı?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Paylaşılan medya klasörleri</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Bu klasörlerdeki medya, klasörün adıyla kaydedilir; böylece proje aynı klasöre sahip başka bir bilgisayarda da medyayı bulur.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Bu bilgisayarda yok</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Klasör ekle</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Konumu değiştir</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Klasör seç</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Kaldır</value>
+  </data>
 </root>

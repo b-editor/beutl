@@ -1168,4 +1168,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Riavviare Beutl per applicare {0}?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Cartelle di media condivise</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>I media in queste cartelle vengono salvati con il nome della cartella, così un progetto li ritrova su un altro computer che ha la stessa cartella.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Non presente in questo computer</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Aggiungi cartella</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Cambia posizione</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Scegli cartella</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Rimuovi</value>
+  </data>
 </root>

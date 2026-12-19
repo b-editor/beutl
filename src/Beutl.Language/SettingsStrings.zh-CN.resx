@@ -1247,4 +1247,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>是否重新启动 Beutl 以应用 {0}？</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>共享媒体文件夹</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>这些文件夹中的媒体按文件夹名称保存，这样项目在拥有同一文件夹的另一台计算机上也能找到它。</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>此计算机上没有</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>添加文件夹</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>更改位置</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>选择文件夹</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>移除</value>
+  </data>
 </root>

@@ -692,6 +692,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>添加到收藏夹</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>共享媒体文件夹</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>用作共享媒体文件夹</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>共享媒体文件夹：{0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>已添加共享媒体文件夹“{0}”。</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>从收藏夹移除</value>
   </data>

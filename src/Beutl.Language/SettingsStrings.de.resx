@@ -1168,4 +1168,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Beutl neu starten, um {0} anzuwenden?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Geteilte Medienordner</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Medien in diesen Ordnern werden unter dem Ordnernamen gespeichert, sodass ein Projekt sie auf einem anderen Computer mit demselben Ordner findet.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Nicht auf diesem Computer</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Ordner hinzufügen</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Speicherort ändern</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Ordner auswählen</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
 </root>

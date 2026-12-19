@@ -767,6 +767,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Добавить в избранное</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Общая папка медиа</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Использовать как общую папку медиа</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Общая папка медиа: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Общая папка медиа «{0}» добавлена.</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Убрать из избранного</value>
   </data>
