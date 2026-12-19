@@ -67,6 +67,7 @@ public sealed class App : Application
     private readonly AppUpdateController _appUpdateController;
     private readonly ColorPaletteService _colorPalettes = ColorPaletteService.CreateDefault();
     private readonly EditorServiceRegistry _appServices;
+    private readonly SharedMediaFolderService _sharedMediaFolderService;
     private readonly string _sessionId;
     private ProxyMediaServices? _proxyMediaServices;
     private Startup? _startUp;
@@ -88,11 +89,13 @@ public sealed class App : Application
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
         _sessionId = sessionId;
+        _sharedMediaFolderService = new SharedMediaFolderService(configuration.EditorConfig);
         _appServices = new EditorServiceRegistry()
             .Add(() => _configuration)
             .Add(() => _fonts)
             .Add(() => _decoders)
             .Add(() => _notifications)
+            .Add(() => _sharedMediaFolderService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
@@ -259,6 +262,7 @@ public sealed class App : Application
                 _fontWatcher.Dispose();
                 windows.Dispose();
                 _appServices.Dispose();
+                _sharedMediaFolderService.Dispose();
                 _objectTemplateService.Dispose();
                 _libraryService.Dispose();
             };

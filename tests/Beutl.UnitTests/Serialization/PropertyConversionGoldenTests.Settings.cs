@@ -60,6 +60,7 @@ public partial class PropertyConversionGoldenTests
                 OnionSkinPrevCount = { Value = 2 },
                 OnionSkinPrevOpacity = { Value = 0.25f },
                 PreviewSourceMode = { Value = PreviewSourceMode.ForceOriginal },
+                SharedMediaFolders = { ["footage"] = "/golden/footage" },
             }),
             ["Graphics"] = CoreSerializer.SerializeToJsonObject(new GraphicsConfig { SelectedGpuName = { Value = "Golden GPU" } }),
             ["Tutorial"] = CoreSerializer.SerializeToJsonObject(new TutorialConfig { CompletedTutorialIds = { Value = ["golden"] } }),
