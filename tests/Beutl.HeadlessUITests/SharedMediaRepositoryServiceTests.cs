@@ -2,6 +2,7 @@
 using Beutl.Configuration;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
+using Microsoft.Extensions.Time.Testing;
 using static Beutl.HeadlessUITests.GitTestSupport;
 
 namespace Beutl.HeadlessUITests;
@@ -9,6 +10,9 @@ namespace Beutl.HeadlessUITests;
 [TestFixture, NonParallelizable]
 public sealed class SharedMediaRepositoryServiceTests
 {
+    private static readonly byte[] s_png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=");
+
     [AvaloniaTest]
     public async Task PublishAsync_commits_and_pushes_only_the_referenced_new_and_changed_files()
     {
@@ -240,6 +244,66 @@ public sealed class SharedMediaRepositoryServiceTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task PullIfStaleAsync_pulls_a_peer_commit_once_and_waits_ten_minutes_before_pulling_again()
+    {
+        using var environment = new IsolatedGitEnvironment();
+        string gitExe = FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-pull-stale-").FullName;
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(gitExe, Path.Combine(work, "origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await InitializeRepositoryAsync(gitExe, footage, origin);
+            await CommitAndPushAsync(gitExe, footage, "existing.png", "old\n", "initial media");
+            string peer = Path.Combine(work, "peer");
+            await RunGitAsync(gitExe, work, "clone", "--branch", "main", origin, peer);
+            await RunGitAsync(gitExe, peer, "config", "user.name", "Peer");
+            await RunGitAsync(gitExe, peer, "config", "user.email", "peer@example.invalid");
+            await RunGitAsync(gitExe, peer, "config", "commit.gpgsign", "false");
+            await CommitAndPushFileAsync(gitExe, peer, "new.png", s_png, "peer media");
+
+            var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero));
+            using var service = new SharedMediaRepositoryService(CreateLocator(gitExe), time);
+            var attempts = new List<string>();
+            service.PullAttemptedForTesting = attempts.Add;
+
+            bool pulled = await service.PullIfStaleAsync(footage, CancellationToken.None);
+            byte[] pulledBytes = await File.ReadAllBytesAsync(Path.Combine(footage, "new.png"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(pulled, Is.True);
+                Assert.That(pulledBytes, Is.EqualTo(s_png));
+                Assert.That(attempts, Has.Count.EqualTo(1));
+            });
+
+            await CommitAndPushFileAsync(gitExe, peer, "second.png", s_png, "peer media again");
+            time.Advance(TimeSpan.FromMinutes(9));
+            bool stale = await service.PullIfStaleAsync(footage, CancellationToken.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(stale, Is.False);
+                Assert.That(File.Exists(Path.Combine(footage, "second.png")), Is.False);
+                Assert.That(attempts, Has.Count.EqualTo(1));
+            });
+
+            time.Advance(TimeSpan.FromMinutes(1));
+            bool pulledAgain = await service.PullIfStaleAsync(footage, CancellationToken.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(pulledAgain, Is.True);
+                Assert.That(
+                    File.ReadAllBytes(Path.Combine(footage, "second.png")),
+                    Is.EqualTo(s_png));
+                Assert.That(attempts, Has.Count.EqualTo(2));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     internal static GitInstallationLocator CreateLocator(string gitExe)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitExe } });
 
@@ -296,5 +360,20 @@ public sealed class SharedMediaRepositoryServiceTests
         string head = await CommitAsync(gitExe, folder, relativePath, contents, message);
         await RunGitAsync(gitExe, folder, "push", "-u", "origin", "main");
         return head;
+    }
+
+    internal static async Task CommitAndPushFileAsync(
+        string gitExe,
+        string folder,
+        string relativePath,
+        byte[] contents,
+        string message)
+    {
+        string path = Path.Combine(folder, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllBytesAsync(path, contents);
+        await RunGitAsync(gitExe, folder, "add", "--", relativePath.Replace('\\', '/'));
+        await RunGitAsync(gitExe, folder, "commit", "-m", message);
+        await RunGitAsync(gitExe, folder, "push", "-u", "origin", "main");
     }
 }

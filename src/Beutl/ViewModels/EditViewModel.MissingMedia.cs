@@ -68,6 +68,9 @@ public sealed partial class EditViewModel : IMediaRepairHost
                     MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
+                missing = await PullMissingSharedMediaFoldersAsync(missing, MediaRepairCancellationToken);
+                if (_disposed) return;
+                if (_missingMediaScanRequested) continue;
                 EditorService.ClosePresentSharedMediaFolderNotices();
                 IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing);
                 foreach (MissingMediaFolder folder in absentFolders)
@@ -84,6 +87,49 @@ public sealed partial class EditViewModel : IMediaRepairHost
         }
         catch (OperationCanceledException) when (MediaRepairCancellationToken.IsCancellationRequested) { }
         catch (Exception ex) { _logger.LogWarning(ex, "Could not check missing media."); }
+    }
+
+    private async Task<IReadOnlyList<MissingMedia>> PullMissingSharedMediaFoldersAsync(
+        IReadOnlyList<MissingMedia> missing,
+        CancellationToken cancellationToken)
+    {
+        if (EditorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service)
+            return missing;
+        if (Scene.FindHierarchicalParent<Project>() is not { } project)
+            return missing;
+
+        string? projectFolder = project.Uri is { IsFile: true } projectUri
+            ? Path.GetDirectoryName(projectUri.LocalPath)
+            : null;
+        var locations = new List<string>();
+        var seen = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        foreach (MissingMedia media in missing)
+        {
+            if (media.ExpectedUri is not { IsFile: true } expectedUri)
+                continue;
+            string path = expectedUri.LocalPath;
+            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
+                continue;
+            if (!project.SharedMediaFolders.TryGetFolder(path, out _, out string? location))
+                continue;
+            if (!Directory.Exists(location))
+                continue;
+            if (seen.Add(location))
+                locations.Add(location);
+        }
+
+        bool pulled = false;
+        foreach (string location in locations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await service.PullIfStaleAsync(location, cancellationToken))
+                pulled = true;
+        }
+
+        if (!pulled)
+            return missing;
+        return await _missingMediaDetector.FindMissingAsync(
+            Scene, _mediaReferences, cancellationToken, revalidateExisting: false);
     }
 
     private void ShowMissingMediaNotification(int count)
