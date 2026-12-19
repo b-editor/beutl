@@ -145,6 +145,93 @@ public sealed class SharedMediaFolderNoticeTests
     }
 
     [AvaloniaTest]
+    public async Task Choose_folder_still_works_after_the_scene_that_showed_the_notice_closes()
+    {
+        await TestReset.ResetShellAsync();
+        string work = Directory.CreateDirectory(
+            Path.Combine(BeutlHomeIsolation.CurrentHome!, "shared-notice-closed-" + Guid.NewGuid().ToString("N"))).FullName;
+        string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+        string media = WritePng(Path.Combine(footage, "logo.png"));
+        string moved = Path.Combine(work, "moved-footage");
+        GlobalConfiguration configuration = TestShell.Configuration;
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        string folderMessage = string.Format(MissingMediaStrings.SharedMediaFolderMissing, "footage");
+        Window? window = null;
+        TopLevel? previousTopLevel = AppHelper.OverrideTopLevel;
+        try
+        {
+            var (project, _, firstEditor) = await TestShell.OpenNewSceneAsync("SharedNoticeClosed", reset: false);
+            Assert.That((await TestShell.AddElementAsync(firstEditor,
+                () => new SourceImage { Source = { Value = ImageSource.Open(media) } },
+                MediaTime.Zero, MediaTime.FromSeconds(1))).IsSuccess, Is.True);
+            string root = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+            string secondDir = Directory.CreateDirectory(Path.Combine(root, "Second")).FullName;
+            var second = new Scene(640, 480, "Second")
+            {
+                Uri = UriHelper.CreateFromPath(Path.Combine(secondDir, "Second.scene")),
+                Duration = { Value = MediaTime.FromSeconds(2) },
+            };
+            var clip = new Element
+            {
+                Uri = UriHelper.CreateFromPath(Path.Combine(secondDir, "clip.belm")),
+                Length = { Value = MediaTime.FromSeconds(1) },
+            };
+            clip.Objects.Add(new SourceImage { Source = { Value = ImageSource.Open(media) } });
+            second.Children.Add(clip);
+            using (TestShell.Editor.SuppressProjectItemActivation())
+                project.Items.Add(second);
+            CoreSerializer.StoreToUri(second, second.Uri);
+            Assert.That(await firstEditor.SaveAsync(), Is.True);
+            await TestShell.WaitForAutoSavesAsync(firstEditor);
+            await firstEditor.WaitForMediaFingerprintsAsync();
+            Directory.Move(footage, moved);
+
+            EditorTabItem firstTab = TestShell.Editor.SelectedTabItem.Value!;
+            firstEditor.NotifyMissingMedia();
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+                notifications.All.Any(notification => notification.Message == folderMessage));
+            Notification folderNotice = notifications.All.Single(notification => notification.Message == folderMessage);
+            TestShell.Editor.ActivateTabItem(second);
+            HeadlessTestHelpers.Settle();
+            var secondEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            await TestShell.Editor.CloseTabItem(firstTab, saveChanges: false);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(firstEditor.IsDisposingOrDisposed, Is.True);
+                Assert.That(folderNotice.CancellationToken.IsCancellationRequested, Is.False);
+            });
+
+            window = new Window { Content = new EditView { DataContext = secondEditor }, Width = 1000, Height = 700 };
+            var folder = new Mock<IStorageFolder>();
+            folder.Setup(item => item.Path).Returns(new Uri(moved));
+            var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
+            storage.Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+                .ReturnsAsync(() => new[] { folder.Object });
+            TestStorageProviderFactory.SetProvider(window, storage.Object);
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            AppHelper.OverrideTopLevel = window;
+
+            folderNotice.Actions![0].Callback();
+            await HeadlessTestHelpers.WaitUntilAsync(() => folderNotice.CancellationToken.IsCancellationRequested);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => SourcePaths(second).SequenceEqual(new[] { Path.Combine(moved, "logo.png") }));
+            Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+        }
+        finally
+        {
+            AppHelper.OverrideTopLevel = previousTopLevel;
+            window?.Close();
+            configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await TestReset.ResetShellAsync();
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_dismissed_folder_notice_stays_closed_until_the_project_opens_again()
     {
         await TestReset.ResetShellAsync();
