@@ -157,10 +157,10 @@ internal sealed class HtmlGroupRegistry
 
     // What the page says the clip reads of what is behind it. A clip that the page does not paint reads nothing. Where the browser cannot be
     // given a picture of what is behind a clip, a clip that only that would serve is drawn as the page draws it.
-    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipInfo>? infos, string id, bool canReadBackdrop)
+    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos, string id, bool canReadBackdrop)
     {
         if (infos is null
-            || !infos.TryGetValue(id, out HtmlClipInfo? info)
+            || !infos.TryGetValue(id, out HtmlClipPaintInfo? info)
             || info is not { PaintOrder: > 0, Style: { } style })
         {
             return HtmlClipReading.None;
@@ -225,7 +225,7 @@ internal sealed class HtmlGroupRegistry
         // One question for the whole run, and only when two clips of the page are next to each other, or something is behind a clip that
         // may read it. It is about the page at the time of this frame: a page can stack its clips differently as it plays.
         int clips = run.Count(static member => member.Candidate.ClipId.Length > 0);
-        IReadOnlyDictionary<string, HtmlClipInfo>? infos = clips >= 2 || (below && clips >= 1)
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? infos = clips >= 2 || (below && clips >= 1)
             ? run[0].Clip.GetClips(includeStyles: below)
             : null;
         bool ordered = clips >= 2;
@@ -249,7 +249,7 @@ internal sealed class HtmlGroupRegistry
             HtmlClipReading memberReading = HtmlClipReading.None;
             if (!isPage && infos is not null)
             {
-                known = infos.TryGetValue(member.Candidate.ClipId, out HtmlClipInfo? info);
+                known = infos.TryGetValue(member.Candidate.ClipId, out HtmlClipPaintInfo? info);
                 if (known)
                 {
                     rank = info!.PaintOrder;

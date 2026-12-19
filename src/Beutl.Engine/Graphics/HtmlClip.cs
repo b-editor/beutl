@@ -381,7 +381,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         /// painted above another has a greater number, and, if asked, what the style of each does to what is behind it. A page can stack
         /// its clips differently as it plays, so it is asked for every time that is drawn.
         /// </summary>
-        internal IReadOnlyDictionary<string, HtmlClipInfo>? GetClips(bool includeStyles)
+        internal IReadOnlyDictionary<string, HtmlClipPaintInfo>? GetClips(bool includeStyles)
         {
             if (!IsEnabled
                 || _isThumbnail

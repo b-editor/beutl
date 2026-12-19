@@ -149,7 +149,7 @@ public interface IHtmlPage : IDisposable
     /// when the page cannot say. The default says the paint order as <see cref="GetPaintOrder"/> does, and nothing of the styles.
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
-    IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+    IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
         double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
@@ -158,10 +158,10 @@ public interface IHtmlPage : IDisposable
             return null;
         }
 
-        var clips = new Dictionary<string, HtmlClipInfo>(order.Count, StringComparer.Ordinal);
+        var clips = new Dictionary<string, HtmlClipPaintInfo>(order.Count, StringComparer.Ordinal);
         foreach ((string id, int rank) in order)
         {
-            clips[id] = new HtmlClipInfo(rank);
+            clips[id] = new HtmlClipPaintInfo(rank);
         }
 
         return clips;

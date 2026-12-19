@@ -81,7 +81,7 @@ public sealed class PageClipStylesCefTests
         var client = new HtmlWorkerClient(_process);
         await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 600 });
 
-        IReadOnlyDictionary<string, HtmlClipInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: true, CancellationToken.None);
         HtmlClipStyle Style(string id) => clips[id].Style ?? throw new AssertionException($"{id} has no style");
 
         using (Assert.EnterMultipleScope())
@@ -127,7 +127,7 @@ public sealed class PageClipStylesCefTests
         var client = new HtmlWorkerClient(_process);
         await using HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions { RootDirectory = _folder, Width = 400, Height = 600 });
 
-        IReadOnlyDictionary<string, HtmlClipInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: false, CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await page.QueryClipsAsync(1, null, includeStyles: false, CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {

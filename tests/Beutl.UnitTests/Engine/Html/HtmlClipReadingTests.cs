@@ -526,7 +526,7 @@ public sealed class HtmlClipReadingTests
             Duration = 10,
             SupportsClipSets = true,
             SupportsBackdrop = true,
-            ClipsAt = _ => new Dictionary<string, HtmlClipInfo>
+            ClipsAt = _ => new Dictionary<string, HtmlClipPaintInfo>
             {
                 ["a"] = new(1, a),
                 ["b"] = new(bRank, b),

@@ -83,15 +83,15 @@ public sealed class HtmlFrameServiceTests
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, HtmlClipInfo>? first = Clips(service, Request(), 1, 0.5, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? first = Clips(service, Request(), 1, 0.5, "{}");
         // The same time at another scale: the page that answers is the one that is open, and what it said is kept.
-        IReadOnlyDictionary<string, HtmlClipInfo>? sameTime = Clips(service, Request(scale: 2f), 1, 0.5, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? sameTime = Clips(service, Request(scale: 2f), 1, 0.5, "{}");
         // Another time is another question, since a page can stack its clips differently as it plays.
-        IReadOnlyDictionary<string, HtmlClipInfo>? later = Clips(service, Request(), 1, 3, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? later = Clips(service, Request(), 1, 3, "{}");
         // The order is of the page as the variables make it, and the next set of them is another question.
-        IReadOnlyDictionary<string, HtmlClipInfo>? other = Clips(service, Request(), 1, 3, "{\"n\":2}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? other = Clips(service, Request(), 1, 3, "{\"n\":2}");
         // A time that was asked is not asked again, however long ago.
-        IReadOnlyDictionary<string, HtmlClipInfo>? again = Clips(service, Request(), 1, 0.5, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? again = Clips(service, Request(), 1, 0.5, "{}");
 
         using (Assert.EnterMultipleScope())
         {
@@ -115,15 +115,15 @@ public sealed class HtmlFrameServiceTests
         {
             Duration = 10,
             SupportsClipSets = true,
-            ClipsAt = _ => new Dictionary<string, HtmlClipInfo> { ["a"] = new(1, style), ["b"] = new(2) },
+            ClipsAt = _ => new Dictionary<string, HtmlClipPaintInfo> { ["a"] = new(1, style), ["b"] = new(2) },
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, HtmlClipInfo>? plain = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? plain = Clips(service, Request(), 1, 1, "{}");
         // What was kept has no styles, so a question that wants them is asked again, and what answers it serves the ones that do not.
-        IReadOnlyDictionary<string, HtmlClipInfo>? styled = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
-        IReadOnlyDictionary<string, HtmlClipInfo>? plainAfter = Clips(service, Request(), 1, 1, "{}");
-        IReadOnlyDictionary<string, HtmlClipInfo>? styledAgain = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styled = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? plainAfter = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? styledAgain = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
 
         using (Assert.EnterMultipleScope())
         {
@@ -150,9 +150,9 @@ public sealed class HtmlFrameServiceTests
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, HtmlClipInfo>? early = Clips(service, Request(), 1, 1, "{}");
-        IReadOnlyDictionary<string, HtmlClipInfo>? late = Clips(service, Request(), 1, 3, "{}");
-        IReadOnlyDictionary<string, HtmlClipInfo>? earlyAgain = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? early = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? late = Clips(service, Request(), 1, 3, "{}");
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? earlyAgain = Clips(service, Request(), 1, 1, "{}");
 
         using (Assert.EnterMultipleScope())
         {
@@ -595,7 +595,7 @@ public sealed class HtmlFrameServiceTests
         held.Release();
     }
 
-    private static IReadOnlyDictionary<string, HtmlClipInfo>? Clips(
+    private static IReadOnlyDictionary<string, HtmlClipPaintInfo>? Clips(
         HtmlFrameService service, HtmlPageRequest request, long revision, double seconds, string variablesJson, bool includeStyles = false)
         => service.GetClips(request, revision, seconds, 30, variablesJson, includeStyles, CancellationToken.None);
 
@@ -609,7 +609,7 @@ public sealed class HtmlFrameServiceTests
         string variablesJson,
         CancellationToken cancellationToken)
     {
-        IReadOnlyDictionary<string, HtmlClipInfo>? clips = service.GetClips(
+        IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips = service.GetClips(
             request, revision, seconds, frameRate, variablesJson, includeStyles: false, cancellationToken);
         return clips?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
     }

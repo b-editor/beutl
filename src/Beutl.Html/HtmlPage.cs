@@ -453,9 +453,9 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public async Task<IReadOnlyDictionary<string, int>> QueryPaintOrderAsync(double seconds, string? variablesJson, CancellationToken ct)
     {
-        IReadOnlyDictionary<string, HtmlClipInfo> clips = await QueryClipsAsync(seconds, variablesJson, includeStyles: false, ct);
+        IReadOnlyDictionary<string, HtmlClipPaintInfo> clips = await QueryClipsAsync(seconds, variablesJson, includeStyles: false, ct);
         var order = new Dictionary<string, int>(clips.Count, StringComparer.Ordinal);
-        foreach ((string id, HtmlClipInfo clip) in clips)
+        foreach ((string id, HtmlClipPaintInfo clip) in clips)
         {
             order[id] = clip.PaintOrder;
         }
@@ -474,7 +474,7 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <param name="ct">Cancels the wait.</param>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public async Task<IReadOnlyDictionary<string, HtmlClipInfo>> QueryClipsAsync(
+    public async Task<IReadOnlyDictionary<string, HtmlClipPaintInfo>> QueryClipsAsync(
         double seconds, string? variablesJson, bool includeStyles, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -495,7 +495,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
-            var clips = new Dictionary<string, HtmlClipInfo>(response.Clips.Length, StringComparer.Ordinal);
+            var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
             foreach (HtmlClipFact clip in response.Clips)
             {
                 clips[clip.Id] = ToInfo(clip);
@@ -509,15 +509,15 @@ public sealed class HtmlPage : IAsyncDisposable
         }
     }
 
-    private static HtmlClipInfo ToInfo(HtmlClipFact fact)
+    private static HtmlClipPaintInfo ToInfo(HtmlClipFact fact)
     {
         if (!fact.Styled)
         {
-            return new HtmlClipInfo(fact.PaintOrder);
+            return new HtmlClipPaintInfo(fact.PaintOrder);
         }
 
         Rect box = fact.Box.Length == 4 ? new Rect((float)fact.Box[0], (float)fact.Box[1], (float)fact.Box[2], (float)fact.Box[3]) : default;
-        return new HtmlClipInfo(
+        return new HtmlClipPaintInfo(
             fact.PaintOrder,
             new HtmlClipStyle(
                 fact.MixBlendMode,

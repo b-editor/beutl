@@ -8,7 +8,7 @@ namespace Beutl.Media.Html;
 /// 0 for a clip that the page has and that paints nothing, where it does not matter.
 /// </param>
 /// <param name="Style">What the clip's style does to what is behind it; null where the page was not asked, or cannot say.</param>
-public sealed record HtmlClipInfo(int PaintOrder, HtmlClipStyle? Style = null);
+public sealed record HtmlClipPaintInfo(int PaintOrder, HtmlClipStyle? Style = null);
 
 /// <summary>What the style of a clip says about what is behind it, as the browser computes it at a time.</summary>
 /// <param name="MixBlendMode">The <c>mix-blend-mode</c> of the clip's element, such as <c>multiply</c>; <c>normal</c> when it has none.</param>

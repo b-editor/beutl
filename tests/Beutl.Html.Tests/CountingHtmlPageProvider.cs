@@ -127,10 +127,10 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
                 ?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
 
         // The question the engine asks, which is about the order and, where something is behind the clips, about their styles too.
-        public IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+        public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
             double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
         {
-            IReadOnlyDictionary<string, HtmlClipInfo>? clips = owner.SupportsClipSets
+            IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips = owner.SupportsClipSets
                 ? page.QueryClips(seconds, variablesJson, includeStyles, cancellationToken)
                 : null;
             lock (owner._lock)

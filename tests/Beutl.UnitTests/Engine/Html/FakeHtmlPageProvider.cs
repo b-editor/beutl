@@ -45,7 +45,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// What the pages say of their clips at a time, ranks and styles, in place of <see cref="PaintOrder"/> and <see cref="PaintOrderAt"/>;
     /// the styles are given where the question wants them.
     /// </summary>
-    public Func<double, IReadOnlyDictionary<string, HtmlClipInfo>?>? ClipsAt { get; set; }
+    public Func<double, IReadOnlyDictionary<string, HtmlClipPaintInfo>?>? ClipsAt { get; set; }
 
     /// <summary>The time of each question about the clips and whether it wanted the styles, in the sequence they were asked.</summary>
     public List<(double Seconds, bool Styles)> ClipQueries { get; } = [];
@@ -223,7 +223,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             return owner.PaintOrderAt is { } at ? at(seconds) : owner.PaintOrder;
         }
 
-        public IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+        public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
             double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
         {
             lock (owner._lock)
@@ -231,7 +231,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 owner.ClipQueries.Add((seconds, includeStyles));
             }
 
-            IReadOnlyDictionary<string, HtmlClipInfo>? clips;
+            IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips;
             if (owner.ClipsAt is { } at)
             {
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -246,7 +246,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             else
             {
                 IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
-                clips = order?.ToDictionary(static pair => pair.Key, static pair => new HtmlClipInfo(pair.Value), StringComparer.Ordinal);
+                clips = order?.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value), StringComparer.Ordinal);
             }
 
             if (clips is null || includeStyles)
@@ -254,7 +254,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 return clips;
             }
 
-            return clips.ToDictionary(static pair => pair.Key, static pair => new HtmlClipInfo(pair.Value.PaintOrder), StringComparer.Ordinal);
+            return clips.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value.PaintOrder), StringComparer.Ordinal);
         }
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)

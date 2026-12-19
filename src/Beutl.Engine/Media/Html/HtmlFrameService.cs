@@ -326,7 +326,7 @@ internal sealed class HtmlFrameService
     /// drawn at, so a page of this file that is open at any scale answers.
     /// </returns>
     /// <exception cref="HtmlPageException">The page could not be opened or asked.</exception>
-    public IReadOnlyDictionary<string, HtmlClipInfo>? GetClips(
+    public IReadOnlyDictionary<string, HtmlClipPaintInfo>? GetClips(
         HtmlPageRequest request,
         long revision,
         double seconds,
@@ -347,7 +347,7 @@ internal sealed class HtmlFrameService
                 return null;
             }
 
-            if (TryGetClips(new OrderKey(ofPage, variablesJson, at), includeStyles, out IReadOnlyDictionary<string, HtmlClipInfo>? known))
+            if (TryGetClips(new OrderKey(ofPage, variablesJson, at), includeStyles, out IReadOnlyDictionary<string, HtmlClipPaintInfo>? known))
             {
                 return known;
             }
@@ -381,13 +381,13 @@ internal sealed class HtmlFrameService
                 var key = new OrderKey(ofPage, variablesJson, time);
                 lock (_lock)
                 {
-                    if (TryGetClips(key, includeStyles, out IReadOnlyDictionary<string, HtmlClipInfo>? asked))
+                    if (TryGetClips(key, includeStyles, out IReadOnlyDictionary<string, HtmlClipPaintInfo>? asked))
                     {
                         return asked;
                     }
                 }
 
-                IReadOnlyDictionary<string, HtmlClipInfo>? clips;
+                IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips;
                 try
                 {
                     clips = entry.Page.QueryClips(time, variablesJson, includeStyles, cancellationToken);
@@ -617,7 +617,7 @@ internal sealed class HtmlFrameService
     }
 
     // Under _lock. An answer kept without the styles does not serve a question that wants them.
-    private bool TryGetClips(OrderKey key, bool includeStyles, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyDictionary<string, HtmlClipInfo>? clips)
+    private bool TryGetClips(OrderKey key, bool includeStyles, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips)
     {
         if (_paintOrders.TryGetValue(key, out ClipsEntry? entry) && (entry.HasStyles || !includeStyles))
         {
@@ -632,7 +632,7 @@ internal sealed class HtmlFrameService
     }
 
     // Under _lock. A page that cannot say is remembered for the page, and not for a time: it is the page that cannot.
-    private void KeepClips(OrderKey key, IReadOnlyDictionary<string, HtmlClipInfo>? clips, bool hasStyles)
+    private void KeepClips(OrderKey key, IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips, bool hasStyles)
     {
         if (clips is null)
         {
@@ -717,7 +717,7 @@ internal sealed class HtmlFrameService
     private sealed record FrameEntry(Counter<HtmlFrame> Counter, long Bytes, LinkedListNode<FrameKey> Node);
 
     /// <summary>What a page said of its clips at a time, whether that has the styles, and its place in the list of those used lately.</summary>
-    private sealed record ClipsEntry(IReadOnlyDictionary<string, HtmlClipInfo> Clips, bool HasStyles, LinkedListNode<OrderKey> Node);
+    private sealed record ClipsEntry(IReadOnlyDictionary<string, HtmlClipPaintInfo> Clips, bool HasStyles, LinkedListNode<OrderKey> Node);
 
     private sealed class PageEntry
     {
