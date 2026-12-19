@@ -151,10 +151,6 @@ public sealed class MissingMediaTools(
         IReadOnlyList<MissingMedia> beforeMissing,
         CancellationToken token)
     {
-        Project project = session.Root as Project
-                          ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>()
-                          ?? throw new SessionUnavailableException();
-        SharedMediaFolders previous = project.SharedMediaFolders;
         var entries = new List<(string Name, string Path)>();
         foreach (MediaFolderPair? pair in folders)
         {
@@ -165,13 +161,23 @@ public sealed class MissingMediaTools(
             entries.Add((name!, path));
         }
 
-        foreach ((string name, string path) in entries)
-            configuration.EditorConfig.SharedMediaFolders[name] = path;
+        // On the session's thread, which owns the project: the UI thread for a project open in the editor. There the
+        // setting's change has every loaded project moved at once, this one included, and Relocate finds nothing left.
+        (SharedMediaFolders previous, SharedMediaFolders current) = session.EditOnSession(() =>
+        {
+            Project project = session.Root as Project
+                              ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>()
+                              ?? throw new SessionUnavailableException();
+            SharedMediaFolders before = project.SharedMediaFolders;
+            foreach ((string name, string path) in entries)
+                configuration.EditorConfig.SharedMediaFolders[name] = path;
 
-        SharedMediaFolders current = configuration.EditorConfig.CreateSharedMediaFolders();
-        if (!SameLocations(project.SharedMediaFolders, current))
-            SharedMediaFolderRelocation.Relocate(project, project.SharedMediaFolders, current, session.History);
-        project.SharedMediaFolders = current;
+            SharedMediaFolders after = configuration.EditorConfig.CreateSharedMediaFolders();
+            if (!SameLocations(project.SharedMediaFolders, after))
+                SharedMediaFolderRelocation.Relocate(project, project.SharedMediaFolders, after, session.History);
+            project.SharedMediaFolders = after;
+            return (before, after);
+        }, token);
 
         var (_, _, remaining) = await ScanAsync(session, token).ConfigureAwait(false);
         var remainingKeys = remaining.Select(media => (media.Kind, media.ExpectedUri?.AbsoluteUri)).ToHashSet();

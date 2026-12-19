@@ -15,16 +15,17 @@ public sealed class FileSessionSource : ISessionSource, IDisposable
     private volatile FileEditingSession? _currentSession;
     private bool _disposed;
 
+    // Without settings, projects open with SharedMediaFolders.Default.
     public FileSessionSource(Media.FontManager fonts)
-        : this(fonts, configuration: null!)
     {
+        ArgumentNullException.ThrowIfNull(fonts);
+        _fonts = fonts;
     }
 
     public FileSessionSource(Media.FontManager fonts, GlobalConfiguration configuration)
+        : this(fonts)
     {
-        ArgumentNullException.ThrowIfNull(fonts);
         ArgumentNullException.ThrowIfNull(configuration);
-        _fonts = fonts;
         _configuration = configuration;
     }
 

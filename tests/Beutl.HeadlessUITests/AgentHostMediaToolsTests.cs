@@ -43,7 +43,7 @@ public sealed class AgentHostMediaToolsTests
             ["read_proxy_status"] = ["elementIds", "mediaPaths", "preset", "jobIds"],
             ["remove_proxies"] = ["elementIds", "mediaPaths", "preset"],
             ["scan_missing_media"] = [],
-            ["relink_missing_media"] = ["replacements", "searchFolder"]
+            ["relink_missing_media"] = ["replacements", "searchFolder", "folders"]
         };
 
         foreach (var (name, inputs) in expected)
