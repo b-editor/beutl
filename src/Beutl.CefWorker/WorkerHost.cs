@@ -137,7 +137,8 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             scale,
             request.VariablesJson,
             TimeSpan.FromMilliseconds(request.ReadyTimeoutMilliseconds),
-            TimeSpan.FromMilliseconds(request.FrameTimeoutMilliseconds)));
+            TimeSpan.FromMilliseconds(request.FrameTimeoutMilliseconds),
+            request.AllowSharedTextures));
         try
         {
             PageInfo info = await session.OpenAsync(ct);
@@ -153,6 +154,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PixelHeight = session.PixelHeight,
                 LoadMilliseconds = info.LoadMilliseconds,
                 Warnings = [.. info.Warnings],
+                SharedTextureKind = info.SharedTextureKind,
             });
         }
         catch
@@ -189,7 +191,8 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
             {
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
-                        request.Time, request.VariablesJson, request.ClipId, pointer + (nint)offset, checked((int)entry.FrameBytes), ct));
+                        request.Time, request.VariablesJson, request.ClipId, pointer + (nint)offset, checked((int)entry.FrameBytes),
+                        request.RequirePixels, ct));
             }
             finally
             {
@@ -206,6 +209,9 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PaintMilliseconds = frame.PaintMilliseconds,
                 TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
                 Warnings = [.. frame.Warnings],
+                SharedTexture = frame.SharedTexture is { } texture
+                    ? new HtmlSharedTextureDescription { Handle = texture.Handle, Width = texture.Width, Height = texture.Height, RowBytes = texture.RowBytes }
+                    : null,
             });
         }
         finally

@@ -33,6 +33,12 @@ public sealed class HtmlOpenPageRequest
     public int ReadyTimeoutMilliseconds { get; set; } = 15000;
 
     public int FrameTimeoutMilliseconds { get; set; } = 30000;
+
+    /// <summary>
+    /// Whether the host takes the frames as textures of the GPU where the worker can make them (<see cref="HtmlOpenPageResponse.SharedTextureKind"/>
+    /// says whether it does). Without it every frame is written to the shared memory.
+    /// </summary>
+    public bool AllowSharedTextures { get; set; }
 }
 
 public sealed class HtmlOpenPageResponse
@@ -55,6 +61,12 @@ public sealed class HtmlOpenPageResponse
     public double LoadMilliseconds { get; set; }
 
     public string[] Warnings { get; set; } = [];
+
+    /// <summary>
+    /// How the worker hands over the frames of this page when it can: <c>iosurface</c>, or null when every frame is written to the
+    /// shared memory (the host did not ask, or this system or the browser's settings give no textures).
+    /// </summary>
+    public string? SharedTextureKind { get; set; }
 }
 
 public sealed class HtmlRenderFrameRequest
@@ -78,6 +90,26 @@ public sealed class HtmlRenderFrameRequest
 
     /// <summary>The place in the page's buffer the frame is written to, counted in frames.</summary>
     public int Slot { get; set; }
+
+    /// <summary>
+    /// Writes the frame to the shared memory even where the page hands frames over as textures, for a host that could not open the one it
+    /// was given.
+    /// </summary>
+    public bool RequirePixels { get; set; }
+}
+
+/// <summary>A frame that the worker left in a texture of the GPU, which the host opens by its handle.</summary>
+public sealed class HtmlSharedTextureDescription
+{
+    /// <summary>The id of the IOSurface, for the kind <c>iosurface</c>.</summary>
+    public ulong Handle { get; set; }
+
+    public int Width { get; set; }
+
+    public int Height { get; set; }
+
+    /// <summary>The distance between two rows in bytes.</summary>
+    public int RowBytes { get; set; }
 }
 
 public sealed class HtmlRenderFrameResponse
@@ -97,6 +129,12 @@ public sealed class HtmlRenderFrameResponse
     public double TotalMilliseconds { get; set; }
 
     public string[] Warnings { get; set; } = [];
+
+    /// <summary>
+    /// Where the frame is, when the worker left it in a texture of the GPU. Null means the pixels are in the page's shared memory, as
+    /// on the path that every system has.
+    /// </summary>
+    public HtmlSharedTextureDescription? SharedTexture { get; set; }
 }
 
 /// <summary>Asks where the browser lays out some clips of a composition at one time, without drawing anything.</summary>
