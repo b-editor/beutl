@@ -198,6 +198,26 @@ public sealed class CheckSceneFlashSkipTests
         AssertRendered(Plan(scene, 6), 1, 5, "the matte follows the layer above it");
     }
 
+    // A child that keeps a time range of its own is drawn for as long as its group is, and its keyframes run past that
+    // range, so its Element is rendered on every frame, in the default run as well.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void An_object_with_a_time_range_of_its_own_makes_the_Element_rendered_on_every_frame(bool fastChangesOnly)
+    {
+        Scene scene = CreateScene(6);
+        var group = new DrawableGroup();
+        RectShape child = CreateRect(Colors.White);
+        child.Opacity.SetKeyFrameAnimation(CheckSceneTestHelpers.FloatAnimation(
+            false, (2, 100, new LinearEasing()), (2.2, 0, new LinearEasing())));
+        group.Children.Add(child);
+        // Objects.Add and not AddObject, which pairs the group with a portal that is rendered on every frame anyway.
+        CheckSceneTestHelpers.AddElement(scene, 0, 6).Objects.Add(group);
+        child.IsTimeAnchor.Value = true;
+        child.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1));
+
+        AssertRendered(Plan(scene, 6, fastChangesOnly: fastChangesOnly), 0.1, 5.9, "the child is drawn past its own range");
+    }
+
     [Test]
     public void The_frames_of_a_transition_are_rendered_over_its_whole_span()
     {

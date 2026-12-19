@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using Beutl.Engine;
+using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
@@ -54,7 +55,10 @@ public sealed partial class SceneCheckAnalyzer
             Mark(range.End, range.End);
 
             List<object> objects = [.. ChildObjects.Walk(element, static child => SkipMotionChild(child, null))];
-            if (!fastChangesOnly && (element.HasTrackMatte || !HasOnlyStillContent(element, objects, out _)))
+            // An object with a time range of its own is still drawn outside it, while its keyframes are measured within
+            // that range alone, so its Element is rendered on every frame it is on screen.
+            if ((!fastChangesOnly && (element.HasTrackMatte || !HasOnlyStillContent(element, objects, out _)))
+                || objects.Any(item => item is EngineObject obj && HasRangeOfItsOwn(obj, range)))
             {
                 Mark(range.Start, range.End);
                 continue;
@@ -112,6 +116,10 @@ public sealed partial class SceneCheckAnalyzer
             covers[last + 1]--;
         }
     }
+
+    // Whether the keyframes of obj are measured within a range other than its Element's, as ResolveOwnerRange picks it.
+    private static bool HasRangeOfItsOwn(EngineObject obj, TimeRange elementRange)
+        => obj.TimeRange.Value.Duration > MediaTime.Zero && obj.TimeRange.Value != elementRange;
 
     // The index of the first time that is not before time, or times.Count.
     private static int FirstIndexAtOrAfter(IReadOnlyList<MediaTime> times, MediaTime time)
