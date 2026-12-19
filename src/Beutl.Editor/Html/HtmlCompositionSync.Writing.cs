@@ -44,7 +44,7 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private void MarkVariable(Placement placement, HtmlVariable variable)
+    private void MarkVariable(Placement placement, HtmlVariable variable, Element owner)
     {
         if (_disposed || Volatile.Read(ref _suppressed) > 0 || string.IsNullOrEmpty(variable.Name.Value))
         {
@@ -53,7 +53,9 @@ internal sealed partial class HtmlCompositionSync
 
         lock (_gate)
         {
-            placement.DirtyVariables[variable.Name.Value] = variable;
+            // Whether the owner follows the file is for the write to say, which looks at the scene once for all the edits of a moment.
+            placement.DirtyVariables.RemoveAll(d => ReferenceEquals(d.Variable, variable));
+            placement.DirtyVariables.Add(new DirtyVariable(variable, owner));
         }
 
         _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
@@ -101,31 +103,36 @@ internal sealed partial class HtmlCompositionSync
         }
 
         Dictionary<string, DirtyKinds> dirty;
-        Dictionary<string, HtmlVariable> variables;
+        DirtyVariable[] variables;
         lock (_gate)
         {
             dirty = new Dictionary<string, DirtyKinds>(placement.Dirty, StringComparer.Ordinal);
-            variables = new Dictionary<string, HtmlVariable>(placement.DirtyVariables, StringComparer.Ordinal);
+            variables = [.. placement.DirtyVariables];
         }
 
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, HtmlCompositionElements.Find(_scene, placement.Path));
         Func<string, double?> mediaLength = src
             => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
+        HashSet<Element> following = FindFollowingElements(plan, tied);
 
         List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
         string result = written.Text;
         var problems = new List<string>(written.Problems);
 
-        if (variables.Count > 0)
+        // What was done to the variables of a copy of an element is the copy's own: it is not written as the default of the file, and
+        // the other elements do not take it.
+        HtmlVariable[] changed = [.. variables.Where(d => following.Contains(d.Owner)).Select(d => d.Variable)];
+        if (changed.Length > 0)
         {
             var defaults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach ((string name, HtmlVariable variable) in variables)
+            foreach (HtmlVariable variable in changed)
             {
+                // In the order they were changed, so that the last one is the default.
                 if (TryGetJson(variable, out JsonElement value))
                 {
-                    defaults[name] = value;
+                    defaults[variable.Name.Value] = value;
                 }
             }
 
@@ -134,7 +141,7 @@ internal sealed partial class HtmlCompositionSync
                 HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
                 result = withDefaults.Text;
                 problems.AddRange(withDefaults.Problems);
-                CopyVariables(tied, variables.Values);
+                CopyVariables([.. tied.Where(t => following.Contains(t.Element))], changed);
             }
         }
 
@@ -162,10 +169,7 @@ internal sealed partial class HtmlCompositionSync
                 placement.Dirty.Remove(id);
             }
 
-            foreach (string name in variables.Keys)
-            {
-                placement.DirtyVariables.Remove(name);
-            }
+            placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
@@ -219,7 +223,9 @@ internal sealed partial class HtmlCompositionSync
                     edit = edit with { Start = element.Start.Value.ToSeconds() };
                 }
 
-                if (kinds.HasFlag(DirtyKinds.Length) && (planned is null || !SameTime(element.Length.Value, planned.Length)))
+                // A length that is only a guess is written even where it is the length itself: a person who gave it means it, and a
+                // file that says none is read again with the length of the media, or with a guess that another session makes.
+                if (kinds.HasFlag(DirtyKinds.Length) && (planned is null || planned.LengthIsGuess || !SameTime(element.Length.Value, planned.Length)))
                 {
                     edit = edit with { Duration = element.Length.Value.ToSeconds() };
                 }

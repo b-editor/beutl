@@ -169,7 +169,7 @@ internal sealed partial class HtmlCompositionSync
     {
         void Watch(HtmlVariable variable)
         {
-            void Changed(object? sender, EventArgs e) => MarkVariable(placement, variable);
+            void Changed(object? sender, EventArgs e) => MarkVariable(placement, variable, element);
             switch (variable)
             {
                 case HtmlTextVariable text:
@@ -271,8 +271,8 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The clips whose elements were changed since the file was written, and how.</summary>
         public Dictionary<string, DirtyKinds> Dirty { get; } = new(StringComparer.Ordinal);
 
-        /// <summary>The variables whose values were changed since the file was written, with the clip they were changed on.</summary>
-        public Dictionary<string, HtmlVariable> DirtyVariables { get; } = new(StringComparer.Ordinal);
+        /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
+        public List<DirtyVariable> DirtyVariables { get; } = [];
 
         /// <summary>The attributes of each clip that give its layer and its media, as the file had them when it was last read.</summary>
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
@@ -299,6 +299,14 @@ internal sealed partial class HtmlCompositionSync
         public volatile bool WatcherFailed;
 
         public bool ReportedUnreadable { get; set; }
+    }
+
+    /// <summary>A variable that was changed, and the element that holds it, which tells whether it is one that follows the file.</summary>
+    private sealed class DirtyVariable(HtmlVariable variable, Element owner)
+    {
+        public HtmlVariable Variable { get; } = variable;
+
+        public Element Owner { get; } = owner;
     }
 
     private readonly record struct ClipRaw(

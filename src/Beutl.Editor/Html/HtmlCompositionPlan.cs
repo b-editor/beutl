@@ -28,8 +28,9 @@ internal enum HtmlElementRole
 /// Whether an image that Beutl could draw is drawn by the page instead, because the page does to it what an image of Beutl's cannot.
 /// </param>
 /// <param name="LengthIsGuess">
-/// Whether the length is the default, because the clip says none and the length of its media could not be found out. An element that
-/// has a length of its own keeps it then.
+/// Whether the length is the default, because the clip says none and the length of its media could not be found out; for the page,
+/// whether it lasts as long as such clips do because the composition says no length. An element that has a length of its own keeps it
+/// then.
 /// </param>
 internal sealed record HtmlPlannedElement(
     string ClipId,
@@ -98,7 +99,7 @@ internal static class HtmlCompositionPlanner
         var notes = new List<string>(composition.Notes);
         double compositionLength = composition.Length;
 
-        var timed = new List<(HtmlClipInfo Clip, double Start, double Length, bool Guessed)>(composition.Clips.Count);
+        var timed = new List<(HtmlClipInfo Clip, double Start, double Length, bool Guessed, bool Sound)>(composition.Clips.Count);
         foreach (HtmlClipInfo clip in composition.Clips)
         {
             double length;
@@ -134,23 +135,37 @@ internal static class HtmlCompositionPlanner
                 notes.Add($"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}.");
             }
 
-            timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds), guessed));
+            timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds), guessed, HasSoundElement(clip, folder)));
         }
 
         var layerInputs = new List<HtmlClipLayerInput>(timed.Count);
-        foreach ((HtmlClipInfo clip, double start, double length, _) in timed)
+        foreach ((HtmlClipInfo clip, double start, double length, _, bool sound) in timed)
         {
             layerInputs.Add(new HtmlClipLayerInput(clip.Id, start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex));
-            if (clip.Kind == HtmlClipKind.Video && clip.HasAudio)
+            if (sound)
             {
                 layerInputs.Add(new HtmlClipLayerInput(AudioKey(clip.Id), start, start + length, clip.ZIndex, clip.Order, clip.TrackIndex, SubOrder: 1));
             }
         }
 
         IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(layerInputs);
-        // A length that is only a guess does not decide how long the page is, as it does not decide the length of an element that has one.
+        // How long the page lasts: what the root says, or where the clips whose length is known end. A length that is only a guess does not
+        // decide it, as it does not decide the length of an element that has one.
         double end = timed.Where(t => !t.Guessed).Select(t => t.Start + t.Length).DefaultIfEmpty(0).Max();
         double pageLength = Math.Max(Math.Max(compositionLength, end), MinimumSeconds);
+        bool pageLengthIsGuess = false;
+        if (composition.RootDuration is not > 0)
+        {
+            // A composition that says no length lasts as long as its clips do. Where nothing but a guess says how long one of them is, the
+            // page is still made to cover it, so that the page does not end while the clip plays on; the page element is given that when it
+            // is made, and a read of the file does not give it to an element that has a length.
+            double covering = timed.Select(t => t.Start + t.Length).DefaultIfEmpty(0).Max();
+            if (covering > pageLength)
+            {
+                pageLength = covering;
+                pageLengthIsGuess = true;
+            }
+        }
 
         var elements = new List<HtmlPlannedElement>(timed.Count + 1)
         {
@@ -161,14 +176,15 @@ internal static class HtmlCompositionPlanner
                 MediaTime.Zero,
                 MediaTime.FromSeconds(pageLength),
                 HtmlClipLayers.BaseLayer,
-                System.IO.Path.GetFileNameWithoutExtension(path)),
+                System.IO.Path.GetFileNameWithoutExtension(path),
+                LengthIsGuess: pageLengthIsGuess),
         };
-        foreach ((HtmlClipInfo clip, double start, double length, bool guessed) in timed)
+        foreach ((HtmlClipInfo clip, double start, double length, bool guessed, bool sound) in timed)
         {
             elements.Add(new HtmlPlannedElement(
                 clip.Id, HtmlElementRole.Clip, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[clip.Id], clip.Id,
                 LengthIsGuess: guessed));
-            if (clip.Kind == HtmlClipKind.Video && clip.HasAudio)
+            if (sound)
             {
                 elements.Add(new HtmlPlannedElement(
                     clip.Id, HtmlElementRole.Audio, clip, MediaTime.FromSeconds(start), MediaTime.FromSeconds(length), layers[AudioKey(clip.Id)], clip.Id,
@@ -178,6 +194,12 @@ internal static class HtmlCompositionPlanner
 
         return new HtmlCompositionPlan(path, composition, elements, notes, HtmlVariableDeclaration.ReadMarkup(html));
     }
+
+    // A video has an element for its sound when Beutl plays its file. A file that is not local is one that only the page could play, and
+    // the page has no sound to give: an element for it would be the page drawing the clip a second time.
+    private static bool HasSoundElement(HtmlClipInfo clip, string? folder)
+        => clip.Kind == HtmlClipKind.Video && clip.HasAudio
+           && clip.Source is { } src && folder is not null && ResolveLocalPath(folder, src) is not null;
 
     /// <summary>The key that the layering gives the sound of a video.</summary>
     internal static string AudioKey(string clipId) => clipId + "#audio";

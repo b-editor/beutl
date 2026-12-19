@@ -187,6 +187,61 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
+    public void A_composition_that_says_no_length_lasts_as_long_as_its_clips_do_even_when_the_length_of_one_is_a_guess()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-width="1280" data-height="720">
+              <section id="known" data-start="0" data-duration="KNOWN"></section>
+              <video id="demo" src="a.mp4" data-start="START" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp4"), []);
+        string file = Path.Combine(_folder, "nolength.html");
+        string With(string known, string start) => Page.Replace("KNOWN", known).Replace("START", start);
+
+        HtmlCompositionPlan atZero = HtmlCompositionPlanner.Plan(file, With("0.5", "0"));
+        HtmlCompositionPlan later = HtmlCompositionPlanner.Plan(file, With("0.5", "3"));
+        HtmlCompositionPlan beyond = HtmlCompositionPlanner.Plan(file, With("9", "0"));
+        HtmlCompositionPlan measured = HtmlCompositionPlanner.Plan(file, With("0.5", "3"), _ => 6);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(atZero.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(5)), "the page is not shorter than the clip that plays on");
+            Assert.That(atZero.Elements[0].LengthIsGuess, Is.True, "and it is said that it is a guess");
+            Assert.That(later.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(8)));
+            Assert.That(beyond.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(9)), "a length that is known is longer than the guess");
+            Assert.That(beyond.Elements[0].LengthIsGuess, Is.False);
+            Assert.That(measured.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(9)));
+            Assert.That(measured.Elements[0].LengthIsGuess, Is.False, "a length that is measured is not a guess");
+        }
+    }
+
+    [Test]
+    public void A_video_whose_file_is_not_local_has_no_element_for_its_sound()
+    {
+        File.WriteAllText(_file, """
+            <div id="r" data-composition-id="c" data-start="0" data-duration="4">
+              <video id="web" src="https://example.com/a.mp4" data-start="0" data-duration="2" data-has-audio="true"></video>
+              <video id="here" src="a.mp4" data-start="0" data-duration="2" data-has-audio="true"></video>
+            </div>
+            """);
+
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.PlanFile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.Elements.Where(e => e.Role == HtmlElementRole.Audio).Select(e => e.ClipId), Is.EqualTo(new[] { "here" }),
+                "the page draws the video that it can load, and has no sound of it to give");
+            Assert.That(plan.Elements.Where(e => e.Role == HtmlElementRole.Clip).Select(e => e.ClipId), Is.EqualTo(new[] { "web", "here" }));
+        }
+    }
+
+    [Test]
     public void The_variables_of_a_page_larger_than_a_composition_can_be_are_not_read_to_find_them()
     {
         const string Markup = """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'><body></body></html>""";

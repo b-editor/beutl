@@ -1017,6 +1017,111 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // ---------------------------------------------------------------- variables of copies, and which element follows the file
+
+    private static HtmlTextVariable TitleOf(Element element)
+        => (HtmlTextVariable)PageOf(element).Variables.Single(v => v.Name.Value == "title");
+
+    [Test]
+    public void A_default_that_the_file_changes_does_not_reach_the_variables_of_a_copy()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+
+        File.WriteAllText(_file, Composition.Replace("\"default\":\"Hello\"", "\"default\":\"Bonjour\""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleOf(At("intro")).Value.Value, Is.EqualTo("Bonjour"), "the element that follows the file takes the new default");
+            Assert.That(TitleOf(copy).Value.Value, Is.EqualTo("Hello"), "and a copy keeps the value it has");
+        }
+    }
+
+    [Test]
+    public void A_variable_that_is_edited_on_a_copy_is_not_written_to_the_file_and_the_other_elements_do_not_take_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+
+        TitleOf(copy).Value.Value = "Goodbye";
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Composition), "what is done to a copy is the copy's own");
+            foreach (Element element in _scene.Children.Where(e => !ReferenceEquals(e, copy)))
+            {
+                Assert.That(TitleOf(element).Value.Value, Is.EqualTo("Hello"), element.Name.Value);
+            }
+        }
+    }
+
+    [Test]
+    public void A_variable_that_is_edited_on_an_element_that_follows_the_file_is_not_given_to_a_copy()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+
+        TitleOf(At("film")).Value.Value = "Goodbye";
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "\"default\":\"Hello\"", "\"default\":\"Goodbye\"");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleOf(At("intro")).Value.Value, Is.EqualTo("Goodbye"), "the others of the page take the value");
+            Assert.That(TitleOf(copy).Value.Value, Is.EqualTo("Hello"), "and a copy keeps its own");
+        }
+    }
+
+    [Test]
+    public void Which_of_two_elements_of_a_clip_follows_the_file_when_the_scene_is_opened_again_is_the_one_that_agrees_with_it()
+    {
+        HtmlCompositionSync first = Place();
+        Element original = At("intro");
+        Element copy = Copy("intro");
+        // A duplicate has the name of what it was made from, and a place on the timeline that is its own. Nothing but their ids
+        // is left to tell them apart, and the copy's comes first.
+        copy.Name.Value = "intro";
+        copy.Start.Value = MediaTime.FromSeconds(5);
+        copy.Id.Value = new Guid("00000000-0000-0000-0000-000000000001");
+        original.Id.Value = new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        first.Dispose();
+
+        // The scene is opened again, and nothing remembers which of them followed the file.
+        var reopened = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        reopened.Start();
+        _sync = reopened;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.Start.Value, Is.EqualTo(MediaTime.Zero), "the element whose time is the file's goes on following it");
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)), "and the other is left where the person put it");
+        }
+    }
+
+    [Test]
+    public void An_element_that_a_reload_made_goes_on_following_the_file_when_it_is_duplicated()
+    {
+        HtmlCompositionSync sync = Place();
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        sync.Reconcile(_file);
+        Element made = At("outro");
+
+        // The same time and the same name; only the id is left to say which of them is which, and the copy's comes first.
+        Element copy = Copy("outro");
+        copy.Name.Value = "outro";
+        copy.Id.Value = new Guid("00000000-0000-0000-0000-000000000001");
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro.Replace("data-start=\"6\"", "data-start=\"7\"") + "</div>"));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(made.Start.Value, Is.EqualTo(MediaTime.FromSeconds(7)), "the element that the reload made follows the file");
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)), "and the duplicate is left as it is");
+        }
+    }
+
     // ---------------------------------------------------------------- a length that nobody could tell
 
     [Test]
@@ -1053,6 +1158,134 @@ public sealed class HtmlCompositionSyncTests
             Assert.That(At("demo (audio)").Length.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
             Assert.That(At("music").Length.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
             Assert.That(File.ReadAllText(_media), Is.EqualTo(Page), "nothing was written either");
+        }
+    }
+
+    [Test]
+    public void A_trim_that_lands_on_the_length_that_is_only_a_guess_is_written_all_the_same()
+    {
+        WriteMediaFiles();
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="0" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "guess-trim.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media), _host.GetElementUri!, autoAdjustDuration: true);
+        // What a saved project holds, when the length of the media cannot be measured where the file is read.
+        At("demo").Length.Value = MediaTime.FromSeconds(12);
+        var sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        sync.Start();
+        _sync = sync;
+
+        // The default is 5 seconds, and a person who snaps to whole seconds trims to it.
+        At("demo").Length.Value = MediaTime.FromSeconds(HtmlCompositionPlanner.DefaultClipSeconds);
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Does.Contain("data-duration=\"5\""), "the file says how long it is now, and a read does not put the length back");
+    }
+
+    [Test]
+    public void A_clip_whose_file_is_not_local_gets_no_element_for_its_sound_and_a_reload_makes_no_element_more()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <video id="web" src="https://example.com/a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "web.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionSync sync = Place(file: _media);
+        int placed = _scene.Children.Count;
+
+        File.WriteAllText(_media, Page.Replace("data-duration=\"4\"", "data-duration=\"5\""));
+        HtmlCompositionChanges first = sync.Reconcile(_media);
+        File.WriteAllText(_media, Page.Replace("data-duration=\"4\"", "data-duration=\"6\""));
+        HtmlCompositionChanges second = sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(placed, Is.EqualTo(2), "the page and the video that the page draws, which has no sound of its own to give");
+            Assert.That(_scene.Children.Count, Is.EqualTo(placed), "a reload makes no element more");
+            Assert.That(first.Added.Concat(second.Added), Is.Empty);
+            Assert.That(first.Copies.Concat(second.Copies), Is.Empty);
+        }
+    }
+
+    [Test]
+    public void An_audio_clip_whose_file_is_not_local_keeps_its_element_through_a_reload()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <audio id="bg" src="https://example.com/a.mp3" data-start="0" data-duration="4" data-track-index="1"></audio>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "webaudio.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionSync sync = Place(file: _media);
+        var ids = _scene.Children.Select(e => e.Id.Value).ToList();
+
+        File.WriteAllText(_media, Page.Replace("data-duration=\"4\"", "data-duration=\"5\""));
+        HtmlCompositionChanges changes = sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.Empty, "the element that the page draws it with is the one that follows the file");
+            Assert.That(changes.Removed, Is.Empty, "and is not made again");
+            Assert.That(_scene.Children.Select(e => e.Id.Value), Is.EquivalentTo(ids));
+            Assert.That(At("bg").Length.Value, Is.EqualTo(MediaTime.FromSeconds(5)));
+        }
+    }
+
+    [Test]
+    public void A_guess_does_not_take_the_place_of_the_length_of_the_page_element_on_a_reload_and_the_length_the_file_gives_does()
+    {
+        WriteMediaFiles();
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="START" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "noroot.html");
+        File.WriteAllText(_media, Page.Replace("START", "0"));
+        HtmlCompositionSync sync = Place(file: _media);
+        MediaTime placed = At("noroot").Length.Value;
+
+        // The clip starts a second later, so the length that is only a guess ends a second later.
+        File.WriteAllText(_media, Page.Replace("START", "1"));
+        sync.Reconcile(_media);
+        MediaTime afterGuess = At("noroot").Length.Value;
+
+        File.WriteAllText(_media, Page.Replace("START", "1").Replace("data-composition-id=\"main\"", "data-composition-id=\"main\" data-duration=\"20\""));
+        sync.Reconcile(_media);
+        MediaTime afterLength = At("noroot").Length.Value;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(placed, Is.EqualTo(MediaTime.FromSeconds(5)), "the page lasts as long as the clip does, and not one frame");
+            Assert.That(afterGuess, Is.EqualTo(MediaTime.FromSeconds(5)), "a guess does not change a length that an element has");
+            Assert.That(afterLength, Is.EqualTo(MediaTime.FromSeconds(20)), "and the length that the file gives does");
         }
     }
 

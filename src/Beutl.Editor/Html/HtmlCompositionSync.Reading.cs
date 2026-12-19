@@ -254,7 +254,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         HtmlCompositionPlan plan = prepared ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
-        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, HtmlCompositionElements.Find(_scene, path));
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, path));
         var added = new List<string>();
         var removed = new List<string>();
         var updated = new List<string>();
@@ -289,6 +289,8 @@ internal sealed partial class HtmlCompositionSync
                     }
 
                     _scene.AddChild(created, ElementOverlapHandling.Allow, _host.AutoAdjustDuration);
+                    // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
+                    matched.Add(created);
                     added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
                     if (item.Clip is { Kind: HtmlClipKind.Video })
                     {
@@ -323,7 +325,13 @@ internal sealed partial class HtmlCompositionSync
                 }
             }
 
-            placement.PageLength = plan.Elements[0].Length;
+            // The length that the composition last gave the page element, which decides whether the element still follows it. A guess gives
+            // it nothing, so that a length that the file says later is compared with the one the element was given, and not with a guess.
+            if (!plan.Elements[0].LengthIsGuess || placement.PageLength is null)
+            {
+                placement.PageLength = plan.Elements[0].Length;
+            }
+
             if (reached > MediaTime.Zero)
             {
                 _scene.ExtendDurationToCover(reached, _host.AutoAdjustDuration);
@@ -350,7 +358,11 @@ internal sealed partial class HtmlCompositionSync
                 removed.Add(gone.ClipId.Length == 0 ? Path.GetFileNameWithoutExtension(path) : gone.ClipId);
             }
 
-            SyncVariables(placement, plan.Variables, HtmlCompositionElements.Find(_scene, path));
+            // A copy of an element is not the page's to give a default to: its variables are its own.
+            SyncVariables(
+                placement,
+                plan.Variables,
+                [.. HtmlCompositionElements.Find(_scene, path).Where(t => !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
             RememberRaw(placement, plan);
             lock (_gate)
             {
@@ -390,9 +402,11 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Which of two elements that stand for the same clip follows the file is not for the order of the scene to say, which is not the same
-    // each time the scene is read from its files: the one that followed the file last time goes on doing it, and otherwise the one that
-    // is named for the clip, and otherwise the same one each time.
-    private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(Placement placement, List<HtmlCompositionElements.TiedElement> tied)
+    // each time the scene is read from its files. The one that followed the file last time goes on doing it. What is known only in
+    // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
+    // is not), and then the one that is named for the clip, and then the same one each time.
+    private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
+        Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
     {
         if (tied.Count < 2)
         {
@@ -406,13 +420,46 @@ internal sealed partial class HtmlCompositionSync
         }
 
         string pageName = Path.GetFileNameWithoutExtension(placement.Path);
+        ILookup<string, HtmlPlannedElement> planned = plan.Elements.ToLookup(item => item.ClipId, StringComparer.Ordinal);
         return
         [
             .. tied
                 .OrderBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
+                .ThenBy(t => AgreesWithFile(t, planned) ? 0 : 1)
                 .ThenBy(t => IsNamedForClip(t, pageName) ? 0 : 1)
                 .ThenBy(t => t.Element.Id.Value),
         ];
+    }
+
+    // Whether the element is where the file puts its clip: it starts there, and lasts as long as the file says (a length that is only a
+    // guess says nothing, and any length agrees with it). The page element is the person's once it is made, and its time says nothing.
+    private static bool AgreesWithFile(HtmlCompositionElements.TiedElement tied, ILookup<string, HtmlPlannedElement> planned)
+    {
+        if (tied.Content == HtmlElementContent.Page)
+        {
+            return false;
+        }
+
+        HtmlPlannedElement? item = planned[tied.ClipId].FirstOrDefault(i => Fits(tied, i));
+        return item is not null
+            && SameTime(tied.Element.Start.Value, item.Start)
+            && (item.LengthIsGuess || SameTime(tied.Element.Length.Value, item.Length));
+    }
+
+    // The elements that stand for what the plan asks for. Any other element of the same clips is a copy of one of them: it neither
+    // follows the file nor is written to it.
+    private static HashSet<Element> FindFollowingElements(HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
+    {
+        var following = new HashSet<Element>(ReferenceEqualityComparer.Instance);
+        foreach (HtmlPlannedElement item in plan.Elements)
+        {
+            if (FindMatch(tied, item, following) is { } match)
+            {
+                following.Add(match.Element);
+            }
+        }
+
+        return following;
     }
 
     private static bool IsNamedForClip(HtmlCompositionElements.TiedElement tied, string pageName)
@@ -452,7 +499,8 @@ internal sealed partial class HtmlCompositionSync
             HtmlElementRole.Audio => candidate.Content == HtmlElementContent.Sound,
             _ => item.Clip!.Kind switch
             {
-                HtmlClipKind.Audio => candidate.Content == HtmlElementContent.Sound,
+                // Drawn is what a clip whose file is not local is given: the page draws it, as it does a video or an image of the kind.
+                HtmlClipKind.Audio => candidate.Content is HtmlElementContent.Sound or HtmlElementContent.Drawn,
                 HtmlClipKind.Video => candidate.Content is HtmlElementContent.Video or HtmlElementContent.Drawn,
                 HtmlClipKind.Image => candidate.Content is HtmlElementContent.Image or HtmlElementContent.Drawn,
                 _ => candidate.Content == HtmlElementContent.Drawn,
@@ -474,7 +522,7 @@ internal sealed partial class HtmlCompositionSync
         {
             // The page element is the person's once it is made: it keeps the time they gave it, and goes on following the length
             // of the composition for as long as it has the length the composition last gave it.
-            if (placement.PageLength is { } last && SameTime(element.Length.Value, last) && !SameTime(element.Length.Value, item.Length))
+            if (!item.LengthIsGuess && placement.PageLength is { } last && SameTime(element.Length.Value, last) && !SameTime(element.Length.Value, item.Length))
             {
                 element.Length.Value = item.Length;
                 changed = true;
