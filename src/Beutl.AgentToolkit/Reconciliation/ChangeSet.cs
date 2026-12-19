@@ -28,6 +28,10 @@ public sealed record ReconcilePlan
     [JsonIgnore]
     public IReadOnlyList<ValidationOutcome> Validation { get; init; }
 
+    // The entries of a full desired document that omitted Id and kept that of the sibling with their type and Name.
+    [JsonIgnore]
+    public IReadOnlyList<KeptEntityId> KeptIds { get; init; } = [];
+
     public int ChangeCount => Changes.Count;
 
     public IReadOnlyDictionary<string, int> Operations => Changes

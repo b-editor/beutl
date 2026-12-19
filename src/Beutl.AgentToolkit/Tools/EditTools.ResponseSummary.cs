@@ -22,6 +22,7 @@ public sealed partial class EditTools
 
     private const int SummaryChangeLimit = 5;
     private const int SummaryCreatedIdLimit = 100;
+    private const int SummaryKeptIdLimit = 100;
     private const int SummaryWarningLimit = 10;
     private const int SummaryValueLength = 80;
 
@@ -57,6 +58,19 @@ public sealed partial class EditTools
             hint += $" createdIds holds the first {SummaryCreatedIdLimit} of the {inserted.Length} entities the edit inserted itself.";
         }
 
+        // The entries of a full desired document that kept the Ids of their siblings; keptIdCount counts them all.
+        KeptEntityId[] kept = [.. plan.KeptIds];
+        if (kept.Length > 0)
+        {
+            hint += " keptIds lists the entries that omitted Id and kept that of the sibling with their type and Name.";
+        }
+
+        if (kept.Length > SummaryKeptIdLimit)
+        {
+            hint += $" keptIds holds the first {SummaryKeptIdLimit} of the {kept.Length} entries that kept their Ids.";
+            kept = kept[..SummaryKeptIdLimit];
+        }
+
         if (distinctWarnings > warnings.Count)
         {
             hint += $" warnings holds the first {warnings.Count} of the {distinctWarnings} distinct warnings.";
@@ -70,6 +84,8 @@ public sealed partial class EditTools
             plan.ValidationCount,
             inserted.Length > SummaryCreatedIdLimit ? inserted[..SummaryCreatedIdLimit] : inserted,
             created.Count,
+            plan.KeptIds.Count == 0 ? null : kept,
+            plan.KeptIds.Count == 0 ? null : plan.KeptIds.Count,
             Warnings: warnings,
             FirstChanges: plan.Changes.Take(SummaryChangeLimit).Select(CompactChange).ToArray(),
             Hint: hint);
