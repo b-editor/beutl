@@ -321,4 +321,27 @@ public class SharedMediaFoldersTests
             Assert.That(seen, Is.SameAs(folders));
         }
     }
+
+    // A copy, a snapshot or a document for an agent is written outside a scope, and keeps the file's path even for a
+    // file that a read would resolve through the default root. The path is never touched, so the real one is safe.
+    [Test]
+    public void ToSerializedUri_WritesTheSharedFormOnlyInsideAScope()
+    {
+        Uri file = UriHelper.CreateFromPath(Path.Combine(SharedMediaFolders.Default.DefaultRoot, "footage", "x.png"));
+        var baseUri = UriHelper.CreateFromPath(Path.Combine(_root, "project", "Scene", "clip.belm"));
+
+        Uri outside = UriHelper.ToSerializedUri(file, baseUri);
+        Uri inside;
+        using (SharedMediaFolders.Use(SharedMediaFolders.Default))
+        {
+            inside = UriHelper.ToSerializedUri(file, baseUri);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UriHelper.ToPersistedReference(outside), Does.Not.StartWith("beutl-media:"));
+            Assert.That(UriHelper.ResolvePersistedReference(UriHelper.ToPersistedReference(outside), baseUri), Is.EqualTo(file));
+            Assert.That(UriHelper.ToPersistedReference(inside), Is.EqualTo("beutl-media:footage/x.png"));
+        });
+    }
 }

@@ -79,7 +79,8 @@ public sealed class SharedMediaFolders
     public static SharedMediaFolders? Current => s_current.Value?.Folders;
 
     /// <summary>
-    /// Gets the folders that references are written and read with: <see cref="Current"/> or <see cref="Default"/>.
+    /// Gets the folders that shared media references are read with: <see cref="Current"/> or <see cref="Default"/>.
+    /// Only an open scope writes them, so outside one a file reference keeps the file's path.
     /// </summary>
     public static SharedMediaFolders Effective => Current ?? Default;
 
