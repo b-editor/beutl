@@ -1144,6 +1144,15 @@ public class Renderer : IRenderer
         return _surface.SnapshotAsync();
     }
 
+    // As SnapshotAsync(), and with drainReclaimOnCompletion the render targets that drawing the frame deferred are
+    // released as soon as the read completes. A caller that reads frame after frame wants that, so that they do not
+    // pile up until the queue's next full flush.
+    internal Task<Bitmap> SnapshotAsync(bool drainReclaimOnCompletion)
+    {
+        _dispatcher.VerifyAccess();
+        return _surface.SnapshotAsync(drainReclaimOnCompletion);
+    }
+
     /// <summary>
     /// Reads the rendered frame back at <see cref="FrameSize"/>, performing supersample downscaling and optional
     /// linear-F16 to SDR <see cref="BitmapColorType.Bgra8888"/> conversion with dithering on the GPU prior to

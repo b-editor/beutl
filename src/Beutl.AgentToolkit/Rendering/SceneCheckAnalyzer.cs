@@ -301,7 +301,7 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                 if (wantsFlashes)
                 {
                     await AddFlashFindingsAsync(
-                        scene, windowStart, windowEnd, options, fonts, ignoreIds, findings, warnings,
+                        scene, windowStart, windowEnd, options, fonts, findings, warnings,
                         cancellationToken).ConfigureAwait(false);
                 }
             }
@@ -570,14 +570,13 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
         bool collectCoverage,
         bool compareFrames,
         bool measureDetail,
-        CancellationToken cancellationToken,
-        Action<Bitmap>? inspectFrame = null)
+        CancellationToken cancellationToken)
     {
         float renderScale = float.IsFinite(options.RenderScale) && options.RenderScale > 0
             ? options.RenderScale
             : 1f;
         int foregroundLumaThreshold = Math.Clamp(options.ForegroundLumaThreshold, 0, byte.MaxValue);
-        bool needsSnapshot = collectCoverage || compareFrames || measureDetail || inspectFrame is not null;
+        bool needsSnapshot = collectCoverage || compareFrames || measureDetail;
 
         var result = new SweepResult();
         SceneRenderer? renderer = null;
@@ -641,7 +640,6 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
             if (needsSnapshot)
             {
                 currentBitmap = renderer.Snapshot();
-                inspectFrame?.Invoke(currentBitmap);
             }
 
             if (collectText)

@@ -281,18 +281,32 @@ public sealed partial class SceneCheckAnalyzer
             return false;
         }
 
-        int visualCount = 0;
+        if (!HasOnlyStillContent(element, objects, out int visualCount) || visualCount == 0)
+        {
+            return false;
+        }
+
+        if (HasOverlappingTransition(element, windowRange))
+        {
+            return false;
+        }
+
+        return !IsCoveredByPortal(portals, element, windowRange);
+    }
+
+    // Whether everything the element draws is a still drawable whose properties are values or keyframes: no
+    // expression, no effect or brush that is not known to depend on its properties alone, and nothing that reads the
+    // time, the audio or other layers. Such an element changes only along its keyframes. visualCount is how many
+    // drawables it shows.
+    private static bool HasOnlyStillContent(Element element, IReadOnlyList<object> objects, out int visualCount)
+    {
+        visualCount = 0;
         foreach (EngineObject obj in element.Objects)
         {
             if (!IsAllowedStillVisual(obj, ref visualCount))
             {
                 return false;
             }
-        }
-
-        if (visualCount == 0)
-        {
-            return false;
         }
 
         foreach (object item in objects)
@@ -328,12 +342,7 @@ public sealed partial class SceneCheckAnalyzer
             }
         }
 
-        if (HasOverlappingTransition(element, windowRange))
-        {
-            return false;
-        }
-
-        return !IsCoveredByPortal(portals, element, windowRange);
+        return true;
     }
 
     private static bool IsAllowedStillVisual(EngineObject obj, ref int visualCount)
