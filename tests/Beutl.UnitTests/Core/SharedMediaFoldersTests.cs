@@ -377,4 +377,71 @@ public class SharedMediaFoldersTests
             Assert.That(UriHelper.ToPersistedReference(inside), Is.EqualTo("beutl-media:footage/x.png"));
         });
     }
+
+    [Test]
+    public void WithRemotes_KeepsTheLocationsAndDefaultRootAndGetRemoteReadsThem()
+    {
+        string footage = Path.Combine(_root, "footage");
+        string defaultRoot = Path.Combine(_root, "default");
+        var folders = new SharedMediaFolders([new("footage", footage)], defaultRoot);
+        const string remote = "https://example.com/media.git";
+
+        SharedMediaFolders withRemotes = folders.WithRemotes([new("footage", remote)]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(withRemotes.Locations, Is.EqualTo(folders.Locations));
+            Assert.That(withRemotes.DefaultRoot, Is.EqualTo(folders.DefaultRoot));
+            Assert.That(withRemotes.GetRemote("footage"), Is.EqualTo(remote));
+            Assert.That(withRemotes.GetRemote("archive"), Is.Null);
+            Assert.That(folders.Remotes, Is.Empty);
+            Assert.That(SharedMediaFolders.Default.Remotes, Is.Empty);
+            Assert.That(SharedMediaFolders.Default.GetRemote("footage"), Is.Null);
+        });
+    }
+
+    [Test]
+    public void WithRemotes_IgnoresInvalidNamesAndEmptyValues()
+    {
+        var folders = new SharedMediaFolders([], Path.Combine(_root, "default"));
+
+        SharedMediaFolders withRemotes = folders.WithRemotes(
+        [
+            new("a/b", "https://example.com/invalid.git"),
+            new("footage", ""),
+            new("archive", "https://example.com/archive.git"),
+            new("empty", " "),
+        ]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(withRemotes.Remotes.Keys, Is.EqualTo(new[] { "archive" }));
+            Assert.That(withRemotes.GetRemote("archive"), Is.EqualTo("https://example.com/archive.git"));
+            Assert.That(withRemotes.GetRemote("footage"), Is.Null);
+            Assert.That(withRemotes.GetRemote("a/b"), Is.Null);
+        });
+    }
+
+    [Test]
+    public void Remotes_ChangeNoResultOfTryGetFolderTryCreateReferenceOrTryResolve()
+    {
+        string footage = Path.Combine(_root, "footage");
+        string file = Path.Combine(footage, "Shared", "logo.png");
+        var folders = new SharedMediaFolders([new("footage", footage)], Path.Combine(_root, "default"));
+        SharedMediaFolders withRemotes = folders.WithRemotes([new("footage", "https://example.com/media.git")]);
+
+        bool found = withRemotes.TryGetFolder(file, out string? name, out string? location);
+        bool created = withRemotes.TryCreateReference(UriHelper.CreateFromPath(file), out Uri? reference);
+        bool resolved = withRemotes.TryResolve("beutl-media:footage/Shared/logo.png", out Uri? resolvedUri);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found, Is.EqualTo(folders.TryGetFolder(file, out string? expectedName, out string? expectedLocation)));
+            Assert.That((name, location), Is.EqualTo((expectedName, expectedLocation)));
+            Assert.That(created, Is.EqualTo(folders.TryCreateReference(UriHelper.CreateFromPath(file), out Uri? expectedReference)));
+            Assert.That(reference, Is.EqualTo(expectedReference));
+            Assert.That(resolved, Is.EqualTo(folders.TryResolve("beutl-media:footage/Shared/logo.png", out Uri? expectedUri)));
+            Assert.That(resolvedUri, Is.EqualTo(expectedUri));
+        });
+    }
 }

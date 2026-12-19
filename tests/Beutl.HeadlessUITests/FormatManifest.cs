@@ -232,6 +232,7 @@ internal static partial class FormatManifest
             values.AddRange(WrittenValueTypes((ICoreSerializable)instance));
             string[] keys = json
                 .Select(property => property.Key)
+                .Concat(ConditionalKeys(type))
                 .Where(key => key != "$type")
                 .Order(StringComparer.Ordinal)
                 .ToArray();
@@ -242,6 +243,10 @@ internal static partial class FormatManifest
             (instance as IDisposable)?.Dispose();
         }
     }
+
+    // Keys a type writes only when it has entries, which a default instance does not.
+    private static IEnumerable<string> ConditionalKeys(Type type)
+        => type == typeof(Beutl.Project) ? ["sharedMediaFolders"] : [];
 
     // EngineObject writes the animation of an animatable property as a KeyFrameAnimation<T> of KeyFrame<T>, where T
     // is the type of the property.

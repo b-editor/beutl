@@ -15,9 +15,15 @@ public sealed class SharedMediaFolders
     public const string Scheme = "beutl-media";
 
     // Writes is false for a scope that only reads references, so the documents written inside it keep file paths.
-    internal sealed record ScopeState(SharedMediaFolders Folders, string? ProjectFolder, bool Writes);
+    internal sealed record ScopeState(
+        SharedMediaFolders Folders,
+        string? ProjectFolder,
+        bool Writes,
+        SharedMediaFolderUsage? Usage);
 
     private static readonly AsyncLocal<ScopeState?> s_current = new();
+    private static readonly IReadOnlyDictionary<string, string> s_emptyRemotes =
+        new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal));
 
     /// <summary>
     /// Initializes shared media folders with the named locations of this computer and its default root.
@@ -28,6 +34,14 @@ public sealed class SharedMediaFolders
     /// A name is not valid, a path is not fully qualified, or a name is repeated.
     /// </exception>
     public SharedMediaFolders(IEnumerable<KeyValuePair<string, string>> locations, string defaultRoot)
+        : this(locations, defaultRoot, remotes: null)
+    {
+    }
+
+    private SharedMediaFolders(
+        IEnumerable<KeyValuePair<string, string>> locations,
+        string defaultRoot,
+        IReadOnlyDictionary<string, string>? remotes)
     {
         ArgumentNullException.ThrowIfNull(locations);
         if (!IsFullyQualified(defaultRoot))
@@ -56,6 +70,10 @@ public sealed class SharedMediaFolders
         }
 
         Locations = new ReadOnlyDictionary<string, string>(normalized);
+        Remotes = remotes is null
+            ? s_emptyRemotes
+            : new ReadOnlyDictionary<string, string>(
+                new Dictionary<string, string>(remotes, StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -68,6 +86,12 @@ public sealed class SharedMediaFolders
     /// Gets the named locations, keyed by name in ordinal order.
     /// </summary>
     public IReadOnlyDictionary<string, string> Locations { get; }
+
+    /// <summary>
+    /// Gets the remote URL, without credentials, of the folder this computer keeps under each name that is a Git
+    /// repository with an origin.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Remotes { get; }
 
     /// <summary>
     /// Gets the normalized folder under which a name without a location of its own is kept.
@@ -87,6 +111,8 @@ public sealed class SharedMediaFolders
 
     internal static string? CurrentProjectFolder => s_current.Value?.ProjectFolder;
 
+    internal static SharedMediaFolderUsage? CurrentUsage => s_current.Value?.Usage;
+
     // The folders that write the shared form: those of an open scope that writes.
     internal static SharedMediaFolders? CurrentForWriting => s_current.Value is { Writes: true } state ? state.Folders : null;
 
@@ -96,17 +122,28 @@ public sealed class SharedMediaFolders
     public static Scope Use(SharedMediaFolders folders) => Use(folders, projectFolder: null);
 
     internal static Scope Use(SharedMediaFolders folders, string? projectFolder)
-        => Push(folders, projectFolder, writes: true);
+        => Push(folders, projectFolder, writes: true, usage: null);
+
+    internal static Scope Use(SharedMediaFolders folders, string? projectFolder, SharedMediaFolderUsage usage)
+        => Push(folders, projectFolder, writes: true, usage);
 
     // Resolves references with folders on this flow, while what is written inside keeps file paths: an agent reads
     // documents with paths and may send back a reference it copied from a saved file.
-    internal static Scope UseForReading(SharedMediaFolders folders) => Push(folders, projectFolder: null, writes: false);
+    internal static Scope UseForReading(SharedMediaFolders folders)
+        => Push(folders, projectFolder: null, writes: false, usage: null);
 
-    private static Scope Push(SharedMediaFolders folders, string? projectFolder, bool writes)
+    internal static Scope UseForReading(SharedMediaFolders folders, SharedMediaFolderUsage usage)
+        => Push(folders, projectFolder: null, writes: false, usage);
+
+    private static Scope Push(
+        SharedMediaFolders folders,
+        string? projectFolder,
+        bool writes,
+        SharedMediaFolderUsage? usage)
     {
         ArgumentNullException.ThrowIfNull(folders);
         ScopeState? previous = s_current.Value;
-        s_current.Value = new ScopeState(folders, projectFolder, writes);
+        s_current.Value = new ScopeState(folders, projectFolder, writes, usage);
         return new Scope(previous, restore: true);
     }
 
@@ -157,6 +194,32 @@ public sealed class SharedMediaFolders
         }
 
         return Locations.TryGetValue(name, out string? location) ? location : Path.Combine(DefaultRoot, name);
+    }
+
+    /// <summary>
+    /// Gets the remote URL, without credentials, of the folder this computer keeps under <paramref name="name"/> when
+    /// that folder is a Git repository with an origin.
+    /// </summary>
+    public string? GetRemote(string name)
+        => IsValidName(name) && Remotes.TryGetValue(name, out string? remote) ? remote : null;
+
+    /// <summary>
+    /// Returns a copy of these folders with the same locations and default root and with
+    /// <paramref name="remotes"/> as the remotes of the folders this computer keeps.
+    /// </summary>
+    public SharedMediaFolders WithRemotes(IEnumerable<KeyValuePair<string, string>> remotes)
+    {
+        ArgumentNullException.ThrowIfNull(remotes);
+        var normalized = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string name, string remote) in remotes)
+        {
+            if (IsValidName(name) && !string.IsNullOrWhiteSpace(remote))
+            {
+                normalized[name] = remote;
+            }
+        }
+
+        return new SharedMediaFolders(Locations, DefaultRoot, normalized);
     }
 
     /// <summary>
@@ -227,10 +290,17 @@ public sealed class SharedMediaFolders
     /// reference.
     /// </summary>
     public bool TryCreateReference(Uri fileUri, [NotNullWhen(true)] out Uri? reference)
+        => TryCreateReference(fileUri, out reference, out _);
+
+    internal bool TryCreateReference(
+        Uri fileUri,
+        [NotNullWhen(true)] out Uri? reference,
+        [NotNullWhen(true)] out string? name)
     {
         reference = null;
+        name = null;
         if (fileUri is not { IsAbsoluteUri: true, IsFile: true }
-            || !TryGetFolder(fileUri.LocalPath, out string? name, out string? location))
+            || !TryGetFolder(fileUri.LocalPath, out string? folderName, out string? location))
         {
             return false;
         }
@@ -244,13 +314,14 @@ public sealed class SharedMediaFolders
             return false;
         }
 
-        var builder = new System.Text.StringBuilder(Scheme + ":" + UriHelper.EscapePathComponent(name));
+        var builder = new System.Text.StringBuilder(Scheme + ":" + UriHelper.EscapePathComponent(folderName));
         foreach (string segment in segments)
         {
             builder.Append('/').Append(UriHelper.EscapePathComponent(segment));
         }
 
         reference = new Uri(builder.ToString(), UriKind.Absolute);
+        name = folderName;
         return true;
     }
 
@@ -258,8 +329,15 @@ public sealed class SharedMediaFolders
     /// Resolves a shared media reference to the <see langword="file"/> URI on this computer.
     /// </summary>
     public bool TryResolve(string reference, [NotNullWhen(true)] out Uri? fileUri)
+        => TryResolve(reference, out fileUri, out _);
+
+    internal bool TryResolve(
+        string reference,
+        [NotNullWhen(true)] out Uri? fileUri,
+        [NotNullWhen(true)] out string? name)
     {
         fileUri = null;
+        name = null;
         if (!IsReference(reference))
         {
             return false;
@@ -277,8 +355,8 @@ public sealed class SharedMediaFolders
             return false;
         }
 
-        string name = Uri.UnescapeDataString(parts[0]);
-        if (!IsValidName(name))
+        string folderName = Uri.UnescapeDataString(parts[0]);
+        if (!IsValidName(folderName))
         {
             return false;
         }
@@ -297,8 +375,9 @@ public sealed class SharedMediaFolders
             segments[i - 1] = segment;
         }
 
-        string path = Path.Combine(segments.Prepend(GetLocation(name)).ToArray());
+        string path = Path.Combine(segments.Prepend(GetLocation(folderName)).ToArray());
         fileUri = UriHelper.CreateFromPath(path);
+        name = folderName;
         return true;
     }
 

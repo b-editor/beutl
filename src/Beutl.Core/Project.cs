@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json.Nodes;
 using Beutl.JsonConverters;
 using Beutl.Serialization;
 
@@ -22,6 +23,7 @@ public sealed partial class Project : Hierarchical
     private const string LegacyFrameRateKey = "FrameRate";
     private const string LegacySampleRateKey = "SampleRate";
     private const string LegacyChannelLayoutKey = "ChannelLayout";
+    private const string SharedMediaFoldersKey = "sharedMediaFolders";
 
     private static readonly AsyncLocal<LegacyProjectRates?> s_legacyRates = new();
     private LegacyProjectRates? _unpersistedLegacyRates;
@@ -64,17 +66,23 @@ public sealed partial class Project : Hierarchical
     /// </summary>
     public SharedMediaFolders SharedMediaFolders { get; set; } = Beutl.Serialization.SharedMediaFolders.Default;
 
+    internal SharedMediaFolderUsage SharedMediaFolderUsage { get; } = new();
+
+    internal IReadOnlyDictionary<string, string?> ListedSharedMediaFolders { get; private set; }
+        = new Dictionary<string, string?>(StringComparer.Ordinal);
+
     internal static LegacyProjectRates? CurrentLegacyRates => s_legacyRates.Value;
 
     internal SharedMediaFolders.Scope UseSharedMediaFolders()
         => Beutl.Serialization.SharedMediaFolders.Use(
             SharedMediaFolders,
-            Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null);
+            Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null,
+            SharedMediaFolderUsage);
 
     // For code that applies documents written with file paths, such as an agent's edit: references resolve through the
     // project's folders, and documents written meanwhile keep their paths.
     internal SharedMediaFolders.Scope ReadWithSharedMediaFolders()
-        => Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders);
+        => Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders, SharedMediaFolderUsage);
 
     private static LegacyRatesScope PushLegacyRates(LegacyProjectRates? rates)
     {
@@ -104,6 +112,8 @@ public sealed partial class Project : Hierarchical
                 Variables.Value.Add(item.Key, item.Value);
             }
         }
+
+        ListedSharedMediaFolders = ReadListedSharedMediaFolders(context);
 
         // Earlier versions kept audio/video settings on the project (as variables before 2.0.0-preview.9,
         // then as project members through 2.0.0-preview.16). Read them once and pass them to the scenes
@@ -161,6 +171,57 @@ public sealed partial class Project : Hierarchical
         return true;
     }
 
+    private static IReadOnlyDictionary<string, string?> ReadListedSharedMediaFolders(
+        ICoreSerializationContext context)
+    {
+        var listed = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (context is IJsonSerializationContext jsonContext
+            && jsonContext.GetNode(SharedMediaFoldersKey) is JsonObject folders)
+        {
+            foreach (KeyValuePair<string, JsonNode?> pair in folders)
+            {
+                if (!Beutl.Serialization.SharedMediaFolders.IsValidName(pair.Key))
+                {
+                    continue;
+                }
+
+                listed[pair.Key] = pair.Value is JsonValue value
+                                   && value.TryGetValue(out string? remote)
+                    ? remote
+                    : null;
+            }
+        }
+
+        return listed;
+    }
+
+    // This computer's folder wins over the remote the project file lists.
+    private string? ResolveSharedMediaFolderRemote(string name, string? listedRemote)
+        => SharedMediaFolders.GetRemote(name) ?? listedRemote;
+
+    private JsonObject? SerializeListedSharedMediaFolders()
+    {
+        var names = new SortedSet<string>(SharedMediaFolderUsage.Names, StringComparer.Ordinal);
+        foreach (string name in ListedSharedMediaFolders.Keys)
+        {
+            names.Add(name);
+        }
+
+        if (names.Count == 0)
+        {
+            return null;
+        }
+
+        var folders = new JsonObject();
+        foreach (string name in names)
+        {
+            string? listedRemote = ListedSharedMediaFolders.TryGetValue(name, out string? value) ? value : null;
+            folders[name] = ResolveSharedMediaFolderRemote(name, listedRemote);
+        }
+
+        return folders;
+    }
+
     // The project file's appVersion and minAppVersion are not members: the save that writes the file
     // writes them (see FileFormat).
     public override void Serialize(ICoreSerializationContext context)
@@ -188,5 +249,10 @@ public sealed partial class Project : Hierarchical
         context.SetValue("items", Items);
 
         context.SetValue("variables", Variables.Value);
+
+        if (SerializeListedSharedMediaFolders() is { } sharedMediaFolders)
+        {
+            context.SetValue(SharedMediaFoldersKey, sharedMediaFolders);
+        }
     }
 }

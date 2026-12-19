@@ -1,6 +1,7 @@
 ﻿using System.Collections.Specialized;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.VersionControl;
 using Beutl.Serialization;
 
 namespace Beutl.Services;
@@ -19,17 +20,42 @@ internal sealed class SharedMediaFoldersChangedEventArgs(
 internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDisposable
 {
     private readonly EditorConfig _editorConfig;
-    private bool _disposed;
+    private readonly GitInstallationLocator? _installation;
+    private readonly string? _defaultRoot;
+    private readonly object _refreshLock = new();
+    private readonly SemaphoreSlim _runGate = new(1, 1);
+    private CancellationTokenSource? _refreshCancellation;
+    private volatile SharedMediaFolders _current = null!;
+    private volatile bool _disposed;
 
     public SharedMediaFolderService(EditorConfig editorConfig)
+        : this(editorConfig, installation: null, defaultRoot: null)
+    {
+    }
+
+    public SharedMediaFolderService(EditorConfig editorConfig, GitInstallationLocator installation)
+        : this(editorConfig, installation ?? throw new ArgumentNullException(nameof(installation)), defaultRoot: null)
+    {
+    }
+
+    internal SharedMediaFolderService(
+        EditorConfig editorConfig,
+        GitInstallationLocator? installation,
+        string? defaultRoot)
     {
         ArgumentNullException.ThrowIfNull(editorConfig);
         _editorConfig = editorConfig;
-        Current = editorConfig.CreateSharedMediaFolders();
+        _installation = installation;
+        _defaultRoot = defaultRoot;
+        _current = CreateFolders();
         editorConfig.SharedMediaFolders.CollectionChanged += OnFoldersChanged;
+        if (_installation is not null)
+        {
+            _ = RefreshRemotesAsync(CancellationToken.None);
+        }
     }
 
-    public Beutl.Serialization.SharedMediaFolders Current { get; private set; }
+    public Beutl.Serialization.SharedMediaFolders Current => _current;
 
     public event EventHandler<SharedMediaFoldersChangedEventArgs>? Changed;
 
@@ -44,18 +70,205 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         _editorConfig.SharedMediaFolders.Remove(name);
     }
 
+    // Starts a remote refresh, canceling one still going, and awaits the new run. Later stages call it after a clone
+    // or a publish.
+    public Task RefreshRemotesAsync(CancellationToken cancellationToken = default)
+    {
+        if (_installation is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        lock (_refreshLock)
+        {
+            if (_disposed)
+            {
+                cancellation.Dispose();
+                return Task.CompletedTask;
+            }
+
+            _refreshCancellation?.Cancel();
+            _refreshCancellation = cancellation;
+        }
+
+        return Task.Run(() => RefreshRemotesCoreAsync(cancellation, cancellationToken), CancellationToken.None);
+    }
+
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        lock (_refreshLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            CancellationTokenSource? cancellation = _refreshCancellation;
+            _refreshCancellation = null;
+            cancellation?.Cancel();
+        }
+
         _editorConfig.SharedMediaFolders.CollectionChanged -= OnFoldersChanged;
     }
 
     private void OnFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         if (_disposed) return;
-        Beutl.Serialization.SharedMediaFolders previous = Current;
-        Current = _editorConfig.CreateSharedMediaFolders();
-        Changed?.Invoke(this, new SharedMediaFoldersChangedEventArgs(previous, Current));
+        Beutl.Serialization.SharedMediaFolders previous = _current;
+        Beutl.Serialization.SharedMediaFolders current = CreateFolders();
+        _current = current;
+        Changed?.Invoke(this, new SharedMediaFoldersChangedEventArgs(previous, current));
+        if (_installation is not null)
+        {
+            _ = RefreshRemotesAsync(CancellationToken.None);
+        }
+    }
+
+    private SharedMediaFolders CreateFolders()
+        => _defaultRoot is null
+            ? _editorConfig.CreateSharedMediaFolders()
+            : new SharedMediaFolders(_editorConfig.SharedMediaFolders, _defaultRoot);
+
+    private async Task RefreshRemotesCoreAsync(
+        CancellationTokenSource cancellation,
+        CancellationToken cancellationToken)
+    {
+        CancellationToken token = cancellation.Token;
+        try
+        {
+            await _runGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                await RefreshRemotesOnceAsync(token).ConfigureAwait(false);
+            }
+            finally
+            {
+                _runGate.Release();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+        }
+        finally
+        {
+            lock (_refreshLock)
+            {
+                if (ReferenceEquals(_refreshCancellation, cancellation))
+                {
+                    _refreshCancellation = null;
+                }
+
+                cancellation.Dispose();
+            }
+        }
+    }
+
+    private async Task RefreshRemotesOnceAsync(CancellationToken cancellationToken)
+    {
+        SharedMediaFolders folders = _current;
+        var targets = new List<(string Name, string Location)>();
+        foreach ((string name, string location) in folders.Locations)
+        {
+            targets.Add((name, location));
+        }
+
+        try
+        {
+            if (Directory.Exists(folders.DefaultRoot))
+            {
+                foreach (string directory in Directory.EnumerateDirectories(folders.DefaultRoot))
+                {
+                    string name = Path.GetFileName(directory);
+                    if (SharedMediaFolders.IsValidName(name) && !folders.Locations.ContainsKey(name))
+                    {
+                        targets.Add((name, directory));
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A default root that cannot be read has no folders to scan.
+        }
+
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string name, string location) in targets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
+                        _installation!,
+                        location,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (repository is null || !repository.IsRepositoryTop)
+                {
+                    continue;
+                }
+
+                string? remote = await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false);
+                if (!string.IsNullOrEmpty(remote))
+                {
+                    found[name] = remote;
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // A folder that cannot be examined has no remote; the others still count.
+                continue;
+            }
+        }
+
+        SharedMediaFolders? changedFrom = null;
+        SharedMediaFolders? changedTo = null;
+        lock (_refreshLock)
+        {
+            if (_disposed || !ReferenceEquals(_current, folders))
+            {
+                return;
+            }
+
+            if (!RemotesDiffer(folders.Remotes, found))
+            {
+                return;
+            }
+
+            changedFrom = folders;
+            changedTo = folders.WithRemotes(found);
+            _current = changedTo;
+        }
+
+        if (changedFrom is not null && changedTo is not null)
+        {
+            Changed?.Invoke(this, new SharedMediaFoldersChangedEventArgs(changedFrom, changedTo));
+        }
+    }
+
+    private static bool RemotesDiffer(
+        IReadOnlyDictionary<string, string> previous,
+        IReadOnlyDictionary<string, string> current)
+    {
+        if (previous.Count != current.Count)
+        {
+            return true;
+        }
+
+        foreach (KeyValuePair<string, string> pair in previous)
+        {
+            if (!current.TryGetValue(pair.Key, out string? remote)
+                || !string.Equals(pair.Value, remote, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

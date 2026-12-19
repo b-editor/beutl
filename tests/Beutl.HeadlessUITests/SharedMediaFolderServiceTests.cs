@@ -1,5 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Configuration;
+using Beutl.Editor.VersionControl;
 using Beutl.Services;
 
 namespace Beutl.HeadlessUITests;
@@ -91,4 +92,124 @@ public sealed class SharedMediaFolderServiceTests
             Assert.That(service.Current.Locations, Is.Empty);
         });
     }
+
+    [AvaloniaTest]
+    public async Task A_named_folder_that_is_a_repository_top_gets_its_remote_and_raises_Changed_once()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-remote-").FullName;
+        try
+        {
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await GitTestSupport.RunGitAsync(gitPath, footage, "init");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            await service.RefreshRemotesAsync(CancellationToken.None);
+            var changes = new List<SharedMediaFoldersChangedEventArgs>();
+            service.Changed += (_, e) => changes.Add(e);
+            await GitTestSupport.RunGitAsync(
+                gitPath,
+                footage,
+                "remote",
+                "add",
+                "origin",
+                "https://example.com/media.git");
+
+            await service.RefreshRemotesAsync(CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(service.Current.GetRemote("footage"),
+                    Is.EqualTo("https://example.com/media.git"));
+                Assert.That(changes, Has.Count.EqualTo(1));
+                Assert.That(changes[0].Previous.Locations, Is.EqualTo(changes[0].Current.Locations));
+                Assert.That(changes[0].Current.Locations["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_folder_inside_another_work_tree_and_a_plain_folder_get_no_remote()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-nested-").FullName;
+        try
+        {
+            string outer = Directory.CreateDirectory(Path.Combine(work, "outer")).FullName;
+            await GitTestSupport.RunGitAsync(gitPath, outer, "init");
+            await GitTestSupport.RunGitAsync(
+                gitPath,
+                outer,
+                "remote",
+                "add",
+                "origin",
+                "https://example.com/outer.git");
+            string nested = Directory.CreateDirectory(Path.Combine(outer, "nested")).FullName;
+            string plain = Directory.CreateDirectory(Path.Combine(work, "plain")).FullName;
+            var config = new EditorConfig();
+            config.SharedMediaFolders["nested"] = nested;
+            config.SharedMediaFolders["plain"] = plain;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+
+            await service.RefreshRemotesAsync(CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(service.Current.GetRemote("nested"), Is.Null);
+                Assert.That(service.Current.GetRemote("plain"), Is.Null);
+                Assert.That(service.Current.Remotes, Is.Empty);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_subfolder_of_the_default_root_that_is_a_repository_top_gets_its_remote()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-default-").FullName;
+        try
+        {
+            string defaultRoot = Path.Combine(work, "default");
+            string footage = Directory.CreateDirectory(Path.Combine(defaultRoot, "footage")).FullName;
+            await GitTestSupport.RunGitAsync(gitPath, footage, "init");
+            await GitTestSupport.RunGitAsync(
+                gitPath,
+                footage,
+                "remote",
+                "add",
+                "origin",
+                "https://example.com/default-footage.git");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), defaultRoot);
+
+            await service.RefreshRemotesAsync(CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(service.Current.Locations, Is.Empty);
+                Assert.That(service.Current.GetRemote("footage"),
+                    Is.EqualTo("https://example.com/default-footage.git"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static GitInstallationLocator CreateLocator(string gitPath)
+        => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
 }

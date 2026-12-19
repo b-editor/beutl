@@ -23,6 +23,7 @@ using Beutl.Controls.Styling;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Backend;
 using Beutl.Helpers;
 using Beutl.Logging;
@@ -89,7 +90,9 @@ public sealed class App : Application
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
         _sessionId = sessionId;
-        _sharedMediaFolderService = new SharedMediaFolderService(configuration.EditorConfig);
+        _sharedMediaFolderService = new SharedMediaFolderService(
+            configuration.EditorConfig,
+            new GitInstallationLocator(configuration.VersionControlConfig));
         _appServices = new EditorServiceRegistry()
             .Add(() => _configuration)
             .Add(() => _fonts)
