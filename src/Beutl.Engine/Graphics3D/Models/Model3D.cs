@@ -86,8 +86,9 @@ public sealed partial class Model3D : Group3D
                 child.Mesh.Value = mesh;
             }
             MeshData data = mesh.IsLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
-            if (mesh.IsLocal || matches[i] == null || !IsLaidDown(mesh.Vertices.Value, data.Vertices))
-                mesh.Vertices.Value = data.Vertices;
+            mesh.Vertices.Value = mesh.IsLocal
+                ? data.Vertices
+                : KeepLaidDown(source, mesh.Vertices.Value, data.Vertices);
             mesh.Indices.Value = data.Indices;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
@@ -105,19 +106,27 @@ public sealed partial class Model3D : Group3D
 
     // Older versions laid FBX and 3DS files with Z as the up axis down. Their parts stay so, because the user may have
     // turned the model back up.
-    private static bool IsLaidDown(ImmutableArray<Vertex3D> saved, ImmutableArray<Vertex3D> vertices)
+    private static ImmutableArray<Vertex3D> KeepLaidDown(
+        ModelSource source, ImmutableArray<Vertex3D> saved, ImmutableArray<Vertex3D> vertices)
     {
-        if (saved.IsDefault || saved.Length != vertices.Length) return false;
+        if (saved.Length != vertices.Length || !source.HasUri
+            || Path.GetExtension(source.Uri.LocalPath).ToLowerInvariant() is not (".fbx" or ".3ds"))
+            return vertices;
 
-        for (int i = 0; i < saved.Length; i++)
-        {
-            Vector3 position = vertices[i].Position;
-            var laidDown = new Vector3(position.X, position.Z, -position.Y);
-            if (Vector3.Distance(saved[i].Position, laidDown) > 1e-4f * MathF.Max(1f, position.Length()))
-                return false;
-        }
+        ImmutableArray<Vertex3D> laidDown =
+        [
+            .. vertices.Select(vertex => new Vertex3D(
+                LayDown(vertex.Position),
+                LayDown(vertex.Normal),
+                vertex.TexCoord,
+                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W))),
+        ];
+        return saved.Zip(laidDown).All(pair => Vector3.Distance(pair.First.Position, pair.Second.Position)
+                <= 1e-4f * MathF.Max(1f, pair.Second.Position.Length()))
+            ? laidDown
+            : vertices;
 
-        return true;
+        static Vector3 LayDown(Vector3 value) => new(value.X, value.Z, -value.Y);
     }
 
     // The index of the file's mesh that the child shows, or -1 when it was not imported.

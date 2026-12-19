@@ -711,29 +711,41 @@ public sealed class ModelNodeImportTests
             Assert.That(Vector3.Distance(actual[i], expected[i]), Is.LessThan(1e-5f), $"{actual[i]} != {expected[i]}");
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Relink_keeps_the_turn_of_a_file_that_an_older_version_laid_down(bool sameContent)
+    [TestCase("zup-3ds", true, true)]
+    [TestCase("zup-3ds", false, false)]
+    [TestCase("zup-dae", true, false, Description = "Never laid down, so the file itself was turned.")]
+    public void Relink_keeps_only_the_turn_of_a_file_that_an_older_version_laid_down(
+        string file, bool sameShape, bool keepsTurn)
     {
-        string path = WriteZUp3ds(_root);
         var source = new ModelSource();
-        source.ReadFrom(new Uri(path));
-        ImmutableArray<Vertex3D> upright = source.GetMeshData(0).Vertices;
-        // As saved by a version that turned the file once too often.
-        ImmutableArray<Vertex3D> saved =
+        source.ReadFrom(new Uri(WriteFile(file)));
+        MeshData data = source.GetMeshData(0);
+        ImmutableArray<Vertex3D> laidDown =
         [
-            .. upright.Select(vertex => vertex with
-            {
-                Position = new Vector3(vertex.Position.X, vertex.Position.Z, -vertex.Position.Y)
-                    + (sameContent ? Vector3.Zero : new Vector3(0, 0.5f, 0)),
-            }),
+            .. data.Vertices.Select(vertex => new Vertex3D(
+                LayDown(vertex.Position),
+                LayDown(vertex.Normal),
+                vertex.TexCoord,
+                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W))),
         ];
         var child = new MeshObject3D();
         var mesh = new ModelMesh
         {
-            Vertices = { Value = saved },
-            Indices = { Value = source.GetMeshData(0).Indices },
+            // With other texture coordinates than the file has now.
+            Vertices =
+            {
+                Value =
+                [
+                    .. laidDown.Select(vertex => vertex with
+                    {
+                        Position = vertex.Position + (sameShape ? Vector3.Zero : new Vector3(0, 0.5f, 0)),
+                        TexCoord = new Vector2(9, 9),
+                    }),
+                ],
+            },
+            Indices = { Value = data.Indices },
             SourceChildId = child.Id.Value,
+            SourceMeshIndex = 0,
         };
         child.Mesh.Value = mesh;
         var model = new Model3D { Source = { Value = source } };
@@ -742,7 +754,10 @@ public sealed class ModelNodeImportTests
 
         model.SynchronizeSourceGeometry();
 
-        Assert.That(mesh.Vertices.Value, Is.EqualTo(sameContent ? saved : upright));
+        Assert.That(model.Children.Single(), Is.SameAs(child));
+        Assert.That(mesh.Vertices.Value, Is.EqualTo(keepsTurn ? laidDown : data.Vertices));
+
+        static Vector3 LayDown(Vector3 value) => new(value.X, value.Z, -value.Y);
     }
 
     [Test]
