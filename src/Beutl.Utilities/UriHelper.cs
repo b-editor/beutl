@@ -21,8 +21,9 @@ internal static class UriHelper
             && uri is { IsAbsoluteUri: true, IsFile: true }
             && !(SharedMediaFolders.CurrentProjectFolder is { } projectFolder
                  && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath))
-            && folders.TryCreateReference(uri, out Uri? sharedReference))
+            && folders.TryCreateReference(uri, out Uri? sharedReference, out string? folderName))
         {
+            SharedMediaFolders.CurrentUsage?.Add(folderName!);
             return sharedReference;
         }
 
@@ -48,8 +49,9 @@ internal static class UriHelper
     {
         if (SharedMediaFolders.IsReference(value))
         {
-            if (SharedMediaFolders.Effective.TryResolve(value!, out Uri? resolvedReference))
+            if (SharedMediaFolders.Effective.TryResolve(value!, out Uri? resolvedReference, out string? folderName))
             {
+                SharedMediaFolders.CurrentUsage?.Add(folderName!);
                 return resolvedReference;
             }
 

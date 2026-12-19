@@ -4,6 +4,8 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
+using Beutl.Editor;
+using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
 using Beutl.Editor.Components.MissingMediaTab.Views;
 using Beutl.Graphics;
@@ -13,6 +15,8 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Moq;
+using static Beutl.HeadlessUITests.SharedMediaFolderCloneTestSupport;
+using static Beutl.HeadlessUITests.SharedMediaRepositoryServiceTests;
 
 namespace Beutl.HeadlessUITests;
 
@@ -128,6 +132,94 @@ public partial class MissingMediaTests
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Missing_media_tab_row_clones_an_absent_shared_folder_from_its_remote()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-row-clone-").FullName;
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
+            SharedMediaFolderCloneFixture fixture = await PrepareAsync(
+                git.GitPath,
+                work,
+                "SharedRowClone",
+                [("logo.png", Png)],
+                (scene, editor, footage) =>
+                {
+                    using (editor.HistoryManager.SuppressRecording())
+                        AddImageElement(scene, Path.Combine(footage, "logo.png"));
+                },
+                gitOrigin: origin,
+                listedRemote: origin);
+
+            using var viewModel = new MissingMediaViewModel(fixture.Editor);
+            MissingMediaFolderRowViewModel folder = viewModel.FolderRows.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(folder.Name, Is.EqualTo("footage"));
+                Assert.That(folder.Remote, Is.EqualTo(origin));
+                Assert.That(folder.CanClone, Is.True);
+            });
+
+            var view = new MissingMediaView { DataContext = viewModel };
+            var window = new Window { Content = view, Width = 360, Height = 600 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                Border rowView = view.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Name == "MissingMediaFolderRow");
+                Button[] buttons = [.. rowView.GetVisualDescendants().OfType<Button>()
+                    .Where(button => button.Name is "CloneFolderButton" or "ChooseFolderButton")];
+                Button cloneFolder = buttons.Single(button => button.Name == "CloneFolderButton");
+                Button chooseFolder = buttons.Single(button => button.Name == "ChooseFolderButton");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(buttons.Select(button => button.Name),
+                        Is.EqualTo(new[] { "CloneFolderButton", "ChooseFolderButton" }));
+                    Assert.That(cloneFolder.DataContext, Is.SameAs(folder));
+                    Assert.That(cloneFolder.IsEffectivelyVisible, Is.True);
+                    Assert.That(cloneFolder.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(text => text.Text == MissingMediaStrings.CloneFolder), Is.True);
+                    Assert.That(chooseFolder.IsEffectivelyVisible, Is.True);
+                });
+
+                cloneFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => Directory.Exists(fixture.Footage)
+                        && File.Exists(Path.Combine(fixture.Footage, "logo.png"))
+                        && viewModel.FolderRows.Count == 0
+                        && !viewModel.IsBusy.Value,
+                    TimeSpan.FromSeconds(30),
+                    "The row did not clone the folder.");
+                HeadlessTestHelpers.Settle();
+                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
+                    .FindMissingMediaAsync(CancellationToken.None);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(File.ReadAllBytes(Path.Combine(fixture.Footage, "logo.png")), Is.EqualTo(Png));
+                    Assert.That(viewModel.Error.Value, Is.Null);
+                    Assert.That(viewModel.Rows, Is.Empty);
+                    Assert.That(viewModel.FolderRows, Is.Empty);
+                    Assert.That(missing, Is.Empty);
+                    Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            await CleanupAsync(work);
         }
     }
 }

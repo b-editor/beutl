@@ -818,6 +818,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Added the shared media folder "{0}".</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Could not push {0} to its remote. The project uses these files from it: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Retry</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Remove from Favorites</value>
   </data>

@@ -818,6 +818,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Đã thêm thư mục phương tiện chia sẻ "{0}".</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Không thể push {0} lên kho lưu trữ từ xa. Dự án dùng các tệp này trong thư mục: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>{0} tệp khác</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Gỡ khỏi mục yêu thích</value>
   </data>

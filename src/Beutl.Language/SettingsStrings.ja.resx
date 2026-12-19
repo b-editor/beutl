@@ -1369,4 +1369,25 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>削除</value>
   </data>
+  <data name="SharedMediaFolder_Repository" xml:space="preserve">
+    <value>リポジトリ: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Publish" xml:space="preserve">
+    <value>Beutl Hosted Git に公開</value>
+  </data>
+  <data name="SharedMediaFolder_Publishing" xml:space="preserve">
+    <value>{0} を公開しています…</value>
+  </data>
+  <data name="SharedMediaFolder_Published" xml:space="preserve">
+    <value>{0} を Beutl Hosted Git に公開しました: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
+    <value>{0} を公開するには Beutl にサインインしてください。</value>
+  </data>
+  <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
+    <value>{0} は別の Git リポジトリの中にあるため、Beutl は単独では公開しません。</value>
+  </data>
+  <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
+    <value>{0} を公開できませんでした: {1}</value>
+  </data>
 </root>

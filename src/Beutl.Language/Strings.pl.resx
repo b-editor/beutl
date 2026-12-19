@@ -818,6 +818,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Dodano udostępniony folder mediów „{0}”.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Nie udało się wysłać {0} do repozytorium zdalnego. Projekt używa tych plików z tego folderu: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>{0} więcej</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Ponów</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Usuń z ulubionych</value>
   </data>

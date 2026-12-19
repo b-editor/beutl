@@ -39,7 +39,10 @@ public sealed partial class ProjectService : IDisposable
         {
             _sharedMediaFolders = value;
             if (value is not null)
+            {
                 value.Changed += OnSharedMediaFoldersChanged;
+                value.FolderArrived += OnSharedMediaFolderArrived;
+            }
         }
     }
 
@@ -59,17 +62,20 @@ public sealed partial class ProjectService : IDisposable
         }
 
         if (_sharedMediaFoldersDisposed) return;
+        // A change of the remotes alone, which the service learns after the locations, moves no media.
+        bool moved = !SameLocations(e.Previous, e.Current);
         foreach (ProjectSession session in Sessions.Sessions.ToArray())
         {
             Project project = session.Project;
-            EditViewModel[] editors = _editorService is { } editorService
-                ? [.. editorService.WorkspaceFor(session).TabItems
-                    .Select(item => item.Context.Value).OfType<EditViewModel>()
-                    .Where(editor => !editor.IsDisposingOrDisposed
-                        && ReferenceEquals(editor.Scene.FindHierarchicalParent<Project>(), project))]
-                : [];
-            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
             project.SharedMediaFolders = e.Current;
+            if (!moved)
+            {
+                CheckSharedMediaFolderRemoteMismatches(project);
+                continue;
+            }
+
+            EditViewModel[] editors = EditorsOf(session, project);
+            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
             try
             {
                 SharedMediaFolderRelocation.Relocate(project, e.Previous, e.Current, history);
@@ -85,7 +91,93 @@ public sealed partial class ProjectService : IDisposable
                 ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
                 editor.NotifyMissingMedia();
             }
+
+            CheckSharedMediaFolderRemoteMismatches(project);
         }
+    }
+
+    // A folder cloned from its remote arrives where the project's references already point, so the open editors read
+    // their media again instead of moving references, as a changed location does.
+    private void OnSharedMediaFolderArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnSharedMediaFolderArrived(sender, e));
+            return;
+        }
+
+        if (_sharedMediaFoldersDisposed) return;
+        foreach (ProjectSession session in Sessions.Sessions.ToArray())
+        {
+            Project project = session.Project;
+            EditViewModel[] editors = EditorsOf(session, project);
+            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
+            try
+            {
+                SharedMediaFolderRelocation.Reload(project, e.Location, history);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not reload the media references of the project at {File}.", project.Uri);
+            }
+
+            foreach (EditViewModel editor in editors)
+            {
+                if (editor.IsDisposingOrDisposed) continue;
+                ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
+                editor.NotifyMissingMedia();
+            }
+        }
+    }
+
+    private EditViewModel[] EditorsOf(ProjectSession session, Project project)
+        => _editorService is { } editorService
+            ? [.. editorService.WorkspaceFor(session).TabItems
+                .Select(item => item.Context.Value).OfType<EditViewModel>()
+                .Where(editor => !editor.IsDisposingOrDisposed
+                    && ReferenceEquals(editor.Scene.FindHierarchicalParent<Project>(), project))]
+            : [];
+
+    // This computer's folder wins over the remote the project lists. Tell the user once for each folder of a project
+    // where the two differ, so the next save keeps the folder this computer uses.
+    private void CheckSharedMediaFolderRemoteMismatches(Project project)
+    {
+        foreach ((string name, string? listed) in project.ListedSharedMediaFolders)
+        {
+            if (string.IsNullOrWhiteSpace(listed))
+                continue;
+            string? remote = project.SharedMediaFolders.GetRemote(name);
+            if (remote is null || string.Equals(remote, listed, StringComparison.Ordinal))
+                continue;
+            if (_editorService is not null
+                && !_editorService.TryClaimSharedMediaFolderRemoteMismatch(project, name))
+                continue;
+
+            _notifications.ShowWarning(
+                Strings.SharedMediaFolder,
+                string.Format(MissingMediaStrings.RemoteMismatch, name, remote, listed));
+        }
+    }
+
+    private static bool SameLocations(
+        Beutl.Serialization.SharedMediaFolders left, Beutl.Serialization.SharedMediaFolders right)
+    {
+        if (!string.Equals(left.DefaultRoot, right.DefaultRoot, StringComparison.Ordinal)
+            || left.Locations.Count != right.Locations.Count)
+        {
+            return false;
+        }
+
+        foreach ((string name, string location) in left.Locations)
+        {
+            if (!right.Locations.TryGetValue(name, out string? other)
+                || !string.Equals(location, other, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void Dispose()
@@ -93,7 +185,10 @@ public sealed partial class ProjectService : IDisposable
         if (_sharedMediaFoldersDisposed) return;
         _sharedMediaFoldersDisposed = true;
         if (_sharedMediaFolders is not null)
+        {
             _sharedMediaFolders.Changed -= OnSharedMediaFoldersChanged;
+            _sharedMediaFolders.FolderArrived -= OnSharedMediaFolderArrived;
+        }
     }
 
     // The host's fonts, which every project's fonts fork.
@@ -1198,6 +1293,7 @@ public sealed partial class ProjectService : IDisposable
         {
             session.NoticesShown = true;
             ShowProjectNotices(project);
+            CheckSharedMediaFolderRemoteMismatches(project);
         }
 
         if (session.FilePath is { } file)

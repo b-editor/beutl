@@ -818,6 +818,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Dossier de médias partagé « {0} » ajouté.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Impossible d'envoyer {0} vers son distant. Le projet utilise ces fichiers de ce dossier : {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>{0} de plus</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Retirer des favoris</value>
   </data>
