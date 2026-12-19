@@ -8,7 +8,6 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
-using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;

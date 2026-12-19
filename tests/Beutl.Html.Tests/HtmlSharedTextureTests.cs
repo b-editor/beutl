@@ -8,7 +8,6 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
-using Beutl.Models;
 using Beutl.ProjectSystem;
 using CefWorker::Beutl.CefWorker.Hosting;
 

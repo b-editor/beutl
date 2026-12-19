@@ -1,6 +1,4 @@
-﻿using System.Runtime.InteropServices;
-
-namespace Beutl.CefWorker.Interop;
+﻿namespace Beutl.CefWorker.Interop;
 
 /// <summary>The few functions of the IOSurface framework that the worker reads and makes shared textures with.</summary>
 internal static unsafe partial class IOSurfaceNative

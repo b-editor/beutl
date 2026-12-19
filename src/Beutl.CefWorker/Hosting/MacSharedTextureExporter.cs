@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Beutl.CefWorker.Interop;
+﻿using Beutl.CefWorker.Interop;
 
 namespace Beutl.CefWorker.Hosting;
 

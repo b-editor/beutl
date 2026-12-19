@@ -1,6 +1,4 @@
-﻿using System.Runtime.InteropServices;
-
-namespace Beutl.CefWorker.Interop;
+﻿namespace Beutl.CefWorker.Interop;
 
 /// <summary>The Objective-C runtime, Core Foundation and Metal calls that the macOS shared textures are made with.</summary>
 internal static unsafe class MacNative
