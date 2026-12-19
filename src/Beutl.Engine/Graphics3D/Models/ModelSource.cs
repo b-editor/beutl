@@ -55,7 +55,21 @@ internal sealed record ModelNode(
     Vector3 Rotation,
     Vector3 Scale,
     ImmutableArray<int> MeshIndices,
-    ImmutableArray<ModelNode> Children);
+    ImmutableArray<ModelNode> Children)
+{
+    internal ImmutableArray<ModelNodeAnimation?> Animations { get; init; } = ImmutableArray<ModelNodeAnimation?>.Empty;
+}
+
+internal readonly record struct ModelAnimationKey(double Time, Vector3 Value);
+
+internal sealed record ModelNodeAnimation(
+    ImmutableArray<ModelAnimationKey> Position,
+    ImmutableArray<ModelAnimationKey> Rotation,
+    ImmutableArray<ModelAnimationKey> Scale)
+{
+    internal bool IsEmpty
+        => Position.IsDefaultOrEmpty && Rotation.IsDefaultOrEmpty && Scale.IsDefaultOrEmpty;
+}
 
 /// <summary>
 /// A source that loads 3D model files using Assimp.
@@ -85,6 +99,7 @@ public partial class ModelSource : EngineObject, IFileSource
     // Null when a position, a rotation and a scale cannot express the nodes of the file.
     internal ModelNode? RootNode { get; private set; }
     internal bool HasNodeTree => RootNode != null;
+    internal IReadOnlyList<string?>? AnimationNames { get; private set; }
 
     public new Uri Uri
     {
@@ -140,6 +155,7 @@ public partial class ModelSource : EngineObject, IFileSource
         Uri = uri;
         _meshes.Clear();
         RootNode = null;
+        AnimationNames = null;
         _cameras.Clear();
         _lights.Clear();
         _materialDataList.Clear();
@@ -164,6 +180,7 @@ public partial class ModelSource : EngineObject, IFileSource
         _meshes.Clear();
         _meshes.AddRange(loaded._meshes);
         RootNode = loaded.RootNode;
+        AnimationNames = loaded.AnimationNames;
         _cameras.Clear();
         _cameras.AddRange(loaded._cameras);
         _lights.Clear();
@@ -229,9 +246,10 @@ public partial class ModelSource : EngineObject, IFileSource
 
             var sceneItems = new ModelSceneItemReader(scene, path, isGltf);
             bool expressible = true;
-            ModelNode root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
+            var (root, rootInfo) = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
                 Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);
-            RootNode = expressible ? root : null;
+            AnimationNames = ReadAnimationNames(scene);
+            RootNode = expressible ? ReadNodeAnimations(scene, rootInfo) : null;
             NumberMeshNodes();
             _dependencies.UnionWith(fileSystem.Paths);
         }
@@ -495,17 +513,22 @@ public partial class ModelSource : EngineObject, IFileSource
     /// <param name="parentMatrix">The exact matrix from the parent's space to the model's.</param>
     /// <param name="parentComposed">The matrix the objects made from the parents will have.</param>
     /// <param name="expressible">Cleared when an object could not put a mesh where the file has it.</param>
-    private unsafe ModelNode ReadNode(
+    private unsafe (ModelNode Node, NodeSourceInfo Info) ReadNode(
         Node* node, Scene* scene, ModelSceneItemReader sceneItems, string path, string? parentPath, bool parentMirrored,
         Matrix4x4 parentMatrix, Matrix4x4 parentComposed, ref bool expressible)
     {
         bool isRoot = parentPath == null;
+        var chain = new List<ChainNode>();
+        chain.Add(new ChainNode(node->MName.AsString, DecomposeRest(Matrix4x4.Transpose(node->MTransformation))));
         Matrix4x4 file = Matrix4x4.Transpose(node->MTransformation);
         while (IsFbxPivot(node))
         {
             node = node->MChildren[0];
-            file = Matrix4x4.Transpose(node->MTransformation) * file;
+            Matrix4x4 pivotFile = Matrix4x4.Transpose(node->MTransformation);
+            chain.Add(new ChainNode(node->MName.AsString, DecomposeRest(pivotFile)));
+            file = pivotFile * file;
         }
+        chain.Reverse();
 
         string rawName = node->MName.AsString;
         string? name = rawName;
@@ -542,14 +565,25 @@ public partial class ModelSource : EngineObject, IFileSource
         }
 
         var children = ImmutableArray.CreateBuilder<ModelNode>((int)node->MNumChildren);
+        var childInfos = ImmutableArray.CreateBuilder<NodeSourceInfo>((int)node->MNumChildren);
         for (uint i = 0; i < node->MNumChildren; i++)
         {
-            children.Add(ReadNode(
-                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible));
+            var (childNode, childInfo) = ReadNode(
+                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible);
+            children.Add(childNode);
+            childInfos.Add(childInfo);
         }
 
-        return new ModelNode(
-            name, position, rotation, scale, meshIndices.MoveToImmutable(), children.MoveToImmutable());
+        ImmutableArray<ModelNode> childNodes = children.MoveToImmutable();
+        ImmutableArray<NodeSourceInfo> childInfoArray = childInfos.MoveToImmutable();
+        var result = new ModelNode(
+            name, position, rotation, scale, meshIndices.MoveToImmutable(), childNodes);
+        var info = new NodeSourceInfo(
+            result, chain.ToImmutableArray(), parentMirrored, mirrored, isRoot, childInfoArray)
+        {
+            HasMeshBelow = node->MNumMeshes > 0 || childInfoArray.Any(child => child.HasMeshBelow),
+        };
+        return (result, info);
     }
 
     private static Vector3 RoundNearInteger(Vector3 value, bool toZero)

@@ -1,4 +1,5 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using Beutl.Editor;
 using Beutl.Engine;
@@ -212,37 +213,58 @@ public sealed partial class Model3D : Group3D
 
     private void AddNodeObjects(ModelSource source, ModelNode root)
     {
-        if (CreateNodeObject(source, root) is not { } result)
-            return;
-
-        // The model itself already groups what the file has at its top.
-        Object3D[] top = [result];
-        while (top is [Group3D group] && IsIdentity(group) && string.IsNullOrEmpty(group.Name.Value))
-        {
-            top = [.. group.Children];
-            group.Children.Clear();
-        }
-
         // Each is complete before it is added, so history records only the additions.
-        foreach (Object3D child in top)
-            Children.Add(child);
+        foreach (ModelNodePlan plan in CreateNodePlans(source, root))
+            Children.Add(CreateNodeObject(source, plan));
+    }
+
+    internal sealed record ModelNodePlan(
+        ModelNode Node,
+        int MeshIndex,
+        ImmutableArray<ModelNodePlan> Children);
+
+    private static ImmutableArray<ModelNodePlan> CreateNodePlans(ModelSource source, ModelNode root)
+    {
+        if (CreateNodePlan(source, root) is not { } result)
+            return [];
+
+        if (result.MeshIndex < 0 && result.Node.Name == null && !IsAnimated(result.Node)
+            && IsIdentity(result.Node))
+            return result.Children;
+        return [result];
     }
 
     // The object of a node with everything below it, or null when there is no mesh.
-    private static Object3D? CreateNodeObject(ModelSource source, ModelNode node)
+    private static ModelNodePlan? CreateNodePlan(ModelSource source, ModelNode node)
     {
-        var childObjects = new List<Object3D>();
+        var childPlans = new List<ModelNodePlan>();
         foreach (ModelNode childNode in node.Children)
         {
-            if (CreateNodeObject(source, childNode) is { } childObject)
-                childObjects.Add(childObject);
+            if (CreateNodePlan(source, childNode) is { } childPlan)
+                childPlans.Add(childPlan);
         }
-        if (node.MeshIndices.Length == 0 && childObjects.Count == 0)
+        if (node.MeshIndices.Length == 0 && childPlans.Count == 0)
             return null;
 
-        if (node.MeshIndices.Length == 1 && childObjects.Count == 0)
+        if (node.MeshIndices.Length == 1 && childPlans.Count == 0)
+            return new ModelNodePlan(node, node.MeshIndices[0], []);
+
+        var children = ImmutableArray.CreateBuilder<ModelNodePlan>();
+        foreach (int meshIndex in node.MeshIndices)
+            children.Add(new ModelNodePlan(node, meshIndex, []));
+        foreach (ModelNodePlan child in childPlans)
+            children.Add(child);
+        if (node.Name == null && !IsAnimated(node) && IsIdentity(node) && children.Count == 1)
+            return children[0];
+        return new ModelNodePlan(node, -1, children.ToImmutable());
+    }
+
+    private static Object3D CreateNodeObject(ModelSource source, ModelNodePlan plan)
+    {
+        ModelNode node = plan.Node;
+        if (plan.MeshIndex >= 0)
         {
-            int meshIndex = node.MeshIndices[0];
+            int meshIndex = plan.MeshIndex;
             MeshObject3D meshObject = CreateMeshObject(source, meshIndex);
             ApplyTransform(meshObject, node);
             ApplyName(meshObject, node.Name ?? MeshName(source, meshIndex));
@@ -255,22 +277,29 @@ public sealed partial class Model3D : Group3D
         if (groupName == null && node.MeshIndices.Length == 1)
             groupName = MeshName(source, node.MeshIndices[0]);
         ApplyName(group, groupName);
-        foreach (int meshIndex in node.MeshIndices)
+        foreach (ModelNodePlan childPlan in plan.Children)
         {
-            MeshObject3D meshChild = CreateMeshObject(source, meshIndex);
-            ApplyName(meshChild, MeshName(source, meshIndex));
-            group.Children.Add(meshChild);
-        }
-        foreach (Object3D child in childObjects)
-            group.Children.Add(child);
-        if (node.Name == null && IsIdentity(group) && group.Children.Count == 1)
-        {
-            Object3D only = group.Children[0];
-            group.Children.Clear();
-            return only;
+            if (ReferenceEquals(childPlan.Node, node))
+            {
+                MeshObject3D meshChild = CreateMeshObject(source, childPlan.MeshIndex);
+                ApplyName(meshChild, MeshName(source, childPlan.MeshIndex));
+                group.Children.Add(meshChild);
+            }
+            else
+            {
+                group.Children.Add(CreateNodeObject(source, childPlan));
+            }
         }
         return group;
     }
+
+    private static bool IsAnimated(ModelNode node)
+        => !node.Animations.IsDefaultOrEmpty && node.Animations.Any(animation => animation is not null);
+
+    private static bool IsIdentity(ModelNode node)
+        => node.Position == Vector3.Zero
+            && node.Rotation == Vector3.Zero
+            && node.Scale == Vector3.One;
 
     private static MeshObject3D CreateMeshObject(ModelSource source, int meshIndex)
     {

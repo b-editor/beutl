@@ -5169,6 +5169,9 @@ indirilen medya burada görünür.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Işıkları ekle</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Animasyonu uygula</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Vurgu rengi</value>
   </data>

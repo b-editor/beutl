@@ -5170,6 +5170,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>添加灯光</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>应用动画</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>强调色</value>
   </data>
