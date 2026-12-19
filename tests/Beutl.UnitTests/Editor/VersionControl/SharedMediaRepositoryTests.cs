@@ -92,6 +92,34 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         Assert.That(await repository.GetRemoteAsync(CancellationToken.None), Is.EqualTo(localRemote));
     }
 
+    [TestCase("https://user:token@example.com/media.git", "https://example.com/media.git")]
+    [TestCase("https://user@example.com/media.git", "https://example.com/media.git")]
+    [TestCase("https://example.com/media.git", "https://example.com/media.git")]
+    [TestCase("ssh://git@example.com/org/media.git", "ssh://git@example.com/org/media.git")]
+    [TestCase("git@example.com:org/media.git", "git@example.com:org/media.git")]
+    [TestCase("https://example.com/media.git?token=secret", "https://example.com/media.git?***")]
+    public void A_remote_keeps_what_another_computer_needs_to_clone_it_and_no_secret(string url, string expected)
+    {
+        Assert.That(SharedMediaRepository.WithoutCredentials(url), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public async Task Get_remote_keeps_the_user_name_of_an_ssh_origin()
+    {
+        GitInstallationLocator locator = CreateInstalledLocator();
+        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
+            locator,
+            Root,
+            _ => CreateRunner(),
+            CancellationToken.None))!;
+
+        await RunGitAsync("remote", "add", "origin", "ssh://git@example.com/org/media.git");
+
+        Assert.That(
+            await repository.GetRemoteAsync(CancellationToken.None),
+            Is.EqualTo("ssh://git@example.com/org/media.git"));
+    }
+
     [Test]
     public async Task Commit_files_commits_only_selected_new_or_modified_files_and_keeps_staged_changes()
     {

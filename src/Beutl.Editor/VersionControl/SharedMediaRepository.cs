@@ -131,24 +131,31 @@ internal sealed class SharedMediaRepository : IDisposable
 
     public async Task<string?> GetRemoteAsync(CancellationToken cancellationToken)
     {
+        // The service lists origin alone.
         IReadOnlyList<RemoteInfo> remotes = await _service.GetRemotesAsync(cancellationToken)
             .ConfigureAwait(false);
-        if (remotes.Count == 0)
-        {
-            return null;
-        }
+        return remotes.Count == 0 ? null : WithoutCredentials(remotes[0].Url);
+    }
 
-        string url = remotes[0].Url;
-        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-            && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
-            && !string.IsNullOrEmpty(uri.UserInfo))
+    // The URL another computer can clone: an http(s) URL loses the password or token it carries, and an SSH URL keeps the
+    // user name it needs. A URL GitRemoteUrl refuses, such as one with a query, keeps nothing that looks like a secret.
+    internal static string WithoutCredentials(string url)
+    {
+        try
         {
-            var builder = new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty };
-            url = builder.Uri.AbsoluteUri;
+            return GitRemoteUrl.Parse(url).Url;
         }
+        catch (ArgumentException)
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+                && uri.Scheme is "http" or "https"
+                && !string.IsNullOrEmpty(uri.UserInfo))
+            {
+                url = new UriBuilder(uri) { UserName = string.Empty, Password = string.Empty }.Uri.AbsoluteUri;
+            }
 
-        return GitDiagnosticSanitizer.RedactCredentials(url);
+            return GitDiagnosticSanitizer.RedactCredentials(url);
+        }
     }
 
     public async Task<SharedMediaCommit?> CommitFilesAsync(
