@@ -16,6 +16,7 @@ public sealed class HtmlRendererInstallDialogViewModel : IDisposable
     private readonly Action? _notInstalled;
     private bool _disposed;
 
+    /// <summary>Installs the pinned CEF build.</summary>
     /// <param name="notInstalled">Called when the installation was cancelled or failed, so that the person can be offered it again.</param>
     public HtmlRendererInstallDialogViewModel(Action? notInstalled = null)
         : this(static (progress, cancellationToken) => new CefInstaller().InstallAsync(progress, cancellationToken), notInstalled)
