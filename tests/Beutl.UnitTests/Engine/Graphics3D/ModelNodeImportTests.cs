@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections.Immutable;
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
@@ -652,6 +653,98 @@ public sealed class ModelNodeImportTests
         });
     }
 
+    // The axes that point up, to the front and to the right, with their signs.
+    [TestCase(1, 1, 2, 1, 0, 1, TestName = "Fbx_with_Y_up_stands_upright")]
+    [TestCase(2, 1, 1, -1, 0, 1, TestName = "Fbx_with_Z_up_stands_upright")]
+    [TestCase(2, -1, 1, 1, 0, 1, TestName = "Fbx_with_negative_Z_up_stands_upright")]
+    [TestCase(0, 1, 2, 1, 1, -1, TestName = "Fbx_with_X_up_stands_upright")]
+    public void Fbx_stands_upright(int up, int upSign, int front, int frontSign, int right, int rightSign)
+    {
+        var upVertex = Vector3.Zero;
+        upVertex[up] = 2 * upSign;
+        var rightVertex = Vector3.Zero;
+        rightVertex[right] = rightSign;
+        string path = Path.Combine(_root, "axes.fbx");
+        File.WriteAllText(path, FormattableString.Invariant($$"""
+            ; FBX 7.4.0 project file
+            FBXHeaderExtension:  {
+            	FBXHeaderVersion: 1003
+            	FBXVersion: 7400
+            }
+            GlobalSettings:  {
+            	Version: 1000
+            	Properties70:  {
+            		P: "UpAxis", "int", "Integer", "",{{up}}
+            		P: "UpAxisSign", "int", "Integer", "",{{upSign}}
+            		P: "FrontAxis", "int", "Integer", "",{{front}}
+            		P: "FrontAxisSign", "int", "Integer", "",{{frontSign}}
+            		P: "CoordAxis", "int", "Integer", "",{{right}}
+            		P: "CoordAxisSign", "int", "Integer", "",{{rightSign}}
+            	}
+            }
+            Objects:  {
+            	Geometry: 1000, "Geometry::Part", "Mesh" {
+            		Vertices: *9 {
+            			a: 0,0,0,{{rightVertex.X}},{{rightVertex.Y}},{{rightVertex.Z}},{{upVertex.X}},{{upVertex.Y}},{{upVertex.Z}}
+            		}
+            		PolygonVertexIndex: *3 {
+            			a: 0,1,-3
+            		}
+            		GeometryVersion: 124
+            	}
+            	Model: 2000, "Model::Part", "Mesh" {
+            		Version: 232
+            	}
+            }
+            Connections:  {
+            	C: "OO",2000,0
+            	C: "OO",1000,2000
+            }
+            """));
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        Vector3[] expected = [Vector3.Zero, new(1, 0, 0), new(0, -2, 0)];
+        Vector3[] actual = [.. source.GetMeshData(0).Vertices.Select(vertex => vertex.Position)];
+        for (int i = 0; i < expected.Length; i++)
+            Assert.That(Vector3.Distance(actual[i], expected[i]), Is.LessThan(1e-5f), $"{actual[i]} != {expected[i]}");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Relink_keeps_the_turn_of_a_file_that_an_older_version_laid_down(bool sameContent)
+    {
+        string path = WriteZUp3ds(_root);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        ImmutableArray<Vertex3D> upright = source.GetMeshData(0).Vertices;
+        // As saved by a version that turned the file once too often.
+        ImmutableArray<Vertex3D> saved =
+        [
+            .. upright.Select(vertex => vertex with
+            {
+                Position = new Vector3(vertex.Position.X, vertex.Position.Z, -vertex.Position.Y)
+                    + (sameContent ? Vector3.Zero : new Vector3(0, 0.5f, 0)),
+            }),
+        ];
+        var child = new MeshObject3D();
+        var mesh = new ModelMesh
+        {
+            Vertices = { Value = saved },
+            Indices = { Value = source.GetMeshData(0).Indices },
+            SourceChildId = child.Id.Value,
+        };
+        child.Mesh.Value = mesh;
+        var model = new Model3D { Source = { Value = source } };
+        model.Children.Clear();
+        model.Children.Add(child);
+
+        model.SynchronizeSourceGeometry();
+
+        Assert.That(mesh.Vertices.Value, Is.EqualTo(sameContent ? saved : upright));
+    }
+
     [Test]
     public void Relink_of_an_old_project_keeps_baked_world_positions_and_flat_children()
     {
@@ -932,8 +1025,8 @@ public sealed class ModelNodeImportTests
         "zup-3ds" =>
         [
             new("0", 0,
-                [new(0, 0, 0), new(1, 0, 0), new(0, 1.0000001f, 2)],
-                [new(0, -0.8944272f, 0.44721362f), new(0, -0.8944272f, 0.44721362f), new(0, -0.8944272f, 0.44721362f)],
+                [new(0, 0, 0), new(1, 0, 0), new(0, -2, 1)],
+                [new(0, -0.44721362f, -0.8944272f), new(0, -0.44721362f, -0.8944272f), new(0, -0.44721362f, -0.8944272f)],
                 [2, 1, 0]),
         ],
         _ => throw new ArgumentOutOfRangeException(nameof(file), file, null),

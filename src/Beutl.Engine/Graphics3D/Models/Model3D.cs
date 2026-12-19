@@ -4,6 +4,7 @@ using System.Numerics;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Textures;
 using Beutl.Language;
 using Beutl.Media.Source;
@@ -85,7 +86,8 @@ public sealed partial class Model3D : Group3D
                 child.Mesh.Value = mesh;
             }
             MeshData data = mesh.IsLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
-            mesh.Vertices.Value = data.Vertices;
+            if (mesh.IsLocal || matches[i] == null || !IsLaidDown(mesh.Vertices.Value, data.Vertices))
+                mesh.Vertices.Value = data.Vertices;
             mesh.Indices.Value = data.Indices;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
@@ -99,6 +101,23 @@ public sealed partial class Model3D : Group3D
                 Children.Add(child);
             }
         }
+    }
+
+    // Older versions laid FBX and 3DS files with Z as the up axis down. Their parts stay so, because the user may have
+    // turned the model back up.
+    private static bool IsLaidDown(ImmutableArray<Vertex3D> saved, ImmutableArray<Vertex3D> vertices)
+    {
+        if (saved.IsDefault || saved.Length != vertices.Length) return false;
+
+        for (int i = 0; i < saved.Length; i++)
+        {
+            Vector3 position = vertices[i].Position;
+            var laidDown = new Vector3(position.X, position.Z, -position.Y);
+            if (Vector3.Distance(saved[i].Position, laidDown) > 1e-4f * MathF.Max(1f, position.Length()))
+                return false;
+        }
+
+        return true;
     }
 
     // The index of the file's mesh that the child shows, or -1 when it was not imported.
