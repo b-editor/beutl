@@ -305,6 +305,66 @@ public sealed class SharedMediaMissingMediaTests
         }
     }
 
+    // The team's repository holds the media, and the project inside it has a repository of its own.
+    [AvaloniaTest]
+    public async Task A_shared_folder_that_holds_a_project_with_its_own_repository_is_still_pulled()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-missing-nested-").FullName;
+        string team = Path.Combine(work, "team");
+        var configuration = TestShell.Configuration;
+        SharedMediaRepositoryService? repositoryService = null;
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "team-origin.git"));
+            await InitializeRepositoryAsync(git.GitPath, team, origin);
+            await CommitAndPushAsync(git.GitPath, team, "existing.png", "old\n", "initial media");
+            string peer = await ClonePeerAsync(git.GitPath, work, origin);
+            await CommitAndPushFileAsync(git.GitPath, peer, "media.png", s_png, "peer media");
+            configuration.EditorConfig.SharedMediaFolders["team"] = team;
+
+            repositoryService = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
+                .GetService(typeof(SharedMediaRepositoryService))!;
+            var attempts = new List<string>();
+            repositoryService.PullAttemptedForTesting = attempts.Add;
+            Project project = await git.CreateProjectAsync(Path.Combine(team, "projects"), "NestedCut", initialize: false);
+            string projectFile = project.Uri!.LocalPath;
+            string projectFolder = Path.GetDirectoryName(projectFile)!;
+            await RunGitAsync(git.GitPath, projectFolder, "init", "-q");
+            await RunGitAsync(git.GitPath, projectFolder, "config", "user.name", "Project");
+            await RunGitAsync(git.GitPath, projectFolder, "config", "user.email", "project@example.invalid");
+            await RunGitAsync(git.GitPath, projectFolder, "config", "commit.gpgsign", "false");
+            await RunGitAsync(git.GitPath, projectFolder, "add", "-A");
+            await RunGitAsync(git.GitPath, projectFolder, "commit", "-q", "-m", "project");
+            Scene scene = project.Items.OfType<Scene>().Single();
+            TestShell.Editor.ActivateTabItem(scene);
+            var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            string media = Path.Combine(team, "media.png");
+            AddImage(scene, media);
+
+            editor.NotifyMissingMedia();
+            await editor.WaitForMissingMediaAsync();
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(attempts, Has.Count.EqualTo(1));
+                Assert.That(File.Exists(media), Is.True);
+                Assert.That(File.Exists(projectFile), Is.True);
+            });
+        }
+        finally
+        {
+            if (repositoryService is not null)
+                repositoryService.PullAttemptedForTesting = null;
+            await TestReset.ResetShellAsync();
+            configuration.EditorConfig.SharedMediaFolders.Remove("team");
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     private static async Task<string> ClonePeerAsync(string gitExe, string work, string origin)
     {
         string peer = Path.Combine(work, "peer");

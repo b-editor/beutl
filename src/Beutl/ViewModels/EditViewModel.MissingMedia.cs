@@ -115,9 +115,11 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 continue;
             if (!Directory.Exists(location))
                 continue;
-            // A folder that holds the project can be the project's own repository, which only the project's pull changes,
-            // as a push leaves it to the project too.
-            if (projectFolder is not null && FilePathComparison.IsSameOrDescendant(location, projectFolder))
+            // A folder that holds the project is the project's own repository unless the project has one of its own inside
+            // it. Only the project's pull changes its own repository, as a push leaves that repository to the project too.
+            if (projectFolder is not null
+                && FilePathComparison.IsSameOrDescendant(location, projectFolder)
+                && !HasRepositoryOfItsOwn(location, projectFolder))
                 continue;
             if (seen.Add(location))
                 locations.Add(location);
@@ -137,6 +139,24 @@ public sealed partial class EditViewModel : IMediaRepairHost
             Scene, _mediaReferences, cancellationToken, revalidateExisting: false);
         ReloadPulledSharedMedia(project, pulled, missing, remaining);
         return remaining;
+    }
+
+    // Whether a folder from the project's own up to the shared folder that holds it, the shared folder left out, has a Git
+    // repository, which keeps the project's files apart from the shared folder's repository.
+    private static bool HasRepositoryOfItsOwn(string location, string projectFolder)
+    {
+        for (string? directory = projectFolder;
+             directory is not null
+                 && FilePathComparison.IsSameOrDescendant(location, directory)
+                 && !FilePathComparison.AreSameCanonicalPath(location, directory);
+             directory = Path.GetDirectoryName(directory))
+        {
+            string git = Path.Combine(directory, ".git");
+            if (Directory.Exists(git) || File.Exists(git))
+                return true;
+        }
+
+        return false;
     }
 
     // The sources read their files when the project opened, before the pull brought them, and stay empty until they read
