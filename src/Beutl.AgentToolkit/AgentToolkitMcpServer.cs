@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Text.Json;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Installation;
 using Beutl.AgentToolkit.Live;
@@ -70,6 +71,15 @@ public static class AgentToolkitMcpServer
         services.AddSingleton<ILoadedProjectLocator>(provider => provider.GetRequiredService<LiveMcpBroker>());
         services.AddOptions<McpServerOptions>()
             .Configure<LiveMcpBroker>((options, broker) => broker.ConfigureServer(options));
+
+        // The tools of the installed packages' extensions, loaded as the server starts. They are added after the built-in
+        // tools, which win a name collision, and run here without an editor; calls that name an instanceId still go to the
+        // editor, which has the same tools with its editor.
+        services.AddSingleton(provider => HeadlessExtensionTools.Load(
+            profileDirectory, provider.GetRequiredService<GlobalConfiguration>(), provider.GetService<ILoggerFactory>()));
+        services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
+        services.AddOptions<McpServerOptions>()
+            .PostConfigure<HeadlessExtensionTools>((options, tools) => tools.Catalog.AddTo(options));
         return services;
     }
 

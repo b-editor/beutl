@@ -32,7 +32,8 @@ public sealed class McpToolCall
     /// The editor the call works in, or <see langword="null"/> when there is none. A call made by an
     /// Agent tab thread gets the editor of that thread's tab, whose project may be loaded in the
     /// background while the window shows another one. Any other call gets the editor of the tab
-    /// selected in Beutl when the call started.
+    /// selected in Beutl when the call started. A call that reaches the headless server without naming
+    /// a running Beutl instance has no editor.
     /// </summary>
     /// <remarks>
     /// The call does not keep the editor open. If its tab closes while the tool awaits, the editor is
@@ -42,5 +43,10 @@ public sealed class McpToolCall
     /// </remarks>
     public IEditorContext? EditorContext { get; }
 
+    /// <summary>
+    /// The host services of the call. In the editor they are the editor's. In the headless server they offer
+    /// only <see cref="IEditorContextServices.ExtensionProvider"/>, and
+    /// <see cref="IEditorContextServices.TryGetService{T}"/> resolves <see cref="IExtensionProvider"/> and nothing else.
+    /// </summary>
     public IEditorContextServices Services { get; }
 }

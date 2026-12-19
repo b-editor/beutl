@@ -49,6 +49,9 @@
          widening the extension API surface. -->
     <InternalsVisibleTo Include="Beutl.UnitTests" />
     <InternalsVisibleTo Include="Beutl.Editor" />
+    <!-- The MCP server agents install loads the packages' tool extensions without an editor, through HeadlessExtensionLoader. -->
+    <InternalsVisibleTo Include="Beutl.AgentToolkit" />
+    <InternalsVisibleTo Include="Beutl.AgentToolkit.Tests" />
     <!-- Headless integration tests exercise the internal authenticated retry seam. -->
     <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>

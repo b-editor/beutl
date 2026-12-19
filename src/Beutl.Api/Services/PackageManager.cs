@@ -6,7 +6,6 @@ using Beutl.Configuration;
 using Beutl.Extensibility;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
-using NuGet.Frameworks;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
 using NuGet.Versioning;
@@ -33,7 +32,7 @@ public sealed partial class PackageManager : IBeutlApiResource
     private readonly HashSet<int> _loadingPackages = [];
     private readonly object _packageLifecycleGate = new();
     private readonly ExtensionSettingsStore _settingsStore;
-    private readonly PackageCompatibility _compatibility = new(new PackageApiCheckCache());
+    private readonly PackageAssemblyLoader _assemblies = new(new PackageCompatibility(new PackageApiCheckCache()));
 
     // The settings store is this home's unless one is given, as a test does that runs several homes in one process.
     internal PackageManager(
@@ -243,8 +242,12 @@ public sealed partial class PackageManager : IBeutlApiResource
     }
 
     internal static LocalPackage? ReadInstalledPackage(PackageIdentity package)
+        => ReadInstalledPackage(package, Helper.PackagePathResolver);
+
+    // resolver is that of the profile whose packages are read, which is not this process's for a host without an editor.
+    internal static LocalPackage? ReadInstalledPackage(PackageIdentity package, PackagePathResolver resolver)
     {
-        string? directory = Helper.PackagePathResolver.GetInstalledPath(package);
+        string? directory = resolver.GetInstalledPath(package);
         if (!Directory.Exists(directory)) return null;
         using var reader = new PackageFolderReader(directory);
         return new LocalPackage(reader.NuspecReader) { InstalledPath = directory };
@@ -362,61 +365,20 @@ public sealed partial class PackageManager : IBeutlApiResource
     }
 
     private (Assembly[] Assemblies, PluginLoadContext LoadContext) Load(LocalPackage package, string installedPath)
-    {
-        using var reader = new PackageFolderReader(installedPath);
-        (string mainDirectory, string[] asmFiles) = GetCompatibleAssemblyPaths(package, installedPath, reader);
-
-        var loadContext = new PluginLoadContext(mainDirectory, reader);
-        Assembly[] assemblies = new Assembly[asmFiles.Length];
-
-        int index = 0;
-        foreach (string asmFile in asmFiles)
-        {
-            assemblies[index++] = loadContext.LoadFromAssemblyPath(asmFile);
-        }
-
-        return (assemblies, loadContext);
-    }
+        => _assemblies.Load(package, installedPath);
 
     internal void CheckInstalledExtensionCompatibility(LocalPackage package)
-    {
-        using var reader = new PackageFolderReader(package.InstalledPath!);
-        GetCompatibleAssemblyPaths(package, package.InstalledPath!, reader);
-    }
-
-    private (string Directory, string[] Assemblies) GetCompatibleAssemblyPaths(
-        LocalPackage package, string installedPath, PackageFolderReader reader)
-    {
-        NuGetFramework framework = Helper.GetFrameworkName();
-        NuGetFramework nearest = Helper.FrameworkReducer
-            .GetNearest(framework, reader.GetLibItems().Select(x => x.TargetFramework))
-            ?? Helper.FrameworkReducer.GetNearest(framework, reader.GetPackageDependencies().Select(x => x.TargetFramework))
-            ?? throw new Exception("Unknown Framework");
-        string directory = Path.Combine(installedPath, "lib", nearest.ToString());
-        string[] assemblies = Directory.GetFiles(directory, "*.dll");
-        // Extensions load in assembly order, and file systems list files in different orders.
-        Array.Sort(assemblies, StringComparer.Ordinal);
-        EnsureCompatible(package, directory, reader, assemblies);
-        return (directory, assemblies);
-    }
+        => _assemblies.CheckCompatibility(package, package.InstalledPath!);
 
     private (Assembly[] Assemblies, PluginLoadContext LoadContext) SideLoad(LocalPackage package, string installedPath)
     {
         string mainDirectory = Path.Combine(installedPath);
         string name = Path.GetFileName(mainDirectory);
         string asmFile = Path.Combine(mainDirectory, $"{name}.dll");
-        EnsureCompatible(package, mainDirectory, null, [asmFile]);
+        _assemblies.EnsureCompatible(package, mainDirectory, null, [asmFile]);
 
         var loadContext = new PluginLoadContext(mainDirectory);
         return ([loadContext.LoadFromAssemblyPath(asmFile)], loadContext);
-    }
-
-    // Runs before anything loads; references to assemblies that the package brings itself are not checked.
-    private void EnsureCompatible(LocalPackage package, string mainDirectory, PackageFolderReader? reader, string[] assemblies)
-    {
-        _compatibility.EnsureCompatible(package, assemblies, () => PackageCompatibility.HostAssemblies(
-            assemblies.Select(Path.GetFileNameWithoutExtension).OfType<string>()
-                .Concat(new PluginDependencyResolver(mainDirectory, reader).AssemblyNames)));
     }
 
     // The load context of a loaded package; null for one not loaded, or loaded into the default context.
