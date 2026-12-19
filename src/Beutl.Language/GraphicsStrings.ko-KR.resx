@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>C# 스크립트와 편집 가능한 매개변수로 도형, 텍스트, 이미지를 그립니다 (절차적 그래픽, 캔버스 / procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>HTML 페이지</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>요소 자체의 시간에 맞춰 HTML 페이지를 프레임 단위로 그립니다. 페이지는 여기서 설정한 변수를 읽을 수 있습니다 (웹 페이지, 브라우저 / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>변수</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>SkSL로 작성한 Skia 셰이더로 이미지를 처리합니다 (Skia 셰이더, 사용자 정의 셰이더 / Skia shader, custom shader).</value>
   </data>

@@ -7,6 +7,7 @@ using System.Text.Json;
 using Avalonia.Threading;
 using Beutl.AgentToolkit;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Feedback;
 using Beutl.AgentToolkit.Live;
 using Beutl.AgentToolkit.Rendering;
@@ -53,7 +54,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private readonly string _instanceId = Guid.NewGuid().ToString("N");
     private readonly AgentHostInstanceRegistry _instanceRegistry;
     private AgentHostInstanceRouter? _instanceRouter;
-    private readonly ExtensionMcpToolCatalog _extensionTools;
+    private readonly ExtensionToolCatalog _extensionTools;
     private readonly AgentEditFollower _editFollower;
     private readonly object _lifecycleLock = new();
     private readonly CancellationTokenSource _startupCancellation = new();
@@ -153,7 +154,11 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             ?? AgentHostInstanceRegistry.GetDefaultDirectory(BeutlEnvironment.GetHomeDirectoryPath()));
         if (tokenFactory is null)
             _instanceRouter = CreateInstanceRouter(token);
-        _extensionTools = new ExtensionMcpToolCatalog(editorService);
+        _extensionTools = new ExtensionToolCatalog(
+            editorService.ExtensionProvider,
+            new EditorExtensionToolRunner(
+                editorService, new EditorContextServices(editorService, editorService.ExtensionProvider)),
+            Log.CreateLogger<ExtensionToolCatalog>());
         _extensionTools.ToolsChanged += OnExtensionToolsChanged;
         _editFollower = new AgentEditFollower(editorService, config);
     }
@@ -464,6 +469,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddSingleton(_editorService)
             .AddSingleton(InstanceRouter)
             .AddSingleton(_editFollower)
+            .AddSingleton<IExtensionCapabilitySource>(_extensionTools)
             .AddSingleton<EditorProjectSessionGateway>()
             .AddSingleton<IProjectSessionGateway>(services => services.GetRequiredService<EditorProjectSessionGateway>())
             .AddSingleton<CompositionPlanStore>()

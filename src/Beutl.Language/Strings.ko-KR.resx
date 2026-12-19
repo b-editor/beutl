@@ -509,6 +509,39 @@
   <data name="Cancel" xml:space="preserve">
     <value>취소</value>
   </data>
+  <data name="HtmlRendererTitle" xml:space="preserve">
+    <value>HTML 렌더러</value>
+  </data>
+  <data name="HtmlRendererMissing" xml:space="preserve">
+    <value>HTML 페이지는 Chromium으로 그리지만 아직 설치되지 않았습니다.</value>
+  </data>
+  <data name="HtmlRendererInstall" xml:space="preserve">
+    <value>설치</value>
+  </data>
+  <data name="HtmlRendererInstallTitle" xml:space="preserve">
+    <value>HTML 렌더러 설치</value>
+  </data>
+  <data name="HtmlRendererInstallDescription" xml:space="preserve">
+    <value>HTML 페이지는 Chromium(CEF)으로 그립니다. CEF 빌드 서버에서 한 번만 내려받고 체크섬을 확인한 뒤 이후에도 계속 사용합니다.</value>
+  </data>
+  <data name="HtmlRendererPreparing" xml:space="preserve">
+    <value>준비 중...</value>
+  </data>
+  <data name="HtmlRendererDownloading" xml:space="preserve">
+    <value>다운로드 중... {0} / {1} MB</value>
+  </data>
+  <data name="HtmlRendererVerifying" xml:space="preserve">
+    <value>다운로드 확인 중...</value>
+  </data>
+  <data name="HtmlRendererExtracting" xml:space="preserve">
+    <value>압축 푸는 중...</value>
+  </data>
+  <data name="HtmlRendererInstalled" xml:space="preserve">
+    <value>HTML 렌더러를 설치했습니다.</value>
+  </data>
+  <data name="HtmlRendererInstallFailed" xml:space="preserve">
+    <value>HTML 렌더러를 설치하지 못했습니다: {0}</value>
+  </data>
   <data name="Yes" xml:space="preserve">
     <value>예</value>
   </data>

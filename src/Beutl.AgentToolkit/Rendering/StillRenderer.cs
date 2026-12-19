@@ -38,7 +38,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             time,
             renderScale,
             static (renderedScene, renderer, _) =>
-                (renderer.Snapshot(), NodeGraphDiagnostics.CollectRenderFailures(renderedScene)),
+                (renderer.Snapshot(), CollectRenderFailures(renderedScene)),
             fonts,
             cancellationToken).ConfigureAwait(false);
         using Bitmap snapshot = rendered;
@@ -49,15 +49,26 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         }
 
         StillFrameVisibilityAnalysis analysis = AnalyzeFrameVisibility(snapshot);
+        List<string> warnings = [.. analysis.Warnings, .. graphFailures];
+        // A render that waited for CEF to be downloaded says so, since it took far longer than a render does.
+        if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
+        {
+            warnings.Add(installNote);
+        }
+
         return new RenderStillResponse(
             outputPath,
             snapshot.Width,
             snapshot.Height,
             time.ToTimeSpan().ToString("c"),
-            [.. analysis.Warnings, .. graphFailures],
+            warnings,
             analysis,
             CreateActiveElementSummaries(scene, time));
     }
+
+    // What a node graph or an HTML clip failed on while the scene was drawn, which the render itself did not stop on.
+    private static IReadOnlyList<string> CollectRenderFailures(Scene scene)
+        => [.. NodeGraphDiagnostics.CollectRenderFailures(scene), .. HtmlClipDiagnostics.CollectRenderFailures(scene)];
 
     public ValueTask<Bitmap> RenderBitmapAsync(
         Scene scene,
@@ -91,7 +102,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
                 IReadOnlyList<RenderedTextBounds> textBounds =
                     CreateRenderedTextBounds(renderedScene, renderer, renderedTime);
                 Bitmap snapshot = renderer.Snapshot();
-                IReadOnlyList<string> graphFailures = NodeGraphDiagnostics.CollectRenderFailures(renderedScene);
+                IReadOnlyList<string> graphFailures = CollectRenderFailures(renderedScene);
                 return new RenderedFrameAnalysis(renderedTime, snapshot, textBounds, graphFailures);
             },
             fonts,
@@ -112,6 +123,8 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
+            // What an earlier render found is not this render's to report: only a clip drawn below says why it failed.
+            HtmlClipDiagnostics.ForgetRenderFailures(scene);
             using var renderer = ExportRendererFactory.Create(scene, fonts, decoders, normalizedScale);
 
             ThrowIfSourcesMissing(scene, time + scene.Start.Value);

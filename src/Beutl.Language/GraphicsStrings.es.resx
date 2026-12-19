@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>Dibuja formas, texto e imágenes con un script de C# y parámetros editables (gráficos procedurales, lienzo / procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>Página HTML</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>Dibuja una página HTML fotograma a fotograma según el tiempo propio del elemento; la página puede leer las variables definidas aquí (página web, navegador / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>Variables</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Procesa la imagen con un sombreador de Skia escrito en SkSL (sombreador de Skia, sombreador personalizado / Skia shader, custom shader).</value>
   </data>

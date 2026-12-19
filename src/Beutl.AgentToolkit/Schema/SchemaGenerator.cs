@@ -406,6 +406,19 @@ public sealed partial class SchemaGenerator
         {
             hints.Add("Set the canvas extent in logical pixels. Zero uses the scene's extent on that axis.");
         }
+        else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.Source))
+        {
+            hints.Add("A path to an HTML file, or to a folder that holds index.html. The page follows the HyperFrames contract: window.__hf = { duration, seek(t) }, where t is in seconds relative to the owning Element, and window.__hyperframes.getVariables() returns the clip's Variables. It runs in Chromium with no network, and can read only files below its own folder; what it leaves empty stays transparent. The page's length is not the Element's: set the Element's Length. Add Variables yourself, since declarations in data-composition-variables are only applied by the editor.");
+        }
+        else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.Variables))
+        {
+            hints.Add("One typed object for each value the page reads from getVariables(): HtmlTextVariable (a string, enum, font or image), HtmlNumberVariable, HtmlColorVariable (read as #rrggbb, or #rrggbbaa when it is not opaque) or HtmlBooleanVariable. Name is the variable's id, spelled exactly as the page declares it. Values can use keyframes where animatable, expressions, or scene input links. A frame whose values differ from the last one loads the page again, so animating a variable costs more than animating the page's own time.");
+        }
+        else if (ownerType == typeof(HtmlClip)
+                 && propertyName is nameof(HtmlClip.Width) or nameof(HtmlClip.Height))
+        {
+            hints.Add("The size the page is laid out at, in CSS pixels. Zero uses the scene's extent on that axis.");
+        }
         else if (typeof(Drawable).IsAssignableFrom(ownerType)
                  && propertyName is nameof(Drawable.AlignmentX) or nameof(Drawable.AlignmentY))
         {

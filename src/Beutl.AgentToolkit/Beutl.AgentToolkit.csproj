@@ -79,6 +79,7 @@
     <ProjectReference Include="..\Beutl.Extensibility\Beutl.Extensibility.csproj" />
     <ProjectReference Include="..\Beutl.Extensions.FFmpeg.Core\Beutl.Extensions.FFmpeg.Core.csproj" />
     <ProjectReference Include="..\Beutl.Extensions.AVFoundation\Beutl.Extensions.AVFoundation.csproj" />
+    <ProjectReference Include="..\Beutl.Html\Beutl.Html.csproj" />
   </ItemGroup>
 
   <ItemGroup>

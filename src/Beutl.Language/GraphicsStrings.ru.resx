@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>Рисует фигуры, текст и изображения с помощью скрипта C# с редактируемыми параметрами (процедурная графика, холст / procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>HTML-страница</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>Рисует HTML-страницу кадр за кадром по собственному времени элемента; страница может читать заданные здесь переменные (веб-страница, браузер / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>Переменные</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Обрабатывает изображение собственным шейдером Skia на SkSL (шейдер Skia, пользовательский шейдер / Skia shader, custom shader).</value>
   </data>

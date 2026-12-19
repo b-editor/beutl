@@ -22,7 +22,7 @@ public class CefInstallerTests
     [TearDown]
     public void TearDown() => Directory.Delete(_home, recursive: true);
 
-    private static CefDistribution Distribution(byte[] payload, string? sha1 = null, string platform = "test")
+    internal static CefDistribution Distribution(byte[] payload, string? sha1 = null, string platform = "test")
         => new(
             platform,
             "minimal",
@@ -45,7 +45,7 @@ public class CefInstallerTests
     }
 
     // Writes what an archive of the current operating system holds, below the folder every such archive has.
-    private static Task ExtractFakeDistribution(string archive, string destination, CancellationToken ct)
+    internal static Task ExtractFakeDistribution(string archive, string destination, CancellationToken ct)
     {
         Assert.That(File.Exists(archive), "the archive is on disk while it is unpacked");
         string top = Path.Combine(destination, "cef_binary_test");
@@ -353,7 +353,7 @@ public class CefInstallerTests
         }
     }
 
-    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    internal sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(respond(request));
