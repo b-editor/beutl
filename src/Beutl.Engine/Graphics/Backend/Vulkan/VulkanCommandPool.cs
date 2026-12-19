@@ -658,6 +658,46 @@ internal sealed unsafe class VulkanCommandPool : IDisposable
         }
     }
 
+    /// <summary>
+    /// Takes <paramref name="image"/>, whose memory another API wrote, over from outside this device (an acquire from
+    /// <c>VK_QUEUE_FAMILY_EXTERNAL</c>) into <paramref name="newLayout"/> on <paramref name="queueFamilyIndex"/>. The other API's
+    /// work is finished, so the barrier waits on nothing of this device, and <paramref name="oldLayout"/> is the layout that keeps the
+    /// contents: a transition from <see cref="ImageLayout.Undefined"/> lets the driver drop them.
+    /// </summary>
+    public void AcquireExternalImage(
+        Image image,
+        ImageLayout oldLayout,
+        ImageLayout newLayout,
+        uint queueFamilyIndex,
+        ImageAspectFlags aspectMask)
+    {
+        RecordCommands(commandBuffer =>
+        {
+            GetPipelineStages(oldLayout, newLayout, out _, out PipelineStageFlags dstStage, out _, out AccessFlags dstAccess);
+            ImageMemoryBarrier barrier = new()
+            {
+                SType = StructureType.ImageMemoryBarrier,
+                SrcAccessMask = 0,
+                DstAccessMask = dstAccess,
+                OldLayout = oldLayout,
+                NewLayout = newLayout,
+                SrcQueueFamilyIndex = Vk.QueueFamilyExternal,
+                DstQueueFamilyIndex = queueFamilyIndex,
+                Image = image,
+                SubresourceRange = new ImageSubresourceRange
+                {
+                    AspectMask = aspectMask,
+                    BaseMipLevel = 0,
+                    LevelCount = 1,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1
+                }
+            };
+
+            _vk.CmdPipelineBarrier(commandBuffer, PipelineStageFlags.TopOfPipeBit, dstStage, 0, 0, null, 0, null, 1, &barrier);
+        });
+    }
+
     public void TransitionImageLayout(
         Image image,
         ImageLayout oldLayout,

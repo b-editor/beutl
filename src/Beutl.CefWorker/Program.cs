@@ -99,6 +99,7 @@ internal static class Program
             return ExitVersionMismatch;
         }
 
+        CefHost.HostProcessId = Math.Max(parentPid, 0);
         var shutdown = new CancellationTokenSource();
         if (parentPid > 0)
         {

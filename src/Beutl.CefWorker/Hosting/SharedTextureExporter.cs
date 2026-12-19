@@ -1,7 +1,7 @@
 ﻿namespace Beutl.CefWorker.Hosting;
 
 /// <summary>A frame that the worker left in a texture of the GPU for the host to open.</summary>
-/// <param name="Handle">What the host opens it by: the id of an IOSurface.</param>
+/// <param name="Handle">What the host opens it by: the id of an IOSurface (macOS), or an NT handle that is already the host's own (Windows).</param>
 /// <param name="RowBytes">The distance between two rows of the texture in bytes.</param>
 internal readonly record struct SharedTextureFrame(ulong Handle, int Width, int Height, int RowBytes);
 
@@ -53,17 +53,37 @@ internal static class SharedTextureExporters
     /// </summary>
     public static ISharedTextureExporter? TryCreate(out string? note)
     {
-        if (OperatingSystem.IsMacOS())
+        if (Volatile.Read(ref s_unusable) is { } reason)
         {
-            ISharedTextureExporter? exporter = MacSharedTextureExporter.TryCreate(out note);
-            return exporter is not null ? WithTestSeams(exporter) : null;
+            note = reason;
+            return null;
         }
 
-        note = OperatingSystem.IsWindows()
-            ? "Shared textures are not implemented for Windows yet."
-            : "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
-        return null;
+        ISharedTextureExporter? exporter;
+        if (OperatingSystem.IsMacOS())
+        {
+            exporter = MacSharedTextureExporter.TryCreate(out note);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            exporter = WinSharedTextureExporter.TryCreate(CefHost.HostProcessId, out note);
+        }
+        else
+        {
+            note = "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
+            return null;
+        }
+
+        return exporter is not null ? WithTestSeams(exporter) : null;
     }
+
+    private static string? s_unusable;
+
+    /// <summary>
+    /// Says that this system's textures do not work for this worker, as when CEF's texture cannot be opened on the device the worker
+    /// made: the pages opened from now on take their frames in memory, since a page that is opened for textures could not even be read.
+    /// </summary>
+    public static void MarkUnusable(string reason) => Volatile.Write(ref s_unusable, reason);
 
     // How the tests make the exporter fail, and see what it was asked for, is the environment of the worker.
     private static ISharedTextureExporter WithTestSeams(ISharedTextureExporter exporter)

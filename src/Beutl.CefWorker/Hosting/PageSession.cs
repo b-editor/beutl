@@ -804,6 +804,8 @@ internal sealed class PageSession : IPageEvents
         }
         else
         {
+            // Neither a texture nor pixels could be had from CEF's frame, so the next page is not opened for textures at all.
+            SharedTextureExporters.MarkUnusable(reason ?? "CEF's frame could not be read.");
             _paint.TrySetException(new InvalidOperationException("The frame could not be read: " + reason));
         }
     }
