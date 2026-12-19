@@ -460,7 +460,9 @@ public sealed class MissingMediaViewModel : IToolContext
         int ready = Rows.Count(row => !row.IsOffline.Value && row.ReplacementPath.Value != null);
         int offline = Rows.Count(row => row.IsOffline.Value);
         int candidates = Rows.Count(row => !row.IsOffline.Value && row.CandidatePath.Value != null);
-        Summary.Value = string.Format(MissingMediaStrings.CandidateSummary, Rows.Count, ready, candidates, offline);
+        // The files of a folder that is not on this computer are missing too, though they share one row.
+        int missing = Rows.Count + FolderRows.Sum(folder => folder.FileCount);
+        Summary.Value = string.Format(MissingMediaStrings.CandidateSummary, missing, ready, candidates, offline);
         CanApply.Value = !IsBusy.Value && ready > 0;
         CanUseCandidates.Value = !IsBusy.Value && candidates > 0;
         RowCount.Value = Rows.Count + FolderRows.Count;

@@ -54,6 +54,8 @@ public partial class MissingMediaTests
                 Assert.That(viewModel.Rows.Select(row => row.Name), Is.EqualTo(new[] { "other.png" }));
                 Assert.That(viewModel.IsEmpty.Value, Is.False);
                 Assert.That(viewModel.RowCount.Value, Is.EqualTo(2));
+                // The folder's two files and the other file are all missing.
+                Assert.That(viewModel.Summary.Value, Is.EqualTo(string.Format(MissingMediaStrings.CandidateSummary, 3, 0, 0, 0)));
             });
 
             var view = new MissingMediaView { DataContext = viewModel };
