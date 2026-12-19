@@ -135,6 +135,40 @@ public class HtmlRenderingTests
     }
 
     [Test]
+    public async Task A_page_with_a_seek_and_no_duration_does_not_claim_the_whole_contract()
+    {
+        // The contract is a seek and a duration above zero. A page that waited in vain for the second is told so, and is not
+        // reported as one that has it.
+        await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
+        {
+            RootDirectory = CefTestEnvironment.PageFolder("seek-without-duration"),
+            Width = 320,
+            Height = 180,
+            ReadyTimeout = TimeSpan.FromSeconds(2),
+            FrameTimeout = TimeSpan.FromSeconds(20),
+        });
+
+        Assert.That(page.HasFrameContract, Is.False);
+        Assert.That(page.Warnings, Has.Some.Contain("duration"));
+        using HtmlPageFrame frame = await page.RenderAsync(0);
+        Assert.That(frame.PixelWidth, Is.EqualTo(320));
+    }
+
+    [Test]
+    public async Task A_page_that_writes_to_the_console_without_end_still_gets_its_frame_through_with_a_short_list()
+    {
+        await using HtmlPage page = await Open("console-flood");
+
+        // Without a bound the answer carries every message: about a megabyte here, and 64 MB is the most a message can be.
+        using HtmlPageFrame frame = await page.RenderAsync(0.5);
+
+        Assert.That(frame.Warnings.Count, Is.LessThanOrEqualTo(21));
+        Assert.That(frame.Warnings.Max(w => w.Length), Is.LessThan(600));
+        Assert.That(frame.Warnings[^1], Does.Contain("more warnings were left out"));
+        Assert.That(frame.Warnings, Has.Some.StartWith("console: flood 0 "));
+    }
+
+    [Test]
     public async Task A_seek_that_returns_a_promise_is_waited_for()
     {
         await using HtmlPage page = await Open("async-seek");

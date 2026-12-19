@@ -10,7 +10,9 @@ namespace Beutl.CefWorker.Interop;
 /// An object the worker implements is a block of native memory: the struct CEF reads, then the handle of the managed
 /// object that answers its callbacks, then the reference count. CEF owns the references it takes; the worker owns the one
 /// it started with. A reference passed to CEF as an argument, or returned from a callback, is one the callee takes over,
-/// so it is added first.
+/// so it is added first. The same holds the other way round: CEF adds a reference to each object it passes to a callback
+/// (the browser, a frame, a request, a callback object), and the callback releases it when it is done. Not <c>self</c>,
+/// strings, rectangles or paint buffers, which CEF lends for the call and which are no references.
 /// </remarks>
 internal static unsafe class CefObjects
 {

@@ -1,4 +1,8 @@
 ﻿using System.Diagnostics;
+using Beutl.FFmpegIpc;
+using Beutl.FFmpegIpc.Protocol;
+using Beutl.FFmpegIpc.Protocol.Messages;
+using Beutl.FFmpegIpc.Transport;
 
 namespace Beutl.Html.Tests;
 
@@ -117,6 +121,126 @@ public class HtmlRecoveryTests
 
         using HtmlPageFrame frame = await page.RenderAsync(0.5);
         FrameAssert.AssertPixel(frame, 150, 100, 0, 0, 255, 255);
+    }
+
+    [Test]
+    public async Task A_page_disposed_while_frames_are_asked_for_ends_every_one_of_those_calls()
+    {
+        HtmlPage page = await Open("slow-seek");
+        // A frame that never finishes, because the page's seek never settles, and another that waits for its turn.
+        Task<HtmlPageFrame> running = page.RenderAsync(1);
+        await Task.Delay(500);
+        Task<HtmlPageFrame> queued = page.RenderAsync(1);
+        await Task.Delay(200);
+
+        await page.DisposeAsync();
+
+        Exception? runningError = await FaultOf(running);
+        Exception? queuedError = await FaultOf(queued);
+        string pageName = typeof(HtmlPage).FullName!;
+        Assert.That(runningError, Is.Not.Null);
+        Assert.That(
+            runningError is ObjectDisposedException disposed && disposed.ObjectName != pageName,
+            Is.False,
+            "the call that was running failed on a gate that was disposed under it: " + runningError);
+        Assert.That(queuedError, Is.InstanceOf<ObjectDisposedException>().And.Property("ObjectName").EqualTo(pageName));
+        // The worker is not harmed by it.
+        await using HtmlPage again = await Open("seek-box");
+        using HtmlPageFrame frame = await again.RenderAsync(1);
+        FrameAssert.AssertPixel(frame, 250, 100, 0, 0, 255, 255);
+    }
+
+    // The task has to end within a bound, as a call that waits for a gate that is gone does not.
+    private static async Task<Exception?> FaultOf(Task task)
+    {
+        try
+        {
+            await task.WaitAsync(TimeSpan.FromSeconds(15));
+            return null;
+        }
+        catch (TimeoutException ex)
+        {
+            Assert.Fail("a call to the page did not end after the page was disposed: " + ex.Message);
+            return ex;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    [Test]
+    public async Task Waiting_for_a_seek_that_takes_long_does_not_keep_a_core_busy()
+    {
+        // The seek at 1 s never settles, so the frame waits until it times out; the loop of the worker has nothing to do meanwhile.
+        await using HtmlPage page = await Open("slow-seek", TimeSpan.FromSeconds(8));
+        Task<HtmlPageFrame> hung = page.RenderAsync(1);
+        await Task.Delay(1000);
+
+        using Process worker = Process.GetProcessById(_process.ProcessId);
+        TimeSpan before = worker.TotalProcessorTime;
+        var watch = Stopwatch.StartNew();
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        worker.Refresh();
+        TimeSpan used = worker.TotalProcessorTime - before;
+        double share = used.TotalSeconds / watch.Elapsed.TotalSeconds;
+        TestContext.Out.WriteLine($"The worker used {used.TotalMilliseconds:0} ms of CPU in {watch.Elapsed.TotalMilliseconds:0} ms ({share:P0} of a core).");
+
+        Assert.That(share, Is.LessThan(0.35), "the worker spun while it waited");
+        Assert.That(hung.IsCompleted, Is.False);
+        _process.Kill();
+        await Assert.CatchAsync<HtmlWorkerException>(() => hung);
+    }
+
+    [Test]
+    public async Task A_page_whose_open_was_cancelled_is_closed_in_the_worker_when_it_has_loaded()
+    {
+        await _process.EnsureStartedAsync();
+        var closed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _process.AbandonedPageClosed += closed.SetResult;
+        using var cancellation = new CancellationTokenSource();
+
+        // A page without the contract keeps the worker waiting for it for a moment before the page is open, which is the time
+        // to cancel in; the worker does not know that the host no longer waits.
+        Task<HtmlPage> opening = _client.OpenPageAsync(
+            new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("no-contract"),
+                Width = 320,
+                Height = 180,
+                ReadyTimeout = TimeSpan.FromSeconds(6),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            },
+            cancellation.Token);
+        await Task.Delay(600);
+        cancellation.Cancel();
+        await Assert.CatchAsync<OperationCanceledException>(() => opening);
+
+        int pageId = await closed.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        // Nothing is left in the worker under that id: a frame of it is refused.
+        IpcConnection connection = await _process.EnsureStartedAsync();
+        FFmpegWorkerException? refused = await Assert.CatchAsync<FFmpegWorkerException>(async () =>
+            await connection.RequestAsync<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+                MessageType.RenderHtmlFrame,
+                MessageType.RenderHtmlFrameResult,
+                new HtmlRenderFrameRequest { PageId = pageId, Time = 0, Slot = 0 }));
+        Assert.That(refused!.Message, Does.Contain("no page"));
+    }
+
+    [Test]
+    public async Task An_exit_that_is_seen_twice_is_reported_once()
+    {
+        int crashes = 0;
+        _process.Crashed += _ => Interlocked.Increment(ref crashes);
+        await using HtmlPage page = await Open("seek-box");
+        int generation = _process.Generation;
+
+        // The exit event and the check that follows the subscription to it can both see the same exit.
+        _process.OnExited(generation);
+        _process.OnExited(generation);
+
+        Assert.That(Volatile.Read(ref crashes), Is.EqualTo(1));
     }
 
     [Test]

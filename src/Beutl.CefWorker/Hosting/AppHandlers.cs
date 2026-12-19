@@ -24,25 +24,33 @@ internal sealed unsafe class AppHandler : CefHandler<cef_app_t>
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnBeforeCommandLineProcessing(cef_app_t* self, cef_string_t* processType, cef_command_line_t* commandLine)
     {
-        // Only the browser process (an empty type) decides the switches; its children receive them.
-        if (processType != null && processType->length != 0)
+        try
         {
-            return;
-        }
+            // Only the browser process (an empty type) decides the switches; its children receive them.
+            if (processType != null && processType->length != 0)
+            {
+                return;
+            }
 
-        foreach (string argument in Of<AppHandler>(self)._switches)
+            foreach (string argument in Of<AppHandler>(self)._switches)
+            {
+                int separator = argument.IndexOf('=');
+                using var name = new ScopedCefString(separator < 0 ? argument : argument[..separator]);
+                if (separator < 0)
+                {
+                    commandLine->append_switch(commandLine, name.Pointer);
+                }
+                else
+                {
+                    using var value = new ScopedCefString(argument[(separator + 1)..]);
+                    commandLine->append_switch_with_value(commandLine, name.Pointer, value.Pointer);
+                }
+            }
+        }
+        finally
         {
-            int separator = argument.IndexOf('=');
-            using var name = new ScopedCefString(separator < 0 ? argument : argument[..separator]);
-            if (separator < 0)
-            {
-                commandLine->append_switch(commandLine, name.Pointer);
-            }
-            else
-            {
-                using var value = new ScopedCefString(argument[(separator + 1)..]);
-                commandLine->append_switch_with_value(commandLine, name.Pointer, value.Pointer);
-            }
+            // The command line is a reference CEF gave to this call, whether or not a switch was added.
+            CefObjects.Release(commandLine);
         }
     }
 
@@ -76,14 +84,21 @@ internal sealed unsafe class BrowserProcessHandler : CefHandler<cef_browser_proc
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void OnBeforeChildProcessLaunch(cef_browser_process_handler_t* self, cef_command_line_t* commandLine)
     {
-        if (Of<BrowserProcessHandler>(self).ChildProcessRoot is not { } root)
+        try
         {
-            return;
-        }
+            if (Of<BrowserProcessHandler>(self).ChildProcessRoot is not { } root)
+            {
+                return;
+            }
 
-        using var name = new ScopedCefString(RootSwitch);
-        using var value = new ScopedCefString(root);
-        commandLine->append_switch_with_value(commandLine, name.Pointer, value.Pointer);
+            using var name = new ScopedCefString(RootSwitch);
+            using var value = new ScopedCefString(root);
+            commandLine->append_switch_with_value(commandLine, name.Pointer, value.Pointer);
+        }
+        finally
+        {
+            CefObjects.Release(commandLine);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

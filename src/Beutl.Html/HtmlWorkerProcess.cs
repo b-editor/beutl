@@ -2,6 +2,7 @@
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
+using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.Transport;
@@ -40,6 +41,7 @@ public sealed class HtmlWorkerProcess : IDisposable
     private IpcConnection? _connection;
     private bool _ready;
     private int _generation;
+    private int _reportedGeneration;
     private Exception? _lastStartupFailure;
     private long _retryAfter;
 
@@ -250,11 +252,13 @@ public sealed class HtmlWorkerProcess : IDisposable
             await connect;
             ObserveFault(exit);
 
+            IpcConnection? created = null;
             var connection = new IpcConnection(server)
             {
                 DiagnosticLogger = (message, exception) => s_logger.LogError(exception, "{Message}", message),
-                DroppedResponseHandler = message => s_logger.LogWarning("Dropped IPC response {Id} {Type}", message.Id, message.Type),
+                DroppedResponseHandler = message => OnDroppedResponse(created!, message),
             };
+            created = connection;
             IpcMessage handshake = await connection.ReceiveAsync(timeout.Token)
                 ?? throw new HtmlWorkerException("The HTML renderer closed the connection while starting.");
             if (handshake.Type != MessageType.HandshakeAck)
@@ -301,15 +305,18 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    private void OnExited(int generation)
+    // The exit of a process is reported by its Exited event and by the check that follows the subscription to it, which can both
+    // see the same exit; the generation is told once.
+    internal void OnExited(int generation)
     {
         bool current;
         lock (_gate)
         {
-            current = generation == _generation;
+            current = generation == _generation && generation != _reportedGeneration;
             if (current)
             {
                 _ready = false;
+                _reportedGeneration = generation;
             }
         }
 
@@ -317,6 +324,42 @@ public sealed class HtmlWorkerProcess : IDisposable
         {
             s_logger.LogWarning("The HTML renderer stopped (generation {Generation})", generation);
             Crashed?.Invoke(generation);
+        }
+    }
+
+    /// <summary>Raised when a page whose open was cancelled has been closed in the worker, with its id. For tests.</summary>
+    internal event Action<int>? AbandonedPageClosed;
+
+    /// <summary>
+    /// Handles an answer that nobody waits for. An open that was cancelled while the worker was loading the page still ends with the
+    /// page in the worker, and its id reaches nobody who could close it, so it is closed here.
+    /// </summary>
+    internal void OnDroppedResponse(IpcConnection connection, IpcMessage message)
+    {
+        s_logger.LogWarning("Dropped IPC response {Id} {Type}", message.Id, message.Type);
+        if (message.Type == MessageType.OpenHtmlPageResult
+            && message.Error is null
+            && message.GetPayload<HtmlOpenPageResponse>() is { PageId: > 0 } opened)
+        {
+            // This runs on the connection's receive loop, which has to go on to read the answer to the close.
+            _ = CloseAbandonedPageAsync(connection, opened.PageId);
+        }
+    }
+
+    private async Task CloseAbandonedPageAsync(IpcConnection connection, int pageId)
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            await connection.SendAndReceiveAsync(
+                IpcMessage.Create(connection.NextId(), MessageType.CloseHtmlPage, new HtmlClosePageRequest { PageId = pageId }),
+                limit.Token);
+            s_logger.LogInformation("Closed page {PageId}, whose open was cancelled", pageId);
+            AbandonedPageClosed?.Invoke(pageId);
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or FFmpegWorkerException)
+        {
+            // The worker is gone, and the page with it.
         }
     }
 
