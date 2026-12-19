@@ -127,7 +127,7 @@ public sealed class HtmlPageFrame : IDisposable
     }
 
     [DllImport("kernel32", ExactSpelling = true)]
-    private static extern int CloseHandle(nint handle);
+    internal static extern int CloseHandle(nint handle);
 }
 
 /// <summary>Where the time of a frame went, in milliseconds.</summary>

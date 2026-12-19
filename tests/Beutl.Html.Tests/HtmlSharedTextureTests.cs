@@ -1,6 +1,9 @@
 ﻿extern alias CefWorker;
 
+using System.Runtime.InteropServices;
 using Beutl.Configuration;
+using Beutl.FFmpegIpc.Protocol;
+using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
@@ -285,6 +288,45 @@ public sealed class HtmlSharedTextureTests
             Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.Win32Handle, 0, 16, 16, 64)), Is.Null);
         }
     }
+
+    [Test]
+    public void The_texture_handle_in_the_answer_to_a_frame_that_nobody_waits_for_any_more_is_closed()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Only Windows gives the host a handle of its own for a texture; a macOS surface is looked up by its id.");
+        }
+
+        // A handle of this process, as the worker gives one for a frame, here of a frame whose render was cancelled (a pause stops the
+        // frames in flight) so that its answer reaches nobody.
+        using var stand = new EventWaitHandle(false, EventResetMode.ManualReset);
+        nint current = GetCurrentProcess();
+        Assert.That(
+            DuplicateHandle(current, stand.SafeWaitHandle.DangerousGetHandle(), current, out nint handle, 0, 0, DuplicateSameAccess),
+            Is.Not.Zero);
+        using var process = new HtmlWorkerProcess(() => null, AppContext.BaseDirectory);
+        var answer = new HtmlRenderFrameResponse
+        {
+            PageId = 1,
+            SharedTexture = new HtmlSharedTextureDescription { Handle = (ulong)handle, Width = 16, Height = 16, RowBytes = 64 },
+        };
+
+        process.OnDroppedResponse(null!, IpcMessage.Create(1, MessageType.RenderHtmlFrameResult, answer));
+
+        Assert.That(GetHandleInformation(handle, out _), Is.Zero, "The handle that no frame took over is closed, and its texture goes.");
+    }
+
+    private const uint DuplicateSameAccess = 2;
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern nint GetCurrentProcess();
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern int DuplicateHandle(
+        nint sourceProcess, nint source, nint targetProcess, out nint target, uint access, int inherit, uint options);
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern int GetHandleInformation(nint handle, out uint flags);
 
     // ---- the renderer ----
 

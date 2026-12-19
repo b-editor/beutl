@@ -161,9 +161,15 @@ internal sealed unsafe partial class VulkanContext
     /// Takes an opened image into the layout that Skia samples it in, ahead of the work that Skia submits next on the same queue. The
     /// texture was drawn by another API and finished before its handle was given out. Call it on the render thread.
     /// </summary>
+    /// <remarks>
+    /// The image is acquired from outside this device, from <see cref="ImageLayout.General"/>, as memory that another API left is
+    /// taken over: a transition from <see cref="ImageLayout.Undefined"/> would let a driver drop the pixels (or the compression state
+    /// they are read through), and the frame would come out blank with no fallback, since the import itself went well.
+    /// </remarks>
     internal void PrepareImportedImageForSampling(ImportedImage imported)
     {
-        TransitionImageLayout(imported.Image, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal, ImageAspectFlags.ColorBit);
+        _vulkanCommandPool.AcquireExternalImage(
+            imported.Image, ImageLayout.General, ImageLayout.ShaderReadOnlyOptimal, GraphicsQueueFamilyIndex, ImageAspectFlags.ColorBit);
         FlushCommands(waitForCompletion: false);
     }
 
