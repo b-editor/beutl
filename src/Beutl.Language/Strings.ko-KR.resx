@@ -215,6 +215,18 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0}을(를) 디스크에서 다시 읽었습니다.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>이 클립들이 파일에서 사라져 해당 요소를 삭제했습니다. Beutl에서 추가한 내용도 함께 사라집니다: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>변경 내용을 파일에 쓰지 못했습니다.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>파일을 찾을 수 없습니다. 클립은 그대로 둡니다.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>파일을 읽지 못했습니다. 클립은 그대로 둡니다.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>디스크에서 프로젝트를 다시 열기 전에 저장하지 않은 변경 내용을 저장하고 진행 중인 내보내기를 완료하세요.</value>
   </data>

@@ -63,6 +63,27 @@ internal sealed class HtmlStyles
         return best?.Value;
     }
 
+    /// <summary>Whether the <c>z-index</c> of the element comes from a rule that says <c>!important</c>, which a style attribute does not outweigh.</summary>
+    public bool IsZIndexImportantFromRule(HtmlElement element)
+    {
+        Candidate? best = null;
+        foreach (Rule rule in _rules)
+        {
+            if (!rule.Matches(element))
+            {
+                continue;
+            }
+
+            var candidate = new Candidate(rule.Value, rule.Important, false, rule.Specificity, rule.Order);
+            if (best is null || candidate.Beats(best.Value))
+            {
+                best = candidate;
+            }
+        }
+
+        return best is { Important: true };
+    }
+
     /// <summary>Reads the last <c>z-index</c> of a list of declarations; <c>auto</c> is a declaration with no value.</summary>
     internal static bool TryReadZIndex(string declarations, out Declaration declaration)
     {

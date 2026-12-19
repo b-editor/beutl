@@ -312,6 +312,18 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} をディスクから読み直しました。</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>これらのクリップはファイルからなくなったため、要素を削除しました。Beutl で追加していた内容も一緒になくなります: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>変更をファイルに書き込めませんでした。</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>ファイルが見つかりません。クリップはそのまま残します。</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>ファイルを読み込めませんでした。クリップはそのまま残します。</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>編集中の内容を保存し、実行中の書き出しを終えてからプロジェクトを読み直してください。</value>
   </data>

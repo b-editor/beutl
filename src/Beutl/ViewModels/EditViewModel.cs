@@ -279,6 +279,7 @@ public sealed partial class EditViewModel
         ScheduleMediaFingerprints();
         NotifyMissingMedia();
         NotifyRecoveryProtectedElements();
+        StartHtmlCompositions();
 
         _logger.LogInformation("Initialized EditViewModel for Scene ({SceneId}).", SceneId);
     }

@@ -1,6 +1,8 @@
 ﻿using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Documents;
 using Beutl.Editor;
+using Beutl.Editor.Html;
+using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -20,6 +22,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
     // The elements that left a scene since the last save, whose files the next one deletes as the editor's auto-save does.
     private readonly DetachedElementFiles _detachedElements;
     private DateTime _projectLastWriteUtc;
+    private HtmlCompositionSync? _htmlCompositions;
     private bool _disposed;
 
     internal FileEditingSession(Media.FontManager fonts, string sessionId, Project project, Scene scene, DateTime projectLastWriteUtc)
@@ -36,6 +39,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         _hierarchyRoot.Projects.Add(project);
         _projectLastWriteUtc = projectLastWriteUtc;
         _recording = RecordingPipeline.Create(scene);
+        StartHtmlCompositions(scene);
     }
 
     public string SessionId { get; }
@@ -76,6 +80,71 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         _recording.Dispose();
         Scene = scene;
         _recording = RecordingPipeline.Create(scene);
+        StartHtmlCompositions(scene);
+    }
+
+    // The HTML compositions that the scene holds elements of are kept with their files: what a tool does to their elements is
+    // written to the file when the call that did it ends, and what was done to the file is read when an agent asks for it
+    // (reload_from_disk), or when the session opens.
+    private void StartHtmlCompositions(Scene scene)
+    {
+        _htmlCompositions?.Dispose();
+        _htmlCompositions = null;
+        var sync = new HtmlCompositionSync(scene, new HtmlCompositionHost(this))
+        {
+            Watches = false,
+            WriteDelay = Timeout.InfiniteTimeSpan,
+            ReadDelay = Timeout.InfiniteTimeSpan,
+        };
+        try
+        {
+            sync.Start();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogWarning(ex, "The HTML compositions of the scene could not be read.");
+        }
+
+        // What the files changed in the elements when the session opened is for the next save to write.
+        if (sync.TakeChanges().Count > 0)
+        {
+            MarkDirty();
+        }
+
+        _htmlCompositions = sync;
+    }
+
+    // Writes what has been done to the elements of the compositions to their files.
+    private void FlushHtmlCompositions()
+    {
+        try
+        {
+            _htmlCompositions?.Flush();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogWarning(ex, "The HTML compositions of the scene could not be written.");
+        }
+    }
+
+    private sealed class HtmlCompositionHost(FileEditingSession session) : IHtmlCompositionHost
+    {
+        public bool AutoAdjustDuration => true;
+
+        public void Invoke(Action action) => session.Invoke(action);
+
+        public void InvokeEdit(Action action) => session.Invoke(action);
+
+        public void Edit(Action action, string name) => session.History.ExecuteInTransaction(action, name);
+
+        public Uri? GetElementUri(Element element)
+            => session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;
+
+        // A file session has no decoders of its own; a clip that gives no length for its media lasts the default, and says so.
+        public double? GetMediaLength(string path) => null;
+
+        public void Report(HtmlCompositionReport report)
+            => s_logger.LogWarning("HTML composition {Path}: {Kind} {Message}", report.Path, report.Kind, report.Message);
     }
 
     public void Save(bool skipConflictCheck)
@@ -367,6 +436,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             {
                 action();
             }
+
+            FlushHtmlCompositions();
         }
     }
 
@@ -381,6 +452,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             }
 
             _disposed = true;
+            _htmlCompositions?.Dispose();
             _recording.Dispose();
             _detachedElements.Dispose();
             _hierarchyRoot.Projects.Remove(Project);

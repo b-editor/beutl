@@ -217,6 +217,8 @@ internal static class HtmlCompositionElements
             page.Height.Value = height;
         }
 
+        // Each element that draws the page holds the values of the page's variables, which start at what the page declares.
+        page.SyncVariables(plan.Variables, removeUndeclared: true);
         return page;
     }
 
