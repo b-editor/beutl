@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
@@ -242,6 +243,7 @@ public sealed class SharedMediaFolderServiceTests
                 await media.SetRemoteAsync(GitRemoteUrl.Parse(origin), ct);
             };
             int identityCalls = 0;
+            bool? identityOnUiThread = null;
             var identity = new GitIdentity("Shared Media Test", "shared-media@example.invalid");
 
             SharedMediaPublishResult result = await service.PublishAsync(
@@ -250,6 +252,7 @@ public sealed class SharedMediaFolderServiceTests
                 _ =>
                 {
                     identityCalls++;
+                    identityOnUiThread = Dispatcher.UIThread.CheckAccess();
                     return Task.FromResult<GitIdentity?>(identity);
                 },
                 progress: null,
@@ -276,6 +279,7 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(originFiles, Does.Contain("clip-b.png"));
                 Assert.That(connectCalls, Is.EqualTo(1));
                 Assert.That(identityCalls, Is.EqualTo(1));
+                Assert.That(identityOnUiThread, Is.True);
                 Assert.That(configuredName, Is.EqualTo(identity.Name));
                 Assert.That(configuredEmail, Is.EqualTo(identity.Email));
             });
@@ -471,6 +475,50 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(originUrl, Is.EqualTo(remote));
                 Assert.That(headAfter, Is.EqualTo(initialHead));
                 Assert.That(connectCalls, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_refuses_a_name_Beutl_Hosted_Git_refuses_before_touching_the_folder()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-long-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string name = new('a', 81);
+            string folder = Directory.CreateDirectory(Path.Combine(work, name)).FullName;
+            await File.WriteAllTextAsync(Path.Combine(folder, "clip.png"), "clip\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders[name] = folder;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                name,
+                api.Application,
+                _ => Task.FromResult<GitIdentity?>(new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
+                progress: null,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(((SharedMediaPublishResult.Failed)result).Reason,
+                    Is.EqualTo(Strings.HostedGit_InvalidRepositoryName));
+                Assert.That(connectCalls, Is.Zero);
+                Assert.That(Directory.Exists(Path.Combine(folder, ".git")), Is.False);
             });
         }
         finally

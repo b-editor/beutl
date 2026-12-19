@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
@@ -155,6 +156,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             if (api is null || api.AuthenticatedUser.Value is not { } owner)
                 return new SharedMediaPublishResult.SignInRequired();
 
+            // Before the folder becomes a repository: a name Beutl Hosted Git refuses would leave it half published.
+            if (!HostedGitRepositoryService.IsValidRepositoryName(name))
+                return new SharedMediaPublishResult.Failed(Strings.HostedGit_InvalidRepositoryName);
+
             if (_installation is null)
                 return new SharedMediaPublishResult.Failed(Strings.VersionControl_GitNotInstalled);
 
@@ -183,7 +188,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 {
                     GitIdentity? identity = requestIdentity is null
                         ? null
-                        : await requestIdentity(ct).ConfigureAwait(false);
+                        : await RequestIdentityOnUiThreadAsync(requestIdentity, ct).ConfigureAwait(false);
                     if (identity is null)
                         return new SharedMediaPublishResult.Failed(ex.Message);
 
@@ -191,9 +196,6 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                         .ConfigureAwait(false);
                 }
             }
-
-            if (!HostedGitRepositoryService.IsValidRepositoryName(name))
-                return new SharedMediaPublishResult.Failed(Strings.HostedGit_InvalidRepositoryName);
 
             Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task> connect =
                 ConnectHostedRemoteForTesting ?? ConnectHostedRemoteAsync;
@@ -225,6 +227,13 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             media?.Dispose();
         }
     }
+
+    // The identity prompt is a flyout, which has to be made on the UI thread, while this runs on Git's continuations.
+    private static Task<GitIdentity?> RequestIdentityOnUiThreadAsync(
+        Func<CancellationToken, Task<GitIdentity?>> requestIdentity, CancellationToken cancellationToken)
+        => Dispatcher.UIThread.CheckAccess()
+            ? requestIdentity(cancellationToken)
+            : Dispatcher.UIThread.InvokeAsync(() => requestIdentity(cancellationToken), DispatcherPriority.Normal);
 
     private async Task ConnectHostedRemoteAsync(
         string name,
