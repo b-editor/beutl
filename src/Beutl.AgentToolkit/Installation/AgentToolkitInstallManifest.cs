@@ -10,7 +10,13 @@ public sealed record InstalledFileRecord(string Path, string Sha256);
 /// One place an install put the Beutl MCP entry, with the layout it wrote there: a configuration
 /// file (<see cref="Location"/> is its path) or an agent's own registry (the agent's name and scope).
 /// </summary>
-public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int Layout);
+public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int Layout)
+{
+    // Earlier installs recorded only the path. Use the selected agent's settings for those.
+    public string? ServersPropertyName { get; init; }
+
+    public McpConfigFormat? ConfigFormat { get; init; }
+}
 
 /// <summary>
 /// Snapshot of the last settings-page install: the combined hash of the
@@ -162,6 +168,12 @@ public static class AgentToolkitInstallManifestStore
     public static IReadOnlyList<string> RemoveStaleFiles(
         IEnumerable<InstalledFileRecord> previousFiles,
         IReadOnlySet<string> currentPaths)
+        => RemoveStaleFiles(previousFiles, currentPaths, null);
+
+    internal static IReadOnlyList<string> RemoveStaleFiles(
+        IEnumerable<InstalledFileRecord> previousFiles,
+        IReadOnlySet<string> currentPaths,
+        ISet<InstalledFileRecord>? edited)
     {
         var deleted = new List<string>();
         // The deepest files go first, so that a folder loses its subfolders before its own files and is empty, and
@@ -185,6 +197,7 @@ public static class AgentToolkitInstallManifestStore
 
             if (!string.Equals(onDiskHash, record.Sha256, StringComparison.OrdinalIgnoreCase))
             {
+                edited?.Add(record);
                 continue;
             }
 

@@ -80,6 +80,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         Status = new ReactivePropertySlim<string>().DisposeWith(_disposables);
         ManualMcpSnippet = new ReactivePropertySlim<string>("").DisposeWith(_disposables);
         IsInstalling = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
+        IsInstalled = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         HasInstalledFiles = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
 
         RecomputeTargets();
@@ -159,6 +160,8 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
     public ReactivePropertySlim<string> ManualMcpSnippet { get; }
 
     public ReactivePropertySlim<bool> IsInstalling { get; }
+
+    public ReactivePropertySlim<bool> IsInstalled { get; }
 
     public ReactivePropertySlim<bool> HasInstalledFiles { get; }
 
@@ -283,9 +286,17 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         InstallMcp.Skip(1).Subscribe(_ => RecomputeTargets()).DisposeWith(_disposables);
     }
 
+    private ResolvedTargets? _lastTargets;
+
     private void RecomputeTargets()
     {
         ResolvedTargets targets = Resolve();
+        if (targets != _lastTargets)
+        {
+            _lastTargets = targets;
+            RefreshInstallation(targets);
+        }
+
         bool custom = SelectedAgent.Value.Definition is null;
 
         IsScopeSelectable.Value = !custom;
@@ -344,8 +355,168 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         McpArguments.Skip(1).Subscribe(v => _config.StdioArguments.Value = v).DisposeWith(_disposables);
     }
 
+    internal sealed record UninstallDestinations(string? Skills, string? Subagents, string? Mcp);
+
+    private (UninstallDestinations Destinations, InstalledMcpTarget? Mcp, McpCliCommand? Command) FindInstallation(
+        ResolvedTargets targets, AgentToolkitInstallManifest manifest)
+    {
+        string? InstalledDirectory(string? directory)
+        {
+            if (directory is null)
+                return null;
+            string path = AgentToolkitInstaller.GetSafeTargetPath(targets.Root, directory);
+            string prefix = Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar;
+            return manifest.Files.Any(file =>
+                file.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && File.Exists(file.Path) && IsUnder(file.Path, path)) ? path : null;
+        }
+
+        McpCliCommand? command = targets.UseCliForMcp
+            ? AgentMcpCliCommands.BuildRemove(SelectedAgent.Value.Id, SelectedScope.Value.Scope,
+                AgentToolkitInstallOptions.DefaultServerName)
+            : null;
+        string? location = targets.McpConfigFileName is { } name
+            ? AgentToolkitInstaller.GetSafeTargetPath(targets.McpConfigRoot, name)
+            : command is null ? null : $"{SelectedAgent.Value.DisplayName} ({SelectedScope.Value.Scope})";
+        InstalledMcpTarget? mcp = manifest.McpTargets?.FirstOrDefault(target =>
+            target.IsConfigFile == (command is null)
+            && (!target.IsConfigFile || File.Exists(target.Location))
+            && AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, location));
+        var destinations = new UninstallDestinations(
+            InstalledDirectory(targets.SkillsDirectory), InstalledDirectory(targets.SubagentsDirectory), mcp?.Location);
+        return (destinations, mcp, command);
+    }
+
+    private void RefreshInstallation(ResolvedTargets targets)
+    {
+        try
+        {
+            IsInstalled.Value = !string.IsNullOrWhiteSpace(targets.Root)
+                && AgentToolkitInstallManifestStore.Load(AgentToolkitInstallManifestStore.GetDefaultPath()) is { } manifest
+                && FindInstallation(targets, manifest).Destinations is not (null, null, null);
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            // Paths can be incomplete while typing. The install action reports validation errors.
+            IsInstalled.Value = false;
+        }
+    }
+
+    internal async Task UninstallAsync(Func<UninstallDestinations, Task<UninstallDestinations?>> confirm)
+    {
+        if (IsInstalling.Value)
+            return;
+
+        try
+        {
+            IsInstalling.Value = true;
+            Status.Value = "";
+            ManualMcpSnippet.Value = "";
+            InstalledFiles.Clear();
+            HasInstalledFiles.Value = false;
+
+            ResolvedTargets targets = Resolve();
+            if (string.IsNullOrWhiteSpace(targets.Root))
+            {
+                Status.Value = SettingsStrings.AiAgents_ProjectFolderMissing;
+                return;
+            }
+
+            string manifestPath = AgentToolkitInstallManifestStore.GetDefaultPath();
+            AgentToolkitInstallManifest? manifest = AgentToolkitInstallManifestStore.Load(manifestPath);
+            if (manifest is null)
+            {
+                Status.Value = SettingsStrings.AiAgents_NothingInstalled;
+                return;
+            }
+
+            var (destinations, mcp, command) = FindInstallation(targets, manifest);
+            if (destinations is (null, null, null))
+            {
+                Status.Value = targets.McpConfigurationError ?? SettingsStrings.AiAgents_NothingInstalled;
+                return;
+            }
+
+            if (await confirm(destinations) is not { } selected)
+                return;
+
+            string? warning = null;
+            var remaining = (manifest.McpTargets ?? []).ToList();
+            if (selected.Mcp is not null && mcp is not null)
+            {
+                if (command is not null)
+                {
+                    McpCliResult result = await McpCliRunner.RunAsync(command);
+                    if (!result.Success)
+                        warning = $"{command.ToDisplayString()}: {result.Output}";
+                }
+                else if (!await AgentToolkitInstaller.RemoveMcpAsync(mcp.Location,
+                             mcp.ConfigFormat ?? targets.McpConfigFormat,
+                             mcp.ServersPropertyName ?? targets.McpServersPropertyName))
+                {
+                    warning = string.Format(SettingsStrings.AiAgents_ManualRemoval, mcp.Location);
+                }
+
+                if (warning is null)
+                    remaining.Remove(mcp);
+            }
+
+            var (removed, kept) = await Task.Run(() =>
+                RemoveInstalledFiles(manifestPath, manifest, selected, remaining));
+
+            Status.Value = string.Format(SettingsStrings.AiAgents_UninstallResult,
+                removed.Count, kept.Length, (manifest.McpTargets?.Count ?? 0) - remaining.Count);
+            if (warning is not null)
+                Status.Value += Environment.NewLine + warning;
+            foreach (InstalledFileRecord file in kept)
+                InstalledFiles.Add(file.Path);
+            HasInstalledFiles.Value = kept.Length > 0;
+        }
+        catch (Exception ex)
+        {
+            Status.Value = ex.Message;
+        }
+        finally
+        {
+            RefreshInstallation(Resolve());
+            IsInstalling.Value = false;
+        }
+    }
+
+    private static (IReadOnlyList<string> Removed, InstalledFileRecord[] Kept) RemoveInstalledFiles(
+        string manifestPath, AgentToolkitInstallManifest manifest, UninstallDestinations selected,
+        List<InstalledMcpTarget> remaining)
+    {
+        InstalledFileRecord[] files = manifest.Files.Where(f =>
+            (selected.Skills is not null && IsUnder(f.Path, selected.Skills))
+            || (selected.Subagents is not null && IsUnder(f.Path, selected.Subagents))).ToArray();
+        // Edited copies now belong to the user. Keep failed deletions registered for retry.
+        var edited = new HashSet<InstalledFileRecord>();
+        var removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(files, new HashSet<string>(), edited);
+        var kept = files.Where(f => File.Exists(f.Path)).ToArray();
+        var remainingFiles = manifest.Files.Except(files).Concat(kept.Except(edited)).ToArray();
+        if (remainingFiles.Length == 0 && remaining.Count == 0)
+        {
+            File.Delete(manifestPath);
+        }
+        else
+        {
+            AgentToolkitInstallManifestStore.Save(manifestPath, manifest with
+            {
+                Files = remainingFiles,
+                McpTargets = remaining,
+                McpLayout = remaining.Count > 0 ? remaining.Min(t => t.Layout) : manifest.McpLayout,
+            });
+        }
+
+        return (removed, kept);
+    }
+
     public async Task InstallAsync()
     {
+        if (IsInstalling.Value)
+            return;
+
         try
         {
             IsInstalling.Value = true;
@@ -407,6 +578,10 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
 
             InstalledMcpTarget? mcpTarget = result.McpConfigPath is { } configPath
                 ? new InstalledMcpTarget(configPath, IsConfigFile: true, AgentToolkitInstallManifest.CurrentMcpLayout)
+                {
+                    ServersPropertyName = targets.McpServersPropertyName,
+                    ConfigFormat = targets.McpConfigFormat,
+                }
                 : cliRegistered
                     ? new InstalledMcpTarget(cliTarget, IsConfigFile: false, AgentToolkitInstallManifest.CurrentMcpLayout)
                     : null;
@@ -426,6 +601,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         }
         finally
         {
+            RefreshInstallation(Resolve());
             IsInstalling.Value = false;
         }
     }

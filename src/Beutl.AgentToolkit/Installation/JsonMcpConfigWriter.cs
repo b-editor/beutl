@@ -56,6 +56,16 @@ internal static class JsonMcpConfigWriter
         return null;
     }
 
+    public static string? Remove(string text, string path, string serversProperty, string[] names)
+    {
+        JsonObject root = Parse(text, path);
+        JsonObject servers = GetOrCreateObject(root, serversProperty);
+        if (names.Count(servers.Remove) == 0)
+            return text;
+
+        return HasComments(text) ? null : root.ToJsonString(s_jsonOptions) + Environment.NewLine;
+    }
+
     private static JsonObject Parse(string text, string path)
     {
         if (string.IsNullOrWhiteSpace(text))

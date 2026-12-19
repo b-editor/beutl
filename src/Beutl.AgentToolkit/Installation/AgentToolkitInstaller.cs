@@ -82,6 +82,27 @@ public static class AgentToolkitInstaller
         };
     }
 
+    // A commented JSON file needs a manual edit. Keep its target recorded until the edit is done.
+    internal static async Task<bool> RemoveMcpAsync(
+        string path, McpConfigFormat format, string serversProperty, CancellationToken cancellationToken = default)
+    {
+        path = FilePathComparison.ResolveCanonicalPath(path);
+        if (!File.Exists(path))
+            return true;
+
+        string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        string[] names = [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
+        string? updated = format == McpConfigFormat.CodexToml
+            ? CodexMcpConfigWriter.Remove(text, serversProperty, names)
+            : JsonMcpConfigWriter.Remove(text, path, serversProperty, names);
+        if (updated is null)
+            return false;
+
+        if (updated != text)
+            await McpConfigFile.ReplaceAsync(path, updated, null, cancellationToken).ConfigureAwait(false);
+        return true;
+    }
+
     // The entry of earlier layouts, removed from the agent configuration on reinstall.
     internal static IEnumerable<string> ObsoleteServerNames() => [AgentToolkitInstallOptions.LegacyLiveServerName];
 
@@ -150,7 +171,7 @@ public static class AgentToolkitInstaller
         return fullPath;
     }
 
-    private static string GetSafeTargetPath(string root, string relativePath)
+    internal static string GetSafeTargetPath(string root, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath))
         {

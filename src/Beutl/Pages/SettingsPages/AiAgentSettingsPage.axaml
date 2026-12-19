@@ -555,8 +555,14 @@
                     <ui:FAProgressRing Width="24"
                                      Height="24"
                                      IsVisible="{Binding IsInstalling.Value}" />
+                    <Button Click="Uninstall_Click"
+                            IsVisible="{Binding IsInstalled.Value}"
+                            IsEnabled="{Binding !IsInstalling.Value}"
+                            Content="{x:Static lang:ExtensionsStrings.Uninstall}" />
                     <Button MinWidth="120"
                             Classes="accent"
+                            IsEnabled="{Binding !IsInstalling.Value}"
+                            IsVisible="{Binding !IsInstalled.Value}"
                             Command="{Binding Install}"
                             Content="{x:Static lang:SettingsStrings.AiAgents_Install}" />
                 </StackPanel>

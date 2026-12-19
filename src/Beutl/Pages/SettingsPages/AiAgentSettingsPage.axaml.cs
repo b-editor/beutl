@@ -1,5 +1,9 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Media;
+using Beutl.Editor.Components.Helpers;
+using FluentAvalonia.UI.Controls;
+using UninstallDestinations = Beutl.ViewModels.SettingsPages.AiAgentSettingsPageViewModel.UninstallDestinations;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -76,6 +80,55 @@ public sealed partial class AiAgentSettingsPage : UserControl
                 DispatcherTimer.RunOnce(() => icon.Icon = Icon.Copy, s_copiedFeedback);
             }
         }
+    }
+
+    private async void Uninstall_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AiAgentSettingsPageViewModel vm)
+            await vm.UninstallAsync(ConfirmUninstallAsync);
+    }
+
+    private async Task<UninstallDestinations?> ConfirmUninstallAsync(UninstallDestinations destinations)
+    {
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = SettingsStrings.AiAgents_ConfirmUninstall,
+            TextWrapping = TextWrapping.Wrap,
+        });
+        var dialog = new FAContentDialog
+        {
+            Title = ExtensionsStrings.Uninstall,
+            Content = panel,
+            PrimaryButtonText = ExtensionsStrings.Uninstall,
+            CloseButtonText = Strings.Cancel,
+        };
+        var choices = new List<CheckBox>();
+        CheckBox? AddChoice(string title, string? path)
+        {
+            if (path is null)
+                return null;
+
+            var check = new CheckBox
+            {
+                IsChecked = true,
+                Content = new TextBlock { Text = title + Environment.NewLine + path, TextWrapping = TextWrapping.Wrap },
+            };
+            check.IsCheckedChanged += (_, _) => dialog.IsPrimaryButtonEnabled = choices.Any(c => c.IsChecked == true);
+            choices.Add(check);
+            panel.Children.Add(check);
+            return check;
+        }
+
+        CheckBox? skills = AddChoice(SettingsStrings.AiAgents_Skills, destinations.Skills);
+        CheckBox? agents = AddChoice(SettingsStrings.AiAgents_Subagents, destinations.Subagents);
+        CheckBox? mcp = AddChoice(SettingsStrings.AiAgents_Mcp, destinations.Mcp);
+        if (await dialog.ShowForViewAsync(this) != FAContentDialogResult.Primary)
+            return null;
+
+        return new UninstallDestinations(skills?.IsChecked == true ? destinations.Skills : null,
+            agents?.IsChecked == true ? destinations.Subagents : null,
+            mcp?.IsChecked == true ? destinations.Mcp : null);
     }
 
     private async void BrowseProjectRoot_Click(object? sender, RoutedEventArgs e)
