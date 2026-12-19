@@ -813,7 +813,7 @@
     <value>Dossier de médias partagé « {0} » ajouté.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Ces fichiers de {0} n'ont pas atteint son distant : {1}</value>
+    <value>Impossible d'envoyer {0} vers son distant. Le projet utilise ces fichiers de ce dossier : {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} de plus</value>

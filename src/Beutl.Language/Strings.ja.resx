@@ -808,7 +808,7 @@
     <value>共有素材フォルダー「{0}」を追加しました。</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>{0} の次のファイルがリモートに届きませんでした: {1}</value>
+    <value>{0} をリモートにプッシュできませんでした。プロジェクトはこのフォルダーの次のファイルを使っています: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>ほか {0} 件</value>

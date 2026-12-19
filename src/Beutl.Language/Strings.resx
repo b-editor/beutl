@@ -813,7 +813,7 @@
     <value>Added the shared media folder "{0}".</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>These files of {0} did not reach its remote: {1}</value>
+    <value>Could not push {0} to its remote. The project uses these files from it: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} more</value>

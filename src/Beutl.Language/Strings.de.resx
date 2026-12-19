@@ -813,7 +813,7 @@
     <value>Geteilter Medienordner „{0}“ hinzugefügt.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Diese Dateien von {0} haben ihr Remote nicht erreicht: {1}</value>
+    <value>{0} konnte nicht auf sein Remote gepusht werden. Das Projekt verwendet diese Dateien daraus: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} weitere</value>

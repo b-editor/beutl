@@ -738,7 +738,7 @@
     <value>Se añadió la carpeta de medios compartida «{0}».</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Estos archivos de {0} no llegaron a su remoto: {1}</value>
+    <value>No se pudo enviar {0} a su remoto. El proyecto usa estos archivos de esta carpeta: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} más</value>

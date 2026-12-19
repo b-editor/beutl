@@ -813,7 +813,7 @@
     <value>Dodano udostępniony folder mediów „{0}”.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Te pliki z {0} nie dotarły do swojego repozytorium zdalnego: {1}</value>
+    <value>Nie udało się wysłać {0} do repozytorium zdalnego. Projekt używa tych plików z tego folderu: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} więcej</value>

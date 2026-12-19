@@ -813,7 +813,7 @@
     <value>Общая папка медиа «{0}» добавлена.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Эти файлы из {0} не дошли до удалённого репозитория: {1}</value>
+    <value>Не удалось отправить {0} в удалённый репозиторий. Проект использует эти файлы из этой папки: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>ещё {0}</value>

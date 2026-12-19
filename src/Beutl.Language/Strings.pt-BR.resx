@@ -813,7 +813,7 @@
     <value>Pasta de mídia compartilhada "{0}" adicionada.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Estes arquivos de {0} não chegaram ao seu remoto: {1}</value>
+    <value>Não foi possível fazer push de {0} para o seu remoto. O projeto usa estes arquivos da pasta: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>mais {0}</value>

@@ -813,7 +813,7 @@
     <value>Đã thêm thư mục phương tiện chia sẻ "{0}".</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Các tệp này của {0} không đến được kho lưu trữ từ xa: {1}</value>
+    <value>Không thể push {0} lên kho lưu trữ từ xa. Dự án dùng các tệp này trong thư mục: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} tệp khác</value>

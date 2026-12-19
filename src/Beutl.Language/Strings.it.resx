@@ -813,7 +813,7 @@
     <value>Cartella di media condivisa «{0}» aggiunta.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Questi file di {0} non hanno raggiunto il suo remoto: {1}</value>
+    <value>Impossibile eseguire il push di {0} sul suo remoto. Il progetto usa questi file della cartella: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>altri {0}</value>
