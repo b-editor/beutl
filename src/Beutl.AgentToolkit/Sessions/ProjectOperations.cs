@@ -181,12 +181,21 @@ public static class ProjectOperations
             EnsureElementUris(scene);
         }
 
-        IReadOnlyCollection<Element> settled = detachedElements is null
-            ? []
-            : DeleteFilesOfDetachedElements(project, projectDirectory, detachedElements);
+        if (detachedElements is not { HasPending: true })
+        {
+            CoreSerializer.StoreToUri(project, project.Uri);
+            return;
+        }
+
+        // A save that deleted files and then failed would leave the last saved project without them, so the deletions and
+        // the writes are one transaction, the caller's if it runs one: a failure puts the deleted files back with the
+        // files the save replaced. The elements are settled only once it commits, and stay pending for the next save.
+        using StorageWriteTransaction? owned = StorageWriteTransaction.Current is null ? StorageWriteTransaction.Begin() : null;
+        StorageWriteTransaction transaction = StorageWriteTransaction.Current!;
+        List<Element> settled = DeleteFilesOfDetachedElements(project, projectDirectory, detachedElements);
         CoreSerializer.StoreToUri(project, project.Uri);
-        // A save that failed leaves them pending, for the next one to settle again.
-        detachedElements?.Settle(settled);
+        transaction.OnCommit(() => detachedElements.Settle(settled));
+        owned?.Commit();
     }
 
     // The editor's auto-save deletes the file of an element that left its scene, and the scene then drops the exclusion that

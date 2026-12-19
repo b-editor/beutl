@@ -28,6 +28,18 @@ internal sealed class DetachedElementFiles : IDisposable
         }
     }
 
+    // Whether an element that left a scene waits for a save to settle it.
+    public bool HasPending
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _detached.Count > 0;
+            }
+        }
+    }
+
     // The elements that left a scene and are not settled yet, with the scene each left.
     public (Element Element, Scene Scene)[] Pending()
     {

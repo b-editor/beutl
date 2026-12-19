@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Tests.Sessions;
 
@@ -469,6 +470,50 @@ public sealed class DetachedElementFilesTests
         Assert.Multiple(() =>
         {
             Assert.That(File.Exists(stuck.Uri.LocalPath), Is.False);
+            Assert.That(HasExclusions(session.Scene), Is.False);
+        });
+    }
+
+    // The last saved project still has the element, so a save that fails after deleting its file must put the file back:
+    // the deletion rolls back with the writes, and the next save deletes the file again.
+    [Test]
+    public void A_save_that_fails_puts_the_deleted_file_back_and_the_next_save_deletes_it()
+    {
+        string root = TestWorkspace.CreateDirectory();
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source, root);
+        AddElement(session.Scene, "kept", 0);
+        Element removed = AddElement(session.Scene, "removed", 1);
+        session.Save(skipConflictCheck: true);
+        string removedPath = removed.Uri!.LocalPath;
+        string scenePath = session.Scene.Uri!.LocalPath;
+        string savedScene = File.ReadAllText(scenePath);
+        session.Scene.Children.Remove(removed);
+        // A save leaves a file whose bytes did not change alone, so the scene changes too, for its file to be written.
+        session.Scene.Duration.Value = MediaTime.FromSeconds(60);
+
+        using (StorageWriteTransaction.InjectFaultsForTesting((step, path) =>
+               {
+                   if (step == StorageWriteStep.Replace && path.EndsWith(".scene", StringComparison.Ordinal))
+                   {
+                       throw new IOException("The scene file cannot be written.");
+                   }
+               }))
+        {
+            Assert.That(() => session.Save(skipConflictCheck: true), Throws.Exception);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(removedPath), Is.True, "The failed save put the deleted file back.");
+            Assert.That(File.ReadAllText(scenePath), Is.EqualTo(savedScene));
+        });
+
+        session.Save(skipConflictCheck: true);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(removedPath), Is.False);
             Assert.That(HasExclusions(session.Scene), Is.False);
         });
     }
