@@ -227,7 +227,9 @@ public sealed partial class Model3D : Group3D
             return [];
 
         // The model itself already groups what the file has at its top.
-        return result.MeshIndex < 0 && HasNoEffect(result.Node) ? result.Children : [result];
+        return result.MeshIndex < 0 && HasNoEffect(result.Node) && GroupName(source, result.Node) == null
+            ? result.Children
+            : [result];
     }
 
     // The object of a node with everything below it, or null when there is no mesh.
@@ -269,10 +271,7 @@ public sealed partial class Model3D : Group3D
 
         var group = new Group3D();
         ApplyTransform(group, node);
-        string? groupName = node.Name;
-        if (groupName == null && node.MeshIndices.Length == 1)
-            groupName = MeshName(source, node.MeshIndices[0]);
-        ApplyName(group, groupName);
+        ApplyName(group, GroupName(source, node));
         foreach (ModelNodePlan childPlan in plan.Children)
         {
             if (ReferenceEquals(childPlan.Node, node))
@@ -288,6 +287,9 @@ public sealed partial class Model3D : Group3D
         }
         return group;
     }
+
+    private static string? GroupName(ModelSource source, ModelNode node)
+        => node.Name ?? (node.MeshIndices.Length == 1 ? MeshName(source, node.MeshIndices[0]) : null);
 
     private static bool HasNoEffect(ModelNode node)
         => node.Name == null && IsIdentity(node) && !IsAnimated(node);

@@ -63,6 +63,9 @@ public partial class ModelSource
         // Only what moves a mesh is read, so that the joints of a skeleton cost nothing.
         var names = new HashSet<string>(StringComparer.Ordinal);
         CollectAnimatableNames(root, names);
+        // A channel knows its node only by the name, so it could belong to any node with that name.
+        names.ExceptWith(GetNames(root).GroupBy(name => name, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1).Select(group => group.Key).ToArray());
 
         // .NET loads version 6 of the library on Windows and version 5 elsewhere, whose rotation keys lack the
         // interpolation that the binding declares.
@@ -88,6 +91,9 @@ public partial class ModelSource
             bounds.Select(mesh => mesh.Max).Aggregate(Vector3.Max));
         return AttachAnimations(root, animations, modelSize, Quaternion.CreateFromRotationMatrix(_toYUp));
     }
+
+    private static IEnumerable<string> GetNames(NodeSourceInfo info)
+        => info.Chain.Select(node => node.RawName).Concat(info.Children.SelectMany(GetNames));
 
     private static void CollectAnimatableNames(NodeSourceInfo info, HashSet<string> names)
     {

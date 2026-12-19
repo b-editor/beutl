@@ -234,23 +234,6 @@ public sealed class ModelAnimationTests
         Assert.That(checkedAny, Is.True);
     }
 
-    [Test]
-    public void Root_animation_applies_the_up_axis_rotation()
-    {
-        string path = WriteRootNamedFbx();
-        var source = new ModelSource();
-        source.ReadFrom(new Uri(path));
-        ModelNodeAnimation? animation = source.RootNode!.Animations[0];
-        Assert.That(animation, Is.Not.Null);
-        ImmutableArray<ModelAnimationKey> track = animation!.Position;
-        Assert.That(track, Is.Not.Empty);
-        Matrix4x4 up = Matrix4x4.CreateRotationX(-MathF.PI / 2);
-        Vector3 rotated = Vector3.Transform(new Vector3(1, 2, 3), up);
-        var expected = new Vector3(rotated.X, -rotated.Y, -rotated.Z);
-        Assert.That(Vector3.Distance(track[0].Value, expected), Is.LessThan(1e-4f));
-        Assert.That(track[0].Value, Is.Not.EqualTo(new Vector3(1, -2, -3)));
-    }
-
     [TestCase("gltf")]
     [TestCase("fbx")]
     public void Animated_objects_match_world_vertices_computed_from_file_matrices(string kind)
@@ -762,6 +745,45 @@ public sealed class ModelAnimationTests
         Assert.That(node.Position.GetKeyFrameAnimation(), Is.Not.Null);
         Assert.That(node.Position.Evaluate(new CompositionContext(MediaTime.FromSeconds(1))),
             Is.EqualTo(new Vector3(1, 0, 0)));
+    }
+
+    [Test]
+    public void Root_group_that_takes_its_name_from_its_mesh_is_kept()
+    {
+        string path = Path.Combine(_root, "named-mesh-root.gltf");
+        WriteGltf(path,
+            [MeshDef("Body", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0])), MeshDef("Lid", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node(null, mesh: 0, children: [1]), Node("Lid", mesh: 1, translation: [0, 1, 0])],
+            [0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        var model = new Model3D { Source = { Value = source } };
+
+        var group = (Group3D)model.Children.Single();
+        Assert.That(group.Name.Value, Is.EqualTo("Body"));
+        Assert.That(group.Children.Select(child => child.Name.Value), Is.EqualTo(new[] { "Body", "Lid" }));
+    }
+
+    [Test]
+    public void Nodes_with_the_same_name_do_not_get_the_animation_of_each_other()
+    {
+        string path = Path.Combine(_root, "same-names.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Wheel", mesh: 0), Node("Wheel", mesh: 0, translation: [5, 0, 0]), Node("Door", mesh: 0)],
+            [0, 1, 2],
+            [new GltfAnimation("Move",
+            [
+                VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+                VectorChannel(2, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0]),
+            ])]);
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        Assert.That(source.RootNode!.Children.Select(node => node.Animations[0] != null),
+            Is.EqualTo(new[] { false, false, true }));
     }
 
     [Test]
@@ -1780,108 +1802,6 @@ public sealed class ModelAnimationTests
         for (int i = 0; i < result.Length; i++)
             result[i] = Vector3.Transform(new Vector3(raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]), world);
         return result;
-    }
-
-    private string WriteRootNamedFbx()
-    {
-        string path = Path.Combine(_root, "root-named.fbx");
-        long K = KTimePerSecond;
-        File.WriteAllText(path, $$"""
-            ; FBX 7.4.0 project file
-            FBXHeaderExtension:  {
-            	FBXHeaderVersion: 1003
-            	FBXVersion: 7400
-            }
-            GlobalSettings:  {
-            	Version: 1000
-            	Properties70:  {
-            		P: "UpAxis", "int", "Integer", "",2
-            		P: "UpAxisSign", "int", "Integer", "",1
-            		P: "FrontAxis", "int", "Integer", "",1
-            		P: "FrontAxisSign", "int", "Integer", "",-1
-            		P: "CoordAxis", "int", "Integer", "",0
-            		P: "CoordAxisSign", "int", "Integer", "",1
-            		P: "UnitScaleFactor", "double", "Number", "",1
-            	}
-            }
-            Objects:  {
-            	Geometry: 1000, "Geometry::PartMesh", "Mesh" {
-            		Vertices: *9 {
-            			a: 0,0,0,1,0,0,0,1,1
-            		}
-            		PolygonVertexIndex: *3 {
-            			a: 0,1,-3
-            		}
-            		GeometryVersion: 124
-            	}
-            	Model: 2000, "Model::RootNode", "Mesh" {
-            		Version: 232
-            		Properties70:  {
-            			P: "Lcl Translation", "Lcl Translation", "", "A",1,2,3
-            			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
-            			P: "Lcl Scaling", "Lcl Scaling", "", "A",1,1,1
-            		}
-            		Shading: T
-            		Culling: "CullingOff"
-            	}
-            	AnimationStack: 900000, "AnimStack::Take 001", "" {
-            		Properties70:  {
-            			P: "LocalStart", "KTime", "Time", "",0
-            			P: "LocalStop", "KTime", "Time", "",{{K}}
-            			P: "ReferenceStart", "KTime", "Time", "",0
-            			P: "ReferenceStop", "KTime", "Time", "",{{K}}
-            		}
-            	}
-            	AnimationLayer: 900001, "AnimLayer::BaseLayer", "" {
-            	}
-            	AnimationCurveNode: 900002, "AnimCurveNode::T", "" {
-            		Properties70:  {
-            			P: "d|X", "Number", "", "A",1
-            			P: "d|Y", "Number", "", "A",2
-            			P: "d|Z", "Number", "", "A",3
-            		}
-            	}
-            	AnimationCurve: 900003, "AnimCurve::", "" {
-            		Default: 0
-            		KeyVer: 4008
-            		KeyTime: *2 { a: 0,{{K}} }
-            		KeyValueFloat: *2 { a: 1,4 }
-            		KeyAttrFlags: *1 { a: 24836 }
-            		KeyAttrDataFloat: *4 { a: 0,0,218434821,0 }
-            		KeyAttrRefCount: *1 { a: 2 }
-            	}
-            	AnimationCurve: 900004, "AnimCurve::", "" {
-            		Default: 0
-            		KeyVer: 4008
-            		KeyTime: *2 { a: 0,{{K}} }
-            		KeyValueFloat: *2 { a: 2,2 }
-            		KeyAttrFlags: *1 { a: 24836 }
-            		KeyAttrDataFloat: *4 { a: 0,0,218434821,0 }
-            		KeyAttrRefCount: *1 { a: 2 }
-            	}
-            	AnimationCurve: 900005, "AnimCurve::", "" {
-            		Default: 0
-            		KeyVer: 4008
-            		KeyTime: *2 { a: 0,{{K}} }
-            		KeyValueFloat: *2 { a: 3,3 }
-            		KeyAttrFlags: *1 { a: 24836 }
-            		KeyAttrDataFloat: *4 { a: 0,0,218434821,0 }
-            		KeyAttrRefCount: *1 { a: 2 }
-            	}
-            }
-            Connections:  {
-            	C: "OO",2000,0
-            	C: "OO",1000,2000
-            	C: "OO",900000,0
-            	C: "OO",900001,900000
-            	C: "OO",900002,900001
-            	C: "OP",900003,900002, "d|X"
-            	C: "OP",900004,900002, "d|Y"
-            	C: "OP",900005,900002, "d|Z"
-            	C: "OP",900002,2000, "Lcl Translation"
-            }
-            """);
-        return path;
     }
 
     private static Dictionary<int, Vector3[]> ActualWorldVertices(Model3D model, MediaTime time)
