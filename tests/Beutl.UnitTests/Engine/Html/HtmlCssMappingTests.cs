@@ -110,18 +110,31 @@ public sealed class HtmlCssMappingTests
 
         var group = (FilterEffectGroup)HtmlCssMapping.CreateEffect(functions);
 
-        Assert.That(group.Children, Has.Count.EqualTo(7));
+        // The functions are between two gammas, which put them on the encoded values that a browser applies them to and bring them back.
+        Assert.That(group.Children, Has.Count.EqualTo(9));
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(((Blur)group.Children[0]).Sigma.Value, Is.EqualTo(new Size(6, 6)));
-            Assert.That(((Brightness)group.Children[1]).Amount.Value, Is.EqualTo(150f).Within(1e-3));
-            Assert.That(((Saturate)group.Children[2]).Amount.Value, Is.EqualTo(50f).Within(1e-3));
+            Assert.That(((Gamma)group.Children[0]).Amount.Value, Is.EqualTo(220f).Within(1e-3));
+            Assert.That(((Blur)group.Children[1]).Sigma.Value, Is.EqualTo(new Size(6, 6)));
+            Assert.That(((Brightness)group.Children[2]).Amount.Value, Is.EqualTo(150f).Within(1e-3));
+            Assert.That(((Saturate)group.Children[3]).Amount.Value, Is.EqualTo(50f).Within(1e-3));
             // A grayscale has the weights of a saturation, so it is the saturation that is as much less.
-            Assert.That(((Saturate)group.Children[3]).Amount.Value, Is.EqualTo(75f).Within(1e-3));
-            Assert.That(((HueRotate)group.Children[4]).Angle.Value, Is.EqualTo(30f).Within(1e-3));
-            Assert.That(((Invert)group.Children[5]).Amount.Value, Is.EqualTo(50f).Within(1e-3));
-            Assert.That(((OpacityEffect)group.Children[6]).Opacity.Value, Is.EqualTo(80f).Within(1e-3));
+            Assert.That(((Saturate)group.Children[4]).Amount.Value, Is.EqualTo(75f).Within(1e-3));
+            Assert.That(((HueRotate)group.Children[5]).Angle.Value, Is.EqualTo(30f).Within(1e-3));
+            Assert.That(((Invert)group.Children[6]).Amount.Value, Is.EqualTo(50f).Within(1e-3));
+            Assert.That(((OpacityEffect)group.Children[7]).Opacity.Value, Is.EqualTo(80f).Within(1e-3));
+            Assert.That(((Gamma)group.Children[8]).Amount.Value, Is.EqualTo(100f / 2.2f).Within(1e-3));
         }
+    }
+
+    [Test]
+    public void A_filter_of_the_alpha_channel_alone_is_not_put_between_gammas()
+    {
+        Assert.That(HtmlCssMapping.TryParseBackdropFilter("opacity(0.5)", out var functions), Is.True);
+
+        var group = (FilterEffectGroup)HtmlCssMapping.CreateEffect(functions);
+
+        Assert.That(group.Children.Select(static c => c.GetType()), Is.EqualTo(new[] { typeof(OpacityEffect) }));
     }
 
     [Test]

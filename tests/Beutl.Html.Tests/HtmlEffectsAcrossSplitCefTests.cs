@@ -135,6 +135,36 @@ public sealed class HtmlEffectsAcrossSplitCefTests
     }
 
     [Test]
+    public void The_blur_of_what_beutl_drew_is_the_pages_own_where_the_glass_has_no_tint()
+    {
+        // The tint of the glass is a translucent picture that Beutl composes in linear light, as it does every one, and that is a difference of
+        // its own. Without it, what is left of the difference is the blur: the filter runs on the values that the browser runs it on.
+        (string, string) clear = ("background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(8px);", "background: transparent; backdrop-filter: blur(8px);");
+        var area = new Rect(0, 0, 120, 100);
+        string whole = Reference("composition-split", area, s_gray, zIndex: 15, clear);
+        string folder = Page("composition-split", clear);
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, folder, (scene, renderer) =>
+        {
+            AddRect(scene, "stripes", area, s_gray);
+            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            using Bitmap frame = RenderAt(renderer, 1);
+            using Bitmap reference = Whole(page, 1);
+            SaveIfRequested(frame, "backdrop-filter-without-tint-scene");
+            SaveIfRequested(reference, "backdrop-filter-without-tint-reference");
+
+            // Down the edge between the gray and the green, from outside the blur to inside it and out.
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (int y in new[] { 84, 90, 96, 100, 104, 110, 116 })
+                {
+                    AssertNear(Pixel(frame, 60, y), Pixel(reference, 60, y), $"the blurred edge at y = {y}", tolerance: 10);
+                }
+            }
+        });
+    }
+
+    [Test]
     public void A_mix_blend_mode_right_above_a_split_multiplies_with_what_beutl_drew_below_it()
     {
         // The cyan rectangle is between the glass and the box that multiplies, and over the edge of the red and the green stripe.
@@ -278,13 +308,30 @@ public sealed class HtmlEffectsAcrossSplitCefTests
         });
     }
 
-    // The folder of a fixture page, as a copy of its own.
-    private string Page(string name) => CefTestEnvironment.CopyPage(name, Path.Combine(_scratch, name + "-" + _copies++));
+    // The folder of a fixture page, as a copy of its own, with the text that the edits replace.
+    private string Page(string name, params (string Old, string New)[] edits)
+    {
+        string folder = CefTestEnvironment.CopyPage(name, Path.Combine(_scratch, name + "-" + _copies++));
+        if (edits.Length > 0)
+        {
+            string path = Path.Combine(folder, "index.html");
+            string html = File.ReadAllText(path);
+            foreach ((string old, string replacement) in edits)
+            {
+                Assert.That(html, Does.Contain(old));
+                html = html.Replace(old, replacement, StringComparison.Ordinal);
+            }
+
+            File.WriteAllText(path, html);
+        }
+
+        return folder;
+    }
 
     // The page with a rectangle in it, between the clips as the timeline puts the element of Beutl's: what the scene should show of it.
-    private string Reference(string name, Rect area, Color color, int zIndex)
+    private string Reference(string name, Rect area, Color color, int zIndex, params (string Old, string New)[] edits)
     {
-        string folder = Page(name);
+        string folder = Page(name, edits);
         string path = Path.Combine(folder, "index.html");
         string html = File.ReadAllText(path);
         string rectangle = string.Create(

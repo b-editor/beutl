@@ -88,12 +88,14 @@ is not touched, and the page needs no API for it: the canvas exists only while t
 clips at that moment, so it is never kept, and a frame that has one is drawn again whenever it is asked for. It is the slowest way to draw a
 clip: the whole surface is read back, converted, written, copied into the page and drawn again.
 
-What stays approximate where Beutl does it: the colors a function works on are those of Beutl's working space, which is linear light,
-and the browser's are the values of the page, so `invert`, `brightness` and a blur between a light and a dark side give another tone
-than the page's own composition does (a blur's middle is lighter, an inversion of a mid gray is much lighter); the blend modes other than
-`multiply` differ in the same way. A backdrop filter's blur reads past the border of the box, where the browser repeats the edge. A clip
-with both a blend mode and a backdrop filter has its backdrop filtered and then the clip blended. The last resort brings what is under
-the page to 8 bits of sRGB, so a value above 1 of an HDR scene is clamped in the page's area.
+What stays approximate where Beutl does it: the functions of a backdrop filter run on the encoded values that a browser applies them
+to (Beutl's `Gamma` of 2.2 goes before and after them, a plain power that is off the curve of sRGB by a couple of levels in the darkest
+tones), so a blur, an `invert` or a `brightness` gives the page's own tones to within a few levels. Beutl composes in linear light, so
+the blend modes other than `multiply` differ from the browser's, and so does a clip's own picture where it is translucent: the 15 % white
+of a frosted panel is lighter over a dark color in the scene than in the page, as any translucent clip is that Beutl composes across a
+split. A backdrop filter's blur reads past the border of the box, where the browser repeats the edge. A clip with both a blend mode and a
+backdrop filter has its backdrop filtered and then the clip blended. The last resort brings what is under the page to 8 bits of sRGB, so a
+value above 1 of an HDR scene is clamped in the page's area.
 
 ## Frames as textures of the GPU
 

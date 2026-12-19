@@ -238,10 +238,24 @@ internal static class HtmlCssMapping
         return functions.Count > 0;
     }
 
-    /// <summary>The effects that do what the functions do, in order, as a group that a private resource can be made of.</summary>
+    // The browser works on the values of the page, which are encoded, and Beutl on light, which is linear. A gamma of this, before and
+    // after the functions, puts them on the values that the browser's work: a plain power, which is a little off the curve of sRGB in the
+    // darkest tones and the same elsewhere.
+    private const float EncodingGamma = 2.2f;
+
+    /// <summary>
+    /// The effects that do what the functions do, in order, as a group that a private resource can be made of, on the encoded values of
+    /// the backdrop where the functions are not ones of the alpha channel alone, since that is what a browser applies them to.
+    /// </summary>
     public static FilterEffect CreateEffect(IReadOnlyList<HtmlBackdropFunction> functions)
     {
         var group = new FilterEffectGroup();
+        bool encoded = functions.Any(static function => function.Kind != HtmlBackdropKind.Opacity);
+        if (encoded)
+        {
+            group.Children.Add(new Gamma { Amount = { Value = EncodingGamma * 100f } });
+        }
+
         foreach (HtmlBackdropFunction function in functions)
         {
             float value = (float)function.Value;
@@ -257,6 +271,11 @@ internal static class HtmlCssMapping
                 HtmlBackdropKind.Opacity => new OpacityEffect { Opacity = { Value = Math.Clamp(value, 0f, 1f) * 100f } },
                 _ => throw new ArgumentOutOfRangeException(nameof(functions)),
             });
+        }
+
+        if (encoded)
+        {
+            group.Children.Add(new Gamma { Amount = { Value = 100f / EncodingGamma } });
         }
 
         return group;

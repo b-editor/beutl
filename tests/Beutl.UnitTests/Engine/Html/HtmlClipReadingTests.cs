@@ -410,6 +410,23 @@ public sealed class HtmlClipReadingTests
     }
 
     [Test]
+    public void A_color_function_of_a_backdrop_filter_works_on_the_values_the_browser_works_on()
+    {
+        // The browser inverts the encoded 128 into 127; in linear light the same gray would come out as 229.
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "invert(1)", box: new Rect(0, 0, 64, 48)), bDraws: false);
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            AddClips(scene, ("", 1), ("a", 2), ("b", 3));
+            using Bitmap frame = RenderFrame(renderer, 1);
+
+            Color inverted = Pixel(frame, 5, 5);
+            Assert.That(Math.Abs(inverted.R - 127) <= 4 && Math.Abs(inverted.G - 127) <= 4 && Math.Abs(inverted.B - 127) <= 4, Is.True, $"{inverted}");
+        });
+    }
+
+    [Test]
     public void A_backdrop_filter_is_not_drawn_where_the_clip_has_nothing_behind_it()
     {
         // Nothing is behind the clips: the page draws what it draws, and a filter of the backdrop has nothing to filter here.
