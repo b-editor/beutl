@@ -1,7 +1,7 @@
 ﻿namespace Beutl.CefWorker.Hosting;
 
 /// <summary>A frame that the worker left in a texture of the GPU for the host to open.</summary>
-/// <param name="Handle">What the host opens it by: the id of an IOSurface.</param>
+/// <param name="Handle">What the host opens it by: the id of an IOSurface (macOS), or an NT handle that is already the host's own (Windows).</param>
 /// <param name="RowBytes">The distance between two rows of the texture in bytes.</param>
 internal readonly record struct SharedTextureFrame(ulong Handle, int Width, int Height, int RowBytes);
 

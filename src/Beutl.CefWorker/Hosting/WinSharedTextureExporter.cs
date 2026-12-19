@@ -116,6 +116,12 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
                 return false;
             }
 
+            if (description.Format != D3D11Native.FormatB8G8R8A8Unorm)
+            {
+                failure = $"The frame's format {description.Format} is not BGRA.";
+                return false;
+            }
+
             var copy = new D3D11Texture2DDesc
             {
                 Width = description.Width,
