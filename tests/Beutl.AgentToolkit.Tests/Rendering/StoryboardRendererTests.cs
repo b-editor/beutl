@@ -141,6 +141,90 @@ public sealed class StoryboardRendererTests
         Assert.That(second, Is.EqualTo(first));
     }
 
+    [TestCase(1920, 1080, 960, 540)]
+    [TestCase(3840, 2160, 960, 540)]
+    [TestCase(1080, 1920, 540, 960)]
+    [TestCase(1000, 1000, 960, 960)]
+    [TestCase(1921, 1081, 960, 540)]
+    [TestCase(5000, 1, 960, 1)]
+    [TestCase(960, 540, 960, 540)]
+    [TestCase(320, 180, 320, 180)]
+    [TestCase(1, 1, 1, 1)]
+    public void Create_cell_fits_a_still_into_the_cell_size_limit_and_never_scales_up(
+        int width, int height, int expectedWidth, int expectedHeight)
+    {
+        using var still = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+
+        using SKBitmap cell = StoryboardRenderer.CreateCell(still);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(StoryboardRenderer.CellMaxLongEdge, Is.EqualTo(960));
+            Assert.That(cell.Width, Is.EqualTo(expectedWidth));
+            Assert.That(cell.Height, Is.EqualTo(expectedHeight));
+        });
+    }
+
+    [Test]
+    public void Create_cell_averages_the_pixels_it_drops_instead_of_skipping_them()
+    {
+        // A one-pixel checkerboard: skipping pixels keeps only black or only white, averaging them gives gray.
+        using var checker = new SKBitmap(new SKImageInfo(16, 16, SKColorType.Bgra8888, SKAlphaType.Premul));
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                checker.SetPixel(x, y, (x + y) % 2 == 0 ? SKColors.Black : SKColors.White);
+            }
+        }
+
+        using SKBitmap cell = StoryboardRenderer.CreateCell(checker, maxLongEdge: 8);
+
+        SKColor center = cell.GetPixel(4, 4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(cell.Width, Is.EqualTo(8));
+            Assert.That(center.Red, Is.InRange(100, 155));
+            Assert.That(center.Green, Is.InRange(100, 155));
+            Assert.That(center.Blue, Is.InRange(100, 155));
+        });
+    }
+
+    [Test]
+    public void Create_cell_copies_a_still_that_already_fits()
+    {
+        using var still = new SKBitmap(new SKImageInfo(8, 8, SKColorType.Bgra8888, SKAlphaType.Premul));
+        still.Erase(SKColors.Red);
+
+        using SKBitmap cell = StoryboardRenderer.CreateCell(still);
+        still.Erase(SKColors.Blue);
+
+        Assert.That(cell.GetPixel(4, 4), Is.EqualTo(SKColors.Red));
+    }
+
+    [Test]
+    public void Contact_sheet_file_is_encoded_at_the_fastest_zlib_level_and_a_preview_keeps_the_default()
+    {
+        string directory = TestWorkspace.CreateDirectory();
+        string path = Path.Combine(directory, "sheet.png");
+        using var held = new SKBitmap(new SKImageInfo(64, 36, SKColorType.Bgra8888, SKAlphaType.Premul));
+        held.Erase(SKColors.CornflowerBlue);
+        ContactSheetCell[] cells = [ContactSheetCell.Held("frame", held)];
+        var renderer = new StoryboardRenderer();
+
+        renderer.RenderContactSheet(cells, StoryboardRenderer.MaxColumns, path);
+        byte[] preview = renderer.RenderContactSheetPng(cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge);
+
+        using SKBitmap decoded = SKBitmap.Decode(path);
+        Assert.Multiple(() =>
+        {
+            Assert.That(PngInspector.ZlibLevelFlag(path), Is.EqualTo(PngInspector.FastestZlibLevelFlag));
+            Assert.That(PngInspector.ZlibLevelFlag(preview), Is.EqualTo(PngInspector.DefaultZlibLevelFlag));
+            Assert.That(decoded.Width, Is.EqualTo(StoryboardRenderer.CalculateLayout(1, 64, 36).Width));
+            Assert.That(decoded.GetPixel(StoryboardRenderer.Padding + 32, StoryboardRenderer.Padding + 18), Is.EqualTo(SKColors.CornflowerBlue));
+        });
+    }
+
     private static string WriteFrame(string directory, string fileName, int width, int height, SKColor color)
     {
         string path = Path.Combine(directory, fileName);

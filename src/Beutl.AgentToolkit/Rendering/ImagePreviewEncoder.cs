@@ -6,6 +6,11 @@ internal static class ImagePreviewEncoder
 {
     public const int DefaultMaxLongEdge = 768;
 
+    // For a PNG that is read back once, such as a storyboard still or its contact sheet. Skia writes zlib level 6
+    // with every filter tried on every row unless told otherwise. Level 1 with the Sub filter alone encodes in a fifth
+    // to a tenth of the time to a file a little larger, with the same pixels.
+    public static readonly SKPngEncoderOptions FastPngOptions = new(SKPngEncoderFilterFlags.Sub, 1);
+
     public static byte[] EncodePngFile(string path, int maxLongEdge = DefaultMaxLongEdge)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -36,11 +41,12 @@ internal static class ImagePreviewEncoder
         return EncodeSurfaceToPng(surface);
     }
 
-    public static byte[] EncodeSurfaceToPng(SKSurface surface)
+    // options null keeps Skia's default PNG encoding.
+    public static byte[] EncodeSurfaceToPng(SKSurface surface, SKPngEncoderOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(surface);
         using SKImage image = surface.Snapshot();
-        return EncodeImageToPng(image);
+        return options is { } png ? EncodeImageToPng(image, png) : EncodeImageToPng(image);
     }
 
     private static SKBitmap Decode(string path)
@@ -57,6 +63,15 @@ internal static class ImagePreviewEncoder
     private static byte[] EncodeImageToPng(SKImage image)
     {
         using SKData data = image.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new IOException("Failed to encode PNG image.");
+        return data.ToArray();
+    }
+
+    private static byte[] EncodeImageToPng(SKImage image, SKPngEncoderOptions options)
+    {
+        using SKPixmap pixmap = image.PeekPixels()
+            ?? throw new IOException("Failed to read the pixels of a PNG image.");
+        using SKData data = pixmap.Encode(options)
             ?? throw new IOException("Failed to encode PNG image.");
         return data.ToArray();
     }

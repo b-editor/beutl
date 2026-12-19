@@ -721,6 +721,64 @@ public sealed class RenderToolsStoryboardTests
     }
 
     [Test]
+    public async Task Render_storyboard_keeps_stills_full_size_and_scales_the_contact_sheet_cells_to_960_wide()
+    {
+        string workspace = TestWorkspace.CreateDirectory();
+        var scene = new Scene(1920, 1080, "full-hd")
+        {
+            Duration = { Value = MediaTime.FromSeconds(3) },
+            Uri = new Uri(Path.Combine(workspace, "Scene.scene"))
+        };
+        AddColorRectElement(scene, workspace, "opening", MediaTime.Zero, MediaTime.FromSeconds(1), 1920, 1080, Colors.Red);
+        AddColorRectElement(scene, workspace, "middle", MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 1920, 1080, Colors.Blue);
+        AddColorRectElement(scene, workspace, "closing", MediaTime.FromSeconds(2), MediaTime.FromSeconds(1), 1920, 1080, Colors.Green);
+        using var session = new AgentToolkitTestSession(scene);
+        RenderTools tools = CreateTools(session);
+
+        CallToolResult call = await tools.RenderStoryboard(
+            shots: [
+                new StoryboardShotInput("opening", 0.5),
+                new StoryboardShotInput("detail", 1.5),
+                new StoryboardShotInput("closing", 2.5)
+            ],
+            outputDirectory: Path.Combine(workspace, "storyboards"),
+            basename: "full-hd",
+            returnImageContent: true,
+            cancellationToken: CancellationToken.None);
+        ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(call);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        RenderStoryboardResponse response = result.Value!.Result!;
+        using SKBitmap sheet = SKBitmap.Decode(response.ContactSheetPath);
+        using SKBitmap preview = Decode(call.Content.OfType<ImageContentBlock>().Single());
+        int captionTop = StoryboardRenderer.Padding + 540;
+        Assert.Multiple(() =>
+        {
+            // Every still is written at the full render size, as a PNG.
+            foreach (string stillPath in response.Shots.Select(shot => shot.StillPath))
+            {
+                using SKCodec codec = SKCodec.Create(stillPath);
+                Assert.That(codec.Info.Size, Is.EqualTo(new SKSizeI(1920, 1080)), stillPath);
+                Assert.That(PngInspector.ZlibLevelFlag(stillPath), Is.EqualTo(PngInspector.FastestZlibLevelFlag), stillPath);
+            }
+
+            // Three cells of 960 x 540 in one row, with the label strip below them.
+            Assert.That(sheet.Width, Is.EqualTo(32 + (3 * 960) + (2 * 16)));
+            Assert.That(sheet.Height, Is.EqualTo(32 + 540 + StoryboardRenderer.LabelHeight));
+            Assert.That(PngInspector.ZlibLevelFlag(response.ContactSheetPath), Is.EqualTo(PngInspector.FastestZlibLevelFlag));
+            SKColor firstCell = sheet.GetPixel(StoryboardRenderer.Padding + 480, StoryboardRenderer.Padding + 270);
+            Assert.That(firstCell.Red, Is.GreaterThan(250));
+            Assert.That(firstCell.Green, Is.LessThan(5));
+            Assert.That(firstCell.Blue, Is.LessThan(5));
+            Assert.That(ContainsDarkText(sheet, captionTop, captionTop + StoryboardRenderer.LabelHeight), Is.True);
+
+            // The preview is drawn from the same cells, and still fits the preview limit.
+            Assert.That(Math.Max(preview.Width, preview.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            Assert.That(preview.Width, Is.GreaterThan(500));
+        });
+    }
+
+    [Test]
     public async Task Render_still_return_image_content_appends_downscaled_png()
     {
         string workspace = TestWorkspace.CreateDirectory();
@@ -1373,6 +1431,23 @@ public sealed class RenderToolsStoryboardTests
         Assert.That(
             frames.Select(frame => frame.Time.ToSeconds()).ToArray(),
             Is.EqualTo(expectedSeconds.ToArray()).Within(0.000001));
+    }
+
+    private static bool ContainsDarkText(SKBitmap bitmap, int topInclusive, int bottomExclusive)
+    {
+        for (int y = Math.Clamp(topInclusive, 0, bitmap.Height); y < Math.Clamp(bottomExclusive, 0, bitmap.Height); y++)
+        {
+            for (int x = 0; x < bitmap.Width; x++)
+            {
+                SKColor pixel = bitmap.GetPixel(x, y);
+                if (pixel.Red < 80 && pixel.Green < 80 && pixel.Blue < 80)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static SKBitmap Decode(ImageContentBlock image)

@@ -162,20 +162,22 @@ public sealed partial class RenderTools(
             {
                 string jobId = outputOperation.Transfer(lease => renderJobs.Enqueue(
                     "storyboard",
-                    async (progress, token) => JsonSerializer.SerializeToNode(
-                        await RenderStoryboardFramesAsync(plan, progress, token).ConfigureAwait(false),
-                        JsonSerializerOptions.Web)!,
+                    async (progress, token) =>
+                    {
+                        await using StoryboardRenderOutcome outcome = await RenderStoryboardFramesAsync(plan, progress, token).ConfigureAwait(false);
+                        return JsonSerializer.SerializeToNode(outcome.Response, JsonSerializerOptions.Web)!;
+                    },
                     lease));
                 return (new RenderStoryboardResult("running", jobId, null), (ImageContentBlock?)null);
             }
 
-            RenderStoryboardResponse response = await RenderStoryboardFramesAsync(plan, RenderJobProgressReporter.Ignored, cancellationToken).ConfigureAwait(false);
+            await using StoryboardRenderOutcome outcome = await RenderStoryboardFramesAsync(plan, RenderJobProgressReporter.Ignored, cancellationToken).ConfigureAwait(false);
             ImageContentBlock? image = returnImageContent
                 ? ImageContentBlock.FromBytes(
-                    storyboardRenderer.RenderContactSheetPng(response.Shots, ImagePreviewEncoder.DefaultMaxLongEdge),
+                    storyboardRenderer.RenderContactSheetPng(outcome.Cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge),
                     "image/png")
                 : null;
-            return (new RenderStoryboardResult("completed", null, response), image);
+            return (new RenderStoryboardResult("completed", null, outcome.Response), image);
         });
     }
 
