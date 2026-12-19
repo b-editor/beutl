@@ -59,9 +59,17 @@ public sealed partial class ProjectService : IDisposable
         }
 
         if (_sharedMediaFoldersDisposed) return;
+        // A change of the remotes alone, which the service learns after the locations, moves no media.
+        bool moved = !SameLocations(e.Previous, e.Current);
         foreach (ProjectSession session in Sessions.Sessions.ToArray())
         {
             Project project = session.Project;
+            if (!moved)
+            {
+                project.SharedMediaFolders = e.Current;
+                continue;
+            }
+
             EditViewModel[] editors = _editorService is { } editorService
                 ? [.. editorService.WorkspaceFor(session).TabItems
                     .Select(item => item.Context.Value).OfType<EditViewModel>()
@@ -86,6 +94,27 @@ public sealed partial class ProjectService : IDisposable
                 editor.NotifyMissingMedia();
             }
         }
+    }
+
+    private static bool SameLocations(
+        Beutl.Serialization.SharedMediaFolders left, Beutl.Serialization.SharedMediaFolders right)
+    {
+        if (!string.Equals(left.DefaultRoot, right.DefaultRoot, StringComparison.Ordinal)
+            || left.Locations.Count != right.Locations.Count)
+        {
+            return false;
+        }
+
+        foreach ((string name, string location) in left.Locations)
+        {
+            if (!right.Locations.TryGetValue(name, out string? other)
+                || !string.Equals(location, other, StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public void Dispose()
