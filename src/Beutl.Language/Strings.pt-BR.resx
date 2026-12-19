@@ -779,6 +779,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Pasta de mídia compartilhada "{0}" adicionada.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Estes arquivos de {0} não chegaram ao seu remoto: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>mais {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Tentar novamente</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Remover dos favoritos</value>
   </data>

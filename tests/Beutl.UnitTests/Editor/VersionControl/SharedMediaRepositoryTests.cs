@@ -251,6 +251,58 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Get_identity_returns_the_configured_identity_and_null_without_one()
+    {
+        GitInstallationLocator locator = CreateInstalledLocator();
+        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
+            locator,
+            Root,
+            _ => CreateRunner(),
+            CancellationToken.None))!;
+
+        GitIdentity? configured = await repository.GetIdentityAsync(CancellationToken.None);
+        await RunGitAsync("config", "--local", "--unset", "user.name");
+        await RunGitAsync("config", "--local", "--unset", "user.email");
+        GitIdentity? missing = await repository.GetIdentityAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(configured, Is.EqualTo(new GitIdentity("Beutl Test", "beutl-test@example.invalid")));
+            Assert.That(missing, Is.Null);
+        });
+    }
+
+    [Test]
+    public async Task Set_local_identity_writes_the_config_and_a_later_commit_succeeds()
+    {
+        await RunGitAsync("config", "--local", "--unset", "user.name");
+        await RunGitAsync("config", "--local", "--unset", "user.email");
+        string file = Path.Combine(Root, "identity.png");
+        await File.WriteAllTextAsync(file, "media\n");
+        GitInstallationLocator locator = CreateInstalledLocator();
+        using SharedMediaRepository repository = (await SharedMediaRepository.OpenAsync(
+            locator,
+            Root,
+            _ => CreateRunner(),
+            CancellationToken.None))!;
+
+        await repository.SetLocalIdentityAsync(TestIdentity, CancellationToken.None);
+
+        GitCommandResult name = await RunGitAsync("config", "--local", "--get", "user.name");
+        GitCommandResult email = await RunGitAsync("config", "--local", "--get", "user.email");
+        SharedMediaCommit? commit = await repository.CommitFilesAsync(
+            [file],
+            "commit media",
+            CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(name.Stdout.Trim(), Is.EqualTo(TestIdentity.Name));
+            Assert.That(email.Stdout.Trim(), Is.EqualTo(TestIdentity.Email));
+            Assert.That(commit, Is.Not.Null);
+        });
+    }
+
+    [Test]
     public async Task Push_sends_the_commit_to_a_bare_remote()
     {
         (SharedMediaRepository repository, string folder) = await CreateSharedRepositoryAsync();

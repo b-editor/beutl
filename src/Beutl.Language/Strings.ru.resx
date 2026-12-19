@@ -779,6 +779,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Общая папка медиа «{0}» добавлена.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Эти файлы из {0} не дошли до удалённого репозитория: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>ещё {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Убрать из избранного</value>
   </data>

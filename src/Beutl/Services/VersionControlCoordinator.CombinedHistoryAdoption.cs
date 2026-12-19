@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using Beutl.Editor.VersionControl;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Services;
@@ -119,6 +120,147 @@ internal partial class VersionControlCoordinator
     // A push that meets a history another copy combined takes it over through the pull's cycle,
     // confirmation included, and then pushes the snapshots this copy still has to send.
     private async Task<RemoteOpResult> RunPushCycleAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        (SharedMediaRepositoryService? sharedMediaService,
+            string? projectName,
+            string? projectRepositoryRoot,
+            IReadOnlyList<SharedMediaPushFailure> sharedMediaFailures)
+            = await PublishSharedMediaAsync(progress, cancellationToken);
+        RemoteOpResult result;
+        try
+        {
+            result = await RunProjectPushCycleAsync(progress, cancellationToken);
+        }
+        finally
+        {
+            if (sharedMediaService is not null)
+            {
+                foreach (SharedMediaPushFailure failure in sharedMediaFailures)
+                {
+                    PublishSharedMediaPushFailure(
+                        sharedMediaService,
+                        failure,
+                        projectName,
+                        projectRepositoryRoot);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<(
+        SharedMediaRepositoryService? Service,
+        string? ProjectName,
+        string? ProjectRepositoryRoot,
+        IReadOnlyList<SharedMediaPushFailure> Failures)> PublishSharedMediaAsync(
+        IProgress<string>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (_editorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service
+            || TrackedProject is not { } project)
+        {
+            return (null, null, null, []);
+        }
+
+        string? projectRepositoryRoot = _state.OwnedService?.Repository?.RepoRoot;
+        string projectName = Path.GetFileNameWithoutExtension(GetProjectFile(project));
+        IReadOnlyList<SharedMediaFileGroup> groups = SharedMediaFiles.Collect(project);
+        if (groups.Count == 0)
+        {
+            return (service, projectName, projectRepositoryRoot, []);
+        }
+
+        IReadOnlyList<SharedMediaPushFailure> failures = await service.PublishAsync(
+            groups,
+            projectRepositoryRoot,
+            progress,
+            cancellationToken,
+            projectName);
+        return (service, projectName, projectRepositoryRoot, failures);
+    }
+
+    private void PublishSharedMediaPushFailure(
+        SharedMediaRepositoryService service,
+        SharedMediaPushFailure failure,
+        string? projectName,
+        string? projectRepositoryRoot)
+    {
+        string files = FormatSharedMediaFailureFiles(failure.Files);
+        string message = string.Format(
+            CultureInfo.CurrentCulture,
+            Strings.SharedMediaFolder_PushFailed,
+            failure.Name,
+            files);
+        if (!string.IsNullOrWhiteSpace(failure.Reason))
+        {
+            message = $"{message}\n{failure.Reason.Trim()}";
+        }
+
+        PublishNotification(() => _notifications.ShowWarning(
+            Strings.SharedMediaFolder,
+            message,
+            actions:
+            [
+                new NotificationAction(
+                    Strings.SharedMediaFolder_Retry,
+                    () => _ = RetrySharedMediaPushAsync(
+                        service,
+                        failure,
+                        projectName,
+                        projectRepositoryRoot))
+            ]));
+    }
+
+    private async Task RetrySharedMediaPushAsync(
+        SharedMediaRepositoryService service,
+        SharedMediaPushFailure failure,
+        string? projectName,
+        string? projectRepositoryRoot)
+    {
+        try
+        {
+            IReadOnlyList<SharedMediaPushFailure> failures = await service.PublishAsync(
+                [new SharedMediaFileGroup(failure.Name, failure.Location, failure.Files)],
+                projectRepositoryRoot,
+                progress: null,
+                CancellationToken.None,
+                projectName);
+            foreach (SharedMediaPushFailure result in failures)
+            {
+                PublishSharedMediaPushFailure(
+                    service,
+                    result,
+                    projectName,
+                    projectRepositoryRoot);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Retrying the shared media push failed.");
+        }
+    }
+
+    private static string FormatSharedMediaFailureFiles(IReadOnlyList<string> files)
+    {
+        const int ShownFiles = 3;
+        string listed = string.Join(
+            ", ",
+            files.Take(ShownFiles).Select(file => Path.GetFileName(file)));
+        if (files.Count > ShownFiles)
+        {
+            listed = $"{listed}, {string.Format(
+                CultureInfo.CurrentCulture,
+                Strings.SharedMediaFolder_MoreFiles,
+                files.Count - ShownFiles)}";
+        }
+
+        return listed;
+    }
+
+    private async Task<RemoteOpResult> RunProjectPushCycleAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken)
     {

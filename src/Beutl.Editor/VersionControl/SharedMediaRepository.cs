@@ -307,6 +307,15 @@ internal sealed class SharedMediaRepository : IDisposable
             .ConfigureAwait(false);
     }
 
+    public Task<GitIdentity?> GetIdentityAsync(CancellationToken cancellationToken)
+        => _service.GetIdentityAsync(cancellationToken);
+
+    public Task SetLocalIdentityAsync(GitIdentity identity, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        return _service.SetLocalIdentityAsync(identity, cancellationToken);
+    }
+
     public void Dispose()
     {
         if (_disposed)
