@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Beutl.Html\Beutl.Html.csproj" />
+    <!-- The worker's request policy and file serving are tested in process. It compiles the version pin as well, as the
+         host library does, so its types are reached through an alias. Referencing it also puts it next to the tests
+         as a program of its own, as the application carries it, which is what the tests that draw real pages start. -->
+    <ProjectReference Include="..\..\src\Beutl.CefWorker\Beutl.CefWorker.csproj" Aliases="CefWorker" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Pages\**\*.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

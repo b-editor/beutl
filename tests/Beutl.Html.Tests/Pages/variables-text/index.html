@@ -1,0 +1,21 @@
+<!doctype html>
+<html data-expected="__EXPECTED__">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #box { width: 100px; height: 100px; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  // Green when the page was given exactly the text it expects, and nothing ran on the way.
+  var v = window.__hyperframes.getVariables();
+  var expected = document.documentElement.getAttribute('data-expected');
+  var ok = v.text === expected && typeof window.__pwned === 'undefined';
+  document.getElementById('box').style.background = ok ? 'rgb(0,255,0)' : 'rgb(255,0,0)';
+  window.__hf = { duration: 1, seek: function (t) { } };
+</script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+﻿using Beutl.CefWorker.Interop;
+using Beutl.Html;
+
+namespace Beutl.CefWorker.Hosting;
+
+/// <summary>Whether Chromium's sandbox runs the processes that draw pages, and why not when it does not.</summary>
+internal readonly record struct SandboxDecision(bool Enabled, string? Note);
+
+/// <summary>Starts and stops CEF in the browser process.</summary>
+internal static unsafe class CefHost
+{
+    private const int LogSeverityDisable = 99;
+
+    private static AppHandler? s_app;
+    private static void* s_mainArgs;
+
+    public static SandboxDecision Sandbox { get; private set; }
+
+    /// <summary>Set when the host started the worker in a way the sandbox cannot work in.</summary>
+    public static bool SandboxDisabledByHost { get; set; }
+
+    /// <summary>The folder CEF keeps its files for this run in; it is removed at shutdown.</summary>
+    public static string? ProfileDirectory { get; private set; }
+
+    /// <summary>
+    /// Decides the sandbox for this operating system. Chromium's sandbox is set up by the executables CEF starts for its
+    /// renderer and GPU processes, and on some systems also by the browser process, which decides what is possible here.
+    /// </summary>
+    public static SandboxDecision DecideSandbox()
+    {
+        string? requested = Environment.GetEnvironmentVariable("BEUTL_CEF_SANDBOX");
+        if (SandboxDisabledByHost)
+        {
+            return new SandboxDecision(false, "The renderer could not be linked into the CEF folder, which the macOS sandbox needs.");
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            if (requested == "0")
+            {
+                return new SandboxDecision(false, "BEUTL_CEF_SANDBOX=0");
+            }
+
+            // The helper apps of the distribution are the CEF project's signed, sandbox-linked build; each process
+            // enters the system's sandbox on its own, so a managed browser process does not matter.
+            return new SandboxDecision(true, null);
+        }
+
+        if (OperatingSystem.IsWindows())
+        {
+            return new SandboxDecision(
+                false,
+                "CEF's sandbox on Windows is set up by the executable that hosts CEF, which has to link cef_sandbox.lib " +
+                "and pass its sandbox info to cef_initialize. The worker is a managed program, so page processes run without it.");
+        }
+
+        // Chromium's sandbox on Linux is built by a zygote process, which forks the processes that draw pages without starting
+        // a program again. A .NET process cannot be forked: the copy has the one thread that forked, and the runtime in it is
+        // not usable. Without the zygote there is no sandbox (and it needs a setuid helper or user namespaces besides).
+        return new SandboxDecision(
+            false,
+            "Chromium's sandbox on Linux needs a zygote process that forks, which a .NET program cannot be; page processes run without it.");
+    }
+
+    /// <summary>Starts CEF. Call it on the thread that runs <see cref="CefMainThread"/>.</summary>
+    public static AppHandler Initialize(string distributionRoot, string[] processArguments, string[] switches)
+    {
+        Sandbox = DecideSandbox();
+        var settings = default(cef_settings_t);
+        settings.size = (nuint)sizeof(cef_settings_t);
+        settings.no_sandbox = Sandbox.Enabled ? 0 : 1;
+        settings.external_message_pump = 1;
+        settings.multi_threaded_message_loop = 0;
+        settings.windowless_rendering_enabled = 1;
+        settings.command_line_args_disabled = 1;
+        settings.log_severity = string.IsNullOrEmpty(Environment.GetEnvironmentVariable("BEUTL_CEF_LOG")) ? LogSeverityDisable : 0;
+        settings.disable_signal_handlers = 1;
+        settings.background_color = 0;
+
+        try
+        {
+            if (OperatingSystem.IsMacOS())
+            {
+                CefObjects.Set(&settings.framework_dir_path, CefLayout.MacFrameworkDirectory(distributionRoot));
+                CefObjects.Set(&settings.main_bundle_path, CefLayout.MacMainBundle(distributionRoot));
+                CefObjects.Set(&settings.browser_subprocess_path, Environment.GetEnvironmentVariable("BEUTL_CEF_SUBPROCESS") ?? CefLayout.MacHelperExecutable(distributionRoot));
+            }
+            else
+            {
+                CefObjects.Set(&settings.browser_subprocess_path, Environment.ProcessPath);
+                CefObjects.Set(&settings.resources_dir_path, CefLayout.ResourcesDirectory(distributionRoot));
+                CefObjects.Set(&settings.locales_dir_path, Path.Combine(CefLayout.ResourcesDirectory(distributionRoot), "locales"));
+            }
+
+            CefObjects.Set(&settings.locale, "en-US");
+            if (Environment.GetEnvironmentVariable("BEUTL_CEF_LOG") is { Length: > 0 } log)
+            {
+                CefObjects.Set(&settings.log_file, log);
+            }
+
+            // CEF keeps its profile where it is told to; left alone it is the user's own application-support folder.
+            string profile = CreateProfileDirectory();
+            ProfileDirectory = profile;
+            CefObjects.Set(&settings.root_cache_path, profile);
+            s_mainArgs = PlatformArguments.CreateMainArgs(processArguments);
+            s_app = new AppHandler(switches);
+            if (!OperatingSystem.IsMacOS())
+            {
+                // On macOS CEF starts the helper apps of the distribution, which need no hint; elsewhere it starts this program.
+                s_app.BrowserProcess.ChildProcessRoot = distributionRoot;
+            }
+
+            if (CefLibrary.cef_initialize(s_mainArgs, &settings, s_app.Share(), null) == 0)
+            {
+                throw new InvalidOperationException("cef_initialize failed.");
+            }
+        }
+        finally
+        {
+            CefLibrary.cef_string_utf16_clear(&settings.framework_dir_path);
+            CefLibrary.cef_string_utf16_clear(&settings.main_bundle_path);
+            CefLibrary.cef_string_utf16_clear(&settings.browser_subprocess_path);
+            CefLibrary.cef_string_utf16_clear(&settings.resources_dir_path);
+            CefLibrary.cef_string_utf16_clear(&settings.locales_dir_path);
+            CefLibrary.cef_string_utf16_clear(&settings.locale);
+            CefLibrary.cef_string_utf16_clear(&settings.log_file);
+            CefLibrary.cef_string_utf16_clear(&settings.root_cache_path);
+        }
+
+        return s_app;
+    }
+
+    /// <summary>
+    /// Makes the folder that holds what CEF writes while it runs, which only this user can read: where the temporary folder is
+    /// shared (Linux), a name that others can see is not enough.
+    /// </summary>
+    internal static string CreateProfileDirectory()
+    {
+        while (true)
+        {
+            string path = Path.Combine(Path.GetTempPath(), "bc-" + Guid.NewGuid().ToString("N"));
+            if (Directory.Exists(path) || File.Exists(path))
+            {
+                continue;
+            }
+
+            if (OperatingSystem.IsWindows())
+            {
+                Directory.CreateDirectory(path);
+            }
+            else
+            {
+                Directory.CreateDirectory(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+
+            return path;
+        }
+    }
+
+    public static void Shutdown()
+    {
+        CefLibrary.cef_shutdown();
+        s_app?.Release();
+        s_app = null;
+        if (ProfileDirectory is { } profile)
+        {
+            try
+            {
+                Directory.Delete(profile, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>The switches every page process gets: no network, no sound, nothing that waits for a person.</summary>
+    public static string[] GetSwitches()
+    {
+        var list = new List<string>
+        {
+            // Every host name fails to resolve; the page's own files come from the worker, not from a server.
+            "host-resolver-rules=MAP * ~NOTFOUND",
+            // An address needs no resolving, so a page could still name one on this machine. Everything that goes through
+            // the network stack is sent to a proxy that nothing listens on, loopback included (the bypass list takes away the
+            // exception for loopback), which also leaves the machine's own proxy settings out of it.
+            "proxy-server=socks5://127.0.0.1:1",
+            "proxy-bypass-list=<-loopback>",
+            "mute-audio",
+            "autoplay-policy=no-user-gesture-required",
+            "disable-background-networking",
+            "disable-component-update",
+            "disable-sync",
+            "disable-default-apps",
+            "no-default-browser-check",
+            // Asks for no UDP unless a proxy carries it. It did not keep the datagrams of a peer connection from reaching a
+            // listener when it was the only measure, so what holds is that the page has no peer connection (see the
+            // script PageSession runs before a page's own); this stays for builds of CEF that act on it.
+            "force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+            // IsolateSandboxedIframes: a sandboxed frame stays in the page's own process, where the script that takes away the
+            // peer connection (see PageSession) runs, instead of being drawn in a process that the script does not reach.
+            "disable-features=Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions,IsolateSandboxedIframes",
+            // One begin frame commits, activates and draws what the page changed, instead of drawing the last commit
+            // first; HyperFrames' own renderer runs its begin-frame capture with the same switches.
+            "run-all-compositor-stages-before-draw",
+            "disable-threaded-animation",
+            "disable-checker-imaging",
+            "disable-image-animation-resync",
+        };
+        if (OperatingSystem.IsMacOS())
+        {
+            // Without it the first launch asks for access to the keychain, which nobody is there to grant.
+            list.Add("use-mock-keychain");
+        }
+        else if (OperatingSystem.IsLinux())
+        {
+            // Chromium connects to the display server at start-up, and refuses to start where there is none: on a server, in a
+            // container, over ssh. Nothing here is shown in a window, so it takes the platform that has no display at all,
+            // which also keeps the page's processes away from the user's X server.
+            list.Add("ozone-platform=headless");
+            // Its processes are started from the executable, one by one, and not forked from a zygote (see DecideSandbox).
+            list.Add("no-zygote");
+            // The headless platform has no display to draw on, so the GPU process cannot start its graphics there; the page
+            // is drawn into memory by the software compositor, which this says at once instead of after several tries.
+            list.Add("disable-gpu");
+        }
+
+        return [.. list];
+    }
+}

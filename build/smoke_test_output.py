@@ -6,6 +6,8 @@ A file the merge leaves out, or a copy the helper cannot load, can pass the buil
 
 - Beutl.FFmpegWorker, with an empty BEUTL_HOME, must exit with 2 (FFmpeg not found), which the app
   answers by offering to install FFmpeg. Exit code 4 means the worker started but could not initialize.
+- Beutl.CefWorker, pointed at a folder with no CEF in it, must exit with 2 (CEF is not installed), which the
+  application answers by offering to download CEF. It never downloads anything itself.
 - Beutl.AgentToolkit.Mcp must answer a JSON-RPC initialize request on stdio with a result, write
   nothing but JSON-RPC messages to stdout, and exit with 0 when its stdin closes, as it does when an
   agent stops it.
@@ -27,6 +29,7 @@ from pathlib import Path
 
 
 WORKER = "Beutl.FFmpegWorker"
+CEF_WORKER = "Beutl.CefWorker"
 MCP_HOST = "Beutl.AgentToolkit.Mcp"
 AGENT_WORKER = "Beutl.Agents.Worker"
 
@@ -37,6 +40,16 @@ WORKER_EXIT_CODES = {
     FFMPEG_NOT_FOUND: "FFmpeg was not found",
     3: "it found FFmpeg on this machine and waited for a host; run the check where FFmpeg 8 is not installed",
     4: "FFmpeg initialization failed",
+}
+
+# The exit codes of src/Beutl.CefWorker/Program.cs.
+CEF_NOT_INSTALLED = 2
+CEF_WORKER_EXIT_CODES = {
+    1: "it rejected its arguments",
+    CEF_NOT_INSTALLED: "CEF is not installed",
+    3: "it found CEF and waited for a host",
+    4: "CEF did not start",
+    5: "the installed CEF is not the build the worker was made for",
 }
 
 INITIALIZE = {
@@ -105,6 +118,23 @@ def check_worker(path, home, timeout):
                       f"expected exit code {FFMPEG_NOT_FOUND} ({WORKER_EXIT_CODES[FFMPEG_NOT_FOUND]}).",
                       decode(result.stdout, result.stderr))
     return f"{WORKER} {describe_exit(FFMPEG_NOT_FOUND, WORKER_EXIT_CODES)}, as expected."
+
+
+def check_cef_worker(path, home, timeout):
+    """Starts the HTML renderer on a machine without CEF and expects exit code 2, before it asks for anything."""
+    try:
+        result = subprocess.run(
+            [str(path), "--pipe", f"beutl-smoke-test-cef-{os.getpid()}", "--cef-dir", str(home / "no-cef")],
+            env=helper_environment(home), cwd=home, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise Failure(f"{CEF_WORKER} did not exit within {timeout:g} s.", decode(error.stdout, error.stderr))
+    except OSError as error:
+        raise Failure(f"{CEF_WORKER} could not be started: {error}")
+    if result.returncode != CEF_NOT_INSTALLED:
+        raise Failure(f"{CEF_WORKER} {describe_exit(result.returncode, CEF_WORKER_EXIT_CODES)}; "
+                      f"expected exit code {CEF_NOT_INSTALLED} ({CEF_WORKER_EXIT_CODES[CEF_NOT_INSTALLED]}).",
+                      decode(result.stdout, result.stderr))
+    return f"{CEF_WORKER} {describe_exit(CEF_NOT_INSTALLED, CEF_WORKER_EXIT_CODES)}, as expected."
 
 
 def forward_lines(stream, lines):
@@ -290,13 +320,14 @@ def main(arguments=None):
         parser.error("--timeout must be positive")
 
     directory = args.directory.resolve()
-    missing = [name for name in (WORKER, MCP_HOST, AGENT_WORKER) if not executable(directory, name).is_file()]
+    missing = [name for name in (WORKER, CEF_WORKER, MCP_HOST, AGENT_WORKER) if not executable(directory, name).is_file()]
     if missing:
         print(f"::error::{args.directory} has no {' or '.join(missing)}; expected the publish output.")
         parser.exit(1)
 
     failures = 0
-    checks = [(check_worker, executable(directory, WORKER)), (check_mcp_host, executable(directory, MCP_HOST)),
+    checks = [(check_worker, executable(directory, WORKER)), (check_cef_worker, executable(directory, CEF_WORKER)),
+              (check_mcp_host, executable(directory, MCP_HOST)),
               (check_agent_worker, executable(directory, AGENT_WORKER))]
     for check, path in checks:
         # Each helper gets a profile of its own, empty as on a first start.

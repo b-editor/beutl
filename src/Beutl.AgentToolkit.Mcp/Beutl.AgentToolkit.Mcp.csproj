@@ -26,6 +26,25 @@
                       Private="false" />
   </ItemGroup>
 
+  <!-- The HTML renderer, so that the headless host draws HTML clips too: only its own files, next to this host's. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Beutl.CefWorker\Beutl.CefWorker.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
+  <Target Name="CopyCefWorkerForMcp" AfterTargets="Build">
+    <PropertyGroup>
+      <_CefWorkerOutDir>..\Beutl.CefWorker\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</_CefWorkerOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_CefWorkerOutput Include="$(_CefWorkerOutDir)Beutl.CefWorker*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CefWorkerOutput)"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
   <Target Name="CopyFFmpegWorkerForMcp" AfterTargets="Build">
     <PropertyGroup>
       <_FFmpegWorkerOutDir>..\Beutl.FFmpegWorker\bin\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\</_FFmpegWorkerOutDir>

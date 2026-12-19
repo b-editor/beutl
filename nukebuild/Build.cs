@@ -31,6 +31,7 @@ class Build : NukeBuild
         ("Beutl.ExceptionHandler", true, false),
         ("Beutl.PackageTools.UI", true, false),
         ("Beutl.FFmpegWorker", true, true),
+        ("Beutl.CefWorker", false, false),
         ("Beutl.AgentToolkit.Mcp", false, true),
         ("Beutl.Agents.Worker", false, true),
     ];

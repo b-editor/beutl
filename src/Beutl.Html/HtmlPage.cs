@@ -1,0 +1,341 @@
+﻿using System.Buffers;
+using System.Diagnostics;
+using Beutl.FFmpegIpc;
+using Beutl.FFmpegIpc.Protocol;
+using Beutl.FFmpegIpc.Protocol.Messages;
+using Beutl.FFmpegIpc.SharedMemory;
+using Beutl.FFmpegIpc.Transport;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Html;
+
+/// <summary>What a page is opened with.</summary>
+public sealed class HtmlPageOptions
+{
+    /// <summary>The folder the page is served from; the page can read what is inside it.</summary>
+    public required string RootDirectory { get; init; }
+
+    /// <summary>The page's HTML file inside <see cref="RootDirectory"/>.</summary>
+    public string EntryFile { get; init; } = "index.html";
+
+    /// <summary>The size the page lays out at, in CSS pixels.</summary>
+    public required int Width { get; init; }
+
+    public required int Height { get; init; }
+
+    /// <summary>The frame's pixels per CSS pixel.</summary>
+    public float DeviceScaleFactor { get; init; } = 1f;
+
+    /// <summary>The values of the page's variables as a JSON object, or null for none.</summary>
+    public string? VariablesJson { get; init; }
+
+    public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+    public TimeSpan FrameTimeout { get; init; } = TimeSpan.FromSeconds(30);
+}
+
+/// <summary>A frame a page drew: premultiplied BGRA pixels in sRGB, with a transparent background.</summary>
+public sealed class HtmlPageFrame : IDisposable
+{
+    private byte[]? _pixels;
+
+    internal HtmlPageFrame(byte[] pixels, int width, int height, HtmlFrameTimings timings, IReadOnlyList<string> warnings)
+    {
+        _pixels = pixels;
+        PixelWidth = width;
+        PixelHeight = height;
+        Timings = timings;
+        Warnings = warnings;
+    }
+
+    public int PixelWidth { get; }
+
+    public int PixelHeight { get; }
+
+    public HtmlFrameTimings Timings { get; }
+
+    /// <summary>What the page reported while drawing, such as scripts that threw and requests that were blocked.</summary>
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>The pixels, row by row from the top, 4 bytes each: blue, green, red, alpha, multiplied by alpha.</summary>
+    public ReadOnlyMemory<byte> Pixels
+        => _pixels is { } pixels
+            ? pixels.AsMemory(0, PixelWidth * PixelHeight * 4)
+            : throw new ObjectDisposedException(nameof(HtmlPageFrame));
+
+    public void Dispose()
+    {
+        byte[]? pixels = Interlocked.Exchange(ref _pixels, null);
+        if (pixels is not null)
+        {
+            ArrayPool<byte>.Shared.Return(pixels);
+        }
+    }
+}
+
+/// <summary>Where the time of a frame went, in milliseconds.</summary>
+/// <param name="Seek">Seeking the page and waiting for fonts, images and media.</param>
+/// <param name="Paint">The begin frame and the paint.</param>
+/// <param name="Worker">The whole request in the worker.</param>
+/// <param name="Transfer">Copying the pixels out of the shared memory.</param>
+/// <param name="Total">The request as the caller saw it.</param>
+public readonly record struct HtmlFrameTimings(double Seek, double Paint, double Worker, double Transfer, double Total);
+
+/// <summary>An error the page or the worker reported for a request.</summary>
+public sealed class HtmlRenderException(string message, Exception? inner = null) : HtmlWorkerException(message, inner);
+
+/// <summary>
+/// A page open in the worker. Its frames are asked for by time; opening it costs a page load, so it is kept for the clip's lifetime.
+/// </summary>
+public sealed class HtmlPage : IAsyncDisposable
+{
+    private static readonly ILogger s_logger = Log.CreateLogger<HtmlPage>();
+
+    private readonly HtmlWorkerProcess _process;
+    private readonly IpcConnection _connection;
+    private readonly int _generation;
+    private readonly int _pageId;
+    private readonly SharedMemoryBuffer _buffer;
+    private readonly SemaphoreSlim _renderGate = new(1, 1);
+    private readonly TimeSpan _frameTimeout;
+    private int _disposed;
+
+    private HtmlPage(
+        HtmlWorkerProcess process, IpcConnection connection, int generation, HtmlOpenPageResponse opened, SharedMemoryBuffer buffer, TimeSpan frameTimeout)
+    {
+        _process = process;
+        _connection = connection;
+        _generation = generation;
+        _pageId = opened.PageId;
+        _buffer = buffer;
+        _frameTimeout = frameTimeout;
+        HasFrameContract = opened.HasFrameContract;
+        Duration = opened.Duration;
+        DeclarationsJson = opened.DeclarationsJson;
+        PixelWidth = opened.PixelWidth;
+        PixelHeight = opened.PixelHeight;
+        LoadMilliseconds = opened.LoadMilliseconds;
+        Warnings = opened.Warnings;
+    }
+
+    /// <summary>Whether the page defines <c>window.__hf</c>; without it the page is drawn as it loaded, whatever the time.</summary>
+    public bool HasFrameContract { get; }
+
+    /// <summary>The page's own length in seconds, when it gives one.</summary>
+    public double? Duration { get; }
+
+    /// <summary>The raw texts of the <c>data-composition-variables</c> attributes of the document, as a JSON array of strings.</summary>
+    public string? DeclarationsJson { get; }
+
+    public int PixelWidth { get; }
+
+    public int PixelHeight { get; }
+
+    public double LoadMilliseconds { get; }
+
+    public IReadOnlyList<string> Warnings { get; }
+
+    /// <summary>Whether the worker this page was opened in is still the one running.</summary>
+    public bool IsUsable => _disposed == 0 && _process.IsRunning && _process.Generation == _generation;
+
+    internal static async Task<HtmlPage> OpenAsync(HtmlWorkerProcess process, HtmlPageOptions options, CancellationToken ct)
+    {
+        if (options.Width <= 0 || options.Height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), "The page needs a size.");
+        }
+
+        IpcConnection connection = await process.EnsureStartedAsync(ct);
+        int generation = process.Generation;
+        float scale = options.DeviceScaleFactor > 0 ? options.DeviceScaleFactor : 1f;
+        long capacity = checked((long)Math.Round(options.Width * (double)scale) * (long)Math.Round(options.Height * (double)scale) * 4);
+        string name = "bt-html-" + Guid.NewGuid().ToString("N")[..16];
+        var buffer = SharedMemoryBuffer.Create(name, capacity);
+        try
+        {
+            HtmlOpenPageResponse opened = await Request<HtmlOpenPageRequest, HtmlOpenPageResponse>(
+                process,
+                connection,
+                MessageType.OpenHtmlPage,
+                MessageType.OpenHtmlPageResult,
+                new HtmlOpenPageRequest
+                {
+                    RootDirectory = options.RootDirectory,
+                    EntryFile = options.EntryFile,
+                    Width = options.Width,
+                    Height = options.Height,
+                    DeviceScaleFactor = scale,
+                    VariablesJson = options.VariablesJson,
+                    BufferName = name,
+                    BufferCapacity = capacity,
+                    ReadyTimeoutMilliseconds = (int)options.ReadyTimeout.TotalMilliseconds,
+                    FrameTimeoutMilliseconds = (int)options.FrameTimeout.TotalMilliseconds,
+                },
+                options.ReadyTimeout + options.FrameTimeout + TimeSpan.FromSeconds(10),
+                ct);
+
+            // Both ends have the mapping now; a name left behind would outlive a crash of either.
+            buffer.UnlinkPosixBackingName();
+            return new HtmlPage(process, connection, generation, opened, buffer, options.FrameTimeout);
+        }
+        catch
+        {
+            buffer.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Draws the page at <paramref name="seconds"/>.</summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">
+    /// The values of the variables for this frame as a JSON object, which the page reads through <c>getVariables()</c>. A change from
+    /// the last frame loads the page again, as a page reads them while it starts; null keeps the values the page has.
+    /// </param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public async Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson = null, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (!IsUsable)
+        {
+            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
+        }
+
+        await _renderGate.WaitAsync(ct);
+        try
+        {
+            var watch = Stopwatch.StartNew();
+            HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+                _process,
+                _connection,
+                MessageType.RenderHtmlFrame,
+                MessageType.RenderHtmlFrameResult,
+                new HtmlRenderFrameRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, Slot = 0 },
+                _frameTimeout + TimeSpan.FromSeconds(10),
+                ct);
+            double worker = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+
+            int length = checked(response.PixelWidth * response.PixelHeight * 4);
+            byte[] pixels = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                CopyOut(_buffer, pixels, length);
+            }
+            catch
+            {
+                ArrayPool<byte>.Shared.Return(pixels);
+                throw;
+            }
+
+            double transfer = watch.Elapsed.TotalMilliseconds;
+            return new HtmlPageFrame(
+                pixels,
+                response.PixelWidth,
+                response.PixelHeight,
+                new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, transfer, worker + transfer),
+                response.Warnings);
+        }
+        finally
+        {
+            _renderGate.Release();
+        }
+    }
+
+    private static unsafe void CopyOut(SharedMemoryBuffer buffer, byte[] destination, int length)
+    {
+        byte* source = buffer.AcquirePointer();
+        try
+        {
+            new ReadOnlySpan<byte>(source, length).CopyTo(destination);
+        }
+        finally
+        {
+            buffer.ReleasePointer();
+        }
+    }
+
+    private static async Task<TResponse> Request<TRequest, TResponse>(
+        HtmlWorkerProcess process,
+        IpcConnection connection,
+        MessageType requestType,
+        MessageType responseType,
+        TRequest request,
+        TimeSpan timeout,
+        CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout);
+        try
+        {
+            return await connection.RequestAsync<TRequest, TResponse>(requestType, responseType, request, limit.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // The worker did not answer in time. A worker that hangs is of no use to anyone, so it goes, and the next
+            // request starts a new one.
+            s_logger.LogError("The HTML renderer did not answer {Type} within {Timeout}; ending it", requestType, timeout);
+            process.Kill();
+            throw new HtmlWorkerException($"The HTML renderer did not answer within {timeout.TotalSeconds:0} seconds, and was ended.");
+        }
+        catch (FFmpegWorkerException ex)
+        {
+            throw new HtmlRenderException(ex.Message, ex);
+        }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            throw new HtmlWorkerException("The HTML renderer stopped while it was asked to draw a page.", ex);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_process.IsRunning && _process.Generation == _generation)
+            {
+                using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                IpcMessage request = IpcMessage.Create(
+                    _connection.NextId(), MessageType.CloseHtmlPage, new HtmlClosePageRequest { PageId = _pageId });
+                await _connection.SendAndReceiveAsync(request, limit.Token);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or FFmpegWorkerException)
+        {
+        }
+        finally
+        {
+            _buffer.Dispose();
+            _renderGate.Dispose();
+        }
+    }
+}
+
+/// <summary>Opens pages in the worker.</summary>
+public sealed class HtmlWorkerClient(HtmlWorkerProcess? process = null)
+{
+    private readonly HtmlWorkerProcess _process = process ?? HtmlWorkerProcess.Shared;
+
+    public HtmlWorkerProcess Process => _process;
+
+    /// <summary>Opens a page: the worker loads it, waits until it is ready to be seeked, and reports what it learned.</summary>
+    /// <exception cref="HtmlRuntimeMissingException">CEF is not installed.</exception>
+    /// <exception cref="HtmlRenderException">The page could not be loaded.</exception>
+    public Task<HtmlPage> OpenPageAsync(HtmlPageOptions options, CancellationToken ct = default)
+        => HtmlPage.OpenAsync(_process, options, ct);
+
+    /// <summary>Asks the worker for what it is: the CEF it runs and whether Chromium's sandbox is on.</summary>
+    public async Task<HtmlWorkerInfoResponse> QueryAsync(CancellationToken ct = default)
+    {
+        IpcConnection connection = await _process.EnsureStartedAsync(ct);
+        IpcMessage response = await connection.SendAndReceiveAsync(
+            IpcMessage.CreateSimple(connection.NextId(), MessageType.QueryHtmlWorker), ct);
+        return response.GetPayload<HtmlWorkerInfoResponse>() ?? throw new HtmlWorkerException("The HTML renderer sent no description of itself.");
+    }
+}

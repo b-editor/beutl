@@ -1,0 +1,30 @@
+<!doctype html>
+<html data-composition-variables='[
+  {"id":"color","type":"color","label":"Color","default":"#00ff00"},
+  {"id":"size","type":"number","label":"Size","default":100,"min":10,"max":300},
+  {"id":"title","type":"string","label":"Title","default":"hello"},
+  {"id":"shape","type":"enum","label":"Shape","default":"square","options":[{"value":"square","label":"Square"},{"value":"round","label":"Round"}]},
+  {"id":"visible","type":"boolean","label":"Visible","default":true}
+]'>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #box { position: absolute; top: 0; left: 0; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  // Read once, while the page starts, as most pages do.
+  var v = window.__hyperframes.getVariables();
+  var box = document.getElementById('box');
+  box.style.background = v.color;
+  box.style.width = v.size + 'px';
+  box.style.height = v.size + 'px';
+  box.style.borderRadius = v.shape === 'round' ? '50%' : '0';
+  box.style.display = v.visible ? 'block' : 'none';
+  window.__hf = { duration: 1, seek: function (t) { } };
+</script>
+</body>
+</html>

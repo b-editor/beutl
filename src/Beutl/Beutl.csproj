@@ -125,6 +125,9 @@
     <ProjectReference Include="..\Beutl.Agents.Worker\Beutl.Agents.Worker.csproj"
                       ReferenceOutputAssembly="false"
                       Private="false" />
+    <!-- Draws HTML pages with CEF in a process of its own; CopyCefWorkerForApp puts it next to the app. -->
+    <ProjectReference Include="..\Beutl.CefWorker\Beutl.CefWorker.csproj"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <!-- Skip the outer pass of the multi-targeting build, where TargetFramework and OutDir are empty. -->
@@ -140,6 +143,22 @@
     </ItemGroup>
     <Copy SourceFiles="@(_FFmpegWorkerOutput)"
           DestinationFiles="@(_FFmpegWorkerOutput->'$(OutDir)FFmpegWorker\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- The HTML renderer is MIT and built from the assemblies this app carries, so only its own files are added, next to
+       the app's, as the Nuke publish adds them. -->
+  <Target Name="CopyCefWorkerForApp"
+          AfterTargets="Build"
+          Condition="'$(NukePublish)'!='True' And '$(TargetFramework)' != ''">
+    <PropertyGroup>
+      <_CefWorkerOutDir>..\Beutl.CefWorker\bin\$(Configuration)\net11.0\$(RuntimeIdentifier)\</_CefWorkerOutDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_CefWorkerOutput Include="$(_CefWorkerOutDir)Beutl.CefWorker*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_CefWorkerOutput)"
+          DestinationFolder="$(OutDir)"
           SkipUnchangedFiles="true" />
   </Target>
 

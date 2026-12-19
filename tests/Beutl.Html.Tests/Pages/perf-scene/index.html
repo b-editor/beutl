@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; font-family: sans-serif; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  .card { position: absolute; width: 22%; height: 28%; border-radius: 24px; color: white; padding: 24px; box-sizing: border-box;
+          box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); font-size: 28px; font-weight: 700; }
+  #title { position: absolute; left: 6%; top: 8%; font-size: 72px; font-weight: 800; color: #fff; text-shadow: 0 4px 24px rgba(0, 0, 0, 0.5); }
+  #bar { position: absolute; left: 6%; bottom: 10%; height: 18px; border-radius: 9px; background: linear-gradient(90deg, #ff5a5f, #ffb400); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="title">Beutl HTML clip</div>
+  <div class="card" id="c0" style="background: linear-gradient(135deg, #4facfe, #00f2fe)">Card A</div>
+  <div class="card" id="c1" style="background: linear-gradient(135deg, #fa709a, #fee140)">Card B</div>
+  <div class="card" id="c2" style="background: linear-gradient(135deg, #a18cd1, #fbc2eb)">Card C</div>
+  <div class="card" id="c3" style="background: linear-gradient(135deg, #43e97b, #38f9d7)">Card D</div>
+  <div id="bar"></div>
+</div>
+<script>
+  var cards = [0, 1, 2, 3].map(function (i) { return document.getElementById('c' + i); });
+  var bar = document.getElementById('bar');
+  window.__hf = {
+    duration: 10,
+    seek: function (t) {
+      cards.forEach(function (card, i) {
+        var phase = t * 0.8 + i * 0.7;
+        card.style.left = (8 + 20 * i + 3 * Math.sin(phase * 2)) + '%';
+        card.style.top = (30 + 18 * Math.sin(phase)) + '%';
+        card.style.transform = 'rotate(' + (8 * Math.sin(phase * 1.5)) + 'deg) scale(' + (0.95 + 0.05 * Math.cos(phase)) + ')';
+      });
+      bar.style.width = (88 * Math.min(1, t / 10)) + '%';
+    }
+  };
+</script>
+</body>
+</html>

@@ -18,6 +18,13 @@ WORKER_WITHOUT_FFMPEG = """
     sys.exit(2 if first_start and sys.argv[1:2] == ["--pipe"] and len(sys.argv) == 3 else 99)
 """
 
+CEF_WORKER_WITHOUT_CEF = """
+    import os, sys
+    args = sys.argv[1:]
+    cef_dir = args[args.index("--cef-dir") + 1] if "--cef-dir" in args else ""
+    sys.exit(2 if args[:1] == ["--pipe"] and cef_dir and not os.path.exists(cef_dir) else 99)
+"""
+
 # Answers like the ModelContextProtocol SDK: a notification may come first, and the end of stdin ends the session.
 MCP_HOST = """
     import json, os, sys
@@ -54,10 +61,11 @@ def answering(response, after="sys.stdin.read()"):
 
 @unittest.skipIf(os.name == "nt", "the fake helpers are shell scripts")
 class SmokeTestOutputTests(unittest.TestCase):
-    def run_main(self, worker=WORKER_WITHOUT_FFMPEG, mcp=MCP_HOST, agent=AGENT_WORKER, timeout=None):
+    def run_main(self, worker=WORKER_WITHOUT_FFMPEG, mcp=MCP_HOST, agent=AGENT_WORKER, timeout=None, cef=CEF_WORKER_WITHOUT_CEF):
         """Runs main against fake helpers and returns (exit code, stdout, stderr)."""
         with tempfile.TemporaryDirectory() as directory:
-            for name, body in ((smoke.WORKER, worker), (smoke.MCP_HOST, mcp), (smoke.AGENT_WORKER, agent)):
+            for name, body in ((smoke.WORKER, worker), (smoke.CEF_WORKER, cef), (smoke.MCP_HOST, mcp),
+                               (smoke.AGENT_WORKER, agent)):
                 if body is None:
                     continue
                 script = Path(directory, f"{name}.py")
@@ -80,12 +88,13 @@ class SmokeTestOutputTests(unittest.TestCase):
             code, stdout, _ = self.run_main()
         self.assertEqual(code, 0, stdout)
         lines = stdout.splitlines()
-        self.assertEqual(lines[:2], [
+        self.assertEqual(lines[:3], [
             "Beutl.FFmpegWorker exited with 2 (FFmpeg was not found), as expected.",
+            "Beutl.CefWorker exited with 2 (CEF is not installed), as expected.",
             "Beutl.AgentToolkit.Mcp answered initialize: Fake 1.2, protocol 2025-06-18.",
         ])
-        self.assertEqual(len(lines), 3)
-        self.assertRegex(lines[2], r"^Beutl\.Agents\.Worker answered ping: Node\.js 26\.13\.1, PID \d+\.$")
+        self.assertEqual(len(lines), 4)
+        self.assertRegex(lines[3], r"^Beutl\.Agents\.Worker answered ping: Node\.js 26\.13\.1, PID \d+\.$")
 
     def test_worker_that_cannot_initialize_fails_with_its_output(self):
         code, stdout, stderr = self.run_main(worker="""
@@ -99,7 +108,7 @@ class SmokeTestOutputTests(unittest.TestCase):
         self.assertIn("\n    [ffmpeg:Error] Failed to initialize FFmpeg: Could not load file or assembly", stdout)
         # The helper's lines are indented, so none of them is read as a workflow command.
         self.assertIn("\n    ::error::from the worker\n", stdout)
-        self.assertRegex(stderr, r"^1 of 3 helpers did not come up from \S+\.\n$")
+        self.assertRegex(stderr, r"^1 of 4 helpers did not come up from \S+\.\n$")
 
     def test_worker_that_finds_ffmpeg_names_the_machine(self):
         code, stdout, _ = self.run_main(worker="raise SystemExit(3)")
@@ -115,6 +124,26 @@ class SmokeTestOutputTests(unittest.TestCase):
         code, stdout, _ = self.run_main(worker="import time; time.sleep(30)", timeout=1)
         self.assertEqual(code, 1)
         self.assertIn("::error::Beutl.FFmpegWorker did not exit within 1 s.", stdout)
+
+    def test_cef_worker_that_cannot_start_fails_with_its_output(self):
+        code, stdout, _ = self.run_main(cef="""
+            print("[cef:Error] CEF did not start.")
+            raise SystemExit(4)
+        """)
+        self.assertEqual(code, 1)
+        self.assertIn("::error::Beutl.CefWorker exited with 4 (CEF did not start); expected exit code 2 "
+                      "(CEF is not installed).\n", stdout)
+        self.assertIn("\n    [cef:Error] CEF did not start.", stdout)
+
+    def test_cef_worker_that_finds_cef_in_an_empty_folder_fails(self):
+        code, stdout, _ = self.run_main(cef="raise SystemExit(3)")
+        self.assertEqual(code, 1)
+        self.assertIn("exited with 3 (it found CEF and waited for a host)", stdout)
+
+    def test_hanging_cef_worker_times_out(self):
+        code, stdout, _ = self.run_main(cef="import time; time.sleep(30)", timeout=1)
+        self.assertEqual(code, 1)
+        self.assertIn("::error::Beutl.CefWorker did not exit within 1 s.", stdout)
 
     def test_error_response_fails(self):
         code, stdout, _ = self.run_main(mcp=answering(
@@ -207,6 +236,9 @@ class SmokeTestOutputTests(unittest.TestCase):
         code, stdout, _ = self.run_main(agent=None)
         self.assertEqual(code, 1)
         self.assertIn("has no Beutl.Agents.Worker; expected the publish output.", stdout)
+        code, stdout, _ = self.run_main(cef=None)
+        self.assertEqual(code, 1)
+        self.assertIn("has no Beutl.CefWorker; expected the publish output.", stdout)
 
     def test_timeout_must_be_positive(self):
         code, _, stderr = self.run_main(timeout=0)
