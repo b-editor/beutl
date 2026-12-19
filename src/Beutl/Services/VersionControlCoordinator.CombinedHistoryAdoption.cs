@@ -165,21 +165,30 @@ internal partial class VersionControlCoordinator
             return (null, null, null, []);
         }
 
-        string? projectRepositoryRoot = _state.OwnedService?.Repository?.RepoRoot;
-        string projectName = Path.GetFileNameWithoutExtension(GetProjectFile(project));
-        IReadOnlyList<SharedMediaFileGroup> groups = SharedMediaFiles.Collect(project);
-        if (groups.Count == 0)
+        try
         {
-            return (service, projectName, projectRepositoryRoot, []);
-        }
+            string? projectRepositoryRoot = _state.OwnedService?.Repository?.RepoRoot;
+            string projectName = Path.GetFileNameWithoutExtension(GetProjectFile(project));
+            IReadOnlyList<SharedMediaFileGroup> groups = SharedMediaFiles.Collect(project);
+            if (groups.Count == 0)
+            {
+                return (service, projectName, projectRepositoryRoot, []);
+            }
 
-        IReadOnlyList<SharedMediaPushFailure> failures = await service.PublishAsync(
-            groups,
-            projectRepositoryRoot,
-            progress,
-            cancellationToken,
-            projectName);
-        return (service, projectName, projectRepositoryRoot, failures);
+            IReadOnlyList<SharedMediaPushFailure> failures = await service.PublishAsync(
+                groups,
+                projectRepositoryRoot,
+                progress,
+                cancellationToken,
+                projectName);
+            return (service, projectName, projectRepositoryRoot, failures);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The project is pushed whatever happens to its media.
+            _logger.LogWarning(ex, "Could not push the shared media of the project before the project.");
+            return (null, null, null, []);
+        }
     }
 
     private void PublishSharedMediaPushFailure(
