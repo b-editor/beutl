@@ -2,7 +2,6 @@
 using Beutl.Editor.Html;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
-using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.Editor.Html;
