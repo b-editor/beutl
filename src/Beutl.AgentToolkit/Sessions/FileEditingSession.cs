@@ -140,7 +140,9 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         public Uri? GetElementUri(Element element)
             => session.Scene.Uri is { IsFile: true } uri ? ElementFileNaming.GetUri(uri, element.Id.Value) : null;
 
-        // A file session has no decoders of its own; a clip that gives no length for its media lasts the default, and says so.
+        // A file session has no decoders of its own, so the length of the media of a clip is not known here. A clip that gives none lasts
+        // the default when its element is made, and says so; an element that has a length keeps it, as the length that the plan gives
+        // it is a guess (HtmlPlannedElement.LengthIsGuess) that does not take its place.
         public double? GetMediaLength(string path) => null;
 
         public void Report(HtmlCompositionReport report)
