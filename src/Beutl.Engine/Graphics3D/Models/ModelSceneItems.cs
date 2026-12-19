@@ -35,11 +35,12 @@ internal static class ModelSceneItems
         result.Position.Value = position;
         result.Up.Value = up;
         result.Target.Value = position + direction * distance;
-        if (camera.Far > camera.Near)
+        float near = MathF.Max(camera.Near * scale, 0.001f);
+        float far = MathF.Max(camera.Far * scale, Vector3.Distance(position, center) + radius);
+        if (camera.Far > camera.Near && far > near)
         {
-            result.NearPlane.Value = MathF.Max(camera.Near * scale, 0.001f);
-            float farSide = Vector3.Distance(position, center) + radius;
-            result.FarPlane.Value = MathF.Max(camera.Far * scale, farSide);
+            result.NearPlane.Value = near;
+            result.FarPlane.Value = far;
         }
 
         return result;

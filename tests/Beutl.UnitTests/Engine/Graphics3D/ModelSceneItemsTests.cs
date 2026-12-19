@@ -103,6 +103,22 @@ public sealed class ModelSceneItemsTests
     }
 
     [Test]
+    public void Camera_of_a_tiny_model_keeps_its_planes_apart()
+    {
+        string path = WriteGltf(
+            "tiny.gltf",
+            [Node("CamNode", camera: 0)],
+            [0],
+            cameras: [PerspectiveCamera(60, 1, 0.1, 0.5)]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        Camera3D camera = ModelSceneItems.CreateCamera(source, 0, Matrix4x4.CreateScale(0.001f));
+
+        Assert.That(camera.FarPlane.Value, Is.GreaterThan(camera.NearPlane.Value));
+    }
+
+    [Test]
     public void Gltf_orthographic_camera_doubles_xmag_and_scales_the_width()
     {
         string path = WriteGltf(
