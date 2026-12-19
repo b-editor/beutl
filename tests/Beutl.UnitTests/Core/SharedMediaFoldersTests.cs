@@ -251,6 +251,16 @@ public class SharedMediaFoldersTests
         Assert.That(fileUri, Is.Null);
     }
 
+    // A drive is a rooted segment only on Windows, where Path.Combine would start over from it.
+    [Test]
+    [Platform("Win")]
+    public void TryResolve_RejectsADriveSegmentOnWindows()
+    {
+        var folders = new SharedMediaFolders([new("footage", Path.Combine(_root, "footage"))], Path.Combine(_root, "default"));
+
+        Assert.That(folders.TryResolve("beutl-media:footage/C:/Windows/win.ini", out _), Is.False);
+    }
+
     [Test]
     public void TryResolve_WithoutALocationUsesTheDefaultRoot()
     {

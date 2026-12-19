@@ -154,17 +154,9 @@ public sealed class SharedMediaFolders
         string filePath,
         [NotNullWhen(true)] out string? name,
         [NotNullWhen(true)] out string? location)
-        => TryGetFolder(filePath, out name, out location, out _);
-
-    internal bool TryGetFolder(
-        string filePath,
-        out string? name,
-        out string? location,
-        out bool fromDefaultRoot)
     {
         name = null;
         location = null;
-        fromDefaultRoot = false;
         if (!IsFullyQualified(filePath))
         {
             return false;
@@ -172,7 +164,6 @@ public sealed class SharedMediaFolders
 
         string? bestName = null;
         string? bestLocation = null;
-        bool bestFromDefaultRoot = false;
         foreach ((string candidateName, string candidateLocation) in Locations)
         {
             if (!IsBelow(candidateLocation, filePath))
@@ -184,7 +175,6 @@ public sealed class SharedMediaFolders
             {
                 bestName = candidateName;
                 bestLocation = candidateLocation;
-                bestFromDefaultRoot = false;
             }
         }
 
@@ -202,7 +192,6 @@ public sealed class SharedMediaFolders
                     // On a tie a named location holds the file under its own name.
                     bestName = folderName;
                     bestLocation = folderLocation;
-                    bestFromDefaultRoot = true;
                 }
             }
         }
@@ -212,9 +201,8 @@ public sealed class SharedMediaFolders
             return false;
         }
 
-        name = bestName;
+        name = bestName!;
         location = bestLocation;
-        fromDefaultRoot = bestFromDefaultRoot;
         return true;
     }
 
@@ -283,7 +271,9 @@ public sealed class SharedMediaFolders
         for (int i = 1; i < parts.Length; i++)
         {
             string segment = Uri.UnescapeDataString(parts[i]);
-            if (segment is "" or "." or ".." || segment.Contains('/') || segment.Contains('\\'))
+            // A rooted segment, such as a drive on Windows, would make Path.Combine leave the folder.
+            if (segment is "" or "." or ".." || segment.Contains('/') || segment.Contains('\\')
+                || Path.IsPathRooted(segment))
             {
                 return false;
             }

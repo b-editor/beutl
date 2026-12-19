@@ -185,18 +185,21 @@ public class SharedMediaFolderReferenceTests
         Assert.That(ImageReferences(elementPath), Is.EqualTo(new[] { "footage/logo.png" }));
     }
 
+    // Laid out as Beutl lays a project out, with the scene and its elements in a folder of their own. The project's
+    // folder is itself a folder of the default root, which must not turn the project's own files into shared ones.
     [Test]
-    public void A_project_directly_in_the_default_root_keeps_project_references_relative_and_shares_its_folders()
+    public void A_project_in_a_folder_of_the_default_root_keeps_its_own_references_relative_and_shares_the_rest()
     {
         string defaultRoot = Path.Combine(_root, "default");
-        Directory.CreateDirectory(defaultRoot);
         var folders = new SharedMediaFolders([], defaultRoot);
-        string projectPath = Path.Combine(defaultRoot, "project.bep");
-        string scenePath = Path.Combine(defaultRoot, "scene.scene");
-        string elementPath = Path.Combine(defaultRoot, "clip.belm");
-        string imagePath = Path.Combine(defaultRoot, "footage", "Shared", "logo.png");
+        string projectFolder = Path.Combine(defaultRoot, "MyProject");
+        string projectPath = Path.Combine(projectFolder, "MyProject.bep");
+        string scenePath = Path.Combine(projectFolder, "Scene", "Scene.scene");
+        string elementPath = Path.Combine(projectFolder, "Scene", "clip.belm");
+        string insideImage = Path.Combine(projectFolder, "resources", "inside.png");
+        string sharedImage = Path.Combine(defaultRoot, "footage", "Shared", "logo.png");
         (Project project, Scene scene) = CreateProject(projectPath, scenePath, folders);
-        Element element = CreateElement(elementPath, imagePath);
+        Element element = CreateElement(elementPath, insideImage, sharedImage);
         scene.Children.Add(element);
 
         CoreSerializer.StoreToUri(project, project.Uri!);
@@ -205,9 +208,34 @@ public class SharedMediaFolderReferenceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(projectJson["items"]!.AsArray().Single()!.GetValue<string>(), Is.EqualTo("scene.scene"));
-            Assert.That(sceneJson["Elements"]!["Include"]!.GetValue<string>(), Does.Not.StartWith("beutl-media:"));
-            Assert.That(ImageReferences(elementPath), Is.EqualTo(new[] { "beutl-media:footage/Shared/logo.png" }));
+            Assert.That(projectJson["items"]!.AsArray().Single()!.GetValue<string>(), Is.EqualTo("Scene/Scene.scene"));
+            Assert.That(sceneJson.ToJsonString(), Does.Not.Contain("beutl-media:"));
+            Assert.That(ImageReferences(elementPath),
+                Is.EqualTo(new[] { "../resources/inside.png", "beutl-media:footage/Shared/logo.png" }));
+        });
+    }
+
+    // A project file kept directly in the default root holds the default root's folders: they travel with it.
+    [Test]
+    public void A_project_directly_in_the_default_root_keeps_the_media_below_it_relative()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        var folders = new SharedMediaFolders([], defaultRoot);
+        string projectPath = Path.Combine(defaultRoot, "MyProject.bep");
+        string scenePath = Path.Combine(defaultRoot, "Scene", "Scene.scene");
+        string elementPath = Path.Combine(defaultRoot, "Scene", "clip.belm");
+        string imagePath = Path.Combine(defaultRoot, "footage", "Shared", "logo.png");
+        (Project project, Scene scene) = CreateProject(projectPath, scenePath, folders);
+        Element element = CreateElement(elementPath, imagePath);
+        scene.Children.Add(element);
+
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        JsonObject projectJson = ReadJson(projectPath);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(projectJson["items"]!.AsArray().Single()!.GetValue<string>(), Is.EqualTo("Scene/Scene.scene"));
+            Assert.That(ImageReferences(elementPath), Is.EqualTo(new[] { "../footage/Shared/logo.png" }));
         });
     }
 

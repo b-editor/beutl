@@ -8,21 +8,19 @@ internal static class UriHelper
     // What new Uri(path) leaves unescaped in a file path, besides ASCII letters and digits.
     private const string UnescapedPathCharacters = "-._~!$&'()*+,;=:@[]";
 
-    // How a reference to uri is written: relative to baseUri when both share a scheme.
+    // How a reference to uri is written: as a shared media reference when the file is in a shared media folder,
+    // otherwise relative to baseUri when both share a scheme.
     public static Uri ToSerializedUri(Uri uri, Uri? baseUri)
     {
+        // A file in the project travels with it, so it keeps its relative path even when the project is in a shared
+        // folder or a shared folder is in the project. That includes a project kept in a folder of the default root,
+        // whose own scenes and elements would otherwise be written as that folder's files.
         if (uri is { IsAbsoluteUri: true, IsFile: true }
-            && SharedMediaFolders.Effective.TryGetFolder(uri.LocalPath, out _, out _, out bool fromDefaultRoot))
+            && !(SharedMediaFolders.CurrentProjectFolder is { } projectFolder
+                 && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath))
+            && SharedMediaFolders.Effective.TryCreateReference(uri, out Uri? sharedReference))
         {
-            string? projectFolder = SharedMediaFolders.CurrentProjectFolder;
-            bool inProject = projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath);
-            // A file in the project keeps its relative path, also when it is in a named folder, unless it is in
-            // a folder under the default root: a project kept in the default root does not capture those folders.
-            if ((!inProject || fromDefaultRoot)
-                && SharedMediaFolders.Effective.TryCreateReference(uri, out Uri? sharedReference))
-            {
-                return sharedReference;
-            }
+            return sharedReference;
         }
 
         return SerializeRelative(uri, baseUri);
