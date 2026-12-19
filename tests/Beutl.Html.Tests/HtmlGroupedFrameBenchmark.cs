@@ -9,7 +9,6 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Decoding;
-using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;

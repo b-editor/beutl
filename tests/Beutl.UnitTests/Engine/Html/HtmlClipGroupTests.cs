@@ -408,6 +408,23 @@ public sealed class HtmlClipGroupTests
     }
 
     [Test]
+    public void Two_elements_of_the_page_itself_are_not_drawn_by_one_render()
+    {
+        FakeHtmlPageProvider provider = CreateProvider();
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            // The page is the clip with no id. Two elements of it are two pictures of it, which one render would draw once.
+            AddClips(scene, ("", 0), ("", 1), ("a", 2));
+            RenderFrame(renderer, 1).Dispose();
+
+            Assert.That(
+                provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                Is.EquivalentTo(new[] { "page", "page+a" }));
+        });
+    }
+
+    [Test]
     public void The_clips_of_a_group_are_still_there_for_the_editor_to_pick()
     {
         FakeHtmlPageProvider provider = CreateProvider();
