@@ -6,7 +6,6 @@ using Beutl.Editor.Html;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
-using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Tools;

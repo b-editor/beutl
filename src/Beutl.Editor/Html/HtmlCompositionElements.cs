@@ -3,7 +3,6 @@ using Beutl.Audio;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
-using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 

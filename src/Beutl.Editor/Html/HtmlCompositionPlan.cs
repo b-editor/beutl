@@ -1,5 +1,4 @@
-﻿using Beutl.Media;
-using Beutl.Media.Html;
+﻿using Beutl.Media.Html;
 
 namespace Beutl.Editor.Html;
 

@@ -1,0 +1,69 @@
+﻿using Beutl.ProjectSystem;
+
+namespace Beutl.Editor.Html;
+
+/// <summary>What the host of an <see cref="HtmlCompositionSync"/> gives it: a place to change the scene, and a way to say what happened.</summary>
+internal interface IHtmlCompositionHost
+{
+    /// <summary>Runs <paramref name="action"/> where the scene may be read and changed, and returns when it has run.</summary>
+    void Invoke(Action action);
+
+    /// <summary>
+    /// As <see cref="Invoke"/> for a change that is not the person's own, which waits until the edit they are making is over, and
+    /// need not be done by the time this returns.
+    /// </summary>
+    void InvokeEdit(Action action);
+
+    /// <summary>
+    /// Runs <paramref name="action"/>, which is called from inside <see cref="Invoke"/> or <see cref="InvokeEdit"/>, as one step of
+    /// the scene's history with the name, where there is a history.
+    /// </summary>
+    void Edit(Action action, string name);
+
+    /// <summary>The file that an element is saved to, or null when the scene has none to put it beside yet.</summary>
+    Uri? GetElementUri(Element element);
+
+    /// <summary>Whether a scene that is too short for what is added to it grows.</summary>
+    bool AutoAdjustDuration { get; }
+
+    /// <summary>The length of a media file in seconds, or null when it cannot be told.</summary>
+    double? GetMediaLength(string path);
+
+    /// <summary>Says that something happened that the person or the agent at the other end should know.</summary>
+    void Report(HtmlCompositionReport report);
+}
+
+internal enum HtmlCompositionReportKind
+{
+    /// <summary>Clips left the file, and so did their elements; some of them had something of Beutl's own on them.</summary>
+    ClipsRemoved,
+
+    /// <summary>What the person did could not be written to the file.</summary>
+    WriteFailed,
+
+    /// <summary>The file is gone, so its clips are left as they are.</summary>
+    FileMissing,
+
+    /// <summary>The file could not be read.</summary>
+    FileUnreadable,
+}
+
+/// <summary>A clip that left its file, and what of Beutl's own was on its element.</summary>
+internal sealed record HtmlRemovedClip(string ClipId, string Name, IReadOnlyList<string> Additions);
+
+internal sealed record HtmlCompositionReport(
+    string Path, HtmlCompositionReportKind Kind, IReadOnlyList<HtmlRemovedClip> Clips, string? Message = null);
+
+/// <summary>What reading a composition again changed in a scene.</summary>
+internal sealed record HtmlCompositionChanges(
+    string Path,
+    IReadOnlyList<string> Added,
+    IReadOnlyList<string> Removed,
+    IReadOnlyList<string> Updated,
+    IReadOnlyList<HtmlRemovedClip> LostAdditions,
+    IReadOnlyList<string> Notes)
+{
+    public static HtmlCompositionChanges None(string path) => new(path, [], [], [], [], []);
+
+    public bool IsEmpty => Added.Count == 0 && Removed.Count == 0 && Updated.Count == 0;
+}

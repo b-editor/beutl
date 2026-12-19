@@ -1,0 +1,337 @@
+﻿using System.Collections.Specialized;
+using System.Text;
+using System.Text.Json;
+using Beutl.Audio;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Editor.Html;
+
+// Following the elements of the scene, and the placements of the compositions they belong to.
+internal sealed partial class HtmlCompositionSync
+{
+    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            FollowChildren(e);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // What an element holds can be anything a file says; it must never break an edit of the scene.
+            s_logger.LogError(ex, "Following the elements of scene {Scene} failed.", _scene.Id.Value);
+        }
+    }
+
+    private void FollowChildren(NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (Element element in _watched.Keys.ToArray())
+            {
+                Untrack(element);
+            }
+
+            foreach (Element element in _scene.Children.ToArray())
+            {
+                Track(element);
+            }
+
+            return;
+        }
+
+        if (e.OldItems is not null)
+        {
+            foreach (Element element in e.OldItems.OfType<Element>())
+            {
+                Untrack(element);
+            }
+        }
+
+        if (e.NewItems is not null)
+        {
+            foreach (Element element in e.NewItems.OfType<Element>())
+            {
+                Track(element);
+            }
+        }
+    }
+
+    private void Track(Element element)
+    {
+        if (_watched.ContainsKey(element))
+        {
+            return;
+        }
+
+        var subscriptions = new List<IDisposable>();
+        _watched[element] = subscriptions;
+
+        // What an element holds can change after it is in the scene, and it may come to hold the clip that ties it to a file.
+        void OnObjects(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (!_disposed)
+            {
+                Untrack(element);
+                Track(element);
+            }
+        }
+
+        element.Objects.CollectionChanged += OnObjects;
+        subscriptions.Add(new Unsubscribe(() => element.Objects.CollectionChanged -= OnObjects));
+
+        if (HtmlCompositionElements.FindTie(element) is not { } tie || HtmlCompositionElements.GetPath(tie) is not { } path)
+        {
+            return;
+        }
+
+        Placement placement = EnsurePlacement(path);
+        void Timing(object? sender, EventArgs e) => Mark(element, DirtyKinds.Timing);
+        void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
+        void Media(object? sender, EventArgs e) => Mark(element, DirtyKinds.Media);
+        Subscribe(subscriptions, element.Start, Timing);
+        Subscribe(subscriptions, element.Length, Timing);
+        Subscribe(subscriptions, element.ZIndex, Layer);
+        foreach (EngineObject obj in element.Objects)
+        {
+            switch (obj)
+            {
+                case SourceVideo video:
+                    Subscribe(subscriptions, video.OffsetPosition, Media);
+                    Subscribe(subscriptions, video.Speed, Media);
+                    break;
+                case Sound sound:
+                    Subscribe(subscriptions, sound.OffsetPosition, Media);
+                    Subscribe(subscriptions, sound.Speed, Media);
+                    Subscribe(subscriptions, sound.Gain, Media);
+                    break;
+                case HtmlClip clip when clip.IsEnabled.Value:
+                    TrackVariables(element, clip, placement, subscriptions);
+                    break;
+            }
+        }
+    }
+
+    private static void Subscribe<T>(List<IDisposable> subscriptions, IProperty<T> property, EventHandler handler)
+    {
+        void OnChanged(object? sender, PropertyValueChangedEventArgs<T> e) => handler(sender, EventArgs.Empty);
+        property.ValueChanged += OnChanged;
+        subscriptions.Add(new Unsubscribe(() => property.ValueChanged -= OnChanged));
+    }
+
+    private void TrackVariables(Element element, HtmlClip clip, Placement placement, List<IDisposable> subscriptions)
+    {
+        void Watch(HtmlVariable variable)
+        {
+            void Changed(object? sender, EventArgs e) => MarkVariable(placement, variable);
+            switch (variable)
+            {
+                case HtmlTextVariable text:
+                    Subscribe(subscriptions, text.Value, Changed);
+                    break;
+                case HtmlNumberVariable number:
+                    Subscribe(subscriptions, number.Value, Changed);
+                    break;
+                case HtmlColorVariable color:
+                    Subscribe(subscriptions, color.Value, Changed);
+                    break;
+                case HtmlBooleanVariable boolean:
+                    Subscribe(subscriptions, boolean.Value, Changed);
+                    break;
+            }
+        }
+
+        foreach (HtmlVariable variable in clip.Variables)
+        {
+            Watch(variable);
+        }
+
+        void OnVariables(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            if (e.NewItems is not null)
+            {
+                foreach (HtmlVariable variable in e.NewItems.OfType<HtmlVariable>())
+                {
+                    Watch(variable);
+                }
+            }
+        }
+
+        clip.Variables.CollectionChanged += OnVariables;
+        subscriptions.Add(new Unsubscribe(() => clip.Variables.CollectionChanged -= OnVariables));
+    }
+
+    private void Untrack(Element element)
+    {
+        if (_watched.Remove(element, out List<IDisposable>? subscriptions))
+        {
+            foreach (IDisposable subscription in subscriptions)
+            {
+                subscription.Dispose();
+            }
+        }
+    }
+
+    private sealed class Unsubscribe(Action action) : IDisposable
+    {
+        private Action? _action = action;
+
+        public void Dispose() => Interlocked.Exchange(ref _action, null)?.Invoke();
+    }
+
+    // ---------------------------------------------------------------- placements
+
+    [Flags]
+    private enum DirtyKinds
+    {
+        None = 0,
+        Timing = 1,
+        Layer = 2,
+        Media = 4,
+    }
+
+    private sealed class Placement(string path)
+    {
+        public string Path { get; } = path;
+
+        /// <summary>What the file held when it was last read or written.</summary>
+        public string? LastText { get; set; }
+
+        public Encoding Encoding { get; set; } = new UTF8Encoding(false);
+
+        public FileSystemWatcher? Watcher { get; set; }
+
+        /// <summary>The clips whose elements were changed since the file was written, and how.</summary>
+        public Dictionary<string, DirtyKinds> Dirty { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The variables whose values were changed since the file was written, with the clip they were changed on.</summary>
+        public Dictionary<string, HtmlVariable> DirtyVariables { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>The attributes of each clip that give its layer and its media, as the file had them when it was last read.</summary>
+        public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
+        public Dictionary<string, JsonElement> Defaults { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
+        public MediaTime? PageLength { get; set; }
+
+        /// <summary>Whether the watcher said it lost its folder or its events, which is a reason to start another.</summary>
+        public volatile bool WatcherFailed;
+
+        public bool ReportedUnreadable { get; set; }
+    }
+
+    private readonly record struct ClipRaw(
+        int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);
+
+    private Placement EnsurePlacement(string path)
+    {
+        lock (_gate)
+        {
+            if (_placements.TryGetValue(path, out Placement? existing))
+            {
+                return existing;
+            }
+
+            var placement = new Placement(path);
+            _placements[path] = placement;
+            if (Watches)
+            {
+                placement.Watcher = TryWatch(path);
+            }
+
+            if (_following)
+            {
+                // A composition that is added to the scene is read once, so that its elements and the file know each other.
+                ScheduleReload(path);
+            }
+
+            return placement;
+        }
+    }
+
+    // A watcher that failed, or that could not be made while its folder was away, is made again.
+    private void Rewatch(Placement placement)
+    {
+        if (!Watches || _disposed)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (placement.Watcher is not null && !placement.WatcherFailed)
+            {
+                return;
+            }
+
+            placement.Watcher?.Dispose();
+            placement.WatcherFailed = false;
+            placement.Watcher = TryWatch(placement.Path);
+        }
+    }
+
+    private FileSystemWatcher? TryWatch(string path)
+    {
+        try
+        {
+            string? folder = Path.GetDirectoryName(path);
+            if (folder is null || !Directory.Exists(folder))
+            {
+                return null;
+            }
+
+            string name = Path.GetFileName(path);
+            var watcher = new FileSystemWatcher(folder)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size | NotifyFilters.CreationTime,
+                IncludeSubdirectories = false,
+            };
+            void Changed(string? changed)
+            {
+                if (changed is not null && string.Equals(changed, name, PathComparer == StringComparer.Ordinal ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+                {
+                    ScheduleReload(path);
+                }
+            }
+
+            watcher.Changed += (_, e) => Changed(e.Name);
+            watcher.Created += (_, e) => Changed(e.Name);
+            watcher.Deleted += (_, e) => Changed(e.Name);
+            watcher.Renamed += (_, e) =>
+            {
+                Changed(e.Name);
+                Changed(e.OldName);
+            };
+            // Events that were lost, or a folder that went: the file is read again, which tells what is the case, and a new
+            // watcher is started for a folder that is back.
+            watcher.Error += (_, _) =>
+            {
+                lock (_gate)
+                {
+                    if (_placements.TryGetValue(path, out Placement? placement))
+                    {
+                        placement.WatcherFailed = true;
+                    }
+                }
+
+                ScheduleReload(path);
+            };
+            watcher.EnableRaisingEvents = true;
+            return watcher;
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or PlatformNotSupportedException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "The folder of the composition {Path} could not be watched.", path);
+            return null;
+        }
+    }
+}
