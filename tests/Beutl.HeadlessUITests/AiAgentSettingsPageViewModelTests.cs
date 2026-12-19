@@ -540,12 +540,12 @@ public sealed class AiAgentSettingsPageViewModelTests
     }
 
     [AvaloniaTest]
-    [TestCase("skills", "skills/agents", true, false)]
-    [TestCase("agents/skills", "agents", false, false)]
-    [TestCase("shared", "shared", true, true)]
-    [TestCase("skills", "skills/agents", true, true)]
+    [TestCase("skills", "skills/agents", true, null)]
+    [TestCase("agents/skills", "agents", false, null)]
+    [TestCase("shared", "shared", true, "toml")]
+    [TestCase("skills", "skills/agents", true, "md")]
     public async Task Overlapping_destinations_preserve_the_unchecked_component(
-        string skills, string agents, bool removeSkills, bool legacy)
+        string skills, string agents, bool removeSkills, string? legacyExtension)
     {
         string path = AgentToolkitInstallManifestStore.GetDefaultPath();
         File.Delete(path);
@@ -558,10 +558,22 @@ public sealed class AiAgentSettingsPageViewModelTests
         await vm.InstallAsync();
 
         var manifest = AgentToolkitInstallManifestStore.Load(path)!;
+        if (legacyExtension is not null)
+        {
+            string directory = Path.GetDirectoryName(manifest.Files.First(f => f.Kind == AgentToolkitAssetKind.Subagent).Path)!;
+            string retired = Path.Combine(directory, $"beutl-agent-quality-reviewer.{legacyExtension}");
+            File.WriteAllText(retired, "legacy");
+            var record = new InstalledFileRecord(retired, AgentToolkitInstallManifestStore.ComputeContentHash("legacy"))
+            {
+                Kind = AgentToolkitAssetKind.Subagent,
+            };
+            manifest = manifest with { Files = [.. manifest.Files, record] };
+        }
+
         var keep = removeSkills ? AgentToolkitAssetKind.Subagent : AgentToolkitAssetKind.Skill;
         string[] expected = manifest.Files.Where(f => f.Kind == keep).Select(f => f.Path).ToArray();
         Assert.That(expected, Is.Not.Empty);
-        if (legacy)
+        if (legacyExtension is not null)
             AgentToolkitInstallManifestStore.Save(path, manifest with
             {
                 Files = manifest.Files.Select(f => f with { Kind = null }).ToArray(),
@@ -583,6 +595,7 @@ public sealed class AiAgentSettingsPageViewModelTests
         Assert.That(offered, Is.Not.Null);
         Assert.That(offered!.Skills is null, Is.EqualTo(removeSkills));
         Assert.That(offered.Subagents is null, Is.EqualTo(!removeSkills));
+        Assert.That(expected.Any(File.Exists), Is.False);
         Assert.That(vm.IsInstalled.Value, Is.False);
     }
 

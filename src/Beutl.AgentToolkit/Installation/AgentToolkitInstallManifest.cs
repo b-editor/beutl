@@ -7,6 +7,15 @@ namespace Beutl.AgentToolkit.Installation;
 public sealed record InstalledFileRecord(string Path, string Sha256)
 {
     public AgentToolkitAssetKind? Kind { get; init; }
+
+    // The complete set shipped before Kind was recorded, including the retired quality reviewer.
+    // Keep this independent of the current bundle so removing an agent cannot turn it into a skill.
+    internal AgentToolkitAssetKind EffectiveKind => Kind ?? (System.IO.Path.GetFileNameWithoutExtension(Path) switch
+    {
+        "beutl-agent-timeline-builder" or "beutl-agent-look-applier" or "beutl-agent-quality-reviewer"
+            => AgentToolkitAssetKind.Subagent,
+        _ => AgentToolkitAssetKind.Skill,
+    });
 }
 
 /// <summary>

@@ -758,7 +758,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
 
     private static bool BelongsTo(InstalledFileRecord file, AgentToolkitAssetKind kind, string? root)
     {
-        if (root is null || (file.Kind ?? BundledAgentToolkitAssets.LegacyKind(file.Path)) != kind)
+        if (root is null || file.EffectiveKind != kind)
             return false;
 
         string path = file.Path;
