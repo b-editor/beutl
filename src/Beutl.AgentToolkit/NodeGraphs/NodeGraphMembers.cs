@@ -245,6 +245,8 @@ internal static class NodeGraphMembers
 
         try
         {
+            // A time shows as a TimeSpan string, as in a document, where a count of flicks would read back as seconds.
+            using IDisposable strings = MediaTimeJsonConverter.WriteTimeSpanStrings();
             return CoreSerializer.SerializeToJsonNode(value);
         }
         catch (Exception)
@@ -271,6 +273,8 @@ internal static class NodeGraphMembers
         object? value;
         try
         {
+            // The value is the agent's, so a time in it is seconds, as in apply_edit.
+            using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
             value = EnumJsonValueNormalizer.Deserialize(json, type);
         }
         catch (Exception ex)
@@ -347,8 +351,9 @@ internal static class NodeGraphMembers
 
         try
         {
-            // Times read on the project's frame grid, as apply_edit reads them.
+            // Times read on the project's frame grid, as apply_edit reads them, and a time among the values is seconds.
             using IDisposable? grid = frameRate is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null;
+            using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
             var animation = (IKeyFrameAnimation)CoreSerializer.DeserializeFromJsonObject(
                 expanded, typeof(KeyFrameAnimation<>).MakeGenericType(valueType));
             KeyFrameShorthand.SortKeyFramesByKeyTime(animation.KeyFrames);

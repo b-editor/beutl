@@ -1,11 +1,11 @@
 ﻿using System.Globalization;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Collections;
+using Beutl.JsonConverters;
 
 namespace Beutl.AgentToolkit.Documents;
 
@@ -43,18 +43,12 @@ internal static class KeyFrameShorthand
         var keyFrames = new JsonArray();
         for (int i = 0; i < entries.Count; i++)
         {
-            (double seconds, JsonNode? value, string? easing) = ReadEntry(entries[i], i);
-            if (!double.IsFinite(seconds) || seconds < TimeSpan.MinValue.TotalSeconds || seconds > TimeSpan.MaxValue.TotalSeconds)
-            {
-                throw Rejected(
-                    $"Keyframe {i} in '{PropertyName}' has a time outside the representable range.",
-                    "Give the time in seconds within TimeSpan range; 1e20 and NaN are not times.");
-            }
+            (TimeSpan time, JsonNode? value, string? easing) = ReadEntry(entries[i], i);
 
             var keyFrame = new JsonObject
             {
                 ["$type"] = keyFrameType,
-                [nameof(IKeyFrame.KeyTime)] = TimeSpan.FromSeconds(seconds).ToString("c", CultureInfo.InvariantCulture),
+                [nameof(IKeyFrame.KeyTime)] = time.ToString("c", CultureInfo.InvariantCulture),
                 ["Value"] = value?.DeepClone()
             };
 
@@ -102,12 +96,12 @@ internal static class KeyFrameShorthand
         }
     }
 
-    private static (double Seconds, JsonNode? Value, string? Easing) ReadEntry(JsonNode? entry, int index)
+    private static (TimeSpan Time, JsonNode? Value, string? Easing) ReadEntry(JsonNode? entry, int index)
     {
         switch (entry)
         {
             case JsonArray tuple when tuple.Count is 2 or 3:
-                return (ReadSeconds(tuple[0], index), tuple[1], tuple.Count == 3 ? ReadEasing(tuple[2], index) : null);
+                return (ReadTime(tuple[0], index), tuple[1], tuple.Count == 3 ? ReadEasing(tuple[2], index) : null);
             case JsonObject obj:
                 JsonNode? time = obj["t"] ?? obj["keyTime"] ?? obj["KeyTime"];
                 JsonNode? value;
@@ -121,7 +115,7 @@ internal static class KeyFrameShorthand
                 }
 
                 JsonNode? easing = obj["easing"] ?? obj["Easing"];
-                return (ReadSeconds(time, index), value, ReadEasing(easing, index));
+                return (ReadTime(time, index), value, ReadEasing(easing, index));
             default:
                 throw Rejected(
                     $"Keyframe {index} in '{PropertyName}' is neither a [seconds, value, easing?] array nor an object.",
@@ -148,34 +142,25 @@ internal static class KeyFrameShorthand
             "Give the easing as a bare type name string such as \"CubicEaseOut\", or omit it for linear.");
     }
 
-    private static double ReadSeconds(JsonNode? node, int index)
+    // A time is written as everywhere else an agent writes one: seconds, as a number or as a text, or a TimeSpan string.
+    private static TimeSpan ReadTime(JsonNode? node, int index)
     {
-        // A JsonValue keeps the CLR type it was constructed from, so a literal 0 does not answer
-        // TryGetValue<double>; every numeric backing type has to be tried explicitly.
-        if (node is JsonValue value)
+        if (AgentTime.TryRead(node, out TimeSpan time))
         {
-            if (value.TryGetValue(out double asDouble)) return asDouble;
-            if (value.TryGetValue(out float asFloat)) return asFloat;
-            if (value.TryGetValue(out decimal asDecimal)) return (double)asDecimal;
-            if (value.TryGetValue(out long asLong)) return asLong;
-            if (value.TryGetValue(out int asInt)) return asInt;
-            if (value.TryGetValue(out JsonElement element)
-                && element.ValueKind == JsonValueKind.Number
-                && element.TryGetDouble(out double asElement))
-            {
-                return asElement;
-            }
+            return time;
+        }
 
-            if (value.TryGetValue(out string? text)
-                && TimeSpan.TryParse(text, CultureInfo.InvariantCulture, out TimeSpan parsed))
-            {
-                return parsed.TotalSeconds;
-            }
+        // A number that no time can be, as 1e20 and NaN are not.
+        if (AgentTime.TryReadSeconds(node, out _))
+        {
+            throw Rejected(
+                $"Keyframe {index} in '{PropertyName}' has a time outside the representable range.",
+                "Give the time in seconds within TimeSpan range; 1e20 and NaN are not times.");
         }
 
         throw Rejected(
             $"Keyframe {index} in '{PropertyName}' has no readable time.",
-            "Give the time as seconds (0.4) or as a TimeSpan string (\"00:00:00.4000000\").");
+            $"Give the time as {AgentTime.Forms}.");
     }
 
     private static Type ResolveEasing(string name)

@@ -8,6 +8,7 @@ using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Workspace;
+using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -98,6 +99,7 @@ public sealed partial class QueryTools(
                 "Read read_document_summary for scene and element handles, or search_elements for specific clips or objects; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
                 "Use list_markers, add_marker, edit_marker, and remove_marker to read and leave notes on the scene timeline, points on the preview frame, elements, or specific properties. read_document_summary reports marker counts when markers are present.",
                 "Use apply_edit with schemaVersion=1 and an Id-based merge patch (inline or via patchPath for large script-generated JSON files). Unmentioned siblings are preserved; full desired documents (inline or via desiredPath) are authoritative. undo/redo operate on the session history.",
+                $"A time you write, in a document or in a tool parameter that takes one (create_project's duration, add_scene's start and duration), is {AgentTime.Forms}. A JSON number or a text of digits alone is seconds, never days or flicks. A document shows its times as TimeSpan strings.",
                 "Before editing a scene that may have changed since your last turn, call read_history(sinceLastSelfEdit: true) to see the edits other actors (the user, another agent thread, another MCP client) made after your own last edit. Preserve those changes unless the user asks you to change them.",
                 "Give every object its own Element, even when there are over a hundred, so a person can select and retime it on the timeline. When a flow operator takes several inputs, put them on separate rows with a PortalObject instead of listing them in its Element.",
                 "Use natural, content-based element names in the user's language and compact ZIndex values. PortalObject.Count is a relative inclusive layer span and must remain consistent when layers move.",
