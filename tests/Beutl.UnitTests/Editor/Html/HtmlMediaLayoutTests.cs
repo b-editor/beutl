@@ -172,6 +172,79 @@ public sealed class HtmlMediaLayoutTests
         }
     }
 
+    // The clip is 4 s long; a fade in its first or its last 0.05 s is short beside it, as a fade of half a second is in a long clip.
+    // The first case fades it in, the second fades it out.
+    [TestCase(0.05, 10.0)]
+    [TestCase(-1.0, 3.95)]
+    public void An_image_the_page_fades_at_an_end_of_its_clip_stays_in_the_page(double fadedBefore, double fadedAfter)
+    {
+        var provider = new FakeProvider((seconds, id) => id == "pic"
+            ? Shown("pic", opacity: seconds < fadedBefore || seconds > fadedAfter ? 0.3 : 1)
+            : null);
+
+        HtmlCompositionImport import = Prepare(provider);
+        Element pic = Named(import, "pic");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pic.Objects.OfType<SourceImage>(), Is.Empty, "an image of Beutl's would not fade");
+            Assert.That(pic.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("pic"));
+            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("fades"));
+        }
+    }
+
+    [Test]
+    public void An_image_whose_picture_is_animated_stays_in_the_page()
+    {
+        var provider = new FakeProvider((_, id) => id == "pic" ? Shown("pic") : null);
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file, new HtmlCompositionServices(
+            MediaSize: (_, _) => (40, 20), Pages: provider, IsAnimated: path => Path.GetFileName(path) == "pic.png"));
+        Element pic = Named(import, "pic");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pic.Objects.OfType<SourceImage>(), Is.Empty, "an image of Beutl's shows the first frame only");
+            Assert.That(pic.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("pic"));
+            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("animated"));
+        }
+    }
+
+    [Test]
+    public void A_picture_of_more_than_one_frame_is_animated_and_one_of_a_single_frame_is_not()
+    {
+        string still = Path.Combine(_folder, "still.gif");
+        string animated = Path.Combine(_folder, "animated.gif");
+        File.WriteAllBytes(still, Gif(frames: 1));
+        File.WriteAllBytes(animated, Gif(frames: 2));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(HtmlCompositionFiles.IsAnimatedImage(animated), Is.True);
+            Assert.That(HtmlCompositionFiles.IsAnimatedImage(still), Is.False);
+            Assert.That(HtmlCompositionFiles.IsAnimatedImage(Path.Combine(_folder, "pic.png")), Is.False, "an empty file is no picture");
+        }
+    }
+
+    // A GIF of one pixel with the given number of frames, black and white by turns.
+    private static byte[] Gif(int frames)
+    {
+        var bytes = new List<byte>();
+        bytes.AddRange("GIF89a"u8.ToArray());
+        // 1 by 1, a global color table of two colors: black and white.
+        bytes.AddRange([0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF]);
+        for (int i = 0; i < frames; i++)
+        {
+            // A tenth of a second each, then the frame: the pixel of color 0 or 1 (LZW, codes clear, color, end).
+            bytes.AddRange([0x21, 0xF9, 0x04, 0x00, 0x0A, 0x00, 0x00, 0x00]);
+            bytes.AddRange([0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]);
+            bytes.AddRange([0x02, 0x02, i % 2 == 0 ? (byte)0x44 : (byte)0x4C, 0x01, 0x00]);
+        }
+
+        bytes.Add(0x3B);
+        return [.. bytes];
+    }
+
     [Test]
     public void A_video_whose_size_Beutl_cannot_tell_is_still_Beutls_own_with_the_size_the_browser_gives_it()
     {
