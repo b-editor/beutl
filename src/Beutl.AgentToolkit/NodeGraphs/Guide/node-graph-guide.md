@@ -7,7 +7,7 @@ A node graph composes nodes connected by wires. Shader nodes in it run GLSL pass
 - `NodeGraphFilterEffect` ({NodeGraphFilterEffect}) is an effect: add it where effects go, as a drawable's `FilterEffect` or in a `FilterEffectGroup`'s `Children`. Its graph reads the layer from a `FilterEffectInputNode` and replaces the layer with what reaches an `OutputNode`. Without a `FilterEffectInputNode`, or with nothing reaching an `OutputNode`, the layer passes through unchanged.
 - `NodeGraphDrawable` ({NodeGraphDrawable}) is an object of `Element.Objects`; it draws what reaches its `OutputNode`.
 
-Add either one with apply_edit and take its Id from createdIds; a new one holds an empty graph. That Id is the graphId of read_node_graph and edit_node_graph. A group or loop node's Id names its inner graph.
+Add either one with apply_edit and take its Id from createdIds (a large edit lists only the entities it inserted itself, so read the Element with read_document and its rootId); a new one holds an empty graph. That Id is the graphId of read_node_graph and edit_node_graph. A group or loop node's Id names its inner graph.
 
 ## Editing
 
