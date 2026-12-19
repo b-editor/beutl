@@ -1,10 +1,18 @@
 ﻿using Beutl.Graphics;
+using Beutl.Html;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Rendering;
 
 internal static class HtmlClipDiagnostics
 {
+    // That the headless host downloaded CEF while this render waited for it, said once; null when it did not.
+    public static string? TakeInstallNote(DecoderRegistry? decoders)
+        => decoders?.HtmlPages is CefHtmlPageProvider { InstallPolicy: { } policy }
+            ? policy.TakeInstallSummary()
+            : null;
+
     // The reasons the HTML clips of a scene that was just rendered could not draw their pages, one line each.
     public static IReadOnlyList<string> CollectRenderFailures(Scene scene)
     {

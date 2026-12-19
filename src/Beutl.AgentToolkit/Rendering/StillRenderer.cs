@@ -49,12 +49,19 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         }
 
         StillFrameVisibilityAnalysis analysis = AnalyzeFrameVisibility(snapshot);
+        List<string> warnings = [.. analysis.Warnings, .. graphFailures];
+        // A render that waited for CEF to be downloaded says so, since it took far longer than a render does.
+        if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
+        {
+            warnings.Add(installNote);
+        }
+
         return new RenderStillResponse(
             outputPath,
             snapshot.Width,
             snapshot.Height,
             time.ToTimeSpan().ToString("c"),
-            [.. analysis.Warnings, .. graphFailures],
+            warnings,
             analysis,
             CreateActiveElementSummaries(scene, time));
     }

@@ -176,6 +176,11 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                     {
                         warnings.AddRange(graphWarnings);
                     }
+
+                    if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
+                    {
+                        warnings.Add(installNote);
+                    }
                 },
             };
 

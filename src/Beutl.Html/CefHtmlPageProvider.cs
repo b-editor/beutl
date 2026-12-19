@@ -22,6 +22,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         _client = client ?? new HtmlWorkerClient();
     }
 
+    /// <summary>What happens when CEF is not installed, or null when nothing is done about it.</summary>
+    public ICefInstallPolicy? InstallPolicy => _installPolicy;
+
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

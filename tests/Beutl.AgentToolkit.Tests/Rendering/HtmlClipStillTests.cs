@@ -82,6 +82,44 @@ public sealed class HtmlClipStillTests
         Assert.That(response.Warnings, Has.Some.Contain("no browser"));
     }
 
+    [Test]
+    public async Task A_render_that_waited_for_the_download_of_CEF_says_so_once()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var policy = new SummarizingPolicy("CEF was downloaded (298 MB) and installed in 41 s.");
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new CefHtmlPageProvider(policy) };
+        var scene = new Scene(160, 90, "empty")
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
+        };
+        var renderer = new StillRenderer(decoders);
+
+        RenderStillResponse first = await renderer.RenderAsync(
+            scene, MediaTime.Zero, Path.Combine(dir, "first.png"), 1, CancellationToken.None, TestFonts.Manager);
+        RenderStillResponse second = await renderer.RenderAsync(
+            scene, MediaTime.Zero, Path.Combine(dir, "second.png"), 1, CancellationToken.None, TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Warnings, Has.Some.EqualTo("CEF was downloaded (298 MB) and installed in 41 s."));
+            Assert.That(second.Warnings, Has.None.Contain("CEF was downloaded"));
+        });
+    }
+
+    private sealed class SummarizingPolicy(string summary) : ICefInstallPolicy
+    {
+        private string? _summary = summary;
+
+        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure)
+        {
+            failure = "not used";
+            return false;
+        }
+
+        public string? TakeInstallSummary() => Interlocked.Exchange(ref _summary, null);
+    }
+
     private static HtmlClip CreateClip(string dir)
     {
         string page = Path.Combine(dir, "page");

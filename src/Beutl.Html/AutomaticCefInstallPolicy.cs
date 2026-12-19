@@ -1,4 +1,6 @@
-﻿using Beutl.Logging;
+﻿using System.Diagnostics;
+using System.Globalization;
+using Beutl.Logging;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Html;
@@ -15,6 +17,7 @@ public sealed class AutomaticCefInstallPolicy : ICefInstallPolicy
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _lastFailure;
     private long _lastFailureTicks;
+    private string? _summary;
 
     public AutomaticCefInstallPolicy()
         : this(static () => new CefInstaller())
@@ -22,6 +25,9 @@ public sealed class AutomaticCefInstallPolicy : ICefInstallPolicy
     }
 
     internal AutomaticCefInstallPolicy(Func<CefInstaller> installerFactory) => _installerFactory = installerFactory;
+
+    /// <summary>Says, once, that this policy downloaded CEF while a page waited for it, with the size and the time it took.</summary>
+    public string? TakeInstallSummary() => Interlocked.Exchange(ref _summary, null);
 
     /// <summary>How long after a download failed the next page does not try it again, since every frame asks.</summary>
     internal TimeSpan RetryDelay { get; set; } = TimeSpan.FromMinutes(5);
@@ -62,9 +68,13 @@ public sealed class AutomaticCefInstallPolicy : ICefInstallPolicy
                 "CEF is needed to draw an HTML page and is not installed; downloading {Megabytes:0.#} MB from {Url}",
                 installer.DownloadSize / 1048576.0, installer.DownloadUrl);
             var progress = new LoggingProgress();
+            var watch = Stopwatch.StartNew();
             Task.Run(() => installer.InstallAsync(progress, cancellationToken), cancellationToken).GetAwaiter().GetResult();
             s_logger.LogInformation("CEF is installed in {Directory}", installer.InstallDirectory);
             _lastFailure = null;
+            _summary = string.Create(
+                CultureInfo.InvariantCulture,
+                $"CEF, which draws HTML pages, was not installed, so it was downloaded ({installer.DownloadSize / 1048576.0:0.#} MB) and installed in {watch.Elapsed.TotalSeconds:0} s; it is kept for later renders.");
             return true;
         }
         catch (OperationCanceledException)
