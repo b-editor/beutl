@@ -6,6 +6,7 @@ using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.SharedMemory;
 using Beutl.FFmpegIpc.Transport;
+using Beutl.Graphics;
 using Beutl.Logging;
 using Beutl.Media.Html;
 using Microsoft.Extensions.Logging;
@@ -356,7 +357,8 @@ public sealed class HtmlPage : IAsyncDisposable
 
     /// <summary>
     /// Asks the page where the browser paints each of its top-level timed clips at <paramref name="seconds"/>, which takes a seek and
-    /// paints nothing: a clip painted above another has a greater number. A clip with no box, such as one that is not displayed, has none.
+    /// paints nothing: a clip painted above another has a greater number, and a clip that paints nothing, such as one that is hidden, has
+    /// 0.
     /// </summary>
     /// <param name="seconds">The time passed to <c>window.__hf.seek</c>, so that clips that the page builds in its seek are there.</param>
     /// <param name="variablesJson">The values of the variables, as in <see cref="RenderAsync(double, string?, string?, CancellationToken)"/>.</param>
@@ -364,6 +366,30 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public async Task<IReadOnlyDictionary<string, int>> QueryPaintOrderAsync(double seconds, string? variablesJson, CancellationToken ct)
+    {
+        IReadOnlyDictionary<string, HtmlClipInfo> clips = await QueryClipsAsync(seconds, variablesJson, includeStyles: false, ct);
+        var order = new Dictionary<string, int>(clips.Count, StringComparer.Ordinal);
+        foreach ((string id, HtmlClipInfo clip) in clips)
+        {
+            order[id] = clip.PaintOrder;
+        }
+
+        return order;
+    }
+
+    /// <summary>
+    /// Asks the page what it knows of each of its top-level timed clips at <paramref name="seconds"/>: where the browser paints it, as
+    /// <see cref="QueryPaintOrderAsync"/> says, and, with <paramref name="includeStyles"/>, what its style does to what is behind it.
+    /// It takes a seek and paints nothing.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>, so that clips that the page builds in its seek are there.</param>
+    /// <param name="variablesJson">The values of the variables, as in <see cref="RenderAsync(double, string?, string?, CancellationToken)"/>.</param>
+    /// <param name="includeStyles">Whether to read the computed style of each clip and of what is in it as well.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public async Task<IReadOnlyDictionary<string, HtmlClipInfo>> QueryClipsAsync(
+        double seconds, string? variablesJson, bool includeStyles, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -380,21 +406,44 @@ public sealed class HtmlPage : IAsyncDisposable
                 _connection,
                 MessageType.QueryHtmlPage,
                 MessageType.QueryHtmlPageResult,
-                new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson },
+                new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
-            var order = new Dictionary<string, int>(response.Clips.Length, StringComparer.Ordinal);
+            var clips = new Dictionary<string, HtmlClipInfo>(response.Clips.Length, StringComparer.Ordinal);
             foreach (HtmlClipFact clip in response.Clips)
             {
-                order[clip.Id] = clip.PaintOrder;
+                clips[clip.Id] = ToInfo(clip);
             }
 
-            return order;
+            return clips;
         }
         finally
         {
             _renderGate.Release();
         }
+    }
+
+    private static HtmlClipInfo ToInfo(HtmlClipFact fact)
+    {
+        if (!fact.Styled)
+        {
+            return new HtmlClipInfo(fact.PaintOrder);
+        }
+
+        Rect box = fact.Box.Length == 4 ? new Rect((float)fact.Box[0], (float)fact.Box[1], (float)fact.Box[2], (float)fact.Box[3]) : default;
+        return new HtmlClipInfo(
+            fact.PaintOrder,
+            new HtmlClipStyle(
+                fact.MixBlendMode,
+                fact.BackdropFilter,
+                fact.Opacity,
+                box,
+                fact.Radii,
+                fact.StackingContext,
+                fact.BackdropRoot,
+                fact.ShapedBox,
+                fact.DescendantBlend,
+                fact.DescendantBackdrop));
     }
 
     private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)

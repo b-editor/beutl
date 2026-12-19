@@ -32,7 +32,11 @@ internal readonly record struct HtmlGroupCandidate(HtmlGroupKey Key, string Clip
 /// <param name="DrawsGroup">
 /// Whether this clip is the one that draws them: the lowest of the group. The others stay where they are on the timeline, and draw nothing.
 /// </param>
-internal sealed record HtmlGroupAssignment(HtmlClipSet Clips, bool DrawsGroup);
+/// <param name="Reading">
+/// What the first clip of the group reads of what is behind it, which the page cannot give it where something that Beutl draws is
+/// behind: the group's render does without, and its picture is drawn as the reading says.
+/// </param>
+internal sealed record HtmlGroupAssignment(HtmlClipSet Clips, bool DrawsGroup, HtmlClipReading Reading = default);
 
 /// <summary>
 /// The clips of one evaluation of a scene's frame, and the decision which of them are drawn together.
@@ -63,8 +67,9 @@ internal sealed class HtmlGroupRegistry
         => (_clips ??= new HashSet<HtmlClip.Resource>(ReferenceEqualityComparer.Instance)).Add(clip);
 
     /// <summary>
-    /// Gives each clip that was evaluated what its render draws, from the frame's resources in drawing order. A clip that is not
-    /// next to another one that can share its render is given none, and draws its own part alone.
+    /// Gives each clip that was evaluated what its render draws, from the frame's resources in drawing order. A clip that is not next to
+    /// another one that can share its render is given none, and draws its own part alone, unless the page reads what is behind it where
+    /// something that Beutl draws is: then it is given what it reads.
     /// </summary>
     public void Plan(ReadOnlySpan<EngineObject.Resource> frame)
     {
@@ -75,6 +80,10 @@ internal sealed class HtmlGroupRegistry
 
         Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments = null;
         var run = new List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)>();
+        // Whether something is drawn before the run, or the clip, that comes next: what a page reads of what is behind a clip is whole
+        // only where nothing is.
+        bool below = false;
+        bool runBelow = false;
         foreach (EngineObject.Resource resource in frame)
         {
             // An object that draws nothing by itself, such as a portal, is not between anything.
@@ -89,18 +98,37 @@ internal sealed class HtmlGroupRegistry
             {
                 if (run.Count > 0 && !CanShareRender(run, candidate))
                 {
-                    Flush(run, ref assignments);
+                    Flush(run, runBelow, ref assignments);
+                    below = true;
+                }
+
+                if (run.Count == 0)
+                {
+                    runBelow = below;
                 }
 
                 run.Add((html, candidate));
             }
             else
             {
-                Flush(run, ref assignments);
+                if (run.Count > 0)
+                {
+                    Flush(run, runBelow, ref assignments);
+                }
+
+                if (below && resource is HtmlClip.Resource alone && clips.Contains(alone))
+                {
+                    ReadAlone(alone, ref assignments);
+                }
+
+                below = true;
             }
         }
 
-        Flush(run, ref assignments);
+        if (run.Count > 0)
+        {
+            Flush(run, runBelow, ref assignments);
+        }
 
         foreach (HtmlClip.Resource clip in clips)
         {
@@ -109,6 +137,31 @@ internal sealed class HtmlGroupRegistry
 
         clips.Clear();
     }
+
+    // A clip of a composition that Beutl changes, or that is drawn for itself for another reason, with something drawn behind it.
+    private static void ReadAlone(HtmlClip.Resource clip, ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
+    {
+        if (clip.ClipId is not { Length: > 0 } id)
+        {
+            return;
+        }
+
+        HtmlClipReading reading = ReadingOf(clip.GetClips(includeStyles: true), id);
+        // The page's render of a clip that Beutl composes by itself does not hold the backdrop that a last resort would give it.
+        if (reading.Kind == HtmlReadKind.Mapped)
+        {
+            assignments ??= new Dictionary<HtmlClip.Resource, HtmlGroupAssignment>(ReferenceEqualityComparer.Instance);
+            assignments[clip] = new HtmlGroupAssignment(HtmlClipSet.ForClip(id), DrawsGroup: true, reading);
+        }
+    }
+
+    // What the page says the clip reads of what is behind it. A clip that the page does not paint reads nothing.
+    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipInfo>? infos, string id)
+        => infos is not null
+           && infos.TryGetValue(id, out HtmlClipInfo? info)
+           && info is { PaintOrder: > 0, Style: { } style }
+            ? HtmlCssMapping.Classify(style)
+            : HtmlClipReading.None;
 
     // The next clip joins the run when it is the same page, drawn the same way, and not a clip the run has already: two elements for one
     // clip draw it twice, which one render of the set would not.
@@ -132,6 +185,7 @@ internal sealed class HtmlGroupRegistry
 
     private static void Flush(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
+        bool below,
         ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
     {
         if (run.Count == 0)
@@ -139,9 +193,10 @@ internal sealed class HtmlGroupRegistry
             return;
         }
 
-        if (run.Count >= 2)
+        // A clip alone may still read what is behind it, where something is.
+        if (run.Count >= 2 || (below && run[0].Candidate.ClipId.Length > 0))
         {
-            Split(run, ref assignments);
+            Split(run, below, ref assignments);
         }
 
         run.Clear();
@@ -150,16 +205,26 @@ internal sealed class HtmlGroupRegistry
     // The timeline says which clip is in front, and so does the page. A group is drawn by the page, which paints as it says, so a clip
     // that the timeline puts above one that the page paints above it does not join it: the two are drawn alone and composed in the order
     // of the timeline, as they were before a group was drawn together.
+    //
+    // Where something is drawn behind the run, a clip whose style reads what is behind it starts a part of its own: its picture is drawn
+    // over what Beutl has drawn, and the part's reading says how. A clip that is blended with what is behind it as a whole is alone in
+    // its part. A clip that needs the page to draw it over a copy of what is behind it takes the clips above it into its part, which the
+    // page draws over that copy, whatever they read.
     private static void Split(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
+        bool below,
         ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
     {
-        // One question for the whole run, and only when two clips of the page are next to each other. It is about the page at the time
-        // of this frame: a page can stack its clips differently as it plays.
+        // One question for the whole run, and only when two clips of the page are next to each other, or something is behind a clip that
+        // may read it. It is about the page at the time of this frame: a page can stack its clips differently as it plays.
         int clips = run.Count(static member => member.Candidate.ClipId.Length > 0);
-        IReadOnlyDictionary<string, int>? order = clips >= 2 ? run[0].Clip.GetPaintOrder() : null;
+        IReadOnlyDictionary<string, HtmlClipInfo>? infos = clips >= 2 || (below && clips >= 1)
+            ? run[0].Clip.GetClips(includeStyles: below)
+            : null;
+        bool ordered = clips >= 2;
 
         var part = new List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)>(run.Count);
+        HtmlClipReading reading = HtmlClipReading.None;
         bool hasClip = false;
         // Where the page paints the last clip of the part that it paints at all; 0 while there is none. A clip that the page has and does
         // not paint, because it hides it, is where it does not matter.
@@ -167,28 +232,55 @@ internal sealed class HtmlGroupRegistry
         // Whether the part holds a clip that the page did not say anything of, which may paint where the timeline does not expect it: no
         // clip goes with it, whichever side of it.
         bool unknown = false;
+        // Whether the part has a clip that is blended as a whole, which no clip joins.
+        bool closed = false;
         foreach ((HtmlClip.Resource Clip, HtmlGroupCandidate Candidate) member in run)
         {
             bool isPage = member.Candidate.ClipId.Length == 0;
             int rank = 0;
             bool known = false;
-            if (!isPage && order is not null)
+            HtmlClipReading memberReading = HtmlClipReading.None;
+            if (!isPage && infos is not null)
             {
-                known = order.TryGetValue(member.Candidate.ClipId, out rank);
+                known = infos.TryGetValue(member.Candidate.ClipId, out HtmlClipInfo? info);
+                if (known)
+                {
+                    rank = info!.PaintOrder;
+                    memberReading = below ? ReadingOf(infos, member.Candidate.ClipId) : HtmlClipReading.None;
+                }
             }
+
+            bool reads = memberReading.Kind != HtmlReadKind.None;
+            // A clip that is drawn as part of the last resort is read by the page, with the rest of its part.
+            bool inLastResort = reading.Kind == HtmlReadKind.LastResort;
 
             // The page itself is under every clip, so it does not go above one that paints. A page that cannot say how it paints keeps
             // its clips apart, and so does a clip that the page does not have in its answer.
-            bool above = isPage
-                ? !hasClip || (order is not null && lastRank == 0 && !unknown)
-                : !hasClip || (known && !unknown && (rank == 0 || lastRank < rank));
+            bool above;
+            if (isPage)
+            {
+                above = !hasClip || (ordered && infos is not null && lastRank == 0 && !unknown && !closed);
+            }
+            else
+            {
+                bool ranked = !hasClip || (known && !unknown && !closed && (rank == 0 || lastRank < rank));
+                above = reads ? ranked && inLastResort : ranked && !(part.Count > 0 && reads);
+            }
+
             if (!above)
             {
-                Assign(part, ref assignments);
+                Assign(part, reading, ref assignments);
                 part.Clear();
+                reading = HtmlClipReading.None;
                 hasClip = false;
                 lastRank = 0;
                 unknown = false;
+                closed = false;
+            }
+
+            if (!isPage && part.Count == 0 && reads)
+            {
+                reading = memberReading;
             }
 
             part.Add(member);
@@ -196,6 +288,7 @@ internal sealed class HtmlGroupRegistry
             {
                 hasClip = true;
                 unknown |= !known;
+                closed |= reading.BlendsPicture;
                 if (rank > 0)
                 {
                     lastRank = rank;
@@ -203,14 +296,16 @@ internal sealed class HtmlGroupRegistry
             }
         }
 
-        Assign(part, ref assignments);
+        Assign(part, reading, ref assignments);
     }
 
     private static void Assign(
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> part,
+        HtmlClipReading reading,
         ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
     {
-        if (part.Count < 2)
+        // A clip alone is drawn as it is, unless it has something to read.
+        if (part.Count < 2 && reading.Kind == HtmlReadKind.None)
         {
             return;
         }
@@ -233,7 +328,7 @@ internal sealed class HtmlGroupRegistry
         assignments ??= new Dictionary<HtmlClip.Resource, HtmlGroupAssignment>(ReferenceEqualityComparer.Instance);
         for (int i = 0; i < part.Count; i++)
         {
-            assignments[part[i].Clip] = new HtmlGroupAssignment(set, DrawsGroup: i == 0);
+            assignments[part[i].Clip] = new HtmlGroupAssignment(set, DrawsGroup: i == 0, i == 0 ? reading : HtmlClipReading.None);
         }
     }
 }

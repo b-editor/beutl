@@ -127,6 +127,40 @@ public interface IHtmlPage : IDisposable
     IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
 
     /// <summary>
+    /// Says what the page knows of its top-level timed clips where it is at <paramref name="seconds"/>: where it paints each, and, if
+    /// asked, what the style of each does to what is behind it.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>, so that clips that the page builds in its seek are there.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="includeStyles">
+    /// Whether to read the computed style of each clip and of what is in it as well, which takes time that grows with the number of
+    /// elements in the clips.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>
+    /// One entry for each clip that the page has, by its <c>id</c>, with the paint order as <see cref="GetPaintOrder"/> numbers it; null
+    /// when the page cannot say. The default says the paint order as <see cref="GetPaintOrder"/> does, and nothing of the styles.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+        double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
+        if (order is null)
+        {
+            return null;
+        }
+
+        var clips = new Dictionary<string, HtmlClipInfo>(order.Count, StringComparer.Ordinal);
+        foreach ((string id, int rank) in order)
+        {
+            clips[id] = new HtmlClipInfo(rank);
+        }
+
+        return clips;
+    }
+
+    /// <summary>
     /// Draws one clip of a composition, or the page without its clips, as <see cref="RenderFrame(double, string?, CancellationToken)"/>
     /// draws the page, and may hand the frame over as a texture of the GPU as it does.
     /// </summary>

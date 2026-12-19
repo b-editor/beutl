@@ -40,7 +40,24 @@ internal sealed record ClipSelection(bool IncludePage, IReadOnlyList<string> Cli
 /// Where the browser paints the clip among the clips it paints: 1 for the lowest, and a greater one is above. 0 for a clip that the page
 /// has and that paints nothing, such as one that is not displayed or is hidden.
 /// </param>
-internal sealed record PageClipFact(string Id, int PaintOrder);
+/// <param name="StackingContext">Whether the clip's element is a stacking context, which the snapshot says.</param>
+/// <param name="Style">What the clip's style does to what is behind it, when the query asked for it and the element is there.</param>
+internal sealed record PageClipFact(string Id, int PaintOrder, bool StackingContext = false, PageClipStyle? Style = null);
+
+/// <summary>
+/// What the style of a clip says about what is behind it, as the browser computes it after the seek. See <c>HtmlClipFact</c> for what each
+/// field is.
+/// </summary>
+internal sealed record PageClipStyle(
+    string MixBlendMode,
+    string BackdropFilter,
+    double Opacity,
+    double[] Box,
+    double[] Radii,
+    bool BackdropRoot,
+    bool ShapedBox,
+    bool DescendantBlend,
+    bool DescendantBackdrop);
 /// <summary>Where the browser laid out one element of a page, and what it does to it that a timeline cannot do.</summary>
 internal sealed record PageClipMeasure(
     string ClipId,
@@ -227,6 +244,76 @@ internal sealed class PageSession : IPageEvents
         """;
 
     private const string ClipIdsScript = ClipIdsHead + "\n" + FindClipsFunction + "\n" + ClipIdsBody;
+
+    // What the style of each given clip does to what is behind it, as the page is after its seek: the clip's own mix-blend-mode and
+    // backdrop-filter, its opacity (with that of what it is inside), its border box and corner radii, whether it is a backdrop root,
+    // whether its box is not the rectangle the browser reports (a turn, a skew, 3D, a clip path or a mask, on it or on what it is inside),
+    // and whether anything in it has a mix-blend-mode or a backdrop-filter. Nothing is drawn, and nothing is left changed.
+    private const string ClipStylesScript = """
+        (function (ids) {
+          var none = function (v) { return v === undefined || v === null || v === '' || v === 'none'; };
+          var scrollX = window.scrollX || 0;
+          var scrollY = window.scrollY || 0;
+          var radius = function (value, width, height) {
+            var parts = String(value || '0').split(/\s+/);
+            var one = function (text, basis) {
+              var n = parseFloat(text);
+              if (!isFinite(n)) return 0;
+              return /%$/.test(text) ? n * basis / 100 : n;
+            };
+            return [one(parts[0], width), one(parts.length > 1 ? parts[1] : parts[0], height)];
+          };
+          var turned = function (cs) {
+            if (!none(cs.rotate) || !none(cs.perspective) || cs.transformStyle === 'preserve-3d') return true;
+            if (none(cs.transform)) return false;
+            var m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
+            if (!m) return true;
+            var v = m[1].split(',').map(parseFloat);
+            return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6;
+          };
+          var out = [];
+          for (var i = 0; i < ids.length; i++) {
+            var el = document.getElementById(ids[i]);
+            if (!el) continue;
+            var cs = getComputedStyle(el);
+            var r = el.getBoundingClientRect();
+            var backdrop = cs.backdropFilter;
+            if (none(backdrop)) backdrop = cs.webkitBackdropFilter;
+            var radii = [];
+            var corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius];
+            for (var c = 0; c < corners.length; c++) {
+              var pair = radius(corners[c], r.width, r.height);
+              radii.push(pair[0], pair[1]);
+            }
+            var opacity = 1;
+            var shaped = false;
+            for (var up = el; up && up.nodeType === 1; up = up.parentElement) {
+              var ucs = up === el ? cs : getComputedStyle(up);
+              var o = parseFloat(ucs.opacity);
+              if (isFinite(o)) opacity *= o;
+              if (turned(ucs)) shaped = true;
+              if (up === el && (!none(ucs.clipPath) || !none(ucs.maskImage) || !none(ucs.webkitMaskImage))) shaped = true;
+            }
+            var will = cs.willChange || '';
+            var root = parseFloat(cs.opacity) < 1 || !none(cs.filter) || !none(cs.maskImage) || !none(cs.webkitMaskImage) || !none(cs.clipPath)
+              || !none(backdrop) || cs.mixBlendMode !== 'normal' || /opacity|filter|mask|clip-path|backdrop-filter|mix-blend-mode/.test(will);
+            var blend = false;
+            var deep = false;
+            var all = el.getElementsByTagName('*');
+            for (var k = 0; k < all.length && !(blend && deep); k++) {
+              var d = getComputedStyle(all[k]);
+              if (d.mixBlendMode !== 'normal') blend = true;
+              if (!none(d.backdropFilter) || !none(d.webkitBackdropFilter)) deep = true;
+            }
+            out.push({
+              id: ids[i], blend: cs.mixBlendMode || 'normal', backdrop: none(backdrop) ? '' : String(backdrop), opacity: opacity,
+              box: [r.left + scrollX, r.top + scrollY, r.width, r.height], radii: radii, backdropRoot: root, shaped: shaped,
+              descendantBlend: blend, descendantBackdrop: deep
+            });
+          }
+          return out;
+        })(
+        """;
 
     // Where the browser lays out some elements of the page, as the page is after its seek: each element's border box and content
     // box, its own transform about its origin, the opacity of it and of what it is inside, and what it or what it is inside does
@@ -687,7 +774,8 @@ internal sealed class PageSession : IPageEvents
     /// and the browser is asked for the paint order of the boxes it holds, which counts the stacking contexts and z-indexes of the page.
     /// Nothing is painted.
     /// </summary>
-    public async Task<IReadOnlyList<PageClipFact>> QueryAsync(double seconds, string? variablesJson, CancellationToken ct)
+    public async Task<IReadOnlyList<PageClipFact>> QueryAsync(
+        double seconds, string? variablesJson, bool includeStyles, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -721,7 +809,69 @@ internal sealed class PageSession : IPageEvents
 
         using JsonDocument snapshot = await CallAsync(
             "DOMSnapshot.captureSnapshot", "{\"computedStyles\":[],\"includePaintOrder\":true}", ct);
-        return ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
+        IReadOnlyList<PageClipFact> facts = ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
+        if (!includeStyles || facts.Count == 0)
+        {
+            return facts;
+        }
+
+        JsonElement styles = await EvaluateAsync(ClipStylesScript + JsonSerializer.Serialize(ids) + ")", awaitPromise: false, ct);
+        return styles.ValueKind == JsonValueKind.Array ? WithStyles(facts, styles) : facts;
+    }
+
+    // The facts with what each clip's style says, matched by id; a clip whose element the script did not find has none.
+    private static IReadOnlyList<PageClipFact> WithStyles(IReadOnlyList<PageClipFact> facts, JsonElement styles)
+    {
+        var byId = new Dictionary<string, PageClipStyle>(StringComparer.Ordinal);
+        foreach (JsonElement item in styles.EnumerateArray())
+        {
+            if (!item.TryGetProperty("id", out JsonElement id) || id.GetString() is not { } name)
+            {
+                continue;
+            }
+
+            byId[name] = new PageClipStyle(
+                StringOf(item, "blend") is { Length: > 0 } blend ? blend : "normal",
+                StringOf(item, "backdrop"),
+                item.TryGetProperty("opacity", out JsonElement opacity) && opacity.ValueKind == JsonValueKind.Number ? opacity.GetDouble() : 1,
+                Numbers(item, "box"),
+                Numbers(item, "radii"),
+                Flag(item, "backdropRoot"),
+                Flag(item, "shaped"),
+                Flag(item, "descendantBlend"),
+                Flag(item, "descendantBackdrop"));
+        }
+
+        var result = new List<PageClipFact>(facts.Count);
+        foreach (PageClipFact fact in facts)
+        {
+            result.Add(byId.TryGetValue(fact.Id, out PageClipStyle? style) ? fact with { Style = style } : fact);
+        }
+
+        return result;
+    }
+
+    private static string StringOf(JsonElement item, string name)
+        => item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+
+    private static bool Flag(JsonElement item, string name)
+        => item.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.True;
+
+    private static double[] Numbers(JsonElement item, string name)
+    {
+        if (!item.TryGetProperty(name, out JsonElement value) || value.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        var numbers = new double[value.GetArrayLength()];
+        int i = 0;
+        foreach (JsonElement number in value.EnumerateArray())
+        {
+            numbers[i++] = number.ValueKind == JsonValueKind.Number ? number.GetDouble() : 0;
+        }
+
+        return numbers;
     }
 
     /// <summary>
@@ -772,6 +922,23 @@ internal sealed class PageSession : IPageEvents
         JsonElement layoutNodes = layout.GetProperty("nodeIndex");
         JsonElement paintOrders = layout.GetProperty("paintOrders");
         int boxes = Math.Min(layoutNodes.GetArrayLength(), paintOrders.GetArrayLength());
+
+        // The elements whose box is a stacking context: the snapshot lists them as indexes of its boxes.
+        HashSet<int>? stacking = null;
+        if (layout.TryGetProperty("stackingContexts", out JsonElement contexts)
+            && contexts.TryGetProperty("index", out JsonElement contextBoxes))
+        {
+            stacking = [];
+            foreach (JsonElement box in contextBoxes.EnumerateArray())
+            {
+                int at = box.GetInt32();
+                if ((uint)at < (uint)layoutNodes.GetArrayLength())
+                {
+                    stacking.Add(layoutNodes[at].GetInt32());
+                }
+            }
+        }
+
         for (int i = 0; i < boxes; i++)
         {
             int owner = layoutNodes[i].GetInt32();
@@ -793,7 +960,7 @@ internal sealed class PageSession : IPageEvents
         }
 
         var painted = new List<(string Id, int Order, int Node)>(ids.Count);
-        var unpainted = new List<string>();
+        var unpainted = new List<(string Id, int Node)>();
         foreach (string id in ids)
         {
             if (!nodeOfId.TryGetValue(id, out int index))
@@ -807,7 +974,7 @@ internal sealed class PageSession : IPageEvents
             }
             else
             {
-                unpainted.Add(id);
+                unpainted.Add((id, index));
             }
         }
 
@@ -816,12 +983,12 @@ internal sealed class PageSession : IPageEvents
         var facts = new List<PageClipFact>(painted.Count + unpainted.Count);
         for (int i = 0; i < painted.Count; i++)
         {
-            facts.Add(new PageClipFact(painted[i].Id, i + 1));
+            facts.Add(new PageClipFact(painted[i].Id, i + 1, stacking?.Contains(painted[i].Node) == true));
         }
 
-        foreach (string id in unpainted)
+        foreach ((string id, int node) in unpainted)
         {
-            facts.Add(new PageClipFact(id, 0));
+            facts.Add(new PageClipFact(id, 0, stacking?.Contains(node) == true));
         }
 
         return facts;

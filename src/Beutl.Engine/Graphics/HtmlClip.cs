@@ -237,6 +237,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         // same one before anything is drawn. Null where that cannot be known.
         private HtmlPageRequest? _plannedRequest;
 
+        // The effect and the clip of the backdrop that the group's reading draws, for the box it was made for.
+        private BackdropResources? _backdrop;
+        private BackdropKey _backdropKey;
+
         private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(HtmlClip));
 
         /// <summary>Why the page could not be drawn the last time it was asked for, or null.</summary>
@@ -367,20 +371,25 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             => effect is null || !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
 
         /// <summary>
-        /// Says in what order the page paints its clips at the time of this frame, or null when it cannot: a clip painted above another
-        /// has a greater number. A page can stack its clips differently as it plays, so it is asked for every time that is drawn.
+        /// Says what the page knows of its clips at the time of this frame, or null when it cannot: where it paints each, where a clip
+        /// painted above another has a greater number, and, if asked, what the style of each does to what is behind it. A page can stack
+        /// its clips differently as it plays, so it is asked for every time that is drawn.
         /// </summary>
-        internal IReadOnlyDictionary<string, int>? GetPaintOrder()
+        internal IReadOnlyDictionary<string, HtmlClipInfo>? GetClips(bool includeStyles)
         {
-            if (_provider is not { } provider || _plannedRequest is not { } request || Source is not { } source)
+            if (!IsEnabled
+                || _isThumbnail
+                || _provider is not { SupportsClipSets: true } provider
+                || _plannedRequest is not { } request
+                || Source is not { } source)
             {
                 return null;
             }
 
             try
             {
-                return HtmlFrameService.For(provider).GetPaintOrder(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, _cancellationToken);
+                return HtmlFrameService.For(provider).GetClips(
+                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, includeStyles, _cancellationToken);
             }
             catch (HtmlPageException)
             {
@@ -398,7 +407,121 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             }
 
             _group = group;
+            EnsureBackdrop(group?.Reading ?? HtmlClipReading.None);
             Version++;
+        }
+
+        // The effect that the filter of the backdrop is, and the clip that keeps it to the clip's box, are the clip's own, made when the
+        // clip is given a reading that has a backdrop and let go when it is given another or the clip is.
+        private void EnsureBackdrop(HtmlClipReading reading)
+        {
+            if (!reading.HasBackdrop)
+            {
+                DisposeBackdrop();
+                return;
+            }
+
+            HtmlClipShape shape = reading.Shape;
+            var key = new BackdropKey(reading.Backdrop, shape.Width, shape.Height, shape.TopLeft, shape.TopRight, shape.BottomRight, shape.BottomLeft);
+            if (_backdrop is not null && _backdropKey == key)
+            {
+                return;
+            }
+
+            DisposeBackdrop();
+            if (!HtmlCssMapping.TryParseBackdropFilter(reading.Backdrop, out List<HtmlBackdropFunction>? functions))
+            {
+                return;
+            }
+
+            FilterEffect.Resource effect = HtmlCssMapping.CreateEffect(functions).ToResource(CompositionContext.Default);
+            Geometry.Resource? clip = null;
+            if (shape.IsRounded)
+            {
+                clip = new RoundedRectGeometry
+                {
+                    Width = { Value = shape.Width },
+                    Height = { Value = shape.Height },
+                    CornerRadius = { Value = shape.Radii },
+                }.ToResource(CompositionContext.Default);
+            }
+
+            _backdrop = new BackdropResources(effect, clip);
+            _backdropKey = key;
+        }
+
+        private void DisposeBackdrop()
+        {
+            _backdrop?.Dispose();
+            _backdrop = null;
+        }
+
+        partial void PostDispose(bool disposing)
+        {
+            if (disposing)
+            {
+                DisposeBackdrop();
+            }
+        }
+
+        private readonly record struct BackdropKey(
+            string Backdrop, float Width, float Height, float TopLeft, float TopRight, float BottomRight, float BottomLeft);
+
+        private sealed class BackdropResources(FilterEffect.Resource effect, Geometry.Resource? clip) : IDisposable
+        {
+            public FilterEffect.Resource Effect { get; } = effect;
+
+            public Geometry.Resource? Clip { get; } = clip;
+
+            public void Dispose()
+            {
+                Effect.Dispose();
+                Clip?.Dispose();
+            }
+        }
+
+        // A clip whose style reads what is behind it where Beutl has drawn something is drawn as the reading says: the backdrop, filtered,
+        // inside the clip's box and under the picture, and the picture blended with what is behind it as the page says.
+        protected override void RenderCore(GraphicsContext2D context)
+        {
+            if (_group is not { DrawsGroup: true, Reading: { Kind: HtmlReadKind.Mapped } reading })
+            {
+                base.RenderCore(context);
+                return;
+            }
+
+            Size availableSize = context.Size;
+            Size size = MeasureCore(availableSize);
+            Matrix transform = GetTransformMatrix(availableSize, size);
+            if (reading.HasBackdrop && _backdrop is { } backdrop)
+            {
+                IBackdrop snapshot = context.Snapshot();
+                HtmlClipShape shape = reading.Shape;
+                using (context.PushTransform(transform))
+                using (context.PushTransform(Matrix.CreateTranslation(shape.X, shape.Y)))
+                using (backdrop.Clip is { } rounded
+                    ? context.PushClip(rounded)
+                    : context.PushClip(new Rect(0, 0, shape.Width, shape.Height)))
+                // What the page shows of its backdrop inside the box is the filtered image and not the backdrop and the image: it replaces
+                // it, unless the element is not opaque, and then the two mix.
+                using (context.PushTransform(Matrix.Identity, TransformOperator.Set))
+                using (context.PushBlendMode(reading.BackdropOpacity >= 0.999f ? BlendMode.Src : BlendMode.SrcOver))
+                using (context.PushOpacity(reading.BackdropOpacity))
+                using (context.PushFilterEffect(backdrop.Effect))
+                {
+                    context.DrawBackdrop(snapshot);
+                }
+            }
+
+            // A blend mode that the clip was given in Beutl is what the user chose; the page's is where there is none.
+            BlendMode blend = reading.Blend is { } mapped && BlendMode == BlendMode.SrcOver ? mapped : BlendMode;
+            using (context.PushBlendMode(blend))
+            using (context.PushTransform(transform))
+            using (context.PushOpacity(Opacity / 100f))
+            using (FilterEffect == null ? new() : context.PushFilterEffect(FilterEffect))
+            {
+                OnDraw(context);
+            }
         }
 
         private static string WriteVariables(IReadOnlyList<HtmlVariable.Resource> variables)

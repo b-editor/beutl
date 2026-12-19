@@ -35,6 +35,15 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// </summary>
     public Func<double, IReadOnlyDictionary<string, int>?>? PaintOrderAt { get; set; }
 
+    /// <summary>
+    /// What the pages say of their clips at a time, ranks and styles, in place of <see cref="PaintOrder"/> and <see cref="PaintOrderAt"/>;
+    /// the styles are given where the question wants them.
+    /// </summary>
+    public Func<double, IReadOnlyDictionary<string, HtmlClipInfo>?>? ClipsAt { get; set; }
+
+    /// <summary>The time of each question about the clips and whether it wanted the styles, in the sequence they were asked.</summary>
+    public List<(double Seconds, bool Styles)> ClipQueries { get; } = [];
+
     /// <summary>How many times the pages were asked for their order.</summary>
     public int PaintOrderQueries => Volatile.Read(ref _paintOrderQueries);
 
@@ -169,6 +178,40 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             }
 
             return owner.PaintOrderAt is { } at ? at(seconds) : owner.PaintOrder;
+        }
+
+        public IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+        {
+            lock (owner._lock)
+            {
+                owner.ClipQueries.Add((seconds, includeStyles));
+            }
+
+            IReadOnlyDictionary<string, HtmlClipInfo>? clips;
+            if (owner.ClipsAt is { } at)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                Interlocked.Increment(ref owner._paintOrderQueries);
+                lock (owner._lock)
+                {
+                    owner.PaintOrderTimes.Add(seconds);
+                }
+
+                clips = owner.SupportsClipSets ? at(seconds) : null;
+            }
+            else
+            {
+                IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
+                clips = order?.ToDictionary(static pair => pair.Key, static pair => new HtmlClipInfo(pair.Value), StringComparer.Ordinal);
+            }
+
+            if (clips is null || includeStyles)
+            {
+                return clips;
+            }
+
+            return clips.ToDictionary(static pair => pair.Key, static pair => new HtmlClipInfo(pair.Value.PaintOrder), StringComparer.Ordinal);
         }
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)

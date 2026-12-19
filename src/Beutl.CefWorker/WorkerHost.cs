@@ -270,6 +270,26 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         }
     }
 
+    private static HtmlClipFact ToMessage(PageClipFact fact)
+    {
+        var message = new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder, StackingContext = fact.StackingContext };
+        if (fact.Style is { } style)
+        {
+            message.Styled = true;
+            message.MixBlendMode = style.MixBlendMode;
+            message.BackdropFilter = style.BackdropFilter;
+            message.Opacity = style.Opacity;
+            message.Box = style.Box;
+            message.Radii = style.Radii;
+            message.BackdropRoot = style.BackdropRoot;
+            message.ShapedBox = style.ShapedBox;
+            message.DescendantBlend = style.DescendantBlend;
+            message.DescendantBackdrop = style.DescendantBackdrop;
+        }
+
+        return message;
+    }
+
     private async Task<IpcMessage> QueryPageAsync(IpcMessage message, CancellationToken ct)
     {
         HtmlQueryPageRequest request = message.GetPayload<HtmlQueryPageRequest>()
@@ -284,11 +304,11 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         try
         {
             IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
-                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, ct));
+                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, ct));
             return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
             {
                 PageId = request.PageId,
-                Clips = [.. facts.Select(static fact => new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder })],
+                Clips = [.. facts.Select(static fact => ToMessage(fact))],
             });
         }
         finally

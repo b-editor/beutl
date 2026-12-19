@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using Beutl.Graphics;
+using Beutl.Media;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
 
@@ -82,25 +83,56 @@ public sealed class HtmlFrameServiceTests
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, int>? first = service.GetPaintOrder(Request(), 1, 0.5, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? first = Clips(service, Request(), 1, 0.5, "{}");
         // The same time at another scale: the page that answers is the one that is open, and what it said is kept.
-        IReadOnlyDictionary<string, int>? sameTime = service.GetPaintOrder(Request(scale: 2f), 1, 0.5, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? sameTime = Clips(service, Request(scale: 2f), 1, 0.5, "{}");
         // Another time is another question, since a page can stack its clips differently as it plays.
-        IReadOnlyDictionary<string, int>? later = service.GetPaintOrder(Request(), 1, 3, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? later = Clips(service, Request(), 1, 3, "{}");
         // The order is of the page as the variables make it, and the next set of them is another question.
-        IReadOnlyDictionary<string, int>? other = service.GetPaintOrder(Request(), 1, 3, 30, "{\"n\":2}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? other = Clips(service, Request(), 1, 3, "{\"n\":2}");
         // A time that was asked is not asked again, however long ago.
-        IReadOnlyDictionary<string, int>? again = service.GetPaintOrder(Request(), 1, 0.5, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? again = Clips(service, Request(), 1, 0.5, "{}");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first, Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
+            Assert.That(first!.ToDictionary(p => p.Key, p => p.Value.PaintOrder), Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
             Assert.That(sameTime, Is.SameAs(first));
             Assert.That(again, Is.SameAs(first));
             Assert.That(later, Is.Not.Null);
             Assert.That(other, Is.Not.Null);
             Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 0.5, 3, 3 }));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "a page of the file was open already, whatever its scale");
+        }
+    }
+
+    [Test]
+    public void The_styles_of_the_clips_are_asked_for_only_by_a_question_that_wants_them_and_kept_for_the_ones_that_do_not()
+    {
+        var style = new HtmlClipStyle(
+            "multiply", "", 1, new Rect(0, 0, 10, 10), [], StackingContext: false, BackdropRoot: false, ShapedBox: false, DescendantBlend: false,
+            DescendantBackdrop: false);
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 10,
+            SupportsClipSets = true,
+            ClipsAt = _ => new Dictionary<string, HtmlClipInfo> { ["a"] = new(1, style), ["b"] = new(2) },
+        };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        IReadOnlyDictionary<string, HtmlClipInfo>? plain = Clips(service, Request(), 1, 1, "{}");
+        // What was kept has no styles, so a question that wants them is asked again, and what answers it serves the ones that do not.
+        IReadOnlyDictionary<string, HtmlClipInfo>? styled = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+        IReadOnlyDictionary<string, HtmlClipInfo>? plainAfter = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipInfo>? styledAgain = Clips(service, Request(), 1, 1, "{}", includeStyles: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plain!["a"].Style, Is.Null, "the page was not asked for them");
+            Assert.That(styled!["a"].Style, Is.EqualTo(style));
+            Assert.That(styled["b"].Style, Is.Null, "a clip that the page has no style for is as it was");
+            Assert.That(plainAfter, Is.SameAs(styled));
+            Assert.That(styledAgain, Is.SameAs(styled));
+            Assert.That(provider.ClipQueries, Is.EqualTo(new[] { (1.0, false), (1.0, true) }));
         }
     }
 
@@ -118,14 +150,17 @@ public sealed class HtmlFrameServiceTests
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, int>? early = service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? late = service.GetPaintOrder(Request(), 1, 3, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? earlyAgain = service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, HtmlClipInfo>? early = Clips(service, Request(), 1, 1, "{}");
+        IReadOnlyDictionary<string, HtmlClipInfo>? late = Clips(service, Request(), 1, 3, "{}");
+        IReadOnlyDictionary<string, HtmlClipInfo>? earlyAgain = Clips(service, Request(), 1, 1, "{}");
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(early, Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
-            Assert.That(late, Is.EqualTo(new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 }), "the order at 3 s is not the one the page had at 1 s");
+            Assert.That(early!.ToDictionary(p => p.Key, p => p.Value.PaintOrder), Is.EqualTo(new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }));
+            Assert.That(
+                late!.ToDictionary(p => p.Key, p => p.Value.PaintOrder),
+                Is.EqualTo(new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 }),
+                "the order at 3 s is not the one the page had at 1 s");
             Assert.That(earlyAgain, Is.SameAs(early));
             Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 1.0, 3.0 }));
         }
@@ -137,9 +172,9 @@ public sealed class HtmlFrameServiceTests
         var provider = new FakeHtmlPageProvider { Duration = 2, SupportsClipSets = true, PaintOrder = new Dictionary<string, int> { ["a"] = 1 } };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        service.GetPaintOrder(Request(), 1, 2, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 1, 5, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 1, 9, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 2, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 5, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 9, 30, "{}", CancellationToken.None);
 
         Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 2.0 }), "the page is at its end for each of them");
     }
@@ -153,18 +188,18 @@ public sealed class HtmlFrameServiceTests
 
         foreach (double seconds in new[] { 1.0, 2.0, 3.0 })
         {
-            service.GetPaintOrder(Request(), 1, seconds, 30, "{}", CancellationToken.None);
+            PaintOrder(service, Request(), 1, seconds, 30, "{}", CancellationToken.None);
         }
 
         // 1 s is used again, so 2 s is the one that has gone unused the longest when 4 s needs the room.
-        service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 1, 4, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 4, 30, "{}", CancellationToken.None);
         int asked = provider.PaintOrderQueries;
-        service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 1, 3, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 1, 4, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 3, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 4, 30, "{}", CancellationToken.None);
         int keptAsked = provider.PaintOrderQueries;
-        service.GetPaintOrder(Request(), 1, 2, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 2, 30, "{}", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -180,9 +215,9 @@ public sealed class HtmlFrameServiceTests
         var provider = new FakeHtmlPageProvider { Duration = 10, SupportsClipSets = true, PaintOrder = null };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        IReadOnlyDictionary<string, int>? first = service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? second = service.GetPaintOrder(Request(), 1, 2, 30, "{}", CancellationToken.None);
-        IReadOnlyDictionary<string, int>? otherVariables = service.GetPaintOrder(Request(), 1, 3, 30, "{\"n\":2}", CancellationToken.None);
+        IReadOnlyDictionary<string, int>? first = PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, int>? second = PaintOrder(service, Request(), 1, 2, 30, "{}", CancellationToken.None);
+        IReadOnlyDictionary<string, int>? otherVariables = PaintOrder(service, Request(), 1, 3, 30, "{\"n\":2}", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -199,8 +234,8 @@ public sealed class HtmlFrameServiceTests
         var provider = new FakeHtmlPageProvider { Duration = 10, SupportsClipSets = true, PaintOrder = new Dictionary<string, int> { ["a"] = 1 } };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        service.GetPaintOrder(Request(), 1, 1, 30, "{}", CancellationToken.None);
-        service.GetPaintOrder(Request(), 2, 1, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 1, 1, 30, "{}", CancellationToken.None);
+        PaintOrder(service, Request(), 2, 1, 30, "{}", CancellationToken.None);
 
         Assert.That(provider.PaintOrderQueries, Is.EqualTo(2));
     }
@@ -558,5 +593,24 @@ public sealed class HtmlFrameServiceTests
         }
 
         held.Release();
+    }
+
+    private static IReadOnlyDictionary<string, HtmlClipInfo>? Clips(
+        HtmlFrameService service, HtmlPageRequest request, long revision, double seconds, string variablesJson, bool includeStyles = false)
+        => service.GetClips(request, revision, seconds, 30, variablesJson, includeStyles, CancellationToken.None);
+
+    // The ranks of the clips, as the planner reads them, from what the page says of them.
+    private static IReadOnlyDictionary<string, int>? PaintOrder(
+        HtmlFrameService service,
+        HtmlPageRequest request,
+        long revision,
+        double seconds,
+        double frameRate,
+        string variablesJson,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, HtmlClipInfo>? clips = service.GetClips(
+            request, revision, seconds, frameRate, variablesJson, includeStyles: false, cancellationToken);
+        return clips?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
     }
 }

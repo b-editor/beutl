@@ -177,6 +177,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
             => Draw(() => _page.QueryPaintOrderAsync(seconds, variablesJson, cancellationToken), cancellationToken);
 
+        public IReadOnlyDictionary<string, HtmlClipInfo>? QueryClips(
+            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+            => Draw(() => _page.QueryClipsAsync(seconds, variablesJson, includeStyles, cancellationToken), cancellationToken);
+
         private HtmlPageFrame RenderPage(
             double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
             => Draw(() => _page.RenderAsync(seconds, variablesJson, clipId, requirePixels, cancellationToken), cancellationToken);

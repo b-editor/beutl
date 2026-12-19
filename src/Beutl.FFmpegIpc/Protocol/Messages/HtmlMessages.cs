@@ -232,6 +232,12 @@ public sealed class HtmlQueryPageRequest
 
     /// <summary>As in <see cref="HtmlRenderFrameRequest.VariablesJson"/>.</summary>
     public string? VariablesJson { get; set; }
+
+    /// <summary>
+    /// Also asks for what each clip's style does to what is behind it: its <c>mix-blend-mode</c>, its <c>backdrop-filter</c>, where its box
+    /// is and what is in it that does the same. It costs a read of the computed style of the clip and of what is in it.
+    /// </summary>
+    public bool IncludeStyles { get; set; }
 }
 
 public sealed class HtmlQueryPageResponse
@@ -251,9 +257,52 @@ public sealed class HtmlClipFact
     /// <summary>
     /// Where the browser paints the clip among the clips of the page that it paints at all: 1 for the lowest, so that a clip with a
     /// greater number is painted above one with a smaller number. It counts the page's stacking contexts and z-indexes, and the order of
-    /// the document for clips that are in one stacking context. A clip that paints nothing is not listed.
+    /// the document for clips that are in one stacking context. 0 for a clip that the page has and that paints nothing. A clip that the
+    /// page does not have is not listed.
     /// </summary>
     public int PaintOrder { get; set; }
+
+    /// <summary>Whether the fields below are there: the request asked for the styles, and the clip's element was found.</summary>
+    public bool Styled { get; set; }
+
+    /// <summary>The computed <c>mix-blend-mode</c> of the clip's element, such as <c>multiply</c>; <c>normal</c> when it has none.</summary>
+    public string MixBlendMode { get; set; } = "normal";
+
+    /// <summary>The computed <c>backdrop-filter</c> of the clip's element, such as <c>blur(8px)</c>; empty when it has none.</summary>
+    public string BackdropFilter { get; set; } = "";
+
+    /// <summary>The computed <c>opacity</c> of the clip's element.</summary>
+    public double Opacity { get; set; } = 1;
+
+    /// <summary>The border box of the clip's element as <c>[left, top, width, height]</c> in CSS pixels of the page.</summary>
+    public double[] Box { get; set; } = [];
+
+    /// <summary>
+    /// The corner radii of the border box in CSS pixels, as <c>[horizontal, vertical]</c> of the top left, top right, bottom right and
+    /// bottom left corners, in that order.
+    /// </summary>
+    public double[] Radii { get; set; } = [];
+
+    /// <summary>Whether the clip's element is a stacking context, which keeps the <c>mix-blend-mode</c> of what is in it inside it.</summary>
+    public bool StackingContext { get; set; }
+
+    /// <summary>
+    /// Whether the clip's element is a backdrop root (it has a filter, an opacity below 1, a mask, a clip path, a backdrop filter or a blend
+    /// mode, or says it will change one), which keeps the <c>backdrop-filter</c> of what is in it inside it.
+    /// </summary>
+    public bool BackdropRoot { get; set; }
+
+    /// <summary>
+    /// Whether the clip's element is turned or skewed or in 3D, so that its box is not the rectangle that the browser reports, or has a
+    /// clip path or a mask, so that its area is not its box.
+    /// </summary>
+    public bool ShapedBox { get; set; }
+
+    /// <summary>Whether something in the clip, not the clip's element itself, has a <c>mix-blend-mode</c>.</summary>
+    public bool DescendantBlend { get; set; }
+
+    /// <summary>Whether something in the clip, not the clip's element itself, has a <c>backdrop-filter</c>.</summary>
+    public bool DescendantBackdrop { get; set; }
 }
 
 public sealed class HtmlWorkerInfoResponse
