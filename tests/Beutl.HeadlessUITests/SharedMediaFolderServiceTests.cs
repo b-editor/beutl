@@ -5,11 +5,11 @@ using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Language;
-using Beutl.Configuration;
 using Beutl.Services;
 
 namespace Beutl.HeadlessUITests;

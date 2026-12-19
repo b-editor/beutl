@@ -81,7 +81,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     // Test seam: replaces creating the hosted repository and connecting its remote.
     internal Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
-        ConnectHostedRemoteForTesting { get; set; }
+        ConnectHostedRemoteForTesting
+    { get; set; }
 
     public string Add(string folderPath)
         => SharedMediaFolderNaming.Add(_editorConfig.SharedMediaFolders, folderPath);
