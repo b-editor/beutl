@@ -265,6 +265,8 @@ public sealed class HtmlGroupedRenderCefTests
 
                 using Bitmap pageEarly = Whole(page, 1);
                 using Bitmap pageLate = Whole(page, 3);
+                SaveIfRequested(pageEarly, "order-page-alone-1.0s");
+                SaveIfRequested(pageLate, "order-page-alone-3.0s");
                 (Bitmap early, string[] earlyRenders) = frames[1.0];
                 (Bitmap late, string[] lateRenders) = frames[3.0];
 

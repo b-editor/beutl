@@ -26,8 +26,8 @@ public sealed class HtmlPaintOrderCostBenchmark
         string scratch = Path.Combine(Path.GetTempPath(), "beutl-html-order-cost-" + Guid.NewGuid().ToString("N"));
         var report = new StringBuilder();
         report.AppendLine(CultureInfo.InvariantCulture, $"1280x720, 4 clips, {Environment.ProcessorCount} logical processors, {Environment.OSVersion}");
-        report.AppendLine("| boxes in the page | asking for the order (ms) | one render of the 4 clips and the page (ms) | the order, as a share of the render |");
-        report.AppendLine("|---|---|---|---|");
+        report.AppendLine("| boxes in the page | asking for the order (ms) | one render of the page and its 4 clips (ms) | grouped: both (ms) | clip by clip: 5 renders (ms) | grouped, against clip by clip |");
+        report.AppendLine("|---|---|---|---|---|---|");
 
         try
         {
@@ -55,6 +55,7 @@ public sealed class HtmlPaintOrderCostBenchmark
 
                 var ask = new List<double>();
                 var draw = new List<double>();
+                var alone = new List<double>();
                 for (int i = 0; i < 60; i++)
                 {
                     double seconds = 0.5 + (i / 30.0);
@@ -65,11 +66,21 @@ public sealed class HtmlPaintOrderCostBenchmark
                     using HtmlPageFrame frame = await page.RenderAsync(seconds, null, everything, CancellationToken.None);
                     draw.Add(watch.Elapsed.TotalMilliseconds);
                     Assert.That(order, Has.Count.EqualTo(4));
+
+                    // The way before groups: the page and each clip, one render each.
+                    watch.Restart();
+                    foreach (string clip in new[] { "", "stripes", "glass", "mult", "label" })
+                    {
+                        using HtmlPageFrame one = await page.RenderAsync(seconds, null, clip, CancellationToken.None);
+                    }
+
+                    alone.Add(watch.Elapsed.TotalMilliseconds);
                 }
 
                 double asked = Median(ask);
                 double drawn = Median(draw);
-                report.AppendLine(CultureInfo.InvariantCulture, $"| {boxes} | {asked:0.0} | {drawn:0.0} | {asked / drawn:P0} |");
+                double oneByOne = Median(alone);
+                report.AppendLine(CultureInfo.InvariantCulture, $"| {boxes} | {asked:0.0} | {drawn:0.0} | {asked + drawn:0.0} | {oneByOne:0.0} | {(asked + drawn) / oneByOne:P0} |");
             }
         }
         finally
