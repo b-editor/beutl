@@ -5163,6 +5163,12 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>Показать на таймлайне</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>Использовать камеру</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>Добавить источники света</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Акцентный цвет</value>
   </data>

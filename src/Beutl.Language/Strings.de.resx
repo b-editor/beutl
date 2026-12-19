@@ -5163,6 +5163,12 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>In der Zeitleiste anzeigen</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>Kamera verwenden</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>Lichter hinzufügen</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Akzentfarbe</value>
   </data>
