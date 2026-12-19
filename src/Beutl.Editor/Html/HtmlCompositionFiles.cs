@@ -3,6 +3,7 @@ using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using SkiaSharp;
 
 namespace Beutl.Editor.Html;
 
@@ -14,6 +15,24 @@ internal static class HtmlCompositionFiles
     {
         string extension = Path.GetExtension(path);
         return extension.Equals(".html", StringComparison.OrdinalIgnoreCase) || extension.Equals(".htm", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Whether the picture of an image file has more than one frame, such as an animated GIF or WebP: an image of Beutl's shows the
+    /// first and does not play the others.
+    /// </summary>
+    public static bool IsAnimatedImage(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        try
+        {
+            using SKCodec? codec = SKCodec.Create(path);
+            return codec?.FrameCount > 1;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
