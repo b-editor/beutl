@@ -12,8 +12,9 @@ namespace Beutl.Media.Html;
 /// <remarks>
 /// <para>
 /// A page is shared by every clip that shows the same file at the same size. Drawing one page is serial, since a page is
-/// one browser tab, and the frames are kept by time (as a frame number), variables and size, within a budget of memory.
-/// The pixels of a frame are shared with the render nodes that draw them, and live until the last of them lets go.
+/// one browser tab, and the frames are kept by the time the page is asked for (a whole number of frames in, at the frame rate
+/// of the request, so two rates share a frame only where their times are the same), variables and size, within a budget of
+/// memory. The pixels of a frame are shared with the render nodes that draw them, and live until the last of them lets go.
 /// </para>
 /// <para>
 /// When a page fails, it is dropped from here, so that the next frame opens it again, in a new browser if that is what
@@ -25,10 +26,13 @@ internal sealed class HtmlFrameService
     private static readonly ConditionalWeakTable<IHtmlPageProvider, HtmlFrameService> s_services = new();
     private static ILogger? s_logger;
 
+    // What a page that is opened with no variables starts with: every variable at its default.
+    private const string NoVariables = "{}";
+
     private readonly IHtmlPageProvider _provider;
     private readonly Lock _lock = new();
     private readonly Dictionary<PageKey, PageEntry> _pages = [];
-    private readonly Dictionary<PageKey, double?> _durations = [];
+    private readonly Dictionary<DurationKey, double?> _durations = [];
     private readonly Dictionary<(string Folder, string EntryFile), double?> _knownDurations = [];
     private readonly Dictionary<PageKey, OpenFailure> _openFailures = [];
     private readonly Dictionary<FrameKey, FrameEntry> _frames = [];
@@ -99,7 +103,7 @@ internal sealed class HtmlFrameService
 
         lock (_lock)
         {
-            if (_durations.TryGetValue(page, out double? known))
+            if (_durations.TryGetValue(new DurationKey(page, variablesJson), out double? known))
             {
                 seconds = Clamp(seconds, known);
             }
@@ -122,8 +126,9 @@ internal sealed class HtmlFrameService
                     continue;
                 }
 
-                // The duration is known now, and a frame past the page's end is the frame at its end.
-                seconds = Clamp(seconds, entry.Duration);
+                // The duration is known now, if the page said it for these variables, and a frame past the page's end is the frame at
+                // its end. A page can give its length from a variable, and that of other variables is not known.
+                seconds = Clamp(seconds, entry.DurationFor(variablesJson));
                 key = MakeKey(page, seconds, fps, variablesJson);
                 if (TryGetCached(key, out cached))
                 {
@@ -133,7 +138,7 @@ internal sealed class HtmlFrameService
                 Bitmap bitmap;
                 try
                 {
-                    bitmap = entry.Page.Render(key.FrameIndex / fps, variablesJson, cancellationToken);
+                    bitmap = entry.Page.Render(key.Seconds, variablesJson, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -219,8 +224,10 @@ internal sealed class HtmlFrameService
         return duration is { } length and > 0 ? Math.Min(seconds, length) : seconds;
     }
 
+    // The time a frame is drawn at is what makes its pixels, so it is what the frame is kept by: frame 15 of 30 fps and frame 30 of
+    // 60 fps are the same frame, and frame 15 of 60 fps is not.
     private static FrameKey MakeKey(PageKey page, double seconds, double fps, string variablesJson)
-        => new(page, (long)Math.Round(seconds * fps), variablesJson);
+        => new(page, Math.Round(seconds * fps) / fps, variablesJson);
 
     private PageEntry GetOrOpenPage(PageKey key, HtmlPageRequest request, CancellationToken cancellationToken)
     {
@@ -311,9 +318,10 @@ internal sealed class HtmlFrameService
                 }
 
                 entry.Duration = entry.Page.HasFrameContract ? entry.Page.Duration : null;
+                entry.DurationVariables = request.VariablesJson ?? NoVariables;
                 lock (_lock)
                 {
-                    _durations[key] = entry.Duration;
+                    _durations[new DurationKey(key, entry.DurationVariables)] = entry.Duration;
                     _knownDurations[(key.Folder, key.EntryFile)] = entry.Duration;
                     _openFailures.Remove(key);
                 }
@@ -393,7 +401,9 @@ internal sealed class HtmlFrameService
 
     private readonly record struct PageKey(string Folder, string EntryFile, int Width, int Height, float Scale, long Revision);
 
-    private readonly record struct FrameKey(PageKey Page, long FrameIndex, string Variables);
+    private readonly record struct FrameKey(PageKey Page, double Seconds, string Variables);
+
+    private readonly record struct DurationKey(PageKey Page, string Variables);
 
     private sealed record FrameEntry(Counter<Bitmap> Counter, long Bytes, LinkedListNode<FrameKey> Node);
 
@@ -401,7 +411,16 @@ internal sealed class HtmlFrameService
     {
         public readonly Lock Gate = new();
         public IHtmlPage Page { get; set; } = null!;
+
+        /// <summary>The page's length as it said it when it was opened, which is for the variables of <see cref="DurationVariables"/>.</summary>
         public double? Duration { get; set; }
+
+        public string DurationVariables { get; set; } = NoVariables;
+
+        /// <summary>The length for <paramref name="variablesJson"/>, or null when the page did not say it for those.</summary>
+        public double? DurationFor(string variablesJson)
+            => string.Equals(variablesJson, DurationVariables, StringComparison.Ordinal) ? Duration : null;
+
         public long LastUsed { get; set; }
         public bool Failed { get; set; }
         public bool IsOpen => Page is not null;

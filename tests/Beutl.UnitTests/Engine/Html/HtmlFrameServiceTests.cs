@@ -41,6 +41,46 @@ public sealed class HtmlFrameServiceTests
     }
 
     [Test]
+    public void Frames_of_different_frame_rates_are_kept_by_the_time_they_show()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 10 };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        // Frame 15 of 30 fps is 0.5 s, and frame 15 of 60 fps is 0.25 s: the number alone does not name a frame.
+        Counter<Bitmap> half = service.GetFrame(Request(), 1, 0.5, 30, "{}", CancellationToken.None);
+        Counter<Bitmap> quarter = service.GetFrame(Request(), 1, 0.25, 60, "{}", CancellationToken.None);
+        // Frame 30 of 60 fps is 0.5 s as well, which is already drawn.
+        Counter<Bitmap> halfAgain = service.GetFrame(Request(), 1, 0.5, 60, "{}", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.Renders.Select(r => r.Seconds), Is.EqualTo(new[] { 0.5, 0.25 }).Within(1e-9));
+            Assert.That(quarter.Value, Is.Not.SameAs(half.Value));
+            Assert.That(halfAgain.Value, Is.SameAs(half.Value));
+        }
+
+        half.Release();
+        quarter.Release();
+        halfAgain.Release();
+    }
+
+    [Test]
+    public void The_length_a_page_gave_for_one_set_of_variables_does_not_cut_the_frames_of_another()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 1 };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        // The page opens with the first set of variables and says it is one second long.
+        Frame(service, 0.5, "{\"n\":1}").Release();
+        // A page can take its length from a variable, so for another set it is not known, and the time asked for is given.
+        Frame(service, 3, "{\"n\":5}").Release();
+        // The first set is still held to the length the page gave for it.
+        Frame(service, 9, "{\"n\":1}").Release();
+
+        Assert.That(provider.Renders.Select(r => r.Seconds), Is.EqualTo(new[] { 0.5, 3, 1 }).Within(1e-9));
+    }
+
+    [Test]
     public void The_page_is_asked_for_a_frame_at_the_time_of_its_frame_number()
     {
         var provider = new FakeHtmlPageProvider { Duration = 10 };

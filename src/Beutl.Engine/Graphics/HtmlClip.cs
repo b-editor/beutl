@@ -140,7 +140,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             case "color":
                 var color = new HtmlColorVariable();
                 color.Name.Value = declaration.Id;
-                if (fallback is { ValueKind: JsonValueKind.String } c && Color.TryParse(c.GetString() ?? string.Empty, out Color parsed))
+                if (fallback is { ValueKind: JsonValueKind.String } c && HtmlColorVariable.TryParseCss(c.GetString(), out Color parsed))
                 {
                     color.Value.Value = parsed;
                 }

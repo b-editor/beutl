@@ -95,6 +95,30 @@ public sealed partial class HtmlColorVariable : HtmlVariable
             ? $"#{color.R:x2}{color.G:x2}{color.B:x2}"
             : $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}";
 
+    /// <summary>
+    /// Reads a color the way a page writes it: <c>#rgb</c>, <c>#rgba</c>, <c>#rrggbb</c> or <c>#rrggbbaa</c>, with the alpha last,
+    /// or the name of a color. <see cref="Color.TryParse(string, out Color)"/> puts the alpha of the long forms first, as the
+    /// editor writes colors, so it would read <c>#ff000080</c> as an opaque dark blue.
+    /// </summary>
+    internal static bool TryParseCss(string? text, out Color color)
+    {
+        color = default;
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        // With the alpha in front, as Color.TryParse reads it: its last digit or last two digits go to the front.
+        if (text[0] == '#' && text.Length is 5 or 9)
+        {
+            int alphaLength = (text.Length - 1) / 4;
+            text = string.Concat("#", text.AsSpan(text.Length - alphaLength), text.AsSpan(1, text.Length - 1 - alphaLength));
+        }
+
+        return Color.TryParse(text, out color);
+    }
+
     public new partial class Resource
     {
         public override void WriteValue(Utf8JsonWriter writer) => writer.WriteStringValue(ToCssHex(Value));

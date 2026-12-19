@@ -38,6 +38,17 @@ public sealed class HtmlSource : MediaSource
         Uri = uri;
     }
 
+    internal override void InvalidateResourceCache()
+    {
+        // A reload is of the file, not of this source: every clip that shows it draws it again.
+        if (HasUri && Uri is { IsFile: true } uri)
+        {
+            FileVersions.Invalidate(uri.LocalPath);
+        }
+
+        base.InvalidateResourceCache();
+    }
+
     public override Resource ToResource(CompositionContext context)
     {
         var resource = new Resource();
@@ -58,7 +69,9 @@ public sealed class HtmlSource : MediaSource
         public string? EntryFile { get; private set; }
 
         /// <summary>
-        /// Changes when the HTML file is saved or a reload is asked for, so a frame drawn before is not taken for one of now.
+        /// Names the state of the HTML file: it changes when the file is saved or a reload of it is asked for, and it is the same
+        /// for every resource that shows the file in one state. A frame drawn before is not taken for one of now, and a resource
+        /// that is made after the change does not start from a number that the pages of before were kept under.
         /// </summary>
         public long Revision { get; private set; }
 
@@ -72,11 +85,12 @@ public sealed class HtmlSource : MediaSource
 
             string? folder = null;
             string? entry = null;
+            string? path = null;
             long stamp = 0;
             bool offline = true;
             if (source.HasUri && source.Uri is { IsFile: true } uri)
             {
-                string path = uri.LocalPath;
+                path = uri.LocalPath;
                 folder = Path.GetDirectoryName(path);
                 entry = Path.GetFileName(path);
                 try
@@ -93,8 +107,9 @@ public sealed class HtmlSource : MediaSource
                 }
             }
 
+            long revision = path is null ? 0 : FileVersions.Get(path, stamp);
             bool changed = !Equals(_loadedUri, source.HasUri ? source.Uri : null) || _stamp != stamp || ReloadRequested
-                || offline != IsOffline;
+                || offline != IsOffline || revision != Revision;
             if (!changed)
             {
                 return;
@@ -105,9 +120,51 @@ public sealed class HtmlSource : MediaSource
             Folder = folder;
             EntryFile = entry;
             IsOffline = offline;
-            Revision++;
+            Revision = revision;
             Version++;
             versionBumped = true;
         }
+    }
+
+    /// <summary>
+    /// Numbers the states of the HTML files of the process. The pages and frames that are kept for a clip are named by the file's
+    /// revision, so the number has to belong to the file and not to the resource that happens to read it: a resource made after the
+    /// file was edited would start from the number that the resource before it did, and take the old page and its frames for its own.
+    /// </summary>
+    private static class FileVersions
+    {
+        private static readonly Lock s_lock = new();
+        private static readonly Dictionary<string, Entry> s_entries = new(StringComparer.Ordinal);
+        private static long s_last;
+
+        public static long Get(string path, long stamp)
+        {
+            lock (s_lock)
+            {
+                if (!s_entries.TryGetValue(path, out Entry? entry))
+                {
+                    s_entries[path] = entry = new Entry(stamp, ++s_last);
+                }
+                else if (entry.Stamp != stamp)
+                {
+                    s_entries[path] = entry = new Entry(stamp, ++s_last);
+                }
+
+                return entry.Revision;
+            }
+        }
+
+        public static void Invalidate(string path)
+        {
+            lock (s_lock)
+            {
+                if (s_entries.TryGetValue(path, out Entry? entry))
+                {
+                    s_entries[path] = entry with { Revision = ++s_last };
+                }
+            }
+        }
+
+        private sealed record Entry(long Stamp, long Revision);
     }
 }

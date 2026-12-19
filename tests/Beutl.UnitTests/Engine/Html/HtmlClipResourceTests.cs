@@ -276,6 +276,32 @@ public sealed class HtmlClipResourceTests
     }
 
     [Test]
+    public void A_color_default_is_read_as_a_page_writes_it_with_the_alpha_last()
+    {
+        var declarations = HtmlVariableDeclaration.Parse(
+        [
+            """
+            [{"id":"a","type":"color","default":"#ff000080"},{"id":"b","type":"color","default":"#f008"},
+             {"id":"c","type":"color","default":"#0f0"},{"id":"d","type":"color","default":"#FF8800"},
+             {"id":"e","type":"color","default":"not a color"}]
+            """,
+        ]);
+
+        _clip.SyncVariables(declarations);
+
+        Color At(int index) => ((HtmlColorVariable)_clip.Variables[index]).Value.Value;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At(0), Is.EqualTo(Color.FromArgb(0x80, 255, 0, 0)), "#rrggbbaa is half-transparent red, not #aarrggbb");
+            Assert.That(At(1), Is.EqualTo(Color.FromArgb(0x88, 255, 0, 0)), "#rgba");
+            Assert.That(At(2), Is.EqualTo(Color.FromRgb(0, 255, 0)));
+            Assert.That(At(3), Is.EqualTo(Color.FromRgb(255, 136, 0)));
+            Assert.That(At(4), Is.EqualTo(Colors.White), "A default that is no color leaves the variable at its own default.");
+            Assert.That(HtmlColorVariable.ToCssHex(At(0)), Is.EqualTo("#ff000080"), "The page is told what it wrote.");
+        }
+    }
+
+    [Test]
     public void Syncing_keeps_the_values_that_are_set_and_changes_nothing_when_nothing_is_missing()
     {
         var declarations = HtmlVariableDeclaration.Parse(["""[{"id":"title","type":"string","default":"Hello"},{"id":"count","type":"number","default":3}]"""]);
