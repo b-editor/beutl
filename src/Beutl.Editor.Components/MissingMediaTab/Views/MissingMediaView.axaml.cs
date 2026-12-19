@@ -28,6 +28,19 @@ public partial class MissingMediaView : UserControl
             await vm.SetReplacementAsync(row, path);
     }
 
+    private async void ChooseFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MissingMediaViewModel vm || sender is not Control { DataContext: MissingMediaFolderRowViewModel row }
+            || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var result = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = MissingMediaStrings.ChooseFolder,
+            AllowMultiple = false,
+        });
+        if (result.FirstOrDefault()?.TryGetLocalPath() is { } path)
+            await vm.SetSharedMediaFolderLocationAsync(row.Name, path);
+    }
+
     private async void ApplyClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MissingMediaViewModel vm) await vm.ApplyAsync();

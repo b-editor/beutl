@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>Die Szene hat sich geändert, daher wurde nichts angewendet. Prüfen Sie die Liste und versuchen Sie es erneut.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>Der geteilte Medienordner „{0}“ ist auf diesem Computer nicht vorhanden.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Ordner auswählen</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Ordner nicht auf diesem Computer</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} Dateien</value>
+  </data>
 </root>

@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>La scena è cambiata, quindi non è stato applicato nulla. Controllare l'elenco e riprovare.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>La cartella di media condivisa «{0}» non è presente in questo computer.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Scegli cartella</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Cartella non presente in questo computer</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} file</value>
+  </data>
 </root>

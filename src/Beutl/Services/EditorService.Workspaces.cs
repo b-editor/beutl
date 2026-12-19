@@ -184,6 +184,7 @@ public sealed partial class EditorService
             WorkspaceFor(session);
         foreach (EditorWorkspace workspace in Workspaces)
             workspace.RefreshProject(_sessions);
+        CloseSharedMediaFolderNoticesOfUnloadedProjects();
         ReleaseUnusedWorkspaces();
     }
 

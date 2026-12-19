@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>Sahne değişti, bu nedenle hiçbir şey uygulanmadı. Listeyi kontrol edip yeniden deneyin.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>Paylaşılan medya klasörü "{0}" bu bilgisayarda yok.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Klasör seç</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Bu bilgisayarda olmayan klasör</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} dosya</value>
+  </data>
 </root>

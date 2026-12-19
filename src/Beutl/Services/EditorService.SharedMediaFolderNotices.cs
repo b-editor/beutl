@@ -1,0 +1,113 @@
+﻿using System.Runtime.CompilerServices;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.Services;
+
+public sealed partial class EditorService
+{
+    private sealed class SharedMediaFolderNoticeEntry(string name, CancellationTokenSource cancellation)
+    {
+        public string Name { get; } = name;
+
+        public CancellationTokenSource Cancellation { get; } = cancellation;
+
+        // The project or scene editor that asked for the notice: a project's scenes share one notice and it closes
+        // once the project is unloaded.
+        public HashSet<object> Owners { get; } = new(ReferenceEqualityComparer.Instance);
+    }
+
+    private sealed class SharedMediaFolderNoticeOwnerComparer : IEqualityComparer<(object Owner, string Name)>
+    {
+        public static readonly SharedMediaFolderNoticeOwnerComparer Instance = new();
+
+        public bool Equals((object Owner, string Name) x, (object Owner, string Name) y)
+            => ReferenceEquals(x.Owner, y.Owner) && string.Equals(x.Name, y.Name, StringComparison.Ordinal);
+
+        public int GetHashCode((object Owner, string Name) obj)
+            => HashCode.Combine(RuntimeHelpers.GetHashCode(obj.Owner), StringComparer.Ordinal.GetHashCode(obj.Name));
+    }
+
+    private readonly Dictionary<string, SharedMediaFolderNoticeEntry> _sharedMediaFolderNotices = new(StringComparer.Ordinal);
+    private readonly HashSet<(object Owner, string Name)> _dismissedSharedMediaFolderNotices = new(SharedMediaFolderNoticeOwnerComparer.Instance);
+
+    // Opens the window's notice for name, at most one for each folder name, unless owner has closed it by hand. True
+    // when the caller shows the notification, with token as its cancellation token.
+    internal bool TryOpenSharedMediaFolderNotice(string name, object owner, out CancellationToken token)
+    {
+        token = default;
+        if (_dismissedSharedMediaFolderNotices.Contains((owner, name)))
+            return false;
+        if (_sharedMediaFolderNotices.TryGetValue(name, out SharedMediaFolderNoticeEntry? existing))
+        {
+            existing.Owners.Add(owner);
+            return false;
+        }
+
+        var cancellation = new CancellationTokenSource();
+        var entry = new SharedMediaFolderNoticeEntry(name, cancellation);
+        entry.Owners.Add(owner);
+        _sharedMediaFolderNotices[name] = entry;
+        token = cancellation.Token;
+        return true;
+    }
+
+    // The user closed the notice by hand: it stays closed for that folder until its owner is opened again.
+    internal void CloseSharedMediaFolderNoticeByUser(string name, object owner)
+    {
+        _dismissedSharedMediaFolderNotices.Add((owner, name));
+        if (_sharedMediaFolderNotices.TryGetValue(name, out SharedMediaFolderNoticeEntry? entry))
+            RemoveSharedMediaFolderNotice(entry);
+    }
+
+    // A check finds the folder present now, so its notice goes away by itself.
+    internal void ClosePresentSharedMediaFolderNotices()
+    {
+        if (_sharedMediaFolderNotices.Count == 0)
+            return;
+
+        SharedMediaFolders folders = AppServices.GetService<SharedMediaFolderService>()?.Current ?? SharedMediaFolders.Default;
+        foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
+        {
+            if (Directory.Exists(folders.GetLocation(entry.Name)))
+                RemoveSharedMediaFolderNotice(entry);
+        }
+    }
+
+    // A scene editor that has no project releases its own notices and dismissals as it closes.
+    internal void ReleaseSharedMediaFolderNoticeOwner(object owner)
+    {
+        foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
+        {
+            if (entry.Owners.Remove(owner) && entry.Owners.Count == 0)
+                RemoveSharedMediaFolderNotice(entry);
+        }
+
+        _dismissedSharedMediaFolderNotices.RemoveWhere(item => ReferenceEquals(item.Owner, owner));
+    }
+
+    // Project notices go with their project, and so does a dismissal: opening the project again shows them again.
+    private void CloseSharedMediaFolderNoticesOfUnloadedProjects()
+    {
+        if (_sharedMediaFolderNotices.Count == 0 && _dismissedSharedMediaFolderNotices.Count == 0)
+            return;
+
+        foreach (SharedMediaFolderNoticeEntry entry in _sharedMediaFolderNotices.Values.ToArray())
+        {
+            entry.Owners.RemoveWhere(owner => owner is Project project && _sessions.Find(project) is null);
+            if (entry.Owners.Count == 0)
+                RemoveSharedMediaFolderNotice(entry);
+        }
+
+        _dismissedSharedMediaFolderNotices.RemoveWhere(item => item.Owner is Project project && _sessions.Find(project) is null);
+    }
+
+    private void RemoveSharedMediaFolderNotice(SharedMediaFolderNoticeEntry entry)
+    {
+        if (!_sharedMediaFolderNotices.Remove(entry.Name, out _))
+            return;
+        entry.Cancellation.Cancel();
+        entry.Cancellation.Dispose();
+    }
+}
