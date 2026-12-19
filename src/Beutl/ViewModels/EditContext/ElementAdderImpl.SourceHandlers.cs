@@ -9,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -541,7 +542,7 @@ internal sealed partial class ElementAdderImpl
                 string title = Path.GetFileName(fileName);
                 string message = string.Format(Strings.HtmlCompositionLayoutNotesFormat, string.Join(" ", layoutNotes));
                 Avalonia.Threading.Dispatcher.UIThread.Post(
-                    () => _context.GetRequiredService<Beutl.Services.INotificationService>().ShowInformation(title, message));
+                    () => _context.GetRequiredService<INotificationService>().ShowInformation(title, message));
             }
 
             return ElementSourcePreflightResult.Ready(
