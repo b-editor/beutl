@@ -148,7 +148,8 @@ internal static class HtmlCompositionPlanner
         }
 
         IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(layerInputs);
-        double end = timed.Select(t => t.Start + t.Length).DefaultIfEmpty(0).Max();
+        // A length that is only a guess does not decide how long the page is, as it does not decide the length of an element that has one.
+        double end = timed.Where(t => !t.Guessed).Select(t => t.Start + t.Length).DefaultIfEmpty(0).Max();
         double pageLength = Math.Max(Math.Max(compositionLength, end), MinimumSeconds);
 
         var elements = new List<HtmlPlannedElement>(timed.Count + 1)

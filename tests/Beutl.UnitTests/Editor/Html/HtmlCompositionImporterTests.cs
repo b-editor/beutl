@@ -159,6 +159,34 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
+    public void A_length_that_is_only_a_guess_does_not_decide_how_long_the_page_is()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="8" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp4"), []);
+        string file = Path.Combine(_folder, "guess.html");
+
+        // Where the media cannot be measured, the clip lasts the default, which ends after the composition does.
+        HtmlCompositionPlan guessed = HtmlCompositionPlanner.Plan(file, Page);
+        HtmlCompositionPlan measured = HtmlCompositionPlanner.Plan(file, Page, _ => 6);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(guessed.Elements.Single(e => e.ClipId == "demo").LengthIsGuess, Is.True);
+            Assert.That(guessed.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(10)), "a guess does not make the page longer");
+            Assert.That(measured.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(14)), "a length that is known does");
+        }
+    }
+
+    [Test]
     public void The_variables_of_a_page_larger_than_a_composition_can_be_are_not_read_to_find_them()
     {
         const string Markup = """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'><body></body></html>""";
