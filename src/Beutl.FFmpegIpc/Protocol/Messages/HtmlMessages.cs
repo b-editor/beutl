@@ -106,6 +106,20 @@ public sealed class HtmlRenderFrameRequest
     /// was given.
     /// </summary>
     public bool RequirePixels { get; set; }
+
+    /// <summary>
+    /// The place in the page's buffer, counted in frames, where the host left the picture that goes behind the clips of this render, as
+    /// unmultiplied RGBA in sRGB, row by row from the top. Read only with <see cref="BackdropWidth"/>.
+    /// </summary>
+    public int BackdropSlot { get; set; }
+
+    /// <summary>
+    /// The size of that picture in pixels, which is the size of a frame of the page; 0 for a render with nothing behind the clips, which is
+    /// how every render is asked for but the ones that read what Beutl drew under the page.
+    /// </summary>
+    public int BackdropWidth { get; set; }
+
+    public int BackdropHeight { get; set; }
 }
 
 /// <summary>A frame that the worker left in a texture of the GPU, which the host opens by its handle.</summary>

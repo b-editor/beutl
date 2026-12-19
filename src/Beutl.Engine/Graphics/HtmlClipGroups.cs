@@ -146,7 +146,7 @@ internal sealed class HtmlGroupRegistry
             return;
         }
 
-        HtmlClipReading reading = ReadingOf(clip.GetClips(includeStyles: true), id);
+        HtmlClipReading reading = ReadingOf(clip.GetClips(includeStyles: true), id, canReadBackdrop: false);
         // The page's render of a clip that Beutl composes by itself does not hold the backdrop that a last resort would give it.
         if (reading.Kind == HtmlReadKind.Mapped)
         {
@@ -155,13 +155,20 @@ internal sealed class HtmlGroupRegistry
         }
     }
 
-    // What the page says the clip reads of what is behind it. A clip that the page does not paint reads nothing.
-    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipInfo>? infos, string id)
-        => infos is not null
-           && infos.TryGetValue(id, out HtmlClipInfo? info)
-           && info is { PaintOrder: > 0, Style: { } style }
-            ? HtmlCssMapping.Classify(style)
-            : HtmlClipReading.None;
+    // What the page says the clip reads of what is behind it. A clip that the page does not paint reads nothing. Where the browser cannot be
+    // given a picture of what is behind a clip, a clip that only that would serve is drawn as the page draws it.
+    private static HtmlClipReading ReadingOf(IReadOnlyDictionary<string, HtmlClipInfo>? infos, string id, bool canReadBackdrop)
+    {
+        if (infos is null
+            || !infos.TryGetValue(id, out HtmlClipInfo? info)
+            || info is not { PaintOrder: > 0, Style: { } style })
+        {
+            return HtmlClipReading.None;
+        }
+
+        HtmlClipReading reading = HtmlCssMapping.Classify(style);
+        return reading.Kind == HtmlReadKind.LastResort && !canReadBackdrop ? HtmlClipReading.None : reading;
+    }
 
     // The next clip joins the run when it is the same page, drawn the same way, and not a clip the run has already: two elements for one
     // clip draw it twice, which one render of the set would not.
@@ -246,7 +253,7 @@ internal sealed class HtmlGroupRegistry
                 if (known)
                 {
                     rank = info!.PaintOrder;
-                    memberReading = below ? ReadingOf(infos, member.Candidate.ClipId) : HtmlClipReading.None;
+                    memberReading = below ? ReadingOf(infos, member.Candidate.ClipId, run[0].Clip.CanReadBackdrop) : HtmlClipReading.None;
                 }
             }
 

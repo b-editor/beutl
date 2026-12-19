@@ -230,6 +230,84 @@ internal sealed class HtmlFrameService
     }
 
     /// <summary>
+    /// Draws some clips of the page of <paramref name="request"/> at <paramref name="seconds"/> over <paramref name="backdrop"/>, a picture of
+    /// what is behind them, as <see cref="IHtmlPage.RenderFrame(double, string?, HtmlClipSet, Bitmap, CancellationToken)"/> does.
+    /// </summary>
+    /// <param name="clips">The clips to draw, and no page of their own: what the page shows is over the backdrop.</param>
+    /// <param name="backdrop">What is behind the clips, as that method asks for it.</param>
+    /// <returns>
+    /// The frame, with a reference that the caller releases. It is not kept: it holds what was behind the clips at this moment, and the
+    /// same page at the same time is over something else the next time it is asked for.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page could not be opened or drawn, or cannot be drawn over a backdrop.</exception>
+    public Counter<HtmlFrame> GetFrameOver(
+        HtmlPageRequest request,
+        long revision,
+        double seconds,
+        double frameRate,
+        string variablesJson,
+        HtmlClipSet clips,
+        Bitmap backdrop,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        ArgumentNullException.ThrowIfNull(backdrop);
+        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
+        double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
+
+        lock (_lock)
+        {
+            if (_durations.TryGetValue(new DurationKey(page, variablesJson), out double? known))
+            {
+                seconds = Clamp(seconds, known);
+            }
+        }
+
+        while (true)
+        {
+            PageEntry entry = GetOrOpenPage(page, request with { VariablesJson = variablesJson }, cancellationToken);
+            lock (entry.Gate)
+            {
+                if (entry.IsClosed)
+                {
+                    continue;
+                }
+
+                // The page is fine; it only cannot do this, so it stays open for the frames that go on without.
+                if (!entry.Page.SupportsBackdrop)
+                {
+                    throw new HtmlPageException("This page cannot draw clips over what is behind them.", HtmlPageFailure.Failed);
+                }
+
+                seconds = Clamp(seconds, entry.DurationFor(variablesJson));
+                double time = MakeKey(page, seconds, fps, variablesJson, clips).Seconds;
+                HtmlFrame frame;
+                try
+                {
+                    frame = entry.Page.RenderFrame(time, variablesJson, clips, backdrop, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is not HtmlPageException)
+                {
+                    Drop(page, entry);
+                    throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
+                }
+                catch (HtmlPageException)
+                {
+                    Drop(page, entry);
+                    throw;
+                }
+
+                frame.SetImmutable();
+                return new Counter<HtmlFrame>(frame, null);
+            }
+        }
+    }
+
+    /// <summary>
     /// Says what the page of <paramref name="request"/> knows of its top-level timed clips at <paramref name="seconds"/>: in what order it
     /// paints them, so that clips that sit next to each other on the timeline are drawn together only where the timeline and the page agree
     /// on which is in front, and, if asked, what the style of each does to what is behind it.

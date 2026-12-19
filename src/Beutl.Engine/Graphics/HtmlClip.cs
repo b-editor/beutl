@@ -241,6 +241,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private BackdropResources? _backdrop;
         private BackdropKey _backdropKey;
 
+        // Whether the part's picture is drawn over a copy of what is behind it by a node of its own, so that this clip's own picture is not.
+        private bool _drawsOverBackdrop;
+
         private static ILogger Logger => Log.GetLoggerOnceConfigured(ref s_logger, typeof(HtmlClip));
 
         /// <summary>Why the page could not be drawn the last time it was asked for, or null.</summary>
@@ -366,6 +369,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             return true;
         }
 
+        /// <summary>Whether the pages of this clip can be drawn over a picture of what is behind them, which a last resort asks of them.</summary>
+        internal bool CanReadBackdrop => _provider is { SupportsBackdrop: true };
+
         // An effect that is not there, or is turned off, or holds only such effects, changes nothing.
         private static bool IsPlain(FilterEffect.Resource? effect)
             => effect is null || !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
@@ -484,6 +490,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         // inside the clip's box and under the picture, and the picture blended with what is behind it as the page says.
         protected override void RenderCore(GraphicsContext2D context)
         {
+            if (_group is { DrawsGroup: true, Reading.Kind: HtmlReadKind.LastResort })
+            {
+                if (!TryRenderOverBackdrop(context))
+                {
+                    base.RenderCore(context);
+                }
+
+                return;
+            }
+
             if (_group is not { DrawsGroup: true, Reading: { Kind: HtmlReadKind.Mapped } reading })
             {
                 base.RenderCore(context);
@@ -497,6 +513,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             {
                 IBackdrop snapshot = context.Snapshot();
                 HtmlClipShape shape = reading.Shape;
+                // The element's own opacity and Beutl's: the filtered backdrop is a part of the element, and fades with it.
+                float backdropOpacity = Math.Clamp(reading.BackdropOpacity * (Opacity / 100f), 0f, 1f);
                 using (context.PushTransform(transform))
                 using (context.PushTransform(Matrix.CreateTranslation(shape.X, shape.Y)))
                 using (backdrop.Clip is { } rounded
@@ -505,8 +523,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 // What the page shows of its backdrop inside the box is the filtered image and not the backdrop and the image: it replaces
                 // it, unless the element is not opaque, and then the two mix.
                 using (context.PushTransform(Matrix.Identity, TransformOperator.Set))
-                using (context.PushBlendMode(reading.BackdropOpacity >= 0.999f ? BlendMode.Src : BlendMode.SrcOver))
-                using (context.PushOpacity(reading.BackdropOpacity))
+                using (context.PushBlendMode(backdropOpacity >= 0.999f ? BlendMode.Src : BlendMode.SrcOver))
+                using (context.PushOpacity(backdropOpacity))
                 using (context.PushFilterEffect(backdrop.Effect))
                 {
                     context.DrawBackdrop(snapshot);
@@ -522,6 +540,87 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             {
                 OnDraw(context);
             }
+        }
+
+        // The part is drawn by the page over a copy of what Beutl has drawn under it. The clip is where it was for the editor, and draws
+        // nothing of its own: what the page made of the copy is the picture. False where this clip cannot be drawn so.
+        private bool TryRenderOverBackdrop(GraphicsContext2D context)
+        {
+            if (_group?.Clips is not { } parts
+                || _provider is not { SupportsBackdrop: true } provider
+                || Source is not { IsOffline: false, Folder: { } folder, EntryFile: { } entry } source)
+            {
+                return false;
+            }
+
+            Size availableSize = context.Size;
+            Size size = MeasureCore(availableSize);
+            int width = (int)size.Width;
+            int height = (int)size.Height;
+            if (width <= 0 || height <= 0 || (long)width * height > MaxPixels)
+            {
+                return false;
+            }
+
+            var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
+            var backdrop = new HtmlBackdropFrame(
+                provider, request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, size, _cancellationToken, Report);
+            using (context.PushTransform(GetTransformMatrix(availableSize, size)))
+            {
+                context.DrawNode(
+                    (Backdrop: backdrop, Size: size),
+                    static p => new HtmlBackdropRenderNode(p.Backdrop, p.Size),
+                    static (node, p) => node.Update(p.Backdrop, p.Size));
+                _drawsOverBackdrop = true;
+                try
+                {
+                    OnDraw(context);
+                }
+                finally
+                {
+                    _drawsOverBackdrop = false;
+                }
+            }
+
+            return true;
+        }
+
+        // Reads what is under the part at the moment it is drawn, so the result is never cached: what is under it is not the node's to know.
+        private sealed class HtmlBackdropRenderNode(HtmlBackdropFrame backdrop, Size size) : RenderNode
+        {
+            private static readonly RenderResourceSlot<HtmlBackdropFrame> s_slot = new();
+
+            private HtmlBackdropFrame _backdrop = backdrop;
+            private Size _size = size;
+
+            public bool Update(HtmlBackdropFrame backdrop, Size size)
+            {
+                if (ReferenceEquals(_backdrop, backdrop) && _size == size)
+                {
+                    return false;
+                }
+
+                _backdrop = backdrop;
+                _size = size;
+                MarkChanged();
+                return true;
+            }
+
+            public override void Process(RenderNodeContext context)
+            {
+                context.DisableRenderCache();
+                RenderResource<HtmlBackdropFrame> resource = context.Borrow(_backdrop);
+                // The editor picks the clip by the node that draws nothing and holds its place; this one is only the work.
+                context.Publish(context.RawTargetCommand(
+                    RawTargetCommandDescription.Create(
+                        new CommandState(resource),
+                        static (session, state) => session.UseResource(state.Resource, value => value.Draw(session.Canvas)),
+                        new Rect(_size),
+                        RenderHitTestContract.None,
+                        resources: [s_slot.Bind(resource)])));
+            }
+
+            private readonly record struct CommandState(RenderResource<HtmlBackdropFrame> Resource);
         }
 
         private static string WriteVariables(IReadOnlyList<HtmlVariable.Resource> variables)
@@ -603,7 +702,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             // A clip that is drawn with the clips next to it asks for all of them in one render, and only the lowest of them does.
             HtmlClipSet? parts = _group?.Clips ?? HtmlClipSet.FromClipId(ClipId);
-            bool draws = _group?.DrawsGroup ?? true;
+            bool draws = (_group?.DrawsGroup ?? true) && !_drawsOverBackdrop;
             context.DrawNode((Clip: this, Request: request, Provider: provider, Size: new Size(width, height), Parts: parts, Draws: draws),
                 static p => new HtmlFrameRenderNode(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws),
                 static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws));

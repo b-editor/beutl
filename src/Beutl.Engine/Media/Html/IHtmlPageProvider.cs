@@ -21,6 +21,13 @@ public interface IHtmlPageProvider
     /// clip is drawn on its own and Beutl composes the pictures.
     /// </summary>
     bool SupportsClipSets => false;
+
+    /// <summary>
+    /// Whether the pages that this opens can draw clips over a picture that the engine hands them as what is behind the clips
+    /// (<see cref="IHtmlPage.RenderFrame(double, string?, HtmlClipSet, Bitmap, CancellationToken)"/>), which a clip whose style reads what
+    /// Beutl drew under it needs where Beutl has no equivalent of what it reads. Without it, such a clip is drawn as the page draws it.
+    /// </summary>
+    bool SupportsBackdrop => false;
 }
 
 /// <summary>A page to open: the folder it is served from, its entry file and the size it is laid out at.</summary>
@@ -188,6 +195,32 @@ public interface IHtmlPage : IDisposable
             ? RenderFrame(seconds, variablesJson, clipId, cancellationToken)
             : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clips, cancellationToken));
     }
+
+    /// <summary>
+    /// Whether the page can draw clips over a picture that is handed to it as what is behind them, which
+    /// <see cref="RenderFrame(double, string?, HtmlClipSet, Bitmap, CancellationToken)"/> does.
+    /// </summary>
+    bool SupportsBackdrop => false;
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names over <paramref name="backdrop"/>, a picture of what is behind them:
+    /// it is the bottom of the composition for this frame, so a clip that blends with or filters what is behind it reads it, as it reads
+    /// whatever the page paints before it. The frame is what the page shows of the parts and of the backdrop together, and covers the
+    /// backdrop wherever the page has a pixel to show.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clips">The clips that are drawn; the set has no page of its own, whose pixels would be those of the backdrop.</param>
+    /// <param name="backdrop">
+    /// What is behind the clips, as premultiplied BGRA in sRGB: the size of a frame of the page, <c>Width * DeviceScaleFactor</c> by
+    /// <c>Height * DeviceScaleFactor</c> pixels, as the frames that the page draws are.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The frame, as <see cref="RenderFrame(double, string?, HtmlClipSet, CancellationToken)"/> gives it. The caller owns it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <exception cref="NotSupportedException">The page cannot draw over a backdrop, which <see cref="SupportsBackdrop"/> says.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        => throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
 
     /// <summary>
     /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without

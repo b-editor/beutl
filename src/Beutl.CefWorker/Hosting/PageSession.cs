@@ -76,6 +76,21 @@ internal sealed record PageClipMeasure(
 
 internal sealed record PageMeasureResult(IReadOnlyList<PageClipMeasure> Clips, IReadOnlyList<string> Warnings);
 
+/// <summary>
+/// A picture that goes behind the clips of one render: unmultiplied RGBA in sRGB, row by row from the top, in the shared memory that the host
+/// filled. It is served to the page for as long as the render lasts, and read where it lies.
+/// </summary>
+internal sealed class PageBackdrop(nint pointer, int width, int height)
+{
+    public nint Pointer { get; } = pointer;
+
+    public int Width { get; } = width;
+
+    public int Height { get; } = height;
+
+    public int Length { get; } = checked(width * height * 4);
+}
+
 /// <summary>One rendered frame: the pixels were written to the buffer the caller handed in.</summary>
 internal sealed record PageFrameResult(
     int PixelWidth,
@@ -232,6 +247,44 @@ internal sealed class PageSession : IPageEvents
         """;
 
     private const string IsolationStyleScript = IsolationStyleHead + "\n" + FindClipsFunction + "\n" + IsolationStyleBody;
+
+    // Puts a picture at the bottom of the composition, as what is behind its clips, for a render that reads what Beutl drew under it: a canvas
+    // that is the first child of the composition's root, fixed to the viewport, and the lowest of the stacking context it is in, so that the
+    // clips' blend modes and backdrop filters see it as they see anything painted before them. It is drawn from the picture the host
+    // handed over, which is served under a name of the page's origin. A style of the isolation hides what is not a clip, and the canvas
+    // keeps its own visibility with an !important of its own, which a style sheet's does not override. It is taken away when the frame is drawn.
+    private const string InstallBackdropScript = """
+        (async function (pixelWidth, pixelHeight, cssWidth, cssHeight, url) {
+          var old = document.getElementById('hf-backdrop');
+          if (old) old.remove();
+          var response = await fetch(url, { cache: 'no-store' });
+          if (!response.ok) throw new Error('The picture behind the clips was not served: ' + response.status);
+          var bytes = new Uint8ClampedArray(await response.arrayBuffer());
+          if (bytes.length !== pixelWidth * pixelHeight * 4) throw new Error('The picture behind the clips has ' + bytes.length + ' bytes.');
+          var canvas = document.createElement('canvas');
+          canvas.id = 'hf-backdrop';
+          canvas.width = pixelWidth;
+          canvas.height = pixelHeight;
+          var set = function (name, value) { canvas.style.setProperty(name, value, 'important'); };
+          set('position', 'fixed'); set('left', '0'); set('top', '0'); set('right', 'auto'); set('bottom', 'auto');
+          set('width', cssWidth + 'px'); set('height', cssHeight + 'px');
+          set('margin', '0'); set('padding', '0'); set('border', '0'); set('display', 'block');
+          set('max-width', 'none'); set('max-height', 'none'); set('z-index', '-2147483648'); set('pointer-events', 'none');
+          set('visibility', 'visible'); set('opacity', '1'); set('transform', 'none'); set('filter', 'none'); set('mix-blend-mode', 'normal');
+          canvas.getContext('2d').putImageData(new ImageData(bytes, pixelWidth, pixelHeight), 0, 0);
+          var root = document.querySelector('[data-composition-id]') || document.body;
+          root.insertBefore(canvas, root.firstChild);
+          return true;
+        })(
+        """;
+
+    private const string RemoveBackdropScript = """
+        (function () {
+          var old = document.getElementById('hf-backdrop');
+          if (old) old.remove();
+          return true;
+        })()
+        """;
 
     // The ids of the top-level timed clips, in the order of the document.
     private const string ClipIdsHead = """
@@ -497,6 +550,24 @@ internal sealed class PageSession : IPageEvents
 
     public PageFiles Files => _files;
 
+    // The picture behind the clips of the render that is being drawn; served to the page while its script reads it.
+    private PageBackdrop? _backdrop;
+
+    PageBackdrop? IPageEvents.ActiveBackdrop => Volatile.Read(ref _backdrop);
+
+    // Takes the picture away after the frame. A page that could not be reached to say so is a fault of the render that follows.
+    private async Task RemoveBackdropAsync()
+    {
+        try
+        {
+            await EvaluateAsync(RemoveBackdropScript, awaitPromise: false, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or OperationCanceledException)
+        {
+            _warnings.Add("the picture behind the clips could not be taken away: " + ex.Message);
+        }
+    }
+
     public cef_rect_t ViewRect => new() { x = 0, y = 0, width = _options.Width, height = _options.Height };
 
     public float DeviceScaleFactor => _options.DeviceScaleFactor;
@@ -682,9 +753,19 @@ internal sealed class PageSession : IPageEvents
     /// Draws the parts of the composition that <paramref name="selection"/> names, in one render, composed by the page; null draws the
     /// whole page. The texture and the pixels are as for the overload with a clip id.
     /// </summary>
-    public async Task<PageFrameResult> RenderAsync(
+    public Task<PageFrameResult> RenderAsync(
         double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
         CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, selection, destination, capacity, requirePixels, backdrop: null, ct);
+
+    /// <summary>
+    /// Draws the parts that <paramref name="selection"/> names over <paramref name="backdrop"/>, a picture of what is behind them: it is the
+    /// bottom of the composition for this frame, so that a clip that blends with or filters what is behind it reads that. The page itself is
+    /// not part of such a render, whose selection says what the clips are.
+    /// </summary>
+    public async Task<PageFrameResult> RenderAsync(
+        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
+        PageBackdrop? backdrop, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -710,6 +791,32 @@ internal sealed class PageSession : IPageEvents
             _isolationApplied = selection is not null;
         }
 
+        if (backdrop is not null)
+        {
+            if (backdrop.Width != PixelWidth || backdrop.Height != PixelHeight)
+            {
+                throw new ArgumentException(
+                    $"The picture behind the clips is {backdrop.Width} by {backdrop.Height} pixels, and a frame of the page is {PixelWidth} by {PixelHeight}.",
+                    nameof(backdrop));
+            }
+
+            // The page reads the picture while the script runs, and not after: it is served for that long.
+            Volatile.Write(ref _backdrop, backdrop);
+            try
+            {
+                string cssWidth = _options.Width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                string cssHeight = _options.Height.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                await EvaluateAsync(
+                    $"{InstallBackdropScript}{backdrop.Width},{backdrop.Height},{cssWidth},{cssHeight},{JsonSerializer.Serialize(_files.BackdropUrl)})",
+                    awaitPromise: true,
+                    ct);
+            }
+            finally
+            {
+                Volatile.Write(ref _backdrop, null);
+            }
+        }
+
         double seekMs = watch.Elapsed.TotalMilliseconds;
         watch.Restart();
         _target = destination;
@@ -724,6 +831,11 @@ internal sealed class PageSession : IPageEvents
         finally
         {
             _target = 0;
+            if (backdrop is not null)
+            {
+                // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again.
+                await RemoveBackdropAsync();
+            }
         }
 
         double paintMs = watch.Elapsed.TotalMilliseconds;

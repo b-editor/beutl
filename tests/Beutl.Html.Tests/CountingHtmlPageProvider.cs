@@ -7,7 +7,7 @@ namespace Beutl.Html.Tests;
 /// Counts what a real browser is asked to draw, and can be told to draw one clip at a time, as the engine does with a provider that
 /// does not draw several clips in one render. It is the seam for "one render per frame".
 /// </summary>
-internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool supportsClipSets = true) : IHtmlPageProvider
+internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool supportsClipSets = true, bool supportsBackdrop = true) : IHtmlPageProvider
 {
     private readonly Lock _lock = new();
 
@@ -35,11 +35,17 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
 
     public bool SupportsClipSets { get; } = supportsClipSets && inner.SupportsClipSets;
 
+    public bool SupportsBackdrop { get; } = supportsBackdrop && inner.SupportsBackdrop;
+
+    /// <summary>The parts of each draw over a picture of what is behind them, with the time.</summary>
+    public List<(double Seconds, HtmlClipSet Parts)> DrawsOver { get; } = [];
+
     public void Reset()
     {
         lock (_lock)
         {
             Draws.Clear();
+            DrawsOver.Clear();
         }
     }
 
@@ -100,6 +106,20 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
 
             Note(seconds, clips);
             return page.RenderFrame(seconds, variablesJson, clips, cancellationToken);
+        }
+
+        public bool SupportsBackdrop => owner.SupportsBackdrop && page.SupportsBackdrop;
+
+        // A draw over what is behind the clips counts as a draw of its parts, and is told apart in a list of its own.
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        {
+            lock (owner._lock)
+            {
+                owner.DrawsOver.Add((seconds, clips));
+            }
+
+            Note(seconds, clips);
+            return page.RenderFrame(seconds, variablesJson, clips, backdrop, cancellationToken);
         }
 
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)

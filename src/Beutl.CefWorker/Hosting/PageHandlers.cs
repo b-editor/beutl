@@ -11,6 +11,9 @@ internal interface IPageEvents
 
     PageFiles Files { get; }
 
+    /// <summary>The picture that the host handed this render as what is behind the clips, while the render lasts; null otherwise.</summary>
+    PageBackdrop? ActiveBackdrop { get; }
+
     unsafe void OnPaint(int type, void* buffer, int width, int height);
 
     /// <summary>A frame as a texture of the GPU, which is valid only until this returns.</summary>
@@ -527,7 +530,10 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
                 return null;
             }
 
-            var handler = new FileResourceHandler(events.Files.Resolve(url!));
+            // What the host put behind the clips for this render is served from where it lies. When no render has one, the name is a 404.
+            FileResourceHandler handler = events.Files.IsBackdropUrl(url)
+                ? events.ActiveBackdrop is { } backdrop ? new FileResourceHandler(backdrop) : new FileResourceHandler((string?)null)
+                : new FileResourceHandler(events.Files.Resolve(url!));
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.
             cef_resource_handler_t* native = handler.Native;
             return native;

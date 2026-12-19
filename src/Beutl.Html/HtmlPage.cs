@@ -216,7 +216,8 @@ public sealed class HtmlPage : IAsyncDisposable
         IpcConnection connection = await process.EnsureStartedAsync(ct);
         int generation = process.Generation;
         float scale = options.DeviceScaleFactor > 0 ? options.DeviceScaleFactor : 1f;
-        long capacity = checked((long)Math.Round(options.Width * (double)scale) * (long)Math.Round(options.Height * (double)scale) * 4);
+        // Two frames: the one the worker draws, and a place for the picture that a render reads as what is behind its clips.
+        long capacity = checked((long)Math.Round(options.Width * (double)scale) * (long)Math.Round(options.Height * (double)scale) * 4 * 2);
         string name = "bt-html-" + Guid.NewGuid().ToString("N")[..16];
         var buffer = SharedMemoryBuffer.Create(name, capacity);
         try
@@ -356,6 +357,91 @@ public sealed class HtmlPage : IAsyncDisposable
     }
 
     /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names over <paramref name="backdrop"/>, a picture of what is behind
+    /// them, which the page shows as the bottom of its composition: a clip that blends with or filters what is behind it reads it.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clips">The clips to draw, which the rest of the page is hidden from; the page itself is not part of the render.</param>
+    /// <param name="backdrop">
+    /// The picture, as premultiplied BGRA in sRGB, row by row from the top: <see cref="PixelWidth"/> by <see cref="PixelHeight"/> pixels,
+    /// the size of a frame.
+    /// </param>
+    /// <param name="requirePixels">Gives the pixels even where the page hands frames over as textures.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderOverAsync(
+        double seconds, string? variablesJson, HtmlClipSet clips, ReadOnlyMemory<byte> backdrop, bool requirePixels, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        int length = checked(PixelWidth * PixelHeight * 4);
+        if (backdrop.Length != length)
+        {
+            throw new ArgumentException($"The picture behind the clips has {backdrop.Length} bytes, and a frame of this page has {length}.", nameof(backdrop));
+        }
+
+        return RenderAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipIds = [.. clips.ClipIds],
+                IncludePage = clips.IncludesPage,
+                Slot = 0,
+                RequirePixels = requirePixels,
+                BackdropSlot = 1,
+                BackdropWidth = PixelWidth,
+                BackdropHeight = PixelHeight,
+            },
+            () => WriteBackdrop(backdrop.Span),
+            ct);
+    }
+
+    // Leaves the picture in the second frame of the buffer, as the worker reads it: not multiplied by alpha, and in the order of an
+    // ImageData, red first.
+    private unsafe void WriteBackdrop(ReadOnlySpan<byte> premultipliedBgra)
+    {
+        byte* start = _buffer.AcquirePointer();
+        try
+        {
+            Span<byte> destination = new(start + ((long)PixelWidth * PixelHeight * 4), premultipliedBgra.Length);
+            for (int i = 0; i < premultipliedBgra.Length; i += 4)
+            {
+                byte b = premultipliedBgra[i];
+                byte g = premultipliedBgra[i + 1];
+                byte r = premultipliedBgra[i + 2];
+                byte a = premultipliedBgra[i + 3];
+                if (a == 255)
+                {
+                    destination[i] = r;
+                    destination[i + 1] = g;
+                    destination[i + 2] = b;
+                }
+                else if (a == 0)
+                {
+                    destination[i] = 0;
+                    destination[i + 1] = 0;
+                    destination[i + 2] = 0;
+                }
+                else
+                {
+                    destination[i] = (byte)Math.Min(255, ((r * 255) + (a / 2)) / a);
+                    destination[i + 1] = (byte)Math.Min(255, ((g * 255) + (a / 2)) / a);
+                    destination[i + 2] = (byte)Math.Min(255, ((b * 255) + (a / 2)) / a);
+                }
+
+                destination[i + 3] = a;
+            }
+        }
+        finally
+        {
+            _buffer.ReleasePointer();
+        }
+    }
+
+    /// <summary>
     /// Asks the page where the browser paints each of its top-level timed clips at <paramref name="seconds"/>, which takes a seek and
     /// paints nothing: a clip painted above another has a greater number, and a clip that paints nothing, such as one that is hidden, has
     /// 0.
@@ -446,7 +532,11 @@ public sealed class HtmlPage : IAsyncDisposable
                 fact.DescendantBackdrop));
     }
 
-    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+    private Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+        => RenderAsync(frameRequest, beforeRequest: null, ct);
+
+    // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
+    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -459,6 +549,7 @@ public sealed class HtmlPage : IAsyncDisposable
         {
             // The page may have been disposed while this call waited for its turn.
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            beforeRequest?.Invoke();
             var watch = Stopwatch.StartNew();
             HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
                 _process,

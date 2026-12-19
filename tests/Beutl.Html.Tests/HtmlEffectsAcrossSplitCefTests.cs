@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Beutl.Configuration;
 using Beutl.Editor.Html;
 using Beutl.Graphics;
@@ -171,6 +171,73 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 // Inside it the edge is soft, in both.
                 Assert.That(Distance(Pixel(reference, 22, 56), Pixel(reference, 26, 56)), Is.LessThan(100), "soft inside the shape, in the page");
                 Assert.That(Distance(Pixel(frame, 22, 56), Pixel(frame, 26, 56)), Is.LessThan(100), "soft inside the shape, in the scene");
+            }
+        });
+    }
+
+    [Test]
+    public void A_clip_that_maps_to_nothing_of_beutl_is_drawn_by_the_page_over_what_beutl_drew_under_it()
+    {
+        // The gray rectangle is between the stripes and the panel that turns what is behind it to sepia, and over part of the panel.
+        var area = new Rect(0, 0, 120, 100);
+        string whole = Reference("composition-lastresort", area, s_gray, zIndex: 15);
+        string folder = Page("composition-lastresort");
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, folder, (scene, renderer) =>
+        {
+            AddRect(scene, "stripes", area, s_gray);
+            using IHtmlPage page = _provider.Open(new HtmlPageRequest(whole, "index.html", Width, Height), CancellationToken.None);
+            counter.Reset();
+            using Bitmap frame = RenderAt(renderer, 1);
+            using Bitmap reference = Whole(page, 1);
+            SaveIfRequested(frame, "last-resort-scene");
+            SaveIfRequested(reference, "last-resort-reference");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    counter.Draws.Select(d => d.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+stripes", "label+sepia" }),
+                    "the clips below the rectangle are one render, and the panel with the label above it is another");
+                Assert.That(counter.DrawsOver.Select(d => d.Parts.ToString()), Is.EqualTo(new[] { "label+sepia" }), "which is drawn over a copy of what is behind it");
+
+                // The gray rectangle where the panel is over it is sepia, and so are the stripes where it is over them: the page did it
+                // to what Beutl drew, and the scene shows what the page drew.
+                Color sepiaGray = Pixel(reference, 80, 60);
+                Assert.That(sepiaGray.R > sepiaGray.G && sepiaGray.G > sepiaGray.B, Is.True, $"sepia is warm: {sepiaGray}");
+                AssertNear(Pixel(frame, 80, 60), sepiaGray, "the gray rectangle under the panel", tolerance: 6);
+                AssertNear(Pixel(frame, 200, 100), Pixel(reference, 200, 100), "the green stripe under the panel", tolerance: 6);
+                AssertNear(Pixel(frame, 100, 140), Pixel(reference, 100, 140), "the blue stripe under the panel", tolerance: 6);
+                AssertNear(Pixel(frame, 120, 165), Color.FromRgb(255, 255, 255), "the label is over the panel, and not filtered", tolerance: 6);
+                // And where the panel is not, nothing was done to what was there.
+                AssertNear(Pixel(frame, 10, 10), s_gray, "the rectangle outside the panel", tolerance: 6);
+                AssertNear(Pixel(frame, 300, 150), Pixel(reference, 300, 150), "the stripe outside the panel", tolerance: 6);
+                AssertNear(Pixel(frame, 300, 20), Pixel(reference, 300, 20), "the red stripe outside the panel", tolerance: 6);
+            }
+        });
+    }
+
+    [Test]
+    public void A_browser_that_is_not_given_what_is_behind_a_clip_leaves_what_beutl_drew_there_as_it_was()
+    {
+        // The same scene with a provider that cannot take a backdrop: the part is drawn as the page draws it with nothing behind it,
+        // which is what a sepia filter of nothing is.
+        var area = new Rect(0, 0, 120, 100);
+        string folder = Page("composition-lastresort");
+        var counter = new CountingHtmlPageProvider(_provider, supportsBackdrop: false);
+        WithScene(counter, folder, (scene, renderer) =>
+        {
+            AddRect(scene, "stripes", area, s_gray);
+            using Bitmap frame = RenderAt(renderer, 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(counter.DrawsOver, Is.Empty);
+                Assert.That(
+                    counter.Draws.Select(d => d.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+stripes", "label+sepia" }),
+                    "the render is as it was before: the clips above the rectangle are drawn without anything behind them");
+                AssertNear(Pixel(frame, 80, 60), s_gray, "the rectangle is over the page's picture, as the timeline says, and unfiltered");
             }
         });
     }

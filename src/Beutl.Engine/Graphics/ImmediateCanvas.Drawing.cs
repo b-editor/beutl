@@ -67,11 +67,13 @@ public partial class ImmediateCanvas
     // Draws a frame of an HTML page into a logical destination rect, resampled as a bitmap is. A frame that is a texture of the GPU is
     // sampled where it is; it takes the place of the bitmap, so what the draw borrows is the bitmap of a frame in memory and the
     // frame itself for a texture.
-    internal void DrawHtmlFrameScaled(HtmlFrame frame, Rect dest, Brush.Resource? fill)
+    // A frame that goes back to the pixels it was made from is drawn with the sampling it is given, which keeps it exact where the two grids
+    // are the same: the cubic one that bitmaps are drawn with softens an edge a little even then.
+    internal void DrawHtmlFrameScaled(HtmlFrame frame, Rect dest, Brush.Resource? fill, SKSamplingOptions? sampling = null)
     {
         if (frame.Bitmap is { } bitmap)
         {
-            DrawBitmapCore(bitmap, fill, pen: null, dest);
+            DrawBitmapCore(bitmap, fill, pen: null, dest, samplingOverride: sampling);
             return;
         }
 
@@ -90,7 +92,7 @@ public partial class ImmediateCanvas
                 return;
 
             var src = SKRect.Create(texture.Width, texture.Height);
-            Canvas.DrawImage(image, src, dest.ToSKRect(), s_bitmapSampling, SharedFillPaint);
+            Canvas.DrawImage(image, src, dest.ToSKRect(), sampling ?? s_bitmapSampling, SharedFillPaint);
         }
         finally
         {
@@ -100,7 +102,8 @@ public partial class ImmediateCanvas
 
     // cachedImage, when given, is the bitmap's own image and is borrowed, not disposed.
     private void DrawBitmapCore(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen,
-        Rect? destination = null, BitmapColorSpace? colorSpaceOverride = null, SKImage? cachedImage = null)
+        Rect? destination = null, BitmapColorSpace? colorSpaceOverride = null, SKImage? cachedImage = null,
+        SKSamplingOptions? samplingOverride = null)
     {
         ObjectDisposedException.ThrowIf(bmp.IsDisposed, bmp);
 
@@ -122,7 +125,7 @@ public partial class ImmediateCanvas
         if (destination is { } dest)
         {
             var src = SKRect.Create(bmp.Width, bmp.Height);
-            Canvas.DrawImage(img, src, dest.ToSKRect(), s_bitmapSampling, SharedFillPaint);
+            Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? s_bitmapSampling, SharedFillPaint);
             return;
         }
 

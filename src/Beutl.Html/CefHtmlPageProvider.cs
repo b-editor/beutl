@@ -35,6 +35,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     /// <summary>The pages draw several clips of a composition in one render, and say in what order the browser paints them.</summary>
     public bool SupportsClipSets => true;
 
+    /// <summary>The pages draw clips over a picture of what is behind them, which the browser shows as the bottom of its composition.</summary>
+    public bool SupportsBackdrop => true;
+
     /// <summary>
     /// Whether the pages are opened to hand their frames over as textures of the GPU where the system can. A page that cannot, or
     /// whose texture fails, gives its pixels as it always did. Off with <see cref="SharedTexturesVariable"/> set to <c>0</c>.
@@ -131,6 +134,27 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         {
             ArgumentNullException.ThrowIfNull(clips);
             return RenderFrame(requirePixels => RenderPage(seconds, variablesJson, clips, requirePixels, cancellationToken));
+        }
+
+        public bool SupportsBackdrop => true;
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(clips);
+            ArgumentNullException.ThrowIfNull(backdrop);
+            // The picture is the frame's own format; anything else is brought to it.
+            using Bitmap? converted = backdrop.ColorType == BitmapColorType.Bgra8888
+                                      && backdrop.AlphaType == BitmapAlphaType.Premul
+                                      && backdrop.ColorSpace == BitmapColorSpace.Srgb
+                ? null
+                : backdrop.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            Bitmap source = converted ?? backdrop;
+            byte[] pixels = new byte[source.ByteCount];
+            source.GetPixelSpan().CopyTo(pixels);
+            // The frame is drawn back over the picture it was made from, once and at once, so it is read into memory: a texture of the GPU
+            // would have to outlive a draw that the renderer has not submitted when this returns.
+            return HtmlFrame.FromBitmap(ReadPixels(Draw(
+                () => _page.RenderOverAsync(seconds, variablesJson, clips, pixels, requirePixels: true, cancellationToken), cancellationToken)));
         }
 
         private HtmlFrame RenderFrame(Func<bool, HtmlPageFrame> render)

@@ -194,10 +194,28 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 ClipSelection? selection = request.ClipIds is { } ids
                     ? new ClipSelection(request.IncludePage, ids)
                     : ClipSelection.FromClipId(request.ClipId);
+                PageBackdrop? backdrop = null;
+                if (request.BackdropWidth > 0)
+                {
+                    // The picture goes behind the clips, in a place of the buffer that is not the one the frame is written to.
+                    long backdropOffset = request.BackdropSlot * entry.FrameBytes;
+                    if (request.BackdropSlot < 0
+                        || request.BackdropSlot == request.Slot
+                        || request.BackdropHeight <= 0
+                        || (long)request.BackdropWidth * request.BackdropHeight * 4 > entry.FrameBytes
+                        || backdropOffset + entry.FrameBytes > entry.Buffer.Capacity)
+                    {
+                        throw new ArgumentOutOfRangeException(
+                            nameof(request), $"The picture behind the clips ({request.BackdropWidth}x{request.BackdropHeight} in slot {request.BackdropSlot}) does not fit the page's buffer.");
+                    }
+
+                    backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight);
+                }
+
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
                         request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
-                        request.RequirePixels, ct));
+                        request.RequirePixels, backdrop, ct));
             }
             finally
             {

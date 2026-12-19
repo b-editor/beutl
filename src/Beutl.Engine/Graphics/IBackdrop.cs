@@ -26,6 +26,9 @@ public interface IBackdrop
 
 internal sealed class TmpBackdrop(Bitmap bitmap, float captureScale) : IBackdrop
 {
+    /// <summary>The target as it was when it was captured, which the backdrop owns.</summary>
+    internal Bitmap Bitmap => bitmap;
+
     public void Draw(ImmediateCanvas canvas)
     {
         // Un-scale by the capture's density, not the replay canvas's density.

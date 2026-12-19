@@ -165,6 +165,136 @@ public sealed class HtmlClipReadingTests
     }
 
     [Test]
+    public void A_part_that_the_page_reads_what_is_behind_is_drawn_over_a_picture_of_what_beutl_drew_there()
+    {
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"));
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            AddClips(scene, ("", 1), ("a", 2), ("b", 3), ("c", 4));
+            using Bitmap frame = RenderFrame(renderer, 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+a", "b+c" }));
+                Assert.That(provider.RenderedOver, Has.Count.EqualTo(1), "the part that reads is the one draw over a backdrop");
+                Assert.That(provider.RenderedOver[0].Parts.ToString(), Is.EqualTo("b+c"));
+
+                // The picture is what Beutl drew under the page, in the pixels of the page: the gray rectangle, and nothing else.
+                Bitmap picture = provider.RenderedOver[0].Backdrop;
+                Assert.That((picture.Width, picture.Height), Is.EqualTo((FrameWidth, FrameHeight)));
+                AssertNear(Pixel(picture, 5, 5), s_gray, "the gray rectangle is in the picture");
+                Assert.That(Pixel(picture, 40, 40).A, Is.Zero, "and what is not drawn is not there");
+
+                // What the page makes of it and of the clips is what the scene shows where the page is, and the rest of it is as it was.
+                AssertNear(Pixel(frame, 25, 25), Color.FromRgb(0, 255, 0), "the clip over the backdrop");
+                AssertNear(Pixel(frame, 5, 5), s_gray, "the backdrop, where no clip is over it");
+                AssertNear(Pixel(frame, 5, 44), Color.FromRgb(255, 255, 255), "c is over it too");
+                AssertNear(Pixel(frame, 50, 5), Color.FromRgb(255, 0, 0), "a is drawn by the render below, as it was");
+                Assert.That(Pixel(frame, 60, 44).A, Is.Zero, "nothing was drawn where nothing was");
+            }
+        });
+    }
+
+    [Test]
+    public void A_picture_of_what_is_behind_a_part_is_in_the_place_and_the_density_of_the_page()
+    {
+        // The clips are half the size of the scene, so that the page is in the middle of it: x from 16 to 48 and y from 12 to 36.
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"), bDraws: false);
+
+        WithScene(
+            provider,
+            (scene, renderer) =>
+            {
+                AddGray(scene);
+                foreach (HtmlClip clip in AddClips(scene, ("", 1), ("a", 2), ("b", 3)))
+                {
+                    clip.Width.Value = FrameWidth / 2;
+                    clip.Height.Value = FrameHeight / 2;
+                }
+
+                using Bitmap frame = RenderFrame(renderer, 1);
+
+                Bitmap picture = provider.RenderedOver.Single().Backdrop;
+                using (Assert.EnterMultipleScope())
+                {
+                    // 32 by 24 pixels of the page at twice the density, which is 64 by 48 of the picture.
+                    Assert.That((picture.Width, picture.Height), Is.EqualTo((FrameWidth, FrameHeight)));
+                    // The gray rectangle is the scene's 0 to 30, and the page starts at 16: it is the page's first 14 pixels, which are the
+                    // picture's first 28 (twice the density).
+                    AssertNear(Pixel(picture, 10, 10), s_gray, "the gray, where the page is over it");
+                    AssertNear(Pixel(picture, 26, 10), s_gray, "up to its edge");
+                    Assert.That(Pixel(picture, 30, 10).A, Is.Zero, "and not past it");
+                    Assert.That(Pixel(picture, 10, 40).A, Is.Zero, "nor below it");
+                    // The page replaces what is behind it where it is, and leaves the rest as it was.
+                    AssertNear(Pixel(frame, 5, 5), s_gray, "the gray outside the page is as it was");
+                }
+            },
+            renderScale: 2f);
+    }
+
+    [Test]
+    public void A_part_that_the_browser_cannot_draw_over_a_backdrop_is_drawn_as_the_page_draws_it()
+    {
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"));
+        provider.SupportsBackdrop = false;
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            AddClips(scene, ("", 1), ("a", 2), ("b", 3), ("c", 4));
+            RenderFrame(renderer, 1).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderedParts.Select(r => r.Parts?.ToString()), Is.EqualTo(new[] { "page+a+b+c" }));
+                Assert.That(provider.RenderedOver, Is.Empty);
+            }
+        });
+    }
+
+    [Test]
+    public void A_page_that_fails_over_a_backdrop_says_so_on_the_clip_and_the_scene_goes_on_without_it()
+    {
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"));
+        provider.RenderFailure = (_, _) => provider.RenderedOver.Count > 0 ? new InvalidOperationException("the browser stopped") : null;
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            HtmlClip[] clips = AddClips(scene, ("", 1), ("a", 2), ("b", 3), ("c", 4));
+            using Bitmap frame = RenderFrame(renderer, 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(clips[2].RenderError, Does.Contain("the browser stopped"));
+                AssertNear(Pixel(frame, 5, 5), s_gray, "what was drawn under the part is there");
+                AssertNear(Pixel(frame, 50, 5), Color.FromRgb(255, 0, 0), "and the render below the part was not lost");
+            }
+        });
+    }
+
+    [Test]
+    public void The_picture_behind_a_part_is_read_again_for_every_frame()
+    {
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "sepia(1)"));
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            AddClips(scene, ("", 1), ("a", 2), ("b", 3));
+            RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 2).Dispose();
+
+            Assert.That(provider.RenderedOver.Select(o => o.Seconds), Is.EqualTo(new[] { 1.0, 1.0, 2.0 }), "what is under the part is not kept");
+        });
+    }
+
+    [Test]
     public void A_clip_the_page_does_not_paint_reads_nothing()
     {
         FakeHtmlPageProvider provider = CreateProvider(b: Style(blend: "multiply"), bRank: 0);
@@ -252,6 +382,30 @@ public sealed class HtmlClipReadingTests
                 Assert.That(Pixel(frame, 31, 5).A, Is.Zero, $"sharp outside the box: {Pixel(frame, 31, 5)}");
                 AssertNear(Pixel(frame, 29, 5), s_gray, "sharp outside the box");
                 AssertNear(Pixel(frame, 5, 20), s_gray, "the gray deep inside is the gray");
+            }
+        });
+    }
+
+    [Test]
+    public void The_opacity_beutl_gives_a_clip_fades_its_filtered_backdrop_with_it()
+    {
+        FakeHtmlPageProvider provider = CreateProvider(b: Style(backdrop: "blur(2px)", box: new Rect(10, 10, 40, 30)), bDraws: false);
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddGray(scene);
+            HtmlClip[] clips = AddClips(scene, ("", 1), ("a", 2), ("b", 3));
+            using Bitmap whole = RenderFrame(renderer, 1);
+            clips[2].Opacity.Value = 50;
+            using Bitmap half = RenderFrame(renderer, 1);
+
+            // Outside the gray's edge the filtered backdrop is all that there is: half as opaque as it was.
+            int full = Pixel(whole, 31, 20).A;
+            int faded = Pixel(half, 31, 20).A;
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(full, Is.InRange(50, 200));
+                Assert.That(faded, Is.InRange((int)(full * 0.4), (int)(full * 0.6)), $"{faded} of {full}");
             }
         });
     }
@@ -355,6 +509,7 @@ public sealed class HtmlClipReadingTests
         {
             Duration = 10,
             SupportsClipSets = true,
+            SupportsBackdrop = true,
             ClipsAt = _ => new Dictionary<string, HtmlClipInfo>
             {
                 ["a"] = new(1, a),
