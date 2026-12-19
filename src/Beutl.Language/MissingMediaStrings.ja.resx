@@ -49,4 +49,19 @@
   <data name="FilesCount" xml:space="preserve">
     <value>{0} ファイル</value>
   </data>
+  <data name="CloneFolder" xml:space="preserve">
+    <value>クローン</value>
+  </data>
+  <data name="CloningFolder" xml:space="preserve">
+    <value>{0} をクローンしています…</value>
+  </data>
+  <data name="CloneSignInRequired" xml:space="preserve">
+    <value>{0} をクローンするには Beutl にサインインしてください。</value>
+  </data>
+  <data name="CloneFailed" xml:space="preserve">
+    <value>{0} をクローンできませんでした: {1}</value>
+  </data>
+  <data name="RemoteMismatch" xml:space="preserve">
+    <value>このコンピューターの {0} は {1} から取得したものですが、このプロジェクトには {2} と記録されています。Beutl はこのコンピューターのフォルダーを使い、次の保存でそのリモートを記録します。</value>
+  </data>
 </root>

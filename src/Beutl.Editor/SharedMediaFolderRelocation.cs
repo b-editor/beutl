@@ -56,6 +56,55 @@ internal static class SharedMediaFolderRelocation
         return moved;
     }
 
+    // Re-reads the sources under a folder that has just arrived, so open projects load their media from it without
+    // rewriting their references, which already point into the folder.
+    internal static void Reload(Project project, string location, HistoryManager? history = null)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentException.ThrowIfNullOrWhiteSpace(location);
+
+        var sources = new List<IFileSource>();
+        var sourceSet = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
+        CoreSerializer.Visit(project, visit =>
+        {
+            if (visit.Value is IFileSource source && sourceSet.Add(source))
+                sources.Add(source);
+            return false;
+        });
+
+        string? projectFolder = project.Uri is { IsFile: true } projectUri
+            ? Path.GetDirectoryName(projectUri.LocalPath)
+            : null;
+        IDisposable? suppression = history?.SuppressRecording();
+        try
+        {
+            foreach (IFileSource source in sources)
+            {
+                if (!TryGetFilePath(source, out Uri? uri))
+                    continue;
+
+                string path = uri.LocalPath;
+                if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
+                    continue;
+                if (!SharedMediaFolders.IsBelow(location, path))
+                    continue;
+
+                try
+                {
+                    ResourceRelocationService.RelinkFileSource(source, source.Uri);
+                }
+                catch (Exception)
+                {
+                    // A source this folder still lacks stays as it was; the rest of the folder reloads.
+                }
+            }
+        }
+        finally
+        {
+            suppression?.Dispose();
+        }
+    }
+
     private static void MoveSources(
         IEnumerable<IFileSource> sources,
         string? projectFolder,

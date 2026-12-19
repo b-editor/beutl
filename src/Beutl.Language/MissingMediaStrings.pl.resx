@@ -115,4 +115,19 @@
   <data name="FilesCount" xml:space="preserve">
     <value>{0} plików</value>
   </data>
+  <data name="CloneFolder" xml:space="preserve">
+    <value>Klonuj</value>
+  </data>
+  <data name="CloningFolder" xml:space="preserve">
+    <value>Klonowanie {0}…</value>
+  </data>
+  <data name="CloneSignInRequired" xml:space="preserve">
+    <value>Zaloguj się do Beutl, aby sklonować {0}.</value>
+  </data>
+  <data name="CloneFailed" xml:space="preserve">
+    <value>Nie udało się sklonować {0}: {1}</value>
+  </data>
+  <data name="RemoteMismatch" xml:space="preserve">
+    <value>{0} na tym komputerze pochodzi z {1}, ale ten projekt wskazuje {2}. Beutl używa folderu na tym komputerze i zapisze jego zdalne repozytorium przy następnym zapisie.</value>
+  </data>
 </root>

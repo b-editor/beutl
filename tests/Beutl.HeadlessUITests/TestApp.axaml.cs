@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Markup.Xaml;
 using Beutl.Configuration;
+using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Helpers;
 using Beutl.Media.Decoding;
@@ -26,6 +27,7 @@ public sealed class TestApp : Application
     internal IExtensionContext ExtensionContext { get; }
     internal IServiceProvider Services { get; }
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
+    private readonly Beutl.Services.SharedMediaRepositoryService _sharedMediaRepositories;
 
     public TestApp()
     {
@@ -33,12 +35,17 @@ public sealed class TestApp : Application
         Decoders = new DecoderRegistry(Configuration.ExtensionConfig);
         Fonts = new Beutl.Media.FontManager(Configuration.FontConfig);
         Templates = new(new SceneRenderServices(Fonts, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig));
-        _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(Configuration.EditorConfig);
+        _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(
+            Configuration.EditorConfig,
+            new GitInstallationLocator(Configuration.VersionControlConfig));
+        _sharedMediaRepositories = new Beutl.Services.SharedMediaRepositoryService(
+            new GitInstallationLocator(Configuration.VersionControlConfig));
         Services = new Beutl.Editor.Services.EditorServiceRegistry()
             .Add(() => Configuration)
             .Add(() => Fonts)
             .Add(() => Decoders)
             .Add(() => _sharedMediaFolders)
+            .Add(() => _sharedMediaRepositories)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))

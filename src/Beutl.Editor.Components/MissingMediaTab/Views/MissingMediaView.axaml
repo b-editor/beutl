@@ -76,9 +76,15 @@
                                                               Kind="Caution"
                                                               Text="{x:Static lang:MissingMediaStrings.FolderNotOnThisComputer}" />
                                     </Grid>
-                                    <Button Name="ChooseFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4" Click="ChooseFolderClick">
-                                        <TextBlock Text="{x:Static lang:MissingMediaStrings.ChooseFolder}" TextTrimming="None" TextWrapping="Wrap" />
-                                    </Button>
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button Name="CloneFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4"
+                                                IsVisible="{Binding CanClone}" Click="CloneFolderClick">
+                                            <TextBlock Text="{x:Static lang:MissingMediaStrings.CloneFolder}" TextTrimming="None" TextWrapping="Wrap" />
+                                        </Button>
+                                        <Button Name="ChooseFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4" Click="ChooseFolderClick">
+                                            <TextBlock Text="{x:Static lang:MissingMediaStrings.ChooseFolder}" TextTrimming="None" TextWrapping="Wrap" />
+                                        </Button>
+                                    </StackPanel>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

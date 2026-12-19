@@ -5,6 +5,7 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Services;
 using Beutl.ViewModels.SettingsPages;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,8 +16,10 @@ public sealed class SettingsDialogViewModel : IDisposable
 {
     private readonly INotificationService _notifications;
     private readonly IServiceProvider _services;
+    private readonly BeutlApiApplication _clients;
     private readonly ExtensionProvider _extensionProvider;
     private readonly Action? _refreshAgentProviders;
+    private readonly Func<CancellationToken, Task<GitIdentity?>>? _requestIdentity;
     // Removes the development builds of this PC from the extension settings; null without an editor (b-editor/beutl#5431).
     private readonly DevelopmentExtensionReloader? _developmentBuilds;
 
@@ -36,10 +39,30 @@ public sealed class SettingsDialogViewModel : IDisposable
         IAiPlanCoordinator aiPlanCoordinator,
         Action? refreshAgentProviders = null,
         EditorService? editors = null)
+        : this(
+            services,
+            clients,
+            extensionProvider,
+            aiPlanCoordinator,
+            requestIdentity: null,
+            refreshAgentProviders: refreshAgentProviders,
+            editors: editors)
+    {
+    }
+
+    internal SettingsDialogViewModel(IServiceProvider services,
+        BeutlApiApplication clients,
+        ExtensionProvider extensionProvider,
+        IAiPlanCoordinator aiPlanCoordinator,
+        Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
+        Action? refreshAgentProviders = null,
+        EditorService? editors = null)
     {
         _services = services;
+        _clients = clients;
         _extensionProvider = extensionProvider;
         _refreshAgentProviders = refreshAgentProviders;
+        _requestIdentity = requestIdentity;
         _notifications = services.GetRequiredService<INotificationService>();
         _developmentBuilds = editors is null
             ? null
@@ -179,7 +202,14 @@ public sealed class SettingsDialogViewModel : IDisposable
                 configuration.ViewConfig,
                 runtime is not null ? runtime.RelaunchAsync : null,
                 promptsRestartOnLanguageChange: runtime is not null));
-            Editor = Page(() => new EditorSettingsPageViewModel(configuration));
+            SharedMediaFolderService? sharedMediaFolders =
+                thisPC ? owner._services.GetService<SharedMediaFolderService>() : null;
+            Editor = Page(() => new EditorSettingsPageViewModel(
+                configuration,
+                sharedMediaFolders,
+                thisPC ? owner._clients : null,
+                thisPC ? owner._requestIdentity : null,
+                thisPC ? owner._notifications : null));
             Preview = Page(() => new PreviewSettingsPageViewModel(configuration.EditorConfig) { ShowsReportedDisplay = thisPC });
             Performance = Page(() => new PerformanceSettingsPageViewModel(configuration));
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));

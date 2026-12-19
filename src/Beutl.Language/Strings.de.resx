@@ -812,6 +812,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Geteilter Medienordner „{0}“ hinzugefügt.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>{0} konnte nicht auf sein Remote gepusht werden. Das Projekt verwendet diese Dateien daraus: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>{0} weitere</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Aus Favoriten entfernen</value>
   </data>

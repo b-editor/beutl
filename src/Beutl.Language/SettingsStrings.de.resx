@@ -1205,4 +1205,25 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Entfernen</value>
   </data>
+  <data name="SharedMediaFolder_Repository" xml:space="preserve">
+    <value>Repository: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Publish" xml:space="preserve">
+    <value>In Beutl Hosted Git veröffentlichen</value>
+  </data>
+  <data name="SharedMediaFolder_Publishing" xml:space="preserve">
+    <value>{0} wird veröffentlicht…</value>
+  </data>
+  <data name="SharedMediaFolder_Published" xml:space="preserve">
+    <value>{0} ist auf Beutl Hosted Git: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
+    <value>Melde dich bei Beutl an, um {0} zu veröffentlichen.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
+    <value>{0} befindet sich in einem anderen Git-Repository, daher veröffentlicht Beutl es nicht separat.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
+    <value>{0} konnte nicht veröffentlicht werden: {1}</value>
+  </data>
 </root>
