@@ -47,6 +47,15 @@ public interface IHtmlPage : IDisposable
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Draws the page as <see cref="Render"/> does, and may hand the frame over as a texture of the GPU that the browser drew into, which
+    /// the renderer samples without reading it into memory. A page that cannot do that gives its pixels.
+    /// </summary>
+    /// <returns>The frame, with the same pixels as <see cref="Render"/> gives. The caller owns it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
 }
 
 /// <summary>Why a page could not be drawn.</summary>

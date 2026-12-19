@@ -64,6 +64,70 @@ internal unsafe struct cef_window_info_linux
     public int runtime_style;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct cef_size_t
+{
+    public int width;
+    public int height;
+}
+
+/// <summary>The part of the shared texture's description that is the same on every operating system.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct cef_accelerated_paint_info_common_t
+{
+    public nuint size;
+    public ulong timestamp;
+    public cef_size_t coded_size;
+    public cef_rect_t visible_rect;
+    public cef_rect_t content_rect;
+    public cef_size_t source_size;
+    public cef_rect_t capture_update_rect;
+    public cef_rect_t region_capture_rect;
+    public ulong capture_counter;
+    public byte has_capture_update_rect;
+    public byte has_region_capture_rect;
+    public byte has_source_size;
+    public byte has_capture_counter;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct cef_accelerated_paint_info_win
+{
+    public nuint size;
+    public nint shared_texture_handle;
+    public int format;
+    public cef_accelerated_paint_info_common_t extra;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct cef_accelerated_paint_info_mac
+{
+    public nuint size;
+    public nint shared_texture_io_surface;
+    public int format;
+    public cef_accelerated_paint_info_common_t extra;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct cef_accelerated_paint_plane_linux
+{
+    public uint stride;
+    public ulong offset;
+    public ulong size;
+    public int fd;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct cef_accelerated_paint_info_linux
+{
+    public nuint size;
+    public fixed byte planes[4 * 32];
+    public int plane_count;
+    public ulong modifier;
+    public int format;
+    public cef_accelerated_paint_info_common_t extra;
+}
+
 /// <summary>The arguments CEF takes for the process it starts in, allocated for the operating system's layout.</summary>
 internal static unsafe class PlatformArguments
 {
@@ -90,8 +154,12 @@ internal static unsafe class PlatformArguments
         return posix;
     }
 
-    /// <summary>Allocates the window info of a browser that renders off-screen, with a frame only when asked for.</summary>
-    public static void* CreateOffscreenWindowInfo(int width, int height)
+    /// <summary>
+    /// Allocates the window info of a browser that renders off-screen, with a frame only when asked for. With
+    /// <paramref name="sharedTexture"/> the browser hands over its frames as textures of the GPU (<c>OnAcceleratedPaint</c>)
+    /// and does not paint them into memory (<c>OnPaint</c>).
+    /// </summary>
+    public static void* CreateOffscreenWindowInfo(int width, int height, bool sharedTexture = false)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -99,6 +167,7 @@ internal static unsafe class PlatformArguments
             info->size = (nuint)sizeof(cef_window_info_win);
             info->bounds = new cef_rect_t { width = width, height = height };
             info->windowless_rendering_enabled = 1;
+            info->shared_texture_enabled = sharedTexture ? 1 : 0;
             info->external_begin_frame_enabled = 1;
             return info;
         }
@@ -109,6 +178,7 @@ internal static unsafe class PlatformArguments
             info->size = (nuint)sizeof(cef_window_info_mac);
             info->bounds = new cef_rect_t { width = width, height = height };
             info->windowless_rendering_enabled = 1;
+            info->shared_texture_enabled = sharedTexture ? 1 : 0;
             info->external_begin_frame_enabled = 1;
             return info;
         }
@@ -117,6 +187,7 @@ internal static unsafe class PlatformArguments
         linux->size = (nuint)sizeof(cef_window_info_linux);
         linux->bounds = new cef_rect_t { width = width, height = height };
         linux->windowless_rendering_enabled = 1;
+        linux->shared_texture_enabled = sharedTexture ? 1 : 0;
         linux->external_begin_frame_enabled = 1;
         return linux;
     }
