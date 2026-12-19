@@ -393,6 +393,8 @@ internal sealed class PageSession : IPageEvents
         }
 
         _warnings.Clear();
+        // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
+        _exporter?.ReleaseExported();
         // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {

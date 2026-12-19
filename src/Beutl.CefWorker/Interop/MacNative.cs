@@ -21,9 +21,6 @@ internal static unsafe class MacNative
     public static extern nint Send(nint receiver, nint selector);
 
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
-    public static extern nint Send(nint receiver, nint selector, nint a);
-
-    [DllImport(ObjC, EntryPoint = "objc_msgSend")]
     public static extern nint Send(nint receiver, nint selector, nuint a);
 
     [DllImport(ObjC, EntryPoint = "objc_msgSend")]
@@ -54,9 +51,6 @@ internal static unsafe class MacNative
 
     [DllImport(CoreFoundation)]
     public static extern void CFRelease(nint value);
-
-    [DllImport(CoreFoundation)]
-    public static extern nint CFRetain(nint value);
 
     /// <summary>The address of a data symbol of Core Foundation, such as the callbacks of a dictionary of CF types.</summary>
     public static nint CoreFoundationSymbol(string name) => NativeLibrary.GetExport(NativeLibrary.Load(CoreFoundation), name);

@@ -69,8 +69,8 @@ public sealed class HtmlPageFrame : IDisposable
     }
 
     /// <summary>
-    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. The worker keeps a texture for
-    /// a few more frames, which is the time to open it (<c>HtmlFrame.FromSharedTexture</c>); after that it may be gone.
+    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. Open it (<c>HtmlFrame.FromSharedTexture</c>)
+    /// before the next frame is asked for: the worker lets go of the texture then, and a texture that nobody holds is gone.
     /// </summary>
     public HtmlSharedTexture? SharedTexture { get; }
 

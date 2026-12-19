@@ -13,17 +13,16 @@ namespace Beutl.CefWorker.Hosting;
 /// opens is finished.
 /// </para>
 /// <para>
-/// A surface is made for each frame, and is global, so that the host can open it by its id (a process that was not started by the
-/// worker has no other way to be handed one). The worker keeps the last few until the host has certainly opened them, since a
-/// reference of the host's own is what keeps a frame alive after that; a request for the next frame is not answered before the
-/// host has opened the one before.
+/// A surface is made for each frame, and is global, so that the host can open it by its id: the host starts the worker as a process
+/// of its own, and there is no Mach port between the two to pass a surface through. What a global surface gives is the frame of the
+/// page to any process of the same user that guesses the id (ids count up from small numbers), so the worker holds a surface for as
+/// short a time as it can. The host opens it right after the answer and keeps a reference of its own for as long as it needs the
+/// frame, and a request for the next frame comes only after that, which is when the worker lets go (<see cref="ReleaseExported"/>):
+/// a surface is open to everyone from the answer to the next request, and no longer.
 /// </para>
 /// </remarks>
 internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
 {
-    // How many frames the worker keeps alive after it has told the host about them.
-    private const int KeptFrames = 4;
-
     private const uint BgraPixelFormat = 0x42475241; // 'BGRA'
     private const nuint MtlPixelFormatBgra8Unorm = 80;
     private const nuint MtlTextureUsageShaderRead = 1;
@@ -271,10 +270,11 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
         MacNative.CFRelease(number);
     }
 
-    private void Keep(nint surface)
+    private void Keep(nint surface) => _kept.Enqueue(surface);
+
+    public void ReleaseExported()
     {
-        _kept.Enqueue(surface);
-        while (_kept.Count > KeptFrames)
+        while (_kept.Count > 0)
         {
             MacNative.CFRelease(_kept.Dequeue());
         }
@@ -282,11 +282,7 @@ internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter
 
     public void Dispose()
     {
-        while (_kept.Count > 0)
-        {
-            MacNative.CFRelease(_kept.Dequeue());
-        }
-
+        ReleaseExported();
         MacNative.Send(_queue, s_release);
         MacNative.Send(_device, s_release);
     }

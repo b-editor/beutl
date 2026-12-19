@@ -16,9 +16,6 @@ internal static unsafe partial class IOSurfaceNative
     public static partial uint IOSurfaceGetID(nint buffer);
 
     [LibraryImport(Library)]
-    public static partial nint IOSurfaceLookup(uint id);
-
-    [LibraryImport(Library)]
     public static partial int IOSurfaceLock(nint buffer, uint options, uint* seed);
 
     [LibraryImport(Library)]

@@ -21,6 +21,12 @@ internal interface ISharedTextureExporter : IDisposable
     unsafe bool TryExport(void* info, out SharedTextureFrame frame, out string? failure);
 
     /// <summary>
+    /// Lets go of the textures that were made for the host. The host opens a texture before it asks for the next frame, so that is when
+    /// this is called: a texture that the host holds is the host's own by then, and one that nobody holds is gone.
+    /// </summary>
+    void ReleaseExported();
+
+    /// <summary>
     /// Reads the frame in <paramref name="info"/> into memory, as <c>OnPaint</c> would have given it: BGRA, premultiplied, with
     /// <c>width * 4</c> bytes to a row. For a frame that could not be exported, and for a host that asked for pixels.
     /// </summary>
@@ -80,6 +86,8 @@ internal static class SharedTextureExporters
 
         public unsafe bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure)
             => inner.TryReadPixels(info, destination, capacity, out width, out height, out failure);
+
+        public void ReleaseExported() => inner.ReleaseExported();
 
         public void Dispose() => inner.Dispose();
     }
