@@ -79,7 +79,9 @@ public sealed class ProjectPackageService
             string tempProjectFile = Path.Combine(tempProjectDir, Path.GetFileName(project.Uri.LocalPath));
             Uri tempProjectUri = UriHelper.CreateFromPath(tempProjectFile);
             progress?.Report((Strings.ExportingProject, 0.2));
-            Project tempProject = CoreSerializer.RestoreFromUri<Project>(project.Uri);
+            Project tempProject;
+            using (SharedMediaFolders.Use(project.SharedMediaFolders))
+                tempProject = CoreSerializer.RestoreFromUri<Project>(project.Uri);
             ResourceRelocationService.RebaseProjectDirectory(tempProject, projectDir, tempProjectDir);
 
             progress?.Report((Strings.ExportingProject, 0.3));

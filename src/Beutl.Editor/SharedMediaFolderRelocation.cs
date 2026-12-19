@@ -1,0 +1,113 @@
+﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.IO;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+
+namespace Beutl.Editor;
+
+// Moves the file references of a loaded project when the location of a shared media folder changes, so the project
+// keeps showing its media without rewriting the files it was saved in.
+internal static class SharedMediaFolderRelocation
+{
+    internal static IReadOnlyDictionary<string, string> Relocate(
+        Project project,
+        SharedMediaFolders previous,
+        SharedMediaFolders current,
+        HistoryManager? history = null)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(current);
+
+        var scenes = new List<Scene>();
+        var sceneSet = new HashSet<Scene>(ReferenceEqualityComparer.Instance);
+        var sources = new List<IFileSource>();
+        var sourceSet = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);
+        CoreSerializer.Visit(project, visit =>
+        {
+            if (visit.Value is Scene scene && sceneSet.Add(scene))
+                scenes.Add(scene);
+            if (visit.Value is IFileSource source && sourceSet.Add(source))
+                sources.Add(source);
+            return false;
+        });
+
+        string? projectFolder = project.Uri is { IsFile: true } projectUri
+            ? Path.GetDirectoryName(projectUri.LocalPath)
+            : null;
+        var moved = new Dictionary<string, string>(StringComparer.Ordinal);
+        IDisposable? suppression = history?.SuppressRecording();
+        try
+        {
+            foreach (IFileSource source in sources)
+            {
+                if (!TryGetFilePath(source, out Uri? oldUri))
+                    continue;
+
+                string oldPath = oldUri.LocalPath;
+                if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, oldPath))
+                    continue;
+                if (!previous.TryGetFolder(oldPath, out string? name, out string? oldLocation))
+                    continue;
+
+                string newLocation = current.GetLocation(name);
+                if (string.Equals(
+                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldLocation)),
+                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(newLocation)),
+                        PathBoundary.Comparison))
+                {
+                    continue;
+                }
+
+                string relative = Path.GetRelativePath(oldLocation, oldPath);
+                Uri newUri = UriHelper.CreateFromPath(Path.Combine(newLocation, relative));
+                ResourceRelocationService.RelinkFileSource(source, newUri);
+                moved[oldUri.AbsoluteUri] = newUri.AbsoluteUri;
+            }
+
+            MoveFingerprints(scenes, moved);
+        }
+        finally
+        {
+            suppression?.Dispose();
+        }
+
+        return moved;
+    }
+
+    private static void MoveFingerprints(IEnumerable<Scene> scenes, IReadOnlyDictionary<string, string> moved)
+    {
+        if (moved.Count == 0) return;
+        foreach (Scene scene in scenes)
+        {
+            if (scene.MediaFingerprints.Count == 0) continue;
+            Dictionary<string, MediaFileFingerprint>? updated = null;
+            foreach ((string key, MediaFileFingerprint fingerprint) in scene.MediaFingerprints)
+            {
+                if (!moved.TryGetValue(key, out string? newKey)) continue;
+                updated ??= new Dictionary<string, MediaFileFingerprint>(scene.MediaFingerprints, StringComparer.Ordinal);
+                updated.Remove(key);
+                updated[newKey] = fingerprint;
+            }
+
+            if (updated is not null)
+                scene.SetMediaFingerprints(updated);
+        }
+    }
+
+    // A source that was never given a file, such as one a recovery kept, throws for its Uri.
+    private static bool TryGetFilePath(IFileSource source, [NotNullWhen(true)] out Uri? uri)
+    {
+        try
+        {
+            uri = source.Uri;
+        }
+        catch (InvalidOperationException)
+        {
+            uri = null;
+            return false;
+        }
+
+        return uri is { IsFile: true };
+    }
+}
