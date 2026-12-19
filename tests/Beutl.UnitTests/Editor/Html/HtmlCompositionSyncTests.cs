@@ -1075,6 +1075,26 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Two_elements_that_follow_the_file_can_change_one_variable_before_a_write_and_all_of_them_end_at_the_last_value()
+    {
+        HtmlCompositionSync sync = Place();
+
+        // An agent can do both in one edit, so that one write has two sources for the same variable.
+        TitleOf(At("film")).Value.Value = "First";
+        TitleOf(At("intro")).Value.Value = "Last";
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "\"default\":\"Hello\"", "\"default\":\"Last\"");
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (Element element in _scene.Children)
+            {
+                Assert.That(TitleOf(element).Value.Value, Is.EqualTo("Last"), element.Name.Value);
+            }
+        }
+    }
+
+    [Test]
     public void Which_of_two_elements_of_a_clip_follows_the_file_when_the_scene_is_opened_again_is_the_one_that_agrees_with_it()
     {
         HtmlCompositionSync first = Place();

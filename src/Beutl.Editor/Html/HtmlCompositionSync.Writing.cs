@@ -122,17 +122,25 @@ internal sealed partial class HtmlCompositionSync
         var problems = new List<string>(written.Problems);
 
         // What was done to the variables of a copy of an element is the copy's own: it is not written as the default of the file, and
-        // the other elements do not take it.
-        HtmlVariable[] changed = [.. variables.Where(d => following.Contains(d.Owner)).Select(d => d.Variable)];
-        if (changed.Length > 0)
+        // the other elements do not take it. Two elements can have the same variable changed before one write (an agent can do it in
+        // one edit): the last change of each name is the value of the file and of every element, so it is the only source of the copy.
+        var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
+        foreach (DirtyVariable dirtied in variables)
+        {
+            if (following.Contains(dirtied.Owner))
+            {
+                last[dirtied.Variable.Name.Value] = dirtied.Variable;
+            }
+        }
+
+        if (last.Count > 0)
         {
             var defaults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach (HtmlVariable variable in changed)
+            foreach ((string name, HtmlVariable variable) in last)
             {
-                // In the order they were changed, so that the last one is the default.
                 if (TryGetJson(variable, out JsonElement value))
                 {
-                    defaults[variable.Name.Value] = value;
+                    defaults[name] = value;
                 }
             }
 
@@ -141,7 +149,7 @@ internal sealed partial class HtmlCompositionSync
                 HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
                 result = withDefaults.Text;
                 problems.AddRange(withDefaults.Problems);
-                CopyVariables([.. tied.Where(t => following.Contains(t.Element))], changed);
+                CopyVariables([.. tied.Where(t => following.Contains(t.Element))], last.Values);
             }
         }
 
