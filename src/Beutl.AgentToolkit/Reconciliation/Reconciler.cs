@@ -47,10 +47,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     private IDisposable? ReadAgentTimes()
         => ReadsNumbersAsSeconds ? MediaTimeJsonConverter.ReadNumbersAsSeconds() : null;
 
+    // Set for the full desired document of an agent, which a script may rebuild from scratch: an entry of a list that omits Id
+    // takes the Id of the sibling with its type and Name (see NameIdMatcher), so what holds the old Ids still finds its
+    // target. Apply reads it; a document that is merged from a patch, or that the toolkit builds, is not matched.
+    internal bool KeepsIdsByName { get; init; }
+
     private ReconcilePlan PlanPrepared(
-        IEditingSession session, JsonObject desiredDocument, IReadOnlySet<Guid>? knownNewIds, bool honorLocks = true)
+        IEditingSession session,
+        JsonObject desiredDocument,
+        IReadOnlySet<Guid>? knownNewIds,
+        bool honorLocks = true,
+        bool keepIdsByName = false)
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
+        // Before any Id is minted: what is matched is not new.
+        NameIdMatches matches = keepIdsByName ? NameIdMatcher.Match(currentDocument, desiredDocument) : NameIdMatches.None;
         PrepareNewObjectAnimations(desiredDocument);
         ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);
 
@@ -64,7 +75,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         ThrowIfIdentityConflicts(currentDocument, desiredDocument, newIds);
 
-        var validation = new List<ValidationOutcome>();
+        var validation = new List<ValidationOutcome>(matches.Warnings);
         var sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument));
         if (ExpandAnimationShorthand(sandbox, desiredDocument))
         {
@@ -101,7 +112,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 rejected.Hint));
         }
 
-        return new ReconcilePlan(changes, validation);
+        return new ReconcilePlan(changes, validation) { KeptIds = matches.Kept };
     }
 
     private static void ThrowIfMalformedTypedObjects(JsonObject desiredDocument, JsonObject currentDocument)
@@ -143,7 +154,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(desired);
 
-        return session.EditOnSession(() => ApplyCore(session, desired, knownNewIds), cancellationToken);
+        return session.EditOnSession(() =>
+        {
+            using (ReadSharedMediaFolders(session))
+                return ApplyCore(session, desired, knownNewIds, keepIdsByName: KeepsIdsByName);
+        }, cancellationToken);
     }
 
     // Read, merge, plan and mutate in one dispatch, so the live scene cannot change in between.
@@ -170,9 +185,12 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     {
         return session.EditOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-            return ApplyCore(
-                session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
+            using (ReadSharedMediaFolders(session))
+            {
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
+                return ApplyCore(
+                    session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
+            }
         }, cancellationToken);
     }
 
@@ -190,8 +208,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         return session.EditOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-            return ApplyCore(session, desired, knownNewIds, validate);
+            using (ReadSharedMediaFolders(session))
+            {
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
+                return ApplyCore(session, desired, knownNewIds, validate);
+            }
         }, cancellationToken);
     }
 
@@ -202,7 +223,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         Func<ReconcilePlan, ToolError?>? validate = null,
         string historyName = DefaultHistoryName,
         bool readFromFiles = false,
-        bool honorLocks = true)
+        bool honorLocks = true,
+        bool keepIdsByName = false)
     {
         JsonObject desiredDocument;
         ReconcilePlan plan;
@@ -210,7 +232,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         using (ReadAgentTimes())
         {
             desiredDocument = PrepareDesired(session, desired, readFromFiles);
-            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks);
+            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName);
         }
 
         if (validate?.Invoke(plan) is { } error)
@@ -291,13 +313,22 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         return session.ReadOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-            using (ReadAgentTimes())
+            using (ReadSharedMediaFolders(session))
             {
-                return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
+                using (ReadAgentTimes())
+                {
+                    return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+                }
             }
         });
     }
+
+    // An agent's document holds file paths, as the documents it reads do; a shared media reference it copied from a saved
+    // file resolves through the project's folders. The documents read meanwhile keep their paths, so they compare equal.
+    private static SharedMediaFolders.Scope ReadSharedMediaFolders(IEditingSession session)
+        => (session.Root as Project ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>())
+            ?.ReadWithSharedMediaFolders() ?? default;
 
     private static ToolError? ValidateNewTypedObjectDiscriminators(JsonNode? node, string path)
     {

@@ -187,12 +187,16 @@ public static partial class CoreSerializer
 
     private static JsonObject CreateStoredJson(ICoreSerializable obj, CoreSerializerOptions options, out string? minAppVersion)
     {
-        JsonObject json = SerializeToJsonObject(obj, options);
-        // Read after serializing: a project records what the files it wrote meanwhile require.
-        minAppVersion = IsRootFile(obj) ? GetMinAppVersionToWrite(obj) : null;
-        if (minAppVersion != null)
-            WriteVersionFields(json, obj is Project ? BeutlApplication.Version : null, minAppVersion);
-        return json;
+        Project? project = obj as Project ?? FindProject(obj);
+        using (project?.UseSharedMediaFolders() ?? default)
+        {
+            JsonObject json = SerializeToJsonObject(obj, options);
+            // Read after serializing: a project records what the files it wrote meanwhile require.
+            minAppVersion = IsRootFile(obj) ? GetMinAppVersionToWrite(obj) : null;
+            if (minAppVersion != null)
+                WriteVersionFields(json, obj is Project ? BeutlApplication.Version : null, minAppVersion);
+            return json;
+        }
     }
 
     private static void RecordStoredVersion(ICoreSerializable obj, Uri uri, string? minAppVersion)

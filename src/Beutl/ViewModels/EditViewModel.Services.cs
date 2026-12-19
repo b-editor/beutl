@@ -92,6 +92,8 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.OutputTab.IOutputRunHost>(() => Workspace)
         .Add<Beutl.Editor.Components.OutputTab.IOutputPresetStore>(() => OutputPresetService.Instance)
         .Add<Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost>(() => this)
+        .Add<Beutl.Editor.Components.Helpers.ISharedMediaFolderHost>(
+            () => EditorService.AppServices.GetService<SharedMediaFolderService>())
         .Add<Beutl.Editor.Components.UndisplayableDataTab.IUndisplayableDataNavigator>(() => this)
         .Add<Beutl.Editor.Components.Scene3DTab.IScene3DTabHost>(() => this)
         .Add<Beutl.Editor.Services.ISceneLocator>(() => this)

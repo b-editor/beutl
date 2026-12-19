@@ -60,6 +60,7 @@ public partial class PropertyConversionGoldenTests
                 OnionSkinPrevCount = { Value = 2 },
                 OnionSkinPrevOpacity = { Value = 0.25f },
                 PreviewSourceMode = { Value = PreviewSourceMode.ForceOriginal },
+                SharedMediaFolders = { ["footage"] = "/golden/footage" },
             }),
             ["Graphics"] = CoreSerializer.SerializeToJsonObject(new GraphicsConfig { SelectedGpuName = { Value = "Golden GPU" } }),
             ["Tutorial"] = CoreSerializer.SerializeToJsonObject(new TutorialConfig { CompletedTutorialIds = { Value = ["golden"] } }),
@@ -180,6 +181,14 @@ public partial class PropertyConversionGoldenTests
     public void EachSettingsSectionReadsBack(string name, string section, Type type)
     {
         var expected = (JsonObject)ReadGolden(name)[section]!;
+        // A shared media folder reads back only from a path that is fully qualified here, and /golden/footage is not
+        // on Windows.
+        if (type == typeof(EditorConfig) && expected["SharedMediaFolders"] is JsonObject folders)
+        {
+            foreach (string folder in folders.Select(pair => pair.Key).ToArray())
+                folders[folder] = Path.GetFullPath((string)folders[folder]!);
+        }
+
         var settings = (ICoreSerializable)Activator.CreateInstance(type)!;
 
         CoreSerializer.PopulateFromJsonObject(settings, type, (JsonObject)expected.DeepClone());

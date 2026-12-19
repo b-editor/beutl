@@ -338,10 +338,12 @@ public sealed class ApplyEditLockTests
         });
     }
 
-    // An equal copy under a new Id is not the locked element: the user's lock would be gone.
+    // A copy under a new Id is not the locked element: the user's lock would be gone. A copy written without an Id takes a new
+    // one when no sibling has its type and Name, so this one is renamed; one with the locked element's Name is the locked
+    // element itself (see the next test).
     [TestCase("Elements")]
     [TestCase("elements")]
-    public void Apply_edit_rejects_replacing_a_locked_element_with_an_equal_copy(string member)
+    public void Apply_edit_rejects_replacing_a_locked_element_with_a_copy_under_a_new_id(string member)
     {
         Scene scene = TestWorkspace.CreateScene();
         Element locked = AddElement(scene, "Title", zIndex: 0);
@@ -353,6 +355,7 @@ public sealed class ApplyEditLockTests
         JsonObject desired = AsMcpArgument(session.Documents.Read(scene));
         JsonObject copy = desired["Elements"]![0]!.DeepClone().AsObject();
         CollectionReconciler.RemoveIds(copy);
+        copy["Name"] = "Title (copy)";
         desired.Remove("Elements");
         desired[member] = new JsonArray(copy);
 
@@ -362,6 +365,38 @@ public sealed class ApplyEditLockTests
         {
             Assert.That(result.IsSuccess, Is.False);
             Assert.That(result.Error!.Message, Does.Contain($"({locked.Id.Value}) is locked"));
+            Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
+            Assert.That(scene.Children, Is.EqualTo(new[] { locked }));
+        });
+    }
+
+    // A script that rebuilds the scene writes the locked element without Ids too. Matched by its type and Name, with the objects
+    // it holds, it is the locked element itself: written as it is, it is left alone; written with a change, it is refused.
+    [Test]
+    public void A_rebuild_without_ids_leaves_a_locked_element_alone_and_refuses_to_change_it()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element locked = AddElement(scene, "Title", zIndex: 0);
+        locked.AddObject(new RectShape { Name = { Value = "Box" } });
+        locked.IsLocked.Value = true;
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        string before = session.Documents.Read(scene).ToJsonString();
+        JsonObject desired = AsMcpArgument(session.Documents.Read(scene));
+        CollectionReconciler.RemoveIds(desired["Elements"]![0]!.AsObject());
+        JsonObject changed = desired.DeepClone().AsObject();
+        changed["Elements"]![0]!["Objects"]![0]!["Width"] = 321;
+
+        ToolResult<ApplyEditResponse> unchanged = tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        string afterUnchanged = session.Documents.Read(scene).ToJsonString();
+        ToolResult<ApplyEditResponse> refused = tools.ApplyEdit(desired: changed, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(unchanged.IsSuccess, Is.True, unchanged.Error?.Message);
+            Assert.That(afterUnchanged, Is.EqualTo(before));
+            Assert.That(refused.IsSuccess, Is.False);
+            Assert.That(refused.Error?.Message, Does.Contain($"({locked.Id.Value}) is locked"));
             Assert.That(session.Documents.Read(scene).ToJsonString(), Is.EqualTo(before));
             Assert.That(scene.Children, Is.EqualTo(new[] { locked }));
         });

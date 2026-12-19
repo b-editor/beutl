@@ -3,6 +3,8 @@ using System.IO.Compression;
 using System.Text.Json.Nodes;
 using Beutl.Editor;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Models;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
@@ -840,6 +842,83 @@ public class ProjectPackageServiceTests
         : IProgress<(string Message, double Progress)>
     {
         public void Report((string Message, double Progress) value) => report(value);
+    }
+
+    [Test]
+    public async Task ExportAsync_PutsSharedFolderMediaInsideThePackageWithoutASharedReference()
+    {
+        string footage = Path.Combine(_testDir, "footage");
+        Directory.CreateDirectory(footage);
+        string media = Path.Combine(footage, "logo.png");
+        ImageSource source = TestImages.WriteImage(media);
+        byte[] mediaBytes = File.ReadAllBytes(media);
+        string modelPath = Path.Combine(footage, "model.obj");
+        File.WriteAllText(modelPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        byte[] modelBytes = File.ReadAllBytes(modelPath);
+        var modelSource = new ModelSource();
+        modelSource.ReadFrom(new Uri(modelPath));
+        var model = new Model3D { Source = { Value = modelSource } };
+        var scene3D = new Scene3D();
+        scene3D.Objects.Add(model);
+        var folders = new SharedMediaFolders(
+            [new("footage", footage)], Path.Combine(_testDir, "default"));
+        string projectPath = Path.Combine(_projectDir, "shared.bep");
+        string scenePath = Path.Combine(_projectDir, "shared.scene");
+        string elementPath = Path.Combine(_projectDir, "shared.belm");
+        var project = new Project
+        {
+            Uri = UriHelper.CreateFromPath(projectPath),
+            SharedMediaFolders = folders,
+        };
+        var scene = new Scene(64, 64, "Shared")
+        {
+            Uri = UriHelper.CreateFromPath(scenePath),
+        };
+        var element = new Element { Uri = UriHelper.CreateFromPath(elementPath) };
+        element.Objects.Add(new SourceImage { Source = { Value = source } });
+        var modelElement = new Element { Uri = UriHelper.CreateFromPath(Path.Combine(_projectDir, "model.belm")) };
+        modelElement.Objects.Add(scene3D);
+        scene.Children.Add(element);
+        scene.Children.Add(modelElement);
+        project.Items.Add(scene);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        Assert.That(File.ReadAllText(elementPath), Does.Contain("beutl-media:footage/logo.png"));
+        Assert.That(File.ReadAllText(modelElement.Uri!.LocalPath), Does.Contain("beutl-media:footage/model.obj"));
+        Project restored;
+        using (SharedMediaFolders.Use(folders))
+            restored = CoreSerializer.RestoreFromUri<Project>(project.Uri!);
+        string package = Path.Combine(_exportDir, "shared.beutlpkg");
+
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(
+            restored, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+
+        Assert.That(result.Success, Is.True, result.FailedResources.Count == 0 ? null : string.Join(", ", result.FailedResources));
+        using ZipArchive archive = ZipFile.OpenRead(package);
+        ZipArchiveEntry mediaEntry = archive.Entries.Single(entry => entry.Name == "logo.png");
+        ZipArchiveEntry modelEntry = archive.Entries.Single(entry => entry.Name == "model.obj");
+        bool hasSharedReference = archive.Entries
+            .Where(entry => Path.GetExtension(entry.Name) is ".bep" or ".scene" or ".belm" or ".json")
+            .Any(entry => ReadEntryText(entry).Contains("beutl-media:", StringComparison.Ordinal));
+        Assert.Multiple(() =>
+        {
+            Assert.That(mediaEntry.FullName, Is.EqualTo("resources/logo.png"));
+            using var stream = mediaEntry.Open();
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            Assert.That(copy.ToArray(), Is.EqualTo(mediaBytes));
+            using var modelStream = modelEntry.Open();
+            using var modelCopy = new MemoryStream();
+            modelStream.CopyTo(modelCopy);
+            Assert.That(modelCopy.ToArray(), Is.EqualTo(modelBytes));
+            Assert.That(hasSharedReference, Is.False);
+        });
+    }
+
+    private static string ReadEntryText(ZipArchiveEntry entry)
+    {
+        using Stream stream = entry.Open();
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     #region Template Tests

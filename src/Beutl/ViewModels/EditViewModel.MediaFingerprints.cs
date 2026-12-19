@@ -119,7 +119,8 @@ public sealed partial class EditViewModel
                 if (_fingerprintScanRequested) continue;
                 MergeSavedMediaFingerprints(scene.MediaFingerprints);
                 // Write the fingerprint file only; never serialize unsaved scene or element edits.
-                bool changed = MediaFingerprintFile.Update(uri, scene.Id.Value, _savedMediaFingerprints);
+                bool changed = MediaFingerprintFile.Update(
+                    uri, scene.Id.Value, _savedMediaFingerprints, scene.FindHierarchicalParent<Project>());
                 bool finishSaveSnapshot = _finishFingerprintSaveSnapshot;
                 _finishFingerprintSaveSnapshot = false;
                 if (changed && finishSaveSnapshot && Workspace.VersionControlSession is { } session)

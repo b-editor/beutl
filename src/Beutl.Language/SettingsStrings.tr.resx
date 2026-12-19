@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Kur</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Seçili Beutl bileşenleri kaldırılsın mı? Düzenlenen beceri ve alt aracı dosyaları korunur. Diğer aracılar da aynı klasörleri kullanıyor olabilir.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>Bu konumlarda kayıtlı bir Beutl kurulumu yok.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Kaldırılan dosya sayısı: {0}. Kaldırılan MCP kaydı sayısı: {2}. Korunan düzenlenmiş veya erişilemeyen dosya sayısı: {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>{0} içinden beutl-agent ve varsa eski beutl-live kaydını elle kaldırın.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>{0} dosya kuruldu.</value>
   </data>
@@ -1167,5 +1183,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>{0} dilini uygulamak için Beutl yeniden başlatılsın mı?</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Paylaşılan medya klasörleri</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Bu klasörlerdeki medya, klasörün adıyla kaydedilir; böylece proje aynı klasöre sahip başka bir bilgisayarda da medyayı bulur.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Bu bilgisayarda yok</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Klasör ekle</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Konumu değiştir</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Klasör seç</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Kaldır</value>
   </data>
 </root>

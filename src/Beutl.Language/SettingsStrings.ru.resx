@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Установить</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Удалить выбранные компоненты Beutl? Изменённые файлы навыков и субагентов будут сохранены. Другие агенты могут использовать те же папки.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>В этих расположениях нет записей об установке Beutl.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Удалено файлов: {0}. Удалено регистраций MCP: {2}. Сохранено изменённых или недоступных файлов: {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Вручную удалите из {0} запись beutl-agent и старую запись beutl-live, если она есть.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>Установлено файлов: {0}.</value>
   </data>
@@ -1167,5 +1183,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Перезапустить Beutl, чтобы применить {0}?</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Общие папки медиа</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Медиа в этих папках сохраняются под именем папки, поэтому проект найдёт их на другом компьютере с такой же папкой.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Нет на этом компьютере</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Добавить папку</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Изменить расположение</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Выбрать папку</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Удалить</value>
   </data>
 </root>

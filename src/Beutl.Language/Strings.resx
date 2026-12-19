@@ -800,6 +800,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Add to Favorites</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Shared media folder</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Use as shared media folder</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Shared media folder: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Added the shared media folder "{0}".</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Remove from Favorites</value>
   </data>
@@ -5202,6 +5214,9 @@ when history recording is enabled.</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Add Lights</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Apply Animation</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Accent Color</value>

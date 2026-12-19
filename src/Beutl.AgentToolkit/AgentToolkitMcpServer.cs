@@ -32,6 +32,9 @@ public static class AgentToolkitMcpServer
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
 
         var configuration = new GlobalConfiguration();
+        // Without this computer's shared media folders, a file session would look for beutl-media: references in the
+        // default folders only.
+        ProfileSharedMediaFolders.Read(configuration.EditorConfig, profileDirectory);
         var decoders = new DecoderRegistry(configuration.ExtensionConfig);
         var fonts = new Beutl.Media.FontManager(configuration.FontConfig);
 

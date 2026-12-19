@@ -341,6 +341,7 @@ public partial class MainViewModel
         {
             // From here on the other windows find nothing of this one, and the ledger does not keep it.
             _ledgerEntries.Dispose();
+            _projectService.Dispose();
         }
         catch (Exception ex)
         {

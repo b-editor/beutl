@@ -658,6 +658,22 @@
     <value>Instalar</value>
     <comment />
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>¿Eliminar los componentes de Beutl seleccionados? Se conservarán los archivos modificados de habilidades y subagentes. Otros agentes podrían usar las mismas carpetas.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>No hay ninguna instalación de Beutl registrada en estos destinos.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Archivos eliminados: {0}. Registros MCP eliminados: {2}. Archivos modificados o inaccesibles conservados: {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Elimina manualmente beutl-agent y la entrada antigua beutl-live, si existe, de {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>Se instalaron {0} archivo(s).</value>
     <comment />
@@ -1246,5 +1262,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>¿Reiniciar Beutl para aplicar {0}?</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Carpetas de medios compartidas</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Los medios de estas carpetas se guardan con el nombre de la carpeta, de modo que un proyecto los encuentra en otro equipo que tenga la misma carpeta.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>No está en este equipo</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Añadir carpeta</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Cambiar ubicación</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Elegir carpeta</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Quitar</value>
   </data>
 </root>

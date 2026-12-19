@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Cài đặt</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Gỡ các thành phần Beutl đã chọn? Các tệp kỹ năng và tác nhân phụ đã chỉnh sửa sẽ được giữ lại. Các tác nhân khác có thể dùng chung các thư mục này.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>Không có bản cài đặt Beutl nào được ghi nhận tại các vị trí này.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Đã xóa {0} tệp và {2} đăng ký MCP. Đã giữ lại {1} tệp đã chỉnh sửa hoặc không thể truy cập.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Hãy xóa thủ công mục beutl-agent và mục beutl-live cũ (nếu có) khỏi {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>Đã cài đặt {0} tệp.</value>
   </data>
@@ -1167,5 +1183,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Khởi động lại Beutl để áp dụng {0}?</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Các thư mục phương tiện chia sẻ</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Phương tiện trong các thư mục này được lưu theo tên thư mục, nhờ đó dự án tìm thấy chúng trên máy tính khác có cùng thư mục.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Không có trên máy tính này</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Thêm thư mục</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Đổi vị trí</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Chọn thư mục</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Xóa</value>
   </data>
 </root>

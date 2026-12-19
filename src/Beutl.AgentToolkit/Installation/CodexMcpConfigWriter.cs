@@ -36,6 +36,20 @@ internal static class CodexMcpConfigWriter
         await McpConfigFile.ReplaceAsync(path, updated, writeContents, cancellationToken).ConfigureAwait(false);
     }
 
+    public static string Remove(string text, string serversProperty, string[] names)
+    {
+        TomlTable root = TomlSerializer.Deserialize<TomlTable>(text)
+                         ?? throw new InvalidDataException("Invalid Codex MCP config.");
+        if (!root.TryGetValue(serversProperty, out object? existing))
+            return text;
+        if (existing is not TomlTable servers)
+            throw new InvalidDataException("Codex MCP servers must be a TOML table.");
+
+        return names.Any(servers.ContainsKey)
+            ? CodexMcpConfigEditor.Update(text, root, serversProperty, new TomlTable(), names)
+            : text;
+    }
+
     // A stdio launcher; the server authenticates to the running editors itself, so no URL or
     // token is stored in the Codex config.
     private static TomlTable CreateServers(AgentToolkitInstallOptions options)

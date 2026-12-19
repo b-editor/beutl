@@ -800,6 +800,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Thêm vào mục yêu thích</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Thư mục phương tiện chia sẻ</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Dùng làm thư mục phương tiện chia sẻ</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Thư mục phương tiện chia sẻ: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Đã thêm thư mục phương tiện chia sẻ "{0}".</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Gỡ khỏi mục yêu thích</value>
   </data>
@@ -5201,6 +5213,9 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Thêm ánh sáng</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Áp dụng hoạt ảnh</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>

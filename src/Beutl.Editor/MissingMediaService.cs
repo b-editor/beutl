@@ -27,6 +27,11 @@ public sealed record MissingMedia(
     public string Name => ExpectedUri is { } uri ? Path.GetFileName(uri.LocalPath) : FontFamily!.Name;
 }
 
+public sealed record MissingMediaFolder(
+    string Name,
+    string ExpectedLocation,
+    IReadOnlyList<MissingMedia> Missing);
+
 /// <summary>Finds missing references without dropping their original URIs.</summary>
 public sealed class MissingMediaService
 {
@@ -54,6 +59,39 @@ public sealed class MissingMediaService
 
     public IReadOnlyList<MissingMedia> FindMissing(Scene scene)
         => FindMissingAsync(scene).GetAwaiter().GetResult();
+
+    public IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene)
+        => FindMissingFolders(scene, FindMissing(scene));
+
+    // Groups the missing media that belong to a shared media folder whose location does not exist as a directory on
+    // this computer. Media inside the project folder travel with the project and never count.
+    public IReadOnlyList<MissingMediaFolder> FindMissingFolders(Scene scene, IReadOnlyList<MissingMedia> missing)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(missing);
+        Project? project = scene.FindHierarchicalParent<Project>();
+        SharedMediaFolders folders = project?.SharedMediaFolders ?? SharedMediaFolders.Default;
+        string? projectFolder = project?.Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null;
+        var groups = new Dictionary<(string Name, string Location), List<MissingMedia>>();
+        foreach (MissingMedia media in missing)
+        {
+            if (media.ExpectedUri is not { IsFile: true } expectedUri) continue;
+            string path = expectedUri.LocalPath;
+            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path)) continue;
+            if (!folders.TryGetFolder(path, out string? name, out string? location)) continue;
+            if (Directory.Exists(location)) continue;
+            if (!groups.TryGetValue((name, location), out List<MissingMedia>? items))
+                groups[(name, location)] = items = [];
+            items.Add(media);
+        }
+
+        return
+        [
+            .. groups.OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
+                .ThenBy(pair => pair.Key.Location, StringComparer.Ordinal)
+                .Select(pair => new MissingMediaFolder(pair.Key.Name, pair.Key.Location, pair.Value.ToArray()))
+        ];
+    }
 
     public Task<IReadOnlyList<MissingMedia>> FindMissingAsync(Scene scene, CancellationToken token = default,
         bool revalidateExisting = true)

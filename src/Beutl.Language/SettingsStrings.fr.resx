@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Installer</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Supprimer les composants Beutl sélectionnés ? Les fichiers modifiés des compétences et des sous-agents seront conservés. D’autres agents peuvent utiliser les mêmes dossiers.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>Aucune installation de Beutl enregistrée à ces emplacements.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Fichiers supprimés : {0}. Inscriptions MCP supprimées : {2}. Fichiers modifiés ou inaccessibles conservés : {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Supprimez manuellement beutl-agent et, le cas échéant, l’ancienne entrée beutl-live dans {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>{0} fichier(s) installé(s).</value>
   </data>
@@ -1167,5 +1183,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Redémarrer Beutl pour appliquer {0} ?</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Dossiers de médias partagés</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Les médias de ces dossiers sont enregistrés sous le nom du dossier, afin qu'un projet les retrouve sur un autre ordinateur qui possède le même dossier.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Absent de cet ordinateur</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Ajouter un dossier</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Changer l'emplacement</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Choisir un dossier</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Retirer</value>
   </data>
 </root>

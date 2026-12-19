@@ -800,6 +800,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Aggiungi ai preferiti</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Cartella di media condivisa</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Usa come cartella di media condivisa</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Cartella di media condivisa: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Cartella di media condivisa «{0}» aggiunta.</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Rimuovi dai preferiti</value>
   </data>
@@ -5201,6 +5213,9 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Aggiungi luci</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Applica animazione</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Colore di accento</value>

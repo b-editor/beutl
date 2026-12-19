@@ -25,6 +25,7 @@ public sealed class TestApp : Application
     internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } = Beutl.Controls.PropertyEditors.ColorPaletteService.CreateDefault();
     internal IExtensionContext ExtensionContext { get; }
     internal IServiceProvider Services { get; }
+    private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;
 
     public TestApp()
     {
@@ -32,10 +33,12 @@ public sealed class TestApp : Application
         Decoders = new DecoderRegistry(Configuration.ExtensionConfig);
         Fonts = new Beutl.Media.FontManager(Configuration.FontConfig);
         Templates = new(new SceneRenderServices(Fonts, Decoders, Configuration.EditorConfig, Configuration.ProxyStoreConfig));
+        _sharedMediaFolders = new Beutl.Services.SharedMediaFolderService(Configuration.EditorConfig);
         Services = new Beutl.Editor.Services.EditorServiceRegistry()
             .Add(() => Configuration)
             .Add(() => Fonts)
             .Add(() => Decoders)
+            .Add(() => _sharedMediaFolders)
             .AddOwned(() => new Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService(Decoders, Templates))
             .Add<Beutl.Services.INotificationService>(() => Notifications)
             .AddOwned(() => new Beutl.Services.AppUpdateController(Configuration.UpdateConfig, Notifications))

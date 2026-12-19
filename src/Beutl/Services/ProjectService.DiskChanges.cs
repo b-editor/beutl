@@ -88,7 +88,9 @@ public sealed partial class ProjectService
         Uri uri = session.Project.Uri!;
         string? fingerprint = ProjectFileGuard.Fingerprint(uri.LocalPath);
         DateTime readSince = DateTime.UtcNow;
-        Project reloaded = CoreSerializer.RestoreFromUri<Project>(uri);
+        Project reloaded;
+        using (OpenSharedMediaFoldersScope())
+            reloaded = CoreSerializer.RestoreFromUri<Project>(uri);
         await transition.CloseSessionAsync(session, ProjectCloseIntent.DiscardChanges);
         ProjectSession target = LoadSession(reloaded, readSince, fingerprint);
         transition.Context.TargetSession = target;

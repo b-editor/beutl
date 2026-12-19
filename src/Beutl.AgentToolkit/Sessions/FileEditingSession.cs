@@ -17,6 +17,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
     private readonly BeutlApplication _hierarchyRoot = new();
     private readonly object _dispatchLock = new();
     private readonly HashSet<Scene> _dirtyScenes = new(ReferenceEqualityComparer.Instance);
+    // The elements that left a scene since the last save, whose files the next one deletes as the editor's auto-save does.
+    private readonly DetachedElementFiles _detachedElements;
     private DateTime _projectLastWriteUtc;
     private bool _disposed;
 
@@ -30,6 +32,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         SessionId = sessionId;
         Project = project;
         Scene = scene;
+        _detachedElements = new DetachedElementFiles(project);
         _hierarchyRoot.Projects.Add(project);
         _projectLastWriteUtc = projectLastWriteUtc;
         _recording = RecordingPipeline.Create(scene);
@@ -100,7 +103,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             UriState original = CaptureUriState();
             try
             {
-                ProjectOperations.Save(Project);
+                ProjectOperations.Save(Project, _detachedElements);
             }
             catch
             {
@@ -379,6 +382,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
             _disposed = true;
             _recording.Dispose();
+            _detachedElements.Dispose();
             _hierarchyRoot.Projects.Remove(Project);
         }
     }

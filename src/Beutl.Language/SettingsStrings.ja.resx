@@ -670,6 +670,22 @@
     <value>インストール</value>
     <comment/>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>選択した Beutl の項目を削除しますか？ 編集済みのスキルとサブエージェントのファイルは残します。他のエージェントも同じフォルダーを使用している場合があります。</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>この配置先に Beutl のインストール記録はありません。</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>ファイルを {0} 件、MCP の登録を {2} 件削除しました。編集済み、またはアクセスできないファイルを {1} 件残しました。</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>{0} から beutl-agent と、旧設定の beutl-live があれば手動で削除してください。</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>{0} 個のファイルをインストールしました。</value>
     <comment/>
@@ -1331,5 +1347,26 @@
   </data>
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>{0}で再起動しますか？</value>
+  </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>共有素材フォルダー</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>これらのフォルダーにある素材はフォルダー名で保存されるため、同じフォルダーがある別の PC でもプロジェクトから見つけられます。</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>この PC にありません</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>フォルダーを追加</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>場所を変更</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>フォルダーを選択</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>削除</value>
   </data>
 </root>

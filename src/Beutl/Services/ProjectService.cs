@@ -10,13 +10,14 @@ using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.Tutorials;
 using Beutl.Utilities;
+using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.Services;
 
-public sealed partial class ProjectService
+public sealed partial class ProjectService : IDisposable
 {
     private readonly INotificationService _notifications;
     private readonly EditorService? _editorService;
@@ -28,6 +29,72 @@ public sealed partial class ProjectService
     private CancellationTokenSource? _projectNoticeDismissal;
 
     private readonly ViewConfig _configuration;
+    private SharedMediaFolderService? _sharedMediaFolders;
+    private bool _sharedMediaFoldersDisposed;
+
+    internal SharedMediaFolderService? SharedMediaFolders
+    {
+        get => _sharedMediaFolders;
+        init
+        {
+            _sharedMediaFolders = value;
+            if (value is not null)
+                value.Changed += OnSharedMediaFoldersChanged;
+        }
+    }
+
+    private Beutl.Serialization.SharedMediaFolders CurrentSharedMediaFolders
+        => _sharedMediaFolders?.Current ?? Beutl.Serialization.SharedMediaFolders.Default;
+
+    private Beutl.Serialization.SharedMediaFolders.Scope OpenSharedMediaFoldersScope()
+        => Beutl.Serialization.SharedMediaFolders.Use(CurrentSharedMediaFolders);
+
+    // Loaded references are moved on the UI thread, where the sessions and editors live.
+    private void OnSharedMediaFoldersChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnSharedMediaFoldersChanged(sender, e));
+            return;
+        }
+
+        if (_sharedMediaFoldersDisposed) return;
+        foreach (ProjectSession session in Sessions.Sessions.ToArray())
+        {
+            Project project = session.Project;
+            EditViewModel[] editors = _editorService is { } editorService
+                ? [.. editorService.WorkspaceFor(session).TabItems
+                    .Select(item => item.Context.Value).OfType<EditViewModel>()
+                    .Where(editor => !editor.IsDisposingOrDisposed
+                        && ReferenceEquals(editor.Scene.FindHierarchicalParent<Project>(), project))]
+                : [];
+            HistoryManager? history = editors.Select(editor => editor.HistoryManager).FirstOrDefault();
+            project.SharedMediaFolders = e.Current;
+            try
+            {
+                SharedMediaFolderRelocation.Relocate(project, e.Previous, e.Current, history);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Could not move the media references of the project at {File}.", project.Uri);
+            }
+
+            foreach (EditViewModel editor in editors)
+            {
+                if (editor.IsDisposingOrDisposed) continue;
+                ((Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost)editor).ClearRenderCaches();
+                editor.NotifyMissingMedia();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_sharedMediaFoldersDisposed) return;
+        _sharedMediaFoldersDisposed = true;
+        if (_sharedMediaFolders is not null)
+            _sharedMediaFolders.Changed -= OnSharedMediaFoldersChanged;
+    }
 
     // The host's fonts, which every project's fonts fork.
     public Media.FontManager Fonts { get; }
@@ -470,7 +537,8 @@ public sealed partial class ProjectService
             async () =>
             {
                 string file = await ProjectPackageService.Current.CreateFromTemplateAsync(packagePath, location, name);
-                return CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
+                using (OpenSharedMediaFoldersScope())
+                    return CoreSerializer.RestoreFromUri<Project>(UriHelper.CreateFromPath(file));
             },
             beforeOpening,
             creation.PreparationCancellation,
@@ -564,7 +632,8 @@ public sealed partial class ProjectService
                     // the current one active. Deactivating can save scenes or sidecars shared with this project
                     // (a version-control snapshot does), so discard the preflight graph and load the committed
                     // files once the deactivation completes.
-                    _ = CoreSerializer.RestoreFromUri<Project>(projectUri);
+                    using (OpenSharedMediaFoldersScope())
+                        _ = CoreSerializer.RestoreFromUri<Project>(projectUri);
                     await DeactivateSessionCoreAsync(previous, transition);
                 }
 
@@ -914,6 +983,7 @@ public sealed partial class ProjectService
                 {
                     Items = { scene },
                     Uri = UriHelper.CreateFromPath(Path.Combine(location, $"{name}.{EditorConstants.ProjectFileExtension}")),
+                    SharedMediaFolders = CurrentSharedMediaFolders,
                 };
 
                 CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -1084,7 +1154,10 @@ public sealed partial class ProjectService
     {
         string? fingerprint = ProjectFileGuard.Fingerprint(uri.LocalPath);
         DateTime readSince = DateTime.UtcNow;
-        return LoadSession(CoreSerializer.RestoreFromUri<Project>(uri), readSince, fingerprint);
+        Project project;
+        using (OpenSharedMediaFoldersScope())
+            project = CoreSerializer.RestoreFromUri<Project>(uri);
+        return LoadSession(project, readSince, fingerprint);
     }
 
     // Loads project into a new session without activating it.

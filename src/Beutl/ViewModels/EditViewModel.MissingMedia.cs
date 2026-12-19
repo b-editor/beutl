@@ -1,4 +1,7 @@
-﻿using Beutl.Editor;
+﻿using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
 using Beutl.Graphics3D.Models;
@@ -61,10 +64,15 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 _missingMediaScanRequested = false;
                 await Task.Delay(200, MediaRepairCancellationToken);
                 if (_missingMediaScanRequested) continue;
-                int count = (await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences, MediaRepairCancellationToken,
-                    revalidateExisting: false)).Count;
+                IReadOnlyList<MissingMedia> missing = await _missingMediaDetector.FindMissingAsync(Scene, _mediaReferences,
+                    MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
+                EditorService.ClosePresentSharedMediaFolderNotices();
+                IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing);
+                foreach (MissingMediaFolder folder in absentFolders)
+                    ShowSharedMediaFolderNotification(folder);
+                int count = missing.Count - absentFolders.Sum(folder => folder.Missing.Count);
                 if (count == 0)
                 {
                     _missingMediaWarningDismissed = false;
@@ -97,6 +105,66 @@ public sealed partial class EditViewModel : IMediaRepairHost
         {
             CancellationToken = _missingMediaNotification.Token
         });
+    }
+
+    private void ShowSharedMediaFolderNotification(MissingMediaFolder folder)
+    {
+        object owner = Scene.FindHierarchicalParent<Project>() ?? (object)this;
+        if (!EditorService.TryOpenSharedMediaFolderNotice(folder.Name, owner, out CancellationToken token))
+            return;
+
+        this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
+            Strings.SharedMediaFolder,
+            string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name),
+            NotificationType.Warning,
+            Expiration: Timeout.InfiniteTimeSpan,
+            OnClose: () =>
+            {
+                if (token.IsCancellationRequested) return;
+                EditorService.CloseSharedMediaFolderNoticeByUser(folder.Name, owner);
+            },
+            Actions: [new(MissingMediaStrings.ChooseFolder, () => _ = ChooseSharedMediaFolderAsync(folder.Name), DismissOnInvoke: false)])
+        {
+            CancellationToken = token
+        });
+    }
+
+    // The notice belongs to the project and stays when this scene's tab closes, so this runs on a closed editor too: its
+    // window is then the main window, and the project service moves the media of the editors still open.
+    private async Task ChooseSharedMediaFolderAsync(string name)
+    {
+        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
+        IReadOnlyList<IStorageFolder> folders;
+        try
+        {
+            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = MissingMediaStrings.ChooseFolder,
+                AllowMultiple = false,
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not open the folder picker for shared media folder {Name}.", name);
+            return;
+        }
+
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path
+            && EditorService.AppServices.GetService<SharedMediaFolderService>() is { } host)
+        {
+            try
+            {
+                host.SetLocation(name, path);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not move shared media folder {Name} to {Path}.", name, path);
+                return;
+            }
+
+            EditorService.ClosePresentSharedMediaFolderNotices();
+            NotifyMissingMedia();
+        }
     }
 
     // The warning outlives a switch to another project, whose tabs must not get a second editor for this scene.

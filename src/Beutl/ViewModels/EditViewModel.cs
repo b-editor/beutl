@@ -425,6 +425,7 @@ public sealed partial class EditViewModel
         _disposed = true;
         Cleanup(_autoSaveCancellation.Cancel);
         Cleanup(DismissMissingMediaNotification);
+        Cleanup(() => EditorService.ReleaseSharedMediaFolderNoticeOwner(this));
         Cleanup(HasMediaRepairs.Dispose);
         this.GetRequiredService<GlobalConfiguration>().EditorConfig.PropertyChanged -= OnEditorConfigPropertyChanged;
         try
