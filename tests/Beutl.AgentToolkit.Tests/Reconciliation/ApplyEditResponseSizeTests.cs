@@ -145,9 +145,16 @@ public sealed class ApplyEditResponseSizeTests
         EditTools tools = session.CreateEditTools();
         Assert.That(tools.ApplyEdit(patch: InsertPatch(90), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
 
-        // A desired document written without Ids replaces every element: 90 removed, 90 inserted.
+        // A desired document written without Ids replaces every element that no sibling of the scene has the name of: 90 removed,
+        // 90 inserted. An element with the name of one of the scene keeps its Id instead, which a test below covers.
         JsonObject desired = session.Documents.Read(scene);
-        desired["Elements"] = InsertPatch(90)["Elements"]!.DeepClone();
+        JsonArray rebuilt = InsertPatch(90)["Elements"]!.AsArray();
+        foreach (JsonNode? element in rebuilt)
+        {
+            element!["Name"] = $"{element["Name"]!.GetValue<string>()} again";
+        }
+
+        desired["Elements"] = rebuilt.DeepClone();
         (JsonObject response, int length) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current));
 
         Assert.Multiple(() =>
@@ -158,6 +165,87 @@ public sealed class ApplyEditResponseSizeTests
             Assert.That(response["createdIds"]!.AsArray(), Has.Count.EqualTo(90));
             Assert.That(scene.Children, Has.Count.EqualTo(90));
             Assert.That(length, Is.LessThan(30_000), $"{length} characters");
+        });
+    }
+
+    // A desired document that leaves the Ids out of what it rebuilds keeps them (#5779), and says which entries kept theirs.
+    [Test]
+    public void A_rebuild_lists_the_entries_that_kept_their_ids_in_the_full_response()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        Assert.That(tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        string[] before = [.. scene.Children.SelectMany(element => element.Objects.Select(obj => obj.Id.Value.ToString()).Prepend(element.Id.Value.ToString()))];
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = InsertPatch(2)["Elements"]!.DeepClone();
+        (JsonObject response, _) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false));
+
+        JsonArray kept = response["keptIds"]!.AsArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_fullMembers.Append("keptIds").Append("keptIdCount")));
+            // The two cards and the three objects of each, with nothing inserted.
+            Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(8));
+            Assert.That(kept.Select(item => item!["id"]!.GetValue<string>()), Is.EqualTo(before));
+            Assert.That(kept[0]!.AsObject().Select(pair => pair.Key), Is.EquivalentTo(new[] { "id", "type", "name" }));
+            Assert.That(kept.Select(item => item!["name"]!.GetValue<string>()).Take(4),
+                Is.EqualTo(new[] { "Shot 00 card", "Shot 00 background", "Shot 00 title", "Shot 00 caption" }));
+            // What the cards hold without a name, such as the children of a transform and the keyframes, is inserted as it was.
+            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["id"]!.GetValue<string>()).Intersect(before), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_summary_of_a_large_rebuild_holds_the_first_kept_ids_and_says_so()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        Assert.That(tools.ApplyEdit(patch: InsertPatch(30), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+        Guid[] before = [.. scene.Children.Select(element => element.Id.Value)];
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = InsertPatch(30)["Elements"]!.DeepClone();
+        (JsonObject response, _) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount")));
+            Assert.That(scene.Children.Select(element => element.Id.Value), Is.EqualTo(before));
+            // Thirty cards and their ninety objects kept their Ids; the summary holds the first hundred, as createdIds does.
+            Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(120));
+            Assert.That(response["keptIds"]!.AsArray(), Has.Count.EqualTo(100));
+            Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("first 100 of the 120 entries that kept their Ids"));
+            // The cards and their objects were not inserted, so createdIds holds none of them.
+            Assert.That(response["createdIds"]!.AsArray().Select(item => item!["id"]!.GetValue<string>())
+                .Intersect(before.Select(id => id.ToString())), Is.Empty);
+        });
+    }
+
+    // A summary that lists every kept Id has nothing to say about a cut.
+    [Test]
+    public void A_summary_of_a_small_number_of_kept_ids_lists_them_all()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        EditTools tools = session.CreateEditTools();
+        Assert.That(tools.ApplyEdit(patch: InsertPatch(2), schemaVersion: SchemaVersion.Current, quiet: true).IsSuccess, Is.True);
+
+        // Two kept cards, and a text so long that the response is a summary.
+        JsonObject desired = session.Documents.Read(scene);
+        JsonArray rebuilt = InsertPatch(2)["Elements"]!.AsArray();
+        rebuilt[0]!["Objects"]![1]!["Text"] = new string('x', 20_000);
+        desired["Elements"] = rebuilt.DeepClone();
+        (JsonObject response, _) = Read(tools.ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Select(pair => pair.Key), Is.EquivalentTo(s_summaryMembers.Append("keptIds").Append("keptIdCount")));
+            Assert.That(response["keptIds"]!.AsArray(), Has.Count.EqualTo(8));
+            Assert.That(response["keptIdCount"]!.GetValue<int>(), Is.EqualTo(8));
+            Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("keptIds lists").And.Not.Contain("keptIds holds"));
         });
     }
 
@@ -463,6 +551,22 @@ public sealed class ApplyEditResponseSizeTests
             Assert.That(description, Does.Contain($"the first {EditTools.SummaryChangeLimitText} changes"));
             Assert.That(description, Does.Contain("quiet:false"));
             Assert.That(quietDescription, Does.Contain($"under {EditTools.SummaryThresholdText} characters"));
+        });
+    }
+
+    [Test]
+    public void The_description_states_the_matching_rule_and_the_kept_ids()
+    {
+        string description = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!
+            .GetCustomAttribute<DescriptionAttribute>()!.Description;
+        string desiredDescription = typeof(EditTools).GetMethod(nameof(EditTools.ApplyEdit))!.GetParameters()
+            .Single(parameter => parameter.Name == "desired").GetCustomAttribute<DescriptionAttribute>()!.Description;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(description, Does.Contain("omits Id").And.Contain("same $type and the same Name").And.Contain("in order"));
+            Assert.That(description, Does.Contain("keptIds").And.Contain("keptIdCount"));
+            Assert.That(desiredDescription, Does.Contain("omits Id").And.Contain("same $type and Name"));
         });
     }
 

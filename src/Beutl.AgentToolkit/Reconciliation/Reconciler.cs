@@ -47,10 +47,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     private IDisposable? ReadAgentTimes()
         => ReadsNumbersAsSeconds ? MediaTimeJsonConverter.ReadNumbersAsSeconds() : null;
 
+    // Set for the full desired document of an agent, which a script may rebuild from scratch: an entry of a list that omits Id
+    // takes the Id of the sibling with its type and Name (see NameIdMatcher), so what holds the old Ids still finds its
+    // target. Apply reads it; a document that is merged from a patch, or that the toolkit builds, is not matched.
+    internal bool KeepsIdsByName { get; init; }
+
     private ReconcilePlan PlanPrepared(
-        IEditingSession session, JsonObject desiredDocument, IReadOnlySet<Guid>? knownNewIds, bool honorLocks = true)
+        IEditingSession session,
+        JsonObject desiredDocument,
+        IReadOnlySet<Guid>? knownNewIds,
+        bool honorLocks = true,
+        bool keepIdsByName = false)
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
+        // Before any Id is minted: what is matched is not new.
+        NameIdMatches matches = keepIdsByName ? NameIdMatcher.Match(currentDocument, desiredDocument) : NameIdMatches.None;
         PrepareNewObjectAnimations(desiredDocument);
         ThrowIfMalformedTypedObjects(desiredDocument, currentDocument);
 
@@ -64,7 +75,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         ThrowIfIdentityConflicts(currentDocument, desiredDocument, newIds);
 
-        var validation = new List<ValidationOutcome>();
+        var validation = new List<ValidationOutcome>(matches.Warnings);
         var sandbox = new ObjectLookup(BuildValidationSandbox(session, currentDocument, desiredDocument));
         if (ExpandAnimationShorthand(sandbox, desiredDocument))
         {
@@ -101,7 +112,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 rejected.Hint));
         }
 
-        return new ReconcilePlan(changes, validation);
+        return new ReconcilePlan(changes, validation) { KeptIds = matches.Kept };
     }
 
     private static void ThrowIfMalformedTypedObjects(JsonObject desiredDocument, JsonObject currentDocument)
@@ -143,7 +154,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(desired);
 
-        return session.EditOnSession(() => ApplyCore(session, desired, knownNewIds), cancellationToken);
+        return session.EditOnSession(() => ApplyCore(session, desired, knownNewIds, keepIdsByName: KeepsIdsByName), cancellationToken);
     }
 
     // Read, merge, plan and mutate in one dispatch, so the live scene cannot change in between.
@@ -202,7 +213,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         Func<ReconcilePlan, ToolError?>? validate = null,
         string historyName = DefaultHistoryName,
         bool readFromFiles = false,
-        bool honorLocks = true)
+        bool honorLocks = true,
+        bool keepIdsByName = false)
     {
         JsonObject desiredDocument;
         ReconcilePlan plan;
@@ -210,7 +222,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         using (ReadAgentTimes())
         {
             desiredDocument = PrepareDesired(session, desired, readFromFiles);
-            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks);
+            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName);
         }
 
         if (validate?.Invoke(plan) is { } error)
