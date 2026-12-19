@@ -177,7 +177,7 @@ internal static class NodeGraphMembers
             return;
         }
 
-        object? value = Convert(json, adapter.PropertyType, name, Example(member));
+        object? value = Convert(json, adapter.PropertyType, name, Example(member), frameRate);
         // A plain value is what the member holds from now on, so it replaces keyframes.
         if (adapter is IAnimatablePropertyAdapter { Animation: not null } animated)
         {
@@ -255,7 +255,7 @@ internal static class NodeGraphMembers
         }
     }
 
-    private static object? Convert(JsonNode? json, Type type, string name, string? example)
+    private static object? Convert(JsonNode? json, Type type, string name, string? example, Rational? frameRate)
     {
         string expected = example is null
             ? $"'{name}' takes {FormatType(type)}."
@@ -273,7 +273,9 @@ internal static class NodeGraphMembers
         object? value;
         try
         {
-            // The value is the agent's, so a time in it is seconds, as in apply_edit.
+            // The value is the agent's, so a time in it is seconds, as in apply_edit. It reads on the project's frame grid,
+            // as keyframes do, so that the TimeSpan string read_node_graph shows for a frame comes back to that frame.
+            using IDisposable? grid = frameRate is { } rate ? MediaTimeJsonConverter.ReadOnFrameGrid(rate) : null;
             using IDisposable seconds = MediaTimeJsonConverter.ReadNumbersAsSeconds();
             value = EnumJsonValueNormalizer.Deserialize(json, type);
         }

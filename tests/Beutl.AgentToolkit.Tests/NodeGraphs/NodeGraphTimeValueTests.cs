@@ -69,6 +69,35 @@ public sealed class NodeGraphTimeValueTests
         Assert.That(Member(scene.Node(id), "Time").Property!.GetValue(), Is.EqualTo(MediaTime.FromSeconds(2.5)));
     }
 
+    // At 29.97 fps a frame falls between two ticks, so the TimeSpan string read_node_graph shows for it is a little off the
+    // frame. Applied again, it reads on the scene's frame grid, as keyframes do, and comes back to the frame.
+    [Test]
+    public void A_frame_read_back_at_an_NTSC_rate_applies_again_to_the_same_frame()
+    {
+        using var scene = new NodeGraphTestScene();
+        var rate = new Rational(30000, 1001);
+        scene.Scene.FrameRate.Value = rate;
+        ToolResult<EditNodeGraphResponse> edit = scene.Edit(Add("clip", "SceneNode"));
+        Assert.That(edit.IsSuccess, Is.True, edit.Error?.Message);
+        string id = edit.Value!.Created.Single().Id;
+        MediaTime frame = MediaTime.FromFrames(1, rate);
+        Member(scene.Node(id), "Time").Property!.SetValue(frame);
+
+        ToolResult<ReadNodeGraphResponse> read = scene.Tools.ReadNodeGraph(scene.GraphId);
+        Assert.That(read.IsSuccess, Is.True, read.Error?.Message);
+        JsonNode shown = read.Value!.Nodes!.Single(node => node.Id == id).Members.Single(member => member.Name == "Time").Value!;
+
+        ToolResult<EditNodeGraphResponse> again = scene.Edit(new NodeGraphOperation
+        {
+            Op = "update",
+            Node = id,
+            Values = new JsonObject { ["Time"] = shown.DeepClone() }
+        });
+
+        Assert.That(again.IsSuccess, Is.True, again.Error?.Message);
+        Assert.That(Member(scene.Node(id), "Time").Property!.GetValue(), Is.EqualTo(frame), shown.ToJsonString());
+    }
+
     private static JsonNode Json(object value) => value switch
     {
         string text => JsonValue.Create(text)!,

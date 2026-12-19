@@ -112,13 +112,14 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
         return MediaTime.FromTicks(ticks, MidpointRounding.ToPositiveInfinity);
     }
 
-    // Reverses LengthToWrite for a start and a length that were read from TimeSpan strings.
+    // Reverses LengthToWrite for a start and a length that were read from TimeSpan strings, or, in a document an agent
+    // wrote, from numbers of seconds, so that both forms end in the same place.
     internal static MediaTime LengthRead(
         ICoreSerializationContext context, string startName, string lengthName, MediaTime start, MediaTime length)
     {
         if (context is not IJsonSerializationContext json
-            || json.GetNode(startName) is not JsonValue startNode || startNode.GetValueKind() != JsonValueKind.String
-            || json.GetNode(lengthName) is not JsonValue lengthNode || lengthNode.GetValueKind() != JsonValueKind.String)
+            || json.GetNode(startName) is not JsonValue startNode || !IsReadAsTicks(startNode)
+            || json.GetNode(lengthName) is not JsonValue lengthNode || !IsReadAsTicks(lengthNode))
         {
             return length;
         }
@@ -127,12 +128,21 @@ internal sealed class MediaTimeJsonConverter : JsonConverter<MediaTime>
         return FromFileTicks(endTicks, s_frameGrid.Value) - start;
     }
 
-    // The ticks of a time written as a string, which in a document an agent wrote may hold a number of seconds.
+    // A string is a time in ticks; a number is one only in a document an agent wrote, as a file's number counts flicks.
+    private static bool IsReadAsTicks(JsonValue node)
+        => node.GetValueKind() switch
+        {
+            JsonValueKind.String => true,
+            JsonValueKind.Number => t_numbersAreSeconds,
+            _ => false
+        };
+
+    // The ticks of a time written as a string, which in a document an agent wrote may hold a number of seconds, as a
+    // number there does.
     private static long ReadTicks(JsonValue node)
     {
         return t_numbersAreSeconds
-               && node.TryGetValue(out string? text)
-               && AgentTime.TryParseSeconds(text, out double seconds)
+               && AgentTime.TryReadSeconds(node, out double seconds)
                && AgentTime.TryFromSeconds(seconds, out TimeSpan time)
             ? time.Ticks
             : node.Deserialize<TimeSpan>().Ticks;

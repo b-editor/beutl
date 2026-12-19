@@ -281,6 +281,28 @@ public sealed class AgentTimeInputTests
         });
     }
 
+    // Half a frame at 30 fps twice ends on frame 1, whether the start and the length are numbers, texts or one of each, as
+    // the end of two TimeSpan strings does.
+    [TestCase(0.0166667, 0.0166667)]
+    [TestCase("0.0166667", "0.0166667")]
+    [TestCase(0.0166667, "0.0166667")]
+    [TestCase("0.0166667", 0.0166667)]
+    public void An_inserted_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(object start, object length)
+    {
+        var rate = new Rational(30, 1);
+        Scene scene = TestWorkspace.CreateScene();
+        scene.FrameRate.Value = rate;
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<ApplyEditResponse> apply = session.CreateEditTools().ApplyEdit(
+            patch: InsertRect(Json(start), Json(length)),
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
+        Element element = scene.Children.Single();
+        Assert.That(element.Start.Value + element.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, rate)));
+    }
+
     [TestCase(5)]
     [TestCase("5")]
     [TestCase("00:00:05")]

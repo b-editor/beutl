@@ -185,6 +185,33 @@ public sealed class MediaTimeAgentTimesTests
         });
     }
 
+    // Half a frame at 30 fps twice is one frame: the end lands on frame 1 whether the start and the length are written as
+    // numbers, as texts or one of each, as their summed ticks are less than two ticks from it.
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void An_Element_ends_on_the_same_frame_whether_its_times_are_numbers_or_texts(bool startIsNumber, bool lengthIsNumber)
+    {
+        const double halfFrame = 0.0166667;
+        var json = new JsonObject
+        {
+            ["$type"] = "[Beutl.ProjectSystem]:Element",
+            [nameof(Element.Start)] = startIsNumber ? halfFrame : halfFrame.ToString("R", CultureInfo.InvariantCulture),
+            [nameof(Element.Length)] = lengthIsNumber ? halfFrame : halfFrame.ToString("R", CultureInfo.InvariantCulture)
+        };
+
+        var rate = new Rational(30, 1);
+        Element element;
+        using (MediaTimeJsonConverter.ReadOnFrameGrid(rate))
+        using (MediaTimeJsonConverter.ReadNumbersAsSeconds())
+        {
+            element = (Element)CoreSerializer.DeserializeFromJsonObject(json, typeof(Element));
+        }
+
+        Assert.That(element.Start.Value + element.Length.Value, Is.EqualTo(MediaTime.FromFrames(1, rate)));
+    }
+
     // A file holds flicks, and reads as flicks wherever it is read from, also inside the scope of an agent's document.
     [Test]
     public void A_project_file_read_inside_the_scope_still_holds_flicks()
