@@ -164,7 +164,9 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaFolderRowViewModel">
                                     <ctrls:OptionsDisplayItem Header="{Binding Name}"
-                                                              Description="{Binding Location}">
+                                                              Description="{Binding Location}"
+                                                              DescriptionLine="{Binding RepositoryText}"
+                                                              DescriptionLineVisible="{Binding HasRemote}">
                                         <ctrls:OptionsDisplayItem.Icon>
                                             <icons:FluentIcon Icon="Folder" />
                                         </ctrls:OptionsDisplayItem.Icon>
@@ -190,6 +192,10 @@
                                                             <ui:FAMenuFlyoutItem Tag="{Binding}"
                                                                                  Click="ChangeSharedMediaFolderLocation_Click"
                                                                                  Text="{x:Static lang:SettingsStrings.SharedMediaFolder_ChangeLocation}" />
+                                                            <ui:FAMenuFlyoutItem Tag="{Binding}"
+                                                                                 Click="PublishSharedMediaFolder_Click"
+                                                                                 IsVisible="{Binding CanPublish}"
+                                                                                 Text="{x:Static lang:SettingsStrings.SharedMediaFolder_Publish}" />
                                                             <ui:FAMenuFlyoutItem Tag="{Binding}"
                                                                                  Click="OpenSharedMediaFolderInFileManager_Click"
                                                                                  Text="{x:Static lang:Strings.OpenInFileManager}" />

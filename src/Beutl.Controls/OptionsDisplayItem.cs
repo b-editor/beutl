@@ -30,6 +30,13 @@ public partial class OptionsDisplayItem : TemplatedControl
     [GeneratedStyledProperty]
     public partial object? Description { get; set; }
 
+    // A second line under the description, such as a repository URL, shown only when DescriptionLineVisible is set.
+    [GeneratedStyledProperty]
+    public partial object? DescriptionLine { get; set; }
+
+    [GeneratedStyledProperty]
+    public partial bool DescriptionLineVisible { get; set; }
+
     [GeneratedStyledProperty]
     public partial FAIconElement? Icon { get; set; }
 

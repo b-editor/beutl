@@ -77,6 +77,16 @@
                                                   IsVisible="{TemplateBinding Description, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                                   TextTrimming="CharacterEllipsis"
                                                   TextWrapping="Wrap" />
+
+                                <ContentPresenter Name="DescriptionLineHost"
+                                                  HorizontalAlignment="Stretch"
+                                                  Content="{TemplateBinding DescriptionLine}"
+                                                  FontSize="12"
+                                                  FontWeight="Normal"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  IsVisible="{TemplateBinding DescriptionLineVisible}"
+                                                  TextTrimming="CharacterEllipsis"
+                                                  TextWrapping="Wrap" />
                             </StackPanel>
 
                             <ContentPresenter Name="ActionHost"

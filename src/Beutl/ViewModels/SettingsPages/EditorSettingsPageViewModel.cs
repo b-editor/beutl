@@ -1,30 +1,67 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using Avalonia.Threading;
+using Beutl.Api;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.VersionControl;
+using Beutl.Language;
 using Beutl.Services;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
-public sealed class SharedMediaFolderRowViewModel(string name, string location)
+public sealed class SharedMediaFolderRowViewModel(string name, string location, string? remote = null)
 {
     public string Name { get; } = name;
 
     public string Location { get; } = location;
 
     public bool IsMissing { get; } = !Directory.Exists(location);
+
+    public string? Remote { get; } = string.IsNullOrEmpty(remote) ? null : remote;
+
+    public bool HasRemote => Remote is not null;
+
+    public string RepositoryText { get; } = string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
+
+    public bool CanPublish => !IsMissing && !HasRemote;
 }
 
 public sealed class EditorSettingsPageViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly EditorConfig _config;
+    private readonly SharedMediaFolderService? _sharedMediaFolderService;
+    private readonly BeutlApiApplication? _api;
+    private readonly Func<CancellationToken, Task<GitIdentity?>>? _requestIdentity;
+    private readonly INotificationService? _notifications;
+    private readonly HashSet<string> _publishingFolders = new(StringComparer.Ordinal);
+    private bool _disposed;
 
     public EditorSettingsPageViewModel(GlobalConfiguration configuration)
+        : this(
+            configuration,
+            sharedMediaFolderService: null,
+            api: null,
+            requestIdentity: null,
+            notifications: null)
+    {
+    }
+
+    internal EditorSettingsPageViewModel(
+        GlobalConfiguration configuration,
+        SharedMediaFolderService? sharedMediaFolderService,
+        BeutlApiApplication? api,
+        Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
+        INotificationService? notifications)
     {
         EditorConfig config = configuration.EditorConfig;
         _config = config;
+        _sharedMediaFolderService = sharedMediaFolderService;
+        _api = api;
+        _requestIdentity = requestIdentity;
+        _notifications = notifications;
         AutoAdjustSceneDuration = SettingBinding.Bind(config.AutoAdjustSceneDuration, _disposables);
         SwapTimelineScrollDirection = SettingBinding.Bind(config.SwapTimelineScrollDirection, _disposables);
         SeekOnTimelineClick = SettingBinding.Bind(config.SeekOnTimelineClick, _disposables);
@@ -45,7 +82,10 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
         TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
 
-        config.SharedMediaFolders.CollectionChanged += OnSharedMediaFoldersChanged;
+        if (_sharedMediaFolderService is not null)
+            _sharedMediaFolderService.Changed += OnSharedMediaFolderServiceChanged;
+        else
+            config.SharedMediaFolders.CollectionChanged += OnSharedMediaFoldersChanged;
         RefreshSharedMediaFolders();
     }
 
@@ -82,19 +122,96 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public void RemoveSharedMediaFolder(string name)
         => _config.SharedMediaFolders.Remove(name);
 
+    public async Task PublishSharedMediaFolderAsync(SharedMediaFolderRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (_sharedMediaFolderService is not { } service
+            || _notifications is not { } notifications
+            || !_publishingFolders.Add(row.Name))
+            return;
+
+        try
+        {
+            notifications.ShowInformation(
+                Strings.SharedMediaFolder,
+                string.Format(SettingsStrings.SharedMediaFolder_Publishing, row.Name));
+            SharedMediaPublishResult result = await service.PublishAsync(
+                row.Name,
+                _api,
+                _requestIdentity,
+                progress: null,
+                CancellationToken.None);
+            switch (result)
+            {
+                case SharedMediaPublishResult.Published published:
+                    notifications.ShowSuccess(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_Published, row.Name, published.Remote));
+                    break;
+                case SharedMediaPublishResult.SignInRequired:
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishSignIn, row.Name));
+                    break;
+                case SharedMediaPublishResult.InsideAnotherRepository:
+                    notifications.ShowWarning(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishInsideRepository, row.Name));
+                    break;
+                case SharedMediaPublishResult.AlreadyHasRemote:
+                    break;
+                case SharedMediaPublishResult.Failed failed:
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, failed.Reason));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            notifications.ShowError(
+                Strings.SharedMediaFolder,
+                string.Format(SettingsStrings.SharedMediaFolder_PublishFailed, row.Name, ex.Message));
+        }
+        finally
+        {
+            _publishingFolders.Remove(row.Name);
+        }
+    }
+
     private void OnSharedMediaFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => RefreshSharedMediaFolders();
+
+    private void OnSharedMediaFolderServiceChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnSharedMediaFolderServiceChanged(sender, e));
+            return;
+        }
+
+        if (!_disposed)
+            RefreshSharedMediaFolders();
+    }
 
     private void RefreshSharedMediaFolders()
     {
         SharedMediaFolderRows.Clear();
         foreach ((string name, string location) in _config.SharedMediaFolders)
-            SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(name, location));
+        {
+            string? remote = _sharedMediaFolderService?.Current.GetRemote(name);
+            SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(name, location, remote));
+        }
     }
 
     public void Dispose()
     {
-        _config.SharedMediaFolders.CollectionChanged -= OnSharedMediaFoldersChanged;
+        if (_disposed) return;
+        _disposed = true;
+        if (_sharedMediaFolderService is not null)
+            _sharedMediaFolderService.Changed -= OnSharedMediaFolderServiceChanged;
+        else
+            _config.SharedMediaFolders.CollectionChanged -= OnSharedMediaFoldersChanged;
         _disposables.Dispose();
     }
 }

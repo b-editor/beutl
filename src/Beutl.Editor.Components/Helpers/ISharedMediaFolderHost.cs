@@ -17,6 +17,24 @@ internal abstract record SharedMediaCloneResult
     public sealed record Failed(string Reason) : SharedMediaCloneResult;
 }
 
+// The result of publishing a shared media folder to Beutl Hosted Git.
+internal abstract record SharedMediaPublishResult
+{
+    private SharedMediaPublishResult()
+    {
+    }
+
+    public sealed record Published(string Remote) : SharedMediaPublishResult;
+
+    public sealed record SignInRequired : SharedMediaPublishResult;
+
+    public sealed record AlreadyHasRemote(string Remote) : SharedMediaPublishResult;
+
+    public sealed record InsideAnotherRepository : SharedMediaPublishResult;
+
+    public sealed record Failed(string Reason) : SharedMediaPublishResult;
+}
+
 // The shared media folders of this computer, for editor components that register or place a folder without depending
 // on the app's service.
 internal interface ISharedMediaFolderHost

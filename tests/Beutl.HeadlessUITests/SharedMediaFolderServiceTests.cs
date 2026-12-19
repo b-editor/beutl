@@ -1,6 +1,14 @@
-﻿using Avalonia.Headless.NUnit;
-using Beutl.Configuration;
+﻿using System.Net;
+using Avalonia.Headless.NUnit;
+using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Objects;
+using Beutl.Api.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
+using Beutl.Extensibility;
+using Beutl.Language;
+using Beutl.Configuration;
 using Beutl.Services;
 
 namespace Beutl.HeadlessUITests;
@@ -210,6 +218,415 @@ public sealed class SharedMediaFolderServiceTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task PublishAsync_initializes_a_plain_folder_pushes_media_and_learns_the_origin()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-plain-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "origin.git"));
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip-a.png"), "a\n");
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip-b.png"), "b\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = async (name, _, _, media, ct) =>
+            {
+                connectCalls++;
+                await media.SetRemoteAsync(GitRemoteUrl.Parse(origin), ct);
+            };
+            int identityCalls = 0;
+            var identity = new GitIdentity("Shared Media Test", "shared-media@example.invalid");
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                _ =>
+                {
+                    identityCalls++;
+                    return Task.FromResult<GitIdentity?>(identity);
+                },
+                progress: null,
+                CancellationToken.None);
+
+            string originUrl = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "remote", "get-url", "origin")).Trim();
+            string originFiles = await GitTestSupport.RunGitAsync(
+                gitPath, origin, "ls-tree", "-r", "--name-only", "HEAD");
+            string configuredName = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "config", "--local", "--get", "user.name")).Trim();
+            string configuredEmail = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "config", "--local", "--get", "user.email")).Trim();
+            string attributes = await File.ReadAllTextAsync(Path.Combine(footage, ".gitattributes"));
+            GitAvailability availability = await new GitInstallationLocator(
+                new VersionControlConfig { GitExecutablePath = { Value = gitPath } }).LocateAsync(CancellationToken.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Published>());
+                Assert.That(((SharedMediaPublishResult.Published)result).Remote, Is.EqualTo(origin));
+                Assert.That(service.Current.GetRemote("footage"), Is.EqualTo(origin));
+                Assert.That(originUrl, Is.EqualTo(origin));
+                Assert.That(originFiles, Does.Contain("clip-a.png"));
+                Assert.That(originFiles, Does.Contain("clip-b.png"));
+                Assert.That(connectCalls, Is.EqualTo(1));
+                Assert.That(identityCalls, Is.EqualTo(1));
+                Assert.That(configuredName, Is.EqualTo(identity.Name));
+                Assert.That(configuredEmail, Is.EqualTo(identity.Email));
+            });
+            if (availability.State == GitAvailabilityState.Installed && availability.LfsInstalled)
+            {
+                Assert.That(attributes, Does.Contain("# BEGIN BEUTL MANAGED LFS"));
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_publishes_an_existing_top_without_a_second_initial_commit()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-top-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, origin: null);
+            string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, footage, "existing.png", "existing\n", "initial");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            service.ConnectHostedRemoteForTesting = (_, _, _, media, ct) =>
+                media.SetRemoteAsync(GitRemoteUrl.Parse(origin), ct);
+            int identityCalls = 0;
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                _ =>
+                {
+                    identityCalls++;
+                    return Task.FromResult<GitIdentity?>(null);
+                },
+                progress: null,
+                CancellationToken.None);
+
+            string headAfter = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            string commitCount = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "rev-list", "--count", "HEAD")).Trim();
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Published>());
+                Assert.That(((SharedMediaPublishResult.Published)result).Remote, Is.EqualTo(origin));
+                Assert.That(headAfter, Is.EqualTo(initialHead));
+                Assert.That(commitCount, Is.EqualTo("1"));
+                Assert.That(identityCalls, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task PublishAsync_returns_SignInRequired_when_signed_out_and_leaves_the_folder_unchanged(bool apiIsNull)
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-signin-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = FakeBeutlApi.CreateSignedOut();
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                apiIsNull ? null : api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.SignInRequired>());
+                Assert.That(Directory.Exists(Path.Combine(footage, ".git")), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(footage, "clip.png")), Is.EqualTo("clip\n"));
+                Assert.That(connectCalls, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_returns_InsideAnotherRepository_for_a_folder_inside_another_work_tree()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-inside-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string outer = Directory.CreateDirectory(Path.Combine(work, "outer")).FullName;
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, outer, origin: null);
+            string footage = Directory.CreateDirectory(Path.Combine(outer, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.InsideAnotherRepository>());
+                Assert.That(Directory.Exists(Path.Combine(footage, ".git")), Is.False);
+                Assert.That(connectCalls, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_returns_AlreadyHasRemote_and_leaves_a_top_with_an_origin_unchanged()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-origin-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            const string remote = "https://example.com/media.git";
+            string footage = Path.Combine(work, "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, remote);
+            string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, footage, "existing.png", "existing\n", "initial");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+
+            string originUrl = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "remote", "get-url", "origin")).Trim();
+            string headAfter = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.AlreadyHasRemote>());
+                Assert.That(((SharedMediaPublishResult.AlreadyHasRemote)result).Remote, Is.EqualTo(remote));
+                Assert.That(originUrl, Is.EqualTo(remote));
+                Assert.That(headAfter, Is.EqualTo(initialHead));
+                Assert.That(connectCalls, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_returns_Failed_without_a_commit_when_no_identity_is_given()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-no-identity-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int identityCalls = 0;
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                _ =>
+                {
+                    identityCalls++;
+                    return Task.FromResult<GitIdentity?>(null);
+                },
+                progress: null,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(((SharedMediaPublishResult.Failed)result).Reason, Is.Not.Empty);
+                Assert.That(identityCalls, Is.EqualTo(1));
+                Assert.That(connectCalls, Is.Zero);
+                Assert.That(Directory.Exists(Path.Combine(footage, ".git")), Is.False);
+                Assert.That(File.ReadAllText(Path.Combine(footage, "clip.png")), Is.EqualTo("clip\n"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task PublishAsync_returns_Failed_when_the_folder_location_does_not_exist()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-missing-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = FakeBeutlApi.CreateSignedOut();
+            string footage = Path.Combine(work, "footage");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(((SharedMediaPublishResult.Failed)result).Reason, Is.Not.Empty);
+                Assert.That(Directory.Exists(footage), Is.False);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     private static GitInstallationLocator CreateLocator(string gitPath)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+}
+
+internal sealed class FakeBeutlApi : IAsyncDisposable
+{
+    private readonly HttpClient _http;
+
+    private FakeBeutlApi(HttpClient http, BeutlApiApplication application)
+    {
+        _http = http;
+        Application = application;
+    }
+
+    public BeutlApiApplication Application { get; }
+
+    public static FakeBeutlApi CreateSignedOut()
+    {
+        var http = new HttpClient(new UnusedHttpHandler());
+        var application = new BeutlApiApplication(
+            http,
+            new ExtensionProvider(new ExtensionConfig()),
+            new ViewConfig(),
+            new UpdateConfig(),
+            static () => new HttpClient(),
+            persistAuthenticatedUser: _ => { });
+        return new FakeBeutlApi(http, application);
+    }
+
+    public static async Task<FakeBeutlApi> CreateSignedInAsync()
+    {
+        FakeBeutlApi api = CreateSignedOut();
+        await api.Application.RunInteractiveAuthenticationAsync(
+            _ => Task.FromResult(CreateUser(api.Application)),
+            CancellationToken.None);
+        return api;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await Application.DisposeAsync();
+        _http.Dispose();
+    }
+
+    private static AuthenticatedUser CreateUser(BeutlApiApplication api)
+        => new(new Profile(new ProfileResponse
+        {
+            Id = "example-owner",
+            Name = "sample",
+            DisplayName = "Sample",
+            Bio = null,
+            IconId = null,
+            IconUrl = null,
+        }, api), new AuthResponse
+        {
+            Token = "example",
+            RefreshToken = "example-refresh",
+            Expiration = DateTime.UtcNow.AddHours(1),
+        }, api, DateTime.UtcNow);
+
+    private sealed class UnusedHttpHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+            => throw new InvalidOperationException("The fake API makes no HTTP requests.");
+    }
 }

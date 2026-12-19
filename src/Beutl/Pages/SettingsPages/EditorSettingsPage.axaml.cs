@@ -59,6 +59,15 @@ public sealed partial class EditorSettingsPage : UserControl
         }
     }
 
+    private async void PublishSharedMediaFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: SharedMediaFolderRowViewModel row }
+            && DataContext is EditorSettingsPageViewModel vm)
+        {
+            await vm.PublishSharedMediaFolderAsync(row);
+        }
+    }
+
     private async Task<string?> PickFolderAsync(string title)
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
