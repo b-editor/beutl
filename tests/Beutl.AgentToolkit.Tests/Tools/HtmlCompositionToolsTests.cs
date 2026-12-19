@@ -73,6 +73,29 @@ public sealed class HtmlCompositionToolsTests
     }
 
     [Test]
+    public void Reload_from_disk_does_not_write_the_times_it_puts_back_over_what_an_agent_wrote_to_the_composition()
+    {
+        Place();
+        // The scene is saved with the clip where the composition has it. The clip is moved in the session, which writes the move to the
+        // composition, and the scene is not saved again, so its files hold the old time.
+        _session.Save(skipConflictCheck: false);
+        _session.Invoke(() => Named("intro").Start.Value = MediaTime.FromSeconds(1.5));
+        // An agent then writes the composition itself.
+        string agentsEdit = File.ReadAllText(_file).Replace("data-start=\"1.5\"", "data-start=\"2\"");
+        File.WriteAllText(_file, agentsEdit);
+
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(agentsEdit), "what the files of the scene hold is not written over what the agent wrote");
+            Assert.That(Named("intro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the element follows the composition");
+            Assert.That(result.Value!.Compositions!.Single().Updated, Does.Contain("intro"));
+        }
+    }
+
+    [Test]
     public void Reload_from_disk_reads_the_compositions_again_and_says_what_was_lost_with_the_clips_that_went()
     {
         Place();

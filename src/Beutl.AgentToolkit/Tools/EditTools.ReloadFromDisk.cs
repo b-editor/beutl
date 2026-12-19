@@ -56,8 +56,18 @@ public sealed partial class EditTools
                     null,
                     "Save the scene to a file first; reload_from_disk reads what is on disk.")));
 
-            ReconcileResult result = SceneReload.FromDisk(session, file, cancellationToken);
-            IReadOnlyList<ReloadedComposition>? compositions = ReloadCompositions(session);
+            HtmlCompositionSync? sync = session.Root is Scene current ? HtmlCompositionSync.For(current) : null;
+            // Where the page puts the images and the videos the files have gained is asked of the browser before the scene is changed.
+            sync?.PrepareAll();
+            ReconcileResult result;
+            IReadOnlyList<ReloadedComposition>? compositions;
+            // The elements are put back to what the files of the scene hold and then follow the compositions, which an agent may have
+            // written since: none of that is written to the compositions, and writes are allowed again when the compositions were read.
+            using (sync?.PauseWriting())
+            {
+                result = SceneReload.FromDisk(session, file, cancellationToken);
+                compositions = ReloadCompositions(session, sync);
+            }
 
             return new ReloadFromDiskResponse(
                 sceneId, file.LocalPath, result.Plan.ChangeCount, result.Plan.Operations, quiet ? null : result.Plan.Changes, compositions);
@@ -65,15 +75,13 @@ public sealed partial class EditTools
     }
 
     // The files of HTML compositions are read again, and what the editor already did to the scene since the last call is told too.
-    private static IReadOnlyList<ReloadedComposition>? ReloadCompositions(IEditingSession session)
+    private static IReadOnlyList<ReloadedComposition>? ReloadCompositions(IEditingSession session, HtmlCompositionSync? sync)
     {
-        if (session.Root is not Scene scene || HtmlCompositionSync.For(scene) is not { } sync)
+        if (sync is null)
         {
             return null;
         }
 
-        // Where the page puts the images and the videos the files have gained is asked of the browser before the scene is changed.
-        sync.PrepareAll();
         session.InvokeEdit(() => sync.ReconcileAll());
         IReadOnlyList<HtmlCompositionChanges> taken = sync.TakeChanges();
         if (taken.Count == 0)
