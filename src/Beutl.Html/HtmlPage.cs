@@ -119,7 +119,10 @@ public sealed class HtmlPage : IAsyncDisposable
         Warnings = opened.Warnings;
     }
 
-    /// <summary>Whether the page defines <c>window.__hf</c>; without it the page is drawn as it loaded, whatever the time.</summary>
+    /// <summary>
+    /// Whether the page defines <c>window.__hf</c> with a <c>seek</c> function and a <c>duration</c> above zero. A page that does not
+    /// is drawn as it is, with a warning that says what was missing, and <see cref="Duration"/> is not its length.
+    /// </summary>
     public bool HasFrameContract { get; }
 
     /// <summary>The page's own length in seconds, when it gives one.</summary>
@@ -205,6 +208,8 @@ public sealed class HtmlPage : IAsyncDisposable
         await _renderGate.WaitAsync(ct);
         try
         {
+            // The page may have been disposed while this call waited for its turn.
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
             var watch = Stopwatch.StartNew();
             HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
                 _process,
@@ -312,7 +317,9 @@ public sealed class HtmlPage : IAsyncDisposable
         finally
         {
             _buffer.Dispose();
-            _renderGate.Dispose();
+            // The gate is not disposed: renders that are running or queued still release it, one after the other, and each of
+            // them ends with the exception above instead of waiting for a semaphore that is gone. It holds no handle that needs
+            // disposing, as nothing asks it for a wait handle.
         }
     }
 }

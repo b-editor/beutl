@@ -1,4 +1,8 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using System.IO.Pipes;
+using Beutl.FFmpegIpc.Protocol;
+using Beutl.FFmpegIpc.Protocol.Messages;
+using Beutl.FFmpegIpc.Transport;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Html.Tests;
 
@@ -148,6 +152,55 @@ public class HtmlWorkerProcessTests
             Directory.Delete(cef, recursive: true);
             Directory.Delete(apps, recursive: true);
         }
+    }
+
+    private static (NamedPipeServerStream Host, NamedPipeClientStream Worker) ConnectPair()
+    {
+        string name = "bt-html-test-" + Guid.NewGuid().ToString("N")[..8];
+        var server = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+        var client = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        Task accepted = server.WaitForConnectionAsync();
+        client.Connect(TimeSpan.FromSeconds(5));
+        accepted.GetAwaiter().GetResult();
+        return (server, client);
+    }
+
+    [Test]
+    public async Task The_page_of_an_open_that_nobody_waits_for_any_more_is_closed_in_the_worker()
+    {
+        // The answer to a cancelled open arrives with the id of a page that the caller will never see.
+        (NamedPipeServerStream hostPipe, NamedPipeClientStream workerPipe) = ConnectPair();
+        using var host = new IpcConnection(hostPipe);
+        using var worker = new IpcConnection(workerPipe);
+        host.StartMultiplexedReceive();
+        using var process = new HtmlWorkerProcess(() => null, AppContext.BaseDirectory);
+        var closed = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        process.AbandonedPageClosed += closed.SetResult;
+
+        process.OnDroppedResponse(host, IpcMessage.Create(5, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 7 }));
+
+        IpcMessage? request = await worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(request, Is.Not.Null);
+        Assert.That(request!.Type, Is.EqualTo(MessageType.CloseHtmlPage));
+        Assert.That(request.GetPayload<HtmlClosePageRequest>()!.PageId, Is.EqualTo(7));
+        await worker.SendAsync(IpcMessage.CreateSimple(request.Id, MessageType.CloseHtmlPageResult));
+        Assert.That(await closed.Task.WaitAsync(TimeSpan.FromSeconds(10)), Is.EqualTo(7));
+    }
+
+    [Test]
+    public async Task An_answer_that_names_no_page_closes_nothing()
+    {
+        (NamedPipeServerStream hostPipe, NamedPipeClientStream workerPipe) = ConnectPair();
+        using var host = new IpcConnection(hostPipe);
+        using var worker = new IpcConnection(workerPipe);
+        host.StartMultiplexedReceive();
+        using var process = new HtmlWorkerProcess(() => null, AppContext.BaseDirectory);
+
+        process.OnDroppedResponse(host, IpcMessage.CreateError(5, "The page could not be loaded."));
+        process.OnDroppedResponse(host, IpcMessage.Create(6, MessageType.RenderHtmlFrameResult, new HtmlRenderFrameResponse { PageId = 3 }));
+        process.OnDroppedResponse(host, IpcMessage.Create(7, MessageType.OpenHtmlPageResult, new HtmlOpenPageResponse { PageId = 0 }));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => worker.ReceiveAsync().AsTask().WaitAsync(TimeSpan.FromMilliseconds(400)));
     }
 
     [TestCase("[cef:Information] CEF started", LogLevel.Information, "CEF started")]

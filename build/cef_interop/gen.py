@@ -78,6 +78,10 @@ BUILTIN = {
     "float": "float",
     "double": "double",
     "size_t": "nuint",
+    # The fixed-width types are named before their aliases are followed: a C library makes int64_t a long (glibc does), which is
+    # nint here, and CEF's callbacks are written with long.
+    "int64_t": "long",
+    "uint64_t": "ulong",
     "char16_t": "char",
     "wchar_t": "int",
     "_Bool": "byte",
@@ -111,6 +115,9 @@ by_value = set()    # structs embedded by value in a selected struct
 
 def map_type(q, context, collect_only=False):
     q = q.strip()
+    # A calling convention that the target has (__stdcall of CEF_CALLBACK on 32-bit Windows) is printed after the function type;
+    # every callback is called with the one convention the 64-bit targets have.
+    q = re.sub(r"\s*__attribute__\(\(.*?\)\)\s*$", "", q)
     m = re.match(r"^(.*?)\s*\(\*\)\s*\((.*)\)$", q)
     if m:
         ret = map_type(m.group(1), context, collect_only)

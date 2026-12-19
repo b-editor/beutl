@@ -210,6 +210,9 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         FileResourceHandler handler = Of<FileResourceHandler>(self);
         *handleRequest = 1;
         handler.OpenFile();
+        // Both are references CEF gave to this call; the request is answered at once, so the callback is never used.
+        CefObjects.Release(callback);
+        CefObjects.Release(request);
         return 1;
     }
 
@@ -252,6 +255,7 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         Header(response, "Cache-Control", "no-store");
         Header(response, "X-Content-Type-Options", "nosniff");
         *responseLength = handler._length;
+        CefObjects.Release(response);
     }
 
     private static void Header(cef_response_t* response, string name, string value)
@@ -264,28 +268,36 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static int Read(cef_resource_handler_t* self, void* dataOut, int bytesToRead, int* bytesRead, cef_resource_read_callback_t* callback)
     {
-        FileResourceHandler handler = Of<FileResourceHandler>(self);
-        *bytesRead = 0;
-        if (handler._stream is null)
-        {
-            return 0;
-        }
-
         try
         {
-            int read = handler._stream.Read(new Span<byte>(dataOut, bytesToRead));
-            *bytesRead = read;
-            if (read == 0)
+            FileResourceHandler handler = Of<FileResourceHandler>(self);
+            *bytesRead = 0;
+            if (handler._stream is null)
             {
-                handler._stream.Dispose();
-                handler._stream = null;
+                return 0;
             }
 
-            return read > 0 ? 1 : 0;
+            try
+            {
+                int read = handler._stream.Read(new Span<byte>(dataOut, bytesToRead));
+                *bytesRead = read;
+                if (read == 0)
+                {
+                    handler._stream.Dispose();
+                    handler._stream = null;
+                }
+
+                return read > 0 ? 1 : 0;
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+            {
+                return 0;
+            }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        finally
         {
-            return 0;
+            // The data is read at once, so the callback that would answer later is never used.
+            CefObjects.Release(callback);
         }
     }
 

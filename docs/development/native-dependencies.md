@@ -40,7 +40,7 @@ These are not ours to patch, so they have no exit condition: they move with thei
 | macOS terminal launcher | `RoyalApps.RoyalTerminal.Terminal.Pty.Unix`, via `RoyalApps.RoyalTerminal.Avalonia` | [RoyalTerminal](https://github.com/royalapplications/RoyalTerminal) |
 | libnode | `Microsoft.JavaScript.LibNode`, used by `Beutl.Agents.Worker` to embed Node.js | [microsoft/node-api-dotnet](https://github.com/microsoft/node-api-dotnet) |
 | FFmpeg | Not bundled: downloaded from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) on Windows and Linux and installed with Homebrew on macOS, for the GPL worker only (see the [license boundary](gpl-mit-boundary.md)) | [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) |
-| CEF | Not bundled: downloaded from [cef-builds.spotifycdn.com](https://cef-builds.spotifycdn.com/) on first use and checked against the SHA-1 pinned in `src/Beutl.Html/CefPin.cs`, which is the one place that names the version; for `Beutl.CefWorker` only | [chromiumembedded/cef](https://github.com/chromiumembedded/cef) |
+| CEF | Not bundled: a caller installs it with `CefInstaller.InstallAsync` (the editor, after a person agrees, and the headless host, on the first HTML render) from [cef-builds.spotifycdn.com](https://cef-builds.spotifycdn.com/), checked against the SHA-1 pinned in `src/Beutl.Html/CefPin.cs`, which is the one place that names the version; for `Beutl.CefWorker` only | [chromiumembedded/cef](https://github.com/chromiumembedded/cef) |
 
 ## How the committed binaries are checked
 

@@ -18,9 +18,15 @@ internal sealed class CefMainThread : SynchronizationContext
     // CEF asks for a turn through OnScheduleMessagePumpWork; without a request it is still given one this often.
     private static readonly TimeSpan s_idleInterval = TimeSpan.FromMilliseconds(20);
 
+    // A page that waits for something CEF does gets a turn of CEF's loop on every pass for this long, as a frame is ready within a
+    // millisecond or two. A reply that takes longer, such as a seek that runs for seconds, is not worth a core: from then on the
+    // loop turns when CEF asks for it or work is queued, and otherwise once a millisecond.
+    private static readonly long s_spinTicks = Stopwatch.Frequency / 20;
+
     private readonly ConcurrentQueue<(SendOrPostCallback Callback, object? State)> _queue = new();
     private readonly AutoResetEvent _wake = new(false);
     private long _pumpDueTicks = long.MaxValue;
+    private long _busySinceTicks;
     private int _threadId;
     private volatile bool _stopping;
 
@@ -110,7 +116,8 @@ internal sealed class CefMainThread : SynchronizationContext
                 }
 
                 long now = Stopwatch.GetTimestamp();
-                if (Interlocked.Read(ref _pumpDueTicks) <= now || Volatile.Read(ref BusyCount) > 0)
+                bool busy = Volatile.Read(ref BusyCount) > 0;
+                if (Interlocked.Read(ref _pumpDueTicks) <= now || busy)
                 {
                     Interlocked.Exchange(ref _pumpDueTicks, now + (long)(s_idleInterval.TotalSeconds * Stopwatch.Frequency));
                     unsafe
@@ -119,10 +126,18 @@ internal sealed class CefMainThread : SynchronizationContext
                     }
 
                     // Work that CEF's own turn queued, such as a continuation of a finished request, runs next. While a page
-                    // waits for a frame the loop turns as fast as it can, as a frame is ready within a millisecond or two.
+                    // waits for a frame the loop turns as fast as it can, and then only as often as the wait below.
                     if (_queue.IsEmpty)
                     {
-                        Thread.Yield();
+                        if (!busy || now - Volatile.Read(ref _busySinceTicks) < s_spinTicks)
+                        {
+                            Thread.Yield();
+                        }
+                        else
+                        {
+                            // Set by a request for a turn of CEF's loop and by queued work, so that neither waits for the timeout.
+                            _wake.WaitOne(1);
+                        }
                     }
 
                     continue;
@@ -148,7 +163,11 @@ internal sealed class CefMainThread : SynchronizationContext
     /// <summary>Marks the loop busy until the returned scope is disposed; CEF then gets a turn on every pass.</summary>
     public BusyScope Busy()
     {
-        Interlocked.Increment(ref BusyCount);
+        if (Interlocked.Increment(ref BusyCount) == 1)
+        {
+            Volatile.Write(ref _busySinceTicks, Stopwatch.GetTimestamp());
+        }
+
         _wake.Set();
         return new BusyScope(this);
     }

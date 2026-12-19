@@ -154,13 +154,17 @@ internal sealed class PageSession : IPageEvents
         """;
 
     private static readonly bool s_trace = Environment.GetEnvironmentVariable("BEUTL_CEF_TRACE") == "1";
+
+    // BEUTL_CEF_CHECK_REFS=1 makes a closing page wait until CEF has let go of its browser, and write whether it did. A reference that
+    // a callback received and did not release keeps the browser for good, so this is how the tests tell that none was left.
+    private static readonly bool s_checkReferences = Environment.GetEnvironmentVariable("BEUTL_CEF_CHECK_REFS") == "1";
     private static readonly Stopwatch s_clock = Stopwatch.StartNew();
     private readonly PageOptions _options;
     private readonly PageFiles _files;
     private readonly PageClient _client;
     private readonly DevToolsObserver _observer;
     private readonly Dictionary<int, TaskCompletionSource<JsonDocument>> _pending = [];
-    private readonly List<string> _warnings = [];
+    private readonly PageWarnings _warnings = new();
     private unsafe cef_browser_t* _browser;
     private unsafe cef_browser_host_t* _host;
     private unsafe cef_registration_t* _registration;
@@ -250,6 +254,7 @@ internal sealed class PageSession : IPageEvents
         // moment has passed does not define it at all; it is drawn as it is, with a warning.
         TimeSpan grace = TimeSpan.FromMilliseconds(Math.Min(1500, _options.ReadyTimeout.TotalMilliseconds));
         bool hasSeek = false;
+        bool ready = false;
         double? duration = null;
         while (true)
         {
@@ -262,7 +267,7 @@ internal sealed class PageSession : IPageEvents
 
             hasSeek = state.TryGetProperty("hasSeek", out JsonElement hs) && hs.GetBoolean();
             duration = state.TryGetProperty("duration", out JsonElement du) && du.ValueKind == JsonValueKind.Number ? du.GetDouble() : null;
-            bool ready = state.TryGetProperty("ready", out JsonElement rd) && rd.GetBoolean();
+            ready = state.TryGetProperty("ready", out JsonElement rd) && rd.GetBoolean();
             if (ready)
             {
                 break;
@@ -292,7 +297,9 @@ internal sealed class PageSession : IPageEvents
         string? declarationsJson = declarations.ValueKind == JsonValueKind.Array && declarations.GetArrayLength() > 0
             ? declarations.GetRawText()
             : null;
-        return new PageInfo(hasSeek, duration, declarationsJson, warnings, 0);
+        // Whether the page keeps the whole contract, a seek and a duration above zero, and not whether it has a seek: a page that
+        // gave up waiting for its duration is drawn as it is, and says so.
+        return new PageInfo(ready, duration, declarationsJson, warnings, 0);
     }
 
     public async Task CloseAsync()
@@ -315,11 +322,36 @@ internal sealed class PageSession : IPageEvents
             await Task.WhenAny(_closed!.Task, Task.Delay(TimeSpan.FromSeconds(5)));
         }
 
-        ReleaseNatives();
+        ReleaseHostObjects();
+        if (s_checkReferences)
+        {
+            WorkerLog.Information($"browser released by CEF: {await WaitForSoleReferenceAsync()}");
+        }
+
+        ReleaseBrowser();
 
         _observer.Release();
         _client.ReleaseAll();
     }
+
+    // CEF drops its own references to the browser some turns after it has closed; what is left then is ours, and what a callback kept.
+    private async Task<bool> WaitForSoleReferenceAsync()
+    {
+        var waited = Stopwatch.StartNew();
+        while (!HasSoleReference())
+        {
+            if (waited.Elapsed > TimeSpan.FromSeconds(3))
+            {
+                return false;
+            }
+
+            await Task.Delay(20);
+        }
+
+        return true;
+    }
+
+    private unsafe bool HasSoleReference() => _browser == null || _browser->@base.has_one_ref(&_browser->@base) != 0;
 
     // ---- frames ----
 
@@ -371,7 +403,7 @@ internal sealed class PageSession : IPageEvents
         }
 
         double paintMs = watch.Elapsed.TotalMilliseconds;
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, [.. _warnings]);
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray());
     }
 
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)
@@ -610,7 +642,8 @@ internal sealed class PageSession : IPageEvents
         return true;
     }
 
-    private unsafe void ReleaseNatives()
+    // The observer's registration and the host are other views of the browser, and hold references to it as well.
+    private unsafe void ReleaseHostObjects()
     {
         if (_registration != null)
         {
@@ -623,7 +656,10 @@ internal sealed class PageSession : IPageEvents
             CefObjects.Release(_host);
             _host = null;
         }
+    }
 
+    private unsafe void ReleaseBrowser()
+    {
         if (_browser != null)
         {
             CefObjects.Release(_browser);
@@ -704,11 +740,7 @@ internal sealed class PageSession : IPageEvents
         if (!isMainFrame)
         {
             // A frame of the page that was refused or did not load is the page's matter, and a warning.
-            if (_warnings.Count < 20)
-            {
-                _warnings.Add($"a frame did not load: {errorText} for {failedUrl}");
-            }
-
+            _warnings.Add($"a frame did not load: {errorText} for {failedUrl}");
             return;
         }
 
@@ -763,11 +795,6 @@ internal sealed class PageSession : IPageEvents
         document.Dispose();
     }
 
-    void IPageEvents.OnBlockedRequest(string? url)
-    {
-        if (_warnings.Count < 20)
-        {
-            _warnings.Add("blocked request: " + url);
-        }
-    }
+    // On the IO thread of CEF for a request, on its main thread for a navigation; the list takes its own lock.
+    void IPageEvents.OnBlockedRequest(string? url) => _warnings.Add("blocked request: " + url);
 }
