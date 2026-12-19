@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using System.Numerics;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Engine;
 using Beutl.Media;
 
@@ -65,7 +66,9 @@ public sealed partial class Model3D
 
     // Key frames that the user made or changed do not match any animation of the file.
     private static bool IsMadeFrom(KeyFrameAnimation<Vector3> animation, ImmutableArray<ModelAnimationKey> keys)
-        => animation.KeyFrames.OfType<KeyFrame<Vector3>>()
+        => !animation.UseGlobalClock.Value
+            && animation.KeyFrames.OfType<KeyFrame<Vector3>>().All(keyFrame => keyFrame.Easing.Value is LinearEasing)
+            && animation.KeyFrames.OfType<KeyFrame<Vector3>>()
             .Select(keyFrame => (keyFrame.KeyTime.Value, keyFrame.Value.Value))
             .SequenceEqual(keys.Select(key => (MediaTime.FromSeconds(key.Time), key.Value)));
 

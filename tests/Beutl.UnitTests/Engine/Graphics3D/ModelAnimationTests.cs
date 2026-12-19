@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Beutl;
 using Beutl.Animation;
+using Beutl.Animation.Easings;
 using Beutl.Composition;
 using Beutl.Editor;
 using Beutl.Engine;
@@ -703,6 +704,35 @@ public sealed class ModelAnimationTests
 
         Assert.That(part.Position.GetKeyFrameAnimation(), Is.SameAs(own));
         Assert.That(part.Scale.GetKeyFrameAnimation(), Is.Not.Null);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Applying_another_animation_keeps_key_frames_with_a_changed_easing_or_clock(bool easing)
+    {
+        string path = Path.Combine(_root, "changed-keys.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Part", mesh: 0)],
+            [0],
+            [
+                new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])]),
+                new GltfAnimation("Grow", [VectorChannel(0, "scale", [0f, 1f], [1, 1, 1, 2, 2, 2])]),
+            ]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        var part = (MeshObject3D)model.Children.Single();
+        model.ApplyAnimation(0);
+        KeyFrameAnimation<Vector3> changed = part.Position.GetKeyFrameAnimation()!;
+        if (easing)
+            ((KeyFrame)changed.KeyFrames[1]).Easing.Value = new SineEaseInOut();
+        else
+            changed.UseGlobalClock.Value = true;
+
+        model.ApplyAnimation(1);
+
+        Assert.That(part.Position.GetKeyFrameAnimation(), Is.SameAs(changed));
     }
 
     [Test]
