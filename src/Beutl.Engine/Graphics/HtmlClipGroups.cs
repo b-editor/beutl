@@ -154,11 +154,10 @@ internal sealed class HtmlGroupRegistry
         List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)> run,
         ref Dictionary<HtmlClip.Resource, HtmlGroupAssignment>? assignments)
     {
-        // One question for the whole run, and only when two clips of the page are next to each other.
+        // One question for the whole run, and only when two clips of the page are next to each other. It is about the page at the time
+        // of this frame: a page can stack its clips differently as it plays.
         int clips = run.Count(static member => member.Candidate.ClipId.Length > 0);
-        IReadOnlyDictionary<string, int>? order = clips >= 2
-            ? run[0].Clip.GetPaintOrder([.. run.Select(static member => member.Candidate.ClipId).Where(static id => id.Length > 0)])
-            : null;
+        IReadOnlyDictionary<string, int>? order = clips >= 2 ? run[0].Clip.GetPaintOrder() : null;
 
         var part = new List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)>(run.Count);
         bool hasClip = false;

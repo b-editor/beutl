@@ -116,6 +116,10 @@ public interface IHtmlPage : IDisposable
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The number of each clip by its <c>id</c>, or null when the page cannot say, which is what the default does.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <remarks>
+    /// A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
+    /// time only. A page that answers null is not asked again.
+    /// </remarks>
     IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
 
     /// <summary>

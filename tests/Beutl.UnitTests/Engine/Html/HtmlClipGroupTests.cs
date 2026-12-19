@@ -489,7 +489,7 @@ public sealed class HtmlClipGroupTests
     }
 
     [Test]
-    public void The_order_of_the_page_is_asked_once_for_the_clips_of_a_page()
+    public void The_order_of_the_page_is_asked_once_for_each_time_that_is_drawn()
     {
         FakeHtmlPageProvider provider = CreateProvider();
 
@@ -497,10 +497,46 @@ public sealed class HtmlClipGroupTests
         {
             AddClips(scene, ("", 0), ("a", 1), ("b", 2), ("c", 3));
             RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 1).Dispose();
             RenderFrame(renderer, 1.5).Dispose();
             RenderFrame(renderer, 2).Dispose();
+            RenderFrame(renderer, 1).Dispose();
 
-            Assert.That(provider.PaintOrderQueries, Is.EqualTo(1));
+            Assert.That(
+                provider.PaintOrderTimes,
+                Is.EqualTo(new[] { 1.0, 1.5, 2.0 }),
+                "a page can stack its clips differently as it plays, so each time is asked, and a time that was drawn is not asked again");
+        });
+    }
+
+    [Test]
+    public void A_page_that_stacks_its_clips_differently_as_it_plays_is_asked_at_each_time_and_the_timeline_keeps_the_say()
+    {
+        FakeHtmlPageProvider provider = CreateProvider();
+        // For the first two seconds the page paints b over a, as the timeline has them; after that it paints a over b.
+        provider.PaintOrderAt = seconds => seconds < 2
+            ? new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 }
+            : new Dictionary<string, int> { ["a"] = 2, ["b"] = 1 };
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddClips(scene, ("", 0), ("a", 1), ("b", 2));
+            // The time where the page agrees with the timeline is drawn first: what it said then must not stand for the time after it.
+            RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 3).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    provider.RenderedParts.Where(r => r.Seconds == 1).Select(r => r.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+a+b" }),
+                    "the page and the timeline agree at 1 s");
+                Assert.That(
+                    provider.RenderedParts.Where(r => r.Seconds == 3).Select(r => r.Parts?.ToString()),
+                    Is.EquivalentTo(new[] { "page+a", "b" }),
+                    "the page paints a over b at 3 s and the timeline has b over a, so they are not drawn together");
+                Assert.That(provider.PaintOrderTimes, Is.EqualTo(new[] { 1.0, 3.0 }));
+            }
         });
     }
 

@@ -32,6 +32,7 @@ public sealed class HtmlGroupedRenderCefTests
     private CefHtmlPageProvider _provider = null!;
     private string _scratch = null!;
     private string _folder = null!;
+    private string _orderFolder = null!;
 
     [SetUp]
     public void SetUp()
@@ -42,6 +43,7 @@ public sealed class HtmlGroupedRenderCefTests
         _provider = new CefHtmlPageProvider(client: new HtmlWorkerClient(_process));
         _scratch = Path.Combine(Path.GetTempPath(), "beutl-html-grouped-" + Guid.NewGuid().ToString("N"));
         _folder = CefTestEnvironment.CopyPage("composition-blend", Path.Combine(_scratch, "page"));
+        _orderFolder = CefTestEnvironment.CopyPage("composition-order", Path.Combine(_scratch, "order-page"));
     }
 
     [TearDown]
@@ -237,6 +239,69 @@ public sealed class HtmlGroupedRenderCefTests
         });
     }
 
+    [TestCase(3.0, 1.0)]
+    [TestCase(1.0, 3.0)]
+    public void A_page_that_stacks_its_clips_differently_as_it_plays_is_drawn_in_the_order_of_the_timeline_at_each_time(double first, double second)
+    {
+        // The page paints red over blue for the first two seconds and blue over red after that. The timeline has blue over red.
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, _orderFolder, (scene, renderer) =>
+        {
+            scene.Children.Single(e => e.Name.Value == "red").ZIndex.Value = 1;
+            scene.Children.Single(e => e.Name.Value == "blue").ZIndex.Value = 2;
+            using IHtmlPage page = _provider.Open(new HtmlPageRequest(_orderFolder, "index.html", Width, Height), CancellationToken.None);
+
+            // Each time is drawn after the other has been, so that what the page said for one is not what it is taken to say for the next.
+            var frames = new Dictionary<double, (Bitmap Frame, string[] Renders)>();
+            try
+            {
+                foreach (double seconds in new[] { first, second })
+                {
+                    counter.Reset();
+                    Bitmap frame = RenderAt(renderer, seconds);
+                    SaveIfRequested(frame, $"order-over-time-{seconds:0.0}s");
+                    frames[seconds] = (frame, [.. counter.Draws.Select(d => d.Parts?.ToString() ?? "page")]);
+                }
+
+                using Bitmap pageEarly = Whole(page, 1);
+                using Bitmap pageLate = Whole(page, 3);
+                (Bitmap early, string[] earlyRenders) = frames[1.0];
+                (Bitmap late, string[] lateRenders) = frames[3.0];
+
+                // Where the boxes overlap, and where each is alone.
+                Color overlap = Color.FromRgb(0, 0, 255);
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(Pixel(pageEarly, 200, 100).R, Is.GreaterThan(200), "the page alone paints red over blue at 1 s");
+                    Assert.That(Pixel(pageLate, 200, 100).B, Is.GreaterThan(200), "and blue over red at 3 s");
+
+                    AssertNear(Pixel(late, 200, 100), overlap, "blue is over red at 3 s: the page and the timeline say the same");
+                    Assert.That(lateRenders, Is.EqualTo(new[] { "page+blue+red" }), "so the two clips are one render at 3 s");
+
+                    AssertNear(Pixel(early, 200, 100), overlap, "blue is over red at 1 s too: the timeline says so, and the page does not");
+                    Assert.That(earlyRenders, Is.EquivalentTo(new[] { "page+red", "blue" }), "so the two clips are not one render at 1 s");
+
+                    foreach ((Bitmap shown, string label) in new[] { (early, "1 s"), (late, "3 s") })
+                    {
+                        AssertNear(Pixel(shown, 80, 60), Color.FromRgb(255, 0, 0), $"red where it is alone at {label}");
+                        AssertNear(Pixel(shown, 320, 160), Color.FromRgb(0, 0, 255), $"blue where it is alone at {label}");
+                    }
+
+                    // Each time was asked of the page once, and the one drawn first did not stand for the other.
+                    Assert.That(counter.Orders.Select(o => o.Seconds), Is.EqualTo(new[] { first, second }));
+                    Assert.That(counter.Orders[0].Answer, Is.Not.EqualTo(counter.Orders[1].Answer), "the page stacks its clips differently at the two times");
+                }
+            }
+            finally
+            {
+                foreach (var shown in frames.Values)
+                {
+                    shown.Frame.Dispose();
+                }
+            }
+        });
+    }
+
     // An element of Beutl's own right above the element named, with the elements above that one moved up a layer to make room.
     private Element AddRectBetween(Scene scene, string lowerName)
     {
@@ -268,8 +333,11 @@ public sealed class HtmlGroupedRenderCefTests
     }
 
     private void WithScene(CountingHtmlPageProvider provider, Action<Scene, SceneRenderer> run)
+        => WithScene(provider, _folder, run);
+
+    private void WithScene(CountingHtmlPageProvider provider, string folder, Action<Scene, SceneRenderer> run)
     {
-        string file = Path.Combine(_folder, "index.html");
+        string file = Path.Combine(folder, "index.html");
         RenderThread.Dispatcher.InvokeAsync(() =>
         {
             // Under an application, as in the editor: an object takes the element's time range once the tree is attached.

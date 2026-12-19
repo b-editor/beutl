@@ -29,8 +29,17 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// <summary>What the pages say of the order they paint their clips in, or null for pages that cannot say.</summary>
     public IReadOnlyDictionary<string, int>? PaintOrder { get; set; }
 
+    /// <summary>
+    /// What the pages say of the order they paint their clips in at a time, for pages that stack their clips differently as they play;
+    /// it is used in place of <see cref="PaintOrder"/> where it is set.
+    /// </summary>
+    public Func<double, IReadOnlyDictionary<string, int>?>? PaintOrderAt { get; set; }
+
     /// <summary>How many times the pages were asked for their order.</summary>
     public int PaintOrderQueries => Volatile.Read(ref _paintOrderQueries);
+
+    /// <summary>The time of each question about the order, in the sequence they were asked.</summary>
+    public List<double> PaintOrderTimes { get; } = [];
 
     public int DisposedPages => Volatile.Read(ref _disposedPages);
 
@@ -149,7 +158,17 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
             Interlocked.Increment(ref owner._paintOrderQueries);
-            return owner.SupportsClipSets ? owner.PaintOrder : null;
+            lock (owner._lock)
+            {
+                owner.PaintOrderTimes.Add(seconds);
+            }
+
+            if (!owner.SupportsClipSets)
+            {
+                return null;
+            }
+
+            return owner.PaintOrderAt is { } at ? at(seconds) : owner.PaintOrder;
         }
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)

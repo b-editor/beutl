@@ -37,6 +37,8 @@ internal sealed class HtmlFrameService
     private readonly Dictionary<PageKey, OpenFailure> _openFailures = [];
     private readonly Dictionary<FrameKey, FrameEntry> _frames = [];
     private readonly Dictionary<OrderKey, PaintOrderEntry> _paintOrders = [];
+    private readonly LinkedList<OrderKey> _recentOrders = new();
+    private readonly HashSet<OrderPage> _pagesThatCannotSay = [];
     private readonly LinkedList<FrameKey> _recent = new();
     private long _frameBytes;
     private long _clock;
@@ -50,6 +52,12 @@ internal sealed class HtmlFrameService
 
     /// <summary>The most pages one provider keeps open; the one used longest ago closes when another needs the room.</summary>
     internal int MaxOpenPages { get; set; } = 6;
+
+    /// <summary>
+    /// The most orders of a page's clips that are kept, one for each time a page was asked at; the one used longest ago is let go when
+    /// another needs the room. An order is a few numbers, and a second of a page at 60 frames is 60 of them.
+    /// </summary>
+    internal int MaxPaintOrders { get; set; } = 1024;
 
     /// <summary>
     /// How long a page that could not be opened is not tried again. Opening one can take as long as a browser's start-up
@@ -222,17 +230,16 @@ internal sealed class HtmlFrameService
     }
 
     /// <summary>
-    /// Says in what order the page of <paramref name="request"/> paints its top-level timed clips, so that clips that sit next to each
-    /// other on the timeline are drawn together only where the timeline and the page agree on which is in front.
+    /// Says in what order the page of <paramref name="request"/> paints its top-level timed clips at <paramref name="seconds"/>, so that clips
+    /// that sit next to each other on the timeline are drawn together only where the timeline and the page agree on which is in front.
     /// </summary>
-    /// <param name="clipIds">
-    /// The clips the caller wants a number for. A clip that is not in the answer is one that the page does not paint at the time it was
-    /// asked, and it is asked for again at another time, since a page can build its clips, or show them, as it seeks.
-    /// </param>
     /// <returns>
-    /// The number of each clip that the page paints, by its <c>id</c>, where a greater number is painted above a smaller one; null when
-    /// the page cannot say. The order does not depend on the scale a page is drawn at, so a page of this file that is open at any scale
-    /// answers, and what it said is kept: the caller is the scene's evaluation, which must not wait for a frame that is being drawn.
+    /// The number of each clip that the page paints, by its <c>id</c>, where a greater number is painted above a smaller one; a clip that is
+    /// not in the answer is one that the page does not paint at that time. Null when the page cannot say, which is not asked again. A page
+    /// can change how it stacks its clips as it plays (a script that raises one with <c>z-index</c> at some time), so the answer is the
+    /// page's at the time that is asked, and is kept for that time and those variables: a frame that is drawn again is not asked again, and
+    /// a frame at another time is. It does not depend on the scale a page is drawn at, so a page of this file that is open at any scale
+    /// answers.
     /// </returns>
     /// <exception cref="HtmlPageException">The page could not be opened or asked.</exception>
     public IReadOnlyDictionary<string, int>? GetPaintOrder(
@@ -241,21 +248,23 @@ internal sealed class HtmlFrameService
         double seconds,
         double frameRate,
         string variablesJson,
-        IReadOnlyCollection<string> clipIds,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(clipIds);
         var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
-        var orderKey = new OrderKey(request.Folder, request.EntryFile, request.Width, request.Height, revision, variablesJson);
+        var ofPage = new OrderPage(request.Folder, request.EntryFile, request.Width, request.Height, revision);
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
         double at = Math.Round(seconds * fps) / fps;
         HtmlPageRequest open = request with { VariablesJson = variablesJson };
         lock (_lock)
         {
-            if (_paintOrders.TryGetValue(orderKey, out PaintOrderEntry? kept)
-                && (kept.Order is null || kept.Seconds == at || clipIds.All(kept.Order.ContainsKey)))
+            if (_pagesThatCannotSay.Contains(ofPage))
             {
-                return kept.Order;
+                return null;
+            }
+
+            if (TryGetOrder(new OrderKey(ofPage, variablesJson, at), out IReadOnlyDictionary<string, int>? known))
+            {
+                return known;
             }
 
             if (!_pages.ContainsKey(page))
@@ -282,10 +291,21 @@ internal sealed class HtmlFrameService
                     continue;
                 }
 
+                // A time past the end of the page is its end, as it is for a frame, and it is one answer.
+                double time = Clamp(at, entry.DurationFor(variablesJson));
+                var key = new OrderKey(ofPage, variablesJson, time);
+                lock (_lock)
+                {
+                    if (TryGetOrder(key, out IReadOnlyDictionary<string, int>? asked))
+                    {
+                        return asked;
+                    }
+                }
+
                 IReadOnlyDictionary<string, int>? order;
                 try
                 {
-                    order = entry.Page.GetPaintOrder(Clamp(at, entry.DurationFor(variablesJson)), variablesJson, cancellationToken);
+                    order = entry.Page.GetPaintOrder(time, variablesJson, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -304,7 +324,7 @@ internal sealed class HtmlFrameService
 
                 lock (_lock)
                 {
-                    _paintOrders[orderKey] = new PaintOrderEntry(order, at);
+                    KeepOrder(key, order);
                 }
 
                 return order;
@@ -352,6 +372,8 @@ internal sealed class HtmlFrameService
             _recent.Clear();
             _openFailures.Clear();
             _paintOrders.Clear();
+            _recentOrders.Clear();
+            _pagesThatCannotSay.Clear();
             _frameBytes = 0;
         }
 
@@ -509,6 +531,46 @@ internal sealed class HtmlFrameService
         return false;
     }
 
+    // Under _lock.
+    private bool TryGetOrder(OrderKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out IReadOnlyDictionary<string, int>? order)
+    {
+        if (_paintOrders.TryGetValue(key, out PaintOrderEntry? entry))
+        {
+            _recentOrders.Remove(entry.Node);
+            _recentOrders.AddFirst(entry.Node);
+            order = entry.Order;
+            return true;
+        }
+
+        order = null;
+        return false;
+    }
+
+    // Under _lock. A page that cannot say is remembered for the page, and not for a time: it is the page that cannot.
+    private void KeepOrder(OrderKey key, IReadOnlyDictionary<string, int>? order)
+    {
+        if (order is null)
+        {
+            _pagesThatCannotSay.Add(key.Page);
+            return;
+        }
+
+        if (_paintOrders.TryGetValue(key, out PaintOrderEntry? old))
+        {
+            _recentOrders.Remove(old.Node);
+        }
+
+        var node = new LinkedListNode<OrderKey>(key);
+        _recentOrders.AddFirst(node);
+        _paintOrders[key] = new PaintOrderEntry(order, node);
+        while (_paintOrders.Count > Math.Max(1, MaxPaintOrders))
+        {
+            LinkedListNode<OrderKey> last = _recentOrders.Last!;
+            _recentOrders.RemoveLast();
+            _paintOrders.Remove(last.Value);
+        }
+    }
+
     private bool IsKept(FrameKey key, Counter<HtmlFrame> counter)
     {
         lock (_lock)
@@ -562,12 +624,15 @@ internal sealed class HtmlFrameService
     private readonly record struct DurationKey(PageKey Page, string Variables);
 
     // The order of the clips of a page does not depend on the scale it is drawn at.
-    private readonly record struct OrderKey(string Folder, string EntryFile, int Width, int Height, long Revision, string Variables);
+    private readonly record struct OrderPage(string Folder, string EntryFile, int Width, int Height, long Revision);
+
+    // It is the order of a page at a time, as the variables make the page.
+    private readonly record struct OrderKey(OrderPage Page, string Variables, double Seconds);
 
     private sealed record FrameEntry(Counter<HtmlFrame> Counter, long Bytes, LinkedListNode<FrameKey> Node);
 
-    /// <summary>The order a page gave, or null when it cannot say, and the time it was asked at.</summary>
-    private sealed record PaintOrderEntry(IReadOnlyDictionary<string, int>? Order, double Seconds);
+    /// <summary>The order a page gave at a time, and its place in the list of those used lately.</summary>
+    private sealed record PaintOrderEntry(IReadOnlyDictionary<string, int> Order, LinkedListNode<OrderKey> Node);
 
     private sealed class PageEntry
     {

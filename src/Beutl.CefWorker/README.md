@@ -43,6 +43,9 @@ a Beutl element goes between them or Beutl changes one of them alone. Where it a
 it paints them (`QueryHtmlPage`): the worker seeks the page, takes the browser's DOM snapshot with its paint order, and ranks the
 clips that paint, from the lowest, with boxes in one stacking context in the order of the document. The engine keeps the clips of
 a group together only where the timeline agrees with that order, so that a layer the user moved in the timeline is still in front.
+A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
+time. The question costs the snapshot, which grows with the number of nodes in the page: a fraction of a millisecond more than a
+render for a small page, and a few milliseconds for a thousand boxes.
 A clip that is drawn alone, or one that the engine could not group, does not blend with the others (`mix-blend-mode` and
 `backdrop-filter` see nothing behind it), which is left to the timeline that composes the pictures.
 A frame of some clips is handed over as the frame of the whole page is: as a texture of the GPU where the page has them

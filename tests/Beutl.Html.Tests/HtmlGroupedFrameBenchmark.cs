@@ -9,6 +9,7 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;
@@ -24,7 +25,7 @@ namespace Beutl.Html.Tests;
 [NonParallelizable]
 public sealed class HtmlGroupedFrameBenchmark
 {
-    private sealed record Mode(string Name, bool SupportsClipSets, Action<Scene, string> Edit);
+    private sealed record Mode(string Name, bool SupportsClipSets, Action<Scene, string> Edit, bool OrderOnce = false);
 
     [TestCase(1280, 720)]
     [TestCase(1920, 1080)]
@@ -42,6 +43,7 @@ public sealed class HtmlGroupedFrameBenchmark
         [
             new("clip by clip (the page and four clips, one render each)", false, static (_, _) => { }),
             new("grouped (nothing between the clips)", true, static (_, _) => { }),
+            new("grouped, the order of the page asked once, as before it was asked at each time", true, static (_, _) => { }, OrderOnce: true),
             new("split by a Beutl element (2 groups)", true, static (scene, dir) => AddRect(scene, dir)),
             new("split by an effect on one clip (2 groups)", true, static (scene, _) => AddEffect(scene, "label")),
             new("split by an element and an effect (3 groups)", true, static (scene, dir) =>
@@ -70,8 +72,10 @@ public sealed class HtmlGroupedFrameBenchmark
                 mode.Edit(scene, scratch);
                 var configuration = new FontConfig();
                 configuration.FontDirectories.Clear();
+                // What the browser is asked is counted at the browser, under the way that asks the order once.
                 var counter = new CountingHtmlPageProvider(cef, mode.SupportsClipSets);
-                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = counter };
+                IHtmlPageProvider pages = mode.OrderOnce ? new OrderOnceProvider(counter) : counter;
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = pages };
                 var renderer = new SceneRenderer(
                     scene, new SceneRenderServices(new FontManager(configuration), decoders), RenderIntent.Preview, 1f);
                 disposables.Add(renderer);
@@ -101,13 +105,13 @@ public sealed class HtmlGroupedFrameBenchmark
                 }
 
                 report.AppendLine(CultureInfo.InvariantCulture, $"{width}x{height}, {Frames} frames per mode, {Environment.ProcessorCount} logical processors, {Environment.OSVersion}");
-                report.AppendLine("| way of drawing | renders per frame | median (ms) | mean (ms) | min (ms) | p90 (ms) |");
-                report.AppendLine("|---|---|---|---|---|---|");
+                report.AppendLine("| way of drawing | renders per frame | order asked of the browser per frame | median (ms) | mean (ms) | min (ms) | p90 (ms) |");
+                report.AppendLine("|---|---|---|---|---|---|---|");
                 foreach ((Mode mode, CountingHtmlPageProvider provider, _, List<double> times) in runs)
                 {
                     double[] sorted = [.. times.Order()];
                     report.AppendLine(CultureInfo.InvariantCulture,
-                        $"| {mode.Name} | {provider.DrawCount / (double)(Frames + Warmup):0.0} | {sorted[sorted.Length / 2]:0.0} | {times.Average():0.0} | {sorted[0]:0.0} | {sorted[(int)(sorted.Length * 0.9)]:0.0} |");
+                        $"| {mode.Name} | {provider.DrawCount / (double)(Frames + Warmup):0.0} | {provider.Orders.Count / (double)(Frames + Warmup):0.00} | {sorted[sorted.Length / 2]:0.0} | {times.Average():0.0} | {sorted[0]:0.0} | {sorted[(int)(sorted.Length * 0.9)]:0.0} |");
                 }
             }
             finally
@@ -126,6 +130,57 @@ public sealed class HtmlGroupedFrameBenchmark
         }
 
         Directory.Delete(scratch, recursive: true);
+    }
+
+    // The browser asked for the order of its clips once, and saying the same at every time after, as the cache of the engine did before it
+    // kept the order for each time: the cost of that is what the way of asking at each time is measured against.
+    private sealed class OrderOnceProvider(IHtmlPageProvider inner) : IHtmlPageProvider
+    {
+        public bool SupportsClipSets => inner.SupportsClipSets;
+
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
+            => new Page(inner.Open(request, cancellationToken));
+
+        private sealed class Page(IHtmlPage page) : IHtmlPage
+        {
+            private IReadOnlyDictionary<string, int>? _order;
+            private bool _asked;
+
+            public bool HasFrameContract => page.HasFrameContract;
+
+            public double? Duration => page.Duration;
+
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+                => page.Render(seconds, variablesJson, cancellationToken);
+
+            public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+                => page.Render(seconds, variablesJson, clipId, cancellationToken);
+
+            public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+                => page.Render(seconds, variablesJson, clips, cancellationToken);
+
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+                => page.RenderFrame(seconds, variablesJson, cancellationToken);
+
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+                => page.RenderFrame(seconds, variablesJson, clipId, cancellationToken);
+
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+                => page.RenderFrame(seconds, variablesJson, clips, cancellationToken);
+
+            public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            {
+                if (!_asked)
+                {
+                    _order = page.GetPaintOrder(seconds, variablesJson, cancellationToken);
+                    _asked = true;
+                }
+
+                return _order;
+            }
+
+            public void Dispose() => page.Dispose();
+        }
     }
 
     private static void AddRect(Scene scene, string directory)

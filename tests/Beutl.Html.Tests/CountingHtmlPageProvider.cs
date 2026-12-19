@@ -77,6 +77,28 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
             return page.Render(seconds, variablesJson, clips, cancellationToken);
         }
 
+        // The frames are the page's own, as the engine asks for them: a texture of the GPU where the page hands those over, and pixels
+        // where it does not. A page that only had the bitmaps of its renders would take every frame through memory.
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+        {
+            Note(seconds, HtmlClipSet.FromClipId(clipId));
+            return page.RenderFrame(seconds, variablesJson, clipId, cancellationToken);
+        }
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        {
+            if (!owner.SupportsClipSets && !clips.TryGetSingle(out _))
+            {
+                throw new NotSupportedException("This page draws one part of a composition at a time.");
+            }
+
+            Note(seconds, clips);
+            return page.RenderFrame(seconds, variablesJson, clips, cancellationToken);
+        }
+
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
         {
             IReadOnlyDictionary<string, int>? order = owner.SupportsClipSets ? page.GetPaintOrder(seconds, variablesJson, cancellationToken) : null;

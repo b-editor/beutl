@@ -367,9 +367,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             => effect is null || !effect.IsEnabled || (effect is FilterEffectGroup.Resource group && group.Children.All(IsPlain));
 
         /// <summary>
-        /// Says in what order the page paints these clips, or null when it cannot: a clip painted above another has a greater number.
+        /// Says in what order the page paints its clips at the time of this frame, or null when it cannot: a clip painted above another
+        /// has a greater number. A page can stack its clips differently as it plays, so it is asked for every time that is drawn.
         /// </summary>
-        internal IReadOnlyDictionary<string, int>? GetPaintOrder(IReadOnlyCollection<string> clipIds)
+        internal IReadOnlyDictionary<string, int>? GetPaintOrder()
         {
             if (_provider is not { } provider || _plannedRequest is not { } request || Source is not { } source)
             {
@@ -379,7 +380,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             try
             {
                 return HtmlFrameService.For(provider).GetPaintOrder(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, clipIds, _cancellationToken);
+                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, _cancellationToken);
             }
             catch (HtmlPageException)
             {
