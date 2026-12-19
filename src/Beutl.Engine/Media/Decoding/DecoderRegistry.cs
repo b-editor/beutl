@@ -21,6 +21,7 @@ public sealed class DecoderRegistry
     internal long Version => Volatile.Read(ref _version);
 
     private IProxyResolver? _proxyResolver;
+    private Html.IHtmlPageProvider? _htmlPages;
 
     // Written from the UI thread (ProxyMediaServices construction / ReinitializeStore) and read
     // unsynchronized on background decode threads. Volatile access gives the store-root swap prompt
@@ -30,6 +31,16 @@ public sealed class DecoderRegistry
     {
         get => Volatile.Read(ref _proxyResolver);
         set => Volatile.Write(ref _proxyResolver, value);
+    }
+
+    /// <summary>
+    /// Draws the pages of HTML clips. Null where the host has no browser to draw them with; a clip then reports that
+    /// and draws nothing.
+    /// </summary>
+    public Html.IHtmlPageProvider? HtmlPages
+    {
+        get => Volatile.Read(ref _htmlPages);
+        set => Volatile.Write(ref _htmlPages, value);
     }
 
     /// <summary>

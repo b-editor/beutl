@@ -23,7 +23,7 @@
 | `Beutl.Extensions.MediaFoundation`, `Beutl.Extensions.AVFoundation` | Platform media backends for Windows and macOS. |
 | `Beutl.FFmpegIpc` | MIT IPC transport and adapters used to communicate with the FFmpeg worker. |
 | `Beutl.FFmpegWorker` | GPL-3.0-or-later worker process. MIT projects reach it only through `Beutl.FFmpegIpc`. |
-| `Beutl.Html`, `Beutl.CefWorker` | MIT HTML rendering: `Beutl.Html` starts the worker, installs CEF when a caller asks it to (`CefInstaller`) and asks for frames; `Beutl.CefWorker` is the process that runs CEF and draws a page at a time. It reuses the `Beutl.FFmpegIpc` transport. |
+| `Beutl.Html`, `Beutl.CefWorker` | MIT HTML rendering: `Beutl.Html` starts the worker, installs CEF when a caller asks it to (`CefInstaller`), asks for frames and implements the engine's `IHtmlPageProvider` that the HTML clip (`HtmlClip` in `Beutl.Engine`) draws with; `Beutl.CefWorker` is the process that runs CEF and draws a page at a time. It reuses the `Beutl.FFmpegIpc` transport. |
 | `Beutl.ExceptionHandler`, `Beutl.PackageTools.UI` | Separate processes that show crash reports and install, update, or remove packages. |
 
 More detailed invariants live beside the modules in `src/Beutl.Engine/README.md`, `src/Beutl.Editor/README.md`, `src/Beutl.NodeGraph/README.md`, `src/Beutl.FFmpegWorker/README.md`, and `src/Beutl.CefWorker/README.md`. `tests/README.md` maps each module to its test project.

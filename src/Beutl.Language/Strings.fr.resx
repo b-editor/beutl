@@ -560,6 +560,39 @@
   <data name="Cancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
+  <data name="HtmlRendererTitle" xml:space="preserve">
+    <value>Moteur de rendu HTML</value>
+  </data>
+  <data name="HtmlRendererMissing" xml:space="preserve">
+    <value>Les pages HTML sont dessinées avec Chromium, qui n'est pas encore installé.</value>
+  </data>
+  <data name="HtmlRendererInstall" xml:space="preserve">
+    <value>Installer</value>
+  </data>
+  <data name="HtmlRendererInstallTitle" xml:space="preserve">
+    <value>Installer le moteur de rendu HTML</value>
+  </data>
+  <data name="HtmlRendererInstallDescription" xml:space="preserve">
+    <value>Les pages HTML sont dessinées avec Chromium (CEF). Il est téléchargé une seule fois depuis le serveur de builds de CEF, vérifié avec sa somme de contrôle, puis conservé pour la suite.</value>
+  </data>
+  <data name="HtmlRendererPreparing" xml:space="preserve">
+    <value>Préparation...</value>
+  </data>
+  <data name="HtmlRendererDownloading" xml:space="preserve">
+    <value>Téléchargement... {0} / {1} Mo</value>
+  </data>
+  <data name="HtmlRendererVerifying" xml:space="preserve">
+    <value>Vérification du téléchargement...</value>
+  </data>
+  <data name="HtmlRendererExtracting" xml:space="preserve">
+    <value>Extraction...</value>
+  </data>
+  <data name="HtmlRendererInstalled" xml:space="preserve">
+    <value>Le moteur de rendu HTML est installé.</value>
+  </data>
+  <data name="HtmlRendererInstallFailed" xml:space="preserve">
+    <value>Le moteur de rendu HTML n'a pas pu être installé : {0}</value>
+  </data>
   <data name="Yes" xml:space="preserve">
     <value>Oui</value>
   </data>

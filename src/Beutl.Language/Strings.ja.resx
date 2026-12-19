@@ -93,6 +93,39 @@
   <data name="Cancel" xml:space="preserve">
     <value>キャンセル</value>
   </data>
+  <data name="HtmlRendererTitle" xml:space="preserve">
+    <value>HTMLレンダラー</value>
+  </data>
+  <data name="HtmlRendererMissing" xml:space="preserve">
+    <value>HTMLページの描画にはChromiumが必要ですが、まだインストールされていません。</value>
+  </data>
+  <data name="HtmlRendererInstall" xml:space="preserve">
+    <value>インストール</value>
+  </data>
+  <data name="HtmlRendererInstallTitle" xml:space="preserve">
+    <value>HTMLレンダラーをインストール</value>
+  </data>
+  <data name="HtmlRendererInstallDescription" xml:space="preserve">
+    <value>HTMLページはChromium（CEF）で描画します。CEFのビルドサーバーから一度だけダウンロードし、チェックサムを検証して、以後も使い回します。</value>
+  </data>
+  <data name="HtmlRendererPreparing" xml:space="preserve">
+    <value>準備しています...</value>
+  </data>
+  <data name="HtmlRendererDownloading" xml:space="preserve">
+    <value>ダウンロード中... {0} / {1} MB</value>
+  </data>
+  <data name="HtmlRendererVerifying" xml:space="preserve">
+    <value>ダウンロードを検証しています...</value>
+  </data>
+  <data name="HtmlRendererExtracting" xml:space="preserve">
+    <value>展開しています...</value>
+  </data>
+  <data name="HtmlRendererInstalled" xml:space="preserve">
+    <value>HTMLレンダラーをインストールしました。</value>
+  </data>
+  <data name="HtmlRendererInstallFailed" xml:space="preserve">
+    <value>HTMLレンダラーをインストールできませんでした: {0}</value>
+  </data>
   <data name="CloseProject" xml:space="preserve">
     <value>プロジェクトを閉じる</value>
   </data>

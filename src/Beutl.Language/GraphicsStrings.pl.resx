@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>Rysuje kształty, tekst i obrazy za pomocą skryptu C# z edytowalnymi parametrami (procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>Strona HTML</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>Rysuje stronę HTML klatka po klatce w czasie własnym elementu; strona może odczytywać ustawione tu zmienne (strona internetowa, przeglądarka / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>Zmienne</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Przetwarza obraz niestandardowym shaderem Skia napisanym w SkSL (Skia shader, custom shader).</value>
   </data>

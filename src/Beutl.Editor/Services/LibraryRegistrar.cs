@@ -135,6 +135,11 @@ internal static class LibraryRegistrar
             );
 
         library
+            .AddMultiple(GraphicsStrings.HtmlClip, GraphicsStrings.HtmlClip_LibraryDescription, m => m
+                .BindDrawable<HtmlClip>()
+            );
+
+        library
             .AddMultiple(Strings.Portal, Strings.Portal_LibraryDescription, m => m
                 .BindEngineObject<PortalObject>()
             );

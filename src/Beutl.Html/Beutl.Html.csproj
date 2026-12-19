@@ -13,6 +13,8 @@
     <!-- The pipe transport and the shared memory the worker is spoken to over; the HTML messages live there too. -->
     <ProjectReference Include="..\Beutl.FFmpegIpc\Beutl.FFmpegIpc.csproj" />
     <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
+    <!-- The page provider the engine draws HTML clips with is implemented here. -->
+    <ProjectReference Include="..\Beutl.Engine\Beutl.Engine.csproj" />
   </ItemGroup>
 
   <ItemGroup>

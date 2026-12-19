@@ -12,6 +12,7 @@ This subtree is the **rendering / scene-graph core**. Nothing else in the soluti
 - `Composition/` — per-frame composition (`ICompositor`, `CompositionContext`)
 - `Engine/` — `EngineObject`, `AnimatableProperty<T>`, the `Property` factory, the concrete expressions and resource reconciliation. `IProperty`, `IExpressionProperty`, `SimpleProperty`, `ValueOnlyProperty`, `ListProperty` and the expression interfaces live in Beutl.Core (namespace `Beutl`).
 - `Media/Proxy/` — MIT-side proxy metadata, resolver, queue, eviction, and value types. Concrete FFmpeg generation stays outside Engine.
+- `Media/Html/` and `Graphics/HtmlClip.cs` — the HTML clip: a drawable that asks an `IHtmlPageProvider` (`DecoderRegistry.HtmlPages`) for a page's pixels at the clip's own time. The engine knows no browser: `Beutl.Html` implements the provider with CEF in a worker, and a host without one gets a clip that draws nothing and says why in `HtmlClip.RenderError`. `HtmlFrameService` keeps the open pages and the frames, shared by the clips of one provider; a failed page is dropped there so the next frame opens it again.
 
 ## Mandatory rules in this subtree
 

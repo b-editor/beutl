@@ -163,6 +163,11 @@ public static class TypeRegistration
         Register<BooleanScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<TextScriptParameter>(KnownLibraryItemFormats.EngineObject);
         Register<ImageScriptParameter>(KnownLibraryItemFormats.EngineObject);
+        // The values of an HTML clip's page, which the schema hint of HtmlClip.Variables names.
+        Register<HtmlTextVariable>(KnownLibraryItemFormats.EngineObject);
+        Register<HtmlNumberVariable>(KnownLibraryItemFormats.EngineObject);
+        Register<HtmlColorVariable>(KnownLibraryItemFormats.EngineObject);
+        Register<HtmlBooleanVariable>(KnownLibraryItemFormats.EngineObject);
         Register<EqualizerBand>(KnownLibraryItemFormats.EngineObject);
         Register<PathFigure>(KnownLibraryItemFormats.EngineObject);
         Register<LineSegment>(KnownLibraryItemFormats.EngineObject);

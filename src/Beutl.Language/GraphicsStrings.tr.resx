@@ -2888,6 +2888,15 @@
   <data name="CSharpScriptDrawable_LibraryDescription" xml:space="preserve">
     <value>Bir C# betiği ve düzenlenebilir parametrelerle şekil, metin ve görüntü çizer (prosedürel grafik, tuval / procedural graphics, canvas).</value>
   </data>
+  <data name="HtmlClip" xml:space="preserve">
+    <value>HTML Sayfası</value>
+  </data>
+  <data name="HtmlClip_LibraryDescription" xml:space="preserve">
+    <value>Bir HTML sayfasını öğenin kendi zamanına göre kare kare çizer; sayfa burada ayarlanan değişkenleri okuyabilir (web sayfası, tarayıcı / web page, HTML, CSS, JavaScript, HyperFrames).</value>
+  </data>
+  <data name="HtmlClipVariables" xml:space="preserve">
+    <value>Değişkenler</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Görüntüyü SkSL ile yazılmış özel bir Skia gölgelendiricisiyle işler (Skia gölgelendirici, özel gölgelendirici / Skia shader, custom shader).</value>
   </data>

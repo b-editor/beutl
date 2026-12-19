@@ -560,6 +560,39 @@
   <data name="Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="HtmlRendererTitle" xml:space="preserve">
+    <value>HTML renderer</value>
+  </data>
+  <data name="HtmlRendererMissing" xml:space="preserve">
+    <value>HTML pages are drawn with Chromium, which is not installed yet.</value>
+  </data>
+  <data name="HtmlRendererInstall" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="HtmlRendererInstallTitle" xml:space="preserve">
+    <value>Install the HTML renderer</value>
+  </data>
+  <data name="HtmlRendererInstallDescription" xml:space="preserve">
+    <value>HTML pages are drawn with Chromium (CEF). It is downloaded once from the CEF build server, checked against its checksum, and kept for later use.</value>
+  </data>
+  <data name="HtmlRendererPreparing" xml:space="preserve">
+    <value>Preparing...</value>
+  </data>
+  <data name="HtmlRendererDownloading" xml:space="preserve">
+    <value>Downloading... {0} / {1} MB</value>
+  </data>
+  <data name="HtmlRendererVerifying" xml:space="preserve">
+    <value>Verifying the download...</value>
+  </data>
+  <data name="HtmlRendererExtracting" xml:space="preserve">
+    <value>Extracting...</value>
+  </data>
+  <data name="HtmlRendererInstalled" xml:space="preserve">
+    <value>The HTML renderer is installed.</value>
+  </data>
+  <data name="HtmlRendererInstallFailed" xml:space="preserve">
+    <value>The HTML renderer could not be installed: {0}</value>
+  </data>
   <data name="Yes" xml:space="preserve">
     <value>Yes</value>
   </data>
