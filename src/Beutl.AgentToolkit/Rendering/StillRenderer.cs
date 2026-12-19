@@ -123,6 +123,8 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
+            // What an earlier render found is not this render's to report: only a clip drawn below says why it failed.
+            HtmlClipDiagnostics.ForgetRenderFailures(scene);
             using var renderer = ExportRendererFactory.Create(scene, fonts, decoders, normalizedScale);
 
             ThrowIfSourcesMissing(scene, time + scene.Start.Value);

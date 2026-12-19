@@ -108,6 +108,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                     warnings = ConfigureController(
                         controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings);
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
+                    // The first frame is rendered after this returns, and only a clip that it draws may report why it failed.
+                    HtmlClipDiagnostics.ForgetRenderFailures(scene);
                     // Like the editor's output panel, write only what the format holds: an audio-only file
                     // (.mp3, .wav) neither renders frames nor needs the video sources.
                     if (controller.IsVideoEnabled)
