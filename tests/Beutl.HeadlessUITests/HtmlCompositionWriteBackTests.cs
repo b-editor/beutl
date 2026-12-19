@@ -52,7 +52,12 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [TearDown]
-    public void TearDown() => Directory.Delete(_folder, recursive: true);
+    public async Task TearDown()
+    {
+        // The editors go first: they follow the file, and what they write or read must not meet the folder as it is deleted.
+        await TestReset.ResetShellAsync();
+        Directory.Delete(_folder, recursive: true);
+    }
 
     private async Task<EditViewModel> OpenAsync(string name)
     {
