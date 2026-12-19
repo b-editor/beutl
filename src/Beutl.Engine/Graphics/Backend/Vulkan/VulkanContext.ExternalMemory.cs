@@ -9,14 +9,16 @@ using Image = Silk.NET.Vulkan.Image;
 // Opening what another API made: a texture that a process drew with Direct3D 11 and shared by an NT handle.
 internal sealed unsafe partial class VulkanContext
 {
-    private const ImageUsageFlags ImportedImageUsage = ImageUsageFlags.SampledBit | ImageUsageFlags.TransferSrcBit;
+    // Skia wraps an image only when it can be copied to and from, whatever the image is wrapped for.
+    private const ImageUsageFlags ImportedImageUsage =
+        ImageUsageFlags.SampledBit | ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit;
 
     // 0 is not asked yet, 1 yes, 2 no.
     private int _win32TextureImport;
 
     /// <summary>
-    /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image to sample and to copy
-    /// from. Asked of the device once: it names the extension that has to be enabled and the format and usage the handle type allows.
+    /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image that Skia can sample.
+    /// Asked of the device once: it names the extension that has to be enabled and the format and usage the handle type allows.
     /// </summary>
     internal bool SupportsWin32TextureImport
     {
@@ -71,8 +73,7 @@ internal sealed unsafe partial class VulkanContext
     /// <summary>
     /// Opens the texture behind <paramref name="handle"/> as an image of this device. The handle stays the caller's: the image does
     /// not keep it. This makes and binds the image and records nothing on a queue, so it can be called from any thread; the image
-    /// is made ready to be sampled by <see cref="PrepareImportedImageForSampling"/> and let go of by <see cref="ReleaseImportedImage"/>
-    /// or, when it was never used, <see cref="DestroyImportedImage"/>.
+    /// is made ready to be sampled by <see cref="PrepareImportedImageForSampling"/> and let go of by <see cref="ReleaseImportedImage"/>.
     /// </summary>
     /// <returns>Whether the image was made; <paramref name="failure"/> says why not.</returns>
     internal bool TryOpenWin32Image(nint handle, int width, int height, out ImportedImage imported, out string? failure)
@@ -166,13 +167,6 @@ internal sealed unsafe partial class VulkanContext
         FlushCommands(waitForCompletion: false);
     }
 
-    /// <summary>Destroys an image that was opened and never used by any work.</summary>
-    internal void DestroyImportedImage(ImportedImage imported)
-    {
-        Vk.DestroyImage(Device, imported.Image, null);
-        Vk.FreeMemory(Device, imported.Memory, null);
-    }
-
     /// <summary>Builds what Skia is told about <paramref name="imported"/> once it is prepared: a sampled BGRA image in <see cref="ImageLayout.ShaderReadOnlyOptimal"/>.</summary>
     internal GRVkImageInfo CreateImportedImageInfo(ImportedImage imported) => new()
     {
@@ -189,7 +183,7 @@ internal sealed unsafe partial class VulkanContext
         SharingMode = (uint)SharingMode.Exclusive,
     };
 
-    /// <summary>Lets go of an image that <see cref="TryOpenWin32Image"/> made and work used, once the work has finished.</summary>
+    /// <summary>Lets go of an image that <see cref="TryOpenWin32Image"/> made, once the work that used it has finished.</summary>
     internal void ReleaseImportedImage(ImportedImage imported)
     {
         DeferRelease(() =>

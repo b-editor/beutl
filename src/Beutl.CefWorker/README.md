@@ -33,13 +33,15 @@ opens, and answers with its handle instead of writing the pixels to the shared m
 | System | What happens | Why |
 | --- | --- | --- |
 | macOS | Textures. An IOSurface per frame, copied by a blit on a Metal queue, named by its id; the renderer samples it as a Metal texture of the device Skia renders on | `OnAcceleratedPaint` delivers BGRA IOSurfaces with the sandbox on, and the pixels equal those of `OnPaint` |
-| Windows | Memory | `OnAcceleratedPaint` delivers NT handles of D3D11 textures here as well, but the worker and the renderer do not open them yet |
+| Windows | Textures. A D3D11 texture per frame, copied by the GPU on a device of the worker's, shared by an NT handle that the worker duplicates into the host process; the renderer opens it as a Vulkan image (`VK_KHR_external_memory_win32`) of the device Skia renders on | `OnAcceleratedPaint` delivers NT handles of D3D11 textures. Where the renderer's device is on another adapter than CEF's, or cannot import the handle type, the open fails and the page falls back to memory |
 | Linux | Memory | The worker starts CEF with a software compositor (`disable-gpu`, `ozone-platform=headless`), and CEF then calls `OnPaint` even with `shared_texture_enabled` on |
 
 The memory path is the fallback everywhere. A page is opened in memory when the system has no way to share a texture or the host
 did not ask. When making a texture fails in the worker (`BEUTL_CEF_TEST_SHARED_TEXTURE_FAILURE=export` makes it), that frame and the
 ones after it are read into the shared memory, and the answer says so. When the host cannot open a texture it was told about (`unopenable`
 makes that), it asks again for the same frame as pixels and asks for pixels from then on.
+
+On Windows a handle is the host's alone: the worker duplicates it into the host process, which owns it and closes it with the frame.
 
 On macOS the surfaces are global, which is how a process that was not started through a Mach port opens one by its id. A global
 surface can be opened by any process of the same user that guesses its id, so the worker keeps a surface only until the host asks

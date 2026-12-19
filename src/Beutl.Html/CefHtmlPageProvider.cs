@@ -100,13 +100,16 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         private readonly HtmlPage _page;
         private readonly HashSet<string> _reported = [];
 
-        // Whether the next frame is asked for as a texture. A texture that this process could not open turns it off for the page.
+        private readonly HtmlSharedTextureKind? _kind;
+
+        // Whether the frames are asked for as textures. A texture that this process could not open turns it off for the page.
         private bool _textures;
 
         public CefHtmlPage(HtmlPage page, bool texturesWanted)
         {
             _page = page;
-            _textures = texturesWanted && page.SharedTextureKind is not null;
+            _kind = HtmlPage.ParseSharedTextureKind(page.SharedTextureKind);
+            _textures = texturesWanted && _kind is not null;
             Report(page.Warnings);
         }
 
@@ -116,7 +119,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
         {
-            if (_textures)
+            // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
+            if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
             {
                 HtmlPageFrame textured = RenderPage(seconds, variablesJson, requirePixels: false, cancellationToken);
                 using (textured)

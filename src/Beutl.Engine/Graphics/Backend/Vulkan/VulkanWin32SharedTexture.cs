@@ -15,9 +15,10 @@ namespace Beutl.Graphics.Backend.Vulkan;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The frame owns the handle it was given, and closes it when it is disposed. The texture is opened as an image on each draw, and
-/// the image goes with what Skia makes of it once Skia is done with it, so nothing here depends on the context that was current
-/// when the frame was fetched.
+/// The frame owns the handle it was given, and closes it when it is disposed. The texture is opened once, as an image of the shared
+/// Vulkan context, when the frame is made; each draw hands Skia that image again. The image is let go of when the frame is disposed
+/// and every draw's hold on it is over, which Skia reports once the GPU is done with the work that sampled it: the first of the two
+/// that comes last does it.
 /// </para>
 /// <para>
 /// A canvas that is not on the GPU gets the pixels, read back through the shared context on the render thread; the memory of a
@@ -29,20 +30,41 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
 {
     private static readonly ILogger s_logger = Log.CreateLogger<VulkanWin32SharedTexture>();
 
-    private nint _handle;
+    private readonly VulkanContext _vulkan;
+    private readonly VulkanContext.ImportedImage _imported;
     private readonly int _width;
     private readonly int _height;
+    private nint _handle;
 
-    private VulkanWin32SharedTexture(nint handle, int width, int height)
+    // The frame's own hold on the image, and one for each draw that Skia has not finished with. Zero lets the image go.
+    private int _references = 1;
+
+    // What Skia is told about the image, made before the first draw and kept: every image Skia makes from it shares the state that
+    // tracks the layout of the image, which a draw that reads the pixels back leaves changed.
+    private readonly object _gate = new();
+    private GRBackendTexture? _backend;
+
+    private VulkanWin32SharedTexture(VulkanContext vulkan, nint handle, VulkanContext.ImportedImage imported, int width, int height)
     {
+        _vulkan = vulkan;
         _handle = handle;
+        _imported = imported;
         _width = width;
         _height = height;
     }
 
     /// <summary>
-    /// Takes <paramref name="texture"/>'s handle: it is closed here when the frame is not made. The texture is opened once to see that
-    /// the renderer's device can (it may be on another adapter than the browser's), and not kept: each draw opens it again.
+    /// Whether the renderer's device can open a texture here and now: on the render thread, where the shared context is made when it
+    /// is not yet, and where the device is one that can import the handle type.
+    /// </summary>
+    public static bool CanOpenOnThisThread()
+        => RenderThread.Dispatcher.CheckAccess()
+            && GraphicsContextFactory.GetOrCreateShared() is VulkanContext { SupportsWin32TextureImport: true };
+
+    /// <summary>
+    /// Takes <paramref name="texture"/>'s handle: it is closed here when the frame is not made. The texture is opened here, which is
+    /// where it shows that the renderer's device can (it may be on another adapter than the browser's); the image is kept for the
+    /// draws of the frame.
     /// </summary>
     public static HtmlTexture? TryOpenHandle(in HtmlSharedTexture texture)
     {
@@ -59,15 +81,14 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
             return null;
         }
 
-        if (!vulkan.TryOpenWin32Image(handle, texture.Width, texture.Height, out VulkanContext.ImportedImage probe, out string? failure))
+        if (!vulkan.TryOpenWin32Image(handle, texture.Width, texture.Height, out VulkanContext.ImportedImage imported, out string? failure))
         {
             s_logger.LogWarning("A Direct3D 11 texture of the HTML renderer could not be opened by this device: {Reason}", failure);
             CloseHandle(handle);
             return null;
         }
 
-        vulkan.DestroyImportedImage(probe);
-        return new VulkanWin32SharedTexture(handle, texture.Width, texture.Height);
+        return new VulkanWin32SharedTexture(vulkan, handle, imported, texture.Width, texture.Height);
     }
 
     public override int Width => _width;
@@ -80,59 +101,65 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
     {
         ObjectDisposedException.ThrowIf(_handle == 0, this);
         cleanup = null;
-        if (GraphicsContextFactory.SharedContext is not VulkanContext vulkan)
+
+        // The image was opened on the context that was shared when the frame was fetched: that is the one it can be drawn on.
+        if (!ReferenceEquals(GraphicsContextFactory.SharedContext, _vulkan))
         {
             return null;
         }
 
-        if (context is GRContext gpu && ReferenceEquals(vulkan.SkiaContextOrNull, gpu))
+        if (context is GRContext gpu && ReferenceEquals(_vulkan.SkiaContextOrNull, gpu))
         {
-            return CreateGpuImage(vulkan, gpu);
+            return CreateGpuImage(gpu);
         }
 
-        return CreateReadbackImage(vulkan);
+        return CreateReadbackImage();
     }
 
-    private SKImage? CreateGpuImage(VulkanContext vulkan, GRContext gpu)
+    private SKImage? CreateGpuImage(GRContext gpu)
     {
-        if (!vulkan.TryOpenWin32Image(_handle, _width, _height, out VulkanContext.ImportedImage imported, out string? failure))
+        GRBackendTexture backend;
+        lock (_gate)
         {
-            s_logger.LogWarning("A Direct3D 11 texture could not be opened for drawing: {Reason}", failure);
-            return null;
+            if (!TryAddReference())
+            {
+                return null;
+            }
+
+            if (_backend is null)
+            {
+                _vulkan.PrepareImportedImageForSampling(_imported);
+                _backend = new GRBackendTexture(_width, _height, _vulkan.CreateImportedImageInfo(_imported));
+            }
+
+            backend = _backend;
         }
 
-        vulkan.PrepareImportedImageForSampling(imported);
-
-        using var backend = new GRBackendTexture(_width, _height, vulkan.CreateImportedImageInfo(imported));
-        SKImage? image = SKImage.FromTexture(
+        // Skia calls the proc when it is done with the image, and also when it does not take the texture and returns null: the hold
+        // that was added above is let go of the same way in both.
+        return SKImage.FromTexture(
             gpu,
             backend,
             GRSurfaceOrigin.TopLeft,
             SKColorType.Bgra8888,
             SKAlphaType.Premul,
             BitmapColorSpace.Srgb.SKColorSpace,
-            static state => ((ImportRelease)state).Run(),
-            new ImportRelease(vulkan, imported));
-        if (image is null)
-        {
-            vulkan.ReleaseImportedImage(imported);
-        }
-
-        return image;
+            static state => ((VulkanWin32SharedTexture)state).Release(),
+            this);
     }
 
     // For a canvas that draws on the CPU: the image is made on the GPU, where it is, and read into memory.
-    private SKImage? CreateReadbackImage(VulkanContext vulkan)
+    private SKImage? CreateReadbackImage()
     {
         SKImage? result = null;
         void Read()
         {
-            if (vulkan.SkiaContextOrNull is not { } gpu)
+            if (_vulkan.SkiaContextOrNull is not { } gpu)
             {
                 return;
             }
 
-            using SKImage? image = CreateGpuImage(vulkan, gpu);
+            using SKImage? image = CreateGpuImage(gpu);
             if (image is null)
             {
                 return;
@@ -164,14 +191,37 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
         if (handle != 0)
         {
             CloseHandle(handle);
+            Release();
+        }
+    }
+
+    // Takes a hold on the image for a draw, unless the frame has let go of it for good.
+    private bool TryAddReference()
+    {
+        int current = Volatile.Read(ref _references);
+        while (current > 0)
+        {
+            int seen = Interlocked.CompareExchange(ref _references, current + 1, current);
+            if (seen == current)
+            {
+                return true;
+            }
+
+            current = seen;
+        }
+
+        return false;
+    }
+
+    private void Release()
+    {
+        if (Interlocked.Decrement(ref _references) == 0)
+        {
+            _backend?.Dispose();
+            _vulkan.ReleaseImportedImage(_imported);
         }
     }
 
     [DllImport("kernel32", ExactSpelling = true)]
     private static extern int CloseHandle(nint handle);
-
-    private sealed class ImportRelease(VulkanContext vulkan, VulkanContext.ImportedImage imported)
-    {
-        public void Run() => vulkan.ReleaseImportedImage(imported);
-    }
 }

@@ -62,6 +62,13 @@ public sealed class HtmlFrame : IDisposable
         return opened is null ? null : new HtmlFrame(null, opened);
     }
 
+    /// <summary>
+    /// Whether the thread that asks can open a texture of this kind now. Some kinds can be opened only on the render thread, by the
+    /// device that draws there (a Direct3D 11 texture is opened as an image of the renderer's Vulkan device), and a caller that is not
+    /// on it takes the pixels of the frame instead, this time and not for good.
+    /// </summary>
+    public static bool CanOpenSharedTextures(HtmlSharedTextureKind kind) => HtmlTexture.CanOpen(kind);
+
     /// <summary>The pixels of a frame that is in memory, or null for a texture of the GPU.</summary>
     public Bitmap? Bitmap => _bitmap;
 
@@ -114,6 +121,14 @@ internal abstract class HtmlTexture : IDisposable
     public abstract SKImage? CreateImage(GRRecordingContext? context, out IDisposable? cleanup);
 
     public abstract void Dispose();
+
+    public static bool CanOpen(HtmlSharedTextureKind kind) => kind switch
+    {
+        HtmlSharedTextureKind.IOSurface => OperatingSystem.IsMacOS(),
+        HtmlSharedTextureKind.Win32Handle => OperatingSystem.IsWindows()
+            && global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.CanOpenOnThisThread(),
+        _ => false,
+    };
 
     public static HtmlTexture? TryOpen(in HtmlSharedTexture texture)
     {

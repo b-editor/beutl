@@ -59,15 +59,23 @@ public sealed class HtmlSharedTextureTests
     private static HtmlPageRequest Request(string page, int width = SceneWidth, int height = SceneHeight)
         => new(CefTestEnvironment.PageFolder(page), "index.html", width, height);
 
+    // The renderer opens the textures of some systems (Windows: as images of its Vulkan device) on the render thread only, so a test that
+    // asks a page for frames as the renderer does asks from there.
+    private static void OnRenderThread(Action action) => RenderThread.Dispatcher.InvokeAsync(action).GetAwaiter().GetResult();
+
     /// <summary>Skips where this system does not hand over textures, and says so; it is what the other systems keep the memory path for.</summary>
     private static void RequireTextures(CefHtmlPageProvider provider)
     {
-        using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
-        using HtmlFrame frame = page.RenderFrame(0, "{}", CancellationToken.None);
-        if (!frame.IsTexture)
+        TestGpu.RequireAnyDevice();
+        OnRenderThread(() =>
         {
-            Assert.Ignore("This system hands the browser's frames over in memory: CEF gives the worker no textures here.");
-        }
+            using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
+            using HtmlFrame frame = page.RenderFrame(0, "{}", CancellationToken.None);
+            if (!frame.IsTexture)
+            {
+                Assert.Ignore("This system hands the browser's frames over in memory: CEF gives the worker no textures here.");
+            }
+        });
     }
 
     [Test]
@@ -76,17 +84,20 @@ public sealed class HtmlSharedTextureTests
         CefHtmlPageProvider provider = CreateProvider(textures: true);
         RequireTextures(provider);
 
-        using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
-        using HtmlFrame frame = page.RenderFrame(0.5, "{}", CancellationToken.None);
-
-        using (Assert.EnterMultipleScope())
+        OnRenderThread(() =>
         {
-            Assert.That(frame.IsTexture, Is.True);
-            Assert.That(frame.Bitmap, Is.Null, "A texture has no pixels in memory.");
-            Assert.That(frame.PixelWidth, Is.EqualTo(SceneWidth));
-            Assert.That(frame.PixelHeight, Is.EqualTo(SceneHeight));
-            Assert.That(frame.ByteCount, Is.GreaterThanOrEqualTo(SceneWidth * SceneHeight * 4L));
-        }
+            using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
+            using HtmlFrame frame = page.RenderFrame(0.5, "{}", CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(frame.IsTexture, Is.True);
+                Assert.That(frame.Bitmap, Is.Null, "A texture has no pixels in memory.");
+                Assert.That(frame.PixelWidth, Is.EqualTo(SceneWidth));
+                Assert.That(frame.PixelHeight, Is.EqualTo(SceneHeight));
+                Assert.That(frame.ByteCount, Is.GreaterThanOrEqualTo(SceneWidth * SceneHeight * 4L));
+            }
+        });
     }
 
     [Test]
@@ -106,6 +117,30 @@ public sealed class HtmlSharedTextureTests
     }
 
     [Test]
+    public void A_thread_that_cannot_open_the_textures_of_the_system_gets_pixels_and_the_page_keeps_asking_for_textures()
+    {
+        CefHtmlPageProvider provider = CreateProvider(textures: true);
+        RequireTextures(provider);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Only Windows opens its textures on the render thread alone.");
+        }
+
+        using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
+        // This is not the render thread, so the frame is pixels; it is no failure of the textures, and the page asks for them again where it can.
+        using (HtmlFrame here = page.RenderFrame(0.5, "{}", CancellationToken.None))
+        {
+            Assert.That(here.IsTexture, Is.False);
+        }
+
+        OnRenderThread(() =>
+        {
+            using HtmlFrame there = page.RenderFrame(0.75, "{}", CancellationToken.None);
+            Assert.That(there.IsTexture, Is.True);
+        });
+    }
+
+    [Test]
     public void A_texture_frame_draws_the_pixels_that_the_same_frame_draws_from_memory()
     {
         CefHtmlPageProvider textureProvider = CreateProvider(textures: true);
@@ -114,7 +149,9 @@ public sealed class HtmlSharedTextureTests
         var textured = new RecordingProvider(textureProvider);
         var inMemory = new RecordingProvider(CreateProvider(textures: false));
 
-        double[] times = [0, 0.25, 0.5, 1, 1.5];
+        // A time that comes again is the frame the service still has: the texture is drawn a second time, and the one that follows it
+        // has been drawn after other frames in between.
+        double[] times = [0, 0.25, 0.5, 0.5, 1, 1.5, 0.5, 0];
         Bitmap[] fromTextures = RenderAll(textured, times);
         Bitmap[] fromMemory = RenderAll(inMemory, times);
         try
@@ -125,6 +162,7 @@ public sealed class HtmlSharedTextureTests
                 Assert.That(textured.Frames, Has.All.True, "Every frame the renderer drew was a texture.");
                 Assert.That(inMemory.Frames, Is.Not.Empty);
                 Assert.That(inMemory.Frames, Has.None.True, "The control draws from memory.");
+                Assert.That(textured.Frames, Has.Count.LessThan(times.Length), "A frame that comes again is drawn from the one the service kept.");
             }
 
             for (int i = 0; i < times.Length; i++)
@@ -154,19 +192,22 @@ public sealed class HtmlSharedTextureTests
 
         using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
         using IHtmlPage reference = control.Open(Request("seek-box"), CancellationToken.None);
-        foreach (double time in new[] { 0.25, 0.5, 1 })
+        OnRenderThread(() =>
         {
-            using HtmlFrame frame = page.RenderFrame(time, "{}", CancellationToken.None);
-            using Bitmap expected = reference.Render(time, "{}", CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
+            foreach (double time in new[] { 0.25, 0.5, 1 })
             {
-                Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s could not be made.");
-                Assert.That(frame.Bitmap, Is.Not.Null);
-                Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
-                Assert.That(Opaque(frame.Bitmap!), Is.GreaterThan(0));
+                using HtmlFrame frame = page.RenderFrame(time, "{}", CancellationToken.None);
+                using Bitmap expected = reference.Render(time, "{}", CancellationToken.None);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s could not be made.");
+                    Assert.That(frame.Bitmap, Is.Not.Null);
+                    Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
+                    Assert.That(Opaque(frame.Bitmap!), Is.GreaterThan(0));
+                }
             }
-        }
+        });
     }
 
     [Test]
@@ -179,23 +220,32 @@ public sealed class HtmlSharedTextureTests
 
         using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
         using IHtmlPage reference = control.Open(Request("seek-box"), CancellationToken.None);
-        foreach (double time in new[] { 0.25, 0.5, 1 })
+        OnRenderThread(() =>
         {
-            using HtmlFrame frame = page.RenderFrame(time, "{}", CancellationToken.None);
-            using Bitmap expected = reference.Render(time, "{}", CancellationToken.None);
-
-            using (Assert.EnterMultipleScope())
+            foreach (double time in new[] { 0.25, 0.5, 1 })
             {
-                Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s cannot be opened.");
-                Assert.That(frame.Bitmap, Is.Not.Null);
-                Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
+                using HtmlFrame frame = page.RenderFrame(time, "{}", CancellationToken.None);
+                using Bitmap expected = reference.Render(time, "{}", CancellationToken.None);
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(frame.IsTexture, Is.False, $"The texture of the frame at {time} s cannot be opened.");
+                    Assert.That(frame.Bitmap, Is.Not.Null);
+                    Assert.That(LargestDifference(frame.Bitmap!, expected).Largest, Is.Zero, $"The pixels of the frame at {time} s are those of the memory path.");
+                }
             }
-        }
+        });
     }
 
     [Test]
     public void A_texture_that_is_not_there_is_not_opened()
-        => Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, 16, 16, 64)), Is.Null);
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, uint.MaxValue, 16, 16, 64)), Is.Null);
+            Assert.That(HtmlFrame.FromSharedTexture(new HtmlSharedTexture(HtmlSharedTextureKind.Win32Handle, 0, 16, 16, 64)), Is.Null);
+        }
+    }
 
     // ---- the renderer ----
 

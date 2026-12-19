@@ -300,13 +300,7 @@ public sealed class HtmlPage : IAsyncDisposable
 
             if (response.SharedTexture is { } shared)
             {
-                HtmlSharedTextureKind? kind = SharedTextureKind switch
-                {
-                    "iosurface" => HtmlSharedTextureKind.IOSurface,
-                    "win32" => HtmlSharedTextureKind.Win32Handle,
-                    _ => null,
-                };
-                if (kind is not { } known)
+                if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
                 {
                     throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
                 }
@@ -344,6 +338,14 @@ public sealed class HtmlPage : IAsyncDisposable
             _renderGate.Release();
         }
     }
+
+    /// <summary>The kind of texture that the worker's name for it stands for, or null for a name this library does not know.</summary>
+    internal static HtmlSharedTextureKind? ParseSharedTextureKind(string? name) => name switch
+    {
+        "iosurface" => HtmlSharedTextureKind.IOSurface,
+        "win32" => HtmlSharedTextureKind.Win32Handle,
+        _ => null,
+    };
 
     private static unsafe void CopyOut(SharedMemoryBuffer buffer, byte[] destination, int length)
     {
