@@ -1,5 +1,7 @@
 ﻿using Beutl.Editor;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
+using Beutl.Graphics3D.Models;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -162,6 +164,51 @@ public class SharedMediaFolderRelocationTests
             Assert.That(scene.MediaFingerprints[newKey], Is.EqualTo(fingerprint));
             Assert.That(nested.MediaFingerprints.Keys, Is.EqualTo(new[] { newKey }));
             Assert.That(nested.MediaFingerprints[newKey], Is.EqualTo(fingerprint));
+        });
+    }
+
+    [Test]
+    public void Keeps_moving_the_folder_when_the_new_location_lacks_a_model()
+    {
+        string folderA = Directory.CreateDirectory(Path.Combine(_root, "A", "footage")).FullName;
+        string folderB = Directory.CreateDirectory(Path.Combine(_root, "B", "footage")).FullName;
+        string defaultRoot = Path.Combine(_root, "default");
+        string projectDir = Path.Combine(_root, "project");
+        string modelPath = Path.Combine(folderA, "model.obj");
+        File.WriteAllText(modelPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        (Project project, Scene scene, SourceImage image) = CreateProject(projectDir, [Path.Combine(folderA, "logo.png")]);
+        var source = new ModelSource();
+        source.ReadFrom(UriHelper.CreateFromPath(modelPath));
+        var model = new Model3D();
+        model.Source.Value = source;
+        var scene3D = new Scene3D();
+        scene3D.Objects.Add(model);
+        var modelElement = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = UriHelper.CreateFromPath(Path.Combine(projectDir, "Scene", "model.belm")),
+        };
+        modelElement.Objects.Add(scene3D);
+        scene.Children.Insert(0, modelElement);
+        var fingerprint = new MediaFileFingerprint(4, "AA");
+        scene.SetMediaFingerprints(new Dictionary<string, MediaFileFingerprint>
+        {
+            [source.Uri.AbsoluteUri] = fingerprint,
+            [image.Source.Value!.Uri.AbsoluteUri] = fingerprint,
+        });
+        var previous = new SharedMediaFolders([new("footage", folderA)], defaultRoot);
+        var current = new SharedMediaFolders([new("footage", folderB)], defaultRoot);
+
+        IReadOnlyDictionary<string, string> moved = SharedMediaFolderRelocation.Relocate(project, previous, current);
+
+        string newModel = UriHelper.CreateFromPath(Path.Combine(folderB, "model.obj")).AbsoluteUri;
+        string newImage = UriHelper.CreateFromPath(Path.Combine(folderB, "logo.png")).AbsoluteUri;
+        Assert.Multiple(() =>
+        {
+            Assert.That(source.Uri.AbsoluteUri, Is.EqualTo(newModel));
+            Assert.That(image.Source.Value!.Uri.AbsoluteUri, Is.EqualTo(newImage));
+            Assert.That(moved.Values, Is.EquivalentTo(new[] { newModel, newImage }));
+            Assert.That(scene.MediaFingerprints.Keys, Is.EquivalentTo(new[] { newModel, newImage }));
         });
     }
 

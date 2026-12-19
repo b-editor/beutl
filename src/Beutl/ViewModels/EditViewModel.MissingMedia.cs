@@ -1,4 +1,6 @@
-﻿using Beutl.Editor;
+﻿using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
@@ -7,8 +9,6 @@ using Beutl.IO;
 using Beutl.Media.Source;
 using Beutl.Serialization;
 using Beutl.Services;
-using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -129,9 +129,10 @@ public sealed partial class EditViewModel : IMediaRepairHost
         });
     }
 
+    // The notice belongs to the project and stays when this scene's tab closes, so this runs on a closed editor too: its
+    // window is then the main window, and the project service moves the media of the editors still open.
     private async Task ChooseSharedMediaFolderAsync(string name)
     {
-        if (_disposed) return;
         if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
         IReadOnlyList<IStorageFolder> folders;
         try
@@ -148,9 +149,8 @@ public sealed partial class EditViewModel : IMediaRepairHost
             return;
         }
 
-        if (_disposed) return;
         if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path
-            && this.GetService<ISharedMediaFolderHost>() is { } host)
+            && EditorService.AppServices.GetService<SharedMediaFolderService>() is { } host)
         {
             try
             {

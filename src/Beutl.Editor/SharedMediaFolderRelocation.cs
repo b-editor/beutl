@@ -39,33 +39,14 @@ internal static class SharedMediaFolderRelocation
         IDisposable? suppression = history?.SuppressRecording();
         try
         {
-            foreach (IFileSource source in sources)
+            try
             {
-                if (!TryGetFilePath(source, out Uri? oldUri))
-                    continue;
-
-                string oldPath = oldUri.LocalPath;
-                if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, oldPath))
-                    continue;
-                if (!previous.TryGetFolder(oldPath, out string? name, out string? oldLocation))
-                    continue;
-
-                string newLocation = current.GetLocation(name);
-                if (string.Equals(
-                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldLocation)),
-                        Path.TrimEndingDirectorySeparator(Path.GetFullPath(newLocation)),
-                        PathBoundary.Comparison))
-                {
-                    continue;
-                }
-
-                string relative = Path.GetRelativePath(oldLocation, oldPath);
-                Uri newUri = UriHelper.CreateFromPath(Path.Combine(newLocation, relative));
-                ResourceRelocationService.RelinkFileSource(source, newUri);
-                moved[oldUri.AbsoluteUri] = newUri.AbsoluteUri;
+                MoveSources(sources, projectFolder, previous, current, moved);
             }
-
-            MoveFingerprints(scenes, moved);
+            finally
+            {
+                MoveFingerprints(scenes, moved);
+            }
         }
         finally
         {
@@ -73,6 +54,51 @@ internal static class SharedMediaFolderRelocation
         }
 
         return moved;
+    }
+
+    private static void MoveSources(
+        IEnumerable<IFileSource> sources,
+        string? projectFolder,
+        SharedMediaFolders previous,
+        SharedMediaFolders current,
+        Dictionary<string, string> moved)
+    {
+        foreach (IFileSource source in sources)
+        {
+            if (!TryGetFilePath(source, out Uri? oldUri))
+                continue;
+
+            string oldPath = oldUri.LocalPath;
+            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, oldPath))
+                continue;
+            if (!previous.TryGetFolder(oldPath, out string? name, out string? oldLocation))
+                continue;
+
+            string newLocation = current.GetLocation(name);
+            if (string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldLocation)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(newLocation)),
+                    PathBoundary.Comparison))
+            {
+                continue;
+            }
+
+            string relative = Path.GetRelativePath(oldLocation, oldPath);
+            Uri newUri = UriHelper.CreateFromPath(Path.Combine(newLocation, relative));
+            try
+            {
+                ResourceRelocationService.RelinkFileSource(source, newUri);
+            }
+            catch (Exception)
+            {
+                // A model the new folder lacks takes the new path before its read fails. It is missing there, as
+                // any file the folder lacks, and the rest of the folder still moves.
+                if (!TryGetFilePath(source, out Uri? reached) || reached != newUri)
+                    throw;
+            }
+
+            moved[oldUri.AbsoluteUri] = newUri.AbsoluteUri;
+        }
     }
 
     private static void MoveFingerprints(IEnumerable<Scene> scenes, IReadOnlyDictionary<string, string> moved)
