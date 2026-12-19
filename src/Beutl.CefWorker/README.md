@@ -1,8 +1,10 @@
 # Beutl.CefWorker
 
 The process that draws HTML pages with CEF (Chromium Embedded Framework), one page per request, and hands the pixels to
-Beutl. It is MIT-licensed. CEF itself is not shipped: `Beutl.Html` downloads the pinned build on first use
-(`src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place).
+Beutl. It is MIT-licensed. CEF itself is not shipped. A caller installs the pinned build with `CefInstaller.InstallAsync`
+before it opens a page, as `HtmlPage.OpenAsync` only starts the worker, and the worker does not start without it
+(`HtmlRuntimeMissingException`). The editor does that when a person agrees to it, and the headless host on the first render
+of an HTML clip. `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
 
 ## Why a process of its own
 
@@ -36,7 +38,8 @@ permissions, downloads or context menus, and, where the operating system lets th
 
 ## The CEF folder
 
-`Beutl.Html` installs the build into `<Beutl home>/cef/<version>/` (the archive's license and credits are kept beside it).
+`CefInstaller` puts the build into `<Beutl home>/cef/<version>-<platform>/` (the archive's license and credits are kept beside it;
+the platform is in the name because one home can serve builds for both processors).
 On macOS that is `cefclient.app`, whose helper apps CEF starts for its renderer and GPU processes. On Windows and Linux it is
 `Release/`, with the files of the archive's `Resources/` folder moved in: CEF looks for its ICU data and pak files beside its
 library whatever `resources_dir_path` says. The processes CEF starts there are this executable again (`--type=...`), and
