@@ -144,6 +144,31 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_copy_of_a_clip_is_left_alone_by_a_reload_and_the_person_is_told_once()
+    {
+        EditViewModel editor = await OpenAsync("html-copy");
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        // What duplicating or pasting the element of a clip makes: another element tied to the same clip.
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        copy.Name.Value = "intro copy";
+        editor.Scene.Children.Add(copy);
+        editor.HistoryManager.Commit();
+
+        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "outro"));
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace("data-duration=\"2\" data-track-index=\"1\">Outro", "data-duration=\"3\" data-track-index=\"1\">Outro"));
+        await WaitUntilAsync(() => editor.Scene.Children.Single(e => e.Name.Value == "outro").Length.Value == MediaTime.FromSeconds(3));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Scene.Children, Does.Contain(copy), "the copy is not taken away with what was added to it");
+            Notification told = notifications.All.Single(n => n.Title == "film.html");
+            Assert.That(told.Message, Does.Contain("intro"), "and the person is told once that it does not follow the file");
+        }
+    }
+
+    [AvaloniaTest]
     public async Task What_was_done_a_moment_before_the_scene_is_saved_is_written_to_the_html_by_the_save()
     {
         EditViewModel editor = await OpenAsync("html-save");

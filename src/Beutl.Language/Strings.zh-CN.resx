@@ -227,6 +227,9 @@
   <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
     <value>无法读取文件。其中的剪辑保持原样。</value>
   </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>这些元素是文件中剪辑的副本。它们保持原样，不会跟随文件变化：{0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>在从磁盘重新打开项目之前，请保存未保存的更改并等待正在进行的导出完成。</value>
   </data>

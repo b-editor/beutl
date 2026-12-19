@@ -278,6 +278,9 @@
   <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
     <value>Dosya okunamadı. Klipleri olduğu gibi kalır.</value>
   </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>Bu öğeler dosyadaki kliplerin kopyalarıdır. Olduğu gibi kalır ve dosyayı izlemez: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Projeyi diskten yeniden açmadan önce kaydedilmemiş düzenlemeleri kaydedin ve etkin dışa aktarmaların bitmesini bekleyin.</value>
   </data>

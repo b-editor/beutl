@@ -58,10 +58,16 @@ internal enum HtmlCompositionReportKind
     /// says which.
     /// </summary>
     MediaLayout,
+
+    /// <summary>Elements that are copies of the element of a clip (duplicated or pasted) stay as they are and do not follow the file.</summary>
+    CopiedElements,
 }
 
 /// <summary>A clip that left its file, and what of Beutl's own was on its element.</summary>
 internal sealed record HtmlRemovedClip(string ClipId, string Name, IReadOnlyList<string> Additions);
+
+/// <summary>An element that is a copy of the element of a clip, which another element already stands for.</summary>
+internal sealed record HtmlCopiedElement(string ClipId, string Name);
 
 internal sealed record HtmlCompositionReport(
     string Path, HtmlCompositionReportKind Kind, IReadOnlyList<HtmlRemovedClip> Clips, string? Message = null);
@@ -75,6 +81,12 @@ internal sealed record HtmlCompositionChanges(
     IReadOnlyList<HtmlRemovedClip> LostAdditions,
     IReadOnlyList<string> Notes)
 {
+    /// <summary>
+    /// The elements that are copies of the element of a clip, which were found this time and not before: they are left as they are, not
+    /// updated and not removed, and do not follow the file.
+    /// </summary>
+    public IReadOnlyList<HtmlCopiedElement> Copies { get; init; } = [];
+
     public static HtmlCompositionChanges None(string path) => new(path, [], [], [], [], []);
 
     public bool IsEmpty => Added.Count == 0 && Removed.Count == 0 && Updated.Count == 0;

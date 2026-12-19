@@ -286,6 +286,12 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
+        /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
+        public HashSet<Guid> ReportedCopies { get; } = [];
+
+        /// <summary>The elements that followed the file when it was last read, by id.</summary>
+        public HashSet<Guid> Followed { get; set; } = [];
+
         /// <summary>The plan of the text of the file, with the new images and videos laid out, made before the scene is changed.</summary>
         public (string Text, HtmlCompositionPlan Plan)? Prepared { get; set; }
 

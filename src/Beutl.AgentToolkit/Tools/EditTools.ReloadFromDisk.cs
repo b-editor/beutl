@@ -27,9 +27,14 @@ public sealed record ReloadedComposition(
     IReadOnlyList<string> Removed,
     IReadOnlyList<string> Updated,
     IReadOnlyList<LostClipAdditions> Lost,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<CopiedClipElement>? Copies = null);
 
 public sealed record LostClipAdditions(string ClipId, string ElementName, IReadOnlyList<string> Additions);
+
+// An element that is a copy of the element of a clip (it was duplicated or pasted): it stays as it is, and does not follow the file.
+public sealed record CopiedClipElement(string ClipId, string ElementName);
 
 public sealed partial class EditTools
 {
@@ -39,7 +44,7 @@ public sealed partial class EditTools
     // edit like any other: the scene read from its files becomes the desired document, so only what differs changes, and
     // undo brings back what the reload replaced.
     [McpServerTool(Name = ReloadFromDiskToolName)]
-    [Description("Reads the scene again from its files on disk, with its elements, after they were written outside this session: by your own tools, a file session, git or another program. The open copy becomes what the files hold through Beutl history as one edit, so undo brings back what it replaced, unsaved edits included. In live MCP, pass sceneId; a scene of a project kept in the background is reloaded there without being shown. Call it after writing the files of a project that a running Beutl has loaded. The project's list of scenes is not read again. It also reads the HTML compositions of the scene again: new clips get elements, removed clips lose theirs, and the others follow the file. The result lists that under compositions, including clips that left the file with something of Beutl's own on their elements (an effect, a transition, markers), which went with them. Beutl writes moves, trims and layer changes of those elements to the file itself.")]
+    [Description("Reads the scene again from its files on disk, with its elements, after they were written outside this session: by your own tools, a file session, git or another program. The open copy becomes what the files hold through Beutl history as one edit, so undo brings back what it replaced, unsaved edits included. In live MCP, pass sceneId; a scene of a project kept in the background is reloaded there without being shown. Call it after writing the files of a project that a running Beutl has loaded. The project's list of scenes is not read again. It also reads the HTML compositions of the scene again: new clips get elements, removed clips lose theirs, and the others follow the file. The result lists that under compositions, including clips that left the file with something of Beutl's own on their elements (an effect, a transition, markers), which went with them, and, under copies, elements that are copies of a clip (duplicated or pasted), which stay as they are and do not follow the file; each is told once. Beutl writes moves, trims and layer changes of those elements to the file itself.")]
     public ToolResult<ReloadFromDiskResponse> ReloadFromDisk(
         [Description("When false, the response also lists each change the reload made.")]
         bool quiet = true,
@@ -103,7 +108,8 @@ public sealed partial class EditTools
                 changes.Removed,
                 changes.Updated,
                 [.. changes.LostAdditions.Select(lost => new LostClipAdditions(lost.ClipId, lost.Name, lost.Additions))],
-                changes.Notes)),
+                changes.Notes,
+                changes.Copies.Count == 0 ? null : [.. changes.Copies.Select(copy => new CopiedClipElement(copy.ClipId, copy.Name))])),
         ];
     }
 }

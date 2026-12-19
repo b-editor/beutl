@@ -278,6 +278,9 @@
   <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
     <value>Non è stato possibile leggere il file. I suoi clip restano così come sono.</value>
   </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>Questi elementi sono copie di clip del file. Restano così come sono e non seguono il file: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Salvare le modifiche non salvate e attendere il termine delle esportazioni attive prima di riaprire il progetto dal disco.</value>
   </data>

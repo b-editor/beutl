@@ -108,7 +108,7 @@ internal sealed partial class HtmlCompositionSync
             variables = new Dictionary<string, HtmlVariable>(placement.DirtyVariables, StringComparer.Ordinal);
         }
 
-        List<HtmlCompositionElements.TiedElement> tied = HtmlCompositionElements.Find(_scene, placement.Path);
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, HtmlCompositionElements.Find(_scene, placement.Path));
         Func<string, double?> mediaLength = src
             => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);

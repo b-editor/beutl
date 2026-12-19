@@ -96,6 +96,20 @@ internal sealed partial class HtmlCompositionSync : IDisposable
         }
     }
 
+    /// <summary>Gives back changes that were taken, for whoever asks for them next.</summary>
+    public void Keep(IEnumerable<HtmlCompositionChanges> changes)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        lock (_gate)
+        {
+            _keptChanges.AddRange(changes);
+            if (_keptChanges.Count > MaxKeptChanges)
+            {
+                _keptChanges.RemoveRange(0, _keptChanges.Count - MaxKeptChanges);
+            }
+        }
+    }
+
     /// <summary>
     /// Makes what is done to the elements while the result is held not a change to write to the files: for what is put back from the
     /// files of the scene itself, which are older than a composition that an agent has written to since. What was waiting to be written

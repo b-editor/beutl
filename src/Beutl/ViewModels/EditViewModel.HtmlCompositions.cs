@@ -165,6 +165,9 @@ public sealed partial class EditViewModel
                     case HtmlCompositionReportKind.MediaLayout:
                         notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message));
                         break;
+                    case HtmlCompositionReportKind.CopiedElements:
+                        notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionCopiedElementsFormat, report.Message));
+                        break;
                 }
             }
 

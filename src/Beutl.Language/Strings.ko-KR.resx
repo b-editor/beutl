@@ -227,6 +227,9 @@
   <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
     <value>파일을 읽지 못했습니다. 클립은 그대로 둡니다.</value>
   </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>이 요소들은 파일에 있는 클립의 복사본입니다. 그대로 유지되며 파일을 따라가지 않습니다: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>디스크에서 프로젝트를 다시 열기 전에 저장하지 않은 변경 내용을 저장하고 진행 중인 내보내기를 완료하세요.</value>
   </data>

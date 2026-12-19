@@ -278,6 +278,9 @@
   <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
     <value>Không thể đọc tệp. Các clip của nó được giữ nguyên.</value>
   </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>Các phần tử này là bản sao của các clip trong tệp. Chúng được giữ nguyên và không theo tệp: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Hãy lưu các chỉnh sửa chưa lưu và đợi các lượt xuất đang chạy hoàn tất trước khi mở lại dự án từ đĩa.</value>
   </data>

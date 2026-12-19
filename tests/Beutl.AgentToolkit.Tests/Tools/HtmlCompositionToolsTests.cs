@@ -73,6 +73,64 @@ public sealed class HtmlCompositionToolsTests
     }
 
     [Test]
+    public void Reload_from_disk_leaves_a_copy_of_the_element_of_a_clip_alone_and_lists_it_once()
+    {
+        Place();
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        copy.Name.Value = "intro copy";
+        _session.Invoke(() => _session.Scene.Children.Add(copy));
+        // The scene is saved with the copy, as the files that reload_from_disk reads again.
+        _session.Save(skipConflictCheck: false);
+        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="2" data-duration="4" data-track-index="2">Title"""));
+
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        ReloadedComposition composition = result.Value!.Compositions!.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            // Of the two elements of the clip, one follows the file and the other is left as it is; the files of the scene give the order.
+            Assert.That(composition.Copies!.Single().ClipId, Is.EqualTo("intro"));
+            Assert.That(composition.Removed, Is.Empty);
+            Assert.That(_session.Scene.Children.Select(e => e.Name.Value).Where(n => n.StartsWith("intro", StringComparison.Ordinal)), Is.EquivalentTo(new[] { "intro", "intro copy" }));
+            Assert.That(Named("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the clip that was not copied follows the file");
+        }
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="3" data-duration="4" data-track-index="2">Title"""));
+        ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(again.Value!.Compositions!.Single().Copies, Is.Null, "what has been told is not told twice");
+            Assert.That(_session.Scene.Children.Count(e => e.Name.Value.StartsWith("intro", StringComparison.Ordinal)), Is.EqualTo(2));
+        }
+    }
+
+    [Test]
+    public void A_copy_of_the_element_of_a_clip_that_a_project_has_when_it_opens_is_listed_by_the_first_reload_from_disk()
+    {
+        Place();
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        copy.Name.Value = "intro copy";
+        _session.Invoke(() => _session.Scene.Children.Add(copy));
+        _session.Save(skipConflictCheck: false);
+
+        // The project is opened again, as another session does: the composition is read as it opens, and the copy is found then.
+        FileEditingSession opened = _source.OpenProject(_session.Project.Uri!.LocalPath);
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(opened.Scene.Children.Select(e => e.Name.Value), Does.Contain("intro copy"), "the copy is not taken away when the project opens");
+            Assert.That(result.Value!.Compositions!.Single().Copies!.Single().ClipId, Is.EqualTo("intro"));
+            Assert.That(new EditTools(_manager).ReloadFromDisk().Value!.Compositions, Is.Null, "and it is told once");
+        }
+    }
+
+    [Test]
     public void Reload_from_disk_does_not_write_the_times_it_puts_back_over_what_an_agent_wrote_to_the_composition()
     {
         Place();

@@ -106,10 +106,14 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         }
 
         // What the files changed in the elements when the session opened is for the next save to write.
-        if (sync.TakeChanges().Count > 0)
+        IReadOnlyList<HtmlCompositionChanges> opened = sync.TakeChanges();
+        if (opened.Any(changes => !changes.IsEmpty || changes.LostAdditions.Count > 0))
         {
             MarkDirty();
         }
+
+        // The elements that are copies of a clip, which stay as they are, are for an agent to be told of when it asks, once.
+        sync.Keep(opened.Where(changes => changes.Copies.Count > 0).Select(changes => HtmlCompositionChanges.None(changes.Path) with { Copies = changes.Copies }));
 
         _htmlCompositions = sync;
     }

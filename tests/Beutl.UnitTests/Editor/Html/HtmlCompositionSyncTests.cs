@@ -381,6 +381,48 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    [TestCase("#f00", "#00f")]
+    [TestCase("#ff0000", "Blue")]
+    [TestCase("Red", "#0000ff")]
+    [TestCase("Red", "Blue")]
+    [TestCase("#f00f", "#00f")]
+    public void A_color_default_that_the_file_changes_reaches_a_variable_that_still_has_the_old_one_whatever_the_way_each_is_written(string before, string after)
+    {
+        string page = Composition.Replace(
+            """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]""",
+            $$"""[{"id":"tint","type":"color","default":"{{before}}"}]""");
+        File.WriteAllText(_file, page);
+        HtmlCompositionSync sync = Place();
+        HtmlColorVariable Tint() => (HtmlColorVariable)PageOf(At("film")).Variables.Single(v => v.Name.Value == "tint");
+        Assert.That(HtmlColorVariable.TryParseCss(before, out Color first), Is.True);
+        Assert.That(Tint().Value.Value, Is.EqualTo(first), "it starts at the default of the file");
+
+        File.WriteAllText(_file, page.Replace($"\"default\":\"{before}\"", $"\"default\":\"{after}\""));
+        sync.Reconcile(_file);
+
+        Assert.That(HtmlColorVariable.TryParseCss(after, out Color second), Is.True);
+        Assert.That(Tint().Value.Value, Is.EqualTo(second), "the value was the old default, so it takes the new one");
+    }
+
+    [Test]
+    public void The_same_file_placed_twice_in_one_scene_loses_no_set_of_elements_to_a_reload()
+    {
+        HtmlCompositionSync sync = Place();
+        // The file again, as a person drops it a second time.
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri!, autoAdjustDuration: true);
+        int before = _scene.Children.Count;
+
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Removed, Is.Empty);
+            Assert.That(_scene.Children.Count, Is.EqualTo(before + 1), "the clip that the file gained is added once, for the set that follows the file");
+            Assert.That(changes.Copies, Has.Count.EqualTo(before / 2), "and the other set is left as it is");
+        }
+    }
+
     [Test]
     public void Two_scenes_that_place_one_file_keep_their_own_values_for_its_variables()
     {
@@ -838,6 +880,143 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // ---------------------------------------------------------------- the end of the scene, and elements that are copies
+
+    private const string Outro = """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section>""";
+
+    // The element that a person gets by duplicating or pasting the element of a clip: it is tied to the same clip, with what Beutl added to it.
+    private Element Copy(string clipId)
+    {
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == clipId && e.Role == HtmlElementRole.Clip));
+        copy.Name.Value = clipId + " copy";
+        ((FilterEffectGroup)copy.Objects.OfType<HtmlClip>().Single().FilterEffect.Value!).Children.Add(new Blur());
+        _scene.Children.Add(copy);
+        return copy;
+    }
+
+    [Test]
+    public void A_clip_that_a_reload_moves_or_lengthens_past_the_end_of_the_scene_makes_the_scene_longer()
+    {
+        _scene.Duration.Value = MediaTime.FromSeconds(10);
+        HtmlCompositionSync sync = Place();
+        Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.LessThan(MediaTime.FromSeconds(16)));
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="12"  data-duration="4" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("intro").Range.End, Is.EqualTo(MediaTime.FromSeconds(16)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.GreaterThanOrEqualTo(MediaTime.FromSeconds(16)), "the export does not cut the clip off");
+        }
+    }
+
+    [Test]
+    public void A_scene_that_is_not_adjusted_to_what_it_holds_does_not_grow_with_a_reload_either()
+    {
+        _scene.Duration.Value = MediaTime.FromSeconds(10);
+        HtmlCompositionSync sync = Place();
+        MediaTime end = _scene.Start.Value + _scene.Duration.Value;
+        _host.AutoAdjustDuration = false;
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="12"  data-duration="4" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("intro").Range.End, Is.EqualTo(MediaTime.FromSeconds(16)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(end), "the setting says the length of the scene is the person's");
+        }
+    }
+
+    [Test]
+    public void A_copy_of_the_element_of_a_clip_is_not_removed_by_a_reload_and_is_not_followed_to_the_file()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+        MediaTime copyStart = copy.Start.Value;
+
+        // An agent adds a clip and moves the one that was copied.
+        File.WriteAllText(_file, Composition
+            .Replace("</div>", Outro + "</div>")
+            .Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="2"   data-duration="3" data-track-index="1">Intro"""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children, Does.Contain(copy), "it is a copy of a clip that is still in the file");
+            Assert.That(((FilterEffectGroup)copy.Objects.OfType<HtmlClip>().Single().FilterEffect.Value!).Children, Has.Count.EqualTo(1), "and what was added to it stays");
+            Assert.That(copy.Start.Value, Is.EqualTo(copyStart), "it does not follow the file");
+            Assert.That(At("intro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the element that stands for the clip does");
+            Assert.That(changes.Removed, Is.Empty);
+            Assert.That(changes.Added, Is.EqualTo(new[] { "outro" }));
+        }
+    }
+
+    [Test]
+    public void A_copy_of_the_element_of_a_clip_is_said_not_to_follow_the_file_once()
+    {
+        HtmlCompositionSync sync = Place();
+        Copy("intro");
+
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        HtmlCompositionChanges first = sync.Reconcile(_file);
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace("data-duration=\"2\" data-track-index=\"1\">Outro", "data-duration=\"3\" data-track-index=\"1\">Outro"));
+        HtmlCompositionChanges second = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.CopiedElements);
+            Assert.That(report.Message, Is.EqualTo("intro"));
+            Assert.That(first.Copies.Select(c => (c.ClipId, c.Name)), Is.EqualTo(new[] { ("intro", "intro copy") }));
+            Assert.That(second.Copies, Is.Empty, "each copy is told once, however often the file is read");
+            Assert.That(sync.TakeChanges().SelectMany(c => c.Copies).Count(), Is.EqualTo(1), "and an agent that asks is told");
+        }
+    }
+
+    [Test]
+    public void Which_of_two_elements_of_a_clip_follows_the_file_does_not_depend_on_the_order_of_the_scene()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+        Element original = At("intro");
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="2"   data-duration="3" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+        Assert.That(original.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+
+        // The scene is read from its files again, which does not give its elements the order they had: the copy comes first.
+        _scene.Children.Remove(copy);
+        _scene.Children.Insert(0, copy);
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="4"   data-duration="3" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.Start.Value, Is.EqualTo(MediaTime.FromSeconds(4)), "the element that followed the file goes on doing it");
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.Zero), "and the other is left as it is");
+            Assert.That(_host.Reports.Count(r => r.Kind == HtmlCompositionReportKind.CopiedElements), Is.EqualTo(1), "and it is not told again for the other");
+        }
+    }
+
+    [Test]
+    public void A_clip_that_leaves_the_file_takes_its_copies_with_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+
+        File.WriteAllText(_file, Composition.Replace("""<section id="intro"   class="clip" data-start="0"   data-duration="3" data-track-index="1">Intro</section>""", string.Empty));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children, Does.Not.Contain(copy), "the file has no such clip any longer");
+            Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("intro"));
+            Assert.That(changes.Removed, Is.EqualTo(new[] { "intro", "intro" }));
+            Assert.That(changes.LostAdditions.Select(l => l.Name), Does.Contain("intro copy"));
+        }
+    }
+
     // ---------------------------------------------------------------- a length that nobody could tell
 
     [Test]
@@ -927,7 +1106,7 @@ public sealed class HtmlCompositionSyncTests
 
         public List<HtmlCompositionReport> Reports { get; } = [];
 
-        public bool AutoAdjustDuration => true;
+        public bool AutoAdjustDuration { get; set; } = true;
 
         public void Invoke(Action action)
         {
