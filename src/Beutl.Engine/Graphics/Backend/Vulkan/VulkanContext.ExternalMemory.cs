@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Silk.NET.Vulkan;
+using Silk.NET.Vulkan.Extensions.KHR;
 using SkiaSharp;
 
 namespace Beutl.Graphics.Backend.Vulkan;
@@ -15,6 +16,9 @@ internal sealed unsafe partial class VulkanContext
 
     // 0 is not asked yet, 1 yes, 2 no.
     private int _win32TextureImport;
+
+    // vkGetMemoryWin32HandlePropertiesKHR, loaded when the first texture is opened.
+    private KhrExternalMemoryWin32? _externalMemoryWin32;
 
     /// <summary>
     /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image that Skia can sample.
@@ -104,6 +108,13 @@ internal sealed unsafe partial class VulkanContext
 
         MemoryRequirements requirements;
         Vk.GetImageMemoryRequirements(Device, image, &requirements);
+        // The memory is the texture's, so its type has to be one that the handle allows as well as one that the image does
+        // (VUID-VkMemoryAllocateInfo-memoryTypeIndex-00645): a type that only the image allows can fail the import on some drivers.
+        if (TryGetWin32HandleMemoryTypes(handle, out uint handleMemoryTypes))
+        {
+            requirements.MemoryTypeBits &= handleMemoryTypes;
+        }
+
         PhysicalDeviceMemoryProperties memoryProperties;
         Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
         uint memoryType;
@@ -154,6 +165,32 @@ internal sealed unsafe partial class VulkanContext
 
         imported = new ImportedImage(image, memory, requirements.Size);
         failure = null;
+        return true;
+    }
+
+    // The memory types that the texture behind the handle can be imported as; false when the device does not say, and then the
+    // image's own types are all there is to go by.
+    private bool TryGetWin32HandleMemoryTypes(nint handle, out uint memoryTypeBits)
+    {
+        memoryTypeBits = 0;
+        if (_externalMemoryWin32 is null && Vk.TryGetDeviceExtension(Instance, Device, out KhrExternalMemoryWin32 extension))
+        {
+            _externalMemoryWin32 = extension;
+        }
+
+        if (_externalMemoryWin32 is not { } win32)
+        {
+            return false;
+        }
+
+        var properties = new MemoryWin32HandlePropertiesKHR { SType = StructureType.MemoryWin32HandlePropertiesKhr };
+        if (win32.GetMemoryWin32HandleProperties(Device, ExternalMemoryHandleTypeFlags.D3D11TextureBit, handle, &properties)
+            != Result.Success)
+        {
+            return false;
+        }
+
+        memoryTypeBits = properties.MemoryTypeBits;
         return true;
     }
 
