@@ -304,6 +304,37 @@ public sealed class SharedMediaRepositoryServiceTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task PullIfStaleAsync_checks_a_folder_that_is_no_repository_only_every_ten_minutes()
+    {
+        using var environment = new IsolatedGitEnvironment();
+        string gitExe = FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-pull-plain-").FullName;
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(gitExe, Path.Combine(work, "origin.git"));
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero));
+            using var service = new SharedMediaRepositoryService(CreateLocator(gitExe), time);
+            var attempts = new List<string>();
+            service.PullAttemptedForTesting = attempts.Add;
+
+            Assert.That(await service.PullIfStaleAsync(footage, CancellationToken.None), Is.False);
+            await InitializeRepositoryAsync(gitExe, footage, origin);
+            time.Advance(TimeSpan.FromMinutes(9));
+            Assert.That(await service.PullIfStaleAsync(footage, CancellationToken.None), Is.False);
+            Assert.That(attempts, Is.Empty);
+
+            time.Advance(TimeSpan.FromMinutes(1));
+            await service.PullIfStaleAsync(footage, CancellationToken.None);
+            Assert.That(attempts, Is.EqualTo(new[] { footage }));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     internal static GitInstallationLocator CreateLocator(string gitExe)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitExe } });
 

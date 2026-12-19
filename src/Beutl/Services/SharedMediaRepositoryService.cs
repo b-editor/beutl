@@ -173,6 +173,13 @@ internal sealed class SharedMediaRepositoryService : IDisposable
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            // A folder that is no repository is checked as seldom as one that is pulled: every scan of a project with
+            // missing files would start Git otherwise.
+            lock (_locationLock)
+            {
+                _lastPullAttempts[key] = _timeProvider.GetUtcNow();
+            }
+
             using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
                     _installation,
                     location,
@@ -182,11 +189,6 @@ internal sealed class SharedMediaRepositoryService : IDisposable
                 return false;
             if (await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false) is null)
                 return false;
-
-            lock (_locationLock)
-            {
-                _lastPullAttempts[key] = _timeProvider.GetUtcNow();
-            }
 
             PullAttemptedForTesting?.Invoke(location);
             RemoteOpResult result = await repository.PullAsync(progress: null, cancellationToken)
