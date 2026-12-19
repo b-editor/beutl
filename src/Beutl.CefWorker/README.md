@@ -60,7 +60,7 @@ same render. It cannot see what Beutl drew under the page (an element of the tim
 what such a clip does to the engine's own picture of it. Where something is drawn below a clip, the question `QueryHtmlPage` carries
 `includeStyles`, and each clip's answer also holds what its style does to what is behind it: the computed `mix-blend-mode` and
 `backdrop-filter`, the opacity of the clip and of what holds it, its border box and the radii of its corners, whether its element is a
-stacking context and a backdrop root, whether its area is not the rectangle of its box (a rotation, a skew, 3D, a clip path or a mask),
+stacking context and a backdrop root, whether its area is not the rectangle of its box in the page's pixels (a rotation, a skew, a scale, 3D, a clip path or a mask),
 and whether something inside the clip blends or filters. It is read with the order, at the time of the frame, and costs a read of the
 computed style of the clips' subtrees (a fraction of a millisecond per thousand nodes).
 
@@ -70,7 +70,7 @@ What the engine does with it:
 | --- | --- |
 | `mix-blend-mode` on the clip's element, of the names Beutl has a blend mode for (`multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, `plus-lighter`) | The clip is a part of its own, drawn with that blend mode of Beutl's. A blend mode that the user gave the clip in Beutl is the one that is used |
 | `backdrop-filter` of `blur`, `brightness`, `saturate`, `grayscale`, `hue-rotate`, `invert` and `opacity` functions, on a box that is a rectangle with round corners | Beutl filters what is behind the clip with the effects that match, inside the clip's border box and its rounded corners, at the opacity of the element, and the clip's own picture goes over it |
-| What has no match: `plus-darker`, `sepia`, `contrast`, `drop-shadow`, `url()`, a filter that does not read, an element that is turned, skewed, in 3D, clipped or masked, corners that are elliptical, or something inside the clip that blends or filters what is outside the clip | The last resort, below |
+| What has no match: `plus-darker`, `sepia`, `contrast`, `drop-shadow`, `url()`, a filter that does not read, an element that is turned, skewed, scaled (by its transform, its `scale` property, a zoom, or what holds it), in 3D, clipped or masked, corners that are elliptical, or something inside the clip that blends or filters what is outside the clip | The last resort, below |
 
 A part is cut where something is drawn below it and the clip reads: a clip that is blended as a whole is a part of its own; a clip with
 a backdrop filter starts a part that takes the clips above it, which are drawn over its filtered backdrop; a clip that needs the last
