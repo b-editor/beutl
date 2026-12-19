@@ -55,13 +55,19 @@ public sealed partial class Model3D
 
                 property.SetKeyFrameAnimation(animation);
             }
-            else if (animations.Any(animation => animation != null && !getKeys(animation).IsEmpty))
+            else if (property.GetKeyFrameAnimation() is { } current
+                && animations.Any(animation => animation != null && IsMadeFrom(current, getKeys(animation))))
             {
-                // The key frames there come from another animation of the file.
                 property.SetKeyFrameAnimation<Vector3>(null);
             }
         }
     }
+
+    // Key frames that the user made or changed do not match any animation of the file.
+    private static bool IsMadeFrom(KeyFrameAnimation<Vector3> animation, ImmutableArray<ModelAnimationKey> keys)
+        => animation.KeyFrames.OfType<KeyFrame<Vector3>>()
+            .Select(keyFrame => (keyFrame.KeyTime.Value, keyFrame.Value.Value))
+            .SequenceEqual(keys.Select(key => (MediaTime.FromSeconds(key.Time), key.Value)));
 
     // The objects of the animated nodes. Only meshes know their node, so the groups are found as their parents.
     private Dictionary<ModelNode, Object3D> FindAnimationTargets()

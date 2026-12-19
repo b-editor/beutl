@@ -507,6 +507,57 @@ public sealed class ModelAnimationTests
     }
 
     [Test]
+    public void Other_angles_for_the_same_orientation_near_the_pole_can_be_imported()
+    {
+        // Near a pitch of 90 degrees very different angles give almost the same orientation, so nothing moves visibly.
+        // Whether the first and the last angles come out exactly equal depends on the rounding.
+        const int count = 60;
+        string path = Path.Combine(_root, "pole.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [.. Enumerable.Range(0, count).Select(i => Node($"Part {i}", mesh: 0))],
+            [.. Enumerable.Range(0, count)],
+            [new GltfAnimation("Turn", [.. Enumerable.Range(0, count).Select(i => RotationChannel(i,
+                [0f, 0.001f, 0.002f],
+                [ConjugateToBeutl(Near(i, 0)), ConjugateToBeutl(Near(i, 30)), ConjugateToBeutl(Near(i, 0))]))])]);
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        for (int i = 0; i < count; i++)
+        {
+            ImmutableArray<ModelAnimationKey> track = source.RootNode!.Children[i].Animations[0]!.Rotation;
+            Assert.That(AngleDegrees(EvaluateRotationTrack(track, 0.001), Near(i, 30)), Is.LessThan(0.15f));
+        }
+
+        static Quaternion Near(int i, float offset)
+            => Quaternion.CreateFromYawPitchRoll(Degrees((i * 3) + offset), Degrees(89.97f), Degrees(40 + offset));
+    }
+
+    [Test]
+    public void Keys_that_are_not_finite_are_left_out()
+    {
+        string path = Path.Combine(_root, "broken.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Part", mesh: 0)],
+            [0],
+            [new GltfAnimation("Broken", [VectorChannel(0, "translation", [0f, 1f, 12345f], [0, 0, 0, 1, 0, 0, 2, 0, 0])])]);
+        JsonNode json = JsonNode.Parse(File.ReadAllText(path))!;
+        string[] uri = json["buffers"]![0]!["uri"]!.GetValue<string>().Split(',');
+        byte[] buffer = Convert.FromBase64String(uri[1]);
+        int index = buffer.AsSpan().IndexOf(BitConverter.GetBytes(12345f));
+        BitConverter.GetBytes(float.PositiveInfinity).CopyTo(buffer, index);
+        json["buffers"]![0]!["uri"] = $"{uri[0]},{Convert.ToBase64String(buffer)}";
+        File.WriteAllText(path, json.ToJsonString());
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        AssertTimes(source.RootNode!.Animations[0]!.Position, 0, 1);
+    }
+
+    [Test]
     public void Constant_animations_are_dropped_at_rest_and_kept_as_one_key_otherwise()
     {
         const int frames = 250;
@@ -643,6 +694,32 @@ public sealed class ModelAnimationTests
                     Degrees(part.Rotation.Evaluate(context).Z)),
                 Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2)), Is.LessThan(0.01f));
         });
+    }
+
+    [Test]
+    public void Applying_an_animation_keeps_key_frames_that_no_other_animation_made()
+    {
+        string path = Path.Combine(_root, "own-keys.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Part", mesh: 0)],
+            [0],
+            [
+                new GltfAnimation("Move", [VectorChannel(0, "translation", [0f, 1f], [0, 0, 0, 1, 0, 0])]),
+                new GltfAnimation("Grow", [VectorChannel(0, "scale", [0f, 1f], [1, 1, 1, 2, 2, 2])]),
+            ]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        var part = (MeshObject3D)model.Children.Single();
+        var own = new KeyFrameAnimation<Vector3>();
+        own.KeyFrames.Add(new KeyFrame<Vector3> { Value = { Value = new Vector3(5, 0, 0) } });
+        part.Position.SetKeyFrameAnimation(own);
+
+        model.ApplyAnimation(1);
+
+        Assert.That(part.Position.GetKeyFrameAnimation(), Is.SameAs(own));
+        Assert.That(part.Scale.GetKeyFrameAnimation(), Is.Not.Null);
     }
 
     [Test]

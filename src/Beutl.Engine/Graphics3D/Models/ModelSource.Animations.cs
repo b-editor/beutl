@@ -101,27 +101,34 @@ public partial class ModelSource
 
     private static unsafe AnimationChannel ReadChannel(NodeAnim* channel, double ticksPerSecond, int rotationKeySize)
     {
-        var rotation = new (double Time, Quaternion Value)[channel->MNumRotationKeys];
-        for (int i = 0; i < rotation.Length; i++)
+        // A broken file can hold times and values that are not finite, which no key frame could follow.
+        var rotation = new List<(double Time, Quaternion Value)>();
+        for (uint i = 0; i < channel->MNumRotationKeys; i++)
         {
-            var key = (QuatKey*)((byte*)channel->MRotationKeys + ((long)i * rotationKeySize));
+            var key = (QuatKey*)((byte*)channel->MRotationKeys + (i * (nuint)rotationKeySize));
             AssimpQuaternion* value = &key->MValue;
             var quaternion = new Quaternion(value->X, value->Y, value->Z, value->W);
-            rotation[i] = (key->MTime / ticksPerSecond,
-                quaternion.LengthSquared() > 0 ? Quaternion.Normalize(quaternion) : Quaternion.Identity);
+            double time = key->MTime / ticksPerSecond;
+            if (double.IsFinite(time) && float.IsFinite(quaternion.LengthSquared()) && quaternion.LengthSquared() > 0)
+                rotation.Add((time, Quaternion.Normalize(quaternion)));
         }
 
         return new AnimationChannel(
             ReadKeys(channel->MPositionKeys, channel->MNumPositionKeys),
-            rotation,
+            [.. rotation],
             ReadKeys(channel->MScalingKeys, channel->MNumScalingKeys));
 
         (double Time, Vector3 Value)[] ReadKeys(VectorKey* keys, uint count)
         {
-            var result = new (double Time, Vector3 Value)[count];
-            for (int i = 0; i < result.Length; i++)
-                result[i] = (keys[i].MTime / ticksPerSecond, keys[i].MValue);
-            return result;
+            var result = new List<(double Time, Vector3 Value)>();
+            for (uint i = 0; i < count; i++)
+            {
+                double time = keys[i].MTime / ticksPerSecond;
+                if (double.IsFinite(time) && float.IsFinite(keys[i].MValue.LengthSquared()))
+                    result.Add((time, keys[i].MValue));
+            }
+
+            return [.. result];
         }
     }
 
@@ -264,7 +271,7 @@ public partial class ModelSource
             AddUntil(time);
 
         if (keys.TrueForAll(key => Vector3.Distance(key.Value, keys[0].Value) <= tolerance))
-            return difference(keys[0].Value, rest) <= tolerance ? [] : [keys[0]];
+            return Single(keys[0]);
 
         var kept = new SortedSet<int> { 0, keys.Count - 1 };
         var ranges = new Stack<(int Start, int End)>([(0, keys.Count - 1)]);
@@ -286,18 +293,24 @@ public partial class ModelSource
 
         // The first and the last value are held anyway.
         List<ModelAnimationKey> result = [.. kept.Select(index => keys[index])];
-        while (result[0].Value == result[1].Value) result.RemoveAt(0);
-        while (result[^1].Value == result[^2].Value) result.RemoveAt(result.Count - 1);
-        return [.. result];
+        while (result.Count > 1 && result[0].Value == result[1].Value) result.RemoveAt(0);
+        while (result.Count > 1 && result[^1].Value == result[^2].Value) result.RemoveAt(result.Count - 1);
+        return result.Count == 1 ? Single(result[0]) : [.. result];
+
+        ImmutableArray<ModelAnimationKey> Single(ModelAnimationKey key)
+            => difference(key.Value, rest) <= tolerance ? [] : [key];
 
         void AddUntil(double time)
         {
             ModelAnimationKey start = keys[^1];
             var end = new ModelAnimationKey(time, sample(time, start.Value));
             double length = time - start.Time;
-            if (length > MinimumKeyDistance && !(IsStraight(0.25) && IsStraight(0.5) && IsStraight(0.75)))
+            double middle = start.Time + (length / 2);
+            // The middle of two very late times can round to one of them.
+            if (length > MinimumKeyDistance && middle > start.Time && middle < time
+                && !(IsStraight(0.25) && IsStraight(0.5) && IsStraight(0.75)))
             {
-                AddUntil(start.Time + (length / 2));
+                AddUntil(middle);
                 AddUntil(time);
             }
             else
