@@ -153,6 +153,12 @@ public sealed class SharedMediaPushCoordinatorTests
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => File.Exists(Path.Combine(workingOrigin, "refs", "heads", "main"))
                       && File.ReadAllText(Path.Combine(workingOrigin, "refs", "heads", "main")).Trim() == mediaLocal);
+            // The retry runs on its own and still writes the folder's repository after the origin has the commit. The
+            // service lets one operation at a time into a folder, so a pull of it starts only once the retry is done,
+            // which keeps the checks and the cleanup below from racing Git.
+            var repositories = (SharedMediaRepositoryService)TestShell.MainViewModel.AppServices
+                .GetService(typeof(SharedMediaRepositoryService))!;
+            await repositories.PullIfStaleAsync(footage, CancellationToken.None);
             HeadlessTestHelpers.Settle();
 
             string mediaRemote = (await RunGitAsync(git.GitPath, workingOrigin, "rev-parse", "main")).Trim();
