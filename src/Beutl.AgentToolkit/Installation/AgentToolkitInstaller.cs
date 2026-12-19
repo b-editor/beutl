@@ -93,7 +93,7 @@ public static class AgentToolkitInstaller
         CancellationToken cancellationToken = default)
     {
         string path = FilePathComparison.ResolveCanonicalPath(target.Location);
-        if (!File.Exists(path))
+        if (AgentToolkitInstallManifestStore.IsMissing(path))
             return true;
 
         string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
@@ -105,7 +105,7 @@ public static class AgentToolkitInstaller
             return false;
 
         if (updated != text)
-            await McpConfigFile.ReplaceAsync(path, updated, null, cancellationToken).ConfigureAwait(false);
+            await McpConfigFile.ReplaceAsync(path, updated, null, cancellationToken, text).ConfigureAwait(false);
         return true;
     }
 

@@ -539,6 +539,99 @@ public sealed class AiAgentSettingsPageViewModelTests
         Assert.That(File.Exists(path), Is.False);
     }
 
+    private static AiAgentSettingsPageViewModel SkillsOnly()
+    {
+        var vm = new AiAgentSettingsPageViewModel(new AiAgentConfig());
+        vm.SelectedAgent.Value = Choice(vm, AiAgentSettingsPageViewModel.CustomAgentId);
+        vm.ProjectRoot.Value = Path.Combine(BeutlHomeIsolation.CurrentHome!, Guid.NewGuid().ToString("N"));
+        vm.InstallSubagents.Value = vm.InstallMcp.Value = false;
+        return vm;
+    }
+
+    [AvaloniaTest]
+    public async Task Uninstall_recognizes_a_directory_alias_but_not_a_retargeted_link()
+    {
+        using var vm = SkillsOnly();
+        await vm.InstallAsync();
+        string alias = Path.Combine(vm.ProjectRoot.Value, "shared");
+        try
+        {
+            Directory.CreateSymbolicLink(alias, vm.ResolvedSkillsPath.Value);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Ignore("Symlink creation is unavailable.");
+        }
+
+        vm.SkillsDirectory.Value = "shared";
+        Assert.That(vm.IsInstalled.Value, Is.True);
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(vm.IsInstalled.Value, Is.False);
+        await vm.InstallAsync();
+        string original = Directory.EnumerateFiles(vm.ResolvedSkillsPath.Value, "SKILL.md", SearchOption.AllDirectories).First();
+        string outside = Path.Combine(BeutlHomeIsolation.CurrentHome!, Guid.NewGuid().ToString("N"));
+        string copy = Path.Combine(outside, Path.GetRelativePath(alias, original));
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(original, copy);
+        Directory.Delete(alias);
+        Directory.CreateSymbolicLink(alias, outside);
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(File.Exists(copy), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task Uninstall_retries_files_in_a_directory_that_denied_access()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Requires Unix directory permissions.");
+
+        string path = AgentToolkitInstallManifestStore.GetDefaultPath();
+        using var vm = SkillsOnly();
+        await vm.InstallAsync();
+        string file = Directory.EnumerateFiles(vm.ResolvedSkillsPath.Value, "SKILL.md", SearchOption.AllDirectories).First();
+        string directory = Path.GetDirectoryName(file)!;
+        UnixFileMode mode = File.GetUnixFileMode(directory);
+        try
+        {
+            File.SetUnixFileMode(directory, UnixFileMode.None);
+            if (File.Exists(file))
+                Assert.Ignore("This process can bypass directory permissions.");
+
+            await vm.UninstallAsync(ConfirmAll);
+            Assert.That(vm.InstalledFiles, Is.Not.Empty, vm.Status.Value);
+            Assert.That(vm.IsInstalled.Value, Is.True);
+            using var other = SkillsOnly();
+            await other.InstallAsync();
+            Assert.That(AgentToolkitInstallManifestStore.Load(path)!.Files.Select(f => f.Path),
+                Does.Contain(vm.InstalledFiles.First()));
+        }
+        finally
+        {
+            File.SetUnixFileMode(directory, mode);
+        }
+
+        Assert.That(File.Exists(file), Is.True);
+        await vm.UninstallAsync(ConfirmAll);
+        Assert.That(File.Exists(file), Is.False, vm.Status.Value);
+    }
+
+    [AvaloniaTest]
+    public async Task Uninstall_preserves_an_install_completed_during_confirmation()
+    {
+        using var first = SkillsOnly();
+        using var second = SkillsOnly();
+        await first.InstallAsync();
+        await first.UninstallAsync(async destinations =>
+        {
+            await second.InstallAsync();
+            return destinations;
+        });
+
+        Assert.That(first.IsInstalled.Value, Is.False);
+        first.ProjectRoot.Value = second.ProjectRoot.Value;
+        Assert.That(first.IsInstalled.Value, Is.True);
+    }
+
     [AvaloniaTest]
     [TestCase("skills", "skills/agents", true, null)]
     [TestCase("agents/skills", "agents", false, null)]

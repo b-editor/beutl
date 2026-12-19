@@ -377,10 +377,8 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         {
             if (directory is null || TryDestination(targets.Root, directory) is not { } path)
                 return null;
-            string prefix = Path.TrimEndingDirectorySeparator(path) + Path.DirectorySeparatorChar;
-            return manifest.Files.Any(file =>
-                file.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                && File.Exists(file.Path) && BelongsTo(file, kind, path)) ? path : null;
+            return manifest.Files.Any(file => file.EffectiveKind == kind
+                && MatchFile(file, path) != FileMatch.Outside) ? path : null;
         }
 
         string? location = targets.McpConfigFileName is { } name
@@ -388,8 +386,8 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
             : targets.UseCliForMcp ? $"{SelectedAgent.Value.DisplayName} ({SelectedScope.Value.Scope})" : null;
         InstalledMcpTarget? mcp = manifest.McpTargets?.FirstOrDefault(target =>
             target.IsConfigFile == !targets.UseCliForMcp
-            && (!target.IsConfigFile || File.Exists(target.Location))
-            && AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, location));
+            && AgentToolkitInstallManifestStore.PathComparer.Equals(target.Location, location)
+            && (!target.IsConfigFile || !AgentToolkitInstallManifestStore.IsMissing(target.Location)));
         var destinations = new UninstallDestinations(
             InstalledDirectory(targets.SkillsDirectory, AgentToolkitAssetKind.Skill),
             InstalledDirectory(targets.SubagentsDirectory, AgentToolkitAssetKind.Subagent),
@@ -453,7 +451,7 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
                 return;
 
             string? warning = null;
-            var remaining = (manifest.McpTargets ?? []).ToList();
+            InstalledMcpTarget? removedMcp = null;
             if (selected.Mcp is not null && mcp is not null)
             {
                 if (!mcp.IsConfigFile)
@@ -467,14 +465,14 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
                 }
 
                 if (warning is null)
-                    remaining.Remove(mcp);
+                    removedMcp = mcp;
             }
 
             var (removed, kept) = await Task.Run(() =>
-                RemoveInstalledFiles(manifestPath, manifest, selected, remaining));
+                RemoveInstalledFiles(manifestPath, manifest, selected, removedMcp));
 
             Status.Value = string.Format(SettingsStrings.AiAgents_UninstallResult,
-                removed.Count, kept.Length, (manifest.McpTargets?.Count ?? 0) - remaining.Count);
+                removed.Count, kept.Length, removedMcp is null ? 0 : 1);
             if (warning is not null)
                 Status.Value += Environment.NewLine + warning;
             foreach (InstalledFileRecord file in kept)
@@ -494,31 +492,53 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
 
     private static (IReadOnlyList<string> Removed, InstalledFileRecord[] Kept) RemoveInstalledFiles(
         string manifestPath, AgentToolkitInstallManifest manifest, UninstallDestinations selected,
-        List<InstalledMcpTarget> remaining)
+        InstalledMcpTarget? removedMcp)
     {
-        InstalledFileRecord[] files = manifest.Files.Where(f =>
-            BelongsTo(f, AgentToolkitAssetKind.Skill, selected.Skills)
-            || BelongsTo(f, AgentToolkitAssetKind.Subagent, selected.Subagents)).ToArray();
+        // Only act on records offered for confirmation. Preserve installs made while the
+        // dialog was open or the CLI was running, including their update metadata.
+        var current = AgentToolkitInstallManifestStore.Load(manifestPath);
+        if (current is null)
+            return ([], []);
+
+        var files = new List<InstalledFileRecord>();
+        var kept = new List<InstalledFileRecord>();
+        foreach (InstalledFileRecord file in current.Files.Intersect(manifest.Files))
+        {
+            string? root = file.EffectiveKind == AgentToolkitAssetKind.Skill ? selected.Skills : selected.Subagents;
+            switch (MatchFile(file, root))
+            {
+                case FileMatch.Inside:
+                    files.Add(file);
+                    break;
+                case FileMatch.Inaccessible:
+                    kept.Add(file);
+                    break;
+            }
+        }
+
         // Edited copies now belong to the user. Keep failed deletions registered for retry.
         var edited = new HashSet<InstalledFileRecord>();
         var removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(files, new HashSet<string>(), edited);
-        var kept = files.Where(f => File.Exists(f.Path)).ToArray();
-        var remainingFiles = manifest.Files.Except(files).Concat(kept.Except(edited)).ToArray();
+        kept.AddRange(files.Where(f => !AgentToolkitInstallManifestStore.IsMissing(f.Path)));
+        var deleted = removed.ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
+        var remainingFiles = current.Files.Where(f => !deleted.Contains(f.Path)
+            && !edited.Contains(f) && !AgentToolkitInstallManifestStore.IsMissing(f.Path)).ToArray();
+        var remaining = (current.McpTargets ?? []).Where(t => t != removedMcp).ToList();
         if (remainingFiles.Length == 0 && remaining.Count == 0)
         {
             File.Delete(manifestPath);
         }
         else
         {
-            AgentToolkitInstallManifestStore.Save(manifestPath, manifest with
+            AgentToolkitInstallManifestStore.Save(manifestPath, current with
             {
                 Files = remainingFiles,
                 McpTargets = remaining,
-                McpLayout = remaining.Count > 0 ? remaining.Min(t => t.Layout) : manifest.McpLayout,
+                McpLayout = remaining.Count > 0 ? remaining.Min(t => t.Layout) : current.McpLayout,
             });
         }
 
-        return (removed, kept);
+        return (removed, kept.ToArray());
     }
 
     public async Task InstallAsync()
@@ -723,15 +743,14 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
             string? skills = InstallSkills.Value ? Path.Combine(root, targets.SkillsDirectory) : null;
             string? subagents = installedSubagents ? Path.Combine(root, targets.SubagentsDirectory!) : null;
             InstalledFileRecord[] inScope = previous.Files.Where(f =>
-                BelongsTo(f, AgentToolkitAssetKind.Skill, skills)
-                || BelongsTo(f, AgentToolkitAssetKind.Subagent, subagents)).ToArray();
+                MatchFile(f, f.EffectiveKind == AgentToolkitAssetKind.Skill ? skills : subagents) == FileMatch.Inside).ToArray();
             removed = AgentToolkitInstallManifestStore.RemoveStaleFiles(inScope, currentPaths);
 
             var removedSet = removed.ToHashSet(AgentToolkitInstallManifestStore.PathComparer);
             carriedOver.AddRange(previous.Files.Where(f =>
                 !currentPaths.Contains(f.Path)
                 && !removedSet.Contains(f.Path)
-                && File.Exists(f.Path)));
+                && !AgentToolkitInstallManifestStore.IsMissing(f.Path)));
         }
 
         // Advance the MCP layout only when this install replaced the entry or there is nothing to migrate,
@@ -756,20 +775,24 @@ public sealed class AiAgentSettingsPageViewModel : IDisposable
         return (removed, manifest);
     }
 
-    private static bool BelongsTo(InstalledFileRecord file, AgentToolkitAssetKind kind, string? root)
-    {
-        if (root is null || file.EffectiveKind != kind)
-            return false;
+    private enum FileMatch { Outside, Inside, Inaccessible }
 
-        string path = file.Path;
-        // Resolve both through symlinks before comparing: a lexical check would treat a recorded path
-        // under a since-retargeted symlink as in-scope, and RemoveStaleFiles would then delete the
-        // link's outside target.
-        string fullRoot = FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(root));
-        string fullPath = FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(path));
-        return fullPath.StartsWith(
-            fullRoot.EndsWith(Path.DirectorySeparatorChar) ? fullRoot : fullRoot + Path.DirectorySeparatorChar,
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    private static FileMatch MatchFile(InstalledFileRecord file, string? root)
+    {
+        if (root is null || AgentToolkitInstallManifestStore.IsMissing(file.Path))
+            return FileMatch.Outside;
+
+        try
+        {
+            return FilePathComparison.IsSameOrDescendant(root, file.Path) ? FileMatch.Inside : FileMatch.Outside;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A lexical match can report an inaccessible file, never authorize its deletion.
+            string prefix = Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar;
+            return file.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                ? FileMatch.Inaccessible : FileMatch.Outside;
+        }
     }
 
     internal Func<McpCliCommand, Task<McpCliResult>> RunMcpCli { get; init; } = command => McpCliRunner.RunAsync(command);

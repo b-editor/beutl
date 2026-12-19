@@ -145,7 +145,21 @@ public static class AgentToolkitInstallManifestStore
 
     private static bool StillExists(InstalledMcpTarget target)
     {
-        return !target.IsConfigFile || File.Exists(target.Location);
+        return !target.IsConfigFile || !IsMissing(target.Location);
+    }
+
+    // File.Exists also returns false for access errors. Those records must survive for retry.
+    internal static bool IsMissing(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex is FileNotFoundException or DirectoryNotFoundException;
+        }
     }
 
     public static string ComputeAssetsHash(IEnumerable<AgentToolkitAsset> assets)
