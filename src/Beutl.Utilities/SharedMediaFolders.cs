@@ -14,7 +14,8 @@ public sealed class SharedMediaFolders
     /// </summary>
     public const string Scheme = "beutl-media";
 
-    internal sealed record ScopeState(SharedMediaFolders Folders, string? ProjectFolder);
+    // Writes is false for a scope that only reads references, so the documents written inside it keep file paths.
+    internal sealed record ScopeState(SharedMediaFolders Folders, string? ProjectFolder, bool Writes);
 
     private static readonly AsyncLocal<ScopeState?> s_current = new();
 
@@ -86,16 +87,26 @@ public sealed class SharedMediaFolders
 
     internal static string? CurrentProjectFolder => s_current.Value?.ProjectFolder;
 
+    // The folders that write the shared form: those of an open scope that writes.
+    internal static SharedMediaFolders? CurrentForWriting => s_current.Value is { Writes: true } state ? state.Folders : null;
+
     /// <summary>
     /// Makes <paramref name="folders"/> the folders references use on this flow until the returned scope is disposed.
     /// </summary>
     public static Scope Use(SharedMediaFolders folders) => Use(folders, projectFolder: null);
 
     internal static Scope Use(SharedMediaFolders folders, string? projectFolder)
+        => Push(folders, projectFolder, writes: true);
+
+    // Resolves references with folders on this flow, while what is written inside keeps file paths: an agent reads
+    // documents with paths and may send back a reference it copied from a saved file.
+    internal static Scope UseForReading(SharedMediaFolders folders) => Push(folders, projectFolder: null, writes: false);
+
+    private static Scope Push(SharedMediaFolders folders, string? projectFolder, bool writes)
     {
         ArgumentNullException.ThrowIfNull(folders);
         ScopeState? previous = s_current.Value;
-        s_current.Value = new ScopeState(folders, projectFolder);
+        s_current.Value = new ScopeState(folders, projectFolder, writes);
         return new Scope(previous, restore: true);
     }
 

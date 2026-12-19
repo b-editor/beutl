@@ -143,7 +143,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(desired);
 
-        return session.EditOnSession(() => ApplyCore(session, desired, knownNewIds), cancellationToken);
+        return session.EditOnSession(() =>
+        {
+            using (ReadSharedMediaFolders(session))
+                return ApplyCore(session, desired, knownNewIds);
+        }, cancellationToken);
     }
 
     // Read, merge, plan and mutate in one dispatch, so the live scene cannot change in between.
@@ -170,9 +174,12 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     {
         return session.EditOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
-            return ApplyCore(
-                session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
+            using (ReadSharedMediaFolders(session))
+            {
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
+                return ApplyCore(
+                    session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
+            }
         }, cancellationToken);
     }
 
@@ -190,8 +197,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         return session.EditOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-            return ApplyCore(session, desired, knownNewIds, validate);
+            using (ReadSharedMediaFolders(session))
+            {
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
+                return ApplyCore(session, desired, knownNewIds, validate);
+            }
         }, cancellationToken);
     }
 
@@ -291,13 +301,22 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         return session.ReadOnSession(() =>
         {
-            (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
-            using (ReadAgentTimes())
+            using (ReadSharedMediaFolders(session))
             {
-                return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+                (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve(session.Documents.Read(session.Root));
+                using (ReadAgentTimes())
+                {
+                    return PlanPrepared(session, PrepareDesired(session, desired), knownNewIds);
+                }
             }
         });
     }
+
+    // An agent's document holds file paths, as the documents it reads do; a shared media reference it copied from a saved
+    // file resolves through the project's folders. The documents read meanwhile keep their paths, so they compare equal.
+    private static SharedMediaFolders.Scope ReadSharedMediaFolders(IEditingSession session)
+        => (session.Root as Project ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>())
+            ?.ReadWithSharedMediaFolders() ?? default;
 
     private static ToolError? ValidateNewTypedObjectDiscriminators(JsonNode? node, string path)
     {

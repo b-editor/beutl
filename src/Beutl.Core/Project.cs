@@ -71,6 +71,11 @@ public sealed partial class Project : Hierarchical
             SharedMediaFolders,
             Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null);
 
+    // For code that applies documents written with file paths, such as an agent's edit: references resolve through the
+    // project's folders, and documents written meanwhile keep their paths.
+    internal SharedMediaFolders.Scope ReadWithSharedMediaFolders()
+        => Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders);
+
     private static LegacyRatesScope PushLegacyRates(LegacyProjectRates? rates)
     {
         LegacyProjectRates? previous = s_legacyRates.Value;

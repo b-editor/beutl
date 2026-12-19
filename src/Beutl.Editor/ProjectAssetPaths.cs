@@ -11,6 +11,9 @@ internal sealed class ProjectAssetPaths(Project project)
 
     internal bool IsInside(string path) => IsBelow(Root, path);
 
+    internal bool IsSharedMedia(string path)
+        => project.SharedMediaFolders.TryGetFolder(path, out _, out _);
+
     internal bool IsWritable(string path)
     {
         if (!IsInside(path) || !FilePathComparison.IsSameOrDescendantCanonicalPath(Root, FilePathComparison.ResolveCanonicalPath(path)))

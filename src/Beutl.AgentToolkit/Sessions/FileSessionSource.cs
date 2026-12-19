@@ -1,28 +1,46 @@
-﻿using Beutl.ProjectSystem;
+﻿using Beutl.Configuration;
+using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Sessions;
 
-public sealed class FileSessionSource(Media.FontManager fonts) : ISessionSource, IDisposable
+public sealed class FileSessionSource : ISessionSource, IDisposable
 {
     // Concurrent open_project/create_project calls race on the current-session swap; each caller
     // must get back the session IT created (never the shared field, which another call may have
     // replaced), and the replaced session must be disposed exactly once.
+    private readonly Media.FontManager _fonts;
+    private readonly GlobalConfiguration? _configuration;
     private readonly object _swapLock = new();
     private volatile FileEditingSession? _currentSession;
     private bool _disposed;
+
+    public FileSessionSource(Media.FontManager fonts)
+        : this(fonts, configuration: null!)
+    {
+    }
+
+    public FileSessionSource(Media.FontManager fonts, GlobalConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(fonts);
+        ArgumentNullException.ThrowIfNull(configuration);
+        _fonts = fonts;
+        _configuration = configuration;
+    }
 
     public IEditingSession? CurrentSession => _currentSession;
 
     public FileEditingSession OpenProject(string projectPath)
     {
         string fullPath = Path.GetFullPath(projectPath);
-        var project = CoreSerializer.RestoreFromUri<Project>(CreateFileUri(fullPath));
+        Project project;
+        using (SharedMediaFolders.Use(CurrentSharedMediaFolders()))
+            project = CoreSerializer.RestoreFromUri<Project>(CreateFileUri(fullPath));
         Scene scene = project.Items.OfType<Scene>().FirstOrDefault()
                       ?? throw new InvalidOperationException("The project does not contain a scene.");
 
         var session = new FileEditingSession(
-            fonts,
+            _fonts,
             Guid.NewGuid().ToString("N"),
             project,
             scene,
@@ -36,8 +54,9 @@ public sealed class FileSessionSource(Media.FontManager fonts) : ISessionSource,
     public FileEditingSession CreateProjectSession(ProjectCreateOptions options)
     {
         Project project = ProjectOperations.CreateProject(options);
+        project.SharedMediaFolders = CurrentSharedMediaFolders();
         Scene scene = project.Items.OfType<Scene>().First();
-        var session = new FileEditingSession(fonts, Guid.NewGuid().ToString("N"), project, scene, DateTime.MinValue);
+        var session = new FileEditingSession(_fonts, Guid.NewGuid().ToString("N"), project, scene, DateTime.MinValue);
         session.MarkDirty();
         return session;
     }
@@ -91,4 +110,7 @@ public sealed class FileSessionSource(Media.FontManager fonts) : ISessionSource,
     {
         return UriHelper.CreateFromPath(Path.GetFullPath(path));
     }
+
+    private SharedMediaFolders CurrentSharedMediaFolders()
+        => _configuration?.EditorConfig.CreateSharedMediaFolders() ?? SharedMediaFolders.Default;
 }

@@ -31,6 +31,37 @@ public sealed class ProjectAssetTests
     private static ProjectAssetCoordinator Assets => TestShell.Editor.ProjectAssets!;
 
     [AvaloniaTest]
+    public async Task Collection_leaves_media_in_a_shared_media_folder_where_it_is()
+    {
+        await TestReset.ResetShellAsync();
+        string work = Directory.CreateTempSubdirectory("beutl-asset-shared-").FullName;
+        string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+        string image = MakeImage(Path.Combine(footage, "shared.png"), SKColors.Red);
+        var configuration = TestShell.Configuration;
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        try
+        {
+            (Project project, Scene scene, _) = await TestShell.OpenNewSceneAsync("AssetShared", reset: false);
+            AddImage(scene, image);
+
+            ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
+            ProjectAssetService.Inspection inspection = await Assets.InspectAsync(project, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(preview.External, Is.Empty);
+                Assert.That(inspection.External, Is.Empty);
+            });
+        }
+        finally
+        {
+            configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await TestReset.ResetShellAsync();
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Collection_saves_all_affected_scenes_and_the_project_can_move()
     {
         (Project project, Scene scene, _) = await TestShell.OpenNewSceneAsync("Collection", width: 64, height: 64);

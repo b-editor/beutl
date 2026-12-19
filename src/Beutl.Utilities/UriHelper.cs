@@ -17,7 +17,7 @@ internal static class UriHelper
         // A file in the project travels with it, so it keeps its relative path even when the project is in a shared
         // folder or a shared folder is in the project. That includes a project kept in a folder of the default root,
         // whose own scenes and elements would otherwise be written as that folder's files.
-        if (SharedMediaFolders.Current is { } folders
+        if (SharedMediaFolders.CurrentForWriting is { } folders
             && uri is { IsAbsoluteUri: true, IsFile: true }
             && !(SharedMediaFolders.CurrentProjectFolder is { } projectFolder
                  && SharedMediaFolders.IsBelow(projectFolder, uri.LocalPath))

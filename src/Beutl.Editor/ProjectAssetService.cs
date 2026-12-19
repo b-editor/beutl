@@ -48,7 +48,10 @@ internal sealed partial class ProjectAssetService(DecoderRegistry decoders)
         {
             token.ThrowIfCancellationRequested();
             var uses = group.ToArray();
-            if (uses.All(use => use.Files.All(file => paths.IsInside(file) && paths.IsInside(canonical.ResolveCanonicalPath(file)))))
+            if (uses.All(use => use.Files.All(file =>
+                    (paths.IsInside(file) && paths.IsInside(canonical.ResolveCanonicalPath(file)))
+                    || paths.IsSharedMedia(file)
+                    || paths.IsSharedMedia(canonical.ResolveCanonicalPath(file)))))
                 continue;
 
             bool isModel = uses.Any(use => use.Source is ModelSource);

@@ -2,6 +2,7 @@
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
@@ -11,43 +12,61 @@ using ModelContextProtocol.Server;
 namespace Beutl.AgentToolkit.Tools;
 
 public sealed record MissingMediaItem(string Kind, string Name, string? OriginalPath, IReadOnlyList<string> ElementIds);
-public sealed record ScanMissingMediaResponse(IReadOnlyList<MissingMediaItem> Missing);
+public sealed record MissingFolderItem(string Name, string ExpectedLocation, IReadOnlyList<string> MissingPaths);
+public sealed record ScanMissingMediaResponse(IReadOnlyList<MissingMediaItem> Missing, IReadOnlyList<MissingFolderItem> Folders);
 public sealed record MediaRelinkPair(string MissingPath, string NewPath);
+public sealed record MediaFolderPair(string Name, string FolderPath);
 public sealed record RelinkedMedia(MissingMediaItem Media, string NewPath);
 public sealed record MediaRelinkIssue(string? OriginalPath, string NewPath, string Message);
 public sealed record RelinkMissingMediaResponse(
     IReadOnlyList<RelinkedMedia> Relinked, IReadOnlyList<MissingMediaItem> RemainingMissing, IReadOnlyList<MediaRelinkIssue> Issues);
 
 [McpServerToolType]
-public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegistry decoders) : ToolBase
+public sealed class MissingMediaTools(
+    AgentSessionManager sessions, DecoderRegistry decoders, GlobalConfiguration configuration) : ToolBase
 {
     [McpServerTool(Name = "scan_missing_media", ReadOnly = true)]
-    [Description("Scans the target scene for missing or unreadable media and fonts. Returns the resource kind, original file path when available, and element IDs.")]
+    [Description("Scans the target scene for missing or unreadable media and fonts. Returns the resource kind, original file path when available, and element IDs, and the shared media folders absent on this computer with their expected locations and missing paths.")]
     public ValueTask<ToolResult<ScanMissingMediaResponse>> ScanMissingMedia(CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
-            var (_, _, missing) = await ScanAsync(sessions.RequireSession(), cancellationToken).ConfigureAwait(false);
-            return new ScanMissingMediaResponse(missing.Select(Describe).ToArray());
+            var (scene, detector, missing) = await ScanAsync(sessions.RequireSession(), cancellationToken).ConfigureAwait(false);
+            return new ScanMissingMediaResponse(
+                missing.Select(Describe).ToArray(),
+                DescribeFolders(detector.FindMissingFolders(scene, missing)));
         });
 
     [McpServerTool(Name = "relink_missing_media")]
-    [Description("Repairs and saves the target scene's missing media using replacement files or a folder search. Reports the applied repairs and everything still missing. Repairs are outside edit history, as in the Missing Media tab.")]
+    [Description("Repairs and saves the target scene's missing media using replacement files, a folder search, or the locations of shared media folders. Reports the applied repairs and everything still missing. Repairs are outside edit history, as in the Missing Media tab.")]
     public ValueTask<ToolResult<RelinkMissingMediaResponse>> RelinkMissingMedia(
         [Description("Pairs of absolute missingPath and newPath. Use missing paths returned by scan_missing_media.")]
         MediaRelinkPair[]? replacements = null,
-        [Description("Absolute folder to search recursively for matching media and fonts. Supply this or replacements.")]
+        [Description("Absolute folder to search recursively for matching media and fonts. Supply this, replacements, or folders.")]
         string? searchFolder = null,
+        [Description("Pairs of shared media folder name and absolute folder path. Supply this, replacements, or searchFolder.")]
+        MediaFolderPair[]? folders = null,
         CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
-            if ((replacements is { Length: > 0 }) == (searchFolder is not null))
-                throw ReconcileException.Rejected("Supply either replacement pairs or a search folder.", nameof(replacements));
+            int supplied = (replacements is { Length: > 0 } ? 1 : 0)
+                + (searchFolder is not null ? 1 : 0)
+                + (folders is { Length: > 0 } ? 1 : 0);
+            if (supplied != 1)
+                throw ReconcileException.Rejected(
+                    "Supply exactly one of replacement pairs, a search folder, or shared media folder locations.",
+                    nameof(replacements));
 
             IEditingSession session = sessions.RequireSession();
             var (scene, detector, missing) = await ScanAsync(session, cancellationToken).ConfigureAwait(false);
             var issues = new List<MediaRelinkIssue>();
             var candidates = new List<MediaRepairSelection>();
-            if (searchFolder is not null)
+            var relinked = new List<RelinkedMedia>();
+            if (folders is { Length: > 0 })
+            {
+                (relinked, missing) = await RelinkFoldersAsync(session, scene, detector, folders, missing, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            else if (searchFolder is not null)
             {
                 string folder = ReadAbsolutePath(searchFolder, nameof(searchFolder));
                 if (!Directory.Exists(folder)) throw ReconcileException.Rejected("The search folder does not exist.", folder);
@@ -106,7 +125,7 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
                 };
             }
 
-            return new RelinkMissingMediaResponse(applied.Select(item => new RelinkedMedia(Describe(item.Media), item.NewPath)).ToArray(),
+            return new RelinkMissingMediaResponse([.. relinked, .. applied.Select(item => new RelinkedMedia(Describe(item.Media), item.NewPath))],
                 missing.Select(Describe).ToArray(), issues);
         });
 
@@ -123,6 +142,82 @@ public sealed class MissingMediaTools(AgentSessionManager sessions, DecoderRegis
         });
         return (scene, detector, await scan.ConfigureAwait(false));
     }
+
+    private async Task<(List<RelinkedMedia> Relinked, IReadOnlyList<MissingMedia> Missing)> RelinkFoldersAsync(
+        IEditingSession session,
+        Scene scene,
+        MissingMediaService detector,
+        MediaFolderPair[] folders,
+        IReadOnlyList<MissingMedia> beforeMissing,
+        CancellationToken token)
+    {
+        Project project = session.Root as Project
+                          ?? (session.Root as IHierarchical)?.FindHierarchicalParent<Project>()
+                          ?? throw new SessionUnavailableException();
+        SharedMediaFolders previous = project.SharedMediaFolders;
+        var entries = new List<(string Name, string Path)>();
+        foreach (MediaFolderPair? pair in folders)
+        {
+            string? name = pair?.Name;
+            if (!SharedMediaFolders.IsValidName(name))
+                throw ReconcileException.Rejected("Supply a valid shared media folder name.", nameof(MediaFolderPair.Name));
+            string path = ReadAbsolutePath(pair?.FolderPath, nameof(MediaFolderPair.FolderPath));
+            entries.Add((name!, path));
+        }
+
+        foreach ((string name, string path) in entries)
+            configuration.EditorConfig.SharedMediaFolders[name] = path;
+
+        SharedMediaFolders current = configuration.EditorConfig.CreateSharedMediaFolders();
+        if (!SameLocations(project.SharedMediaFolders, current))
+            SharedMediaFolderRelocation.Relocate(project, project.SharedMediaFolders, current, session.History);
+        project.SharedMediaFolders = current;
+
+        var (_, _, remaining) = await ScanAsync(session, token).ConfigureAwait(false);
+        var remainingKeys = remaining.Select(media => (media.Kind, media.ExpectedUri?.AbsoluteUri)).ToHashSet();
+        var relinked = new List<RelinkedMedia>();
+        foreach (MissingMedia media in beforeMissing)
+        {
+            if (media.ExpectedUri is not { IsFile: true } expectedUri) continue;
+            string oldPath = expectedUri.LocalPath;
+            if (!previous.TryGetFolder(oldPath, out string? name, out string? oldLocation)) continue;
+            string newLocation = current.GetLocation(name);
+            if (string.Equals(
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(oldLocation)),
+                    Path.TrimEndingDirectorySeparator(Path.GetFullPath(newLocation)),
+                    PathBoundary.Comparison))
+            {
+                continue;
+            }
+
+            string newPath = Path.Combine(newLocation, Path.GetRelativePath(oldLocation, oldPath));
+            if (remainingKeys.Contains((media.Kind, UriHelper.CreateFromPath(newPath).AbsoluteUri))) continue;
+            relinked.Add(new RelinkedMedia(Describe(media), newPath));
+        }
+
+        return (relinked, remaining);
+    }
+
+    private static bool SameLocations(SharedMediaFolders left, SharedMediaFolders right)
+    {
+        if (left.Locations.Count != right.Locations.Count) return false;
+        foreach ((string name, string location) in left.Locations)
+        {
+            if (!right.Locations.TryGetValue(name, out string? other)
+                || !string.Equals(location, other, PathBoundary.Comparison))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static MissingFolderItem[] DescribeFolders(IReadOnlyList<MissingMediaFolder> folders)
+        => [.. folders.Select(folder => new MissingFolderItem(
+            folder.Name,
+            folder.ExpectedLocation,
+            [.. folder.Missing.Select(media => media.ExpectedUri!.LocalPath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]))];
 
     private static async Task<(MediaRepairSelection[], IReadOnlyList<MissingMedia>)> ApplyFileRepairsAsync(
         FileEditingSession session, Scene scene, MissingMediaService detector, IReadOnlyList<MediaRepairSelection> selections,
