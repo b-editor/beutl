@@ -2,8 +2,10 @@
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Editor;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.AgentToolkit.Sessions;
 
@@ -33,6 +35,8 @@ public sealed record ProjectUriState(
 
 public static class ProjectOperations
 {
+    private static readonly ILogger s_logger = Log.CreateLogger(typeof(ProjectOperations));
+
     public static Project CreateProject(ProjectCreateOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -145,7 +149,11 @@ public static class ProjectOperations
         }
     }
 
-    public static void Save(Project project)
+    public static void Save(Project project) => Save(project, detachedElements: null);
+
+    // detachedElements are the elements that left the project's scenes since the last save: the files of those are
+    // deleted before the scenes are written.
+    internal static void Save(Project project, DetachedElementFiles? detachedElements)
     {
         ArgumentNullException.ThrowIfNull(project);
 
@@ -173,7 +181,125 @@ public static class ProjectOperations
             EnsureElementUris(scene);
         }
 
+        IReadOnlyCollection<Element> settled = detachedElements is null
+            ? []
+            : DeleteFilesOfDetachedElements(project, projectDirectory, detachedElements);
         CoreSerializer.StoreToUri(project, project.Uri);
+        // A save that failed leaves them pending, for the next one to settle again.
+        detachedElements?.Settle(settled);
+    }
+
+    // The editor's auto-save deletes the file of an element that left its scene, and the scene then drops the exclusion that
+    // the removal left (AutoSaveService). A file session saves the whole project, so the elements it saw leave are settled
+    // here before the scenes are written, which prune the exclusions of element files that are gone as they save. Only the
+    // files of those elements go: never one that no element of the project named, and none outside the folder of the scene
+    // the element left, which a save of the project does not own. A file that is gone already, such as one an agent moved
+    // itself, needs nothing. Returns the elements that need no later attempt.
+    private static List<Element> DeleteFilesOfDetachedElements(
+        Project project,
+        string projectDirectory,
+        DetachedElementFiles detachedElements)
+    {
+        var settled = new List<Element>();
+        (Element Element, Scene Scene)[] pending = detachedElements.Pending();
+        if (pending.Length == 0)
+        {
+            return settled;
+        }
+
+        // The files the project names. An element that came back, such as by undo, keeps its file, and so does another
+        // element on the same file. The scene and project files are written next.
+        var inUse = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison))
+        {
+            ResolveSidecarPath(project.Uri!),
+        };
+        foreach (Scene scene in project.Items.OfType<Scene>())
+        {
+            if (scene.Uri is { IsFile: true } sceneUri)
+            {
+                inUse.Add(ResolveSidecarPath(sceneUri));
+            }
+
+            foreach (Element element in scene.Children)
+            {
+                if (element.Uri is { IsFile: true } elementUri)
+                {
+                    inUse.Add(ResolveSidecarPath(elementUri));
+                }
+            }
+        }
+
+        string canonicalProjectDirectory = ResolveDirectoryPath(projectDirectory);
+        foreach (IGrouping<Scene, Element> left in pending.GroupBy(static item => item.Scene, static item => item.Element))
+        {
+            // The project does not save a scene that left it, so what its elements left behind is not this save's to
+            // clean up. They stay pending in case the scene is added again.
+            if (!project.Items.Contains(left.Key))
+            {
+                continue;
+            }
+
+            string? canonicalSceneDirectory = left.Key.Uri is { IsFile: true } sceneUri
+                ? ResolveDirectoryPath(GetSceneDirectory(sceneUri))
+                : null;
+            foreach (Element element in left)
+            {
+                string? path = canonicalSceneDirectory is null
+                    ? null
+                    : FindFileToDelete(element, canonicalSceneDirectory, canonicalProjectDirectory, inUse);
+                if (path is null)
+                {
+                    settled.Add(element);
+                    continue;
+                }
+
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        StorageWriteTransaction.Delete(path);
+                    }
+
+                    settled.Add(element);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // The save goes on. The scene keeps the exclusion of a file that is still there, and the next save
+                    // tries again.
+                    s_logger.LogWarning(ex, "The file of an element that left its scene could not be deleted: {Path}", path);
+                }
+            }
+        }
+
+        return settled;
+    }
+
+    // The file a save deletes for an element that left a scene, or null when the element has none that is the project's to
+    // delete.
+    private static string? FindFileToDelete(
+        Element element,
+        string canonicalSceneDirectory,
+        string canonicalProjectDirectory,
+        IReadOnlySet<string> inUse)
+    {
+        // Back in a scene, or in another one.
+        if (element.HierarchicalParent is not null)
+        {
+            return null;
+        }
+
+        // A recovered element keeps the file its retained bytes are restored to, as in the editor.
+        if (element.SuppressedStorageSource is not null || element.Uri is not { IsFile: true } uri)
+        {
+            return null;
+        }
+
+        string canonicalPath = ResolveSidecarPath(uri);
+        return !inUse.Contains(canonicalPath)
+               && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalSceneDirectory, canonicalPath)
+               && FilePathComparison.IsSameOrDescendantCanonicalPath(canonicalProjectDirectory, canonicalPath)
+            ? uri.LocalPath
+            : null;
     }
 
     private static void NullDuplicateSidecarUris(Project project)
@@ -199,6 +325,11 @@ public static class ProjectOperations
     private static string ResolveSidecarPath(Uri uri)
     {
         return FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(uri.LocalPath));
+    }
+
+    private static string ResolveDirectoryPath(string directory)
+    {
+        return Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(Path.GetFullPath(directory)));
     }
 
     private static void RehomeSidecarsOutsideProject(Project project, string projectDirectory, Scene scene)
