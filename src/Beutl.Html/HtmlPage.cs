@@ -323,7 +323,12 @@ public sealed class HtmlPage : IAsyncDisposable
                 MessageType.RenderHtmlFrameResult,
                 new HtmlRenderFrameRequest
                 {
-                    PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipId = clipId, Slot = 0, RequirePixels = requirePixels,
+                    PageId = _pageId,
+                    Time = seconds,
+                    VariablesJson = variablesJson,
+                    ClipId = clipId,
+                    Slot = 0,
+                    RequirePixels = requirePixels,
                 },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
