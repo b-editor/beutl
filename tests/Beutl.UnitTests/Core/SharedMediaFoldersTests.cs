@@ -173,6 +173,39 @@ public class SharedMediaFoldersTests
     }
 
     [Test]
+    public void TryGetFolder_IgnoresADefaultRootFolderWhoseNameThisComputerKeepsElsewhere()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        string external = Path.Combine(_root, "external", "footage");
+        var folders = new SharedMediaFolders([new("footage", external)], defaultRoot);
+        Uri shadowed = UriHelper.CreateFromPath(Path.Combine(defaultRoot, "footage", "logo.png"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.TryGetFolder(shadowed.LocalPath, out string? name, out string? location), Is.False);
+            Assert.That((name, location), Is.EqualTo(((string?)null, (string?)null)));
+            Assert.That(folders.TryCreateReference(shadowed, out Uri? reference), Is.False);
+            Assert.That(reference, Is.Null);
+            Assert.That(folders.TryGetFolder(Path.Combine(external, "logo.png"), out name, out location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("footage", external)));
+        });
+    }
+
+    [Test]
+    public void TryGetFolder_UsesADefaultRootFolderThatThisComputerMapsToItself()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        string footage = Path.Combine(defaultRoot, "footage");
+        var folders = new SharedMediaFolders([new("footage", footage)], defaultRoot);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folders.TryGetFolder(Path.Combine(footage, "a.png"), out string? name, out string? location), Is.True);
+            Assert.That((name, location), Is.EqualTo(("footage", footage)));
+        });
+    }
+
+    [Test]
     public void TryGetFolder_DoesNotMatchAFolderNameThatOnlySharesAPrefix()
     {
         string parent = Path.Combine(_root, "parent");

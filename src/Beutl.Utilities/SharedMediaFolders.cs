@@ -198,7 +198,11 @@ public sealed class SharedMediaFolders
             {
                 string folderName = relative[..separator];
                 string folderLocation = Path.Combine(DefaultRoot, folderName);
+                // A name this computer keeps somewhere else is that folder's: a reference by the name would open
+                // the file of the same path there.
                 if (IsValidName(folderName)
+                    && (!Locations.TryGetValue(folderName, out string? mapped)
+                        || Path.GetRelativePath(mapped, folderLocation) == ".")
                     && (bestLocation is null || folderLocation.Length > bestLocation.Length))
                 {
                     // On a tie a named location holds the file under its own name.
