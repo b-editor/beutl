@@ -155,7 +155,7 @@ internal static class KeyFrameShorthand
         {
             throw Rejected(
                 $"Keyframe {index} in '{PropertyName}' has a time outside the representable range.",
-                "Give the time in seconds within TimeSpan range; 1e20 and NaN are not times.");
+                $"Give the time as {AgentTime.Forms}, within TimeSpan range; 1e20 and NaN are not times.");
         }
 
         throw Rejected(

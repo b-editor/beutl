@@ -570,6 +570,30 @@ public sealed class AgentTimeInputTests
         });
     }
 
+    // A number that no time can be is rejected with the same forms.
+    [TestCase(1e20)]
+    [TestCase("1e20")]
+    [TestCase(double.NaN)]
+    public void A_shorthand_time_out_of_range_is_rejected_with_the_keyframe_index_and_both_forms(object time)
+    {
+        (EditTools tools, _, Element element) = CreateSceneWithRect();
+
+        ToolResult<ApplyEditResponse> apply = tools.ApplyEdit(
+            patch: OpacityAnimationPatch(element, new JsonObject
+            {
+                [KeyFrameShorthand.PropertyName] = new JsonArray(new JsonArray(0, 0), new JsonArray(Json(time), 100))
+            }),
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(apply.IsSuccess, Is.False);
+            Assert.That(apply.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(apply.Error.Message, Does.Contain("Keyframe 1"));
+            Assert.That(apply.Error.Hint, Does.Contain("seconds").And.Contain("00:00:08"));
+        });
+    }
+
     private static JsonNode Json(object value) => value switch
     {
         string text => JsonValue.Create(text)!,
