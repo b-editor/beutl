@@ -1,0 +1,188 @@
+﻿using System.Runtime.CompilerServices;
+using Beutl.Logging;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Editor.Html;
+
+/// <summary>
+/// Keeps the elements of the compositions in a scene and the files of those compositions in step: what is done to an element is
+/// written to the file, and what is done to the file is read into the elements.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The file is the one place the clips are kept. A move, a trim, a change of layer or of a media clip's offset or speed, and
+/// the value of a variable, are written to the attributes of the clip in the file after a moment, and nothing else of the file is
+/// changed (<see cref="HtmlCompositionWriter"/>). A change of the file, by an agent or by hand, is read after a moment: clips that
+/// are new get elements, clips that are gone lose theirs, and the others take the times of the file. What Beutl has added to an
+/// element that is removed, such as an effect, is reported.
+/// </para>
+/// <para>
+/// The sync does not know a thread: it asks its <see cref="IHtmlCompositionHost"/> to run what changes the scene, and what runs
+/// there is what the editor gets from the person.
+/// </para>
+/// </remarks>
+internal sealed partial class HtmlCompositionSync : IDisposable
+{
+    private static readonly ILogger s_logger = Log.CreateLogger<HtmlCompositionSync>();
+
+    // The sync that follows a scene, for whoever has the scene and wants to ask it something: there is one for a scene at a time.
+    private static readonly ConditionalWeakTable<Scene, HtmlCompositionSync> s_bySceneTable = [];
+
+    // How many changes are kept for whoever asks what happened, which is more than a person or an agent can have missed.
+    private const int MaxKeptChanges = 32;
+
+    // Two seconds that differ by less than this are the same: the file holds six places.
+    private const double Tolerance = HtmlCompositionWriter.Tolerance;
+
+    private readonly Scene _scene;
+    private readonly IHtmlCompositionHost _host;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, Placement> _placements = new(PathComparer);
+    private readonly Dictionary<Element, List<IDisposable>> _watched = new(ReferenceEqualityComparer.Instance);
+    private readonly Timer _flushTimer;
+    private readonly Timer _reloadTimer;
+    private readonly HashSet<string> _reloadPaths = new(PathComparer);
+    private readonly List<HtmlCompositionChanges> _keptChanges = [];
+    private readonly Dictionary<string, (long Ticks, long Length, double? Seconds)> _mediaLengths = new(PathComparer);
+    private int _suppressed;
+    private bool _started;
+    private bool _following;
+    private bool _disposed;
+
+    public HtmlCompositionSync(Scene scene, IHtmlCompositionHost host)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(host);
+        _scene = scene;
+        _host = host;
+        _flushTimer = new Timer(_ => RunFlush(), null, Timeout.Infinite, Timeout.Infinite);
+        _reloadTimer = new Timer(_ => RunReload(), null, Timeout.Infinite, Timeout.Infinite);
+    }
+
+    /// <summary>How long after the last edit of an element the file is written.</summary>
+    public TimeSpan WriteDelay { get; init; } = TimeSpan.FromMilliseconds(400);
+
+    /// <summary>How long after the last sign of a change in a folder the file in it is read.</summary>
+    public TimeSpan ReadDelay { get; init; } = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Whether to watch the folders of the files. A host that reads when it is asked to turns this off.</summary>
+    public bool Watches { get; init; } = true;
+
+    private static StringComparer PathComparer
+        => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    /// <summary>The sync that follows <paramref name="scene"/>, or null when none does.</summary>
+    public static HtmlCompositionSync? For(Scene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        return s_bySceneTable.TryGetValue(scene, out HtmlCompositionSync? sync) ? sync : null;
+    }
+
+    /// <summary>
+    /// What reading the files changed in the scene since this was last asked, oldest first, for the compositions whose elements changed
+    /// or whose clips left with something of Beutl's own on them. What is returned is forgotten.
+    /// </summary>
+    public IReadOnlyList<HtmlCompositionChanges> TakeChanges()
+    {
+        lock (_gate)
+        {
+            HtmlCompositionChanges[] taken = [.. _keptChanges];
+            _keptChanges.Clear();
+            return taken;
+        }
+    }
+
+    /// <summary>The files whose compositions have elements in the scene.</summary>
+    public IReadOnlyList<string> Paths
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _placements.Keys];
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts to follow the scene: reads each composition in it again, so that the elements are those of the files, and follows
+    /// the elements and the files from then on.
+    /// </summary>
+    public void Start()
+    {
+        ThrowIfDisposed();
+        _host.Invoke(() =>
+        {
+            if (_started)
+            {
+                return;
+            }
+
+            _started = true;
+            s_bySceneTable.AddOrUpdate(_scene, this);
+            _scene.Children.CollectionChanged += OnChildrenChanged;
+            foreach (Element element in _scene.Children.ToArray())
+            {
+                Track(element);
+            }
+
+            foreach (string path in Paths)
+            {
+                try
+                {
+                    ReconcileCore(path, force: true, historyName: null);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // A composition that cannot be followed is left as it is, and does not keep the scene from opening.
+                    s_logger.LogError(ex, "The composition {Path} could not be read when the scene was opened.", path);
+                }
+            }
+
+            _following = true;
+        });
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _flushTimer.Dispose();
+        _reloadTimer.Dispose();
+        lock (_gate)
+        {
+            foreach (Placement placement in _placements.Values)
+            {
+                placement.Watcher?.Dispose();
+            }
+
+            _placements.Clear();
+        }
+
+        if (_started)
+        {
+            if (s_bySceneTable.TryGetValue(_scene, out HtmlCompositionSync? registered) && ReferenceEquals(registered, this))
+            {
+                s_bySceneTable.Remove(_scene);
+            }
+
+            _scene.Children.CollectionChanged -= OnChildrenChanged;
+            foreach (List<IDisposable> subscriptions in _watched.Values)
+            {
+                foreach (IDisposable subscription in subscriptions)
+                {
+                    subscription.Dispose();
+                }
+            }
+
+            _watched.Clear();
+        }
+    }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+}

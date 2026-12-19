@@ -101,6 +101,29 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
+    public void The_elements_that_draw_the_page_hold_the_variables_it_declares_at_their_defaults_and_media_elements_hold_none()
+    {
+        File.WriteAllText(_file, Composition.Replace(
+            "<html>", """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]'>"""));
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+
+        var drawing = import.Elements.Select(e => (Element: e, Clips: e.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value).ToList())).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drawing.Where(d => d.Clips.Count == 1).Select(d => d.Element.Name.Value), Is.EqualTo(new[] { "index", "intro", "result", "title", "card" }));
+            foreach ((Element element, List<HtmlClip> clips) in drawing.Where(d => d.Clips.Count == 1))
+            {
+                Assert.That(clips[0].Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title", "size" }), element.Name.Value);
+                Assert.That(((HtmlTextVariable)clips[0].Variables[0]).Value.Value, Is.EqualTo("Hello"), element.Name.Value);
+                Assert.That(((HtmlNumberVariable)clips[0].Variables[1]).Value.Value, Is.EqualTo(48f), element.Name.Value);
+            }
+
+            Assert.That(import.Elements.SelectMany(e => e.Objects.OfType<HtmlClip>().Where(c => !c.IsEnabled.Value)).SelectMany(c => c.Variables), Is.Empty);
+        }
+    }
+
+    [Test]
     public void A_lane_far_beyond_what_a_timeline_shows_is_bounded_and_adding_the_composition_returns()
     {
         File.WriteAllText(_file, Composition.Replace(

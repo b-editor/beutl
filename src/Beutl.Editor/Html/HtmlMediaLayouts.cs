@@ -30,7 +30,15 @@ internal static class HtmlMediaLayouts
     // Where in the clip the browser is asked: just after it starts, and at the quarters, and just before it ends.
     private static readonly double[] s_samples = [0.02, 0.25, 0.5, 0.75, 0.98];
 
-    public static HtmlCompositionPlan Apply(HtmlCompositionPlan plan, HtmlCompositionServices services, CancellationToken cancellationToken = default)
+    /// <param name="plan">The plan of the composition.</param>
+    /// <param name="services">What the editor can tell about the files and the browser.</param>
+    /// <param name="cancellationToken">Cancels the wait for the browser.</param>
+    /// <param name="include">Which of the images and the videos to ask about; null for all of them.</param>
+    public static HtmlCompositionPlan Apply(
+        HtmlCompositionPlan plan,
+        HtmlCompositionServices services,
+        CancellationToken cancellationToken = default,
+        Func<HtmlPlannedElement, bool>? include = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(services);
@@ -45,7 +53,8 @@ internal static class HtmlMediaLayouts
         {
             if (item.Role == HtmlElementRole.Clip
                 && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } src }
-                && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null)
+                && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null
+                && (include is null || include(item)))
             {
                 candidates.Add(item);
             }

@@ -307,14 +307,43 @@ internal static partial class HtmlCompositionReader
 
     private static IReadOnlyList<HtmlClipInfo> Resolve(List<Draft> drafts, List<string> notes)
     {
-        var byId = drafts.ToDictionary(d => d.Id, StringComparer.Ordinal);
+        Dictionary<string, double?> starts = ResolveStarts(
+            [.. drafts.Select(d => new StartInput(d.Id, d.HasStart, d.ReferenceId, d.Value, d.Duration))], notes);
+
+        var clips = new List<HtmlClipInfo>(drafts.Count);
+        foreach (Draft draft in drafts)
+        {
+            double? start = starts[draft.Id];
+            clips.Add(new HtmlClipInfo(
+                draft.Id, draft.Kind, draft.Order, draft.StartText, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
+                start ?? 0, start is not null, draft.Duration, draft.DurationDeclared, draft.TrackIndex, draft.ZIndex, draft.Source,
+                draft.MediaStart, draft.PlaybackRate, draft.Volume, draft.HasAudio));
+        }
+
+        return clips;
+    }
+
+    /// <summary>What the start of a clip is worked out from.</summary>
+    /// <param name="Value">The seconds of an absolute start, or the offset that a relative one adds to the end of the clip it follows.</param>
+    internal readonly record struct StartInput(string Id, bool HasStart, string? ReferenceId, double Value, double? Duration);
+
+    /// <summary>
+    /// Works out where each clip starts. A clip that follows another is worked out after it, with a stack of its own and not by
+    /// calling back: a file can chain every clip to the one before it, as long as it likes. A clip that cannot be worked out, one
+    /// that follows itself included, has null, and a note says why.
+    /// </summary>
+    internal static Dictionary<string, double?> ResolveStarts(IReadOnlyList<StartInput> inputs, List<string> notes)
+    {
+        var byId = new Dictionary<string, StartInput>(StringComparer.Ordinal);
+        foreach (StartInput input in inputs)
+        {
+            byId.TryAdd(input.Id, input);
+        }
+
         var starts = new Dictionary<string, double?>(StringComparer.Ordinal);
         var visiting = new HashSet<string>(StringComparer.Ordinal);
-
-        // A clip that follows another is worked out after the one it follows. That is done with a stack of its own and not by
-        // calling back: a file can chain every clip to the one before it, as long as it likes.
         var stack = new Stack<string>();
-        foreach (Draft root in drafts)
+        foreach (StartInput root in inputs)
         {
             if (starts.ContainsKey(root.Id))
             {
@@ -326,29 +355,29 @@ internal static partial class HtmlCompositionReader
             while (stack.Count > 0)
             {
                 string id = stack.Peek();
-                Draft draft = byId[id];
-                if (!draft.HasStart)
+                StartInput input = byId[id];
+                if (!input.HasStart)
                 {
                     notes.Add($"The data-start of '{id}' is not a number or a reference to a clip.");
                     Finish(id, null);
                 }
-                else if (draft.ReferenceId is null)
+                else if (input.ReferenceId is null)
                 {
-                    Finish(id, Math.Max(0, draft.Value));
+                    Finish(id, Math.Max(0, input.Value));
                 }
-                else if (!byId.TryGetValue(draft.ReferenceId, out Draft? reference))
+                else if (!byId.TryGetValue(input.ReferenceId, out StartInput reference))
                 {
-                    notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which is not a clip of this composition.");
+                    notes.Add($"The data-start of '{id}' follows '{input.ReferenceId}', which is not a clip of this composition.");
                     Finish(id, null);
                 }
                 else if (reference.Duration is not { } referenceDuration)
                 {
-                    notes.Add($"The data-start of '{id}' follows '{draft.ReferenceId}', which has no known length.");
+                    notes.Add($"The data-start of '{id}' follows '{input.ReferenceId}', which has no known length.");
                     Finish(id, null);
                 }
                 else if (starts.TryGetValue(reference.Id, out double? referenceStart))
                 {
-                    Finish(id, referenceStart is { } known ? Math.Max(0, known + referenceDuration + draft.Value) : null);
+                    Finish(id, referenceStart is { } known ? Math.Max(0, known + referenceDuration + input.Value) : null);
                 }
                 else if (visiting.Contains(reference.Id))
                 {
@@ -364,24 +393,14 @@ internal static partial class HtmlCompositionReader
             }
         }
 
+        return starts;
+
         void Finish(string id, double? start)
         {
             starts[id] = start;
             visiting.Remove(id);
             stack.Pop();
         }
-
-        var clips = new List<HtmlClipInfo>(drafts.Count);
-        foreach (Draft draft in drafts)
-        {
-            double? start = starts[draft.Id];
-            clips.Add(new HtmlClipInfo(
-                draft.Id, draft.Kind, draft.Order, draft.StartText, draft.ReferenceId, draft.ReferenceId is null ? 0 : draft.Value,
-                start ?? 0, start is not null, draft.Duration, draft.DurationDeclared, draft.TrackIndex, draft.ZIndex, draft.Source,
-                draft.MediaStart, draft.PlaybackRate, draft.Volume, draft.HasAudio));
-        }
-
-        return clips;
     }
 
     // A clip before the references of its data-start are followed: Value is the seconds of an absolute start, or the offset

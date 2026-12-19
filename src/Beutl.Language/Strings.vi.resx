@@ -266,6 +266,18 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} đã được đọc lại từ đĩa.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>Các clip này không còn trong tệp, nên các phần tử của chúng đã bị xóa cùng với những gì đã thêm vào chúng trong Beutl: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>Không thể ghi các thay đổi vào tệp.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>Không tìm thấy tệp. Các clip của nó được giữ nguyên.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>Không thể đọc tệp. Các clip của nó được giữ nguyên.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Hãy lưu các chỉnh sửa chưa lưu và đợi các lượt xuất đang chạy hoàn tất trước khi mở lại dự án từ đĩa.</value>
   </data>

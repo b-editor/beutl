@@ -1,4 +1,4 @@
-﻿using Beutl.Media;
+﻿using Beutl.Media.Html;
 
 namespace Beutl.Editor.Html;
 
@@ -48,6 +48,7 @@ internal sealed record HtmlCompositionPlan(
     HtmlComposition Composition,
     IReadOnlyList<HtmlPlannedElement> Elements,
     IReadOnlyList<string> Notes,
+    IReadOnlyList<HtmlVariableDeclaration> Variables,
     IReadOnlyList<string>? LayoutNotes = null);
 
 /// <summary>Decides the elements of a composition: when each starts and how long it is, and the layer it is on.</summary>
@@ -165,7 +166,7 @@ internal static class HtmlCompositionPlanner
             }
         }
 
-        return new HtmlCompositionPlan(path, composition, elements, notes);
+        return new HtmlCompositionPlan(path, composition, elements, notes, HtmlVariableDeclaration.ReadMarkup(html));
     }
 
     /// <summary>The key that the layering gives the sound of a video.</summary>

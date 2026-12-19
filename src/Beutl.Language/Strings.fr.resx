@@ -266,6 +266,18 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} a été relu depuis le disque.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>Ces clips ne sont plus dans le fichier : leurs éléments ont été supprimés, avec ce qui leur avait été ajouté dans Beutl : {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>Les modifications n'ont pas pu être écrites dans le fichier.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>Le fichier est introuvable. Ses clips restent tels quels.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>Le fichier n'a pas pu être lu. Ses clips restent tels quels.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Enregistrez les modifications en attente et terminez les exportations en cours avant de rouvrir le projet depuis le disque.</value>
   </data>

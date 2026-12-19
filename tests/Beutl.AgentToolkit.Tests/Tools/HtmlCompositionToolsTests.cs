@@ -1,0 +1,105 @@
+﻿using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Sessions;
+using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.AgentToolkit.Tools;
+using Beutl.Editor.Html;
+using Beutl.Editor.Services;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.ProjectSystem;
+
+namespace Beutl.AgentToolkit.Tests.Tools;
+
+[TestFixture]
+public sealed class HtmlCompositionToolsTests
+{
+    private const string Composition = """
+        <!doctype html>
+        <html>
+        <head>
+        <style>#root { position: relative; width: 640px; height: 360px; } .clip { position: absolute; inset: 0; }</style>
+        </head>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+        </div>
+        </body>
+        </html>
+        """;
+
+    private string _root = null!;
+    private string _file = null!;
+    private FileSessionSource _source = null!;
+    private AgentSessionManager _manager = null!;
+    private FileEditingSession _session = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _root = TestWorkspace.CreateDirectory();
+        _file = Path.Combine(_root, "film.html");
+        File.WriteAllText(_file, Composition);
+        _source = new FileSessionSource(TestFonts.Manager);
+        _session = TestWorkspace.CreateFileSession(_source, new ProjectCreateOptions(
+            Path.Combine(_root, "demo.bep"), 640, 360, new Rational(30), TimeSpan.FromSeconds(10)));
+        _manager = new AgentSessionManager();
+        _manager.UseSource(_source);
+    }
+
+    [TearDown]
+    public void TearDown() => _source.Dispose();
+
+    private void Place()
+    {
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        _session.Invoke(() => HtmlCompositionImporter.Add(
+            _session.Scene, import, e => ElementFileNaming.GetUri(_session.Scene.Uri!, e.Id.Value), autoAdjustDuration: true));
+    }
+
+    private Element Named(string name) => _session.Scene.Children.Single(e => e.Name.Value == name);
+
+    [Test]
+    public void A_tool_that_moves_an_element_writes_the_start_of_its_clip_to_the_composition_by_the_time_it_returns()
+    {
+        Place();
+
+        _session.Invoke(() => Named("intro").Start.Value = MediaTime.FromSeconds(1.5));
+
+        string written = File.ReadAllText(_file);
+        Assert.That(written, Is.EqualTo(Composition.Replace(
+            """<section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">""",
+            """<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">""")));
+    }
+
+    [Test]
+    public void Reload_from_disk_reads_the_compositions_again_and_says_what_was_lost_with_the_clips_that_went()
+    {
+        Place();
+        // Something of Beutl's own on a clip, saved with the scene as the files that reload_from_disk compares with.
+        _session.Invoke(() => ((FilterEffectGroup)Named("title").Objects.OfType<HtmlClip>().Single().FilterEffect.Value!).Children.Add(new Blur()));
+        _session.Save(skipConflictCheck: false);
+        File.WriteAllText(_file, Composition
+            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
+            .Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        ReloadedComposition composition = result.Value!.Compositions!.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composition.Path, Is.EqualTo(_file));
+            Assert.That(composition.Added, Is.EqualTo(new[] { "outro" }));
+            Assert.That(composition.Removed, Is.EqualTo(new[] { "title" }));
+            LostClipAdditions lost = composition.Lost.Single();
+            Assert.That(lost.ClipId, Is.EqualTo("title"));
+            Assert.That(lost.Additions, Has.Some.Contain("FilterEffect"));
+            Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "outro" }));
+            Assert.That(Named("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+        }
+
+        ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
+        Assert.That(again.Value!.Compositions, Is.Null, "what has been told is not told twice");
+    }
+}

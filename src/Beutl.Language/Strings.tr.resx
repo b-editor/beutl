@@ -266,6 +266,18 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} dosyası diskten yeniden okundu.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>Bu klipler artık dosyada yok; öğeleri, Beutl'da onlara eklenenlerle birlikte kaldırıldı: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>Değişiklikler dosyaya yazılamadı.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>Dosya bulunamadı. Klipleri olduğu gibi kalır.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>Dosya okunamadı. Klipleri olduğu gibi kalır.</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Projeyi diskten yeniden açmadan önce kaydedilmemiş düzenlemeleri kaydedin ve etkin dışa aktarmaların bitmesini bekleyin.</value>
   </data>
