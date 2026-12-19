@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.Scene3DTab.ViewModels;
 using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Models;
 using Beutl.Language;
 using FluentAvalonia.UI.Controls;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
@@ -246,7 +247,7 @@ public sealed partial class Scene3DTabView : UserControl
             rename.IsEnabled = vm.CanRenameRow(row);
             delete.IsEnabled = vm.CanDeleteRow(row);
 
-            IReadOnlyList<Beutl.Graphics3D.Models.ModelCamera> cameras = vm.ModelCamerasOf(row);
+            IReadOnlyList<ModelCamera> cameras = vm.ModelCamerasOf(row);
             bool canUseCamera = vm.CanUseModelCamera(row);
             useCamera.IsVisible = cameras.Count == 1;
             useCamera.IsEnabled = canUseCamera;

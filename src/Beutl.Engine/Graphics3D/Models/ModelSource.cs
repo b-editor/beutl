@@ -528,7 +528,7 @@ public partial class ModelSource : EngineObject, IFileSource
             rotation = RoundNearInteger(
                 Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero), toZero: true);
             scale = RoundNearInteger(scale, toZero: false);
-            composed = Object3D.ComposeWorldMatrix(Matrix4x4.Identity, Vector3.Zero, position, rotation, scale) * parentComposed;
+            composed = Object3D.ComposeMatrix(position, rotation, scale) * parentComposed;
         }
 
         Matrix4x4 matrix = local * parentMatrix;

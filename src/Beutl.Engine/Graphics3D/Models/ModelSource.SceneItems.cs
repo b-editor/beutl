@@ -1,5 +1,6 @@
 ﻿using System.Numerics;
 using Beutl.Graphics3D.Lighting;
+using Beutl.Graphics3D.Meshes;
 using Silk.NET.Assimp;
 using AssimpCamera = Silk.NET.Assimp.Camera;
 using AssimpLight = Silk.NET.Assimp.Light;
@@ -35,29 +36,26 @@ public partial class ModelSource
     internal IReadOnlyList<ModelCamera> Cameras => _cameras;
     internal IReadOnlyList<ModelLight> Lights => _lights;
 
-    internal bool TryGetModelBounds(out Vector3 min, out Vector3 max)
+    /// <summary>
+    /// Gets the bounds of every mesh in the space of the model.
+    /// </summary>
+    internal IEnumerable<(Vector3 Min, Vector3 Max)> GetMeshBounds()
     {
-        min = new Vector3(float.PositiveInfinity);
-        max = new Vector3(float.NegativeInfinity);
-        bool any = false;
         foreach (var (local, matrix, _) in _meshes)
         {
-            foreach (var vertex in local.Vertices)
+            if (local.Vertices.IsEmpty) continue;
+
+            var min = new Vector3(float.PositiveInfinity);
+            var max = new Vector3(float.NegativeInfinity);
+            foreach (Vertex3D vertex in local.Vertices)
             {
                 Vector3 position = Vector3.Transform(vertex.Position, matrix);
                 min = Vector3.Min(min, position);
                 max = Vector3.Max(max, position);
-                any = true;
             }
-        }
 
-        if (!any)
-        {
-            min = Vector3.Zero;
-            max = Vector3.Zero;
+            yield return (min, max);
         }
-
-        return any;
     }
 
     private sealed unsafe class ModelSceneItemReader
@@ -67,6 +65,7 @@ public partial class ModelSource
         private readonly bool _isFbx;
         private readonly Dictionary<string, int> _camerasByName = new(StringComparer.Ordinal);
         private readonly Dictionary<string, int> _lightsByName = new(StringComparer.Ordinal);
+        private readonly Dictionary<ulong, int> _lightsByGltfIndex = [];
 
         public ModelSceneItemReader(Scene* scene, string path, bool isGltf)
         {
@@ -84,18 +83,31 @@ public partial class ModelSource
                 string name = scene->MLights[i]->MName.AsString;
                 if (!string.IsNullOrEmpty(name)) _lightsByName[name] = (int)i;
             }
+
+            if (isGltf) NumberGltfLights(scene->MRootNode);
+        }
+
+        // Assimp keeps only the lights that nodes use, in the order it first meets them: children before their parent.
+        private void NumberGltfLights(Node* node)
+        {
+            for (uint i = 0; i < node->MNumChildren; i++)
+                NumberGltfLights(node->MChildren[i]);
+            if (TryGetGltfLightIndex(node, out ulong index))
+                _lightsByGltfIndex.TryAdd(index, _lightsByGltfIndex.Count);
         }
 
         public void ReadNodeItems(
             Node* node, string nodeName, string? name, Matrix4x4 matrix,
             List<ModelCamera> cameras, List<ModelLight> lights)
         {
-            if (!string.IsNullOrEmpty(nodeName) && _camerasByName.TryGetValue(nodeName, out int cameraIndex))
+            if (_camerasByName.TryGetValue(nodeName, out int cameraIndex))
                 cameras.Add(ReadCamera(_scene->MCameras[cameraIndex], name, matrix));
 
-            int lightIndex;
-            if (!TryGetLightIndex(node, out lightIndex)
-                && (string.IsNullOrEmpty(nodeName) || !_lightsByName.TryGetValue(nodeName, out lightIndex)))
+            // Assimp names a light after the last node that uses it, so the name misses the others.
+            if (!(TryGetGltfLightIndex(node, out ulong gltfIndex)
+                    ? _lightsByGltfIndex.TryGetValue(gltfIndex, out int lightIndex)
+                    : _lightsByName.TryGetValue(nodeName, out lightIndex))
+                || lightIndex >= _scene->MNumLights)
                 return;
             if (ReadLight(_scene->MLights[lightIndex], node, name, matrix) is { } light)
                 lights.Add(light);
@@ -169,9 +181,9 @@ public partial class ModelSource
                 range);
         }
 
-        private bool TryGetLightIndex(Node* node, out int index)
+        private static bool TryGetGltfLightIndex(Node* node, out ulong index)
         {
-            index = -1;
+            index = 0;
             if (!TryGetMetadata(node->MMetaData, "extensions", MetadataType.Aimetadata, out MetadataEntry entry)
                 || entry.MData == null)
                 return false;
@@ -182,9 +194,7 @@ public partial class ModelSource
                 || entry.MData == null)
                 return false;
 
-            ulong value = *(ulong*)entry.MData;
-            if (value >= _scene->MNumLights) return false;
-            index = (int)value;
+            index = *(ulong*)entry.MData;
             return true;
         }
 

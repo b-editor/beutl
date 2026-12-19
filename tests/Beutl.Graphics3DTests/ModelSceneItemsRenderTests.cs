@@ -50,8 +50,7 @@ public sealed class ModelSceneItemsRenderTests
         };
         ApplyMaterial(model.Children, material);
 
-        Matrix4x4 world = Object3D.ComposeWorldMatrix(
-            Matrix4x4.Identity, Vector3.Zero,
+        Matrix4x4 world = Object3D.ComposeMatrix(
             model.Position.Value, model.Rotation.Value, model.Scale.Value);
         Camera3D camera = ModelSceneItems.CreateCamera(source, 0, world);
         IReadOnlyList<Light3D> placedLights = ModelSceneItems.CreateLights(source, world);

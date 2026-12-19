@@ -55,6 +55,26 @@ public sealed class ModelSceneItemsTests
         Assert.That(camera.Name.Value, Is.EqualTo("CamNode"));
     }
 
+    [TestCase(0f)]
+    [TestCase(-1e-5f)]
+    public void Camera_at_the_center_of_the_model_still_has_a_direction(float offset)
+    {
+        string path = WriteGltf(
+            "center.gltf",
+            [Node("CamNode", camera: 0, translation: [10, 0, 0]), Node("MeshNode", mesh: 0)],
+            [0, 1],
+            cameras: [PerspectiveCamera(60, 1, 0.1, 100)],
+            positions: [9, -1, -1 + offset, 11, 1, -1 + offset, 9, 1, 1 + offset]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        Camera3D camera = ModelSceneItems.CreateCamera(source, 0, Matrix4x4.CreateScale(100f));
+
+        AssertVector(camera.Position.Value, new Vector3(1000, 0, 0));
+        AssertVector(Direction(camera), new Vector3(0, 0, 1));
+        Assert.That(Vector3.Distance(camera.Target.Value, camera.Position.Value), Is.GreaterThan(1f));
+    }
+
     [Test]
     public void Gltf_camera_without_aspect_or_far_plane_uses_one_aspect_and_the_tool_far_plane()
     {
@@ -176,13 +196,7 @@ public sealed class ModelSceneItemsTests
     [Test]
     public void Fbx_camera_doubles_the_half_field_of_view_and_follows_its_node()
     {
-        string path = WriteFbxCamera(
-            "camera.fbx",
-            40,
-            16,
-            9,
-            translation: "1,2,3",
-            rotation: "0,90,0");
+        string path = WriteFbxCamera("camera.fbx", translation: "1,2,3", rotation: "0,90,0");
         var source = new ModelSource();
         source.ReadFrom(new Uri(path));
 
@@ -379,9 +393,9 @@ public sealed class ModelSceneItemsTests
         Assert.Multiple(() =>
         {
             Assert.That(light.Color.Value.A, Is.EqualTo(255));
-            Assert.That(light.Color.Value.R, Is.EqualTo(254));
-            Assert.That(light.Color.Value.G, Is.EqualTo(187));
-            Assert.That(light.Color.Value.B, Is.EqualTo(136));
+            Assert.That(light.Color.Value.R, Is.EqualTo(255));
+            Assert.That(light.Color.Value.G, Is.EqualTo(188));
+            Assert.That(light.Color.Value.B, Is.EqualTo(137));
             Assert.That(light.Intensity.Value, Is.EqualTo(1f).Within(1e-5f));
         });
     }
@@ -529,6 +543,30 @@ public sealed class ModelSceneItemsTests
     }
 
     [Test]
+    public void A_large_floor_does_not_make_a_lamp_too_bright_for_the_other_meshes()
+    {
+        string path = WriteGltf(
+            "floor.gltf",
+            [
+                Node("Lamp", light: 0, translation: [0, 2, 0]),
+                Node("Floor", mesh: 0, scale: [1000, 1000, 1000]),
+                Node("Part", mesh: 0),
+                Node("Other part", mesh: 0),
+            ],
+            [0, 1, 2, 3],
+            lights: [Light("point", [1, 1, 1], 1)],
+            positions: [-1, 0, 0, 1, 0, 0, -1, 0, 0]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        var light = (PointLight3D)ModelSceneItems.CreateLights(source, Matrix4x4.CreateScale(100f)).Single();
+
+        // Intensity 1 at the parts, 2 units below.
+        Assert.That(light.Intensity.Value, Is.EqualTo(1f));
+        Assert.That(light.QuadraticAttenuation.Value * 200f * 200f, Is.EqualTo(1f).Within(1e-4f));
+    }
+
+    [Test]
     public void One_gltf_light_used_by_three_nodes_becomes_three_lights_and_unnamed_nodes_have_no_name()
     {
         string path = WriteGltf(
@@ -556,6 +594,38 @@ public sealed class ModelSceneItemsTests
         Assert.That(lights, Has.Count.EqualTo(3));
         Assert.That(lights.Cast<PointLight3D>().Select(light => light.Position.Value),
             Is.EqualTo(new Vector3[] { new(1, 0, 0), new(2, 0, 0), new(3, 0, 0) }));
+    }
+
+    [Test]
+    public void Gltf_lights_used_in_another_order_than_in_the_file_stay_with_their_nodes()
+    {
+        string path = WriteGltf(
+            "light-order.gltf",
+            [
+                Node("Uses 3", light: 3, children: [1]),
+                Node("Uses 1", light: 1),
+                Node("Uses 2", light: 2),
+                Node("Uses 3 too", light: 3),
+            ],
+            [2, 0, 3],
+            lights:
+            [
+                Light("directional", [1, 1, 1], 100),
+                Light("point", [1, 1, 1], 101),
+                SpotLight([1, 1, 1], 102, 0.2, 0.4),
+                Light("directional", [1, 1, 1], 103),
+            ]);
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        Assert.That(source.Lights.Select(light => (light.Name, light.Type, light.Color.X)), Is.EqualTo(new[]
+        {
+            ("Uses 2", LightType.Spot, 102f),
+            ("Uses 3", LightType.Directional, 103f),
+            ("Uses 1", LightType.Point, 101f),
+            ("Uses 3 too", LightType.Directional, 103f),
+        }));
     }
 
     [Test]
@@ -849,198 +919,41 @@ public sealed class ModelSceneItemsTests
         return path;
     }
 
-    private string WriteFbxCamera(
-        string fileName, double fieldOfView, double aspectWidth, double aspectHeight,
-        string translation, string rotation)
-    {
-        string path = Path.Combine(_root, fileName);
-        File.WriteAllText(path, $$"""
-            ; FBX 7.4.0 project file
-            FBXHeaderExtension:  {
-            	FBXHeaderVersion: 1003
-            	FBXVersion: 7400
-            }
-            GlobalSettings:  {
-            	Version: 1000
-            	Properties70:  {
-            		P: "UpAxis", "int", "Integer", "",1
-            		P: "UpAxisSign", "int", "Integer", "",1
-            		P: "FrontAxis", "int", "Integer", "",2
-            		P: "FrontAxisSign", "int", "Integer", "",1
-            		P: "CoordAxis", "int", "Integer", "",0
-            		P: "CoordAxisSign", "int", "Integer", "",1
-            		P: "UnitScaleFactor", "double", "Number", "",1
-            	}
-            }
-            Objects:  {
-            	Geometry: 1000, "Geometry::DummyMesh", "Mesh" {
-            		Vertices: *9 {
-            			a: 0,0,0,1,0,0,0,1,0
-            		}
-            		PolygonVertexIndex: *3 {
-            			a: 0,1,-3
-            		}
-            		GeometryVersion: 124
-            	}
-            	Model: 2001, "Model::Dummy", "Mesh" {
-            		Version: 232
-            		Shading: T
-            		Culling: "CullingOff"
-            	}
+    private string WriteFbxCamera(string fileName, string translation, string rotation)
+        => WriteFbx(fileName, $$"""
             	Model: 2000, "Model::CamNode", "Camera" {
             		Version: 232
             		Properties70:  {
             			P: "Lcl Translation", "Lcl Translation", "", "A",{{translation}}
             			P: "Lcl Rotation", "Lcl Rotation", "", "A",{{rotation}}
             		}
-            		Shading: T
-            		Culling: "CullingOff"
             	}
-            	NodeAttribute: 3000, "NodeAttribute::MyCam", "Camera" {
-            		TypeFlags: "Camera"
-            		Properties70:  {
-            			P: "Position", "Vector3D", "Vector", "",0,0,0
-            			P: "UpVector", "Vector3D", "Vector", "",0,1,0
-            			P: "LookAt", "Vector3D", "Vector", "",0,0,-1
-            			P: "FieldOfView", "Number", "Number", "",{{fieldOfView}}
-            			P: "AspectWidth", "double", "Number", "",{{aspectWidth}}
-            			P: "AspectHeight", "double", "Number", "",{{aspectHeight}}
-            			P: "NearPlane", "double", "Number", "",0.5
-            			P: "FarPlane", "double", "Number", "",50
-            		}
-            	}
-            }
-            Connections:  {
-            	C: "OO",2000,0
-            	C: "OO",3000,2000
-            	C: "OO",2001,0
-            	C: "OO",1000,2001
-            }
-            """);
-        return path;
-    }
+            """ + FbxCameraAttribute, "C: \"OO\",2000,0", "C: \"OO\",3000,2000");
 
     private string WriteFbxMirroredCamera(string fileName)
-    {
-        string path = Path.Combine(_root, fileName);
-        File.WriteAllText(path, $$"""
-            ; FBX 7.4.0 project file
-            FBXHeaderExtension:  {
-            	FBXHeaderVersion: 1003
-            	FBXVersion: 7400
-            }
-            GlobalSettings:  {
-            	Version: 1000
-            	Properties70:  {
-            		P: "UpAxis", "int", "Integer", "",1
-            		P: "UpAxisSign", "int", "Integer", "",1
-            		P: "FrontAxis", "int", "Integer", "",2
-            		P: "FrontAxisSign", "int", "Integer", "",1
-            		P: "CoordAxis", "int", "Integer", "",0
-            		P: "CoordAxisSign", "int", "Integer", "",1
-            		P: "UnitScaleFactor", "double", "Number", "",1
-            	}
-            }
-            Objects:  {
-            	Geometry: 1000, "Geometry::DummyMesh", "Mesh" {
-            		Vertices: *9 {
-            			a: 0,0,0,1,0,0,0,1,0
-            		}
-            		PolygonVertexIndex: *3 {
-            			a: 0,1,-3
-            		}
-            		GeometryVersion: 124
-            	}
-            	Model: 2002, "Model::Dummy", "Mesh" {
-            		Version: 232
-            		Shading: T
-            		Culling: "CullingOff"
-            	}
-            	Model: 2000, "Model::MirrorParent", "Null" {
+        => WriteFbx(fileName, """
+            	Model: 2002, "Model::MirrorParent", "Null" {
             		Version: 232
             		Properties70:  {
             			P: "Lcl Translation", "Lcl Translation", "", "A",10,20,30
             			P: "Lcl Scaling", "Lcl Scaling", "", "A",-1,1,1
             		}
-            		Shading: T
-            		Culling: "CullingOff"
             	}
-            	Model: 2001, "Model::CamNode", "Camera" {
+            	Model: 2000, "Model::CamNode", "Camera" {
             		Version: 232
             		Properties70:  {
             			P: "Lcl Translation", "Lcl Translation", "", "A",1,0,0
             		}
-            		Shading: T
-            		Culling: "CullingOff"
             	}
-            	NodeAttribute: 3000, "NodeAttribute::MyCam", "Camera" {
-            		TypeFlags: "Camera"
-            		Properties70:  {
-            			P: "Position", "Vector3D", "Vector", "",0,0,0
-            			P: "UpVector", "Vector3D", "Vector", "",0,1,0
-            			P: "LookAt", "Vector3D", "Vector", "",0,0,-1
-            			P: "FieldOfView", "Number", "Number", "",40
-            			P: "AspectWidth", "double", "Number", "",16
-            			P: "AspectHeight", "double", "Number", "",9
-            			P: "NearPlane", "double", "Number", "",0.5
-            			P: "FarPlane", "double", "Number", "",50
-            		}
-            	}
-            }
-            Connections:  {
-            	C: "OO",2000,0
-            	C: "OO",2001,2000
-            	C: "OO",3000,2001
-            	C: "OO",2002,0
-            	C: "OO",1000,2002
-            }
-            """);
-        return path;
-    }
+            """ + FbxCameraAttribute, "C: \"OO\",2002,0", "C: \"OO\",2000,2002", "C: \"OO\",3000,2000");
 
     private string WriteFbxSpot(string fileName, double innerAngle, double outerAngle, string translation)
-    {
-        string path = Path.Combine(_root, fileName);
-        File.WriteAllText(path, $$"""
-            ; FBX 7.4.0 project file
-            FBXHeaderExtension:  {
-            	FBXHeaderVersion: 1003
-            	FBXVersion: 7400
-            }
-            GlobalSettings:  {
-            	Version: 1000
-            	Properties70:  {
-            		P: "UpAxis", "int", "Integer", "",1
-            		P: "UpAxisSign", "int", "Integer", "",1
-            		P: "FrontAxis", "int", "Integer", "",2
-            		P: "FrontAxisSign", "int", "Integer", "",1
-            		P: "CoordAxis", "int", "Integer", "",0
-            		P: "CoordAxisSign", "int", "Integer", "",1
-            		P: "UnitScaleFactor", "double", "Number", "",1
-            	}
-            }
-            Objects:  {
-            	Geometry: 1000, "Geometry::DummyMesh", "Mesh" {
-            		Vertices: *9 {
-            			a: 0,0,0,1,0,0,0,1,0
-            		}
-            		PolygonVertexIndex: *3 {
-            			a: 0,1,-3
-            		}
-            		GeometryVersion: 124
-            	}
-            	Model: 2001, "Model::Dummy", "Mesh" {
-            		Version: 232
-            		Shading: T
-            		Culling: "CullingOff"
-            	}
+        => WriteFbx(fileName, $$"""
             	Model: 2000, "Model::LightNode", "Light" {
             		Version: 232
             		Properties70:  {
             			P: "Lcl Translation", "Lcl Translation", "", "A",{{translation}}
             		}
-            		Shading: T
-            		Culling: "CullingOff"
             	}
             	NodeAttribute: 3000, "NodeAttribute::MyLight", "Light" {
             		TypeFlags: "Light"
@@ -1052,12 +965,57 @@ public sealed class ModelSceneItemsTests
             			P: "OuterAngle", "double", "Number", "", {{outerAngle}}
             		}
             	}
+            """, "C: \"OO\",2000,0", "C: \"OO\",3000,2000");
+
+    private const string FbxCameraAttribute = """
+
+            	NodeAttribute: 3000, "NodeAttribute::MyCam", "Camera" {
+            		TypeFlags: "Camera"
+            		Properties70:  {
+            			P: "FieldOfView", "Number", "Number", "",40
+            			P: "AspectWidth", "double", "Number", "",16
+            			P: "AspectHeight", "double", "Number", "",9
+            			P: "NearPlane", "double", "Number", "",0.5
+            			P: "FarPlane", "double", "Number", "",50
+            		}
+            	}
+            """;
+
+    private string WriteFbx(string fileName, string objects, params string[] connections)
+    {
+        string path = Path.Combine(_root, fileName);
+        File.WriteAllText(path, $$"""
+            ; FBX 7.4.0 project file
+            FBXHeaderExtension:  {
+            	FBXHeaderVersion: 1003
+            	FBXVersion: 7400
+            }
+            GlobalSettings:  {
+            	Version: 1000
+            	Properties70:  {
+            		P: "UpAxis", "int", "Integer", "",1
+            		P: "UpAxisSign", "int", "Integer", "",1
+            	}
+            }
+            Objects:  {
+            	Geometry: 1000, "Geometry::DummyMesh", "Mesh" {
+            		Vertices: *9 {
+            			a: 0,0,0,1,0,0,0,1,0
+            		}
+            		PolygonVertexIndex: *3 {
+            			a: 0,1,-3
+            		}
+            		GeometryVersion: 124
+            	}
+            	Model: 2001, "Model::Dummy", "Mesh" {
+            		Version: 232
+            	}
+            {{objects}}
             }
             Connections:  {
-            	C: "OO",2000,0
-            	C: "OO",3000,2000
             	C: "OO",2001,0
             	C: "OO",1000,2001
+            	{{string.Join("\n\t", connections)}}
             }
             """);
         return path;

@@ -1188,9 +1188,10 @@ public sealed class Scene3DTabTests
                 });
                 TopLevel top = TopLevel.GetTopLevel(cameraMenu)!;
                 top.MouseMove(HeadlessTestHelpers.Center(cameraMenu, top));
-                await Task.Delay(600);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => TopLevel.GetTopLevel(cameraMenu.Items.OfType<FAMenuFlyoutItem>().First()) is not null,
+                    message: "The submenu did not open.");
                 HeadlessTestHelpers.Render(3);
-                Assert.That(TopLevel.GetTopLevel(cameraMenu.Items.OfType<FAMenuFlyoutItem>().First()), Is.Not.Null);
                 TestContext.Out.WriteLine("Capture several cameras submenu: " +
                     ThemeCaptureTests.Capture(window, "scene3d-model-menu-cameras-submenu.png"));
                 menu.Hide();

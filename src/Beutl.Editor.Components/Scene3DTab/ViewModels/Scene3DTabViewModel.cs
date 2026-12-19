@@ -608,27 +608,21 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     internal static Matrix4x4 EvaluateModelWorldMatrix(Scene3DItemViewModel row, CompositionContext context)
     {
-        Matrix4x4 world = ComposeLocal(row.Object, context);
-        for (Scene3DItemViewModel? parent = row.Parent; parent?.Object is Group3D group; parent = parent.Parent)
-            world *= ComposeLocal(group, context);
-        return world;
+        Matrix4x4 world = Matrix4x4.Identity;
+        for (Scene3DItemViewModel? current = row; current?.Object is Object3D obj; current = current.Parent)
+        {
+            world *= Object3D.ComposeMatrix(
+                obj.Position.Evaluate(context), obj.Rotation.Evaluate(context), obj.Scale.Evaluate(context));
+        }
 
-        static Matrix4x4 ComposeLocal(EngineObject obj, CompositionContext context)
-            => obj is Object3D object3D
-                ? Object3D.ComposeWorldMatrix(
-                    Matrix4x4.Identity,
-                    Vector3.Zero,
-                    object3D.Position.Evaluate(context),
-                    object3D.Rotation.Evaluate(context),
-                    object3D.Scale.Evaluate(context))
-                : Matrix4x4.Identity;
+        return world;
     }
 
     private Matrix4x4 ModelWorldMatrixOf(Scene3DItemViewModel row)
         => EvaluateModelWorldMatrix(row, new CompositionContext(CurrentTime));
 
     private static ModelSource? ModelSourceOf(Scene3DItemViewModel row)
-        => row.Object is Model3D model && model.Source.Value is { } source ? source : null;
+        => (row.Object as Model3D)?.Source.Value;
 
     private static Element? SceneElementOf(Scene3DItemViewModel row)
     {
