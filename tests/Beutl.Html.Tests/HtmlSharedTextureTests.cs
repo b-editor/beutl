@@ -168,6 +168,7 @@ public sealed class HtmlSharedTextureTests
             for (int i = 0; i < times.Length; i++)
             {
                 (int largest, int position) = LargestDifference(fromTextures[i], fromMemory[i]);
+                TestContext.Out.WriteLine($"{times[i]} s: the texture and memory frames differ by at most {largest}");
                 Assert.That(largest, Is.LessThanOrEqualTo(2), $"The frames at {times[i]} s differ by {largest} at pixel {position}.");
                 // A frame that is empty on both sides would agree as well: the box is where the page puts it.
                 Assert.That(Opaque(fromTextures[i]), Is.GreaterThan(0), $"The texture frame at {times[i]} s draws something.");
