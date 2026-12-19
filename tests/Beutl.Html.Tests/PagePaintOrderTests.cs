@@ -15,7 +15,7 @@ public class PagePaintOrderTests
     }
 
     [Test]
-    public void Clips_are_ranked_from_the_one_painted_first_and_those_that_paint_nothing_are_left_out()
+    public void Clips_are_ranked_from_the_one_painted_first_and_those_that_paint_nothing_have_0()
     {
         // html > body > three divs, a, b and c. The browser paints b first, then a; c has a box that is not painted.
         IReadOnlyList<PageClipFact> facts = Read(
@@ -28,7 +28,25 @@ public class PagePaintOrderTests
             """,
             "a", "b", "c");
 
-        Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("b", 1), ("a", 2) }));
+        Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("b", 1), ("a", 2), ("c", 0) }));
+    }
+
+    [Test]
+    public void Clips_in_the_layer_of_the_page_are_ranked_and_a_clip_without_a_box_has_0()
+    {
+        // The browser gives the layer of the root element the order 1, and the clips that are not positioned are in it. They are painted in
+        // the order of the document, and are not taken for clips that paint nothing. The clip "gone" has no box, as one that is not displayed.
+        IReadOnlyList<PageClipFact> facts = Read(
+            """
+            { "strings": ["html", "body", "div", "id", "first", "second", "gone"],
+              "documents": [ {
+                "nodes": { "parentIndex": [-1, 0, 1, 1, 1],
+                           "attributes": [[], [], [3, 4], [3, 5], [3, 6]] },
+                "layout": { "nodeIndex": [0, 1, 2, 3], "paintOrders": [1, 1, 1, 1] } } ] }
+            """,
+            "first", "second", "gone");
+
+        Assert.That(facts.Select(f => (f.Id, f.PaintOrder)), Is.EqualTo(new[] { ("first", 1), ("second", 2), ("gone", 0) }));
     }
 
     [Test]

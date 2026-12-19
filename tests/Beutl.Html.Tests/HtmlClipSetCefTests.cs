@@ -151,11 +151,15 @@ public sealed class HtmlClipSetCefTests
         Assert.That(atTwoAndAHalf, Is.Not.Null);
         using (Assert.EnterMultipleScope())
         {
-            // The z-indexes of the page are 1, 2, 3 and 4. The clips that it hides at the time, which paint nothing, are not listed.
-            Assert.That(atOneAndAHalf!.Keys, Is.EquivalentTo(new[] { "a", "b", "logo" }));
+            // The z-indexes of the page are 1, 2, 3 and 4. A clip that it hides at the time is there and paints nothing, which is 0.
+            Assert.That(atOneAndAHalf!.Keys, Is.EquivalentTo(new[] { "a", "b", "c", "logo" }));
+            Assert.That(atOneAndAHalf["c"], Is.Zero);
+            Assert.That(atOneAndAHalf["a"], Is.GreaterThan(0));
             Assert.That(atOneAndAHalf["a"], Is.LessThan(atOneAndAHalf["b"]));
             Assert.That(atOneAndAHalf["b"], Is.LessThan(atOneAndAHalf["logo"]));
-            Assert.That(atTwoAndAHalf!.Keys, Is.EquivalentTo(new[] { "b", "c", "logo" }));
+            Assert.That(atTwoAndAHalf!.Keys, Is.EquivalentTo(new[] { "a", "b", "c", "logo" }));
+            Assert.That(atTwoAndAHalf["a"], Is.Zero);
+            Assert.That(atTwoAndAHalf["b"], Is.GreaterThan(0));
             Assert.That(atTwoAndAHalf["b"], Is.LessThan(atTwoAndAHalf["c"]));
             Assert.That(atTwoAndAHalf["c"], Is.LessThan(atTwoAndAHalf["logo"]));
         }
@@ -167,12 +171,19 @@ public sealed class HtmlClipSetCefTests
         using IHtmlPage page = Open();
 
         // A render that names only a hides b and everything else of the page. The order that is asked next is of the page, in which b is
-        // there at 1.5 s: a clip that a render hid is not a clip that the page does not paint.
+        // painted at 1.5 s: a clip that a render hid is not a clip that the page does not paint. The page hides c at that time.
         using Bitmap onlyA = page.Render(1.5, null, HtmlClipSet.ForClip("a"), CancellationToken.None);
         IReadOnlyDictionary<string, int>? order = page.GetPaintOrder(1.5, null, CancellationToken.None);
 
         Assert.That(order, Is.Not.Null);
-        Assert.That(order!.Keys, Is.EquivalentTo(new[] { "a", "b", "logo" }));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(order!.Keys, Is.EquivalentTo(new[] { "a", "b", "c", "logo" }));
+            Assert.That(order["a"], Is.GreaterThan(0));
+            Assert.That(order["b"], Is.GreaterThan(0));
+            Assert.That(order["logo"], Is.GreaterThan(0));
+            Assert.That(order["c"], Is.Zero);
+        }
     }
 
     [Test]

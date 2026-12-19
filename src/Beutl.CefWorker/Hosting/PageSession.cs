@@ -36,7 +36,10 @@ internal sealed record ClipSelection(bool IncludePage, IReadOnlyList<string> Cli
 
 /// <summary>What the page says of one top-level timed clip.</summary>
 /// <param name="Id">The <c>id</c> of the clip.</param>
-/// <param name="PaintOrder">Where the browser paints the clip among the clips it paints: 1 for the lowest, and a greater one is above.</param>
+/// <param name="PaintOrder">
+/// Where the browser paints the clip among the clips it paints: 1 for the lowest, and a greater one is above. 0 for a clip that the page
+/// has and that paints nothing, such as one that is not displayed or is hidden.
+/// </param>
 internal sealed record PageClipFact(string Id, int PaintOrder);
 /// <summary>Where the browser laid out one element of a page, and what it does to it that a timeline cannot do.</summary>
 internal sealed record PageClipMeasure(
@@ -725,7 +728,8 @@ internal sealed class PageSession : IPageEvents
     /// Ranks the clips <paramref name="ids"/> by where the browser paints them, from a DOM snapshot: a clip is where the first of the boxes
     /// of the element that has the <c>id</c>, and of everything in it, is painted, which counts the page's stacking contexts and
     /// z-indexes; clips that are in one stacking context, such as boxes in the flow of the page, are painted in the order of the document.
-    /// A clip that paints nothing, such as one that is not displayed or is hidden, is left out.
+    /// A clip that the page has and that paints nothing, such as one that is not displayed or is hidden, has 0, which says that it does
+    /// not matter where it is; an id that the snapshot does not have is left out, since nothing is known of it.
     /// </summary>
     internal static IReadOnlyList<PageClipFact> ReadPaintOrder(JsonElement snapshot, IReadOnlyList<string> ids)
     {
@@ -789,20 +793,35 @@ internal sealed class PageSession : IPageEvents
         }
 
         var painted = new List<(string Id, int Order, int Node)>(ids.Count);
+        var unpainted = new List<string>();
         foreach (string id in ids)
         {
-            if (nodeOfId.TryGetValue(id, out int index) && smallest[index] != int.MaxValue)
+            if (!nodeOfId.TryGetValue(id, out int index))
+            {
+                continue;
+            }
+
+            if (smallest[index] != int.MaxValue)
             {
                 painted.Add((id, smallest[index], index));
+            }
+            else
+            {
+                unpainted.Add(id);
             }
         }
 
         // Boxes of one stacking context share an order, and are painted in the order of the document.
         painted.Sort(static (x, y) => x.Order != y.Order ? x.Order.CompareTo(y.Order) : x.Node.CompareTo(y.Node));
-        var facts = new List<PageClipFact>(painted.Count);
+        var facts = new List<PageClipFact>(painted.Count + unpainted.Count);
         for (int i = 0; i < painted.Count; i++)
         {
             facts.Add(new PageClipFact(painted[i].Id, i + 1));
+        }
+
+        foreach (string id in unpainted)
+        {
+            facts.Add(new PageClipFact(id, 0));
         }
 
         return facts;

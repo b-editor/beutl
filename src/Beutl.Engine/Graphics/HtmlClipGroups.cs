@@ -161,35 +161,41 @@ internal sealed class HtmlGroupRegistry
 
         var part = new List<(HtmlClip.Resource Clip, HtmlGroupCandidate Candidate)>(run.Count);
         bool hasClip = false;
-        // Where the page paints the last clip of the part that it paints at all; 0 while there is none. A clip that the page does not
-        // paint, because it hides it or does not have it, is where it does not matter.
+        // Where the page paints the last clip of the part that it paints at all; 0 while there is none. A clip that the page has and does
+        // not paint, because it hides it, is where it does not matter.
         int lastRank = 0;
+        // Whether the part holds a clip that the page did not say anything of, which may paint where the timeline does not expect it: no
+        // clip goes with it, whichever side of it.
+        bool unknown = false;
         foreach ((HtmlClip.Resource Clip, HtmlGroupCandidate Candidate) member in run)
         {
             bool isPage = member.Candidate.ClipId.Length == 0;
             int rank = 0;
-            if (!isPage)
+            bool known = false;
+            if (!isPage && order is not null)
             {
-                order?.TryGetValue(member.Candidate.ClipId, out rank);
+                known = order.TryGetValue(member.Candidate.ClipId, out rank);
             }
 
             // The page itself is under every clip, so it does not go above one that paints. A page that cannot say how it paints keeps
-            // its clips apart.
+            // its clips apart, and so does a clip that the page does not have in its answer.
             bool above = isPage
-                ? !hasClip || (order is not null && lastRank == 0)
-                : !hasClip || (order is not null && (rank == 0 || lastRank < rank));
+                ? !hasClip || (order is not null && lastRank == 0 && !unknown)
+                : !hasClip || (known && !unknown && (rank == 0 || lastRank < rank));
             if (!above)
             {
                 Assign(part, ref assignments);
                 part.Clear();
                 hasClip = false;
                 lastRank = 0;
+                unknown = false;
             }
 
             part.Add(member);
             if (!isPage)
             {
                 hasClip = true;
+                unknown |= !known;
                 if (rank > 0)
                 {
                     lastRank = rank;

@@ -41,8 +41,10 @@ page, and is seeked with it), and the style is taken away for a frame of the who
 The engine draws the clips of a composition that sit next to each other on the timeline in one such frame, and splits them where
 a Beutl element goes between them or Beutl changes one of them alone. Where it asks for clips in one frame it first asks the page how
 it paints them (`QueryHtmlPage`): the worker seeks the page, takes the browser's DOM snapshot with its paint order, and ranks the
-clips that paint, from the lowest, with boxes in one stacking context in the order of the document. The engine keeps the clips of
-a group together only where the timeline agrees with that order, so that a layer the user moved in the timeline is still in front.
+clips that paint, from the lowest, with boxes in one stacking context in the order of the document. A clip that the page has and
+that paints nothing, such as one that is hidden, is said to have 0, and one that it does not have is left out of the answer. The
+engine keeps the clips of a group together only where the timeline agrees with that order, so that a layer the user moved in the
+timeline is still in front, and it does not group a clip that the answer leaves out with the clips around it.
 A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
 time. The question costs the snapshot, which grows with the number of nodes in the page: a fraction of a millisecond more than a
 render for a small page, and a few milliseconds for a thousand boxes.

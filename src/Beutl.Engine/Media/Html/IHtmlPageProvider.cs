@@ -109,12 +109,16 @@ public interface IHtmlPage : IDisposable
 
     /// <summary>
     /// Says in what order the page paints the top-level timed clips of the composition: a clip with a greater number is painted above one
-    /// with a smaller number, where the page is at <paramref name="seconds"/>. A clip that the page does not show has no number.
+    /// with a smaller number, where the page is at <paramref name="seconds"/>.
     /// </summary>
     /// <param name="seconds">The time handed to <c>seek</c>, so that clips that the page builds in its seek are there.</param>
     /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The number of each clip by its <c>id</c>, or null when the page cannot say, which is what the default does.</returns>
+    /// <returns>
+    /// The number of each clip by its <c>id</c>, counted from 1: 0 for a clip that the page has and that paints nothing at that time, which
+    /// is where it does not matter. A clip that is not in the answer is one that the page does not know, and the engine does not draw it
+    /// together with the clips around it. Null when the page cannot say, which is what the default does.
+    /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     /// <remarks>
     /// A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that

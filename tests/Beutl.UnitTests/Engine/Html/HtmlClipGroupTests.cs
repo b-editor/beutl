@@ -352,11 +352,11 @@ public sealed class HtmlClipGroupTests
     }
 
     [Test]
-    public void A_clip_that_the_page_does_not_paint_is_where_the_order_does_not_matter()
+    public void A_clip_that_the_page_has_and_does_not_paint_is_where_the_order_does_not_matter()
     {
         FakeHtmlPageProvider provider = CreateProvider();
-        // The page paints a under c and says nothing of b.
-        provider.PaintOrder = new Dictionary<string, int> { ["a"] = 1, ["c"] = 2 };
+        // The page paints a under c, and has b, which it does not paint: 0.
+        provider.PaintOrder = new Dictionary<string, int> { ["a"] = 1, ["b"] = 0, ["c"] = 2 };
 
         WithScene(provider, (scene, renderer) =>
         {
@@ -366,6 +366,25 @@ public sealed class HtmlClipGroupTests
             Assert.That(
                 provider.RenderedParts.Select(r => r.Parts?.ToString()),
                 Is.EquivalentTo(new[] { "page+a+b+c" }));
+        });
+    }
+
+    [Test]
+    public void A_clip_that_the_page_says_nothing_of_is_drawn_apart_from_the_clips_around_it()
+    {
+        FakeHtmlPageProvider provider = CreateProvider();
+        // The page says where it paints a and c, and does not have b in its answer: it may paint it where the timeline does not expect it.
+        provider.PaintOrder = new Dictionary<string, int> { ["a"] = 1, ["c"] = 2 };
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddClips(scene, ("", 0), ("a", 1), ("b", 2), ("c", 3));
+            RenderFrame(renderer, 1).Dispose();
+
+            Assert.That(
+                provider.RenderedParts.Select(r => r.Parts?.ToString()),
+                Is.EquivalentTo(new[] { "page+a", "b", "c" }),
+                "b is neither with a nor with c, whichever side of it they are");
         });
     }
 

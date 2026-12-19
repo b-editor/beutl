@@ -33,6 +33,7 @@ public sealed class HtmlGroupedRenderCefTests
     private string _scratch = null!;
     private string _folder = null!;
     private string _orderFolder = null!;
+    private string _staticFolder = null!;
 
     [SetUp]
     public void SetUp()
@@ -44,6 +45,7 @@ public sealed class HtmlGroupedRenderCefTests
         _scratch = Path.Combine(Path.GetTempPath(), "beutl-html-grouped-" + Guid.NewGuid().ToString("N"));
         _folder = CefTestEnvironment.CopyPage("composition-blend", Path.Combine(_scratch, "page"));
         _orderFolder = CefTestEnvironment.CopyPage("composition-order", Path.Combine(_scratch, "order-page"));
+        _staticFolder = CefTestEnvironment.CopyPage("composition-static", Path.Combine(_scratch, "static-page"));
     }
 
     [TearDown]
@@ -300,6 +302,47 @@ public sealed class HtmlGroupedRenderCefTests
                 {
                     shown.Frame.Dispose();
                 }
+            }
+        });
+    }
+
+    [Test]
+    public void Clips_that_are_not_positioned_are_ranked_by_the_page_and_the_timeline_wins_where_it_differs()
+    {
+        // The clips are boxes in the flow of the page, which share the layer of the root element. The page paints them in the order of the
+        // document, red and then blue. A clip like that is ranked, as any other, and is not taken for one that paints nothing.
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, _staticFolder, (scene, renderer) =>
+        {
+            Element red = scene.Children.Single(e => e.Name.Value == "red");
+            Element blue = scene.Children.Single(e => e.Name.Value == "blue");
+            red.ZIndex.Value = 1;
+            blue.ZIndex.Value = 2;
+
+            counter.Reset();
+            using Bitmap agreeing = RenderAt(renderer, 1);
+            string[] agreeingRenders = [.. counter.Draws.Select(d => d.Parts?.ToString() ?? "page")];
+
+            // The timeline puts red over blue now, and the page paints blue over red.
+            (red.ZIndex.Value, blue.ZIndex.Value) = (2, 1);
+            counter.Reset();
+            using Bitmap reversed = RenderAt(renderer, 1);
+            string[] reversedRenders = [.. counter.Draws.Select(d => d.Parts?.ToString() ?? "page")];
+            SaveIfRequested(agreeing, "static-clips-agreeing-1.0s");
+            SaveIfRequested(reversed, "static-clips-reversed-1.0s");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(counter.Orders, Has.Count.EqualTo(1), "the order of the page at 1 s is asked once");
+                Assert.That(counter.Orders[0].Answer, Is.EqualTo("red=1,blue=2"), "both clips are ranked, in the order of the document");
+
+                Assert.That(agreeingRenders, Is.EqualTo(new[] { "page+blue+red" }), "the timeline has blue over red as the page does");
+                AssertNear(Pixel(agreeing, 150, 90), Color.FromRgb(0, 0, 255), "blue is over red where they overlap");
+
+                Assert.That(reversedRenders, Is.EquivalentTo(new[] { "page+blue", "red" }), "the timeline has red over blue, which the page does not");
+                AssertNear(Pixel(reversed, 150, 90), Color.FromRgb(255, 0, 0), "so red is over blue where they overlap");
+                AssertNear(Pixel(reversed, 50, 30), Color.FromRgb(255, 0, 0), "red where it is alone");
+                AssertNear(Pixel(reversed, 250, 150), Color.FromRgb(0, 0, 255), "blue where it is alone");
             }
         });
     }

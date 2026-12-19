@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  /* Nothing here is positioned, and nothing has a z-index: the clips are boxes in the flow of the page, in the layer of the root element. */
+  #root { width: 400px; height: 200px; }
+  .clip { width: 200px; height: 120px; }
+  #red { background: rgb(255, 0, 0); }
+  /* In the flow after red, pulled up over its lower half and moved right: the page paints it over red, as the document has it. */
+  #blue { background: rgb(0, 0, 255); margin: -60px 0 0 100px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="4" data-width="400" data-height="200">
+  <div id="red" class="clip" data-start="0" data-duration="4"></div>
+  <div id="blue" class="clip" data-start="0" data-duration="4"></div>
+</div>
+<script>
+  window.__hf = { duration: 4, seek: function (t) { } };
+</script>
+</body>
+</html>
