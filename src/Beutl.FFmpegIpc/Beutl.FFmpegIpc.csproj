@@ -21,6 +21,10 @@
     <InternalsVisibleTo Include="Beutl.FFmpegWorker" />
     <!-- The worker's tests compile its message handlers from source, so they need the same access. -->
     <InternalsVisibleTo Include="Beutl.FFmpegWorker.Tests" />
+    <!-- The HTML renderer: its worker, its host side, and their tests use the same transport and shared memory. -->
+    <InternalsVisibleTo Include="Beutl.CefWorker" />
+    <InternalsVisibleTo Include="Beutl.Html" />
+    <InternalsVisibleTo Include="Beutl.Html.Tests" />
   </ItemGroup>
 
 </Project>

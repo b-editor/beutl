@@ -180,6 +180,9 @@ public sealed record SceneCheckOptions
 
     internal int MaxFlashFrames { get; init; } = 7200;
 
+    // Whether flashes leaves out the frames that must equal the one before them; tests turn it off to compare.
+    internal bool SkipStaticFlashFrames { get; init; } = true;
+
     public double SilenceThresholdDb { get; init; } = AudioLoudnessOptions.DefaultSilenceThresholdDb;
 
     public double SilenceMinDurationSeconds { get; init; } = AudioLoudnessOptions.DefaultSilenceMinDurationSeconds;

@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #box { position: absolute; top: 0; left: 0; width: 100px; height: 100px; background: rgb(255, 0, 0); }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  window.__hf = {
+    duration: 1,
+    seek: function (t) {
+      // None of these may stop the frame: a dialog waits for a person, a window opens elsewhere, a throw is the page's.
+      alert('hello');
+      confirm('really?');
+      window.open('https://example.com/');
+      console.error('the page complains');
+      if (t > 0.5) throw new Error('seek went wrong');
+    }
+  };
+</script>
+</body>
+</html>

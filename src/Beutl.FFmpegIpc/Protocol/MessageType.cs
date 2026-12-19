@@ -45,6 +45,16 @@ public enum MessageType
     EncodePreviewFrame = 52,
     EncodePreviewFrameResult = 53,
 
+    // HTML ページの描画 (Beutl.CefWorker)
+    OpenHtmlPage = 60,
+    OpenHtmlPageResult = 61,
+    RenderHtmlFrame = 62,
+    RenderHtmlFrameResult = 63,
+    CloseHtmlPage = 64,
+    CloseHtmlPageResult = 65,
+    QueryHtmlWorker = 66,
+    QueryHtmlWorkerResult = 67,
+
     // エラー
     Error = 99,
 }

@@ -202,6 +202,43 @@ public sealed class DetachedElementFilesTests
         });
     }
 
+    // A rebuild that names the elements as before keeps their Ids (#5779), so it keeps their files: nothing is deleted at the
+    // save and nothing is written beside them. Every save is checked, since the Id a rebuild without names mints can come
+    // round again after two rebuilds.
+    [Test]
+    public async Task Rebuilding_a_scene_with_the_same_names_keeps_the_files_of_its_elements()
+    {
+        const int Count = 12;
+        using var host = new StdioHost();
+        await host.CreateAsync(Path.Combine(TestWorkspace.CreateDirectory(), "demo.bep"), durationSeconds: 300);
+
+        var saved = new List<string[]>();
+        for (int rebuild = 1; rebuild <= 3; rebuild++)
+        {
+            JsonObject desired = host.Current.Documents.Read(host.Scene);
+            desired["Elements"] = new JsonArray([.. Enumerable.Range(0, Count)
+                .Select(index => (JsonNode)NewElement($"element {index}", index))]);
+            host.ApplyDesired(desired);
+            host.Save();
+            saved.Add(ElementFileNames(host.SceneDirectory));
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(host.Scene.Children, Has.Count.EqualTo(Count));
+            Assert.That(saved[0], Has.Length.EqualTo(Count));
+            Assert.That(saved[1], Is.EqualTo(saved[0]), "The files of the first build, and no others.");
+            Assert.That(saved[2], Is.EqualTo(saved[0]));
+            Assert.That(saved[2], Is.EqualTo(FileNamesOf(host.Scene.Children)));
+            Assert.That(HasExclusions(host.Scene), Is.False);
+        });
+
+        // The scene reads its elements from the files in the order of their names, which are their Ids.
+        await host.OpenAsync(host.ProjectPath);
+        Assert.That(host.Scene.Children.Select(element => element.Name.Value),
+            Is.EquivalentTo(Enumerable.Range(0, Count).Select(index => $"element {index}")));
+    }
+
     [Test]
     public async Task Save_project_does_not_fail_when_the_agent_already_removed_the_file()
     {

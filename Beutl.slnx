@@ -30,6 +30,7 @@
     <Project Path="tests\Beutl.Extensions.MediaFoundation.Tests\Beutl.Extensions.MediaFoundation.Tests.csproj" />
     <Project Path="tests\Beutl.FFmpegIpc.Tests\Beutl.FFmpegIpc.Tests.csproj" />
     <Project Path="tests\Beutl.FFmpegWorker.Tests\Beutl.FFmpegWorker.Tests.csproj" />
+    <Project Path="tests\Beutl.Html.Tests\Beutl.Html.Tests.csproj" />
     <Project Path="tests\Beutl.UnitTests\Beutl.UnitTests.csproj" />
     <Project Path="tests\Beutl.E2ETests\Beutl.E2ETests.csproj" />
     <Project Path="tests\Beutl.HeadlessUITests\Beutl.HeadlessUITests.csproj" />
@@ -62,6 +63,8 @@
   <Project Path="src\Beutl.Extensions.FFmpeg\Beutl.Extensions.FFmpeg.csproj" />
   <Project Path="src\Beutl.FFmpegIpc\Beutl.FFmpegIpc.csproj" />
   <Project Path="src\Beutl.FFmpegWorker\Beutl.FFmpegWorker.csproj" />
+  <Project Path="src\Beutl.CefWorker\Beutl.CefWorker.csproj" />
+  <Project Path="src\Beutl.Html\Beutl.Html.csproj" />
   <Project Path="src\Beutl.Extensions.MediaFoundation\Beutl.Extensions.MediaFoundation.csproj" />
   <Project Path="src\Beutl.Language\Beutl.Language.csproj" />
   <Project Path="src\Beutl.PackageTools.UI\Beutl.PackageTools.UI.csproj" />

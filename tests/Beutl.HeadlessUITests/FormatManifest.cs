@@ -69,6 +69,10 @@ internal static partial class FormatManifest
             + "by RemoteProtocolSchemaTests; it writes no type names",
         ["Beutl.FFmpegWorker"] =
             "the GPL worker process, which MIT test projects must not reference; it declares no serializable types",
+        ["Beutl.CefWorker"] =
+            "the worker process that draws HTML pages with CEF; it declares no serializable types",
+        ["Beutl.Html"] =
+            "the host's side of the CEF worker and the CEF download; it declares no serializable types",
     };
 
     private const string Header =

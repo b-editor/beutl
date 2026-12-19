@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>html, body { margin: 0; background: transparent; }</style>
+</head>
+<body>
+<script>
+  // Writes far more to the console on every seek than a frame's answer can carry.
+  window.__hf = {
+    duration: 1,
+    seek: function (t) {
+      var text = 'x'.repeat(5000);
+      for (var i = 0; i < 200; i++) console.error('flood ' + i + ' ' + text);
+    }
+  };
+</script>
+</body>
+</html>

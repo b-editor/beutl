@@ -1,0 +1,81 @@
+# Beutl.CefWorker
+
+The process that draws HTML pages with CEF (Chromium Embedded Framework), one page per request, and hands the pixels to
+Beutl. It is MIT-licensed. CEF itself is not shipped. A caller installs the pinned build with `CefInstaller.InstallAsync`
+before it opens a page, as `HtmlWorkerClient.OpenPageAsync` only starts the worker, and the worker does not start without it
+(`HtmlRuntimeMissingException`). The editor does that when a person agrees to it, and the headless host on the first render
+of an HTML clip. `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
+
+## Why a process of its own
+
+Chromium is large, wants the main thread of its process, and takes a crash with it. The worker runs it off-screen
+(windowless, transparent background), speaks the `Beutl.FFmpegIpc` transport and shared memory like the FFmpeg worker does,
+and can be killed and started again without the editor noticing more than one failed frame.
+
+## How a frame is drawn
+
+A page follows the HyperFrames contract: `window.__hf.duration` and `window.__hf.seek(t)`. The worker waits until both are
+there, and for each frame calls `seek(t)`, waits for what the seek leaves pending (a returned promise, fonts, images, media
+that are seeking), asks Chromium for begin frames until the page has run two animation frames, and copies the next paint
+into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the page draws nothing the pixels are transparent.
+Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
+page declares in `data-composition-variables`.
+
+## What a page can reach
+
+Only its own folder, served from an origin of its own (`https://hc-<id>.invalid/`, a new id for every page, so that pages share no storage, cookies or service workers). Everything else is refused in layers, so that one that fails
+does not open the network: a filter on every request and navigation (`RequestPolicy`), a content security policy on every
+response, host names that resolve to nothing, a proxy that nothing listens on, no peer connections, no popups, dialogs,
+permissions, downloads or context menus, and, where the operating system lets the worker use it, Chromium's sandbox.
+
+- macOS: the sandbox is on. Chromium lets its processes read only the folder of the main bundle, so the host starts the worker
+  through a link inside the CEF folder (`Beutl.CefWorker.<hash>`, one per deployed worker), and that folder holds CEF's
+  framework and the helper apps it needs.
+- Windows: CEF's sandbox needs the executable to link its sandbox library, which a managed program cannot, so it is off.
+- Linux: off. Chromium builds its sandbox in a zygote process that forks, and a .NET process cannot be forked, so the worker
+  starts every process of CEF from its executable (`no-zygote`) and has no display server to depend on
+  (`ozone-platform=headless`).
+
+## The CEF folder
+
+`CefInstaller` puts the build into `<Beutl home>/cef/<version>-<platform>/` (the archive's license and credits are kept beside it;
+the platform is in the name because one home can serve builds for both processors).
+On macOS that is `cefclient.app`, whose helper apps CEF starts for its renderer and GPU processes. On Windows and Linux it is
+`Release/`, with the files of the archive's `Resources/` folder moved in: CEF looks for its ICU data and pak files beside its
+library whatever `resources_dir_path` says. The processes CEF starts there are this executable again (`--type=...`), and
+learn the folder from `--beutl-cef-dir=`, which the browser process adds to their command lines; the environment cannot carry
+it, as a .NET program on Unix has no way to change the one it starts children with.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `Program.cs`, `WorkerHost.cs` | The browser process and the other roles of the same executable; the IPC handlers |
+| `Hosting/CefHost.cs` | CEF's settings, command line and the sandbox decision |
+| `Hosting/CefMainThread.cs` | The main thread, CEF's external message pump, and a `SynchronizationContext` for it |
+| `Hosting/PageSession.cs` | One page: open, wait for the contract, seek, paint barrier, variables |
+| `Hosting/PageHandlers.cs`, `PageFiles.cs` | The handlers CEF calls for a page, the request policy, and the page's files |
+| `Interop/` | A small binding of the CEF C API; `CefStructs.g.cs` is generated, see below |
+
+CEF's C API is called directly (no CefGlue): the worker needs a dozen interfaces, the binding is pinned to the headers of the
+build it downloads, and it leaves room for the shared GPU textures of `OnAcceleratedPaint`.
+
+## Moving to another CEF build
+
+1. Copy the build's version, download sizes and SHA-1 sums from <https://cef-builds.spotifycdn.com/index.json> into
+   `src/Beutl.Html/CefPin.cs`, and the API hashes from the build's `include/cef_api_versions.h`.
+2. Regenerate the structs: `build/cef_interop/regenerate.sh <folder with include/capi of that build>`. Read the diff; a field
+   that moved is a change of the C API.
+3. Run `BEUTL_CEF_DIR=<that build> dotnet test tests/Beutl.Html.Tests`.
+
+## Trying it by hand
+
+`Beutl.CefWorker --self-test <page folder> --cef-dir <CEF folder>` opens the page, draws frames and writes PNGs. `BEUTL_CEF_SELFTEST`
+takes `w=;h=;scale=;times=;out=`. Environment variables for diagnosis:
+
+| Variable | Effect |
+| --- | --- |
+| `BEUTL_CEF_DIR` | Use this CEF folder instead of the installed one |
+| `BEUTL_CEF_LOG` | Write Chromium's log to this file |
+| `BEUTL_CEF_TRACE=1` | Log the timing of each step of a frame |
+| `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS |

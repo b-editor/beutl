@@ -1,0 +1,20 @@
+<!doctype html>
+<html data-composition-variables='[{"id":"color","type":"color","label":"Color","default":"#00ff00"}]'>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #box { position: absolute; top: 0; left: 0; width: 100px; height: 100px; }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  // Read at every seek.
+  window.__hf = {
+    duration: 1,
+    seek: function (t) { document.getElementById('box').style.background = window.__hyperframes.getVariables().color; }
+  };
+</script>
+</body>
+</html>

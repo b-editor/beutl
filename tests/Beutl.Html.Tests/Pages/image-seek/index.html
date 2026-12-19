@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #pic { position: absolute; top: 20px; left: 20px; width: 80px; height: 80px; }
+</style>
+</head>
+<body>
+<img id="pic" alt="">
+<script>
+  // The picture is only asked for at the first seek, so the frame has to wait for it to arrive and decode.
+  window.__hf = {
+    duration: 2,
+    seek: function (t) { if (t > 0) document.getElementById('pic').src = 'blue.png'; }
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <BeutlHostLibrary>true</BeutlHostLibrary>
+    <RepositoryUrl>https://github.com/b-editor/beutl</RepositoryUrl>
+    <Description>Renders HTML pages for Beutl with CEF, in a worker process: the worker's client and the CEF download</Description>
+    <Authors>b-editor</Authors>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The pipe transport and the shared memory the worker is spoken to over; the HTML messages live there too. -->
+    <ProjectReference Include="..\Beutl.FFmpegIpc\Beutl.FFmpegIpc.csproj" />
+    <ProjectReference Include="..\Beutl.Core\Beutl.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.Html.Tests" />
+    <InternalsVisibleTo Include="Beutl.UnitTests" />
+  </ItemGroup>
+
+</Project>
