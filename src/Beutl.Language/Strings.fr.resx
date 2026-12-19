@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Ajouter un calque d'effet</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>Ajouter une composition HTML...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Calque d'effet</value>
   </data>

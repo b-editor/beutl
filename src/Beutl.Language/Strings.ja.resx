@@ -78,6 +78,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>調整レイヤーを追加</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>HTMLコンポジションを追加...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>調整レイヤー</value>
   </data>

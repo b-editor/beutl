@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Ayar katmanı ekle</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>HTML kompozisyonu ekle...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Ayar katmanı</value>
   </data>

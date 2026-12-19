@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>变量</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>剪辑 ID</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>使用 SkSL 编写的 Skia 着色器处理图像（Skia 着色器、自定义着色器 / Skia shader, custom shader）。</value>
   </data>

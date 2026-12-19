@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>Variabili</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>ID della clip</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Elabora l'immagine con uno shader Skia personalizzato scritto in SkSL (Skia shader, custom shader).</value>
   </data>

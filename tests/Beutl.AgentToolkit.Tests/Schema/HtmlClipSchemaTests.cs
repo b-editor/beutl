@@ -59,6 +59,21 @@ public sealed class HtmlClipSchemaTests
         }
     }
 
+    [Test]
+    public void The_clip_id_says_which_clip_of_a_composition_the_clip_draws()
+    {
+        var result = _query.GetSchema(type: nameof(HtmlClip), includeExamples: false);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        TypeDescriptor clip = result.Value!.Types.Single(type => type.Type == typeof(HtmlClip).FullName);
+        PropertyDescriptor clipId = clip.Properties.Single(property => property.Name == nameof(HtmlClip.ClipId));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clipId.UsageHint, Does.Contain("data-start").And.Contain("time of the scene").And.Contain("empty string"));
+            Assert.That(clipId.Animatable, Is.False);
+        }
+    }
+
     [TestCase(typeof(HtmlTextVariable))]
     [TestCase(typeof(HtmlNumberVariable))]
     [TestCase(typeof(HtmlColorVariable))]

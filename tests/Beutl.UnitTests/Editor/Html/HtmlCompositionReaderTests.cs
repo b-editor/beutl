@@ -1,0 +1,335 @@
+﻿using Beutl.Editor.Html;
+
+namespace Beutl.UnitTests.Editor.Html;
+
+[TestFixture]
+public sealed class HtmlCompositionReaderTests
+{
+    private const string Sample = """
+        <!doctype html>
+        <html lang="en" data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'>
+        <head>
+        <style>
+          body { margin: 0; }
+          #root { position: relative; width: 1920px; height: 1080px; background: #0a0a0a; }
+          .clip { position: absolute; inset: 0; }
+          .over { z-index: 5; }
+          /* #intro { z-index: 99 } */
+        </style>
+        <script>window.__hf = { duration: 10, seek(t) { if (t < 1) { document.write("<b data-start='9' id='fake'>"); } } };</script>
+        </head>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1920" data-height="1080">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="result" class="clip over" data-start="intro + 0.5" data-duration="3" data-track-index="2">R</section>
+          <video id="demo" src="./a.mp4" data-start="result" data-has-audio="true" data-media-start="2" muted></video>
+          <img id="logo" src="logo.png" data-start="1">
+          <audio id="music" src="m.mp3" data-start="0" data-duration="8"></audio>
+          <div id="card" data-composition-id="card" data-composition-src="compositions/card.html" data-start="6" data-duration="4"><span id="inner" data-start="0" data-duration="1"></span></div>
+          <p id="plain">untimed</p>
+        </div>
+        <template><div id="templated" data-start="0" data-duration="1"></div></template>
+        </body>
+        </html>
+        """;
+
+    [Test]
+    public void The_top_level_timed_clips_with_an_id_are_the_clips()
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(Sample, _ => 10);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composition.Id, Is.EqualTo("main"));
+            Assert.That(composition.Width, Is.EqualTo(1920));
+            Assert.That(composition.Height, Is.EqualTo(1080));
+            Assert.That(composition.RootDuration, Is.EqualTo(10));
+            Assert.That(composition.Clips.Select(c => c.Id), Is.EqualTo(new[] { "intro", "result", "demo", "logo", "music", "card" }));
+            Assert.That(composition.Clips.Select(c => c.Kind), Is.EqualTo(new[]
+            {
+                HtmlClipKind.Element, HtmlClipKind.Element, HtmlClipKind.Video, HtmlClipKind.Image, HtmlClipKind.Audio, HtmlClipKind.Composition,
+            }));
+        }
+    }
+
+    [Test]
+    public void A_relative_start_follows_the_end_of_the_clip_it_names()
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(Sample, _ => 10);
+        HtmlClipInfo result = composition.Clips.Single(c => c.Id == "result");
+        HtmlClipInfo demo = composition.Clips.Single(c => c.Id == "demo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Start, Is.EqualTo(3.5).Within(1e-9));
+            Assert.That(result.ReferenceId, Is.EqualTo("intro"));
+            Assert.That(result.ReferenceOffset, Is.EqualTo(0.5));
+            Assert.That(result.IsStartResolved, Is.True);
+            Assert.That(demo.Start, Is.EqualTo(6.5).Within(1e-9));
+            Assert.That(demo.ReferenceId, Is.EqualTo("result"));
+        }
+    }
+
+    [Test]
+    public void Media_say_how_long_they_play_from_the_file_when_the_markup_does_not()
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(Sample, src => src == "./a.mp4" ? 10 : null);
+        HtmlClipInfo demo = composition.Clips.Single(c => c.Id == "demo");
+        HtmlClipInfo logo = composition.Clips.Single(c => c.Id == "logo");
+        HtmlClipInfo music = composition.Clips.Single(c => c.Id == "music");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(demo.Duration, Is.EqualTo(8).Within(1e-9), "the file's length less where the clip starts in it");
+            Assert.That(demo.IsDurationDeclared, Is.False);
+            Assert.That(demo.MediaStart, Is.EqualTo(2));
+            Assert.That(demo.HasAudio, Is.True);
+            Assert.That(demo.Source, Is.EqualTo("./a.mp4"));
+            Assert.That(logo.Duration, Is.EqualTo(HtmlCompositionReader.DefaultImageSeconds));
+            Assert.That(music.Duration, Is.EqualTo(8));
+            Assert.That(music.IsDurationDeclared, Is.True);
+        }
+    }
+
+    [Test]
+    public void A_clip_that_follows_a_clip_of_unknown_length_has_no_start()
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(Sample, _ => null);
+        HtmlClipInfo demo = composition.Clips.Single(c => c.Id == "demo");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(demo.Duration, Is.Null);
+            Assert.That(demo.IsStartResolved, Is.True, "it follows 'result', which has a length");
+        }
+
+        const string html = """
+            <div id="r" data-composition-id="c" data-start="0">
+              <video id="v" src="v.mp4" data-start="0"></video>
+              <div id="after" data-start="v" data-duration="1"></div>
+            </div>
+            """;
+        HtmlClipInfo after = HtmlCompositionReader.Read(html, _ => null).Clips.Single(c => c.Id == "after");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(after.IsStartResolved, Is.False);
+            Assert.That(after.Start, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void Clips_that_follow_each_other_in_a_circle_have_no_start_and_say_so()
+    {
+        const string html = """
+            <div id="r" data-composition-id="c" data-start="0">
+              <div id="a" data-start="b" data-duration="1"></div>
+              <div id="b" data-start="a" data-duration="1"></div>
+            </div>
+            """;
+        HtmlComposition composition = HtmlCompositionReader.Read(html);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composition.Clips.Any(c => c.IsStartResolved), Is.False);
+            Assert.That(composition.Notes, Is.Not.Empty);
+        }
+    }
+
+    [Test]
+    public void What_a_nested_composition_holds_and_what_a_template_holds_are_not_clips()
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(Sample, _ => 10);
+
+        Assert.That(composition.Clips.Select(c => c.Id), Does.Not.Contain("inner").And.Not.Contain("templated").And.Not.Contain("fake"));
+    }
+
+    [Test]
+    public void The_z_index_comes_from_the_rules_of_the_page_and_the_style_attribute()
+    {
+        const string html = """
+            <style>
+              .a { z-index: 2 }
+              #b { z-index: 3 }
+              .a.hot { z-index: 9 }
+              div > #e { z-index: 4 }
+              #g { z-index: 7 !important }
+              @media (min-width: 10px) { #c { z-index: 50 } }
+            </style>
+            <div id="r" data-composition-id="c" data-start="0">
+              <div id="a" class="a" data-start="0" data-duration="1"></div>
+              <div id="b" class="a" data-start="0" data-duration="1"></div>
+              <div id="c" data-start="0" data-duration="1" style="z-index: 12"></div>
+              <div id="d" class="a hot" data-start="0" data-duration="1" style="z-index:auto"></div>
+              <div id="e" data-start="0" data-duration="1"></div>
+              <div id="f" data-start="0" data-duration="1" style="color: red; z-index: -1"></div>
+              <div id="g" data-start="0" data-duration="1" style="z-index: 1"></div>
+              <div id="h" data-start="0" data-duration="1"></div>
+            </div>
+            """;
+        HtmlComposition composition = HtmlCompositionReader.Read(html);
+        int? Z(string id) => composition.Clips.Single(c => c.Id == id).ZIndex;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Z("a"), Is.EqualTo(2));
+            Assert.That(Z("b"), Is.EqualTo(3), "an id outweighs a class");
+            Assert.That(Z("c"), Is.EqualTo(12), "the style attribute, and not the media query that is not read");
+            Assert.That(Z("d"), Is.Null, "z-index: auto in the style attribute");
+            Assert.That(Z("e"), Is.EqualTo(4), "a child combinator");
+            Assert.That(Z("f"), Is.EqualTo(-1));
+            Assert.That(Z("g"), Is.EqualTo(7), "!important in a rule beats the style attribute");
+            Assert.That(Z("h"), Is.Null);
+        }
+    }
+
+    [TestCase("12.5", null, 12.5)]
+    [TestCase("  3 ", null, 3)]
+    [TestCase("intro", "intro", 0)]
+    [TestCase("intro + 2", "intro", 2)]
+    [TestCase("intro - 0.5", "intro", -0.5)]
+    [TestCase("intro+1", "intro", 1)]
+    [TestCase("intro -1.25", "intro", -1.25)]
+    [TestCase("scene-2", "scene-2", 0)]
+    [TestCase("a.b:c - 1", "a.b:c", -1)]
+    public void Data_start_is_read_as_HyperFrames_reads_it(string text, string? reference, double value)
+    {
+        Assert.That(HtmlCompositionReader.TryParseStart(text, out string? referenceId, out double parsed), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(referenceId, Is.EqualTo(reference));
+            Assert.That(parsed, Is.EqualTo(value));
+        }
+    }
+
+    [TestCase("")]
+    [TestCase("intro +")]
+    [TestCase("intro * 2")]
+    [TestCase("+ 2")]
+    [TestCase("a b + 2")]
+    public void A_data_start_that_is_not_in_the_grammar_is_refused(string text)
+    {
+        Assert.That(HtmlCompositionReader.TryParseStart(text, out _, out _), Is.False);
+    }
+
+    [Test]
+    public void The_negative_start_of_an_absolute_clip_is_held_at_zero_as_HyperFrames_holds_it()
+    {
+        const string html = """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="-2" data-duration="1"></div></div>""";
+
+        Assert.That(HtmlCompositionReader.Read(html).Clips.Single().Start, Is.Zero);
+    }
+
+    [Test]
+    public void Without_a_composition_id_the_body_is_the_root()
+    {
+        const string html = """<html><body><div id="a" data-start="1" data-duration="2"></div><div id="b" data-start="0" data-duration="1"></div></body></html>""";
+        HtmlComposition composition = HtmlCompositionReader.Read(html);
+
+        Assert.That(composition.Clips.Select(c => c.Id), Is.EqualTo(new[] { "a", "b" }));
+        Assert.That(composition.Length, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void The_same_id_on_two_timed_elements_makes_one_clip_of_the_first()
+    {
+        const string html = """<div id="r" data-composition-id="c" data-start="0"><div id="a" data-start="1" data-duration="2"></div><div id="a" data-start="5" data-duration="1"></div></div>""";
+        HtmlComposition composition = HtmlCompositionReader.Read(html);
+
+        Assert.That(composition.Clips, Has.Count.EqualTo(1));
+        Assert.That(composition.Clips[0].Start, Is.EqualTo(1));
+        Assert.That(composition.Notes, Is.Not.Empty);
+    }
+
+    [Test]
+    public void Tags_are_read_for_where_they_are_in_the_text()
+    {
+        const string html = "<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div><br/><svg><path d=\"M0\"/></svg><script>var s = '<div id=\"no\">';</script><p id=b>x";
+        HtmlDocument document = HtmlDocument.Parse(html);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(document.Elements.Select(e => e.Name), Is.EqualTo(new[] { "div", "br", "svg", "path", "script", "p" }));
+            HtmlElement div = document.Elements[0];
+            Assert.That(div.GetValue("id"), Is.EqualTo("a"));
+            Assert.That(div.GetValue("data-x"), Is.EqualTo("1"));
+            Assert.That(div.GetValue("data-y"), Is.EqualTo("two"));
+            Assert.That(div.GetValue("hidden"), Is.Empty);
+            Assert.That(div.GetValue("missing"), Is.Null);
+            HtmlAttribute y = div.Find("data-y")!;
+            Assert.That(html.Substring(y.ValueStart, y.ValueEnd - y.ValueStart), Is.EqualTo("two"));
+            Assert.That(y.Quote, Is.EqualTo('\''));
+            Assert.That(html.Substring(div.Start, div.End - div.Start), Is.EqualTo("<div id=\"a\" data-x=1 data-y = 'two' hidden>t</div>"));
+            Assert.That(document.Elements[3].Parent!.Name, Is.EqualTo("svg"), "a self-closing tag in SVG closes itself");
+            Assert.That(document.Elements[5].Parent, Is.Null, "the script's text is not markup");
+            Assert.That(document.Elements[5].GetValue("id"), Is.EqualTo("b"));
+        }
+    }
+
+    [Test]
+    public void Attribute_values_are_decoded_for_reading_and_left_alone_in_the_text()
+    {
+        const string html = "<div id=\"a\" data-v=\"[{&quot;id&quot;:&quot;t&quot;}]\"></div>";
+        HtmlElement div = HtmlDocument.Parse(html).Elements[0];
+
+        Assert.That(div.GetValue("data-v"), Is.EqualTo("[{\"id\":\"t\"}]"));
+    }
+
+    [Test]
+    public void Clips_that_overlap_stack_in_paint_order_and_clips_that_do_not_share_a_row()
+    {
+        var clips = new[]
+        {
+            new HtmlClipLayerInput("bg", 0, 10, -1, 0, null),
+            new HtmlClipLayerInput("one", 0, 4, null, 1, null),
+            new HtmlClipLayerInput("two", 4, 8, null, 2, null),
+            new HtmlClipLayerInput("over", 3, 5, 5, 3, null),
+        };
+
+        IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(clips);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(layers["bg"], Is.EqualTo(1));
+            Assert.That(layers["one"], Is.EqualTo(2));
+            Assert.That(layers["two"], Is.EqualTo(2), "it starts as the other ends");
+            Assert.That(layers["over"], Is.EqualTo(3), "above the two it plays with, which paint below it");
+        }
+    }
+
+    [Test]
+    public void A_lane_is_the_layer_where_the_paint_order_allows_it_and_is_raised_where_it_does_not()
+    {
+        var clips = new[]
+        {
+            new HtmlClipLayerInput("a", 0, 4, null, 0, 3),
+            new HtmlClipLayerInput("b", 2, 6, null, 1, 1),
+            new HtmlClipLayerInput("c", 8, 9, null, 2, 0),
+        };
+
+        IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(clips);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(layers["a"], Is.EqualTo(4), "lane 3 is layer 4, below the page's layer 0 and the lanes before it");
+            Assert.That(layers["b"], Is.EqualTo(5), "it paints above a, which it plays with, so lane 1 is not enough");
+            Assert.That(layers["c"], Is.EqualTo(1), "it plays with nothing");
+        }
+    }
+
+    [Test]
+    public void The_sound_of_a_video_is_right_under_the_picture()
+    {
+        var clips = new[]
+        {
+            new HtmlClipLayerInput("v", 0, 5, null, 0, null),
+            new HtmlClipLayerInput("v#audio", 0, 5, null, 0, null, SubOrder: 1),
+            new HtmlClipLayerInput("w", 6, 8, null, 1, null),
+        };
+
+        IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(clips);
+
+        Assert.That(layers["v"], Is.EqualTo(1));
+        Assert.That(layers["v#audio"], Is.EqualTo(2));
+        Assert.That(layers["w"], Is.EqualTo(1));
+    }
+}

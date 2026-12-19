@@ -377,6 +377,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>조정 레이어 추가</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>HTML 컴포지션 추가...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>조정 레이어</value>
   </data>

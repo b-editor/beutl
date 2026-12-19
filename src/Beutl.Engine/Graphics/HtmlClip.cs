@@ -54,6 +54,18 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public IListProperty<HtmlVariable> Variables { get; } = Property.CreateList<HtmlVariable>();
 
     /// <summary>
+    /// The top-level timed clip of the page that this draws on its own, by its <c>id</c>: the element of the composition that has
+    /// <c>data-start</c>. Empty for the page without any of its clips, which is what is left of a composition when its clips are
+    /// elements of their own; null for the whole page, as a clip that opens one page draws it.
+    /// </summary>
+    /// <remarks>
+    /// A clip of a composition is at the time of the composition, which is the time of the scene, and not at the time of its own element:
+    /// the composition says when the clip is in it, and the element is where the timeline shows that.
+    /// </remarks>
+    [Display(Name = nameof(GraphicsStrings.HtmlClip_ClipId), ResourceType = typeof(GraphicsStrings))]
+    public IProperty<string?> ClipId { get; } = Property.CreateValue<string?>(null);
+
+    /// <summary>
     /// Why the clip could not draw its page the last time it was drawn, or null when it drew it. Not saved.
     /// </summary>
     public string? RenderError => Volatile.Read(ref _renderError);
@@ -162,7 +174,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
     }
 
-    public bool HasOriginalDuration() => Source.Value is not null;
+    // The length of a page is not the length of a clip of it, which the composition gives.
+    public bool HasOriginalDuration() => Source.Value is not null && ClipId.Value is null;
 
     /// <remarks>
     /// The length comes from the page itself, so it is known once the page has been drawn; this never opens one, since
@@ -171,7 +184,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
         timeSpan = default;
-        if (Source.Value is not { HasUri: true } source
+        if (ClipId.Value is not null
+            || Source.Value is not { HasUri: true } source
             || !source.Uri.IsFile
             || decoders?.HtmlPages is not { } provider)
         {
@@ -229,8 +243,11 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             _isThumbnail = context.IsThumbnail;
             _cancellationToken = context.CancellationToken;
 
-            // The page is at the clip's own time, and a page is drawn per frame, never between two.
-            MediaTime start = context.GetPreviewTimeRange(obj)?.Start ?? obj.TimeRange.Value.Start;
+            // The page is at the clip's own time, and a page is drawn per frame, never between two. A clip of a composition is
+            // at the composition's time, which is the scene's.
+            MediaTime start = obj.ClipId.Value is not null
+                ? MediaTime.Zero
+                : context.GetPreviewTimeRange(obj)?.Start ?? obj.TimeRange.Value.Start;
             double fps = context.FrameRate.ToDouble();
             if (!double.IsFinite(fps) || fps <= 0)
             {
@@ -368,7 +385,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             try
             {
                 Counter<Bitmap> frame = HtmlFrameService.For(provider).GetFrame(
-                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, _cancellationToken);
+                    request, source.Revision, PageSeconds, _frameRate, _variablesJson, ClipId, _cancellationToken);
                 Report(null);
                 return frame;
             }

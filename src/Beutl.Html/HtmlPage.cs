@@ -197,7 +197,20 @@ public sealed class HtmlPage : IAsyncDisposable
     /// </param>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
-    public async Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson = null, CancellationToken ct = default)
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson = null, CancellationToken ct = default)
+        => RenderAsync(seconds, variablesJson, clipId: null, ct);
+
+    /// <summary>Draws one clip of the page, or the page without its clips, at <paramref name="seconds"/>.</summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clipId">
+    /// The <c>id</c> of the top-level timed clip of the composition to draw; the others are hidden. Empty hides all of them, and
+    /// null draws the page as it is.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public async Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, string? clipId, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -216,7 +229,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 _connection,
                 MessageType.RenderHtmlFrame,
                 MessageType.RenderHtmlFrameResult,
-                new HtmlRenderFrameRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, Slot = 0 },
+                new HtmlRenderFrameRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipId = clipId, Slot = 0 },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
             double worker = watch.Elapsed.TotalMilliseconds;

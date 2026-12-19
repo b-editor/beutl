@@ -1,6 +1,7 @@
 ﻿using System.Collections.Immutable;
 using Beutl.Audio;
 using Beutl.Composition;
+using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -318,6 +319,13 @@ internal sealed partial class ElementAdderImpl
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            string fileName = ((ElementSource.File)context.Description.Source).FileName;
+            // A composition says where its clips are and how long they are, so no length is asked for.
+            if (HtmlCompositionFiles.IsHtml(fileName))
+            {
+                return await owner.PreflightCompositionAsync(fileName, cancellationToken);
+            }
+
             if (context.Description.Length is null)
             {
                 return ElementSourcePreflightResult.Rejected(
@@ -325,7 +333,6 @@ internal sealed partial class ElementAdderImpl
                         "A file element source requires a requested length."));
             }
 
-            string fileName = ((ElementSource.File)context.Description.Source).FileName;
             FileSourceKind kind = MediaFileMatcher.IsImage(fileName)
                 ? FileSourceKind.Image
                 : MediaFileMatcher.Matches(fileName, owner.Decoders.FileExtensions.RegisteredVideo)
@@ -384,6 +391,20 @@ internal sealed partial class ElementAdderImpl
             CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (preflight is CompositionPreflight composition)
+            {
+                // Its elements stay where the composition puts them: it is the page of the scene's own time.
+                HtmlCompositionImport import = composition.Import;
+                return ElementSourceMaterializationResult.Materialized(
+                    new ElementMaterialization(
+                        import.Elements[0],
+                        import.Elements.Skip(1),
+                        import.Groups)
+                    {
+                        KeepsArrangement = true
+                    });
+            }
+
             if (preflight is not FilePreflight filePreflight)
             {
                 return ElementSourceMaterializationResult.Rejected(
@@ -490,6 +511,34 @@ internal sealed partial class ElementAdderImpl
         }
     }
 
+    // Reads the composition and makes its elements, which can be done off the UI thread: nothing of them is in a scene yet.
+    private async ValueTask<ElementSourcePreflightResult> PreflightCompositionAsync(
+        string fileName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            HtmlCompositionImport import = await Task.Run(
+                () => HtmlCompositionImporter.Prepare(fileName, path => HtmlCompositionFiles.GetMediaLength(Decoders, path)),
+                cancellationToken);
+            if (import.Plan.Composition.Clips.Count == 0)
+            {
+                return ElementSourcePreflightResult.Rejected(
+                    new UnsupportedElementSourceFailure(
+                        typeof(ElementSource.File),
+                        $"The HTML file '{fileName}' has no timed clips; add it as an HTML page."));
+            }
+
+            return ElementSourcePreflightResult.Ready(
+                new CompositionPreflight(import),
+                import.Elements.Select(element => element.ZIndex.Value).Distinct());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ElementSourcePreflightResult.Rejected(
+                new ElementSourcePreflightFailure($"The HTML file '{fileName}' could not be read.", ex));
+        }
+    }
+
     private enum FileSourceKind
     {
         Unsupported,
@@ -511,6 +560,12 @@ internal sealed partial class ElementAdderImpl
     {
         public static StatelessPreflight Instance { get; } = new();
 
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    // The elements of a composition, made when it was read.
+    private sealed record CompositionPreflight(HtmlCompositionImport Import) : IElementSourcePreflight
+    {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 

@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Adicionar camada de ajuste</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>Adicionar composição HTML...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Camada de ajuste</value>
   </data>

@@ -428,6 +428,9 @@
   <data name="AddAdjustmentLayer" xml:space="preserve">
     <value>Einstellungsebene hinzufügen</value>
   </data>
+  <data name="AddHtmlComposition" xml:space="preserve">
+    <value>HTML-Komposition hinzufügen ...</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Einstellungsebene</value>
   </data>

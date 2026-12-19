@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -86,6 +87,21 @@ public sealed partial class TimelineTabView
             viewModel.ClickedFrame,
             s_defaultElementLength,
             viewModel.CalculateClickedLayer()));
+    }
+
+    // An HTML file whose clips become the elements of the timeline, or a page that is one element: the same as dropping it.
+    private async void AddHtmlCompositionClick(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } viewModel || TopLevel.GetTopLevel(this) is not { } topLevel) return;
+
+        IReadOnlyList<IStorageFile> files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("HTML File") { Patterns = ["*.html", "*.htm"] }],
+        });
+        if (SceneFileDrop.GetLocalPaths(files) is not { Length: > 0 } paths) return;
+
+        await AddDroppedFilesAsync(viewModel, paths);
     }
 
     private void AddAdjustmentLayerClick(object? sender, RoutedEventArgs e)

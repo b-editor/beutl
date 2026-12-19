@@ -21,6 +21,17 @@ into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the pag
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
 page declares in `data-composition-variables`.
 
+### One clip of a composition
+
+A frame can be asked for one top-level timed clip of a composition (`clipId` of the frame request): the elements that have an `id`
+and `data-start`, in the root (the outermost `data-composition-id`, or the body), and that no other timed element or composition
+holds. A nested composition is one clip, and what is inside it stays in the page. After the seek, a style sheet hides everything
+that is not that clip or inside it, the root and the body with their backgrounds included, and pins the clip to the visibility the
+page gave it, so a page that hides a clip outside its window still does. An empty `clipId` hides only the clips, which leaves the page
+itself (its background and whatever is outside the clips), and no `clipId` draws the page whole. The style sheet is the worker's: the
+page's own elements are not touched, and it is taken away for a frame of the whole page. A clip drawn alone does not blend with the
+others (`mix-blend-mode` and `backdrop-filter` see nothing behind it), which is left to the timeline that composes the clips.
+
 ## What a page can reach
 
 Only its own folder, served from an origin of its own (`https://hc-<id>.invalid/`, a new id for every page, so that pages share no storage, cookies or service workers). Everything else is refused in layers, so that one that fails

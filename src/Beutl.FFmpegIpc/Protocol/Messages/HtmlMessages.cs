@@ -70,6 +70,12 @@ public sealed class HtmlRenderFrameRequest
     /// </summary>
     public string? VariablesJson { get; set; }
 
+    /// <summary>
+    /// The <c>id</c> of the top-level timed clip of the composition to draw, and nothing else of the page; empty for the page without any
+    /// of its clips; null for the whole page.
+    /// </summary>
+    public string? ClipId { get; set; }
+
     /// <summary>The place in the page's buffer the frame is written to, counted in frames.</summary>
     public int Slot { get; set; }
 }

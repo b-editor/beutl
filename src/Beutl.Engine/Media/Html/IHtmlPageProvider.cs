@@ -47,6 +47,26 @@ public interface IHtmlPage : IDisposable
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Draws one clip of a composition and nothing else of the page: the top-level timed clips of the composition, which are the
+    /// elements with an <c>id</c> and <c>data-start</c> that no other timed element holds, are drawn one at a time, and the page
+    /// itself, what is left without them, is drawn on its own.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clipId">
+    /// The <c>id</c> of the clip to draw, and of nothing else; empty for the page without any of its clips; null for the whole page.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The frame, as <see cref="Render(double, string?, CancellationToken)"/> gives it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <remarks>
+    /// A page that cannot draw a part of itself draws the whole of it, which is what the default does. A clip that is drawn on its own
+    /// does not blend with the others, and what it composes with is up to the timeline.
+    /// </remarks>
+    Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+        => Render(seconds, variablesJson, cancellationToken);
 }
 
 /// <summary>Why a page could not be drawn.</summary>

@@ -2897,6 +2897,9 @@
   <data name="HtmlClipVariables" xml:space="preserve">
     <value>Variables</value>
   </data>
+  <data name="HtmlClip_ClipId" xml:space="preserve">
+    <value>ID del clip</value>
+  </data>
   <data name="SKSLScriptEffect_LibraryDescription" xml:space="preserve">
     <value>Procesa la imagen con un sombreador de Skia escrito en SkSL (sombreador de Skia, sombreador personalizado / Skia shader, custom shader).</value>
   </data>
