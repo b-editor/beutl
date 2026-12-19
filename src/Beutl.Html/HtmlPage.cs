@@ -306,7 +306,12 @@ public sealed class HtmlPage : IAsyncDisposable
         => RenderAsync(
             new HtmlRenderFrameRequest
             {
-                PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipId = clipId, Slot = 0, RequirePixels = requirePixels,
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipId = clipId,
+                Slot = 0,
+                RequirePixels = requirePixels,
             },
             ct);
 
