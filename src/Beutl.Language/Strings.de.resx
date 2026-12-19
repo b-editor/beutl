@@ -5181,6 +5181,9 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Lichter hinzufügen</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Animation anwenden</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Akzentfarbe</value>
   </data>

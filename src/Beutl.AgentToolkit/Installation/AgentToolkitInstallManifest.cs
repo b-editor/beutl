@@ -4,13 +4,31 @@ using System.Text.Json;
 
 namespace Beutl.AgentToolkit.Installation;
 
-public sealed record InstalledFileRecord(string Path, string Sha256);
+public sealed record InstalledFileRecord(string Path, string Sha256)
+{
+    public AgentToolkitAssetKind? Kind { get; init; }
+
+    // The complete set shipped before Kind was recorded, including the retired quality reviewer.
+    // Keep this independent of the current bundle so removing an agent cannot turn it into a skill.
+    internal AgentToolkitAssetKind EffectiveKind => Kind ?? (System.IO.Path.GetFileNameWithoutExtension(Path) switch
+    {
+        "beutl-agent-timeline-builder" or "beutl-agent-look-applier" or "beutl-agent-quality-reviewer"
+            => AgentToolkitAssetKind.Subagent,
+        _ => AgentToolkitAssetKind.Skill,
+    });
+}
 
 /// <summary>
 /// One place an install put the Beutl MCP entry, with the layout it wrote there: a configuration
 /// file (<see cref="Location"/> is its path) or an agent's own registry (the agent's name and scope).
 /// </summary>
-public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int Layout);
+public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int Layout)
+{
+    // Earlier installs recorded only the path. Use the selected agent's settings for those.
+    public string? ServersPropertyName { get; init; }
+
+    public McpConfigFormat? ConfigFormat { get; init; }
+}
 
 /// <summary>
 /// Snapshot of the last settings-page install: the combined hash of the
@@ -127,7 +145,21 @@ public static class AgentToolkitInstallManifestStore
 
     private static bool StillExists(InstalledMcpTarget target)
     {
-        return !target.IsConfigFile || File.Exists(target.Location);
+        return !target.IsConfigFile || !IsMissing(target.Location);
+    }
+
+    // File.Exists also returns false for access errors. Those records must survive for retry.
+    internal static bool IsMissing(string path)
+    {
+        try
+        {
+            File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex is FileNotFoundException or DirectoryNotFoundException;
+        }
     }
 
     public static string ComputeAssetsHash(IEnumerable<AgentToolkitAsset> assets)
@@ -162,6 +194,12 @@ public static class AgentToolkitInstallManifestStore
     public static IReadOnlyList<string> RemoveStaleFiles(
         IEnumerable<InstalledFileRecord> previousFiles,
         IReadOnlySet<string> currentPaths)
+        => RemoveStaleFiles(previousFiles, currentPaths, null);
+
+    internal static IReadOnlyList<string> RemoveStaleFiles(
+        IEnumerable<InstalledFileRecord> previousFiles,
+        IReadOnlySet<string> currentPaths,
+        ISet<InstalledFileRecord>? edited)
     {
         var deleted = new List<string>();
         // The deepest files go first, so that a folder loses its subfolders before its own files and is empty, and
@@ -185,6 +223,7 @@ public static class AgentToolkitInstallManifestStore
 
             if (!string.Equals(onDiskHash, record.Sha256, StringComparison.OrdinalIgnoreCase))
             {
+                edited?.Add(record);
                 continue;
             }
 

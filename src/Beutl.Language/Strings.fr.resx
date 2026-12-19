@@ -5181,6 +5181,9 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Ajouter des lumières</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Appliquer l'animation</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Couleur d'accentuation</value>
   </data>

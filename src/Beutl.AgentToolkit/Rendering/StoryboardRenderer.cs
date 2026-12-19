@@ -20,6 +20,10 @@ public sealed class StoryboardRenderer
     internal const int Padding = 16;
     internal const int MaxColumns = 3;
 
+    // The long edge a still is scaled down to for its cell. A sheet of 20 full-size 1080p cells is 46 megapixels,
+    // which takes seconds to draw and to encode, and which a model reads scaled down anyway. The stills keep their size.
+    internal const int CellMaxLongEdge = 960;
+
     public string RenderContactSheet(
         IReadOnlyList<RenderStoryboardShot> frames,
         string outputPath)
@@ -42,7 +46,7 @@ public sealed class StoryboardRenderer
             Directory.CreateDirectory(directory);
         }
 
-        byte[] png = RenderContactSheetPng(cells, columns);
+        byte[] png = RenderContactSheetPng(cells, columns, pngOptions: ImagePreviewEncoder.FastPngOptions);
         using var output = new StagedOutputFile(outputPath);
         _writeFile(output.TemporaryPath, png);
         output.Commit(CancellationToken.None);
@@ -57,10 +61,12 @@ public sealed class StoryboardRenderer
         return RenderContactSheetPng(BuildCells(frames), MaxColumns, maxLongEdge);
     }
 
+    // pngOptions null keeps Skia's default PNG encoding.
     internal byte[] RenderContactSheetPng(
         IReadOnlyList<ContactSheetCell> cells,
         int columns,
-        int? maxLongEdge = null)
+        int? maxLongEdge = null,
+        SKPngEncoderOptions? pngOptions = null)
     {
         ArgumentNullException.ThrowIfNull(cells);
         if (cells.Count == 0)
@@ -68,13 +74,21 @@ public sealed class StoryboardRenderer
             throw new ArgumentException("Storyboard requires at least one frame.", nameof(cells));
         }
 
-        using SKBitmap first = cells[0].Open();
-        StoryboardContactSheetLayout layout = CalculateLayout(
-            cells.Count,
-            first.Width,
-            first.Height,
-            maxLongEdge,
-            columns);
+        StoryboardContactSheetLayout layout;
+        SKBitmap first = cells[0].Open();
+        try
+        {
+            layout = CalculateLayout(
+                cells.Count,
+                first.Width,
+                first.Height,
+                maxLongEdge,
+                columns);
+        }
+        finally
+        {
+            cells[0].Close(first);
+        }
 
         using var surface = SKSurface.Create(new SKImageInfo(layout.Width, layout.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         SKCanvas canvas = surface.Canvas;
@@ -106,11 +120,19 @@ public sealed class StoryboardRenderer
             int x = Padding + column * (layout.CellWidth + CellGap);
             int y = Padding + row * (layout.ImageHeight + LabelHeight + CellGap);
 
-            using SKBitmap bitmap = cell.Open();
-            SKRect cellImageRect = new(x, y, x + layout.CellWidth, y + layout.ImageHeight);
-            SKRect imageRect = FitInto(bitmap.Width, bitmap.Height, cellImageRect);
+            SKBitmap bitmap = cell.Open();
+            try
+            {
+                SKRect cellImageRect = new(x, y, x + layout.CellWidth, y + layout.ImageHeight);
+                SKRect imageRect = FitInto(bitmap.Width, bitmap.Height, cellImageRect);
+                canvas.DrawBitmap(bitmap, imageRect, SKSamplingOptions.Default);
+            }
+            finally
+            {
+                cell.Close(bitmap);
+            }
+
             SKRect captionRect = new(x, y + layout.ImageHeight, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight);
-            canvas.DrawBitmap(bitmap, imageRect, SKSamplingOptions.Default);
             canvas.DrawRect(captionRect, captionBackground);
             canvas.DrawRect(new SKRect(x, y, x + layout.CellWidth, y + layout.ImageHeight + LabelHeight), borderPaint);
 
@@ -118,7 +140,26 @@ public sealed class StoryboardRenderer
             canvas.DrawText(TrimToWidth(label, layout.CellWidth - 16, font), x + 8, y + layout.ImageHeight + 22, SKTextAlign.Left, font, textPaint);
         }
 
-        return ImagePreviewEncoder.EncodeSurfaceToPng(surface);
+        return ImagePreviewEncoder.EncodeSurfaceToPng(surface, pngOptions);
+    }
+
+    // A copy of a still scaled down to fit CellMaxLongEdge, for the cell the contact sheet draws it in, so that the sheet
+    // never reads the still file again. Only a still over the limit is scaled, and none is scaled up.
+    internal static SKBitmap CreateCell(SKBitmap still, int maxLongEdge = CellMaxLongEdge)
+    {
+        ArgumentNullException.ThrowIfNull(still);
+        double scale = Math.Min(1, maxLongEdge / (double)Math.Max(still.Width, still.Height));
+        int width = Math.Max(1, (int)Math.Round(still.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(still.Height * scale));
+        SKSamplingOptions sampling = scale < 1
+            ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+            : SKSamplingOptions.Default;
+        SKBitmap cell = still.Resize(still.Info.WithSize(width, height), sampling)
+            ?? throw new IOException("Failed to scale a storyboard still for the contact sheet.");
+
+        // A sheet draws an immutable bitmap without copying its pixels.
+        cell.SetImmutable();
+        return cell;
     }
 
     internal static StoryboardContactSheetLayout CalculateLayout(
@@ -232,7 +273,21 @@ public sealed class StoryboardRenderer
     }
 }
 
-internal sealed record ContactSheetCell(string Label, Func<SKBitmap> Open);
+// Open gives the bitmap a sheet draws the cell from. A sheet disposes it when OwnsOpened is set, as for a decoded file.
+internal sealed record ContactSheetCell(string Label, Func<SKBitmap> Open, bool OwnsOpened = true)
+{
+    // A bitmap kept in memory for as many sheets as are drawn from it, so none of them disposes it.
+    internal static ContactSheetCell Held(string label, SKBitmap bitmap)
+        => new(label, () => bitmap, OwnsOpened: false);
+
+    internal void Close(SKBitmap opened)
+    {
+        if (OwnsOpened)
+        {
+            opened.Dispose();
+        }
+    }
+}
 
 internal sealed record StoryboardContactSheetLayout(
     int ColumnCount,

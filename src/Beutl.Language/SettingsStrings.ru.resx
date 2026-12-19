@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Установить</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Удалить выбранные компоненты Beutl? Изменённые файлы навыков и субагентов будут сохранены. Другие агенты могут использовать те же папки.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>В этих расположениях нет записей об установке Beutl.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Удалено файлов: {0}. Удалено регистраций MCP: {2}. Сохранено изменённых или недоступных файлов: {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Вручную удалите из {0} запись beutl-agent и старую запись beutl-live, если она есть.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>Установлено файлов: {0}.</value>
   </data>

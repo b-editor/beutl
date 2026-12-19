@@ -50,7 +50,10 @@ public static class AgentToolkitInstaller
             await File.WriteAllTextAsync(targetPath, content, cancellationToken).ConfigureAwait(false);
             installedFiles.Add(targetPath);
             assetFileRecords.Add(new InstalledFileRecord(
-                targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content)));
+                targetPath, AgentToolkitInstallManifestStore.ComputeContentHash(content))
+            {
+                Kind = asset.Kind,
+            });
         }
 
         string? mcpConfigPath = null;
@@ -80,6 +83,30 @@ public static class AgentToolkitInstaller
             McpConfigPath = manualMcpEdit is null ? mcpConfigPath : null,
             BackedUpFiles = backedUpFiles,
         };
+    }
+
+    internal static string[] ServerNames() => [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
+
+    // Keep the target recorded until any required manual edit is done.
+    internal static async Task<bool> RemoveMcpAsync(
+        InstalledMcpTarget target, McpConfigFormat fallbackFormat, string fallbackProperty,
+        CancellationToken cancellationToken = default)
+    {
+        string path = FilePathComparison.ResolveCanonicalPath(target.Location);
+        if (AgentToolkitInstallManifestStore.IsMissing(path))
+            return true;
+
+        string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        string property = target.ServersPropertyName ?? fallbackProperty;
+        string? updated = (target.ConfigFormat ?? fallbackFormat) == McpConfigFormat.CodexToml
+            ? CodexMcpConfigWriter.Remove(text, property, ServerNames())
+            : JsonMcpConfigWriter.Remove(text, path, property, ServerNames(), target.ServersPropertyName is null);
+        if (updated is null)
+            return false;
+
+        if (updated != text)
+            await McpConfigFile.ReplaceAsync(path, updated, null, cancellationToken, text).ConfigureAwait(false);
+        return true;
     }
 
     // The entry of earlier layouts, removed from the agent configuration on reinstall.
@@ -150,7 +177,7 @@ public static class AgentToolkitInstaller
         return fullPath;
     }
 
-    private static string GetSafeTargetPath(string root, string relativePath)
+    internal static string GetSafeTargetPath(string root, string relativePath)
     {
         if (string.IsNullOrWhiteSpace(relativePath))
         {

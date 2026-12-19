@@ -674,6 +674,22 @@
     <value>Install</value>
     <comment/>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Remove the selected Beutl components? Edited skill and subagent files will be kept. Other agents may share these folders.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>No Beutl installation was recorded at these destinations.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Removed {0} files and {2} MCP registrations. Kept {1} edited or inaccessible files.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Remove beutl-agent and any old beutl-live entry manually from {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>Installed {0} file(s).</value>
     <comment/>

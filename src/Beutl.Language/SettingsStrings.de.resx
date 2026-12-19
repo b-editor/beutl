@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Installieren</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Ausgewählte Beutl-Komponenten entfernen? Bearbeitete Skill- und Subagentendateien bleiben erhalten. Andere Agenten verwenden möglicherweise dieselben Ordner.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>Für diese Ziele ist keine Beutl-Installation verzeichnet.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Entfernte Dateien: {0}. Entfernte MCP-Registrierungen: {2}. Beibehaltene bearbeitete oder unzugängliche Dateien: {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Entfernen Sie beutl-agent und gegebenenfalls den alten Eintrag beutl-live manuell aus {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>{0} Datei(en) installiert.</value>
   </data>

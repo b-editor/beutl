@@ -606,6 +606,24 @@ internal sealed class Scene3DTabViewModel : IToolContext
         _history?.Commit(CommandNames.AddObject);
     }
 
+    internal IReadOnlyList<int> ModelAnimationsOf(Scene3DItemViewModel row)
+        => row.Object is Model3D model ? model.AnimatableAnimationIndices() : [];
+
+    internal bool CanApplyModelAnimation(Scene3DItemViewModel row)
+    {
+        if (_disposed || row.Object is not Model3D model || ModelAnimationsOf(row).Count == 0) return false;
+        if (!row.CanEdit.Value || !ElementEditability.IsEditable(row.EditElement, _scene)) return false;
+        return model.CanApplyAnimation();
+    }
+
+    internal void ApplyModelAnimation(Scene3DItemViewModel row, int index)
+    {
+        if (!CanApplyModelAnimation(row) || row.Object is not Model3D model) return;
+        if (!ModelAnimationsOf(row).Contains(index)) return;
+        model.ApplyAnimation(index);
+        _history?.Commit(CommandNames.EditProperty);
+    }
+
     internal static Matrix4x4 EvaluateModelWorldMatrix(Scene3DItemViewModel row, CompositionContext context)
     {
         Matrix4x4 world = Matrix4x4.Identity;

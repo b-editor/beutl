@@ -5181,6 +5181,9 @@ khi bật ghi lịch sử.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Thêm ánh sáng</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Áp dụng hoạt ảnh</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>
   </data>

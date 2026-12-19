@@ -658,6 +658,22 @@
     <value>安装</value>
     <comment />
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>要移除所选的 Beutl 组件吗？已编辑的技能和子代理文件将保留。其他代理也可能使用这些文件夹。</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>这些位置没有 Beutl 安装记录。</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>已移除 {0} 个文件和 {2} 项 MCP 注册。已保留 {1} 个已编辑或无法访问的文件。</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>请从 {0} 中手动移除 beutl-agent 和旧的 beutl-live 条目（如有）。</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>已安装 {0} 个文件。</value>
     <comment />

@@ -1,8 +1,10 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
 using System.Numerics;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics3D.Materials;
+using Beutl.Graphics3D.Meshes;
 using Beutl.Graphics3D.Textures;
 using Beutl.Language;
 using Beutl.Media.Source;
@@ -84,7 +86,9 @@ public sealed partial class Model3D : Group3D
                 child.Mesh.Value = mesh;
             }
             MeshData data = mesh.IsLocal ? source.GetLocalMeshData(i) : source.GetMeshData(i);
-            mesh.Vertices.Value = data.Vertices;
+            mesh.Vertices.Value = mesh.IsLocal
+                ? data.Vertices
+                : KeepLaidDown(source, mesh.Vertices.Value, data.Vertices);
             mesh.Indices.Value = data.Indices;
             mesh.SourceChildId = child.Id.Value;
             mesh.SourceMeshIndex = i;
@@ -98,6 +102,31 @@ public sealed partial class Model3D : Group3D
                 Children.Add(child);
             }
         }
+    }
+
+    // Older versions laid FBX and 3DS files with Z as the up axis down. Their parts stay so, because the user may have
+    // turned the model back up.
+    private static ImmutableArray<Vertex3D> KeepLaidDown(
+        ModelSource source, ImmutableArray<Vertex3D> saved, ImmutableArray<Vertex3D> vertices)
+    {
+        if (saved.Length != vertices.Length || !source.HasUri
+            || Path.GetExtension(source.Uri.LocalPath).ToLowerInvariant() is not (".fbx" or ".3ds"))
+            return vertices;
+
+        ImmutableArray<Vertex3D> laidDown =
+        [
+            .. vertices.Select(vertex => new Vertex3D(
+                LayDown(vertex.Position),
+                LayDown(vertex.Normal),
+                vertex.TexCoord,
+                new Vector4(LayDown(vertex.Tangent.AsVector3()), vertex.Tangent.W))),
+        ];
+        return saved.Zip(laidDown).All(pair => Vector3.Distance(pair.First.Position, pair.Second.Position)
+                <= 1e-4f * MathF.Max(1f, pair.Second.Position.Length()))
+            ? laidDown
+            : vertices;
+
+        static Vector3 LayDown(Vector3 value) => new(value.X, value.Z, -value.Y);
     }
 
     // The index of the file's mesh that the child shows, or -1 when it was not imported.
@@ -212,37 +241,56 @@ public sealed partial class Model3D : Group3D
 
     private void AddNodeObjects(ModelSource source, ModelNode root)
     {
-        if (CreateNodeObject(source, root) is not { } result)
-            return;
+        // Each is complete before it is added, so history records only the additions.
+        foreach (ModelNodePlan plan in CreateNodePlans(source, root))
+            Children.Add(CreateNodeObject(source, plan));
+    }
+
+    /// <param name="MeshIndex">The mesh that the object shows, or -1 for a group.</param>
+    private sealed record ModelNodePlan(ModelNode Node, int MeshIndex, ImmutableArray<ModelNodePlan> Children);
+
+    private static ImmutableArray<ModelNodePlan> CreateNodePlans(ModelSource source, ModelNode root)
+    {
+        if (CreateNodePlan(source, root) is not { } result)
+            return [];
 
         // The model itself already groups what the file has at its top.
-        Object3D[] top = [result];
-        while (top is [Group3D group] && IsIdentity(group) && string.IsNullOrEmpty(group.Name.Value))
-        {
-            top = [.. group.Children];
-            group.Children.Clear();
-        }
-
-        // Each is complete before it is added, so history records only the additions.
-        foreach (Object3D child in top)
-            Children.Add(child);
+        return result.MeshIndex < 0 && HasNoEffect(result.Node) && GroupName(source, result.Node) == null
+            ? result.Children
+            : [result];
     }
 
     // The object of a node with everything below it, or null when there is no mesh.
-    private static Object3D? CreateNodeObject(ModelSource source, ModelNode node)
+    private static ModelNodePlan? CreateNodePlan(ModelSource source, ModelNode node)
     {
-        var childObjects = new List<Object3D>();
+        var childPlans = new List<ModelNodePlan>();
         foreach (ModelNode childNode in node.Children)
         {
-            if (CreateNodeObject(source, childNode) is { } childObject)
-                childObjects.Add(childObject);
+            if (CreateNodePlan(source, childNode) is { } childPlan)
+                childPlans.Add(childPlan);
         }
-        if (node.MeshIndices.Length == 0 && childObjects.Count == 0)
+        if (node.MeshIndices.Length == 0 && childPlans.Count == 0)
             return null;
 
-        if (node.MeshIndices.Length == 1 && childObjects.Count == 0)
+        if (node.MeshIndices.Length == 1 && childPlans.Count == 0)
+            return new ModelNodePlan(node, node.MeshIndices[0], []);
+
+        var children = ImmutableArray.CreateBuilder<ModelNodePlan>();
+        foreach (int meshIndex in node.MeshIndices)
+            children.Add(new ModelNodePlan(node, meshIndex, []));
+        foreach (ModelNodePlan child in childPlans)
+            children.Add(child);
+        if (children.Count == 1 && HasNoEffect(node))
+            return children[0];
+        return new ModelNodePlan(node, -1, children.ToImmutable());
+    }
+
+    private static Object3D CreateNodeObject(ModelSource source, ModelNodePlan plan)
+    {
+        ModelNode node = plan.Node;
+        if (plan.MeshIndex >= 0)
         {
-            int meshIndex = node.MeshIndices[0];
+            int meshIndex = plan.MeshIndex;
             MeshObject3D meshObject = CreateMeshObject(source, meshIndex);
             ApplyTransform(meshObject, node);
             ApplyName(meshObject, node.Name ?? MeshName(source, meshIndex));
@@ -251,26 +299,36 @@ public sealed partial class Model3D : Group3D
 
         var group = new Group3D();
         ApplyTransform(group, node);
-        string? groupName = node.Name;
-        if (groupName == null && node.MeshIndices.Length == 1)
-            groupName = MeshName(source, node.MeshIndices[0]);
-        ApplyName(group, groupName);
-        foreach (int meshIndex in node.MeshIndices)
+        ApplyName(group, GroupName(source, node));
+        foreach (ModelNodePlan childPlan in plan.Children)
         {
-            MeshObject3D meshChild = CreateMeshObject(source, meshIndex);
-            ApplyName(meshChild, MeshName(source, meshIndex));
-            group.Children.Add(meshChild);
-        }
-        foreach (Object3D child in childObjects)
-            group.Children.Add(child);
-        if (node.Name == null && IsIdentity(group) && group.Children.Count == 1)
-        {
-            Object3D only = group.Children[0];
-            group.Children.Clear();
-            return only;
+            if (ReferenceEquals(childPlan.Node, node))
+            {
+                MeshObject3D meshChild = CreateMeshObject(source, childPlan.MeshIndex);
+                ApplyName(meshChild, MeshName(source, childPlan.MeshIndex));
+                group.Children.Add(meshChild);
+            }
+            else
+            {
+                group.Children.Add(CreateNodeObject(source, childPlan));
+            }
         }
         return group;
     }
+
+    private static string? GroupName(ModelSource source, ModelNode node)
+        => node.Name ?? (node.MeshIndices.Length == 1 ? MeshName(source, node.MeshIndices[0]) : null);
+
+    private static bool HasNoEffect(ModelNode node)
+        => node.Name == null && IsIdentity(node) && !IsAnimated(node);
+
+    private static bool IsAnimated(ModelNode node)
+        => node.Animations.Any(animation => animation != null);
+
+    private static bool IsIdentity(ModelNode node)
+        => node.Position == Vector3.Zero
+            && node.Rotation == Vector3.Zero
+            && node.Scale == Vector3.One;
 
     private static MeshObject3D CreateMeshObject(ModelSource source, int meshIndex)
     {

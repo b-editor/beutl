@@ -5181,6 +5181,9 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Dodaj światła</value>
   </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Zastosuj animację</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Kolor akcentu</value>
   </data>
