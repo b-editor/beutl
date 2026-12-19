@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+﻿using Beutl.Editor;
 using Beutl.IO;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -33,18 +33,18 @@ internal static class SharedMediaFiles
         var seenFiles = new HashSet<string>(StringComparer.Ordinal);
         foreach (IFileSource source in sources)
         {
-            if (!TryGetFilePath(source, out Uri? uri))
-                continue;
-            string path = uri.LocalPath;
-            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
-                continue;
-            if (!project.SharedMediaFolders.TryGetFolder(path, out string? name, out string? location))
-                continue;
-            if (!seenFiles.Add(path))
-                continue;
-            if (!groups.TryGetValue((name, location), out List<string>? files))
-                groups[(name, location)] = files = [];
-            files.Add(path);
+            foreach (string path in EnumerateFiles(source))
+            {
+                if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
+                    continue;
+                if (!project.SharedMediaFolders.TryGetFolder(path, out string? name, out string? location))
+                    continue;
+                if (!seenFiles.Add(path))
+                    continue;
+                if (!groups.TryGetValue((name, location), out List<string>? files))
+                    groups[(name, location)] = files = [];
+                files.Add(path);
+            }
         }
 
         return
@@ -58,19 +58,17 @@ internal static class SharedMediaFiles
         ];
     }
 
-    // A source that was never given a file, such as one a recovery kept, throws for its Uri.
-    private static bool TryGetFilePath(IFileSource source, [NotNullWhen(true)] out Uri? uri)
+    // A model also reads the files its own file names, such as a material library and its textures, which have to reach
+    // the remote with it. A source that was never given a file, such as one a recovery kept, throws for its Uri.
+    private static string[] EnumerateFiles(IFileSource source)
     {
         try
         {
-            uri = source.Uri;
+            return [.. FileSourceFiles.EnumerateLocalPaths(source)];
         }
         catch (InvalidOperationException)
         {
-            uri = null;
-            return false;
+            return [];
         }
-
-        return uri is { IsFile: true };
     }
 }
