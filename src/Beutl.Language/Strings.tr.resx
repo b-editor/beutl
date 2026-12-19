@@ -767,6 +767,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Sık kullanılanlara ekle</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Paylaşılan medya klasörü</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Paylaşılan medya klasörü olarak kullan</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Paylaşılan medya klasörü: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Paylaşılan medya klasörü "{0}" eklendi.</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Sık kullanılanlardan kaldır</value>
   </data>
@@ -5168,6 +5180,9 @@ indirilen medya burada görünür.</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Işıkları ekle</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Animasyonu uygula</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Vurgu rengi</value>

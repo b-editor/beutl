@@ -76,6 +76,14 @@
                             <icons:FluentIconSource Icon="Star" />
                         </ui:FAMenuFlyoutItem.IconSource>
                     </ui:FAMenuFlyoutItem>
+                    <ui:FAToggleMenuFlyoutItem usage:UsageTracking.Feature="FileBrowser.SharedMediaFolder"
+                                               Click="OnUseAsSharedMediaFolderClick"
+                                               Text="{x:Static lang:Strings.UseAsSharedMediaFolder}"
+                                               Tag="SharedMediaFolder">
+                        <ui:FAToggleMenuFlyoutItem.IconSource>
+                            <icons:FluentIconSource Icon="Folder" />
+                        </ui:FAToggleMenuFlyoutItem.IconSource>
+                    </ui:FAToggleMenuFlyoutItem>
                 </ui:FAMenuFlyout>
             </Setter>
         </Style>

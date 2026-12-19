@@ -58,7 +58,23 @@ public sealed partial class Project : Hierarchical
     /// </remarks>
     public string MinAppVersion => RootFileVersions.GetMinAppVersion(this) ?? FileFormat.Floor;
 
+    /// <summary>
+    /// Gets or sets where this computer keeps the shared media folders that the project's files reference.
+    /// Whoever opens or creates the project sets it.
+    /// </summary>
+    public SharedMediaFolders SharedMediaFolders { get; set; } = Beutl.Serialization.SharedMediaFolders.Default;
+
     internal static LegacyProjectRates? CurrentLegacyRates => s_legacyRates.Value;
+
+    internal SharedMediaFolders.Scope UseSharedMediaFolders()
+        => Beutl.Serialization.SharedMediaFolders.Use(
+            SharedMediaFolders,
+            Uri is { IsFile: true } uri ? Path.GetDirectoryName(uri.LocalPath) : null);
+
+    // For code that applies documents written with file paths, such as an agent's edit: references resolve through the
+    // project's folders, and documents written meanwhile keep their paths.
+    internal SharedMediaFolders.Scope ReadWithSharedMediaFolders()
+        => Beutl.Serialization.SharedMediaFolders.UseForReading(SharedMediaFolders);
 
     private static LegacyRatesScope PushLegacyRates(LegacyProjectRates? rates)
     {

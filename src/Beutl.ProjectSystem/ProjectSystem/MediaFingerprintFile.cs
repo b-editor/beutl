@@ -173,18 +173,25 @@ internal sealed class MediaFingerprintFile : CoreObject
 
     // The editor's background update: saves the fingerprints without serializing the scene's unsaved edits, only for a
     // scene file that references the file, and returns whether it changed.
-    internal static bool Update(Uri sceneUri, Guid sceneId, IEnumerable<KeyValuePair<string, MediaFileFingerprint>> fingerprints)
+    internal static bool Update(
+        Uri sceneUri,
+        Guid sceneId,
+        IEnumerable<KeyValuePair<string, MediaFileFingerprint>> fingerprints,
+        Project? project)
     {
-        if (!File.Exists(sceneUri.LocalPath)) return false;
-        JsonObject scene;
-        using (FileStream stream = File.OpenRead(sceneUri.LocalPath))
-            scene = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The scene file is not a JSON object.");
-        // The file can hold another scene by now, for example after a checkout.
-        if (!Guid.TryParse(scene[nameof(CoreObject.Id)]?.GetValue<string>(), out Guid id) || id != sceneId
-            || scene[SceneProperty] is null)
-            return false;
+        using (project?.UseSharedMediaFolders() ?? default)
+        {
+            if (!File.Exists(sceneUri.LocalPath)) return false;
+            JsonObject scene;
+            using (FileStream stream = File.OpenRead(sceneUri.LocalPath))
+                scene = JsonNode.Parse(stream) as JsonObject ?? throw new JsonException("The scene file is not a JSON object.");
+            // The file can hold another scene by now, for example after a checkout.
+            if (!Guid.TryParse(scene[nameof(CoreObject.Id)]?.GetValue<string>(), out Guid id) || id != sceneId
+                || scene[SceneProperty] is null)
+                return false;
 
-        return new MediaFingerprintFile(fingerprints).Save(UriHelper.CreateFromPath(GetPath(sceneUri.LocalPath)));
+            return new MediaFingerprintFile(fingerprints).Save(UriHelper.CreateFromPath(GetPath(sceneUri.LocalPath)));
+        }
     }
 
     // Skips a null entry or one without a hash, at any depth, which a hand edit can leave: a save would fail on the

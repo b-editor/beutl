@@ -692,6 +692,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Agregar a favoritos</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Carpeta de medios compartida</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Usar como carpeta de medios compartida</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Carpeta de medios compartida: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Se añadió la carpeta de medios compartida «{0}».</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Quitar de favoritos</value>
   </data>
@@ -5169,6 +5181,9 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>Añadir luces</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>Aplicar animación</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Color de acento</value>

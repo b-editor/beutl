@@ -692,6 +692,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>添加到收藏夹</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>共享媒体文件夹</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>用作共享媒体文件夹</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>共享媒体文件夹：{0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>已添加共享媒体文件夹“{0}”。</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>从收藏夹移除</value>
   </data>
@@ -5169,6 +5181,9 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>添加灯光</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>应用动画</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>强调色</value>

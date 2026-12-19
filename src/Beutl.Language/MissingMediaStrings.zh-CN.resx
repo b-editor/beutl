@@ -37,4 +37,16 @@
   <data name="Cube" xml:space="preserve"><value>LUT</value></data>
   <data name="Font" xml:space="preserve"><value>字体</value></data>
   <data name="SceneChanged" xml:space="preserve"><value>场景已更改，因此未应用任何内容。请检查列表后重试。</value></data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>共享媒体文件夹“{0}”不在此计算机上。</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>选择文件夹</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>此计算机上没有的文件夹</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} 个文件</value>
+  </data>
 </root>

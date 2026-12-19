@@ -37,4 +37,16 @@
   <data name="Cube" xml:space="preserve"><value>LUT</value></data>
   <data name="Font" xml:space="preserve"><value>Font</value></data>
   <data name="SceneChanged" xml:space="preserve"><value>The scene changed, so nothing was applied. Check the list and try again.</value></data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>The shared media folder "{0}" is not on this computer.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Choose folder</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Folder not on this computer</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
 </root>

@@ -762,6 +762,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>お気に入りに追加</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>共有素材フォルダー</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>共有素材フォルダーにする</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>共有素材フォルダー: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>共有素材フォルダー「{0}」を追加しました。</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>お気に入りから削除</value>
   </data>
@@ -5164,6 +5176,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>ライトを追加</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>アニメーションを適用</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>アクセントカラー</value>

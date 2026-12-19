@@ -37,4 +37,16 @@
   <data name="Cube" xml:space="preserve"><value>LUT</value></data>
   <data name="Font" xml:space="preserve"><value>Fuente</value></data>
   <data name="SceneChanged" xml:space="preserve"><value>La escena cambió, así que no se aplicó nada. Revisa la lista e inténtalo de nuevo.</value></data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>La carpeta de medios compartida «{0}» no está en este equipo.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Elegir carpeta</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Carpeta que no está en este equipo</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} archivos</value>
+  </data>
 </root>

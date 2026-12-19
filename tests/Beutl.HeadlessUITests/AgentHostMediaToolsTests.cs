@@ -5,6 +5,7 @@ using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
+using Beutl.Editor.Services;
 using Beutl.Extensions.FFmpeg;
 using Beutl.Extensions.FFmpeg.Decoding;
 using Beutl.Extensions.FFmpeg.Proxy;
@@ -43,7 +44,7 @@ public sealed class AgentHostMediaToolsTests
             ["read_proxy_status"] = ["elementIds", "mediaPaths", "preset", "jobIds"],
             ["remove_proxies"] = ["elementIds", "mediaPaths", "preset"],
             ["scan_missing_media"] = [],
-            ["relink_missing_media"] = ["replacements", "searchFolder"]
+            ["relink_missing_media"] = ["replacements", "searchFolder", "folders"]
         };
 
         foreach (var (name, inputs) in expected)
@@ -99,6 +100,66 @@ public sealed class AgentHostMediaToolsTests
             Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
             Assert.That(editor.IsEnabled.Value, Is.True);
         });
+    }
+
+    [AvaloniaTest]
+    public async Task Live_relink_with_shared_folder_locations_moves_the_open_scene_and_stores_the_folder()
+    {
+        await TestReset.ResetShellAsync();
+        string work = Directory.CreateTempSubdirectory("beutl-agent-shared-relink-").FullName;
+        GlobalConfiguration config = TestShell.Configuration;
+        try
+        {
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            string image = Path.Combine(footage, "logo.png");
+            using (var bitmap = new SKBitmap(8, 8))
+            {
+                bitmap.Erase(SKColors.Coral);
+                using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+                File.WriteAllBytes(image, png.ToArray());
+            }
+
+            config.EditorConfig.SharedMediaFolders["footage"] = footage;
+            var (project, scene, editor) = await TestShell.OpenNewSceneAsync("AgentSharedRelink", reset: false);
+            ElementAddResult added = await TestShell.AddElementAsync(
+                editor,
+                () => new SourceImage { Source = { Value = ImageSource.Open(image) } },
+                MediaTime.Zero,
+                MediaTime.FromSeconds(1));
+            Assert.That(added.IsSuccess, Is.True);
+            Assert.That(await editor.SaveAsync(), Is.True);
+            await TestShell.WaitForAutoSavesAsync(editor);
+            await editor.WaitForMediaFingerprintsAsync();
+
+            string moved = Path.Combine(work, "moved-footage");
+            Directory.Move(footage, moved);
+            await using var host = CreateHost(TestShell.Editor, CreateDirectory("agent-shared-relink-host-"), Guid.NewGuid().ToString("N"));
+            await host.StartAsync();
+            await using McpClient client = await ConnectAsync(host);
+            Dictionary<string, object?> target = Target(scene);
+            var scan = Success(await client.CallToolAsync("scan_missing_media", target));
+            Assert.That(scan["folders"]!.AsArray().Single()!["name"]!.GetValue<string>(), Is.EqualTo("footage"));
+
+            target["folders"] = new[] { new { name = "footage", folderPath = moved } };
+            var repair = Success(await client.CallToolAsync("relink_missing_media", target));
+            SourceImage live = scene.Children.Single().Objects.OfType<SourceImage>().Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(repair["remainingMissing"]!.AsArray(), Is.Empty);
+                Assert.That(live.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(moved, "logo.png")));
+                Assert.That(config.EditorConfig.SharedMediaFolders["footage"],
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+                Assert.That(project.SharedMediaFolders.GetLocation("footage"),
+                    Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+                Assert.That(editor.IsEnabled.Value, Is.True);
+            });
+        }
+        finally
+        {
+            config.EditorConfig.SharedMediaFolders.Remove("footage");
+            await TestReset.ResetShellAsync();
+            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
     }
 
     [AvaloniaTest]

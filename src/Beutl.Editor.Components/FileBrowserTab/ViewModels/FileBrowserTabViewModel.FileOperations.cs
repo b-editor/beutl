@@ -40,6 +40,39 @@ public sealed partial class FileBrowserTabViewModel
         await FileManagerLauncher.RevealAsync(_editorContext.GetRequiredService<INotificationService>(), path, item.IsDirectory, LaunchFileManagerAsync, _logger);
     }
 
+    public bool IsSharedMediaFolderAvailable
+        => _editorContext.GetService<ISharedMediaFolderHost>() is not null;
+
+    public string? GetSharedMediaFolderName(FileSystemItemViewModel item)
+    {
+        if (!item.IsDirectory || _editorContext.GetService<ISharedMediaFolderHost>() is not { } host)
+            return null;
+
+        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.FullPath));
+        foreach ((string name, string location) in host.Current.Locations)
+        {
+            if (string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(location)), path, PathBoundary.Comparison))
+                return name;
+        }
+
+        return null;
+    }
+
+    public bool UseAsSharedMediaFolder(FileSystemItemViewModel item)
+    {
+        if (!item.IsDirectory || _editorContext.GetService<ISharedMediaFolderHost>() is not { } host)
+            return false;
+        if (GetSharedMediaFolderName(item) is not null)
+            return false;
+
+        string name = host.Add(item.FullPath);
+        _editorContext.GetRequiredService<INotificationService>().Show(
+            Strings.SharedMediaFolder,
+            string.Format(Strings.SharedMediaFolderAdded, name),
+            NotificationType.Information);
+        return true;
+    }
+
     private bool CanMutateItem(FileSystemItemViewModel item) => CanMutateAll([(item.FullPath, item.IsDirectory)]);
 
     private bool CanMutateAll(IReadOnlyList<FileSystemItemViewModel> items)

@@ -692,6 +692,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>즐겨찾기에 추가</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>공유 미디어 폴더</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>공유 미디어 폴더로 사용</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>공유 미디어 폴더: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>공유 미디어 폴더 "{0}"을(를) 추가했습니다.</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>즐겨찾기에서 제거</value>
   </data>
@@ -5169,6 +5181,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="Scene3DTabAddLights" xml:space="preserve">
     <value>조명 추가</value>
+  </data>
+  <data name="Scene3DTabApplyAnimation" xml:space="preserve">
+    <value>애니메이션 적용</value>
   </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>

@@ -137,6 +137,7 @@ internal static partial class SceneSnapshot
         {
             project.Id.Value = sourceProject.Id.Value;
             project.Name.Value = sourceProject.Name.Value;
+            project.SharedMediaFolders = sourceProject.SharedMediaFolders;
             foreach ((string key, string value) in sourceProject.Variables.Value)
             {
                 project.Variables.Value[key] = value;

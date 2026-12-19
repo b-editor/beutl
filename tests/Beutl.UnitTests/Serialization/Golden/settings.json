@@ -95,6 +95,9 @@
       "Transitions": 0,
       "Nodes": 1
     },
+    "SharedMediaFolders": {
+      "footage": "/golden/footage"
+    },
     "$type": "[Beutl.Configuration]:EditorConfig"
   },
   "Graphics": {

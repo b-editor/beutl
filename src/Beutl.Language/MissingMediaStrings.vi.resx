@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>Cảnh đã thay đổi nên chưa áp dụng gì. Hãy kiểm tra danh sách rồi thử lại.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>Thư mục phương tiện chia sẻ "{0}" không có trên máy tính này.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Chọn thư mục</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Thư mục không có trên máy tính này</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} tệp</value>
+  </data>
 </root>

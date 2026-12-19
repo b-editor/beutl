@@ -204,6 +204,19 @@ public partial class FileBrowserTabView : UserControl
                 {
                     menuItem.IsVisible = !item.IsDirectory && AgentComposerLauncher.IsAvailable(ViewModel.EditorContext);
                 }
+                else if (menuItem.Tag is "SharedMediaFolder")
+                {
+                    string? sharedName = ViewModel.GetSharedMediaFolderName(item);
+                    menuItem.IsVisible = item.IsDirectory && ViewModel.IsSharedMediaFolderAvailable;
+                    menuItem.Text = sharedName is null
+                        ? Strings.UseAsSharedMediaFolder
+                        : string.Format(Strings.SharedMediaFolderIs, sharedName);
+                    if (menuItem is FAToggleMenuFlyoutItem toggle)
+                    {
+                        toggle.IsChecked = sharedName is not null;
+                        toggle.IsEnabled = sharedName is null;
+                    }
+                }
             }
         }
     }
@@ -213,6 +226,14 @@ public partial class FileBrowserTabView : UserControl
         if (GetItemFromMenuItem(sender) is { } item && ViewModel != null)
         {
             ViewModel.ToggleFavorite(item.FullPath);
+        }
+    }
+
+    private void OnUseAsSharedMediaFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (GetItemFromMenuItem(sender) is { IsDirectory: true } item && ViewModel != null)
+        {
+            ViewModel.UseAsSharedMediaFolder(item);
         }
     }
 

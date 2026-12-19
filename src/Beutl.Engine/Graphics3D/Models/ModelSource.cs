@@ -55,7 +55,27 @@ internal sealed record ModelNode(
     Vector3 Rotation,
     Vector3 Scale,
     ImmutableArray<int> MeshIndices,
-    ImmutableArray<ModelNode> Children);
+    ImmutableArray<ModelNode> Children)
+{
+    /// <summary>
+    /// What each animation of the file does to the node, or null where it does not move. Empty without a mesh below.
+    /// </summary>
+    internal ImmutableArray<ModelNodeAnimation?> Animations { get; init; } = [];
+}
+
+/// <param name="Time">The time in seconds.</param>
+internal readonly record struct ModelAnimationKey(double Time, Vector3 Value);
+
+/// <summary>
+/// The key frames of a node as its object takes them, empty for a property that stays at rest.
+/// </summary>
+internal sealed record ModelNodeAnimation(
+    ImmutableArray<ModelAnimationKey> Position,
+    ImmutableArray<ModelAnimationKey> Rotation,
+    ImmutableArray<ModelAnimationKey> Scale)
+{
+    internal bool IsEmpty => Position.IsEmpty && Rotation.IsEmpty && Scale.IsEmpty;
+}
 
 /// <summary>
 /// A source that loads 3D model files using Assimp.
@@ -85,6 +105,8 @@ public partial class ModelSource : EngineObject, IFileSource
     // Null when a position, a rotation and a scale cannot express the nodes of the file.
     internal ModelNode? RootNode { get; private set; }
     internal bool HasNodeTree => RootNode != null;
+    // Null when the file has no animations, and null for one without a name.
+    internal IReadOnlyList<string?>? AnimationNames { get; private set; }
 
     public new Uri Uri
     {
@@ -140,6 +162,7 @@ public partial class ModelSource : EngineObject, IFileSource
         Uri = uri;
         _meshes.Clear();
         RootNode = null;
+        AnimationNames = null;
         _cameras.Clear();
         _lights.Clear();
         _materialDataList.Clear();
@@ -164,6 +187,7 @@ public partial class ModelSource : EngineObject, IFileSource
         _meshes.Clear();
         _meshes.AddRange(loaded._meshes);
         RootNode = loaded.RootNode;
+        AnimationNames = loaded.AnimationNames;
         _cameras.Clear();
         _cameras.AddRange(loaded._cameras);
         _lights.Clear();
@@ -221,7 +245,7 @@ public partial class ModelSource : EngineObject, IFileSource
             }
 
             // Process materials first
-            _toYUp = GetRotationToYUp(scene, path);
+            _toYUp = GetRotationToYUp(path);
             string extension = System.IO.Path.GetExtension(path);
             bool isGltf = extension.Equals(".gltf", StringComparison.OrdinalIgnoreCase)
                 || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
@@ -229,9 +253,10 @@ public partial class ModelSource : EngineObject, IFileSource
 
             var sceneItems = new ModelSceneItemReader(scene, path, isGltf);
             bool expressible = true;
-            ModelNode root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
+            NodeSourceInfo root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
                 Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);
-            RootNode = expressible ? root : null;
+            AnimationNames = ReadAnimationNames(scene);
+            RootNode = expressible ? ReadNodeAnimations(assimp, scene, root) : null;
             NumberMeshNodes();
             _dependencies.UnionWith(fileSystem.Paths);
         }
@@ -243,41 +268,11 @@ public partial class ModelSource : EngineObject, IFileSource
         }
     }
 
-    // The rotation that turns the file's up axis into +Y. Formats that record it (FBX among them) say so in
-    // the scene metadata; 3DS and Blender files are Z-up by convention; anything else is taken as Y-up.
-    private static unsafe Matrix4x4 GetRotationToYUp(Scene* scene, string path)
-    {
-        int? upAxis = null;
-        int upSign = 1;
-        Metadata* metadata = scene->MMetaData;
-        if (metadata != null)
-        {
-            for (uint i = 0; i < metadata->MNumProperties; i++)
-            {
-                MetadataEntry entry = metadata->MValues[i];
-                if (entry.MType != MetadataType.Int32 || entry.MData == null)
-                    continue;
-
-                string key = metadata->MKeys[i].AsString;
-                if (key == "UpAxis")
-                    upAxis = *(int*)entry.MData;
-                else if (key == "UpAxisSign")
-                    upSign = *(int*)entry.MData < 0 ? -1 : 1;
-            }
-        }
-
-        upAxis ??= System.IO.Path.GetExtension(path).ToLowerInvariant() is ".3ds" or ".blend" ? 2 : 1;
-        float half = MathF.PI / 2;
-        return (upAxis, upSign) switch
-        {
-            (0, 1) => Matrix4x4.CreateRotationZ(half),
-            (0, _) => Matrix4x4.CreateRotationZ(-half),
-            (2, 1) => Matrix4x4.CreateRotationX(-half),
-            (2, _) => Matrix4x4.CreateRotationX(half),
-            (_, -1) => Matrix4x4.CreateRotationX(MathF.PI),
-            _ => Matrix4x4.Identity,
-        };
-    }
+    // Assimp turns the up axis of every format to +Y but Blender's.
+    private static Matrix4x4 GetRotationToYUp(string path)
+        => Path.GetExtension(path).Equals(".blend", StringComparison.OrdinalIgnoreCase)
+            ? Matrix4x4.CreateRotationX(-MathF.PI / 2)
+            : Matrix4x4.Identity;
 
     private unsafe void ProcessMaterials(Assimp assimp, Scene* scene, bool isGltf)
     {
@@ -495,16 +490,19 @@ public partial class ModelSource : EngineObject, IFileSource
     /// <param name="parentMatrix">The exact matrix from the parent's space to the model's.</param>
     /// <param name="parentComposed">The matrix the objects made from the parents will have.</param>
     /// <param name="expressible">Cleared when an object could not put a mesh where the file has it.</param>
-    private unsafe ModelNode ReadNode(
+    private unsafe NodeSourceInfo ReadNode(
         Node* node, Scene* scene, ModelSceneItemReader sceneItems, string path, string? parentPath, bool parentMirrored,
         Matrix4x4 parentMatrix, Matrix4x4 parentComposed, ref bool expressible)
     {
         bool isRoot = parentPath == null;
         Matrix4x4 file = Matrix4x4.Transpose(node->MTransformation);
+        List<ChainNode> chain = [new(node->MName.AsString, DecomposeRest(file))];
         while (IsFbxPivot(node))
         {
             node = node->MChildren[0];
-            file = Matrix4x4.Transpose(node->MTransformation) * file;
+            Matrix4x4 inner = Matrix4x4.Transpose(node->MTransformation);
+            chain.Insert(0, new(node->MName.AsString, DecomposeRest(inner)));
+            file = inner * file;
         }
 
         string rawName = node->MName.AsString;
@@ -542,14 +540,20 @@ public partial class ModelSource : EngineObject, IFileSource
         }
 
         var children = ImmutableArray.CreateBuilder<ModelNode>((int)node->MNumChildren);
+        var childInfos = ImmutableArray.CreateBuilder<NodeSourceInfo>((int)node->MNumChildren);
         for (uint i = 0; i < node->MNumChildren; i++)
         {
-            children.Add(ReadNode(
-                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible));
+            NodeSourceInfo child = ReadNode(
+                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible);
+            children.Add(child.Node);
+            childInfos.Add(child);
         }
 
-        return new ModelNode(
+        var result = new ModelNode(
             name, position, rotation, scale, meshIndices.MoveToImmutable(), children.MoveToImmutable());
+        bool hasMeshBelow = node->MNumMeshes > 0 || childInfos.Any(child => child.HasMeshBelow);
+        return new NodeSourceInfo(
+            result, [.. chain], parentMirrored, mirrored, isRoot, hasMeshBelow, childInfos.MoveToImmutable());
     }
 
     private static Vector3 RoundNearInteger(Vector3 value, bool toZero)

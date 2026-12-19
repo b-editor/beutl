@@ -37,4 +37,16 @@
   <data name="Cube" xml:space="preserve"><value>LUT</value></data>
   <data name="Font" xml:space="preserve"><value>글꼴</value></data>
   <data name="SceneChanged" xml:space="preserve"><value>장면이 변경되어 적용하지 않았습니다. 목록을 확인하고 다시 시도해 주세요.</value></data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>공유 미디어 폴더 "{0}"이(가) 이 컴퓨터에 없습니다.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>폴더 선택</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>이 컴퓨터에 없는 폴더</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>파일 {0}개</value>
+  </data>
 </root>

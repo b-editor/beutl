@@ -200,6 +200,25 @@ public sealed partial class Scene3DTabView : UserControl
         {
             if (ViewModel is { SelectedItem: { } row } vm) vm.AddModelLights(row);
         };
+        var applyAnimation = new FAMenuFlyoutItem
+        {
+            Text = Strings.Scene3DTabApplyAnimation,
+            IconSource = new FluentIconSource { Icon = Icon.Play },
+        };
+        applyAnimation.Click += (_, _) =>
+        {
+            if (ViewModel is { SelectedItem: { } row } vm)
+            {
+                IReadOnlyList<int> animations = vm.ModelAnimationsOf(row);
+                if (animations.Count == 1)
+                    vm.ApplyModelAnimation(row, animations[0]);
+            }
+        };
+        var applyAnimationMenu = new FAMenuFlyoutSubItem
+        {
+            Text = Strings.Scene3DTabApplyAnimation,
+            IconSource = new FluentIconSource { Icon = Icon.Play },
+        };
 
         var rename = new FAMenuFlyoutItem
         {
@@ -231,6 +250,8 @@ public sealed partial class Scene3DTabView : UserControl
         menu.Items.Add(useCamera);
         menu.Items.Add(cameraMenu);
         menu.Items.Add(addLights);
+        menu.Items.Add(applyAnimation);
+        menu.Items.Add(applyAnimationMenu);
         menu.Items.Add(new FAMenuFlyoutSeparator());
         menu.Items.Add(rename);
         menu.Items.Add(delete);
@@ -277,7 +298,37 @@ public sealed partial class Scene3DTabView : UserControl
 
             addLights.IsVisible = vm.ModelLightsOf(row).Count > 0;
             addLights.IsEnabled = vm.CanAddModelLights(row);
-            sceneItemsSeparator.IsVisible = cameras.Count > 0 || addLights.IsVisible;
+            IReadOnlyList<int> animations = vm.ModelAnimationsOf(row);
+            bool canApplyAnimation = vm.CanApplyModelAnimation(row);
+            applyAnimation.IsVisible = animations.Count == 1;
+            applyAnimation.IsEnabled = canApplyAnimation;
+            applyAnimationMenu.IsVisible = animations.Count > 1;
+            applyAnimationMenu.IsEnabled = canApplyAnimation;
+            applyAnimationMenu.Items.Clear();
+            if (animations.Count > 1)
+            {
+                ModelSource? source = (row.Object as Model3D)?.Source.Value;
+                foreach (int animationIndex in animations)
+                {
+                    string? name = source?.AnimationNames is { } names && animationIndex < names.Count
+                        ? names[animationIndex]
+                        : null;
+                    string text = !string.IsNullOrWhiteSpace(name)
+                        ? name!
+                        : $"{Strings.Animation} {animationIndex + 1}";
+                    var item = new FAMenuFlyoutItem { Text = text, IsEnabled = canApplyAnimation };
+                    int index = animationIndex;
+                    item.Click += (_, _) =>
+                    {
+                        if (ViewModel is { SelectedItem: { } currentRow } currentVm)
+                            currentVm.ApplyModelAnimation(currentRow, index);
+                    };
+                    applyAnimationMenu.Items.Add(item);
+                }
+            }
+
+            sceneItemsSeparator.IsVisible = cameras.Count > 0 || addLights.IsVisible
+                || applyAnimation.IsVisible || applyAnimationMenu.IsVisible;
         };
         return menu;
     }
