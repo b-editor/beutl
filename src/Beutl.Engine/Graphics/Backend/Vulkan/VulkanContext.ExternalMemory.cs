@@ -1,0 +1,204 @@
+﻿using Microsoft.Extensions.Logging;
+using Silk.NET.Vulkan;
+using SkiaSharp;
+
+namespace Beutl.Graphics.Backend.Vulkan;
+
+using Image = Silk.NET.Vulkan.Image;
+
+// Opening what another API made: a texture that a process drew with Direct3D 11 and shared by an NT handle.
+internal sealed unsafe partial class VulkanContext
+{
+    private const ImageUsageFlags ImportedImageUsage = ImageUsageFlags.SampledBit | ImageUsageFlags.TransferSrcBit;
+
+    // 0 is not asked yet, 1 yes, 2 no.
+    private int _win32TextureImport;
+
+    /// <summary>
+    /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image to sample and to copy
+    /// from. Asked of the device once: it names the extension that has to be enabled and the format and usage the handle type allows.
+    /// </summary>
+    internal bool SupportsWin32TextureImport
+    {
+        get
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return false;
+            }
+
+            int known = Volatile.Read(ref _win32TextureImport);
+            if (known == 0)
+            {
+                known = ProbeWin32TextureImport() ? 1 : 2;
+                Volatile.Write(ref _win32TextureImport, known);
+            }
+
+            return known == 1;
+        }
+    }
+
+    private bool ProbeWin32TextureImport()
+    {
+        if (!_vulkanDevice.EnabledExtensions.Contains("VK_KHR_external_memory_win32"))
+        {
+            return false;
+        }
+
+        var external = new PhysicalDeviceExternalImageFormatInfo
+        {
+            SType = StructureType.PhysicalDeviceExternalImageFormatInfo,
+            HandleType = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+        };
+        var info = new PhysicalDeviceImageFormatInfo2
+        {
+            SType = StructureType.PhysicalDeviceImageFormatInfo2,
+            PNext = &external,
+            Format = Format.B8G8R8A8Unorm,
+            Type = ImageType.Type2D,
+            Tiling = ImageTiling.Optimal,
+            Usage = ImportedImageUsage,
+        };
+        var externalProperties = new ExternalImageFormatProperties { SType = StructureType.ExternalImageFormatProperties };
+        var properties = new ImageFormatProperties2 { SType = StructureType.ImageFormatProperties2, PNext = &externalProperties };
+        Result result = Vk.GetPhysicalDeviceImageFormatProperties2(PhysicalDevice, &info, &properties);
+        s_logger.LogDebug(
+            "Direct3D 11 texture import: {Result}, features {Features}", result, externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures);
+        return result == Result.Success
+            && (externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures & ExternalMemoryFeatureFlags.ImportableBit) != 0;
+    }
+
+    /// <summary>
+    /// Opens the texture behind <paramref name="handle"/> as an image of this device. The handle stays the caller's: the image does
+    /// not keep it. This makes and binds the image and records nothing on a queue, so it can be called from any thread; the image
+    /// is made ready to be sampled by <see cref="PrepareImportedImageForSampling"/> and let go of by <see cref="ReleaseImportedImage"/>
+    /// or, when it was never used, <see cref="DestroyImportedImage"/>.
+    /// </summary>
+    /// <returns>Whether the image was made; <paramref name="failure"/> says why not.</returns>
+    internal bool TryOpenWin32Image(nint handle, int width, int height, out ImportedImage imported, out string? failure)
+    {
+        imported = default;
+        if (!SupportsWin32TextureImport)
+        {
+            failure = "This device cannot open Direct3D 11 textures.";
+            return false;
+        }
+
+        var external = new ExternalMemoryImageCreateInfo
+        {
+            SType = StructureType.ExternalMemoryImageCreateInfo,
+            HandleTypes = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+        };
+        Image image;
+        try
+        {
+            image = CreateTextureImage(
+                TextureFormat.BGRA8Unorm, width, height, arrayLayers: 1, ImportedImageUsage, flags: 0, &external, "imported image");
+        }
+        catch (InvalidOperationException ex)
+        {
+            failure = ex.Message;
+            return false;
+        }
+
+        MemoryRequirements requirements;
+        Vk.GetImageMemoryRequirements(Device, image, &requirements);
+        PhysicalDeviceMemoryProperties memoryProperties;
+        Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
+        uint memoryType;
+        try
+        {
+            memoryType = VulkanPhysicalDeviceQueries.FindImageMemoryType(in memoryProperties, requirements);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Vk.DestroyImage(Device, image, null);
+            failure = ex.Message;
+            return false;
+        }
+
+        // A texture of another API is dedicated to its image.
+        var dedicated = new MemoryDedicatedAllocateInfo { SType = StructureType.MemoryDedicatedAllocateInfo, Image = image };
+        var import = new ImportMemoryWin32HandleInfoKHR
+        {
+            SType = StructureType.ImportMemoryWin32HandleInfoKhr,
+            PNext = &dedicated,
+            HandleType = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+            Handle = handle,
+        };
+        var allocate = new MemoryAllocateInfo
+        {
+            SType = StructureType.MemoryAllocateInfo,
+            PNext = &import,
+            AllocationSize = requirements.Size,
+            MemoryTypeIndex = memoryType,
+        };
+        DeviceMemory memory;
+        Result result = Vk.AllocateMemory(Device, &allocate, null, &memory);
+        if (result != Result.Success)
+        {
+            Vk.DestroyImage(Device, image, null);
+            failure = $"The texture could not be opened as memory of this device: {result}.";
+            return false;
+        }
+
+        result = Vk.BindImageMemory(Device, image, memory, 0);
+        if (result != Result.Success)
+        {
+            Vk.DestroyImage(Device, image, null);
+            Vk.FreeMemory(Device, memory, null);
+            failure = $"The opened texture could not be bound to its image: {result}.";
+            return false;
+        }
+
+        imported = new ImportedImage(image, memory, requirements.Size);
+        failure = null;
+        return true;
+    }
+
+    /// <summary>
+    /// Takes an opened image into the layout that Skia samples it in, ahead of the work that Skia submits next on the same queue. The
+    /// texture was drawn by another API and finished before its handle was given out. Call it on the render thread.
+    /// </summary>
+    internal void PrepareImportedImageForSampling(ImportedImage imported)
+    {
+        TransitionImageLayout(imported.Image, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal, ImageAspectFlags.ColorBit);
+        FlushCommands(waitForCompletion: false);
+    }
+
+    /// <summary>Destroys an image that was opened and never used by any work.</summary>
+    internal void DestroyImportedImage(ImportedImage imported)
+    {
+        Vk.DestroyImage(Device, imported.Image, null);
+        Vk.FreeMemory(Device, imported.Memory, null);
+    }
+
+    /// <summary>Builds what Skia is told about <paramref name="imported"/> once it is prepared: a sampled BGRA image in <see cref="ImageLayout.ShaderReadOnlyOptimal"/>.</summary>
+    internal GRVkImageInfo CreateImportedImageInfo(ImportedImage imported) => new()
+    {
+        Image = imported.Image.Handle,
+        Alloc = new GRVkAlloc { Memory = (ulong)imported.Memory.Handle, Offset = 0, Size = imported.Size },
+        ImageTiling = (uint)ImageTiling.Optimal,
+        ImageLayout = (uint)ImageLayout.ShaderReadOnlyOptimal,
+        Format = (uint)Format.B8G8R8A8Unorm,
+        ImageUsageFlags = (uint)ImportedImageUsage,
+        SampleCount = 1,
+        LevelCount = 1,
+        CurrentQueueFamily = GraphicsQueueFamilyIndex,
+        Protected = false,
+        SharingMode = (uint)SharingMode.Exclusive,
+    };
+
+    /// <summary>Lets go of an image that <see cref="TryOpenWin32Image"/> made and work used, once the work has finished.</summary>
+    internal void ReleaseImportedImage(ImportedImage imported)
+    {
+        DeferRelease(() =>
+        {
+            Vk.DestroyImage(Device, imported.Image, null);
+            Vk.FreeMemory(Device, imported.Memory, null);
+        });
+    }
+
+    /// <summary>An image of this device that stands on the memory of a texture of another API.</summary>
+    internal readonly record struct ImportedImage(Image Image, DeviceMemory Memory, ulong Size);
+}

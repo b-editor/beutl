@@ -122,7 +122,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 using (textured)
                 {
                     Report(textured.Warnings);
-                    if (textured.SharedTexture is not { } texture)
+                    if (textured.TakeSharedTexture() is not { } texture)
                     {
                         // The worker could not make a texture of this frame, and wrote the pixels.
                         return HtmlFrame.FromBitmap(ToBitmap(textured));

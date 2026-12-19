@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -49,6 +50,7 @@ public sealed class HtmlPageOptions
 public sealed class HtmlPageFrame : IDisposable
 {
     private byte[]? _pixels;
+    private int _textureTaken;
 
     internal HtmlPageFrame(byte[] pixels, int width, int height, HtmlFrameTimings timings, IReadOnlyList<string> warnings)
     {
@@ -69,10 +71,26 @@ public sealed class HtmlPageFrame : IDisposable
     }
 
     /// <summary>
-    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. Open it (<c>HtmlFrame.FromSharedTexture</c>)
-    /// before the next frame is asked for: the worker lets go of the texture then, and a texture that nobody holds is gone.
+    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. Open it
+    /// (<c>HtmlFrame.FromSharedTexture</c>, after <see cref="TakeSharedTexture"/>) before the next frame is asked for: the worker lets
+    /// go of a texture then, and a texture that nobody holds is gone.
     /// </summary>
     public HtmlSharedTexture? SharedTexture { get; }
+
+    /// <summary>
+    /// Hands the texture to the caller, which then owns what it names: on Windows the handle that the worker gave this process, which
+    /// <c>HtmlFrame.FromSharedTexture</c> takes over and closes. A frame that is disposed with its texture untaken closes the handle itself.
+    /// </summary>
+    public HtmlSharedTexture? TakeSharedTexture()
+    {
+        if (SharedTexture is not { } texture)
+        {
+            return null;
+        }
+
+        Interlocked.Exchange(ref _textureTaken, 1);
+        return texture;
+    }
 
     public int PixelWidth { get; }
 
@@ -99,7 +117,17 @@ public sealed class HtmlPageFrame : IDisposable
         {
             ArrayPool<byte>.Shared.Return(pixels);
         }
+
+        if (SharedTexture is { Kind: HtmlSharedTextureKind.Win32Handle } texture
+            && OperatingSystem.IsWindows()
+            && Interlocked.Exchange(ref _textureTaken, 1) == 0)
+        {
+            CloseHandle((nint)texture.Handle);
+        }
     }
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern int CloseHandle(nint handle);
 }
 
 /// <summary>Where the time of a frame went, in milliseconds.</summary>
@@ -270,19 +298,25 @@ public sealed class HtmlPage : IAsyncDisposable
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
 
-            if (response.SharedTexture is { } shared && SharedTextureKind is "iosurface")
+            if (response.SharedTexture is { } shared)
             {
+                HtmlSharedTextureKind? kind = SharedTextureKind switch
+                {
+                    "iosurface" => HtmlSharedTextureKind.IOSurface,
+                    "win32" => HtmlSharedTextureKind.Win32Handle,
+                    _ => null,
+                };
+                if (kind is not { } known)
+                {
+                    throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
+                }
+
                 // The pixels stay on the GPU: there is nothing to copy out.
-                var texture = new HtmlSharedTexture(HtmlSharedTextureKind.IOSurface, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
+                var texture = new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
                 return new HtmlPageFrame(
                     texture,
                     new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, 0, worker),
                     response.Warnings);
-            }
-
-            if (response.SharedTexture is not null)
-            {
-                throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
             }
 
             int length = checked(response.PixelWidth * response.PixelHeight * 4);

@@ -47,19 +47,39 @@ internal static class SharedTextureExporters
     /// </summary>
     public static ISharedTextureExporter? TryCreate(out string? note)
     {
-        if (OperatingSystem.IsMacOS())
+        if (Volatile.Read(ref s_unusable) is { } reason)
         {
-            ISharedTextureExporter? exporter = MacSharedTextureExporter.TryCreate(out note);
-            return exporter is not null && Environment.GetEnvironmentVariable(TestFailureVariable) is { Length: > 0 } mode
-                ? new FailingExporter(exporter, mode)
-                : exporter;
+            note = reason;
+            return null;
         }
 
-        note = OperatingSystem.IsWindows()
-            ? "Shared textures are not implemented for Windows yet."
-            : "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
-        return null;
+        ISharedTextureExporter? exporter;
+        if (OperatingSystem.IsMacOS())
+        {
+            exporter = MacSharedTextureExporter.TryCreate(out note);
+        }
+        else if (OperatingSystem.IsWindows())
+        {
+            exporter = WinSharedTextureExporter.TryCreate(CefHost.HostProcessId, out note);
+        }
+        else
+        {
+            note = "CEF draws without the GPU on this system (the worker starts it with a software compositor), so it gives no textures.";
+            return null;
+        }
+
+        return exporter is not null && Environment.GetEnvironmentVariable(TestFailureVariable) is { Length: > 0 } mode
+            ? new FailingExporter(exporter, mode)
+            : exporter;
     }
+
+    private static string? s_unusable;
+
+    /// <summary>
+    /// Says that this system's textures do not work for this worker, as when CEF's texture cannot be opened on the device the worker
+    /// made: the pages opened from now on take their frames in memory, since a page that is opened for textures could not even be read.
+    /// </summary>
+    public static void MarkUnusable(string reason) => Volatile.Write(ref s_unusable, reason);
 
     private sealed class FailingExporter(ISharedTextureExporter inner, string mode) : ISharedTextureExporter
     {

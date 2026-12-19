@@ -7,6 +7,12 @@ public enum HtmlSharedTextureKind
 {
     /// <summary>The id of an <c>IOSurface</c> (macOS), which a process of the same user opens with <c>IOSurfaceLookup</c>.</summary>
     IOSurface = 1,
+
+    /// <summary>
+    /// An NT handle of a Direct3D 11 texture (Windows), valid in this process. The frame that is made of it owns the handle, and closes
+    /// it when it is disposed, or at once when it cannot be opened.
+    /// </summary>
+    Win32Handle = 2,
 }
 
 /// <summary>
@@ -120,6 +126,8 @@ internal abstract class HtmlTexture : IDisposable
         {
             HtmlSharedTextureKind.IOSurface when OperatingSystem.IsMacOS()
                 => global::Beutl.Graphics.Backend.Metal.MetalIOSurfaceTexture.TryOpenSurface(texture),
+            HtmlSharedTextureKind.Win32Handle when OperatingSystem.IsWindows()
+                => global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.TryOpenHandle(texture),
             _ => null,
         };
     }
