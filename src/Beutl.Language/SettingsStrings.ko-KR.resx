@@ -1284,4 +1284,25 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>제거</value>
   </data>
+  <data name="SharedMediaFolder_Repository" xml:space="preserve">
+    <value>리포지토리: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Publish" xml:space="preserve">
+    <value>Beutl Hosted Git에 게시</value>
+  </data>
+  <data name="SharedMediaFolder_Publishing" xml:space="preserve">
+    <value>{0} 게시 중…</value>
+  </data>
+  <data name="SharedMediaFolder_Published" xml:space="preserve">
+    <value>{0}이(가) Beutl Hosted Git에 게시되었습니다: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
+    <value>{0}을(를) 게시하려면 Beutl에 로그인하세요.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
+    <value>{0}은(는) 다른 Git 리포지토리 안에 있으므로 Beutl은 단독으로 게시하지 않습니다.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
+    <value>{0}을(를) 게시하지 못했습니다: {1}</value>
+  </data>
 </root>

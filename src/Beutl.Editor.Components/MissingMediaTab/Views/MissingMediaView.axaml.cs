@@ -41,6 +41,13 @@ public partial class MissingMediaView : UserControl
             await vm.SetSharedMediaFolderLocationAsync(row.Name, path);
     }
 
+    private async void CloneFolderClick(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MissingMediaViewModel vm || sender is not Control { DataContext: MissingMediaFolderRowViewModel row }
+            || row.Remote is not { } remote) return;
+        await vm.CloneSharedMediaFolderAsync(row.Name, remote);
+    }
+
     private async void ApplyClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is MissingMediaViewModel vm) await vm.ApplyAsync();

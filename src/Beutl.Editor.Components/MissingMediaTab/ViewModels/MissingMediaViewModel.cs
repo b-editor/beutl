@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.Json.Nodes;
+using Beutl.Api;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
@@ -97,6 +98,7 @@ public sealed class MissingMediaFolderRowViewModel
     {
         Name = folder.Name;
         ExpectedLocation = folder.ExpectedLocation;
+        Remote = folder.Remote;
         FileCount = fileCount;
         FileCountText = string.Format(MissingMediaStrings.FilesCount, fileCount);
     }
@@ -104,6 +106,10 @@ public sealed class MissingMediaFolderRowViewModel
     public string Name { get; }
 
     public string ExpectedLocation { get; }
+
+    public string? Remote { get; }
+
+    public bool CanClone => Remote is not null;
 
     public int FileCount { get; }
 
@@ -440,6 +446,35 @@ public sealed class MissingMediaViewModel : IToolContext
         {
             host.SetLocation(name, path);
             await RefreshRowsAsync();
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
+        catch (Exception ex) { if (!_disposed) Error.Value = ex.Message; }
+        finally { if (!_disposed) SetBusy(false); }
+    }
+
+    public async Task CloneSharedMediaFolderAsync(string name, string remote)
+    {
+        if (_disposed || IsBusy.Value) return;
+        if (_editor.GetService<ISharedMediaFolderHost>() is not { } host) return;
+        BeutlApiApplication? api = _editor.GetService<BeutlApiApplication>();
+        SetBusy(true);
+        Error.Value = null;
+        try
+        {
+            SharedMediaCloneResult result = await host.CloneAsync(name, remote, api, _token);
+            if (_disposed) return;
+            switch (result)
+            {
+                case SharedMediaCloneResult.Cloned:
+                    await RefreshRowsAsync();
+                    break;
+                case SharedMediaCloneResult.SignInRequired:
+                    Error.Value = string.Format(MissingMediaStrings.CloneSignInRequired, name);
+                    break;
+                case SharedMediaCloneResult.Failed failed:
+                    Error.Value = string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason);
+                    break;
+            }
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
         catch (Exception ex) { if (!_disposed) Error.Value = ex.Message; }

@@ -280,6 +280,21 @@ internal sealed partial class GitCliVersionControlService
         }
     }
 
+    internal Task<bool> HasConfiguredUpstreamAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            async () =>
+            {
+                RepositoryInfo repository = GetRepository();
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                return await TryGetUpstreamRefAsync(repository, runner, cancellationToken)
+                    .ConfigureAwait(false) is not null;
+            },
+            cancellationToken);
+    }
+
     private static async Task<IReadOnlyList<string>> GetOriginPushUrlsAsync(
         RepositoryInfo repository, IGitCliRunner runner, CancellationToken cancellationToken)
     {

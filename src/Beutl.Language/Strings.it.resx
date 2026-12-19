@@ -812,6 +812,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>Cartella di media condivisa «{0}» aggiunta.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>Impossibile eseguire il push di {0} sul suo remoto. Il progetto usa questi file della cartella: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>altri {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>Riprova</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Rimuovi dai preferiti</value>
   </data>

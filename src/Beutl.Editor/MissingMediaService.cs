@@ -30,7 +30,8 @@ public sealed record MissingMedia(
 public sealed record MissingMediaFolder(
     string Name,
     string ExpectedLocation,
-    IReadOnlyList<MissingMedia> Missing);
+    IReadOnlyList<MissingMedia> Missing,
+    string? Remote);
 
 /// <summary>Finds missing references without dropping their original URIs.</summary>
 public sealed class MissingMediaService
@@ -89,8 +90,27 @@ public sealed class MissingMediaService
         [
             .. groups.OrderBy(pair => pair.Key.Name, StringComparer.Ordinal)
                 .ThenBy(pair => pair.Key.Location, StringComparer.Ordinal)
-                .Select(pair => new MissingMediaFolder(pair.Key.Name, pair.Key.Location, pair.Value.ToArray()))
+                .Select(pair => new MissingMediaFolder(
+                    pair.Key.Name,
+                    pair.Key.Location,
+                    pair.Value.ToArray(),
+                    ResolveFolderRemote(project, folders, pair.Key.Name)))
         ];
+    }
+
+    private static string? ResolveFolderRemote(
+        Project? project,
+        SharedMediaFolders folders,
+        string name)
+    {
+        string? listed = null;
+        if (project is not null
+            && project.ListedSharedMediaFolders.TryGetValue(name, out string? value))
+        {
+            listed = value;
+        }
+
+        return !string.IsNullOrWhiteSpace(listed) ? listed : folders.GetRemote(name);
     }
 
     public Task<IReadOnlyList<MissingMedia>> FindMissingAsync(Scene scene, CancellationToken token = default,

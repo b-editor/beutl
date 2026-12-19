@@ -737,6 +737,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>已添加共享媒体文件夹“{0}”。</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>无法将 {0} 推送到其远程仓库。项目使用了此文件夹中的这些文件：{1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>还有 {0} 个</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>重试</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>从收藏夹移除</value>
   </data>

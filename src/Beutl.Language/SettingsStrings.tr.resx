@@ -1205,4 +1205,25 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Kaldır</value>
   </data>
+  <data name="SharedMediaFolder_Repository" xml:space="preserve">
+    <value>Depo: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_Publish" xml:space="preserve">
+    <value>Beutl Hosted Git'e yayınla</value>
+  </data>
+  <data name="SharedMediaFolder_Publishing" xml:space="preserve">
+    <value>{0} yayınlanıyor…</value>
+  </data>
+  <data name="SharedMediaFolder_Published" xml:space="preserve">
+    <value>{0} Beutl Hosted Git üzerinde: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
+    <value>{0} klasörünü yayınlamak için Beutl'e giriş yapın.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
+    <value>{0} başka bir Git deposunun içinde olduğundan Beutl onu tek başına yayınlamaz.</value>
+  </data>
+  <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
+    <value>{0} yayınlanamadı: {1}</value>
+  </data>
 </root>

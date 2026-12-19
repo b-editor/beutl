@@ -23,6 +23,7 @@ using Beutl.Controls.Styling;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Graphics.Backend;
 using Beutl.Helpers;
 using Beutl.Html;
@@ -69,6 +70,7 @@ public sealed class App : Application
     private readonly ColorPaletteService _colorPalettes = ColorPaletteService.CreateDefault();
     private readonly EditorServiceRegistry _appServices;
     private readonly SharedMediaFolderService _sharedMediaFolderService;
+    private readonly SharedMediaRepositoryService _sharedMediaRepositoryService;
     private readonly string _sessionId;
     private ProxyMediaServices? _proxyMediaServices;
     private Startup? _startUp;
@@ -94,13 +96,18 @@ public sealed class App : Application
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
         _sessionId = sessionId;
-        _sharedMediaFolderService = new SharedMediaFolderService(configuration.EditorConfig);
+        var gitInstallation = new GitInstallationLocator(configuration.VersionControlConfig);
+        _sharedMediaFolderService = new SharedMediaFolderService(
+            configuration.EditorConfig,
+            gitInstallation);
+        _sharedMediaRepositoryService = new SharedMediaRepositoryService(gitInstallation);
         _appServices = new EditorServiceRegistry()
             .Add(() => _configuration)
             .Add(() => _fonts)
             .Add(() => _decoders)
             .Add(() => _notifications)
             .Add(() => _sharedMediaFolderService)
+            .Add(() => _sharedMediaRepositoryService)
             .AddOwned<IAgentNotificationSoundPlayer>(() => new AgentNotificationSoundPlayer())
             .Add(() => _appUpdateController)
             .Add(() => _libraryService)
@@ -268,6 +275,7 @@ public sealed class App : Application
                 windows.Dispose();
                 _appServices.Dispose();
                 _sharedMediaFolderService.Dispose();
+                _sharedMediaRepositoryService.Dispose();
                 _objectTemplateService.Dispose();
                 _libraryService.Dispose();
             };
