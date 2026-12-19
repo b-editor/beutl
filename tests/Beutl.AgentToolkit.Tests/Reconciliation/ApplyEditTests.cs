@@ -1134,7 +1134,7 @@ public sealed class ApplyEditTests
             Text = { Value = "Inserted title" }
         });
 
-        JsonObject elementJson = CoreSerializer.SerializeToJsonObject(element);
+        JsonObject elementJson = DocumentJson.Serialize(element);
         CollectionReconciler.RemoveIds(elementJson);
         return new JsonObject
         {

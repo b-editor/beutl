@@ -314,14 +314,14 @@ public sealed class ApplyEditHistoryScopeTests
         JsonObject? value = null;
         if (!remove)
         {
-            value = CoreSerializer.SerializeToJsonObject((ICoreSerializable)original[propertyName]!);
+            value = DocumentJson.Serialize((ICoreSerializable)original[propertyName]!);
             if (propertyName == nameof(CustomSerializedTransformElement.CustomTransform))
             {
                 value[nameof(TranslateTransform.X)] = 50;
             }
             else
             {
-                value[nameof(ClipTransition.Duration)] = CoreSerializer.SerializeToJsonNode(MediaTime.FromSeconds(1));
+                value[nameof(ClipTransition.Duration)] = DocumentJson.SerializeNode(MediaTime.FromSeconds(1));
             }
         }
 
@@ -351,7 +351,7 @@ public sealed class ApplyEditHistoryScopeTests
             Assert.That(operation.OldValue, Is.SameAs(original[propertyName]));
             Assert.That(applied, Is.Not.SameAs(original[propertyName]));
             Assert.That(remove ? applied is null : JsonNode.DeepEquals(
-                CoreSerializer.SerializeToJsonObject((ICoreSerializable)applied!), value), Is.True);
+                DocumentJson.Serialize((ICoreSerializable)applied!), value), Is.True);
             if (applied is ClipTransition transition)
             {
                 Assert.That(transition.TimeRange.Value, Is.EqualTo(element.Range));

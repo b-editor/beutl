@@ -39,7 +39,7 @@ public sealed class DeclarativeAnimationTests
         animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 0 } });
         animation.KeyFrames.Add(new KeyFrame<byte> { Value = { Value = 255 }, KeyTime = { Value = MediaTime.FromSeconds(2) } });
         red.SetKeyFrameAnimation(animation);
-        JsonObject brushJson = CoreSerializer.SerializeToJsonObject(desiredBrush);
+        JsonObject brushJson = DocumentJson.Serialize(desiredBrush);
         var newTracks = brushJson["Animations"]!["Color"]!.AsObject();
         newTracks.Remove("Id");
         var redJson = newTracks["Animations"]!["R"]!.AsObject();
@@ -53,7 +53,7 @@ public sealed class DeclarativeAnimationTests
         var liveComponents = (IComponentAnimation)brush.Color.GetPropertyAnimation()!;
         var liveRed = liveComponents.Components.Single(p => p.Name == "R").GetKeyFrameAnimation()!;
         var firstKey = liveRed.KeyFrames[0];
-        brushJson = CoreSerializer.SerializeToJsonObject(brush);
+        brushJson = DocumentJson.Serialize(brush);
         brushJson["Animations"]!["Color"]!["Animations"]!["R"]!["KeyFrames"]![0]!["KeyTime"] = TimeSpan.FromSeconds(3).ToString("c");
         brushJson["Animations"]!["Color"]!["Animations"]!["R"]!["KeyFrames"]![1]!["Value"] = 128;
         result = tools.ApplyEdit(patch: PatchTextObject(element, text, new JsonObject { ["Fill"] = brushJson }), schemaVersion: SchemaVersion.Current);
@@ -815,7 +815,7 @@ public sealed class DeclarativeAnimationTests
         translate.Y.SetKeyFrameAnimation(TestWorkspace.CreateLinearFloatAnimation(0, 100));
         var transform = new TransformGroup { Children = { translate } };
 
-        JsonObject transformJson = CoreSerializer.SerializeToJsonObject(transform);
+        JsonObject transformJson = DocumentJson.Serialize(transform);
         CollectionReconciler.RemoveIds(transformJson);
         return transformJson;
     }

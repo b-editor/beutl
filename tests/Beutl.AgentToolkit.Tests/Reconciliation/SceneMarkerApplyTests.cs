@@ -5,7 +5,6 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Tests.Reconciliation;
 
@@ -23,7 +22,7 @@ public sealed class SceneMarkerApplyTests
         manager.UseSource(source);
         var tools = new EditTools(manager);
 
-        JsonObject markerJson = CoreSerializer.SerializeToJsonObject(
+        JsonObject markerJson = DocumentJson.Serialize(
             new SceneMarker(MediaTime.FromSeconds(2), "beat", note: "drop"));
         markerJson.Remove(nameof(CoreObject.Id));
         JsonObject patch = new()
