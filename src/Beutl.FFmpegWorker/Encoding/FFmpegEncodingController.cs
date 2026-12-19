@@ -529,9 +529,12 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
         bool encodeVideo = false, encodeAudio = false;
         OutputFormat outputFormat = GuessOutputFormat(OutputFile);
         // A muxer that writes through a stream has no URL, and movflags=+faststart reopens the file by its URL to move the
-        // index to the front. Only an encode with container options opens the file by its path.
+        // index to the front. Only an encode with container options opens the file by its path, and it does so buffered:
+        // MediaMuxer.Create(path) opens it directly, and a packet over 256 KiB then fails with EIO.
         using FileStream? fs = ContainerOptions.Count == 0 ? File.Create(OutputFile) : null;
-        using (var muxer = fs is null ? MediaMuxer.Create(OutputFile, outputFormat) : MediaMuxer.Create(fs, outputFormat))
+        using (var muxer = fs is null
+            ? BufferedFileMuxer.Create(OutputFile, outputFormat)
+            : MediaMuxer.Create(fs, outputFormat))
         using (var videoFrame = new MediaFrame())
         using (var audioFrame = new MediaFrame())
         {
