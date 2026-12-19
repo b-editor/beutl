@@ -87,12 +87,11 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                     "the glass reads what is behind it, so it is a render of its own; so is each clip above it that Beutl draws on its own");
 
                 // The edge between the gray and the green, inside the glass, is soft in the page, and so it is in the scene.
-                Color above = Pixel(frame, 60, 92);
-                Color below = Pixel(frame, 60, 108);
-                Color referenceAbove = Pixel(reference, 60, 92);
-                Color referenceBelow = Pixel(reference, 60, 108);
-                Assert.That(Distance(referenceAbove, referenceBelow), Is.LessThan(110), "the page blurs the edge behind the glass");
-                Assert.That(Distance(above, below), Is.LessThan(110), $"the scene blurs it too: {above} over {below}");
+                // No two rows next to each other across the edge are as far apart as the two sides of a hard edge are.
+                int hardestInPage = Enumerable.Range(92, 16).Max(y => Distance(Pixel(reference, 60, y), Pixel(reference, 60, y + 1)));
+                int hardestInScene = Enumerable.Range(92, 16).Max(y => Distance(Pixel(frame, 60, y), Pixel(frame, 60, y + 1)));
+                Assert.That(hardestInPage, Is.LessThan(14), "the page blurs the edge behind the glass");
+                Assert.That(hardestInScene, Is.LessThan(14), "the scene blurs it too");
                 // Beutl blurs in linear light and the browser in the encoded values, so between a light and a dark side the middle of the edge
                 // is lighter in the scene. It is a step of the blur's own tone and not a different edge.
                 AssertNear(Pixel(frame, 60, 100), Pixel(reference, 60, 100), "the middle of the blurred edge is the page's", tolerance: 50);
@@ -168,9 +167,11 @@ public sealed class HtmlEffectsAcrossSplitCefTests
                 AssertNear(Pixel(frame, 22, 41), Pixel(reference, 22, 41), "the strip in the corner");
                 AssertNear(Pixel(frame, 26, 41), Pixel(reference, 26, 41), "the stripe in the corner");
 
-                // Inside it the edge is soft, in both.
-                Assert.That(Distance(Pixel(reference, 22, 56), Pixel(reference, 26, 56)), Is.LessThan(100), "soft inside the shape, in the page");
-                Assert.That(Distance(Pixel(frame, 22, 56), Pixel(frame, 26, 56)), Is.LessThan(100), "soft inside the shape, in the scene");
+                // Inside it the edge is soft, in both: no two pixels next to each other across it, inside the glass, are as far apart as a hard edge's.
+                int hardestInPage = Enumerable.Range(21, 12).Max(x => Distance(Pixel(reference, x, 56), Pixel(reference, x + 1, 56)));
+                int hardestInScene = Enumerable.Range(21, 12).Max(x => Distance(Pixel(frame, x, 56), Pixel(frame, x + 1, 56)));
+                Assert.That(hardestInPage, Is.LessThan(20), "soft inside the shape, in the page");
+                Assert.That(hardestInScene, Is.LessThan(20), "soft inside the shape, in the scene");
             }
         });
     }
