@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <SelfContained>false</SelfContained>
+    <DesktopExeRids>true</DesktopExeRids>
+    <!-- CEF starts this program again for its renderer, GPU and utility processes on Windows and Linux. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AutoreleasePoolSupport>true</AutoreleasePoolSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The pipe protocol and the shared memory the host and the worker talk through. -->
+    <ProjectReference Include="..\Beutl.FFmpegIpc\Beutl.FFmpegIpc.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The version pin is read by the host that downloads CEF and by this worker that loads it; one file serves both. -->
+    <Compile Include="..\Beutl.Html\CefPin.cs" Link="Linked\CefPin.cs" />
+    <Compile Include="..\Beutl.Html\CefLayout.cs" Link="Linked\CefLayout.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Beutl.Html.Tests" />
+  </ItemGroup>
+
+</Project>

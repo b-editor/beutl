@@ -99,6 +99,13 @@ public sealed class IpcMessage
 [JsonSerializable(typeof(QueryAudioFormatsResponse))]
 [JsonSerializable(typeof(QueryEncoderOptionsRequest))]
 [JsonSerializable(typeof(QueryEncoderOptionsResponse))]
+// HTML pages
+[JsonSerializable(typeof(HtmlOpenPageRequest))]
+[JsonSerializable(typeof(HtmlOpenPageResponse))]
+[JsonSerializable(typeof(HtmlRenderFrameRequest))]
+[JsonSerializable(typeof(HtmlRenderFrameResponse))]
+[JsonSerializable(typeof(HtmlClosePageRequest))]
+[JsonSerializable(typeof(HtmlWorkerInfoResponse))]
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
