@@ -101,6 +101,29 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
+    public void The_elements_that_draw_the_page_hold_the_variables_it_declares_at_their_defaults_and_media_elements_hold_none()
+    {
+        File.WriteAllText(_file, Composition.Replace(
+            "<html>", """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]'>"""));
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+
+        var drawing = import.Elements.Select(e => (Element: e, Clips: e.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value).ToList())).ToList();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(drawing.Where(d => d.Clips.Count == 1).Select(d => d.Element.Name.Value), Is.EqualTo(new[] { "index", "intro", "result", "title", "card" }));
+            foreach ((Element element, List<HtmlClip> clips) in drawing.Where(d => d.Clips.Count == 1))
+            {
+                Assert.That(clips[0].Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title", "size" }), element.Name.Value);
+                Assert.That(((HtmlTextVariable)clips[0].Variables[0]).Value.Value, Is.EqualTo("Hello"), element.Name.Value);
+                Assert.That(((HtmlNumberVariable)clips[0].Variables[1]).Value.Value, Is.EqualTo(48f), element.Name.Value);
+            }
+
+            Assert.That(import.Elements.SelectMany(e => e.Objects.OfType<HtmlClip>().Where(c => !c.IsEnabled.Value)).SelectMany(c => c.Variables), Is.Empty);
+        }
+    }
+
+    [Test]
     public void A_lane_far_beyond_what_a_timeline_shows_is_bounded_and_adding_the_composition_returns()
     {
         File.WriteAllText(_file, Composition.Replace(
@@ -133,6 +156,89 @@ public sealed class HtmlCompositionImporterTests
 
         Assert.That(SceneFileImporter.HasClips(_file), Is.True);
         Assert.That(SceneFileImporter.HasClips(large), Is.False);
+    }
+
+    [Test]
+    public void A_length_that_is_only_a_guess_does_not_decide_how_long_the_page_is()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="8" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp4"), []);
+        string file = Path.Combine(_folder, "guess.html");
+
+        // Where the media cannot be measured, the clip lasts the default, which ends after the composition does.
+        HtmlCompositionPlan guessed = HtmlCompositionPlanner.Plan(file, Page);
+        HtmlCompositionPlan measured = HtmlCompositionPlanner.Plan(file, Page, _ => 6);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(guessed.Elements.Single(e => e.ClipId == "demo").LengthIsGuess, Is.True);
+            Assert.That(guessed.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(10)), "a guess does not make the page longer");
+            Assert.That(measured.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(14)), "a length that is known does");
+        }
+    }
+
+    [Test]
+    public void A_composition_that_says_no_length_lasts_as_long_as_its_clips_do_even_when_the_length_of_one_is_a_guess()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-width="1280" data-height="720">
+              <section id="known" data-start="0" data-duration="KNOWN"></section>
+              <video id="demo" src="a.mp4" data-start="START" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        File.WriteAllBytes(Path.Combine(_folder, "a.mp4"), []);
+        string file = Path.Combine(_folder, "nolength.html");
+        string With(string known, string start) => Page.Replace("KNOWN", known).Replace("START", start);
+
+        HtmlCompositionPlan atZero = HtmlCompositionPlanner.Plan(file, With("0.5", "0"));
+        HtmlCompositionPlan later = HtmlCompositionPlanner.Plan(file, With("0.5", "3"));
+        HtmlCompositionPlan beyond = HtmlCompositionPlanner.Plan(file, With("9", "0"));
+        HtmlCompositionPlan measured = HtmlCompositionPlanner.Plan(file, With("0.5", "3"), _ => 6);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(atZero.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(5)), "the page is not shorter than the clip that plays on");
+            Assert.That(atZero.Elements[0].LengthIsGuess, Is.True, "and it is said that it is a guess");
+            Assert.That(later.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(8)));
+            Assert.That(beyond.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(9)), "a length that is known is longer than the guess");
+            Assert.That(beyond.Elements[0].LengthIsGuess, Is.False);
+            Assert.That(measured.Elements[0].Length, Is.EqualTo(MediaTime.FromSeconds(9)));
+            Assert.That(measured.Elements[0].LengthIsGuess, Is.False, "a length that is measured is not a guess");
+        }
+    }
+
+    [Test]
+    public void A_video_whose_file_is_not_local_has_no_element_for_its_sound()
+    {
+        File.WriteAllText(_file, """
+            <div id="r" data-composition-id="c" data-start="0" data-duration="4">
+              <video id="web" src="https://example.com/a.mp4" data-start="0" data-duration="2" data-has-audio="true"></video>
+              <video id="here" src="a.mp4" data-start="0" data-duration="2" data-has-audio="true"></video>
+            </div>
+            """);
+
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.PlanFile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan.Elements.Where(e => e.Role == HtmlElementRole.Audio).Select(e => e.ClipId), Is.EqualTo(new[] { "here" }),
+                "the page draws the video that it can load, and has no sound of it to give");
+            Assert.That(plan.Elements.Where(e => e.Role == HtmlElementRole.Clip).Select(e => e.ClipId), Is.EqualTo(new[] { "web", "here" }));
+        }
     }
 
     [Test]

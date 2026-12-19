@@ -279,6 +279,7 @@ public sealed partial class EditViewModel
         ScheduleMediaFingerprints();
         NotifyMissingMedia();
         NotifyRecoveryProtectedElements();
+        StartHtmlCompositions();
 
         _logger.LogInformation("Initialized EditViewModel for Scene ({SceneId}).", SceneId);
     }
@@ -423,6 +424,8 @@ public sealed partial class EditViewModel
         // Block any proxy-invalidation flush already posted to the UI thread from running after this
         // nulls Scene / disposes FrameCacheManager below.
         _disposed = true;
+        // Before the sync that holds what is still to be written is let go of with the rest.
+        Cleanup(FlushHtmlCompositions);
         Cleanup(_autoSaveCancellation.Cancel);
         Cleanup(DismissMissingMediaNotification);
         Cleanup(() => EditorService.ReleaseSharedMediaFolderNoticeOwner(this));
@@ -707,6 +710,9 @@ public sealed partial class EditViewModel
     internal async ValueTask<bool> SaveInReservedWorkspaceAsync()
     {
         if (_disposed) return false;
+
+        // The files of the HTML compositions hold the times of their clips, which the scene reads back when it opens.
+        FlushHtmlCompositions();
 
         using UsageTelemetry.Operation? usage = UsageTelemetry.Current?.Begin("scene.save");
         Scene scene = Scene;
