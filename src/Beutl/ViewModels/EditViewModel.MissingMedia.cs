@@ -115,22 +115,68 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 continue;
             if (!Directory.Exists(location))
                 continue;
+            // A folder that holds the project can be the project's own repository, which only the project's pull changes,
+            // as a push leaves it to the project too.
+            if (projectFolder is not null && FilePathComparison.IsSameOrDescendant(location, projectFolder))
+                continue;
             if (seen.Add(location))
                 locations.Add(location);
         }
 
-        bool pulled = false;
+        var pulled = new List<string>();
         foreach (string location in locations)
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (await service.PullIfStaleAsync(location, cancellationToken))
-                pulled = true;
+                pulled.Add(location);
         }
 
-        if (!pulled)
+        if (pulled.Count == 0)
             return missing;
-        return await _missingMediaDetector.FindMissingAsync(
+        IReadOnlyList<MissingMedia> remaining = await _missingMediaDetector.FindMissingAsync(
             Scene, _mediaReferences, cancellationToken, revalidateExisting: false);
+        ReloadPulledSharedMedia(project, pulled, missing, remaining);
+        return remaining;
+    }
+
+    // The sources read their files when the project opened, before the pull brought them, and stay empty until they read
+    // them again. As after a clone, the whole project reads again the sources under each folder that brought a missing
+    // file, and the frames drawn without them are dropped.
+    private void ReloadPulledSharedMedia(
+        Project project,
+        IReadOnlyList<string> pulledLocations,
+        IReadOnlyList<MissingMedia> before,
+        IReadOnlyList<MissingMedia> after)
+    {
+        var stillMissing = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        foreach (MissingMedia media in after)
+        {
+            if (media.ExpectedUri is { IsFile: true } uri)
+                stillMissing.Add(uri.LocalPath);
+        }
+
+        bool reloaded = false;
+        foreach (string location in pulledLocations)
+        {
+            bool arrived = before.Any(media => media.ExpectedUri is { IsFile: true } uri
+                && SharedMediaFolders.IsBelow(location, uri.LocalPath)
+                && !stillMissing.Contains(uri.LocalPath));
+            if (!arrived)
+                continue;
+
+            try
+            {
+                SharedMediaFolderRelocation.Reload(project, location, HistoryManager);
+                reloaded = true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not reload the media pulled into {Location}.", location);
+            }
+        }
+
+        if (reloaded)
+            ((IMediaRepairHost)this).ClearRenderCaches();
     }
 
     private void ShowMissingMediaNotification(int count)
