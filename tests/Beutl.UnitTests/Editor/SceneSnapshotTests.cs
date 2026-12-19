@@ -3,12 +3,28 @@ using Beutl.Editor;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.UnitTests.Editor;
 
 [TestFixture]
 public sealed class SceneSnapshotTests
 {
+    [Test]
+    public void Create_CopiesTheSharedMediaFoldersOfTheSourceProject()
+    {
+        var folders = new SharedMediaFolders(
+            [new("footage", Path.Combine(Path.GetTempPath(), "footage"))],
+            Path.Combine(Path.GetTempPath(), "default"));
+        var scene = new Scene(320, 240, "Export");
+        var project = new Project { SharedMediaFolders = folders, Items = { scene } };
+        _ = new BeutlApplication { Projects = { project } };
+
+        Scene snapshot = SceneSnapshot.Create(scene);
+
+        Assert.That(snapshot.FindHierarchicalParent<Project>()!.SharedMediaFolders, Is.SameAs(folders));
+    }
+
     [Test]
     public void Create_CopiesSceneAudioLayoutAndRates()
     {

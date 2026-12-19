@@ -762,6 +762,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>お気に入りに追加</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>共有素材フォルダー</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>共有素材フォルダーにする</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>共有素材フォルダー: {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>共有素材フォルダー「{0}」を追加しました。</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>お気に入りから削除</value>
   </data>

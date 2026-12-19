@@ -767,6 +767,18 @@
   <data name="AddToFavorites" xml:space="preserve">
     <value>Ajouter aux favoris</value>
   </data>
+  <data name="SharedMediaFolder" xml:space="preserve">
+    <value>Dossier de médias partagé</value>
+  </data>
+  <data name="UseAsSharedMediaFolder" xml:space="preserve">
+    <value>Utiliser comme dossier de médias partagé</value>
+  </data>
+  <data name="SharedMediaFolderIs" xml:space="preserve">
+    <value>Dossier de médias partagé : {0}</value>
+  </data>
+  <data name="SharedMediaFolderAdded" xml:space="preserve">
+    <value>Dossier de médias partagé « {0} » ajouté.</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>Retirer des favoris</value>
   </data>

@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>Сцена изменилась, поэтому ничего не применено. Проверьте список и повторите попытку.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>Общая папка медиа «{0}» отсутствует на этом компьютере.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Выбрать папку</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Папка отсутствует на этом компьютере</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>Файлов: {0}</value>
+  </data>
 </root>

@@ -1184,4 +1184,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Khởi động lại Beutl để áp dụng {0}?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Các thư mục phương tiện chia sẻ</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>Phương tiện trong các thư mục này được lưu theo tên thư mục, nhờ đó dự án tìm thấy chúng trên máy tính khác có cùng thư mục.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Không có trên máy tính này</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Thêm thư mục</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Đổi vị trí</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Chọn thư mục</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Xóa</value>
+  </data>
 </root>

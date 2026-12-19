@@ -91,6 +91,25 @@ public sealed class MissingMediaRowViewModel : IDisposable
     }
 }
 
+public sealed class MissingMediaFolderRowViewModel
+{
+    public MissingMediaFolderRowViewModel(MissingMediaFolder folder, int fileCount)
+    {
+        Name = folder.Name;
+        ExpectedLocation = folder.ExpectedLocation;
+        FileCount = fileCount;
+        FileCountText = string.Format(MissingMediaStrings.FilesCount, fileCount);
+    }
+
+    public string Name { get; }
+
+    public string ExpectedLocation { get; }
+
+    public int FileCount { get; }
+
+    public string FileCountText { get; }
+}
+
 public sealed class MissingMediaViewModel : IToolContext
 {
     private static readonly ILogger s_logger = Beutl.Logging.Log.CreateLogger<MissingMediaViewModel>();
@@ -120,11 +139,13 @@ public sealed class MissingMediaViewModel : IToolContext
     public IReactiveProperty<bool> IsSelected { get; } = new ReactivePropertySlim<bool>();
     public IReadOnlyReactiveProperty<string> Header { get; } = new ReactivePropertySlim<string>(MissingMediaStrings.Title);
     public ObservableCollection<MissingMediaRowViewModel> Rows { get; } = [];
+    public ObservableCollection<MissingMediaFolderRowViewModel> FolderRows { get; } = [];
     public ReactivePropertySlim<bool> IsEmpty { get; } = new();
     public ReactivePropertySlim<bool> IsBusy { get; } = new();
     public ReactivePropertySlim<bool> CanEdit { get; } = new(true);
     public ReactivePropertySlim<bool> CanApply { get; } = new();
     public ReactivePropertySlim<bool> CanUseCandidates { get; } = new();
+    public ReactivePropertySlim<int> RowCount { get; } = new();
     public ReactivePropertySlim<string> Summary { get; } = new(string.Empty);
     public ReactivePropertySlim<string?> Error { get; } = new();
     internal CancellationToken CancellationToken => _token;
@@ -153,12 +174,17 @@ public sealed class MissingMediaViewModel : IToolContext
     internal void RefreshRows(IReadOnlyList<MissingMedia>? missing = null)
     {
         if (_disposed) return;
+        IReadOnlyList<MissingMedia> allMissing = missing ?? _service.FindMissing(_scene);
+        IReadOnlyList<MissingMediaFolder> folders = _service.FindMissingFolders(_scene, allMissing);
+        var folderMedia = new HashSet<MissingMedia>(
+            folders.SelectMany(folder => folder.Missing), ReferenceEqualityComparer.Instance);
         var previous = Rows.ToDictionary(row => (row.Media.Kind, row.Media.ExpectedUri, row.Media.FontFamily?.Name));
         foreach (var subscription in _subscriptions) subscription.Dispose();
         _subscriptions.Clear();
         var retained = new List<MissingMediaRowViewModel>();
-        foreach (var media in missing ?? _service.FindMissing(_scene))
+        foreach (var media in allMissing)
         {
+            if (folderMedia.Contains(media)) continue;
             var key = (media.Kind, media.ExpectedUri, media.FontFamily?.Name);
             var row = previous.TryGetValue(key, out var existing) ? existing : new MissingMediaRowViewModel(media);
             row.Media = media;
@@ -176,7 +202,16 @@ public sealed class MissingMediaViewModel : IToolContext
             if (index < 0) Rows.Insert(i, retained[i]);
             else if (index != i) Rows.Move(index, i);
         }
-        IsEmpty.Value = Rows.Count == 0;
+        FolderRows.Clear();
+        foreach (MissingMediaFolder folder in folders)
+        {
+            int fileCount = folder.Missing
+                .Select(item => item.ExpectedUri?.AbsoluteUri ?? item.Name)
+                .Distinct(StringComparer.Ordinal)
+                .Count();
+            FolderRows.Add(new MissingMediaFolderRowViewModel(folder, fileCount));
+        }
+        IsEmpty.Value = Rows.Count == 0 && FolderRows.Count == 0;
         if (IsEmpty.Value) _host.DismissMissingMediaNotification();
         RefreshState();
     }
@@ -395,6 +430,22 @@ public sealed class MissingMediaViewModel : IToolContext
         }
     }
 
+    public async Task SetSharedMediaFolderLocationAsync(string name, string path)
+    {
+        if (_disposed || IsBusy.Value) return;
+        if (_editor.GetService<ISharedMediaFolderHost>() is not { } host) return;
+        SetBusy(true);
+        Error.Value = null;
+        try
+        {
+            host.SetLocation(name, path);
+            await RefreshRowsAsync();
+        }
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
+        catch (Exception ex) { if (!_disposed) Error.Value = ex.Message; }
+        finally { if (!_disposed) SetBusy(false); }
+    }
+
     internal void SetBusy(bool busy)
     {
         if (_disposed) return;
@@ -409,9 +460,12 @@ public sealed class MissingMediaViewModel : IToolContext
         int ready = Rows.Count(row => !row.IsOffline.Value && row.ReplacementPath.Value != null);
         int offline = Rows.Count(row => row.IsOffline.Value);
         int candidates = Rows.Count(row => !row.IsOffline.Value && row.CandidatePath.Value != null);
-        Summary.Value = string.Format(MissingMediaStrings.CandidateSummary, Rows.Count, ready, candidates, offline);
+        // The files of a folder that is not on this computer are missing too, though they share one row.
+        int missing = Rows.Count + FolderRows.Sum(folder => folder.FileCount);
+        Summary.Value = string.Format(MissingMediaStrings.CandidateSummary, missing, ready, candidates, offline);
         CanApply.Value = !IsBusy.Value && ready > 0;
         CanUseCandidates.Value = !IsBusy.Value && candidates > 0;
+        RowCount.Value = Rows.Count + FolderRows.Count;
     }
 
     public void Dispose()
@@ -428,6 +482,7 @@ public sealed class MissingMediaViewModel : IToolContext
         CanEdit.Dispose();
         CanApply.Dispose();
         CanUseCandidates.Dispose();
+        RowCount.Dispose();
         IsSelected.Dispose();
         Header.Dispose();
         IsEmpty.Dispose();

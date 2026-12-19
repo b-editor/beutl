@@ -2,8 +2,10 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
              xmlns:lang="using:Beutl.Language"
              xmlns:local="using:Beutl.Pages.SettingsPages"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              x:CompileBindings="True"
              x:DataType="vm:EditorSettingsPageViewModel">
@@ -134,6 +136,86 @@
                                                FormatString="F0"
                                                Minimum="1"
                                                Value="{Binding IdleUnloadTimeoutMinutes.Value, Mode=TwoWay}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                    </ctrls:OptionsGroupPanel>
+                </Border>
+
+                <TextBlock Margin="0,16,0,0"
+                           Text="{x:Static lang:SettingsStrings.SharedMediaFolders}"
+                           Theme="{StaticResource BodyStrongTextBlockStyle}"
+                           local:SettingsSyncRow.ThisEnvironmentOnly="True" />
+                <SelectableTextBlock Margin="0,0,0,4"
+                                     Text="{x:Static lang:SettingsStrings.SharedMediaFolders_Description}"
+                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                     TextWrapping="Wrap"
+                                     local:SettingsSyncRow.ThisEnvironmentOnly="True" />
+
+                <Border Classes="options-group" local:SettingsSyncRow.ThisEnvironmentOnly="True">
+                    <ctrls:OptionsGroupPanel>
+                        <ItemsControl x:Name="SharedMediaFolderList"
+                                      Grid.IsSharedSizeScope="True"
+                                      ItemsSource="{Binding SharedMediaFolderRows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ctrls:OptionsGroupPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SharedMediaFolderRowViewModel">
+                                    <ctrls:OptionsDisplayItem Header="{Binding Name}"
+                                                              Description="{Binding Location}">
+                                        <ctrls:OptionsDisplayItem.Icon>
+                                            <icons:FluentIcon Icon="Folder" />
+                                        </ctrls:OptionsDisplayItem.Icon>
+                                        <ctrls:OptionsDisplayItem.ActionButton>
+                                            <Grid VerticalAlignment="Center" ColumnSpacing="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="SharedMediaFolderState" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="SharedMediaFolderAction" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                           IsVisible="{Binding IsMissing}"
+                                                           Text="{x:Static lang:SettingsStrings.SharedMediaFolder_NotOnThisComputer}" />
+                                                <Button Grid.Column="1"
+                                                        VerticalAlignment="Center"
+                                                        Theme="{StaticResource TransparentButton}"
+                                                        ToolTip.Tip="{x:Static lang:Strings.MoreActions}"
+                                                        AutomationProperties.Name="{x:Static lang:Strings.MoreActions}">
+                                                    <icons:FluentIcon FontSize="20" Icon="MoreVertical" />
+                                                    <Button.Flyout>
+                                                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight">
+                                                            <ui:FAMenuFlyoutItem Tag="{Binding}"
+                                                                                 Click="ChangeSharedMediaFolderLocation_Click"
+                                                                                 Text="{x:Static lang:SettingsStrings.SharedMediaFolder_ChangeLocation}" />
+                                                            <ui:FAMenuFlyoutItem Tag="{Binding}"
+                                                                                 Click="OpenSharedMediaFolderInFileManager_Click"
+                                                                                 Text="{x:Static lang:Strings.OpenInFileManager}" />
+                                                            <ui:FAMenuFlyoutSeparator />
+                                                            <ui:FAMenuFlyoutItem Tag="{Binding}"
+                                                                                 Click="RemoveSharedMediaFolder_Click"
+                                                                                 Text="{x:Static lang:SettingsStrings.SharedMediaFolder_Remove}" />
+                                                        </ui:FAMenuFlyout>
+                                                    </Button.Flyout>
+                                                </Button>
+                                            </Grid>
+                                        </ctrls:OptionsDisplayItem.ActionButton>
+                                    </ctrls:OptionsDisplayItem>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ctrls:OptionsDisplayItem x:Name="AddSharedMediaFolder"
+                                                  Header="{x:Static lang:SettingsStrings.SharedMediaFolder_Add}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="Add" />
+                            </ctrls:OptionsDisplayItem.Icon>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <Button x:Name="AddSharedMediaFolderButton"
+                                        VerticalAlignment="Center"
+                                        Click="AddSharedMediaFolder_Click"
+                                        Content="{x:Static lang:SettingsStrings.SharedMediaFolder_ChooseFolder}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>

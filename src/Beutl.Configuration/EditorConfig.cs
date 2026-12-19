@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using Beutl.Collections;
 using Beutl.Language;
 using Beutl.Serialization;
+using SharedMediaFoldersType = Beutl.Serialization.SharedMediaFolders;
 
 namespace Beutl.Configuration;
 
@@ -90,6 +91,7 @@ public sealed partial class EditorConfig : ConfigurationBase
     {
         ScanProperties<EditorConfig>();
         LibraryTabDisplayModes.CollectionChanged += (_, _) => OnChanged();
+        SharedMediaFolders.CollectionChanged += (_, _) => OnChanged();
     }
 
     [SyncScope(SettingSyncScope.NotSynced)]
@@ -330,6 +332,16 @@ public sealed partial class EditorConfig : ConfigurationBase
         ["Nodes"] = LibraryTabDisplayMode.Hide,
     };
 
+    // A folder path means nothing on another computer, so each machine keeps its own.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public CoreDictionary<string, string> SharedMediaFolders { get; } = new();
+
+    /// <summary>
+    /// Builds the shared media folders of this machine from the saved name and folder path entries.
+    /// </summary>
+    public SharedMediaFoldersType CreateSharedMediaFolders()
+        => new(SharedMediaFolders, SharedMediaFoldersType.Default.DefaultRoot);
+
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);
@@ -344,6 +356,7 @@ public sealed partial class EditorConfig : ConfigurationBase
         base.Serialize(context);
 
         context.SetValue(nameof(LibraryTabDisplayModes), LibraryTabDisplayModes);
+        context.SetValue(nameof(SharedMediaFolders), SharedMediaFolders);
     }
 
     public override void Deserialize(ICoreSerializationContext context)
@@ -365,6 +378,17 @@ public sealed partial class EditorConfig : ConfigurationBase
             foreach (KeyValuePair<string, LibraryTabDisplayMode> item in defaults)
             {
                 LibraryTabDisplayModes.TryAdd(item.Key, item.Value);
+            }
+        }
+
+        if (TryReadValue(context, nameof(SharedMediaFolders), out Dictionary<string, string>? folders)
+            && folders != null)
+        {
+            SharedMediaFolders.Clear();
+            foreach ((string name, string location) in folders)
+            {
+                if (SharedMediaFoldersType.IsValidName(name) && Path.IsPathFullyQualified(location))
+                    SharedMediaFolders[name] = location;
             }
         }
     }

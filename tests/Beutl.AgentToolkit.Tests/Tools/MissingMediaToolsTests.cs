@@ -2,6 +2,7 @@
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Graphics;
 using Beutl.Media.Decoding;
@@ -24,12 +25,14 @@ public sealed class MissingMediaToolsTests
         var scan = tools.Single(tool => tool.Name == "scan_missing_media").JsonSchema.GetProperty("properties");
         var repair = tools.Single(tool => tool.Name == "relink_missing_media").JsonSchema.GetProperty("properties");
         var pair = repair.GetProperty("replacements").GetProperty("items").GetProperty("properties");
+        var folder = repair.GetProperty("folders").GetProperty("items").GetProperty("properties");
         Assert.Multiple(() =>
         {
             Assert.That(scan.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "sceneId", "instanceId" }));
             Assert.That(repair.EnumerateObject().Select(property => property.Name),
-                Is.EquivalentTo(new[] { "replacements", "searchFolder", "sceneId", "instanceId" }));
+                Is.EquivalentTo(new[] { "replacements", "searchFolder", "folders", "sceneId", "instanceId" }));
             Assert.That(pair.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "missingPath", "newPath" }));
+            Assert.That(folder.EnumerateObject().Select(property => property.Name), Is.EquivalentTo(new[] { "name", "folderPath" }));
             Assert.That(tools.Select(tool => tool.Name), Does.Not.Contain("generate_proxies"));
         });
     }
@@ -107,6 +110,53 @@ public sealed class MissingMediaToolsTests
     }
 
     [Test]
+    public async Task Scan_reports_an_absent_shared_folder_with_its_expected_location_and_missing_paths()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        var created = await CreateSharedProjectAsync(server);
+        string moved = Path.Combine(created.Work, "moved-footage");
+        Directory.Move(created.Footage, moved);
+
+        var scan = await CallAsync<ScanMissingMediaResponse>(server.Client, "scan_missing_media");
+
+        MissingFolderItem folder = scan.Folders.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(folder.Name, Is.EqualTo("footage"));
+            Assert.That(folder.ExpectedLocation, Is.EqualTo(created.Footage));
+            Assert.That(folder.MissingPaths, Is.EquivalentTo(new[] { created.First, created.Second }));
+            Assert.That(scan.Missing.Select(item => item.OriginalPath), Is.EquivalentTo(new[] { created.First, created.Second }));
+        });
+    }
+
+    [Test]
+    public async Task Relink_with_folder_locations_stores_the_map_and_resolves_every_file_in_it()
+    {
+        await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        var created = await CreateSharedProjectAsync(server);
+        string moved = Path.Combine(created.Work, "moved-footage");
+        Directory.Move(created.Footage, moved);
+
+        var repaired = await CallAsync<RelinkMissingMediaResponse>(server.Client, "relink_missing_media", new()
+        {
+            ["folders"] = new[] { new MediaFolderPair("footage", moved) }
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(repaired.RemainingMissing, Is.Empty);
+            Assert.That(repaired.Relinked.Select(item => item.NewPath),
+                Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png") }));
+            Assert.That(SourcePath(created.FirstElement), Is.EqualTo(Path.Combine(moved, "first.png")));
+            Assert.That(SourcePath(created.SecondElement), Is.EqualTo(Path.Combine(moved, "second.png")));
+            Assert.That(created.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+            Assert.That(created.Session.Project.SharedMediaFolders.GetLocation("footage"),
+                Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+        });
+    }
+
+    [Test]
     public async Task Save_conflict_restores_the_original_source_and_leaves_the_session_repairable()
     {
         await using var server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
@@ -143,6 +193,24 @@ public sealed class MissingMediaToolsTests
             ["duration"] = "00:00:03"
         });
         return ((FileEditingSession)server.Services.GetRequiredService<AgentSessionManager>().RequireSession(), directory);
+    }
+
+    private static async Task<(FileEditingSession Session, GlobalConfiguration Configuration, string Work,
+        string Footage, string First, string Second, Element FirstElement, Element SecondElement)>
+        CreateSharedProjectAsync(InProcessAgentToolkitServer server)
+    {
+        string work = TestWorkspace.CreateDirectory();
+        string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+        GlobalConfiguration configuration = server.Services.GetRequiredService<GlobalConfiguration>();
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        string first = WriteImage(footage, "first.png", SKColors.Red);
+        string second = WriteImage(footage, "second.png", SKColors.Blue);
+        var (session, _) = await CreateProjectAsync(server);
+        Element firstElement = AddImage(session.Scene, first, 0);
+        Element secondElement = AddImage(session.Scene, second, 1);
+        session.History.Commit("Add clips");
+        session.Save(skipConflictCheck: false);
+        return (session, configuration, work, footage, first, second, firstElement, secondElement);
     }
 
     private static Element AddImage(Scene scene, string path, int layer)

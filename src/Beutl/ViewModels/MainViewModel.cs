@@ -87,7 +87,10 @@ public sealed partial class MainViewModel : BasePageViewModel
         Services = new MainWindowServices(AppServices, notifications);
         _editorService = new EditorService(ExtensionProvider, Services, sessions);
         _projectService = new ProjectService(Configuration.ViewConfig, AppServices.GetRequiredService<Beutl.Media.FontManager>(),
-            notifications, _editorService);
+            notifications, _editorService)
+        {
+            SharedMediaFolders = AppServices.GetService<SharedMediaFolderService>(),
+        };
         IDisposable services = sessions.AddServices(_projectService, _editorService);
         _ledgerEntries = ownSessions is null ? services : new CompositeDisposable(services, ownSessions);
         _editorService.ProjectFonts = _projectService.GetFonts;

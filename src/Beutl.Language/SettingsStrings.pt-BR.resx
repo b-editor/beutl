@@ -1184,4 +1184,25 @@
   <data name="Language_RestartMessage" xml:space="preserve">
     <value>Reiniciar o Beutl para aplicar {0}?</value>
   </data>
+  <data name="SharedMediaFolders" xml:space="preserve">
+    <value>Pastas de mídia compartilhadas</value>
+  </data>
+  <data name="SharedMediaFolders_Description" xml:space="preserve">
+    <value>As mídias nestas pastas são salvas pelo nome da pasta, para que um projeto as encontre em outro computador que tenha a mesma pasta.</value>
+  </data>
+  <data name="SharedMediaFolder_NotOnThisComputer" xml:space="preserve">
+    <value>Não está neste computador</value>
+  </data>
+  <data name="SharedMediaFolder_Add" xml:space="preserve">
+    <value>Adicionar pasta</value>
+  </data>
+  <data name="SharedMediaFolder_ChangeLocation" xml:space="preserve">
+    <value>Alterar local</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseFolder" xml:space="preserve">
+    <value>Escolher pasta</value>
+  </data>
+  <data name="SharedMediaFolder_Remove" xml:space="preserve">
+    <value>Remover</value>
+  </data>
 </root>

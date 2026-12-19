@@ -1,0 +1,133 @@
+﻿using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
+using Beutl.Configuration;
+using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Editor.Components.MissingMediaTab.Views;
+using Beutl.Graphics;
+using Beutl.Language;
+using Beutl.Media.Source;
+using Beutl.ProjectSystem;
+using Beutl.Serialization;
+using Beutl.Testing.Headless;
+using Moq;
+
+namespace Beutl.HeadlessUITests;
+
+public partial class MissingMediaTests
+{
+    [AvaloniaTest]
+    public async Task Missing_media_tab_shows_an_absent_shared_folder_as_one_row_and_chooses_it()
+    {
+        await TestReset.ResetShellAsync();
+        string directory = NewDirectory();
+        string footage = Directory.CreateDirectory(Path.Combine(directory, "footage")).FullName;
+        string first = Path.Combine(footage, "first.png");
+        string second = Path.Combine(footage, "second.png");
+        File.WriteAllBytes(first, s_png);
+        File.WriteAllBytes(second, s_png);
+        string otherMissing = Path.Combine(directory, "other", "other.png");
+        string moved = Path.Combine(directory, "moved-footage");
+        var configuration = TestShell.Configuration;
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        var editor = await CreateEditorAsync();
+        try
+        {
+            using (editor.HistoryManager.SuppressRecording())
+            {
+                AddImage(editor.Scene, first, "FolderFirst");
+                AddImage(editor.Scene, second, "FolderSecond");
+                AddImage(editor.Scene, otherMissing, "Other");
+            }
+
+            Directory.Move(footage, moved);
+            using var viewModel = new MissingMediaViewModel(editor);
+            Assert.Multiple(() =>
+            {
+                MissingMediaFolderRowViewModel folder = viewModel.FolderRows.Single();
+                Assert.That(folder.Name, Is.EqualTo("footage"));
+                Assert.That(folder.ExpectedLocation, Is.EqualTo(Path.TrimEndingDirectorySeparator(footage)));
+                Assert.That(folder.FileCount, Is.EqualTo(2));
+                Assert.That(folder.FileCountText, Is.EqualTo(string.Format(MissingMediaStrings.FilesCount, 2)));
+                Assert.That(viewModel.Rows.Select(row => row.Name), Is.EqualTo(new[] { "other.png" }));
+                Assert.That(viewModel.IsEmpty.Value, Is.False);
+                Assert.That(viewModel.RowCount.Value, Is.EqualTo(2));
+                // The folder's two files and the other file are all missing.
+                Assert.That(viewModel.Summary.Value, Is.EqualTo(string.Format(MissingMediaStrings.CandidateSummary, 3, 0, 0, 0)));
+            });
+
+            var view = new MissingMediaView { DataContext = viewModel };
+            var window = new Window { Content = view, Width = 360, Height = 600 };
+            var folder = new Mock<IStorageFolder>();
+            folder.Setup(item => item.Path).Returns(new Uri(moved));
+            var storage = new Mock<IStorageProvider>();
+            storage.Setup(provider => provider.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>()))
+                .ReturnsAsync(() => new[] { folder.Object });
+            TestStorageProviderFactory.SetProvider(window, storage.Object);
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                viewModel.UseAllCandidates();
+                Assert.That(viewModel.FolderRows, Has.Count.EqualTo(1));
+                MissingMediaFolderRowViewModel folderRow = viewModel.FolderRows.Single();
+                Border rowView = view.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Name == "MissingMediaFolderRow");
+                Button chooseFolder = rowView.GetVisualDescendants().OfType<Button>()
+                    .Single(button => button.Name == "ChooseFolderButton");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(chooseFolder.DataContext, Is.SameAs(folderRow));
+                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "footage"), Is.True);
+                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(text => text.Text == MissingMediaStrings.FolderNotOnThisComputer), Is.True);
+                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(text => text.Text == MissingMediaStrings.FilesCount.Replace("{0}", "2")), Is.True);
+                });
+
+                chooseFolder.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.FolderRows.Count == 0 && !viewModel.IsBusy.Value);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(Path.TrimEndingDirectorySeparator(moved)));
+                    Assert.That(viewModel.Rows.Select(row => row.Name), Is.EqualTo(new[] { "other.png" }));
+                    Assert.That(editor.Scene.Children.Select(element =>
+                            ((SourceImage)element.Objects.Single()).Source.Value!.Uri.LocalPath),
+                        Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), otherMissing }));
+                });
+                storage.Verify(provider => provider.OpenFolderPickerAsync(
+                    It.Is<FolderPickerOpenOptions>(options => !options.AllowMultiple)), Times.Once);
+
+                string replacement = Path.Combine(directory, "replacement.png");
+                File.WriteAllBytes(replacement, s_png);
+                await viewModel.SetReplacementAsync(viewModel.Rows.Single(), replacement);
+                await viewModel.WaitForCandidatesAsync();
+                Assert.That(await viewModel.ApplyAsync(), Is.True, viewModel.Error.Value);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(viewModel.Rows, Is.Empty);
+                    Assert.That(viewModel.FolderRows, Is.Empty);
+                    Assert.That(viewModel.IsEmpty.Value, Is.True);
+                });
+                using var folders = SharedMediaFolders.Use(configuration.EditorConfig.CreateSharedMediaFolders());
+                Scene saved = CoreSerializer.RestoreFromUri<Scene>(editor.Scene.Uri!);
+                Assert.That(saved.Children.SelectMany(element => element.Objects).OfType<SourceImage>()
+                        .Select(source => source.Source.Value!.Uri.LocalPath),
+                    Is.EquivalentTo(new[] { Path.Combine(moved, "first.png"), Path.Combine(moved, "second.png"), replacement }));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            configuration.EditorConfig.SharedMediaFolders.Remove("footage");
+            await TestReset.ResetShellAsync();
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+}

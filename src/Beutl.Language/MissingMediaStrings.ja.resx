@@ -37,4 +37,16 @@
   <data name="Cube" xml:space="preserve"><value>LUT</value></data>
   <data name="Font" xml:space="preserve"><value>フォント</value></data>
   <data name="SceneChanged" xml:space="preserve"><value>シーンが変更されたため、適用しませんでした。一覧を確認して、もう一度お試しください。</value></data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>共有素材フォルダー「{0}」がこの PC にありません。</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>フォルダーを選択</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>この PC にないフォルダー</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} ファイル</value>
+  </data>
 </root>

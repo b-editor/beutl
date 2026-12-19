@@ -56,7 +56,7 @@ public class MediaFingerprintPersistenceTests
                }))
         {
             // The editor's background update after an explicit save, then the next explicit save.
-            updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints);
+            updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints, null);
             replacedByTheUpdate = [.. replaced];
             CoreSerializer.StoreToUri(scene, scene.Uri);
         }
@@ -217,7 +217,7 @@ public class MediaFingerprintPersistenceTests
         await new MissingMediaService(TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new())).UpdateFingerprintsAsync(scene, force: true);
         bool keptInTheScene = scene.MediaFingerprintFile is not null;
 
-        bool updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints);
+        bool updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints, null);
         bool writtenByUpdate = File.Exists(path);
         byte[] sceneAfterUpdate = File.ReadAllBytes(scene.Uri.LocalPath);
         CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -251,7 +251,7 @@ public class MediaFingerprintPersistenceTests
         File.WriteAllBytes(media, content);
         await service.UpdateFingerprintsAsync(scene, force: true);
 
-        bool updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints);
+        bool updated = MediaFingerprintFile.Update(scene.Uri, scene.Id.Value, scene.MediaFingerprints, null);
         byte[] afterUpdate = File.ReadAllBytes(path);
         byte[] sceneAfterUpdate = File.ReadAllBytes(scene.Uri.LocalPath);
         CoreSerializer.StoreToUri(scene, scene.Uri);
@@ -379,7 +379,7 @@ public class MediaFingerprintPersistenceTests
         await service.UpdateFingerprintsAsync(restored, force: true);
         int afterTheScan = restored.MediaFingerprints.Count;
         // The background update and a save after the media are hashed again, then a save with none left.
-        bool updated = MediaFingerprintFile.Update(scene.Uri, restored.Id.Value, restored.MediaFingerprints);
+        bool updated = MediaFingerprintFile.Update(scene.Uri, restored.Id.Value, restored.MediaFingerprints, null);
         CoreSerializer.StoreToUri(restored, scene.Uri);
         restored.SetMediaFingerprints([]);
         CoreSerializer.StoreToUri(restored, scene.Uri);

@@ -103,4 +103,16 @@
   <data name="SceneChanged" xml:space="preserve">
     <value>A cena mudou, então nada foi aplicado. Verifique a lista e tente novamente.</value>
   </data>
+  <data name="SharedMediaFolderMissing" xml:space="preserve">
+    <value>A pasta de mídia compartilhada "{0}" não está neste computador.</value>
+  </data>
+  <data name="ChooseFolder" xml:space="preserve">
+    <value>Escolher pasta</value>
+  </data>
+  <data name="FolderNotOnThisComputer" xml:space="preserve">
+    <value>Pasta que não está neste computador</value>
+  </data>
+  <data name="FilesCount" xml:space="preserve">
+    <value>{0} arquivos</value>
+  </data>
 </root>
