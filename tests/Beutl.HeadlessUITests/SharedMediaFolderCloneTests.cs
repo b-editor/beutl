@@ -129,6 +129,71 @@ public sealed class SharedMediaFolderCloneTests
     }
 
     [AvaloniaTest]
+    public async Task Closing_the_notice_does_not_stop_a_clone_it_started()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-close-").FullName;
+        var arrived = new List<SharedMediaFolderArrivedEventArgs>();
+        void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
+        {
+            lock (arrived)
+                arrived.Add(e);
+        }
+
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
+            SharedMediaFolderCloneFixture fixture = await PrepareAsync(
+                git.GitPath,
+                work,
+                "SharedCloneClose",
+                [("logo.png", Png)],
+                (scene, editor, footage) =>
+                {
+                    using (editor.HistoryManager.SuppressRecording())
+                        AddImageElement(scene, Path.Combine(footage, "logo.png"));
+                },
+                gitOrigin: origin,
+                listedRemote: origin);
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            Service.FolderArrived += OnArrived;
+            try
+            {
+                Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
+
+                folderNotice.Actions![0].Callback();
+                folderNotice.OnClose?.Invoke();
+                Assert.That(folderNotice.CancellationToken.IsCancellationRequested, Is.True);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        lock (arrived)
+                            return arrived.Count == 1;
+                    },
+                    TimeSpan.FromSeconds(30),
+                    "The clone stopped when its notice closed.");
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(File.ReadAllBytes(Path.Combine(fixture.Footage, "logo.png")), Is.EqualTo(Png));
+                    Assert.That(notifications.All.Any(notification => notification.Type == NotificationType.Error), Is.False);
+                });
+            }
+            finally
+            {
+                Service.FolderArrived -= OnArrived;
+            }
+        }
+        finally
+        {
+            await CleanupAsync(work);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Clone_reloads_a_loaded_model_from_the_cloned_folder()
     {
         await using RealGitScope git = await RealGitScope.StartAsync(

@@ -165,7 +165,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
         {
             actions.Add(new NotificationAction(
                 MissingMediaStrings.CloneFolder,
-                () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, token),
+                () => _ = CloneSharedMediaFolderAsync(folder.Name, remote),
                 DismissOnInvoke: false));
         }
         actions.Add(new NotificationAction(
@@ -189,8 +189,9 @@ public sealed partial class EditViewModel : IMediaRepairHost
     }
 
     // The clone belongs to the project notice and stays when this scene's tab closes, so it reaches the host and API
-    // through the app services rather than the editor's own.
-    private async Task CloneSharedMediaFolderAsync(string name, string remote, CancellationToken cancellationToken)
+    // through the app services rather than the editor's own. It also outlives the notice: closing the notice must not
+    // stop a clone halfway, nor the reload of the open projects that follows it.
+    private async Task CloneSharedMediaFolderAsync(string name, string remote)
     {
         if (!_cloningSharedMediaFolders.Add(name))
             return;
@@ -215,10 +216,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
             }
 
             SharedMediaCloneResult result = await host.CloneAsync(
-                name, remote, EditorService.ApiApplication, cancellationToken);
-            if (cancellationToken.IsCancellationRequested)
-                return;
-
+                name, remote, EditorService.ApiApplication, CancellationToken.None);
             switch (result)
             {
                 case SharedMediaCloneResult.Cloned:
@@ -233,9 +231,6 @@ public sealed partial class EditViewModel : IMediaRepairHost
                         string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason));
                     break;
             }
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
         }
         catch (Exception ex)
         {
