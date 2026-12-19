@@ -140,6 +140,8 @@ public partial class ModelSource : EngineObject, IFileSource
         Uri = uri;
         _meshes.Clear();
         RootNode = null;
+        _cameras.Clear();
+        _lights.Clear();
         _materialDataList.Clear();
         _dependencies.Clear();
         _embeddedTextures.Clear();
@@ -162,6 +164,10 @@ public partial class ModelSource : EngineObject, IFileSource
         _meshes.Clear();
         _meshes.AddRange(loaded._meshes);
         RootNode = loaded.RootNode;
+        _cameras.Clear();
+        _cameras.AddRange(loaded._cameras);
+        _lights.Clear();
+        _lights.AddRange(loaded._lights);
         _materialDataList.Clear();
         _materialDataList.AddRange(loaded._materialDataList);
         _dependencies.Clear();
@@ -221,8 +227,9 @@ public partial class ModelSource : EngineObject, IFileSource
                 || extension.Equals(".glb", StringComparison.OrdinalIgnoreCase);
             ProcessMaterials(assimp, scene, isGltf);
 
+            var sceneItems = new ModelSceneItemReader(scene, path, isGltf);
             bool expressible = true;
-            ModelNode root = ReadNode(scene->MRootNode, scene, path, parentPath: null, parentMirrored: false,
+            ModelNode root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
                 Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);
             RootNode = expressible ? root : null;
             NumberMeshNodes();
@@ -489,7 +496,7 @@ public partial class ModelSource : EngineObject, IFileSource
     /// <param name="parentComposed">The matrix the objects made from the parents will have.</param>
     /// <param name="expressible">Cleared when an object could not put a mesh where the file has it.</param>
     private unsafe ModelNode ReadNode(
-        Node* node, Scene* scene, string path, string? parentPath, bool parentMirrored,
+        Node* node, Scene* scene, ModelSceneItemReader sceneItems, string path, string? parentPath, bool parentMirrored,
         Matrix4x4 parentMatrix, Matrix4x4 parentComposed, ref bool expressible)
     {
         bool isRoot = parentPath == null;
@@ -500,7 +507,8 @@ public partial class ModelSource : EngineObject, IFileSource
             file = Matrix4x4.Transpose(node->MTransformation) * file;
         }
 
-        string? name = node->MName.AsString;
+        string rawName = node->MName.AsString;
+        string? name = rawName;
         if (IsGeneratedName(name, path, isRoot)) name = null;
         string nodePath = $"{parentPath}/{name}";
 
@@ -520,10 +528,11 @@ public partial class ModelSource : EngineObject, IFileSource
             rotation = RoundNearInteger(
                 Viewport3DTransformMath.QuaternionToEulerDegrees(orientation, Vector3.Zero), toZero: true);
             scale = RoundNearInteger(scale, toZero: false);
-            composed = ComposeLocal(position, rotation, scale) * parentComposed;
+            composed = Object3D.ComposeMatrix(position, rotation, scale) * parentComposed;
         }
 
         Matrix4x4 matrix = local * parentMatrix;
+        sceneItems.ReadNodeItems(node, rawName, name, mirrored ? s_mirror * matrix : matrix, _cameras, _lights);
         var meshIndices = ImmutableArray.CreateBuilder<int>((int)node->MNumMeshes);
         for (uint i = 0; i < node->MNumMeshes; i++)
         {
@@ -536,22 +545,11 @@ public partial class ModelSource : EngineObject, IFileSource
         for (uint i = 0; i < node->MNumChildren; i++)
         {
             children.Add(ReadNode(
-                node->MChildren[i], scene, path, nodePath, mirrored, matrix, composed, ref expressible));
+                node->MChildren[i], scene, sceneItems, path, nodePath, mirrored, matrix, composed, ref expressible));
         }
 
         return new ModelNode(
             name, position, rotation, scale, meshIndices.MoveToImmutable(), children.MoveToImmutable());
-    }
-
-    private static Matrix4x4 ComposeLocal(Vector3 position, Vector3 rotationDegrees, Vector3 scale)
-    {
-        Matrix4x4 scaleMatrix = Matrix4x4.CreateScale(scale);
-        Matrix4x4 rotationMatrix = Matrix4x4.CreateFromYawPitchRoll(
-            MathUtilities.Deg2Rad(rotationDegrees.Y),
-            MathUtilities.Deg2Rad(rotationDegrees.X),
-            MathUtilities.Deg2Rad(rotationDegrees.Z));
-        Matrix4x4 translationMatrix = Matrix4x4.CreateTranslation(position);
-        return scaleMatrix * rotationMatrix * translationMatrix;
     }
 
     private static Vector3 RoundNearInteger(Vector3 value, bool toZero)

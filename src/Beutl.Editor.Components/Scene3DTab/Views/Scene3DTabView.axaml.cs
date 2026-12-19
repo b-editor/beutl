@@ -7,6 +7,8 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.Scene3DTab.ViewModels;
+using Beutl.Graphics3D.Camera;
+using Beutl.Graphics3D.Models;
 using Beutl.Language;
 using FluentAvalonia.UI.Controls;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
@@ -173,6 +175,32 @@ public sealed partial class Scene3DTabView : UserControl
             if (ViewModel is { SelectedItem: { } row } vm) vm.ShowOnTimelineRow(row);
         };
 
+        var sceneItemsSeparator = new FAMenuFlyoutSeparator();
+        var useCamera = new FAMenuFlyoutItem
+        {
+            Text = Strings.Scene3DTabUseCamera,
+            IconSource = new FluentIconSource { Icon = Icon.Camera },
+        };
+        useCamera.Click += (_, _) =>
+        {
+            if (ViewModel is { SelectedItem: { } row } vm) vm.UseModelCamera(row, 0);
+        };
+
+        var cameraMenu = new FAMenuFlyoutSubItem
+        {
+            Text = Strings.Scene3DTabUseCamera,
+            IconSource = new FluentIconSource { Icon = Icon.Camera },
+        };
+        var addLights = new FAMenuFlyoutItem
+        {
+            Text = Strings.Scene3DTabAddLights,
+            IconSource = new FluentIconSource { Icon = Icon.Lightbulb },
+        };
+        addLights.Click += (_, _) =>
+        {
+            if (ViewModel is { SelectedItem: { } row } vm) vm.AddModelLights(row);
+        };
+
         var rename = new FAMenuFlyoutItem
         {
             Text = Strings.Rename,
@@ -199,6 +227,10 @@ public sealed partial class Scene3DTabView : UserControl
         var menu = new FAMenuFlyout();
         menu.Items.Add(frame);
         menu.Items.Add(showOnTimeline);
+        menu.Items.Add(sceneItemsSeparator);
+        menu.Items.Add(useCamera);
+        menu.Items.Add(cameraMenu);
+        menu.Items.Add(addLights);
         menu.Items.Add(new FAMenuFlyoutSeparator());
         menu.Items.Add(rename);
         menu.Items.Add(delete);
@@ -214,6 +246,38 @@ public sealed partial class Scene3DTabView : UserControl
             showOnTimeline.IsEnabled = vm.CanShowOnTimelineRow(row);
             rename.IsEnabled = vm.CanRenameRow(row);
             delete.IsEnabled = vm.CanDeleteRow(row);
+
+            IReadOnlyList<ModelCamera> cameras = vm.ModelCamerasOf(row);
+            bool canUseCamera = vm.CanUseModelCamera(row);
+            useCamera.IsVisible = cameras.Count == 1;
+            useCamera.IsEnabled = canUseCamera;
+            cameraMenu.IsVisible = cameras.Count > 1;
+            cameraMenu.IsEnabled = canUseCamera;
+            cameraMenu.Items.Clear();
+            if (cameras.Count > 1)
+            {
+                for (int i = 0; i < cameras.Count; i++)
+                {
+                    int index = i;
+                    string text = !string.IsNullOrWhiteSpace(cameras[i].Name)
+                        ? cameras[i].Name!
+                        : TypeDisplayHelpers.GetLocalizedName(
+                            cameras[i].OrthographicWidth.HasValue
+                                ? typeof(OrthographicCamera)
+                                : typeof(PerspectiveCamera));
+                    var item = new FAMenuFlyoutItem { Text = text, IsEnabled = canUseCamera };
+                    item.Click += (_, _) =>
+                    {
+                        if (ViewModel is { SelectedItem: { } currentRow } currentVm)
+                            currentVm.UseModelCamera(currentRow, index);
+                    };
+                    cameraMenu.Items.Add(item);
+                }
+            }
+
+            addLights.IsVisible = vm.ModelLightsOf(row).Count > 0;
+            addLights.IsEnabled = vm.CanAddModelLights(row);
+            sceneItemsSeparator.IsVisible = cameras.Count > 0 || addLights.IsVisible;
         };
         return menu;
     }

@@ -5163,6 +5163,12 @@ khi bật ghi lịch sử.</value>
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>Hiển thị trên timeline</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>Dùng camera</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>Thêm ánh sáng</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Màu nhấn</value>
   </data>

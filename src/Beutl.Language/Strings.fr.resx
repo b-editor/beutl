@@ -5163,6 +5163,12 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>Afficher dans la timeline</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>Utiliser la caméra</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>Ajouter des lumières</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Couleur d'accentuation</value>
   </data>

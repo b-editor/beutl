@@ -5164,6 +5164,12 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>타임라인에서 보기</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>카메라 사용</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>조명 추가</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>강조 색상</value>
   </data>

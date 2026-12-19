@@ -24,6 +24,17 @@ public abstract partial class Object3D : EngineObject
 
     public override CompositionTarget GetCompositionTarget() => CompositionTarget.Graphics;
 
+    /// <param name="rotation">Euler angles in degrees.</param>
+    internal static Matrix4x4 ComposeMatrix(Vector3 position, Vector3 rotation, Vector3 scale)
+    {
+        var scaleMatrix = Matrix4x4.CreateScale(scale);
+        var rotationMatrix = Matrix4x4.CreateFromYawPitchRoll(
+            MathUtilities.Deg2Rad(rotation.Y),
+            MathUtilities.Deg2Rad(rotation.X),
+            MathUtilities.Deg2Rad(rotation.Z));
+        return scaleMatrix * rotationMatrix * Matrix4x4.CreateTranslation(position);
+    }
+
     /// <summary>
     /// Gets the position of the object in world space.
     /// </summary>
@@ -71,10 +82,7 @@ public abstract partial class Object3D : EngineObject
         /// </summary>
         public Matrix4x4 GetWorldMatrix()
         {
-            var scale = Matrix4x4.CreateScale(Scale);
-            var rotation = Matrix4x4.CreateFromYawPitchRoll(MathUtilities.Deg2Rad(Rotation.Y), MathUtilities.Deg2Rad(Rotation.X), MathUtilities.Deg2Rad(Rotation.Z));
-            var translation = Matrix4x4.CreateTranslation(Position + ContentOffset);
-            return ContentMatrix * scale * rotation * translation;
+            return ContentMatrix * ComposeMatrix(Position + ContentOffset, Rotation, Scale);
         }
 
         /// <summary>Shapes the object's own geometry before <see cref="Scale"/> and <see cref="Rotation"/> apply.</summary>

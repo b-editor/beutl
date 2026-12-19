@@ -5164,6 +5164,12 @@ cuando el registro del historial está activado.</value>
   <data name="Scene3DTabShowOnTimeline" xml:space="preserve">
     <value>Mostrar en la línea de tiempo</value>
   </data>
+  <data name="Scene3DTabUseCamera" xml:space="preserve">
+    <value>Usar cámara</value>
+  </data>
+  <data name="Scene3DTabAddLights" xml:space="preserve">
+    <value>Añadir luces</value>
+  </data>
   <data name="ElementAccentColor" xml:space="preserve">
     <value>Color de acento</value>
   </data>

@@ -1,10 +1,12 @@
 ﻿using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using System.Reactive;
 using System.Reactive.Linq;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
+using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -564,6 +566,70 @@ internal sealed class Scene3DTabViewModel : IToolContext
             Element = row.SelectionElement,
             Time = CurrentTime,
         }, SceneLocateOptions.None);
+    }
+
+    internal IReadOnlyList<ModelCamera> ModelCamerasOf(Scene3DItemViewModel row)
+        => ModelSourceOf(row)?.Cameras ?? [];
+
+    internal IReadOnlyList<ModelLight> ModelLightsOf(Scene3DItemViewModel row)
+        => ModelSourceOf(row)?.Lights ?? [];
+
+    internal bool CanUseModelCamera(Scene3DItemViewModel row)
+    {
+        if (_disposed || ModelCamerasOf(row).Count == 0) return false;
+        if (!ElementEditability.IsEditable(SceneElementOf(row), _scene)) return false;
+        return !row.RootScene.Camera.HasExpression;
+    }
+
+    internal void UseModelCamera(Scene3DItemViewModel row, int index)
+    {
+        if (!CanUseModelCamera(row) || ModelSourceOf(row) is not { } source) return;
+        if ((uint)index >= (uint)source.Cameras.Count) return;
+        Camera3D camera = ModelSceneItems.CreateCamera(source, index, ModelWorldMatrixOf(row));
+        row.RootScene.Camera.Value = camera;
+        _history?.Commit(CommandNames.EditProperty);
+    }
+
+    internal bool CanAddModelLights(Scene3DItemViewModel row)
+    {
+        if (_disposed || ModelLightsOf(row).Count == 0) return false;
+        return ElementEditability.IsEditable(SceneElementOf(row), _scene);
+    }
+
+    internal void AddModelLights(Scene3DItemViewModel row)
+    {
+        if (!CanAddModelLights(row) || ModelSourceOf(row) is not { } source) return;
+        IReadOnlyList<Light3D> lights = ModelSceneItems.CreateLights(source, ModelWorldMatrixOf(row));
+        if (lights.Count == 0) return;
+        foreach (Light3D light in lights)
+            row.RootScene.Lights.Add(light);
+        _history?.Commit(CommandNames.AddObject);
+    }
+
+    internal static Matrix4x4 EvaluateModelWorldMatrix(Scene3DItemViewModel row, CompositionContext context)
+    {
+        Matrix4x4 world = Matrix4x4.Identity;
+        for (Scene3DItemViewModel? current = row; current?.Object is Object3D obj; current = current.Parent)
+        {
+            world *= Object3D.ComposeMatrix(
+                obj.Position.Evaluate(context), obj.Rotation.Evaluate(context), obj.Scale.Evaluate(context));
+        }
+
+        return world;
+    }
+
+    private Matrix4x4 ModelWorldMatrixOf(Scene3DItemViewModel row)
+        => EvaluateModelWorldMatrix(row, new CompositionContext(CurrentTime));
+
+    private static ModelSource? ModelSourceOf(Scene3DItemViewModel row)
+        => (row.Object as Model3D)?.Source.Value;
+
+    private static Element? SceneElementOf(Scene3DItemViewModel row)
+    {
+        Scene3DItemViewModel current = row;
+        while (current.Parent is { } parent)
+            current = parent;
+        return current.EditElement;
     }
 
     internal bool CanRenameRow(Scene3DItemViewModel row) => row.CanEdit.Value && !_disposed;
