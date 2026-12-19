@@ -39,12 +39,17 @@ opens, and answers with its handle instead of writing the pixels to the shared m
 The memory path is the fallback everywhere. A page is opened in memory when the system has no way to share a texture or the host
 did not ask. When making a texture fails in the worker (`BEUTL_CEF_TEST_SHARED_TEXTURE_FAILURE=export` makes it), that frame and the
 ones after it are read into the shared memory, and the answer says so. When the host cannot open a texture it was told about (`unopenable`
-makes that), it asks again for the same frame as pixels and asks for pixels from then on.
+makes that), it asks again for the same frame as pixels and asks for pixels from then on. Only a frame that a request waits for is
+copied: the begin frames that run before it draw frames that are replaced, and they are lent and gone.
+`BEUTL_CEF_TEST_SHARED_TEXTURE_LOG=<file>` makes the worker note each frame it is asked to copy or to read in that file, one line each,
+for the tests that count them.
 
 On macOS the surfaces are global, which is how a process that was not started through a Mach port opens one by its id. A global
-surface can be opened by any process of the same user that guesses its id, so the worker keeps a surface only until the host asks
-for the next frame (by then the host has opened it and holds a reference of its own), and `BEUTL_HTML_SHARED_TEXTURE=0` keeps every
-frame off the GPU path.
+surface can be looked up by any process of the same user that guesses its id, for as long as anything holds a reference to it: the
+worker, the host while the frame is in its cache, and any process that opened it and kept it. The worker keeps a surface only until
+the host asks for the next frame (by then the host has opened it and holds a reference of its own), which ends the worker's hold and
+no one else's: the surface lives until the host's frame leaves its cache. `BEUTL_HTML_SHARED_TEXTURE=0` keeps every frame off the GPU
+path.
 
 ## What a page can reach
 

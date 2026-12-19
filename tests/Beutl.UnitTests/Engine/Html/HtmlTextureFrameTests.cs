@@ -53,8 +53,19 @@ public sealed unsafe class HtmlTextureFrameTests
         {
             // The maker lets go, as the worker does when the frame has left its ring: a global surface that nobody holds is gone.
             Release(surface);
-            Assert.That(IOSurfaceInterop.IOSurfaceLookup(id), Is.Not.EqualTo(IntPtr.Zero), "The frame's own reference keeps the surface alive.");
-            MacSurfaces.Release(IOSurfaceInterop.IOSurfaceLookup(id));
+            // A lookup takes a reference of its own, which is given back whether or not the assertion holds.
+            IntPtr found = IOSurfaceInterop.IOSurfaceLookup(id);
+            try
+            {
+                Assert.That(found, Is.Not.EqualTo(IntPtr.Zero), "The frame's own reference keeps the surface alive.");
+            }
+            finally
+            {
+                if (found != IntPtr.Zero)
+                {
+                    MacSurfaces.Release(found);
+                }
+            }
 
             using SKImage? image = frame!.Texture!.CreateImage(null, out IDisposable? cleanup);
             using (cleanup)
@@ -63,6 +74,15 @@ public sealed unsafe class HtmlTextureFrameTests
                 AssertPattern(image!);
             }
         }
+
+        // The test held nothing of its own, so with the frame gone the surface is too.
+        IntPtr remaining = IOSurfaceInterop.IOSurfaceLookup(id);
+        if (remaining != IntPtr.Zero)
+        {
+            MacSurfaces.Release(remaining);
+        }
+
+        Assert.That(remaining, Is.EqualTo(IntPtr.Zero), "Nobody holds the surface once the frame is disposed.");
     }
 
     [Test]
@@ -243,6 +263,51 @@ public sealed unsafe class HtmlTextureFrameTests
         }
     }
 
+    [Test]
+    public void A_texture_that_skia_does_not_take_is_given_back_once()
+    {
+        IGraphicsContext context = VulkanTestEnvironment.EnsureAvailable();
+        if (context is not CompositeContext composite)
+        {
+            Assert.Ignore("Skia renders through Metal only behind the composite context of a Mac with MoltenVK.");
+            return;
+        }
+
+        IntPtr surface = NewSurface(out _, out _);
+        IntPtr texture = IOSurfaceInterop.NewTexture(composite.Metal.MetalDevice, surface, Width, Height);
+        Assert.That(texture, Is.Not.EqualTo(IntPtr.Zero));
+
+        // A context of its own that has been given up takes no texture: Skia answers null, and calls the release callback all the same.
+        using var abandoned = new MetalContext(composite.Metal.MetalDevice);
+        abandoned.SkiaContext.AbandonContext();
+
+        // Two references more than the one that is handed over, so that a release too many is counted and not suffered.
+        MacSurfaces.Retain(texture);
+        MacSurfaces.Retain(texture);
+        nuint before = IOSurfaceInterop.RetainCount(texture);
+        SKImage? image = null;
+        nuint after = 0;
+        try
+        {
+            image = MetalIOSurfaceTexture.WrapTexture(abandoned.SkiaContext, texture, Width, Height);
+            after = IOSurfaceInterop.RetainCount(texture);
+        }
+        finally
+        {
+            image?.Dispose();
+            for (nuint i = 0; i < after; i++)
+            {
+                IOSurfaceInterop.ReleaseObject(texture);
+            }
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(image, Is.Null, "A context that was abandoned makes no image.");
+            Assert.That(after, Is.EqualTo(before - 1), "The callback gives back the one reference that was handed over: not none, and not twice.");
+        }
+    }
+
     // ---- surfaces ----
 
     private IntPtr NewSurface(out uint id, out int rowBytes)
@@ -372,6 +437,8 @@ public sealed unsafe class HtmlTextureFrameTests
 
         public static void Release(IntPtr surface) => CFRelease(surface);
 
+        public static void Retain(IntPtr value) => CFRetain(value);
+
         private static void Set(IntPtr dictionary, IntPtr key, int value)
         {
             IntPtr number = CFNumberCreate(IntPtr.Zero, 3, &value);
@@ -409,5 +476,8 @@ public sealed unsafe class HtmlTextureFrameTests
 
         [DllImport(CoreFoundation)]
         private static extern void CFRelease(IntPtr value);
+
+        [DllImport(CoreFoundation)]
+        private static extern IntPtr CFRetain(IntPtr value);
     }
 }

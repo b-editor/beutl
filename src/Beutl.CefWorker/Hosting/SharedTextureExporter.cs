@@ -42,6 +42,12 @@ internal static class SharedTextureExporters
     public const string TestFailureVariable = "BEUTL_CEF_TEST_SHARED_TEXTURE_FAILURE";
 
     /// <summary>
+    /// Names a file that the exporter notes each frame it is asked to copy (<c>export</c>) or to read into memory (<c>read</c>) in, a line
+    /// each. It is what the tests of which of the browser's frames are kept stand on.
+    /// </summary>
+    public const string TestExportLogVariable = "BEUTL_CEF_TEST_SHARED_TEXTURE_LOG";
+
+    /// <summary>
     /// Opens the exporter of this system, or says why there is none: where CEF gives no textures to the worker, frames come to
     /// <c>OnPaint</c> as before.
     /// </summary>
@@ -50,9 +56,7 @@ internal static class SharedTextureExporters
         if (OperatingSystem.IsMacOS())
         {
             ISharedTextureExporter? exporter = MacSharedTextureExporter.TryCreate(out note);
-            return exporter is not null && Environment.GetEnvironmentVariable(TestFailureVariable) is { Length: > 0 } mode
-                ? new FailingExporter(exporter, mode)
-                : exporter;
+            return exporter is not null ? WithTestSeams(exporter) : null;
         }
 
         note = OperatingSystem.IsWindows()
@@ -61,12 +65,21 @@ internal static class SharedTextureExporters
         return null;
     }
 
-    private sealed class FailingExporter(ISharedTextureExporter inner, string mode) : ISharedTextureExporter
+    // How the tests make the exporter fail, and see what it was asked for, is the environment of the worker.
+    private static ISharedTextureExporter WithTestSeams(ISharedTextureExporter exporter)
+    {
+        string? mode = Environment.GetEnvironmentVariable(TestFailureVariable);
+        string? log = Environment.GetEnvironmentVariable(TestExportLogVariable);
+        return mode is { Length: > 0 } || log is { Length: > 0 } ? new TestExporter(exporter, mode ?? "", log) : exporter;
+    }
+
+    private sealed class TestExporter(ISharedTextureExporter inner, string mode, string? log) : ISharedTextureExporter
     {
         public string Kind => inner.Kind;
 
         public unsafe bool TryExport(void* info, out SharedTextureFrame frame, out string? failure)
         {
+            Note("export");
             if (mode == "export")
             {
                 frame = default;
@@ -85,10 +98,21 @@ internal static class SharedTextureExporters
         }
 
         public unsafe bool TryReadPixels(void* info, void* destination, long capacity, out int width, out int height, out string? failure)
-            => inner.TryReadPixels(info, destination, capacity, out width, out height, out failure);
+        {
+            Note("read");
+            return inner.TryReadPixels(info, destination, capacity, out width, out height, out failure);
+        }
 
         public void ReleaseExported() => inner.ReleaseExported();
 
         public void Dispose() => inner.Dispose();
+
+        private void Note(string what)
+        {
+            if (log is { Length: > 0 })
+            {
+                File.AppendAllText(log, what + "\n");
+            }
+        }
     }
 }
