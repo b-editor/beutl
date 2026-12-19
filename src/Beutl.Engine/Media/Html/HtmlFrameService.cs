@@ -157,9 +157,27 @@ internal sealed class HtmlFrameService
 
                 // A frame is shared by the clips that draw it, so it is never written again.
                 bitmap.SKBitmap.SetImmutable();
+                // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
+                // frame that another page draws, on another thread, can push this one out of the cache, which releases the cache's
+                // reference, and a reference added after that would find the bitmap disposed.
                 var counter = new Counter<Bitmap>(bitmap, null);
-                Keep(key, counter, bitmap.ByteCount);
                 counter.AddRef();
+                try
+                {
+                    Keep(key, counter, bitmap.ByteCount);
+                }
+                catch
+                {
+                    // Not kept, so the caller will never get the frame: its reference goes, and the cache's too unless the frame got in.
+                    counter.Release();
+                    if (!IsKept(key, counter))
+                    {
+                        counter.Release();
+                    }
+
+                    throw;
+                }
+
                 return counter;
             }
         }
@@ -359,6 +377,14 @@ internal sealed class HtmlFrameService
 
         counter = null;
         return false;
+    }
+
+    private bool IsKept(FrameKey key, Counter<Bitmap> counter)
+    {
+        lock (_lock)
+        {
+            return _frames.TryGetValue(key, out FrameEntry? entry) && ReferenceEquals(entry.Counter, counter);
+        }
     }
 
     private void Keep(FrameKey key, Counter<Bitmap> counter, long bytes)
