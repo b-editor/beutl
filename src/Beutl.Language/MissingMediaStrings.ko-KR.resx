@@ -49,4 +49,19 @@
   <data name="FilesCount" xml:space="preserve">
     <value>파일 {0}개</value>
   </data>
+  <data name="CloneFolder" xml:space="preserve">
+    <value>복제</value>
+  </data>
+  <data name="CloningFolder" xml:space="preserve">
+    <value>{0} 복제 중…</value>
+  </data>
+  <data name="CloneSignInRequired" xml:space="preserve">
+    <value>{0}을(를) 복제하려면 Beutl에 로그인하세요.</value>
+  </data>
+  <data name="CloneFailed" xml:space="preserve">
+    <value>{0}을(를) 복제하지 못했습니다: {1}</value>
+  </data>
+  <data name="RemoteMismatch" xml:space="preserve">
+    <value>이 컴퓨터의 {0}은(는) {1}에서 가져왔지만 이 프로젝트에는 {2}으로 기록되어 있습니다. Beutl은 이 컴퓨터의 폴더를 사용하며 다음 저장 시 해당 원격을 기록합니다.</value>
+  </data>
 </root>

@@ -55,6 +55,107 @@ internal sealed partial class GitCliVersionControlService
         }, cancellationToken);
     }
 
+    internal Task<CommitResult> CommitFilesAsync(
+        IReadOnlyList<string> repositoryRelativePaths,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(repositoryRelativePaths);
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        return RunSerializedAsync(
+            () => CommitFilesCoreAsync(repositoryRelativePaths, message, cancellationToken),
+            cancellationToken);
+    }
+
+    private async Task<CommitResult> CommitFilesCoreAsync(
+        IReadOnlyList<string> repositoryRelativePaths,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        if (repositoryRelativePaths.Count == 0)
+        {
+            return new CommitResult.NoChanges();
+        }
+
+        RepositoryInfo repository = GetRepository();
+        await EnsureNotConflictedCoreAsync(cancellationToken).ConfigureAwait(false);
+        IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken).ConfigureAwait(false);
+        await GetAttachedBranchRefCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false);
+        if (await GetIdentityCoreAsync(repository, runner, cancellationToken).ConfigureAwait(false) is null)
+        {
+            throw new GitIdentityRequiredException();
+        }
+
+        await EnsureNoExternalRepositoryOperationAsync(repository, runner, cancellationToken)
+            .ConfigureAwait(false);
+
+        var pathspecOptions = new GitCommandOptions(GitCommandExecutionKind.LocalWithLfs);
+        await runner.RunAsync(
+                repository,
+                ["-c", "advice.addIgnoredFile=false", "add", "-A", "--", .. repositoryRelativePaths],
+                pathspecOptions,
+                cancellationToken)
+            .ConfigureAwait(false);
+        var stagedOptions = new GitCommandOptions(GitCommandExecutionKind.Local);
+        GitCommandResult selectedStaged = await runner.RunAsync(
+                repository,
+                ["diff", "--cached", "--name-only", "--no-renames", "-z", "--", .. repositoryRelativePaths],
+                stagedOptions,
+                cancellationToken)
+            .ConfigureAwait(false);
+        int selectedStagedCount = GitCliRunner.SplitNullSeparated(selectedStaged.Stdout).Count;
+        if (selectedStagedCount == 0)
+        {
+            return new CommitResult.NoChanges();
+        }
+
+        GitCommandResult allStaged = await runner.RunAsync(
+                repository,
+                ["diff", "--cached", "--name-only", "--no-renames", "-z"],
+                stagedOptions,
+                cancellationToken)
+            .ConfigureAwait(false);
+        bool stagedOutsideSelected = GitCliRunner.SplitNullSeparated(allStaged.Stdout).Count != selectedStagedCount;
+
+        var arguments = new List<string>
+        {
+            "commit",
+            "--quiet",
+            "-m",
+            message.Trim(),
+            "-m",
+            $"Beutl-Snapshot: {SnapshotKind.Save.ToString().ToLowerInvariant()}",
+            "--no-gpg-sign",
+        };
+        if (stagedOutsideSelected)
+        {
+            arguments.Add("--only");
+            arguments.Add("--");
+            arguments.AddRange(repositoryRelativePaths);
+        }
+
+        await runner.RunAsync(
+                repository,
+                arguments,
+                pathspecOptions with
+                {
+                    ExecutionKind = GitCommandExecutionKind.LocalUnbounded,
+                    EnvironmentOverrides = new Dictionary<string, string?> { ["GIT_EDITOR"] = ":" },
+                },
+                cancellationToken)
+            .ConfigureAwait(false);
+        GitCommandResult head = await runner.RunAsync(
+                repository,
+                ["rev-parse", "--verify", "HEAD"],
+                GitCommandOptions.Local,
+                CancellationToken.None)
+            .ConfigureAwait(false);
+        string commit = head.Stdout.Trim();
+        GitRevisionValidator.ValidateCommitId(commit, nameof(commit));
+        return new CommitResult.Committed(commit);
+    }
+
     private async Task<CommitResult> CommitAllCoreAsync(
         string message,
         SnapshotKind kind,

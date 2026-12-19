@@ -27,6 +27,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
     private readonly MediaReferenceIndex _mediaReferences;
     private readonly EditedElements _unsavedElements;
     private HashSet<(object Source, Uri? Uri)>? _mediaReferenceKeys;
+    private readonly HashSet<string> _cloningSharedMediaFolders = new(StringComparer.Ordinal);
 
     // In-place URI repairs do not produce property-history entries. Retain this
     // flag if saving fails, until an explicit save succeeds.
@@ -68,6 +69,9 @@ public sealed partial class EditViewModel : IMediaRepairHost
                     MediaRepairCancellationToken, revalidateExisting: false);
                 if (_disposed) return;
                 if (_missingMediaScanRequested) continue;
+                missing = await PullMissingSharedMediaFoldersAsync(missing, MediaRepairCancellationToken);
+                if (_disposed) return;
+                if (_missingMediaScanRequested) continue;
                 EditorService.ClosePresentSharedMediaFolderNotices();
                 IReadOnlyList<MissingMediaFolder> absentFolders = _missingMediaDetector.FindMissingFolders(Scene, missing);
                 foreach (MissingMediaFolder folder in absentFolders)
@@ -84,6 +88,115 @@ public sealed partial class EditViewModel : IMediaRepairHost
         }
         catch (OperationCanceledException) when (MediaRepairCancellationToken.IsCancellationRequested) { }
         catch (Exception ex) { _logger.LogWarning(ex, "Could not check missing media."); }
+    }
+
+    private async Task<IReadOnlyList<MissingMedia>> PullMissingSharedMediaFoldersAsync(
+        IReadOnlyList<MissingMedia> missing,
+        CancellationToken cancellationToken)
+    {
+        if (EditorService.AppServices.GetService<SharedMediaRepositoryService>() is not { } service)
+            return missing;
+        if (Scene.FindHierarchicalParent<Project>() is not { } project)
+            return missing;
+
+        string? projectFolder = project.Uri is { IsFile: true } projectUri
+            ? Path.GetDirectoryName(projectUri.LocalPath)
+            : null;
+        var locations = new List<string>();
+        var seen = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        foreach (MissingMedia media in missing)
+        {
+            if (media.ExpectedUri is not { IsFile: true } expectedUri)
+                continue;
+            string path = expectedUri.LocalPath;
+            if (projectFolder is not null && SharedMediaFolders.IsBelow(projectFolder, path))
+                continue;
+            if (!project.SharedMediaFolders.TryGetFolder(path, out _, out string? location))
+                continue;
+            if (!Directory.Exists(location))
+                continue;
+            // A folder that holds the project is the project's own repository unless the project has one of its own inside
+            // it. Only the project's pull changes its own repository, as a push leaves that repository to the project too.
+            if (projectFolder is not null
+                && FilePathComparison.IsSameOrDescendant(location, projectFolder)
+                && !HasRepositoryOfItsOwn(location, projectFolder))
+                continue;
+            if (seen.Add(location))
+                locations.Add(location);
+        }
+
+        var pulled = new List<string>();
+        foreach (string location in locations)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (await service.PullIfStaleAsync(location, cancellationToken))
+                pulled.Add(location);
+        }
+
+        if (pulled.Count == 0)
+            return missing;
+        IReadOnlyList<MissingMedia> remaining = await _missingMediaDetector.FindMissingAsync(
+            Scene, _mediaReferences, cancellationToken, revalidateExisting: false);
+        ReloadPulledSharedMedia(project, pulled, missing, remaining);
+        return remaining;
+    }
+
+    // Whether a folder from the project's own up to the shared folder that holds it, the shared folder left out, has a Git
+    // repository, which keeps the project's files apart from the shared folder's repository.
+    private static bool HasRepositoryOfItsOwn(string location, string projectFolder)
+    {
+        for (string? directory = projectFolder;
+             directory is not null
+                 && FilePathComparison.IsSameOrDescendant(location, directory)
+                 && !FilePathComparison.AreSameCanonicalPath(location, directory);
+             directory = Path.GetDirectoryName(directory))
+        {
+            string git = Path.Combine(directory, ".git");
+            if (Directory.Exists(git) || File.Exists(git))
+                return true;
+        }
+
+        return false;
+    }
+
+    // The sources read their files when the project opened, before the pull brought them, and stay empty until they read
+    // them again. As after a clone, the whole project reads again the sources under each folder that brought a missing
+    // file, and the frames drawn without them are dropped.
+    private void ReloadPulledSharedMedia(
+        Project project,
+        IReadOnlyList<string> pulledLocations,
+        IReadOnlyList<MissingMedia> before,
+        IReadOnlyList<MissingMedia> after)
+    {
+        var stillMissing = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        foreach (MissingMedia media in after)
+        {
+            if (media.ExpectedUri is { IsFile: true } uri)
+                stillMissing.Add(uri.LocalPath);
+        }
+
+        bool reloaded = false;
+        foreach (string location in pulledLocations)
+        {
+            bool arrived = before.Any(media => media.ExpectedUri is { IsFile: true } uri
+                && SharedMediaFolders.IsBelow(location, uri.LocalPath)
+                && !stillMissing.Contains(uri.LocalPath));
+            if (!arrived)
+                continue;
+
+            try
+            {
+                SharedMediaFolderRelocation.Reload(project, location, HistoryManager);
+                reloaded = true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not reload the media pulled into {Location}.", location);
+            }
+        }
+
+        if (reloaded)
+            ((IMediaRepairHost)this).ClearRenderCaches();
     }
 
     private void ShowMissingMediaNotification(int count)
@@ -113,6 +226,18 @@ public sealed partial class EditViewModel : IMediaRepairHost
         if (!EditorService.TryOpenSharedMediaFolderNotice(folder.Name, owner, out CancellationToken token))
             return;
 
+        List<NotificationAction> actions = [];
+        if (folder.Remote is { } remote)
+        {
+            actions.Add(new NotificationAction(
+                MissingMediaStrings.CloneFolder,
+                () => _ = CloneSharedMediaFolderAsync(folder.Name, remote),
+                DismissOnInvoke: false));
+        }
+        actions.Add(new NotificationAction(
+            MissingMediaStrings.ChooseFolder,
+            () => _ = ChooseSharedMediaFolderAsync(folder.Name),
+            DismissOnInvoke: false));
         this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
             Strings.SharedMediaFolder,
             string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name),
@@ -123,10 +248,67 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 if (token.IsCancellationRequested) return;
                 EditorService.CloseSharedMediaFolderNoticeByUser(folder.Name, owner);
             },
-            Actions: [new(MissingMediaStrings.ChooseFolder, () => _ = ChooseSharedMediaFolderAsync(folder.Name), DismissOnInvoke: false)])
+            Actions: actions)
         {
             CancellationToken = token
         });
+    }
+
+    // The clone belongs to the project notice and stays when this scene's tab closes, so it reaches the host and API
+    // through the app services rather than the editor's own. It also outlives the notice: closing the notice must not
+    // stop a clone halfway, nor the reload of the open projects that follows it.
+    private async Task CloneSharedMediaFolderAsync(string name, string remote)
+    {
+        if (!_cloningSharedMediaFolders.Add(name))
+            return;
+
+        INotificationService notifications = this.GetRequiredService<INotificationService>();
+        using var cloningNotice = new CancellationTokenSource();
+        notifications.Show(new Beutl.Services.Notification(
+            Strings.SharedMediaFolder,
+            string.Format(MissingMediaStrings.CloningFolder, name),
+            NotificationType.Information,
+            Expiration: Timeout.InfiniteTimeSpan)
+        {
+            CancellationToken = cloningNotice.Token,
+        });
+        try
+        {
+            if (EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
+            {
+                notifications.ShowError(Strings.SharedMediaFolder,
+                    string.Format(MissingMediaStrings.CloneFailed, name, Strings.HostedGit_CloneFailed));
+                return;
+            }
+
+            SharedMediaCloneResult result = await host.CloneAsync(
+                name, remote, EditorService.ApiApplication, CancellationToken.None);
+            switch (result)
+            {
+                case SharedMediaCloneResult.Cloned:
+                    EditorService.ClosePresentSharedMediaFolderNotices();
+                    break;
+                case SharedMediaCloneResult.SignInRequired:
+                    notifications.ShowError(Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneSignInRequired, name));
+                    break;
+                case SharedMediaCloneResult.Failed failed:
+                    notifications.ShowError(Strings.SharedMediaFolder,
+                        string.Format(MissingMediaStrings.CloneFailed, name, failed.Reason));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not clone shared media folder {Name}.", name);
+            notifications.ShowError(Strings.SharedMediaFolder,
+                string.Format(MissingMediaStrings.CloneFailed, name, ex.Message));
+        }
+        finally
+        {
+            _cloningSharedMediaFolders.Remove(name);
+            cloningNotice.Cancel();
+        }
     }
 
     // The notice belongs to the project and stays when this scene's tab closes, so this runs on a closed editor too: its

@@ -12,7 +12,7 @@ using ModelContextProtocol.Server;
 namespace Beutl.AgentToolkit.Tools;
 
 public sealed record MissingMediaItem(string Kind, string Name, string? OriginalPath, IReadOnlyList<string> ElementIds);
-public sealed record MissingFolderItem(string Name, string ExpectedLocation, IReadOnlyList<string> MissingPaths);
+public sealed record MissingFolderItem(string Name, string ExpectedLocation, IReadOnlyList<string> MissingPaths, string? Remote);
 public sealed record ScanMissingMediaResponse(IReadOnlyList<MissingMediaItem> Missing, IReadOnlyList<MissingFolderItem> Folders);
 public sealed record MediaRelinkPair(string MissingPath, string NewPath);
 public sealed record MediaFolderPair(string Name, string FolderPath);
@@ -26,7 +26,7 @@ public sealed class MissingMediaTools(
     AgentSessionManager sessions, DecoderRegistry decoders, GlobalConfiguration configuration) : ToolBase
 {
     [McpServerTool(Name = "scan_missing_media", ReadOnly = true)]
-    [Description("Scans the target scene for missing or unreadable media and fonts. Returns the resource kind, original file path when available, and element IDs, and the shared media folders absent on this computer with their expected locations and missing paths.")]
+    [Description("Scans the target scene for missing or unreadable media and fonts. Returns the resource kind, original file path when available, and element IDs, and the shared media folders absent on this computer with their expected locations, missing paths and remotes. A folder with a remote can be cloned to its expected location with git.")]
     public ValueTask<ToolResult<ScanMissingMediaResponse>> ScanMissingMedia(CancellationToken cancellationToken = default)
         => ExecuteAsync(async () =>
         {
@@ -223,7 +223,8 @@ public sealed class MissingMediaTools(
         => [.. folders.Select(folder => new MissingFolderItem(
             folder.Name,
             folder.ExpectedLocation,
-            [.. folder.Missing.Select(media => media.ExpectedUri!.LocalPath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]))];
+            [.. folder.Missing.Select(media => media.ExpectedUri!.LocalPath).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+            folder.Remote))];
 
     private static async Task<(MediaRepairSelection[], IReadOnlyList<MissingMedia>)> ApplyFileRepairsAsync(
         FileEditingSession session, Scene scene, MissingMediaService detector, IReadOnlyList<MediaRepairSelection> selections,

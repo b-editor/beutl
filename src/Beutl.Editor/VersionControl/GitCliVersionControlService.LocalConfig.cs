@@ -2,6 +2,21 @@
 
 internal sealed partial class GitCliVersionControlService
 {
+    internal Task<GitIdentity?> GetIdentityAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        return RunSerializedAsync(
+            async () =>
+            {
+                RepositoryInfo repository = GetRepository();
+                IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                return await GetIdentityCoreAsync(repository, runner, cancellationToken)
+                    .ConfigureAwait(false);
+            },
+            cancellationToken);
+    }
+
     private static async Task<GitIdentity?> GetIdentityCoreAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,

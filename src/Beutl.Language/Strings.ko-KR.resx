@@ -755,6 +755,15 @@
   <data name="SharedMediaFolderAdded" xml:space="preserve">
     <value>공유 미디어 폴더 "{0}"을(를) 추가했습니다.</value>
   </data>
+  <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
+    <value>{0}을(를) 원격에 푸시하지 못했습니다. 프로젝트에서 이 폴더의 다음 파일을 사용합니다: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
+    <value>외 {0}개</value>
+  </data>
+  <data name="SharedMediaFolder_Retry" xml:space="preserve">
+    <value>다시 시도</value>
+  </data>
   <data name="RemoveFromFavorites" xml:space="preserve">
     <value>즐겨찾기에서 제거</value>
   </data>
