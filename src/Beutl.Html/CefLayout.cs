@@ -9,9 +9,13 @@ internal static class CefLayout
     private const string MacBundleName = "cefclient.app";
     private const string MacHelperName = "cefclient Helper";
 
-    /// <summary>The folder that holds the install of <paramref name="version"/> below the Beutl home.</summary>
-    public static string GetInstallDirectory(string homeDirectory, string version)
-        => Path.Combine(homeDirectory, "cef", version);
+    /// <summary>
+    /// The folder that holds the install of <paramref name="version"/> for <paramref name="platform"/> below the Beutl home. The
+    /// platform is part of the name because one home can be used by builds for more than one (an x64 and an arm64 build of
+    /// the application, say), and a build of CEF does not load on the other.
+    /// </summary>
+    public static string GetInstallDirectory(string homeDirectory, string version, string platform)
+        => Path.Combine(homeDirectory, "cef", version + "-" + platform);
 
     /// <summary>The bundle the macOS distribution carries its framework and helper apps in.</summary>
     public static string MacMainBundle(string root) => Path.Combine(root, MacBundleName);

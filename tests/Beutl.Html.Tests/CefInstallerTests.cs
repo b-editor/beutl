@@ -22,9 +22,9 @@ public class CefInstallerTests
     [TearDown]
     public void TearDown() => Directory.Delete(_home, recursive: true);
 
-    private static CefDistribution Distribution(byte[] payload, string? sha1 = null)
+    private static CefDistribution Distribution(byte[] payload, string? sha1 = null, string platform = "test")
         => new(
-            "test",
+            platform,
             "minimal",
             "cef_binary_test.tar.xz",
             "https://cef.example/cef_binary_test.tar.xz",
@@ -79,6 +79,10 @@ public class CefInstallerTests
         File.WriteAllText(path, "x");
     }
 
+    // What is in cef/, apart from the file that serializes the last step of an installation, which stays.
+    private string[] EntriesBelowCef()
+        => [.. Directory.GetFileSystemEntries(Path.Combine(_home, "cef")).Where(path => Path.GetFileName(path) != ".install.lock")];
+
     [Test]
     public async Task A_missing_build_is_downloaded_checked_unpacked_and_put_in_one_folder()
     {
@@ -87,7 +91,7 @@ public class CefInstallerTests
 
         string root = await installer.InstallAsync();
 
-        Assert.That(root, Is.EqualTo(Path.Combine(_home, "cef", CefPin.Version)));
+        Assert.That(root, Is.EqualTo(Path.Combine(_home, "cef", CefPin.Version + "-" + _distribution.Platform)));
         Assert.That(installer.IsInstalled, Is.True);
         Assert.That(CefLayout.IsComplete(root), Is.True);
         Assert.That(File.Exists(Path.Combine(root, "LICENSE.txt")), Is.True);
@@ -102,7 +106,7 @@ public class CefInstallerTests
         }
 
         // Only the finished folder remains below cef/: no archive and no half-unpacked files.
-        Assert.That(Directory.GetFileSystemEntries(Path.Combine(_home, "cef")), Is.EqualTo(new[] { root }));
+        Assert.That(EntriesBelowCef(), Is.EqualTo(new[] { root }));
     }
 
     [Test]
@@ -239,6 +243,98 @@ public class CefInstallerTests
     }
 
     [Test]
+    public async Task A_build_that_another_caller_finished_meanwhile_is_used_and_left_alone()
+    {
+        // B starts first and waits for its download while A installs the same build in full. A worker may be running from A's
+        // folder by then, so B must not delete it to put its own in its place.
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var second = new CefInstaller(
+            _home,
+            _distribution,
+            () => new HttpClient(new GatedHandler(requested, release.Task, _payload)),
+            ExtractFakeDistribution);
+        Task<string> late = second.InstallAsync();
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        string root = await CreateInstaller().InstallAsync();
+        string inUse = Path.Combine(root, "in-use.txt");
+        File.WriteAllText(inUse, "a worker has this open");
+        release.SetResult();
+        string again = await late.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.That(again, Is.EqualTo(root));
+        Assert.That(File.Exists(inUse), Is.True, "the installation that was there was replaced");
+        Assert.That(second.IsInstalled, Is.True);
+        Assert.That(EntriesBelowCef(), Is.EqualTo(new[] { root }), "the second caller's files are left behind");
+    }
+
+    [Test]
+    public async Task Callers_that_finish_together_end_with_one_complete_build()
+    {
+        string[] roots = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => CreateInstaller().InstallAsync())));
+
+        Assert.That(roots.Distinct().Count(), Is.EqualTo(1));
+        Assert.That(CreateInstaller().IsInstalled, Is.True);
+        Assert.That(EntriesBelowCef(), Is.EqualTo(new[] { roots[0] }));
+    }
+
+    [Test]
+    public async Task Builds_for_two_platforms_in_one_home_are_kept_apart()
+    {
+        CefDistribution other = Distribution(_payload, platform: "other");
+        CefInstaller first = CreateInstaller();
+        CefInstaller second = CreateInstaller(distribution: other);
+
+        string firstRoot = await first.InstallAsync();
+
+        Assert.That(second.IsInstalled, Is.False, "a build for another platform was taken for this one");
+        Assert.That(second.InstallDirectory, Is.Not.EqualTo(first.InstallDirectory));
+        string secondRoot = await second.InstallAsync();
+        Assert.That(secondRoot, Is.Not.EqualTo(firstRoot));
+        Assert.That(first.IsInstalled && second.IsInstalled, Is.True);
+        Assert.That(EntriesBelowCef(), Is.EquivalentTo(new[] { firstRoot, secondRoot }));
+    }
+
+    [Test]
+    public async Task A_folder_that_holds_another_platforms_build_is_replaced_not_used()
+    {
+        // As when the home is copied from another machine: the folder is complete, and its marker says what it is.
+        CefInstaller other = CreateInstaller(distribution: Distribution(_payload, platform: "other"));
+        string otherRoot = await other.InstallAsync();
+        CefInstaller installer = CreateInstaller();
+        CopyFolder(otherRoot, installer.InstallDirectory);
+        Assert.That(CefLayout.IsComplete(installer.InstallDirectory), Is.True);
+
+        Assert.That(installer.IsInstalled, Is.False);
+        int requests = 0;
+        installer = CreateInstaller(_ =>
+        {
+            requests++;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(_payload) };
+        });
+        await installer.InstallAsync();
+
+        Assert.That(requests, Is.EqualTo(1));
+        Assert.That(installer.IsInstalled, Is.True);
+        StringAssert.Contains("\"platform\":\"test\"", File.ReadAllText(Path.Combine(installer.InstallDirectory, "beutl-cef.json")));
+    }
+
+    private static void CopyFolder(string source, string destination)
+    {
+        foreach (string directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+        {
+            Directory.CreateDirectory(Path.Combine(destination, Path.GetRelativePath(source, directory)));
+        }
+
+        Directory.CreateDirectory(destination);
+        foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            File.Copy(file, Path.Combine(destination, Path.GetRelativePath(source, file)));
+        }
+    }
+
+    [Test]
     public async Task The_override_folder_is_used_instead_of_the_installed_build()
     {
         string root = await CreateInstaller().InstallAsync();
@@ -261,6 +357,17 @@ public class CefInstallerTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(respond(request));
+    }
+
+    // Answers once the test lets it: a download that is under way while another caller finishes.
+    private sealed class GatedHandler(TaskCompletionSource requested, Task gate, byte[] payload) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            requested.TrySetResult();
+            await gate.WaitAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) };
+        }
     }
 
     private sealed class SynchronousProgress<T>(Action<T> report) : IProgress<T>

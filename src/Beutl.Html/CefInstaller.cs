@@ -33,15 +33,21 @@ public sealed class CefInstallException(string message, Exception? inner = null)
 /// </summary>
 /// <remarks>
 /// <para>
-/// The unpacked files go to <c>&lt;home&gt;/cef/&lt;version&gt;</c> in one step, as the last thing that happens, so an
-/// installation that was cancelled or failed leaves nothing there that looks complete. A second call with a complete
-/// installation present downloads nothing.
+/// The unpacked files go to <c>&lt;home&gt;/cef/&lt;version&gt;-&lt;platform&gt;</c> in one step, as the last thing that
+/// happens, so an installation that was cancelled or failed leaves nothing there that looks complete. A second call with a
+/// complete installation present downloads nothing, and two callers that finish together share the one that is there first.
 /// </para>
-/// <para>Nothing in Beutl downloads CEF on its own: this runs when a person agrees to it in the editor, or on the first render of an HTML clip in the headless host.</para>
+/// <para>
+/// Nothing downloads CEF on its own, and <see cref="HtmlPage"/> does not either: callers install it first. The editor does that
+/// when a person agrees to it, and the headless host on the first render of an HTML clip.
+/// </para>
 /// </remarks>
 public sealed class CefInstaller
 {
     private static readonly ILogger s_logger = Log.CreateLogger<CefInstaller>();
+
+    // How long a caller waits for another one that is moving its files in; that takes seconds at most.
+    private static readonly TimeSpan s_lockTimeout = TimeSpan.FromMinutes(2);
 
     private readonly string _homeDirectory;
     private readonly CefDistribution _distribution;
@@ -77,9 +83,10 @@ public sealed class CefInstaller
     public long DownloadSize => _distribution.Size;
 
     /// <summary>The folder the pinned build is installed in, whether or not it is there yet.</summary>
-    public string InstallDirectory => CefLayout.GetInstallDirectory(_homeDirectory, CefPin.Version);
+    public string InstallDirectory => CefLayout.GetInstallDirectory(_homeDirectory, CefPin.Version, _distribution.Platform);
 
-    public bool IsInstalled => CefLayout.IsComplete(InstallDirectory) && File.Exists(MarkerPath(InstallDirectory));
+    /// <summary>Whether the folder holds a complete build of the pinned version, for this platform.</summary>
+    public bool IsInstalled => CefLayout.IsComplete(InstallDirectory) && IsMarkedForThisBuild(InstallDirectory);
 
     /// <summary>The URL the build is downloaded from, for a message that says where it comes from.</summary>
     public string DownloadUrl => _distribution.Url;
@@ -134,13 +141,26 @@ public sealed class CefInstaller
                 throw new CefInstallException("The CEF archive does not hold the files the renderer needs.");
             }
 
-            if (Directory.Exists(target))
+            // Another caller may have finished while this one downloaded, and its installation may already be in use: a
+            // worker holds the files it loaded, and on Windows they cannot be deleted under it. So what is checked and moved
+            // here is checked and moved by one caller at a time, across processes.
+            using (await AcquireFinalizationLockAsync(parent, ct))
             {
-                // A broken installation, or one that another process finished while this one ran.
-                Directory.Delete(target, recursive: true);
+                if (IsInstalled)
+                {
+                    s_logger.LogInformation("CEF {Version} was installed in {Directory} by another caller meanwhile", CefPin.Version, target);
+                    return target;
+                }
+
+                if (Directory.Exists(target))
+                {
+                    // Only a broken installation is replaced.
+                    Directory.Delete(target, recursive: true);
+                }
+
+                Directory.Move(root, target);
             }
 
-            Directory.Move(root, target);
             s_logger.LogInformation("Installed CEF {Version} in {Directory}", CefPin.Version, target);
             return target;
         }
@@ -151,6 +171,54 @@ public sealed class CefInstaller
     }
 
     private static string MarkerPath(string root) => Path.Combine(root, "beutl-cef.json");
+
+    // The marker says which build the folder holds. A folder that holds another one (copied from another machine, or left by
+    // a build for the other processor) is not an installation of this one, whatever it is named.
+    private bool IsMarkedForThisBuild(string root)
+    {
+        try
+        {
+            using JsonDocument marker = JsonDocument.Parse(File.ReadAllBytes(MarkerPath(root)));
+            JsonElement element = marker.RootElement;
+            return element.ValueKind == JsonValueKind.Object
+                && element.TryGetProperty("platform", out JsonElement platform)
+                && platform.ValueKind == JsonValueKind.String
+                && platform.ValueEquals(_distribution.Platform)
+                && element.TryGetProperty("sha1", out JsonElement sha1)
+                && sha1.ValueKind == JsonValueKind.String
+                && string.Equals(sha1.GetString(), _distribution.Sha1, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return false;
+        }
+    }
+
+    // A file that the caller holds open without sharing it: the operating system gives it up when the process ends, however it
+    // ends, so a caller that crashed cannot keep the others waiting. It is not deleted afterwards; deleting a lock that others
+    // may be about to take would let two of them hold it.
+    private static async Task<FileStream> AcquireFinalizationLockAsync(string directory, CancellationToken ct)
+    {
+        string path = Path.Combine(directory, ".install.lock");
+        var waited = Stopwatch.StartNew();
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None);
+            }
+            catch (IOException) when (waited.Elapsed < s_lockTimeout)
+            {
+                // Held by another installation that is moving its files in.
+                await Task.Delay(50, ct);
+            }
+            catch (IOException ex)
+            {
+                throw new CefInstallException("Another installation of CEF did not finish in time.", ex);
+            }
+        }
+    }
 
     private async Task DownloadAsync(string archive, IProgress<CefInstallProgress>? progress, CancellationToken ct)
     {
@@ -318,6 +386,16 @@ public sealed class CefInstaller
                 process.Kill(entireProcessTree: true);
             }
             catch (InvalidOperationException)
+            {
+            }
+
+            // Killing is asynchronous, and the caller deletes the folder tar writes to as soon as this returns; a file tar still
+            // holds open cannot be deleted on Windows. The token is the one that was cancelled, so it is not passed on.
+            try
+            {
+                await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            catch (TimeoutException)
             {
             }
 
