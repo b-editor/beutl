@@ -36,7 +36,15 @@ internal static class HtmlMediaLayouts
     // so that a short fade at either end of a long clip is seen.
     private const double EdgeSeconds = 1d / 60;
 
-    public static HtmlCompositionPlan Apply(HtmlCompositionPlan plan, HtmlCompositionServices services, CancellationToken cancellationToken = default)
+    /// <param name="plan">The plan of the composition.</param>
+    /// <param name="services">What the editor can tell about the files and the browser.</param>
+    /// <param name="cancellationToken">Cancels the wait for the browser.</param>
+    /// <param name="include">Which of the images and the videos to ask about; null for all of them.</param>
+    public static HtmlCompositionPlan Apply(
+        HtmlCompositionPlan plan,
+        HtmlCompositionServices services,
+        CancellationToken cancellationToken = default,
+        Func<HtmlPlannedElement, bool>? include = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(services);
@@ -51,7 +59,8 @@ internal static class HtmlMediaLayouts
         {
             if (item.Role == HtmlElementRole.Clip
                 && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } src }
-                && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null)
+                && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null
+                && (include is null || include(item)))
             {
                 candidates.Add(item);
             }

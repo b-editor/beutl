@@ -266,6 +266,21 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>{0} wurde erneut vom Datenträger gelesen.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>Diese Clips sind nicht mehr in der Datei, deshalb wurden ihre Elemente entfernt, samt allem, was in Beutl zu ihnen hinzugefügt worden war: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>Die Änderungen konnten nicht in die Datei geschrieben werden.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>Die Datei fehlt. Ihre Clips bleiben unverändert.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>Die Datei konnte nicht gelesen werden. Ihre Clips bleiben unverändert.</value>
+  </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>Diese Elemente sind Kopien von Clips der Datei. Sie bleiben unverändert und folgen der Datei nicht: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Speichern Sie nicht gespeicherte Änderungen und beenden Sie laufende Exporte, bevor Sie das Projekt erneut vom Datenträger öffnen.</value>
   </data>

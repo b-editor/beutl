@@ -266,6 +266,21 @@
   <data name="SceneReadAgainFromDiskFormat" xml:space="preserve">
     <value>Файл {0} был заново прочитан с диска.</value>
   </data>
+  <data name="HtmlCompositionClipsRemovedFormat" xml:space="preserve">
+    <value>Этих клипов больше нет в файле, поэтому их элементы удалены вместе с тем, что было добавлено к ним в Beutl: {0}</value>
+  </data>
+  <data name="HtmlCompositionWriteFailed" xml:space="preserve">
+    <value>Не удалось записать изменения в файл.</value>
+  </data>
+  <data name="HtmlCompositionFileMissing" xml:space="preserve">
+    <value>Файл не найден. Его клипы остаются как есть.</value>
+  </data>
+  <data name="HtmlCompositionFileUnreadable" xml:space="preserve">
+    <value>Не удалось прочитать файл. Его клипы остаются как есть.</value>
+  </data>
+  <data name="HtmlCompositionCopiedElementsFormat" xml:space="preserve">
+    <value>Эти элементы — копии клипов из файла. Они остаются как есть и не следуют за файлом: {0}</value>
+  </data>
   <data name="SaveBeforeProjectReload" xml:space="preserve">
     <value>Сохраните все несохранённые правки и дождитесь завершения активных экспортов, прежде чем снова открывать проект с диска.</value>
   </data>

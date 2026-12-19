@@ -1,0 +1,262 @@
+﻿using Avalonia.Controls;
+using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
+using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Html;
+using Beutl.Editor.Services;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.ProjectSystem;
+using Beutl.Services;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Beutl.HeadlessUITests;
+
+/// <summary>What is done to the elements of an HTML composition is written to its file, and what is done to its file is read into them.</summary>
+[TestFixture]
+[NonParallelizable]
+public sealed class HtmlCompositionWriteBackTests
+{
+    private const string Composition = """
+        <!doctype html>
+        <html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'>
+        <head>
+        <style>
+          #root { position: relative; width: 640px; height: 480px; background: #101820; }
+          .clip { position: absolute; inset: 0; }
+        </style>
+        <script>window.__hf = { duration: 10, seek: function (t) { } };</script>
+        </head>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="480">
+          <section id="intro" class="clip" data-start="0" data-duration="3" data-track-index="1">Intro</section>
+          <section id="scene-2" class="clip" data-start="intro + 0.5" data-duration="3.5" data-track-index="1">Scene 2</section>
+          <section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>
+        </div>
+        </body>
+        </html>
+        """;
+
+    private string _folder = null!;
+    private string _file = null!;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _folder = Directory.CreateTempSubdirectory("html-writeback-").FullName;
+        _file = Path.Combine(_folder, "film.html");
+        File.WriteAllText(_file, Composition);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        // The editors go first: they follow the file, and what they write or read must not meet the folder as it is deleted.
+        await TestReset.ResetShellAsync();
+        Directory.Delete(_folder, recursive: true);
+    }
+
+    private async Task<EditViewModel> OpenAsync(string name)
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
+        editor.Scene.Duration.Value = MediaTime.FromSeconds(10);
+        editor.HistoryManager.Commit();
+        await editor.GetRequiredService<SceneFileImporter>().AddAsync(editor.Scene, [_file], MediaTime.Zero, 0);
+        HeadlessTestHelpers.Settle();
+        // The first reading of a composition, which the editor does a moment after it is added, is not a change of the file.
+        editor.HtmlCompositions!.ReconcileAll();
+        editor.HistoryManager.Commit();
+        return editor;
+    }
+
+    private static Element Named(EditViewModel editor, string name) => editor.Scene.Children.Single(e => e.Name.Value == name);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (stopwatch.Elapsed > TimeSpan.FromSeconds(30))
+            {
+                Assert.Fail("The condition was not met within 30 seconds.");
+            }
+
+            await Task.Delay(20);
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task What_is_done_on_the_timeline_is_written_to_the_html_and_undo_writes_it_back()
+    {
+        EditViewModel editor = await OpenAsync("html-writeback");
+        HtmlCompositionSync sync = editor.HtmlCompositions!;
+        int undoCount = editor.HistoryManager.UndoCount;
+
+        // What a person does: trim one element, move another, put a third on a layer of its own, and change a variable.
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+        Named(editor, "title").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+        Named(editor, "title").ZIndex.Value = Named(editor, "film").ZIndex.Value + 5;
+        editor.HistoryManager.Commit();
+        ((HtmlTextVariable)Named(editor, "film").Objects.OfType<HtmlClip>().Single().Variables.Single()).Value.Value = "Goodbye";
+        editor.HistoryManager.Commit();
+        int steps = editor.HistoryManager.UndoCount - undoCount;
+        sync.Flush();
+
+        string written = File.ReadAllText(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(steps, Is.EqualTo(4));
+            Assert.That(editor.HistoryManager.UndoCount - undoCount, Is.EqualTo(4), "what the sync does itself is no step of history");
+            Assert.That(editor.HistoryManager.HasPendingOperations, Is.False, "and it leaves nothing pending for the next step");
+            Assert.That(written, Does.Contain("""<section id="intro" class="clip" data-start="0" data-duration="2" data-track-index="1">Intro</section>"""));
+            Assert.That(written, Does.Contain("""<section id="title" class="clip" data-start="1.5" data-duration="4" data-track-index="4">Title</section>"""));
+            Assert.That(written, Does.Contain("\"default\":\"Goodbye\""));
+            Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)), "it follows the end of the clip that was trimmed");
+            Assert.That(written, Does.Contain("data-start=\"intro + 0.5\" data-duration=\"3.5\""));
+        }
+
+        // Undoing every step brings the file back as it was, to the byte.
+        for (int i = 0; i < steps; i++)
+        {
+            editor.HistoryManager.Undo();
+        }
+
+        sync.Flush();
+        Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
+        Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
+    }
+
+    [AvaloniaTest]
+    public async Task An_edit_that_is_left_alone_is_written_by_itself_after_a_moment()
+    {
+        EditViewModel editor = await OpenAsync("html-writeback-timer");
+
+        Named(editor, "title").Length.Value = MediaTime.FromSeconds(2.5);
+
+        await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"2.5\"", StringComparison.Ordinal));
+    }
+
+    [AvaloniaTest]
+    public async Task A_copy_of_a_clip_is_left_alone_by_a_reload_and_the_person_is_told_once()
+    {
+        EditViewModel editor = await OpenAsync("html-copy");
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        // What duplicating or pasting the element of a clip makes: another element tied to the same clip.
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, File.ReadAllText(_file));
+        Element copy = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "intro" && e.Role == HtmlElementRole.Clip));
+        copy.Name.Value = "intro copy";
+        editor.Scene.Children.Add(copy);
+        editor.HistoryManager.Commit();
+
+        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "outro"));
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace("data-duration=\"2\" data-track-index=\"1\">Outro", "data-duration=\"3\" data-track-index=\"1\">Outro"));
+        await WaitUntilAsync(() => editor.Scene.Children.Single(e => e.Name.Value == "outro").Length.Value == MediaTime.FromSeconds(3));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Scene.Children, Does.Contain(copy), "the copy is not taken away with what was added to it");
+            Notification told = notifications.All.Single(n => n.Title == "film.html");
+            Assert.That(told.Message, Does.Contain("intro"), "and the person is told once that it does not follow the file");
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task What_was_done_a_moment_before_the_scene_is_saved_is_written_to_the_html_by_the_save()
+    {
+        EditViewModel editor = await OpenAsync("html-save");
+
+        Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+        // Saved before the moment that the sync waits to write has passed.
+        Assert.That(await editor.SaveAsync(), Is.True);
+
+        Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""));
+    }
+
+    [AvaloniaTest]
+    public async Task What_was_done_a_moment_before_the_editor_is_closed_is_written_to_the_html()
+    {
+        EditViewModel editor = await OpenAsync("html-close");
+
+        Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+        // The editors are closed, as the application does when a project is.
+        await TestReset.ResetShellAsync();
+
+        Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""));
+    }
+
+    [AvaloniaTest]
+    public async Task A_change_an_agent_makes_to_the_file_reaches_the_timeline_and_what_was_lost_is_said_and_one_undo_takes_it_back()
+    {
+        EditViewModel editor = await OpenAsync("html-reload");
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        // Something of Beutl's own on a clip that the agent is about to take out of the file.
+        HtmlClip title = Named(editor, "title").Objects.OfType<HtmlClip>().Single();
+        ((FilterEffectGroup)title.FilterEffect.Value!).Children.Add(new Blur());
+        editor.HistoryManager.Commit();
+        int undoCount = editor.HistoryManager.UndoCount;
+
+        File.WriteAllText(_file, Composition
+            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
+            .Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>""")
+            .Replace("data-duration=\"3.5\"", "data-duration=\"1.5\""));
+
+        // The watcher of the folder sees the file change, a moment after, and the timeline follows it.
+        await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "outro"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "scene-2", "outro" }));
+            Assert.That(Named(editor, "outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+            Assert.That(Named(editor, "scene-2").Length.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1), "the whole reload is one step");
+
+            Notification lost = notifications.All.Single(n => n.Title == "film.html");
+            Assert.That(lost.Message, Does.Contain("title").And.Contain("FilterEffect"));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_timeline_shows_the_elements_of_a_composition_before_and_after_an_agent_changed_its_file()
+    {
+        EditViewModel editor = await OpenAsync("html-reload-timeline");
+        TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
+        model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
+        var view = new TimelineTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 1180, Height = 300 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "writeback-before");
+
+            // An agent edits the file: a clip is added, one is given a later start, and one is taken out.
+            File.WriteAllText(_file, Composition
+                .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
+                .Replace("data-start=\"0\" data-duration=\"3\" data-track-index=\"1\">Intro", "data-start=\"1\" data-duration=\"3\" data-track-index=\"1\">Intro")
+                .Replace("</div>", """<section id="outro" class="clip" data-start="6.5" data-duration="2.5" data-track-index="2">Outro</section></div>"""));
+            await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "outro"));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "writeback-after");
+
+            string?[] shown = [.. view.GetVisualDescendants().OfType<ElementView>().Select(v => (v.DataContext as ElementViewModel)?.Model.Name.Value)];
+            Assert.That(shown, Is.SupersetOf(new[] { "film", "intro", "scene-2", "outro" }));
+            Assert.That(shown, Does.Not.Contain("title"));
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+}

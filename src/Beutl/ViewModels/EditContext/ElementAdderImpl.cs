@@ -323,18 +323,21 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
     // The elements take only their URIs: the next save writes their files, as it does for duplicates.
     private static void AssignElementUris(Scene scene, ElementMaterialization materialization)
     {
-        Uri? sceneUri = scene.Uri;
-        string elementDirectory = sceneUri is not null
-            ? Path.GetDirectoryName(sceneUri.LocalPath)!
-            : UnsavedSceneStorage.GetElementDirectory(scene.Id.Value);
         foreach (Element element in materialization.Elements)
         {
-            element.Uri = sceneUri is not null
-                ? ElementFileNaming.GetUri(sceneUri, element.Id.Value)
-                : RandomFileNameGenerator.GenerateUri(
-                    elementDirectory,
-                    EditorConstants.ElementFileExtension);
+            element.Uri = CreateElementUri(scene, element);
         }
+    }
+
+    // The file an element of the scene is saved to when it has none yet.
+    internal static Uri CreateElementUri(Scene scene, Element element)
+    {
+        Uri? sceneUri = scene.Uri;
+        return sceneUri is not null
+            ? ElementFileNaming.GetUri(sceneUri, element.Id.Value)
+            : RandomFileNameGenerator.GenerateUri(
+                UnsavedSceneStorage.GetElementDirectory(scene.Id.Value),
+                EditorConstants.ElementFileExtension);
     }
 
     private ElementAddResult CommitBatch(

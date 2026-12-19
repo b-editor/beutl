@@ -1,0 +1,677 @@
+﻿using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+using Beutl.Animation;
+using Beutl.Audio;
+using Beutl.Engine;
+using Beutl.Graphics;
+using Beutl.Media;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
+
+namespace Beutl.Editor.Html;
+
+// Writing what was done to the elements, and the values of variables, to the files.
+internal sealed partial class HtmlCompositionSync
+{
+    private void Mark(Element element, DirtyKinds kind)
+    {
+        if (_disposed || Volatile.Read(ref _suppressed) > 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (HtmlCompositionElements.FindTie(element) is not { } tie
+                || HtmlCompositionElements.GetPath(tie) is not { } path
+                || tie.ClipId.Value is not { Length: > 0 } clipId)
+            {
+                return;
+            }
+
+            Placement placement = EnsurePlacement(path);
+            var key = new DirtyKey(clipId, element);
+            lock (_gate)
+            {
+                placement.Dirty[key] = placement.Dirty.GetValueOrDefault(key) | kind;
+            }
+
+            _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogError(ex, "Noting an edit of element {Element} failed.", element.Id.Value);
+        }
+    }
+
+    private void MarkVariable(Placement placement, HtmlVariable variable, Element owner)
+    {
+        if (_disposed || Volatile.Read(ref _suppressed) > 0 || string.IsNullOrEmpty(variable.Name.Value))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            // Whether the owner follows the file is for the write to say, which looks at the scene once for all the edits of a moment.
+            placement.DirtyVariables.RemoveAll(d => ReferenceEquals(d.Variable, variable));
+            placement.DirtyVariables.Add(new DirtyVariable(variable, owner));
+        }
+
+        _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    private void RunFlush()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _host.Invoke(Flush);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            s_logger.LogError(ex, "Writing the compositions of scene {Scene} failed.", _scene.Id.Value);
+        }
+    }
+
+    /// <summary>Writes what has been done to the elements since the last write, at once and without waiting for the delay.</summary>
+    /// <remarks>Run it where the scene may be read, as the host's <see cref="IHtmlCompositionHost.Invoke"/> does.</remarks>
+    public void Flush()
+    {
+        ThrowIfDisposed();
+        Placement[] placements;
+        lock (_gate)
+        {
+            placements = [.. _placements.Values.Where(p => p.Dirty.Count > 0 || p.DirtyVariables.Count > 0)];
+        }
+
+        foreach (Placement placement in placements)
+        {
+            FlushPlacement(placement);
+        }
+    }
+
+    private void FlushPlacement(Placement placement)
+    {
+        if (!TryReadText(placement, out string text))
+        {
+            return;
+        }
+
+        KeyValuePair<DirtyKey, DirtyKinds>[] touched;
+        DirtyVariable[] variables;
+        lock (_gate)
+        {
+            touched = [.. placement.Dirty];
+            variables = [.. placement.DirtyVariables];
+        }
+
+        Func<string, double?> mediaLength = src
+            => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
+        List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
+        HashSet<Element> following = FindFollowingElements(plan, tied);
+        // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
+        // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
+        Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
+
+        List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty, out List<MediaFollow> follows);
+        HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
+        string result = written.Text;
+        var problems = new List<string>(written.Problems);
+
+        // What was done to the variables of a copy of an element is the copy's own: it is not written as the default of the file, and
+        // the other elements do not take it. Two elements can have the same variable changed before one write (an agent can do it in
+        // one edit): of each name, the last change that can be written is the value of the file and of every element, so it is the only
+        // source of the copy. A later change that cannot be written (keyframes or an expression take the variable over) does not take
+        // the place of one that can.
+        var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
+        foreach (DirtyVariable edited in variables)
+        {
+            if (following.Contains(edited.Owner) && IsWritable(edited.Variable))
+            {
+                last[edited.Variable.Name.Value] = edited.Variable;
+            }
+        }
+
+        if (last.Count > 0)
+        {
+            var defaults = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach ((string name, HtmlVariable variable) in last)
+            {
+                if (TryGetJson(variable, out JsonElement value))
+                {
+                    defaults[name] = value;
+                }
+            }
+
+            if (defaults.Count > 0)
+            {
+                HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
+                result = withDefaults.Text;
+                problems.AddRange(withDefaults.Problems);
+                CopyVariables([.. tied.Where(t => following.Contains(t.Element))], last.Values);
+            }
+        }
+
+        if (!string.Equals(result, text, StringComparison.Ordinal))
+        {
+            try
+            {
+                WriteText(placement, result);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
+                _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
+                return;
+            }
+        }
+
+        // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
+        ApplyMediaFollows(follows);
+
+        lock (_gate)
+        {
+            foreach ((DirtyKey key, _) in touched)
+            {
+                placement.Dirty.Remove(key);
+            }
+
+            placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
+        }
+
+        // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
+        UpdateRaw(placement, HtmlCompositionReader.Read(result, mediaLength), dirty.Keys);
+        if (!string.Equals(result, text, StringComparison.Ordinal))
+        {
+            // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well.
+            ReconcileText(placement, result, historyName: null);
+        }
+
+        if (problems.Count > 0)
+        {
+            s_logger.LogInformation("Writing the composition {Path}: {Problems}", placement.Path, string.Join(" ", problems));
+        }
+    }
+
+    // What an element is to be given because another element of the same clip was changed.
+    private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
+
+    private List<HtmlClipEdit> BuildEdits(
+        HtmlCompositionPlan plan,
+        List<HtmlCompositionElements.TiedElement> tied,
+        Dictionary<string, DirtyKinds> dirty,
+        out List<MediaFollow> follows)
+    {
+        follows = [];
+        HtmlComposition composition = plan.Composition;
+        int? pageLayer = tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value;
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(composition, tied);
+        pageLayer ??= primaries.Count == 0 ? 0 : primaries.Values.Min(t => t.Element.ZIndex.Value) - 1;
+
+        var edits = new Dictionary<string, HtmlClipEdit>(StringComparer.Ordinal);
+        HtmlClipEdit Edit(string id) => edits.TryGetValue(id, out HtmlClipEdit? e) ? e : edits[id] = new HtmlClipEdit(id);
+
+        foreach ((string id, DirtyKinds kinds) in dirty)
+        {
+            if (!primaries.TryGetValue(id, out HtmlCompositionElements.TiedElement? primary))
+            {
+                continue;
+            }
+
+            Element element = primary.Element;
+            if ((kinds & DirtyKinds.Timing) != 0)
+            {
+                // Only what was changed, and only where the file does not say it already: a move is a change of the start, and a clip
+                // that says nothing of its length keeps saying nothing of it, whatever length its element has.
+                HtmlPlannedElement? planned = plan.Elements.FirstOrDefault(p => p.ClipId == id && p.Role == HtmlElementRole.Clip);
+                HtmlClipEdit edit = Edit(id);
+                if (kinds.HasFlag(DirtyKinds.Start) && (planned is null || !SameTime(element.Start.Value, planned.Start)))
+                {
+                    edit = edit with { Start = element.Start.Value.ToSeconds() };
+                }
+
+                // A length that is only a guess is written even where it is the length itself: a person who gave it means it, and a
+                // file that says none is read again with the length of the media, or with a guess that another session makes.
+                if (kinds.HasFlag(DirtyKinds.Length) && (planned is null || planned.LengthIsGuess || !SameTime(element.Length.Value, planned.Length)))
+                {
+                    edit = edit with { Duration = element.Length.Value.ToSeconds() };
+                }
+
+                edits[id] = edit;
+            }
+
+            if (kinds.HasFlag(DirtyKinds.Media) && composition.Clips.FirstOrDefault(c => c.Id == id) is { Kind: HtmlClipKind.Video or HtmlClipKind.Audio } clip)
+            {
+                HtmlClipEdit edit = Edit(id);
+                if (clip.Kind == HtmlClipKind.Video)
+                {
+                    // The picture is the element of the clip, and the sound that comes with it is another, which can be what was changed.
+                    Element? sound = tied.FirstOrDefault(t => t.ClipId == id && t.Content == HtmlElementContent.Sound && !ReferenceEquals(t.Element, element))?.Element;
+                    edit = EditVideoMedia(edit, clip, element, sound, follows);
+                }
+                else
+                {
+                    foreach (Sound sound in element.Objects.OfType<Sound>())
+                    {
+                        edit = edit with
+                        {
+                            MediaStart = sound.OffsetPosition.Value.ToSeconds(),
+                            PlaybackRate = sound.Speed.Value / 100d,
+                            Volume = sound.Gain.Value / 100d,
+                        };
+                    }
+                }
+
+                edits[id] = edit;
+            }
+        }
+
+        AddLayerEdits(composition, primaries, pageLayer.Value, dirty, edits);
+        return [.. edits.Values];
+    }
+
+    // The offset and the speed of a video are the file's for the picture and for the sound alike, and the gain is the sound's. Whichever
+    // of the two has left what the file says is the one that was changed (the picture first, when both have); the other is to follow it.
+    private static HtmlClipEdit EditVideoMedia(HtmlClipEdit edit, HtmlClipInfo clip, Element picture, Element? soundElement, List<MediaFollow> follows)
+    {
+        SourceVideo? video = picture.Objects.OfType<SourceVideo>().FirstOrDefault();
+        Sound? sound = soundElement?.Objects.OfType<Sound>().FirstOrDefault();
+        double fileStart = clip.MediaStart ?? 0;
+        double fileRate = clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1;
+
+        double start = ChooseChanged(fileStart, video?.OffsetPosition.Value.ToSeconds(), sound?.OffsetPosition.Value.ToSeconds());
+        double rate = ChooseChanged(fileRate, video is null ? null : video.Speed.Value / 100d, sound is null ? null : sound.Speed.Value / 100d);
+        edit = edit with { MediaStart = start, PlaybackRate = rate };
+        if (sound is not null)
+        {
+            edit = edit with { Volume = sound.Gain.Value / 100d };
+        }
+
+        follows.Add(new MediaFollow(picture, start, rate));
+        if (soundElement is not null)
+        {
+            follows.Add(new MediaFollow(soundElement, start, rate));
+        }
+
+        return edit;
+
+        static double ChooseChanged(double file, double? fromPicture, double? fromSound)
+        {
+            if (fromPicture is { } p && Math.Abs(p - file) > Tolerance)
+            {
+                return p;
+            }
+
+            if (fromSound is { } s && Math.Abs(s - file) > Tolerance)
+            {
+                return s;
+            }
+
+            return file;
+        }
+    }
+
+    private void ApplyMediaFollows(List<MediaFollow> follows)
+    {
+        if (follows.Count == 0)
+        {
+            return;
+        }
+
+        Interlocked.Increment(ref _suppressed);
+        using IDisposable unrecorded = HistoryReplay.Enter();
+        try
+        {
+            foreach (MediaFollow follow in follows)
+            {
+                foreach (EngineObject obj in follow.Element.Objects)
+                {
+                    switch (obj)
+                    {
+                        case SourceVideo video:
+                            SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
+                            SetIfDifferent(video.Speed, (float)(follow.PlaybackRate * 100));
+                            break;
+                        case Sound sound:
+                            SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(follow.MediaStart));
+                            SetIfDifferent(sound.Speed, (float)(follow.PlaybackRate * 100));
+                            break;
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _suppressed);
+        }
+    }
+
+    // The elements that stand for the clips: the one that draws the clip, or the sound of an audio clip.
+    private static Dictionary<string, HtmlCompositionElements.TiedElement> FindPrimaries(
+        HtmlComposition composition, List<HtmlCompositionElements.TiedElement> tied)
+    {
+        var primaries = new Dictionary<string, HtmlCompositionElements.TiedElement>(StringComparer.Ordinal);
+        foreach (HtmlClipInfo clip in composition.Clips)
+        {
+            HtmlCompositionElements.TiedElement? match = tied
+                .Where(t => t.ClipId == clip.Id && t.Content != HtmlElementContent.Page)
+                .OrderBy(t => t.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio ? 1 : 0)
+                .FirstOrDefault();
+            if (match is not null && !(match.Content == HtmlElementContent.Sound && clip.Kind != HtmlClipKind.Audio))
+            {
+                primaries[clip.Id] = match;
+            }
+        }
+
+        return primaries;
+    }
+
+    // A change of layer is the lane (data-track-index), and the z-index where the paint order of the clips that play together
+    // is no longer the order of their layers.
+    private static void AddLayerEdits(
+        HtmlComposition composition,
+        Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
+        int pageLayer,
+        Dictionary<string, DirtyKinds> dirty,
+        Dictionary<string, HtmlClipEdit> edits)
+    {
+        var z = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (HtmlClipInfo clip in composition.Clips)
+        {
+            z[clip.Id] = clip.ZIndex ?? 0;
+        }
+
+        foreach ((string id, DirtyKinds kinds) in dirty.OrderBy(d => primaries.TryGetValue(d.Key, out var p) ? p.Element.ZIndex.Value : 0))
+        {
+            if (!kinds.HasFlag(DirtyKinds.Layer) || !primaries.TryGetValue(id, out HtmlCompositionElements.TiedElement? primary))
+            {
+                continue;
+            }
+
+            HtmlClipInfo info = composition.Clips.First(c => c.Id == id);
+            Element element = primary.Element;
+            int layer = element.ZIndex.Value;
+            HtmlClipEdit edit = edits.TryGetValue(id, out HtmlClipEdit? existing) ? existing : new HtmlClipEdit(id);
+            edit = edit with { TrackIndex = Math.Max(0, layer - pageLayer - 1) };
+
+            // The clips that play together with this one and are above or below it on the timeline.
+            var below = new List<HtmlClipInfo>();
+            var above = new List<HtmlClipInfo>();
+            foreach (HtmlClipInfo other in composition.Clips)
+            {
+                if (other.Id == id || !primaries.TryGetValue(other.Id, out HtmlCompositionElements.TiedElement? otherPrimary)
+                    || otherPrimary.Element.Range.Intersects(element.Range) is false)
+                {
+                    continue;
+                }
+
+                int otherLayer = otherPrimary.Element.ZIndex.Value;
+                if (otherLayer < layer)
+                {
+                    below.Add(other);
+                }
+                else if (otherLayer > layer)
+                {
+                    above.Add(other);
+                }
+            }
+
+            int current = z[id];
+            int low = int.MinValue;
+            int high = int.MaxValue;
+            foreach (HtmlClipInfo other in below)
+            {
+                // The clip paints above 'other' when its z-index is higher, or equal and it comes later in the document.
+                low = Math.Max(low, z[other.Id] + (info.Order > other.Order ? 0 : 1));
+            }
+
+            foreach (HtmlClipInfo other in above)
+            {
+                high = Math.Min(high, z[other.Id] - (info.Order < other.Order ? 0 : 1));
+            }
+
+            if (current < low || current > high)
+            {
+                int chosen;
+                if (low <= high)
+                {
+                    chosen = current < low ? low : high;
+                }
+                else
+                {
+                    // There is no room between them: the clip goes above the ones below it, and the ones above it are raised over it.
+                    chosen = low;
+                    int previousZ = chosen;
+                    int previousOrder = info.Order;
+                    foreach (HtmlClipInfo other in above.OrderBy(o => primaries[o.Id].Element.ZIndex.Value))
+                    {
+                        int needed = previousZ + (other.Order > previousOrder ? 0 : 1);
+                        if (z[other.Id] < needed)
+                        {
+                            z[other.Id] = needed;
+                            edits[other.Id] = (edits.TryGetValue(other.Id, out HtmlClipEdit? otherEdit) ? otherEdit : new HtmlClipEdit(other.Id)) with { ZIndex = needed };
+                        }
+
+                        previousZ = z[other.Id];
+                        previousOrder = other.Order;
+                    }
+                }
+
+                z[id] = chosen;
+                edit = edit with { ZIndex = chosen };
+            }
+
+            edits[id] = edit;
+        }
+    }
+
+    // The length of a media file is asked of the host once for as long as the file is as it was: a decoder is opened for it.
+    private double? GetMediaLength(string path)
+    {
+        FileInfo info;
+        try
+        {
+            info = new FileInfo(path);
+            if (!info.Exists)
+            {
+                return null;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return null;
+        }
+
+        long ticks = info.LastWriteTimeUtc.Ticks;
+        long length = info.Length;
+        lock (_gate)
+        {
+            if (_mediaLengths.TryGetValue(path, out (long Ticks, long Length, double? Seconds) known) && known.Ticks == ticks && known.Length == length)
+            {
+                return known.Seconds;
+            }
+        }
+
+        double? seconds = _host.GetMediaLength(path);
+        lock (_gate)
+        {
+            _mediaLengths[path] = (ticks, length, seconds);
+        }
+
+        return seconds;
+    }
+
+    private bool TryReadText(Placement placement, out string text)
+    {
+        try
+        {
+            // A composition is text of a few kilobytes; a file this large is not one, and is not read into memory.
+            if (new FileInfo(placement.Path) is { Exists: true, Length: > HtmlCompositionPlanner.MaxFileBytes })
+            {
+                throw new IOException($"The file is larger than {HtmlCompositionPlanner.MaxFileBytes / (1024 * 1024)} MiB.");
+            }
+
+            byte[] bytes = File.ReadAllBytes(placement.Path);
+            (text, Encoding encoding) = Decode(bytes);
+            placement.Encoding = encoding;
+            placement.ReportedUnreadable = false;
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            text = string.Empty;
+            bool missing = ex is FileNotFoundException or DirectoryNotFoundException;
+            if (!placement.ReportedUnreadable)
+            {
+                placement.ReportedUnreadable = true;
+                _host.Report(new HtmlCompositionReport(
+                    placement.Path, missing ? HtmlCompositionReportKind.FileMissing : HtmlCompositionReportKind.FileUnreadable, [], ex.Message));
+            }
+
+            return false;
+        }
+    }
+
+    private static (string Text, Encoding Encoding) Decode(byte[] bytes)
+    {
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            return (Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3), new UTF8Encoding(true));
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            return (Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2), new UnicodeEncoding(false, true));
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            return (Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2), new UnicodeEncoding(true, true));
+        }
+
+        return (new UTF8Encoding(false).GetString(bytes), new UTF8Encoding(false));
+    }
+
+    // The new text goes in as a file that replaces the old one at once, so that a reader never sees half of it; a file that is a link is
+    // written in place, which keeps it a link.
+    private static void WriteText(Placement placement, string text)
+    {
+        byte[] body = placement.Encoding.GetBytes(text);
+        byte[] bytes = [.. placement.Encoding.GetPreamble(), .. body];
+        if (new FileInfo(placement.Path).LinkTarget is not null)
+        {
+            File.WriteAllBytes(placement.Path, bytes);
+            return;
+        }
+
+        string temp = Path.Combine(
+            Path.GetDirectoryName(placement.Path)!, "." + Path.GetFileName(placement.Path) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        try
+        {
+            File.WriteAllBytes(temp, bytes);
+            File.Move(temp, placement.Path, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temp);
+            }
+            catch (IOException)
+            {
+            }
+
+            throw;
+        }
+    }
+
+    // ---------------------------------------------------------------- variables
+
+    // Whether the variable has one value to give the file as its default.
+    private static bool IsWritable(HtmlVariable variable) => TryGetJson(variable, out _);
+
+    private static bool TryGetJson(HtmlVariable variable, out JsonElement value)
+    {
+        value = default;
+        switch (variable)
+        {
+            case HtmlNumberVariable { Value: var number } when IsPlain(number):
+                value = JsonSerializer.SerializeToElement(number.Value);
+                return true;
+            case HtmlBooleanVariable { Value: var boolean } when IsPlain(boolean):
+                value = JsonSerializer.SerializeToElement(boolean.Value);
+                return true;
+            case HtmlTextVariable { Value: var text } when IsPlain(text):
+                value = JsonSerializer.SerializeToElement(text.Value);
+                return true;
+            case HtmlColorVariable { Value: var color } when IsPlain(color):
+                value = JsonSerializer.SerializeToElement(ToCssHex(color.Value));
+                return true;
+            default:
+                // A value that is animated or taken from an expression has no one value to give the default.
+                return false;
+        }
+    }
+
+    private static bool IsPlain<T>(IExpressionProperty<T> property)
+        => !property.HasExpression && property.GetKeyFrameAnimation() is null;
+
+    private static string ToCssHex(Color color)
+        => color.A == 255
+            ? $"#{color.R:x2}{color.G:x2}{color.B:x2}"
+            : $"#{color.R:x2}{color.G:x2}{color.B:x2}{color.A:x2}";
+
+    // What is set on one clip of the placement is set on the others, which show the same page.
+    private void CopyVariables(List<HtmlCompositionElements.TiedElement> tied, IEnumerable<HtmlVariable> changed)
+    {
+        Interlocked.Increment(ref _suppressed);
+        using IDisposable unrecorded = HistoryReplay.Enter();
+        try
+        {
+            foreach (HtmlVariable source in changed)
+            {
+                foreach (HtmlCompositionElements.TiedElement element in tied)
+                {
+                    foreach (HtmlClip clip in element.Element.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value))
+                    {
+                        if (clip.Variables.FirstOrDefault(v => v.Name.Value == source.Name.Value && v.GetType() == source.GetType()) is { } target
+                            && !ReferenceEquals(target, source))
+                        {
+                            CopyValue(source, target);
+                        }
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _suppressed);
+        }
+    }
+
+    private static void CopyValue(HtmlVariable source, HtmlVariable target)
+    {
+        switch (source, target)
+        {
+            case (HtmlNumberVariable a, HtmlNumberVariable b):
+                b.Value.Value = a.Value.Value;
+                break;
+            case (HtmlBooleanVariable a, HtmlBooleanVariable b):
+                b.Value.Value = a.Value.Value;
+                break;
+            case (HtmlTextVariable a, HtmlTextVariable b):
+                b.Value.Value = a.Value.Value;
+                break;
+            case (HtmlColorVariable a, HtmlColorVariable b):
+                b.Value.Value = a.Value.Value;
+                break;
+        }
+    }
+}

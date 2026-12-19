@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Editor.Html;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -23,6 +24,9 @@ public static class SceneReload
         ArgumentNullException.ThrowIfNull(file);
 
         DateTime readSince = DateTime.UtcNow;
+        // What the files of the scene put back in the elements is older than what an agent has written to a composition since, so it is
+        // not a change of the elements to write to the composition: the elements follow that file when it is read after this.
+        using IDisposable? unwritten = session.Root is Scene scene ? HtmlCompositionSync.For(scene)?.PauseWriting() : null;
         // Read in the session's own dispatch, so an edit cannot land between reading the open copy and replacing it.
         ReconcileResult result = new Reconciler(session.Fonts).ApplyFromCurrent(session, () =>
         {

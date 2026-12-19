@@ -69,7 +69,7 @@ public sealed class HtmlClipSchemaTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(clipId.UsageHint, Does.Contain("data-start").And.Contain("time of the scene").And.Contain("empty string"));
+            Assert.That(clipId.UsageHint, Does.Contain("data-start").And.Contain("time of the scene").And.Contain("empty string").And.Contain("data-track-index").And.Contain("reload_from_disk"));
             Assert.That(clipId.Animatable, Is.False);
         }
     }
