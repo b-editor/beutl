@@ -551,6 +551,22 @@
   <data name="AiAgents_Install" xml:space="preserve">
     <value>Installer</value>
   </data>
+  <data name="AiAgents_ConfirmUninstall" xml:space="preserve">
+    <value>Supprimer les composants Beutl sélectionnés ? Les fichiers modifiés des compétences et des sous-agents seront conservés. D’autres agents peuvent utiliser les mêmes dossiers.</value>
+  </data>
+
+  <data name="AiAgents_NothingInstalled" xml:space="preserve">
+    <value>Aucune installation de Beutl enregistrée à ces emplacements.</value>
+  </data>
+
+  <data name="AiAgents_UninstallResult" xml:space="preserve">
+    <value>Fichiers supprimés : {0}. Inscriptions MCP supprimées : {2}. Fichiers modifiés ou inaccessibles conservés : {1}.</value>
+  </data>
+
+  <data name="AiAgents_ManualRemoval" xml:space="preserve">
+    <value>Supprimez manuellement beutl-agent et, le cas échéant, l’ancienne entrée beutl-live dans {0}.</value>
+  </data>
+
   <data name="AiAgents_InstallCompleted" xml:space="preserve">
     <value>{0} fichier(s) installé(s).</value>
   </data>

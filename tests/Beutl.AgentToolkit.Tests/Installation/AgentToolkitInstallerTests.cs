@@ -26,6 +26,20 @@ public sealed class AgentToolkitInstallerTests
         }
     }
 
+    [Test]
+    public async Task Removal_keeps_a_concurrent_edit_to_the_shared_config()
+    {
+        string path = Path.Combine(_tempRoot, ".mcp.json");
+        File.WriteAllText(path, "{}");
+        const string changed = """{"other":true}""";
+        await Assert.ThrowsAsync<IOException>(() => McpConfigFile.ReplaceAsync(path, "{}", async (_, _, token) =>
+        {
+            await File.WriteAllTextAsync(path, changed, token);
+        }, CancellationToken.None, "{}"));
+        Assert.That(File.ReadAllText(path), Is.EqualTo(changed));
+        Assert.That(Directory.GetFiles(_tempRoot), Has.Length.EqualTo(1));
+    }
+
     // The film-craft skill: a Beutl SKILL.md and HyperFrames' references, copied unchanged.
     private static readonly string[] s_filmCraftFiles =
     [

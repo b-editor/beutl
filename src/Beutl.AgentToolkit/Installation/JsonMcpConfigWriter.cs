@@ -56,6 +56,23 @@ internal static class JsonMcpConfigWriter
         return null;
     }
 
+    public static string? Remove(string text, string path, string serversProperty, string[] names, bool legacy)
+    {
+        JsonObject root = Parse(text, path);
+        JsonObject servers = GetOrCreateObject(root, serversProperty);
+        int removed = names.Count(servers.Remove);
+        // An older install may have used a different dotted property. Never delete from a guessed location.
+        if (legacy && ContainsServer(root))
+            return null;
+        if (removed == 0)
+            return text;
+
+        return HasComments(text) ? null : root.ToJsonString(s_jsonOptions) + Environment.NewLine;
+
+        bool ContainsServer(JsonObject obj) => obj.Any(pair =>
+            names.Contains(pair.Key) || (pair.Value is JsonObject child && ContainsServer(child)));
+    }
+
     private static JsonObject Parse(string text, string path)
     {
         if (string.IsNullOrWhiteSpace(text))
