@@ -56,6 +56,15 @@ public interface IHtmlPage : IDisposable
     Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Draws the page as <see cref="Render(double, string?, CancellationToken)"/> does, and may hand the frame over as a texture of the GPU
+    /// that the browser drew into, which the renderer samples without reading it into memory. A page that cannot do that gives its pixels.
+    /// </summary>
+    /// <returns>The frame, with the same pixels as <see cref="Render(double, string?, CancellationToken)"/> gives. The caller owns it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken));
+
+    /// <summary>
     /// Draws one clip of a composition and nothing else of the page: the top-level timed clips of the composition, which are the
     /// elements with an <c>id</c> and <c>data-start</c> that no other timed element holds, are drawn one at a time, and the page
     /// itself, what is left without them, is drawn on its own.
@@ -108,6 +117,35 @@ public interface IHtmlPage : IDisposable
     /// <returns>The number of each clip by its <c>id</c>, or null when the page cannot say, which is what the default does.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
+
+    /// <summary>
+    /// Draws one clip of a composition, or the page without its clips, as <see cref="RenderFrame(double, string?, CancellationToken)"/>
+    /// draws the page, and may hand the frame over as a texture of the GPU as it does.
+    /// </summary>
+    /// <param name="clipId">As in <see cref="Render(double, string?, string?, CancellationToken)"/>.</param>
+    /// <returns>
+    /// The frame, with the same pixels as <see cref="Render(double, string?, string?, CancellationToken)"/> gives. The caller owns it.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+        => clipId is null
+            ? RenderFrame(seconds, variablesJson, cancellationToken)
+            : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken));
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names as <see cref="Render(double, string?, HtmlClipSet, CancellationToken)"/>
+    /// does, and may hand the frame over as a texture of the GPU, as <see cref="RenderFrame(double, string?, string?, CancellationToken)"/> does.
+    /// </summary>
+    /// <returns>The frame, with the same pixels as the render of the set gives. The caller owns it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <exception cref="NotSupportedException">The set names more than one part, and the page can draw one at a time only.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        return clips.TryGetSingle(out string? clipId)
+            ? RenderFrame(seconds, variablesJson, clipId, cancellationToken)
+            : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clips, cancellationToken));
+    }
 
     /// <summary>
     /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without

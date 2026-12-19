@@ -12,6 +12,12 @@ namespace Beutl.Html;
 /// </summary>
 public sealed class CefHtmlPageProvider : IHtmlPageProvider
 {
+    /// <summary>
+    /// The environment variable that turns the textures of the GPU off (<c>0</c>) for a process: every frame is then read into
+    /// memory, as on a system that has no textures to give.
+    /// </summary>
+    public const string SharedTexturesVariable = "BEUTL_HTML_SHARED_TEXTURE";
+
     private readonly HtmlWorkerClient _client;
     private readonly ICefInstallPolicy? _installPolicy;
 
@@ -29,6 +35,12 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     /// <summary>The pages draw several clips of a composition in one render, and say in what order the browser paints them.</summary>
     public bool SupportsClipSets => true;
 
+    /// <summary>
+    /// Whether the pages are opened to hand their frames over as textures of the GPU where the system can. A page that cannot, or
+    /// whose texture fails, gives its pixels as it always did. Off with <see cref="SharedTexturesVariable"/> set to <c>0</c>.
+    /// </summary>
+    public bool UseSharedTextures { get; init; } = Environment.GetEnvironmentVariable(SharedTexturesVariable) != "0";
+
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -45,6 +57,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             Height = request.Height,
             DeviceScaleFactor = request.DeviceScaleFactor,
             VariablesJson = request.VariablesJson,
+            SharedTextures = UseSharedTextures,
         };
 
         bool asked = false;
@@ -55,7 +68,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
                 HtmlPage page = Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken)
                     .GetAwaiter().GetResult();
-                return new CefHtmlPage(page);
+                return new CefHtmlPage(page, texturesWanted: UseSharedTextures);
             }
             catch (HtmlRuntimeMissingException ex)
             {
@@ -91,9 +104,16 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         private readonly HtmlPage _page;
         private readonly HashSet<string> _reported = [];
 
-        public CefHtmlPage(HtmlPage page)
+        private readonly HtmlSharedTextureKind? _kind;
+
+        // Whether the frames are asked for as textures. A texture that this process could not open turns it off for the page.
+        private bool _textures;
+
+        public CefHtmlPage(HtmlPage page, bool texturesWanted)
         {
             _page = page;
+            _kind = HtmlPage.ParseSharedTextureKind(page.SharedTextureKind);
+            _textures = texturesWanted && _kind is not null;
             Report(page.Warnings);
         }
 
@@ -101,20 +121,69 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         public double? Duration => _page.Duration;
 
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+            => RenderFrame(requirePixels => RenderPage(seconds, variablesJson, clipId, requirePixels, cancellationToken));
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(clips);
+            return RenderFrame(requirePixels => RenderPage(seconds, variablesJson, clips, requirePixels, cancellationToken));
+        }
+
+        private HtmlFrame RenderFrame(Func<bool, HtmlPageFrame> render)
+        {
+            // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
+            if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
+            {
+                HtmlPageFrame textured = render(false);
+                using (textured)
+                {
+                    Report(textured.Warnings);
+                    if (textured.TakeSharedTexture() is not { } texture)
+                    {
+                        // The worker could not make a texture of this frame, and wrote the pixels.
+                        return HtmlFrame.FromBitmap(ToBitmap(textured));
+                    }
+
+                    if (HtmlFrame.FromSharedTexture(texture) is { } opened)
+                    {
+                        return opened;
+                    }
+                }
+
+                // This process cannot open the texture, so the page is asked for pixels, from now on as well.
+                _textures = false;
+                s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
+            }
+
+            return HtmlFrame.FromBitmap(ReadPixels(render(true)));
+        }
+
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
             => Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => ToBitmap(Draw(() => _page.RenderAsync(seconds, variablesJson, clipId, cancellationToken), cancellationToken));
+            => ReadPixels(RenderPage(seconds, variablesJson, clipId, requirePixels: true, cancellationToken));
 
         public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
-            return ToBitmap(Draw(() => _page.RenderAsync(seconds, variablesJson, clips, cancellationToken), cancellationToken));
+            return ReadPixels(RenderPage(seconds, variablesJson, clips, requirePixels: true, cancellationToken));
         }
 
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
             => Draw(() => _page.QueryPaintOrderAsync(seconds, variablesJson, cancellationToken), cancellationToken);
+
+        private HtmlPageFrame RenderPage(
+            double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
+            => Draw(() => _page.RenderAsync(seconds, variablesJson, clipId, requirePixels, cancellationToken), cancellationToken);
+
+        private HtmlPageFrame RenderPage(
+            double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken cancellationToken)
+            => Draw(() => _page.RenderAsync(seconds, variablesJson, clips, requirePixels, cancellationToken), cancellationToken);
 
         // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
         private static T Draw<T>(Func<Task<T>> ask, CancellationToken cancellationToken)
@@ -129,23 +198,29 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             }
         }
 
-        private Bitmap ToBitmap(HtmlPageFrame frame)
+        // The pixels of the worker's buffer are copied out, and the frame is disposed with the call.
+        private Bitmap ReadPixels(HtmlPageFrame frame)
         {
             using (frame)
             {
                 Report(frame.Warnings);
-                var bitmap = new Bitmap(
-                    frame.PixelWidth, frame.PixelHeight, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-                try
-                {
-                    CopyPixels(frame, bitmap);
-                    return bitmap;
-                }
-                catch
-                {
-                    bitmap.Dispose();
-                    throw;
-                }
+                return ToBitmap(frame);
+            }
+        }
+
+        private static Bitmap ToBitmap(HtmlPageFrame frame)
+        {
+            var bitmap = new Bitmap(
+                frame.PixelWidth, frame.PixelHeight, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+            try
+            {
+                CopyPixels(frame, bitmap);
+                return bitmap;
+            }
+            catch
+            {
+                bitmap.Dispose();
+                throw;
             }
         }
 

@@ -14,7 +14,8 @@ internal sealed record PageOptions(
     float DeviceScaleFactor,
     string? VariablesJson,
     TimeSpan ReadyTimeout,
-    TimeSpan FrameTimeout);
+    TimeSpan FrameTimeout,
+    bool SharedTextures = false);
 
 /// <summary>What opening a page learned about it.</summary>
 internal sealed record PageInfo(
@@ -22,7 +23,8 @@ internal sealed record PageInfo(
     double? Duration,
     string? DeclarationsJson,
     IReadOnlyList<string> Warnings,
-    double LoadMilliseconds);
+    double LoadMilliseconds,
+    string? SharedTextureKind = null);
 
 /// <summary>The parts of a composition's page that a render draws: its clips by <c>id</c>, and the page without its clips.</summary>
 internal sealed record ClipSelection(bool IncludePage, IReadOnlyList<string> ClipIds)
@@ -60,7 +62,8 @@ internal sealed record PageFrameResult(
     int PixelHeight,
     double SeekMilliseconds,
     double PaintMilliseconds,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    SharedTextureFrame? SharedTexture = null);
 
 /// <summary>
 /// One page in an off-screen browser: it is opened once, then asked for its frame at a time.
@@ -278,6 +281,10 @@ internal sealed class PageSession : IPageEvents
               set(ac, bad, 'what it is inside: ');
               if (ac.transform !== 'none') bad.push('what it is inside: transform');
               if (ac.overflowX !== 'visible' || ac.overflowY !== 'visible') {
+                // What clips its content with rounded corners cuts an image in a way that a position and a size cannot say.
+                if (['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'].some(function (c) { return num(ac['border' + c + 'Radius']) > 0; })) {
+                  bad.push('what it is inside: a rounded clip (overflow with border-radius)');
+                }
                 var ar = a.getBoundingClientRect();
                 var inner = [ar.left + a.clientLeft, ar.top + a.clientTop, a.clientWidth, a.clientHeight];
                 if (a === document.documentElement || a === document.body) inner = [0, 0, window.innerWidth, window.innerHeight];
@@ -377,6 +384,13 @@ internal sealed class PageSession : IPageEvents
     private int _targetCapacity;
     private int _paintedWidth;
     private int _paintedHeight;
+    // The frame the last paint left in a texture of the GPU instead of in the target; null when it is in the target.
+    private SharedTextureFrame? _exported;
+    private bool _requirePixels;
+    // Set when making a texture failed once: the browser still draws on the GPU, and its frames are read into memory from then on.
+    private bool _sharedTexturesFailed;
+    private ISharedTextureExporter? _exporter;
+    private string? _sharedTextureNote;
     private string? _loadedVariablesJson;
     private bool _isolationApplied;
     private string? _bootstrapId;
@@ -431,7 +445,7 @@ internal sealed class PageSession : IPageEvents
         await InstallBootstrapAsync(_options.VariablesJson, ct);
 
         PageInfo info = await LoadAsync(ct);
-        return info with { LoadMilliseconds = watch.Elapsed.TotalMilliseconds };
+        return info with { LoadMilliseconds = watch.Elapsed.TotalMilliseconds, SharedTextureKind = _exporter?.Kind };
     }
 
     private async Task<PageInfo> LoadAsync(CancellationToken ct)
@@ -533,6 +547,8 @@ internal sealed class PageSession : IPageEvents
 
         _observer.Release();
         _client.ReleaseAll();
+        _exporter?.Dispose();
+        _exporter = null;
     }
 
     // CEF drops its own references to the browser some turns after it has closed; what is left then is ours, and what a callback kept.
@@ -561,21 +577,24 @@ internal sealed class PageSession : IPageEvents
     /// <see cref="PixelWidth"/> × <see cref="PixelHeight"/> pixels of 4 bytes each.
     /// </summary>
     public Task<PageFrameResult> RenderAsync(double seconds, string? variablesJson, nint destination, int capacity, CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, selection: null, destination, capacity, ct);
+        => RenderAsync(seconds, variablesJson, selection: null, destination, capacity, requirePixels: false, ct);
 
     /// <summary>
     /// Draws one clip of the composition, or the page without its clips (<paramref name="clipId"/> empty), as the frame above does the page.
+    /// Where the page hands its frames over as textures of the GPU, the result names the texture and <paramref name="destination"/> is
+    /// left alone, unless <paramref name="requirePixels"/> asks for the pixels.
     /// </summary>
     public Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, string? clipId, nint destination, int capacity, CancellationToken ct)
-        => RenderAsync(seconds, variablesJson, ClipSelection.FromClipId(clipId), destination, capacity, ct);
+        double seconds, string? variablesJson, string? clipId, nint destination, int capacity, bool requirePixels, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, ClipSelection.FromClipId(clipId), destination, capacity, requirePixels, ct);
 
     /// <summary>
     /// Draws the parts of the composition that <paramref name="selection"/> names, in one render, composed by the page; null draws the
-    /// whole page.
+    /// whole page. The texture and the pixels are as for the overload with a clip id.
     /// </summary>
     public async Task<PageFrameResult> RenderAsync(
-        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, CancellationToken ct)
+        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
+        CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -589,6 +608,8 @@ internal sealed class PageSession : IPageEvents
         }
 
         _warnings.Clear();
+        // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
+        _exporter?.ReleaseExported();
         var watch = Stopwatch.StartNew();
         await SeekAsync(seconds, variablesJson, ct);
 
@@ -604,6 +625,8 @@ internal sealed class PageSession : IPageEvents
         _target = destination;
         _targetCapacity = capacity;
         _paintedWidth = 0;
+        _exported = null;
+        _requirePixels = requirePixels;
         try
         {
             await PaintAsync(ct);
@@ -614,7 +637,7 @@ internal sealed class PageSession : IPageEvents
         }
 
         double paintMs = watch.Elapsed.TotalMilliseconds;
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray());
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported);
     }
 
     // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
@@ -919,6 +942,10 @@ internal sealed class PageSession : IPageEvents
         var deadline = Stopwatch.StartNew();
         using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
 
+        // Nothing is waited for until the refresh below asks: the begin frames of the barrier draw frames that the refresh replaces, and
+        // a frame that nobody waits for is lent and gone (it is not copied, and it is not kept).
+        _paint = null;
+
         // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws
         // it in one step. The page runs animation frames on those, so asking for two of them and waiting until the page
         // has run both says that whatever the seek changed is committed and drawn.
@@ -1055,7 +1082,18 @@ internal sealed class PageSession : IPageEvents
 
     private unsafe void CreateBrowser()
     {
-        void* windowInfo = PlatformArguments.CreateOffscreenWindowInfo(_options.Width, _options.Height);
+        // Frames as textures of the GPU, where the host wants them and this system has a way to share them. Without a way CEF is not
+        // told to make them, so every frame comes to OnPaint, as it always did.
+        if (_options.SharedTextures)
+        {
+            _exporter = SharedTextureExporters.TryCreate(out _sharedTextureNote);
+            if (_exporter is null)
+            {
+                WorkerLog.Information("Frames are not shared as textures: " + _sharedTextureNote);
+            }
+        }
+
+        void* windowInfo = PlatformArguments.CreateOffscreenWindowInfo(_options.Width, _options.Height, _exporter is not null);
         var settings = default(cef_browser_settings_t);
         settings.size = (nuint)sizeof(cef_browser_settings_t);
         // Transparent where the page paints nothing: windowless browsers paint on a clear background when this is 0.
@@ -1176,6 +1214,54 @@ internal sealed class PageSession : IPageEvents
         _paintedWidth = width;
         _paintedHeight = height;
         _paint.TrySetResult();
+    }
+
+    unsafe void IPageEvents.OnAcceleratedPaint(int type, void* info)
+    {
+        if (s_trace)
+        {
+            WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnAcceleratedPaint target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");
+        }
+
+        // The frames that come while nobody waits (the begin frames of the barrier, a repeat of the one that was taken, an extra one at the
+        // start) are lent and gone: nothing to keep, and copying them would make a texture each for nothing.
+        if (_target == 0 || _paint is not { Task.IsCompleted: false } || _exporter is not { } exporter)
+        {
+            return;
+        }
+
+        // A frame that is kept is copied here, inside the callback: the texture goes back to CEF's pool when this returns.
+        if (!_requirePixels && !_sharedTexturesFailed)
+        {
+            if (exporter.TryExport(info, out SharedTextureFrame frame, out string? failure))
+            {
+                _exported = frame;
+                _paintedWidth = frame.Width;
+                _paintedHeight = frame.Height;
+                _paint.TrySetResult();
+                return;
+            }
+
+            // The page goes on with pixels: this frame is read into the target below, and so are the ones after it.
+            _sharedTexturesFailed = true;
+            WorkerLog.Warning("A frame could not be shared as a texture; the page's frames are read into memory instead: " + failure);
+            _warnings.Add("shared textures are off for this page: " + failure);
+        }
+
+        if (exporter.TryReadPixels(info, (void*)_target, _targetCapacity, out int width, out int height, out string? reason))
+        {
+            // These pixels are the frame: a texture that an earlier paint of this render named is not.
+            _exported = null;
+            _paintedWidth = width;
+            _paintedHeight = height;
+            _paint.TrySetResult();
+        }
+        else
+        {
+            // Neither a texture nor pixels could be had from CEF's frame, so the next page is not opened for textures at all.
+            SharedTextureExporters.MarkUnusable(reason ?? "CEF's frame could not be read.");
+            _paint.TrySetException(new InvalidOperationException("The frame could not be read: " + reason));
+        }
     }
 
     unsafe void IPageEvents.OnAfterCreated(cef_browser_t* browser) => _created?.TrySetResult();

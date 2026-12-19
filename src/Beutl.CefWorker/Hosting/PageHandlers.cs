@@ -13,6 +13,9 @@ internal interface IPageEvents
 
     unsafe void OnPaint(int type, void* buffer, int width, int height);
 
+    /// <summary>A frame as a texture of the GPU, which is valid only until this returns.</summary>
+    unsafe void OnAcceleratedPaint(int type, void* info);
+
     unsafe void OnAfterCreated(cef_browser_t* browser);
 
     void OnBeforeClose();
@@ -126,6 +129,7 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
         native->get_screen_point = &GetScreenPoint;
         native->get_screen_info = &GetScreenInfo;
         native->on_paint = &OnPaint;
+        native->on_accelerated_paint = &OnAcceleratedPaint;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
@@ -177,6 +181,23 @@ internal sealed unsafe class RenderHandler : CefHandler<cef_render_handler_t>
             if (type == PaintElementView)
             {
                 Of<RenderHandler>(self)._events.OnPaint(type, buffer, width, height);
+            }
+        }
+        finally
+        {
+            CefObjects.Release(browser);
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
+    private static void OnAcceleratedPaint(
+        cef_render_handler_t* self, cef_browser_t* browser, int type, nuint dirtyRectsCount, cef_rect_t* dirtyRects, void* info)
+    {
+        try
+        {
+            if (type == PaintElementView)
+            {
+                Of<RenderHandler>(self)._events.OnAcceleratedPaint(type, info);
             }
         }
         finally

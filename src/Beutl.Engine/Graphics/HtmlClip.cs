@@ -503,7 +503,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
         /// <summary>Gives the frame of the clip's time, or null, with the reason in <see cref="Error"/>.</summary>
         /// <param name="parts">What the frame draws of the page: the clip's own part, or the parts of the group it draws for.</param>
-        private Counter<Bitmap>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
+        private Counter<HtmlFrame>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
         {
             if (Source is not { } source)
             {
@@ -512,7 +512,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             try
             {
-                Counter<Bitmap> frame = HtmlFrameService.For(provider).GetFrame(
+                Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrame(
                     request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
                 Report(null);
                 return frame;
@@ -536,7 +536,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             private Size _size;
             private HtmlClipSet? _parts;
             private bool _draws;
-            private Counter<Bitmap>? _frame;
+            private Counter<HtmlFrame>? _frame;
 
             public HtmlFrameRenderNode(
                 Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
@@ -576,7 +576,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             {
                 // Drawing a page takes a few milliseconds, so it is done once, when the clip moves to another frame. A clip that a
                 // group is drawn by another of does not draw: it has no frame, and no failure to report.
-                Counter<Bitmap>? next = null;
+                Counter<HtmlFrame>? next = null;
                 if (_draws)
                 {
                     next = clip.FetchFrame(_provider, _request, _parts);
@@ -615,11 +615,13 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                     return;
                 }
 
-                Bitmap bitmap = frame.Value;
+                HtmlFrame htmlFrame = frame.Value;
+                // What the draw may use is what the request borrows: the bitmap of a frame in memory, or the texture's frame.
+                object borrowed = htmlFrame.Bitmap ?? (object)htmlFrame;
                 context.Publish(context.PaintedSource(
-                    state: (Bitmap: bitmap, Size: _size),
+                    state: (Frame: htmlFrame, Size: _size),
                     draw: static (canvas, fill, _, state) =>
-                        canvas.DrawBitmapScaled(state.Bitmap, new Rect(state.Size), fill),
+                        canvas.DrawHtmlFrameScaled(state.Frame, new Rect(state.Size), fill),
                     fill: Brushes.Resource.White,
                     pen: null,
                     outputBounds: new Rect(_size),
@@ -627,7 +629,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                     scale: RenderScaleContract.Custom(_request.DeviceScaleFactor, static (density, _) => density),
                     directReplayAtExactIntegerReduction: false,
                     supportsDirectDstOut: true,
-                    resources: [context.Borrow(bitmap)]));
+                    resources: [context.Borrow(borrowed)]));
             }
 
             protected override void OnDispose(bool disposing)

@@ -96,7 +96,7 @@ internal sealed class HtmlFrameService
     /// <param name="variablesJson">The variables the page is drawn with, as a JSON object.</param>
     /// <returns>The frame, with a reference that the caller releases.</returns>
     /// <exception cref="HtmlPageException">The page could not be opened or drawn.</exception>
-    public Counter<Bitmap> GetFrame(
+    public Counter<HtmlFrame> GetFrame(
         HtmlPageRequest request, long revision, double seconds, double frameRate, string variablesJson, CancellationToken cancellationToken)
         => GetFrame(request, revision, seconds, frameRate, variablesJson, clipId: null, cancellationToken);
 
@@ -107,7 +107,7 @@ internal sealed class HtmlFrameService
     /// The <c>id</c> of the top-level timed clip to draw alone; empty for the page without its clips; null for the whole page.
     /// Frames of one page are kept apart by it, so each clip has its own.
     /// </param>
-    public Counter<Bitmap> GetFrame(
+    public Counter<HtmlFrame> GetFrame(
         HtmlPageRequest request,
         long revision,
         double seconds,
@@ -125,7 +125,7 @@ internal sealed class HtmlFrameService
     /// What the frame draws: the page without its clips, and the top-level timed clips that the set names, composed by the page.
     /// Null for the whole page. Frames of one page are kept apart by it, so each set has its own.
     /// </param>
-    public Counter<Bitmap> GetFrame(
+    public Counter<HtmlFrame> GetFrame(
         HtmlPageRequest request,
         long revision,
         double seconds,
@@ -146,7 +146,7 @@ internal sealed class HtmlFrameService
         }
 
         FrameKey key = MakeKey(page, seconds, fps, variablesJson, clips);
-        if (TryGetCached(key, out Counter<Bitmap>? cached))
+        if (TryGetCached(key, out Counter<HtmlFrame>? cached))
         {
             return cached;
         }
@@ -171,12 +171,12 @@ internal sealed class HtmlFrameService
                     return cached;
                 }
 
-                Bitmap bitmap;
+                HtmlFrame frame;
                 try
                 {
-                    bitmap = clips is null
-                        ? entry.Page.Render(key.Seconds, variablesJson, (string?)null, cancellationToken)
-                        : entry.Page.Render(key.Seconds, variablesJson, clips, cancellationToken);
+                    frame = clips is null
+                        ? entry.Page.RenderFrame(key.Seconds, variablesJson, (string?)null, cancellationToken)
+                        : entry.Page.RenderFrame(key.Seconds, variablesJson, clips, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {
@@ -194,15 +194,15 @@ internal sealed class HtmlFrameService
                 }
 
                 // A frame is shared by the clips that draw it, so it is never written again.
-                bitmap.SKBitmap.SetImmutable();
+                frame.SetImmutable();
                 // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
                 // frame that another page draws, on another thread, can push this one out of the cache, which releases the cache's
                 // reference, and a reference added after that would find the bitmap disposed.
-                var counter = new Counter<Bitmap>(bitmap, null);
+                var counter = new Counter<HtmlFrame>(frame, null);
                 counter.AddRef();
                 try
                 {
-                    Keep(key, counter, bitmap.ByteCount);
+                    Keep(key, counter, frame.ByteCount);
                 }
                 catch
                 {
@@ -342,7 +342,7 @@ internal sealed class HtmlFrameService
     public void Clear()
     {
         List<PageEntry> pages;
-        List<Counter<Bitmap>> frames;
+        List<Counter<HtmlFrame>> frames;
         lock (_lock)
         {
             pages = [.. _pages.Values];
@@ -355,7 +355,7 @@ internal sealed class HtmlFrameService
             _frameBytes = 0;
         }
 
-        foreach (Counter<Bitmap> frame in frames)
+        foreach (Counter<HtmlFrame> frame in frames)
         {
             frame.Release();
         }
@@ -492,7 +492,7 @@ internal sealed class HtmlFrameService
         entry.Close();
     }
 
-    private bool TryGetCached(FrameKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<Bitmap>? counter)
+    private bool TryGetCached(FrameKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter)
     {
         lock (_lock)
         {
@@ -509,7 +509,7 @@ internal sealed class HtmlFrameService
         return false;
     }
 
-    private bool IsKept(FrameKey key, Counter<Bitmap> counter)
+    private bool IsKept(FrameKey key, Counter<HtmlFrame> counter)
     {
         lock (_lock)
         {
@@ -517,9 +517,9 @@ internal sealed class HtmlFrameService
         }
     }
 
-    private void Keep(FrameKey key, Counter<Bitmap> counter, long bytes)
+    private void Keep(FrameKey key, Counter<HtmlFrame> counter, long bytes)
     {
-        List<Counter<Bitmap>>? released = null;
+        List<Counter<HtmlFrame>>? released = null;
         lock (_lock)
         {
             if (_frames.TryGetValue(key, out FrameEntry? old))
@@ -546,7 +546,7 @@ internal sealed class HtmlFrameService
 
         if (released is not null)
         {
-            foreach (Counter<Bitmap> frame in released)
+            foreach (Counter<HtmlFrame> frame in released)
             {
                 frame.Release();
             }
@@ -564,7 +564,7 @@ internal sealed class HtmlFrameService
     // The order of the clips of a page does not depend on the scale it is drawn at.
     private readonly record struct OrderKey(string Folder, string EntryFile, int Width, int Height, long Revision, string Variables);
 
-    private sealed record FrameEntry(Counter<Bitmap> Counter, long Bytes, LinkedListNode<FrameKey> Node);
+    private sealed record FrameEntry(Counter<HtmlFrame> Counter, long Bytes, LinkedListNode<FrameKey> Node);
 
     /// <summary>The order a page gave, or null when it cannot say, and the time it was asked at.</summary>
     private sealed record PaintOrderEntry(IReadOnlyDictionary<string, int>? Order, double Seconds);

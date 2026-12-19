@@ -136,6 +136,27 @@ public sealed class HtmlCompositionImporterTests
     }
 
     [Test]
+    public void The_variables_of_a_page_larger_than_a_composition_can_be_are_not_read_to_find_them()
+    {
+        const string Markup = """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"}]'><body></body></html>""";
+        string small = Path.Combine(_folder, "small.html");
+        File.WriteAllText(small, Markup);
+        string large = Path.Combine(_folder, "large-variables.html");
+        using (FileStream stream = File.Create(large))
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(Markup));
+            // What follows the markup is not text, and the declaration is at the start, where reading would find it.
+            stream.SetLength(HtmlCompositionPlanner.MaxFileBytes + 1);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SceneFileImporter.CreatePageClip(small).Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title" }));
+            Assert.That(SceneFileImporter.CreatePageClip(large).Variables, Is.Empty);
+        }
+    }
+
+    [Test]
     public void Media_clips_are_elements_of_Beutls_own_media_with_the_clip_tied_beside_them_and_switched_off()
     {
         HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);

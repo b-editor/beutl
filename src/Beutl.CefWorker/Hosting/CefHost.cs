@@ -19,6 +19,9 @@ internal static unsafe class CefHost
     /// <summary>Set when the host started the worker in a way the sandbox cannot work in.</summary>
     public static bool SandboxDisabledByHost { get; set; }
 
+    /// <summary>The process that started the worker, which the frames that are shared as textures are given to; zero when it is not known.</summary>
+    public static int HostProcessId { get; set; }
+
     /// <summary>The folder CEF keeps its files for this run in; it is removed at shutdown.</summary>
     public static string? ProfileDirectory { get; private set; }
 

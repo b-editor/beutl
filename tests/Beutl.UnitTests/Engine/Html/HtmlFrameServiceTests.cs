@@ -10,7 +10,7 @@ public sealed class HtmlFrameServiceTests
     private static HtmlPageRequest Request(int width = 8, int height = 8, float scale = 1f)
         => new("folder", "index.html", width, height, scale);
 
-    private static Counter<Bitmap> Frame(
+    private static Counter<HtmlFrame> Frame(
         HtmlFrameService service, double seconds, string variables = "{}", HtmlPageRequest? request = null, long revision = 1)
         => service.GetFrame(request ?? Request(), revision, seconds, 30, variables, CancellationToken.None);
 
@@ -20,10 +20,10 @@ public sealed class HtmlFrameServiceTests
         var provider = new FakeHtmlPageProvider();
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        Counter<Bitmap> first = Frame(service, 0.5);
+        Counter<HtmlFrame> first = Frame(service, 0.5);
         // Less than half a frame later is the same frame.
-        Counter<Bitmap> again = Frame(service, 0.5 + (1 / 60.0) - 0.001);
-        Counter<Bitmap> next = Frame(service, 0.5 + (1 / 30.0));
+        Counter<HtmlFrame> again = Frame(service, 0.5 + (1 / 60.0) - 0.001);
+        Counter<HtmlFrame> next = Frame(service, 0.5 + (1 / 30.0));
 
         using (Assert.EnterMultipleScope())
         {
@@ -47,13 +47,13 @@ public sealed class HtmlFrameServiceTests
         HtmlFrameService service = HtmlFrameService.For(provider);
         HtmlClipSet both = HtmlClipSet.Create(false, ["a", "b"]);
 
-        Counter<Bitmap> whole = service.GetFrame(Request(), 1, 1, 30, "{}", clips: null, CancellationToken.None);
-        Counter<Bitmap> a = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.ForClip("a"), CancellationToken.None);
-        Counter<Bitmap> together = service.GetFrame(Request(), 1, 1, 30, "{}", both, CancellationToken.None);
+        Counter<HtmlFrame> whole = service.GetFrame(Request(), 1, 1, 30, "{}", clips: null, CancellationToken.None);
+        Counter<HtmlFrame> a = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.ForClip("a"), CancellationToken.None);
+        Counter<HtmlFrame> together = service.GetFrame(Request(), 1, 1, 30, "{}", both, CancellationToken.None);
         // The same parts, made another way, are the same frame.
-        Counter<Bitmap> togetherAgain = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.Create(false, ["b", "a"]), CancellationToken.None);
+        Counter<HtmlFrame> togetherAgain = service.GetFrame(Request(), 1, 1, 30, "{}", HtmlClipSet.Create(false, ["b", "a"]), CancellationToken.None);
         // A clip id of one part is a set of one part.
-        Counter<Bitmap> byIdentifier = service.GetFrame(Request(), 1, 1, 30, "{}", "a", CancellationToken.None);
+        Counter<HtmlFrame> byIdentifier = service.GetFrame(Request(), 1, 1, 30, "{}", "a", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -155,10 +155,10 @@ public sealed class HtmlFrameServiceTests
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         // Frame 15 of 30 fps is 0.5 s, and frame 15 of 60 fps is 0.25 s: the number alone does not name a frame.
-        Counter<Bitmap> half = service.GetFrame(Request(), 1, 0.5, 30, "{}", CancellationToken.None);
-        Counter<Bitmap> quarter = service.GetFrame(Request(), 1, 0.25, 60, "{}", CancellationToken.None);
+        Counter<HtmlFrame> half = service.GetFrame(Request(), 1, 0.5, 30, "{}", CancellationToken.None);
+        Counter<HtmlFrame> quarter = service.GetFrame(Request(), 1, 0.25, 60, "{}", CancellationToken.None);
         // Frame 30 of 60 fps is 0.5 s as well, which is already drawn.
-        Counter<Bitmap> halfAgain = service.GetFrame(Request(), 1, 0.5, 60, "{}", CancellationToken.None);
+        Counter<HtmlFrame> halfAgain = service.GetFrame(Request(), 1, 0.5, 60, "{}", CancellationToken.None);
 
         using (Assert.EnterMultipleScope())
         {
@@ -207,8 +207,8 @@ public sealed class HtmlFrameServiceTests
         var provider = new FakeHtmlPageProvider { Duration = 1 };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
-        Counter<Bitmap> late = Frame(service, 5);
-        Counter<Bitmap> later = Frame(service, 9);
+        Counter<HtmlFrame> late = Frame(service, 5);
+        Counter<HtmlFrame> later = Frame(service, 9);
 
         using (Assert.EnterMultipleScope())
         {
@@ -303,7 +303,7 @@ public sealed class HtmlFrameServiceTests
         Frame(service, 0).Release();
         HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => Frame(service, 1));
         int openPagesAfterFailure = service.OpenPageCount;
-        Counter<Bitmap> recovered = Frame(service, 2);
+        Counter<HtmlFrame> recovered = Frame(service, 2);
 
         using (Assert.EnterMultipleScope())
         {
@@ -348,7 +348,7 @@ public sealed class HtmlFrameServiceTests
 
         service.OpenRetryDelay = TimeSpan.Zero;
         provider.OpenFailure = null;
-        Counter<Bitmap> opened = Frame(service, 2);
+        Counter<HtmlFrame> opened = Frame(service, 2);
 
         using (Assert.EnterMultipleScope())
         {
@@ -374,7 +374,7 @@ public sealed class HtmlFrameServiceTests
         HtmlPageException? second = Assert.Throws<HtmlPageException>(() => Frame(service, 1));
         // The person installs it between two frames.
         provider.OpenFailure = null;
-        Counter<Bitmap> installed = Frame(service, 2);
+        Counter<HtmlFrame> installed = Frame(service, 2);
 
         using (Assert.EnterMultipleScope())
         {
@@ -394,7 +394,7 @@ public sealed class HtmlFrameServiceTests
         HtmlFrameService service = HtmlFrameService.For(provider);
         service.FrameBudgetBytes = 8 * 8 * 4 * 2;
 
-        Counter<Bitmap> held = Frame(service, 0);
+        Counter<HtmlFrame> held = Frame(service, 0);
         Frame(service, 1).Release();
         Frame(service, 2).Release();
 
@@ -409,7 +409,7 @@ public sealed class HtmlFrameServiceTests
         Assert.That(provider.RenderCount, Is.EqualTo(4));
 
         // The cache let go of it when it left, so the last holder lets the picture go.
-        Bitmap bitmap = held.Value;
+        Bitmap bitmap = held.Value.Bitmap!;
         held.Release();
         Assert.That(bitmap.IsDisposed, Is.True);
     }
@@ -488,7 +488,7 @@ public sealed class HtmlFrameServiceTests
     {
         var provider = new FakeHtmlPageProvider();
         HtmlFrameService service = HtmlFrameService.For(provider);
-        Counter<Bitmap> held = Frame(service, 0);
+        Counter<HtmlFrame> held = Frame(service, 0);
 
         service.Clear();
 

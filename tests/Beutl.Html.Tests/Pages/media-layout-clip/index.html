@@ -1,0 +1,22 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #root { position: relative; width: 400px; height: 200px; }
+  .holder { position: absolute; top: 20px; width: 100px; height: 100px; overflow: hidden; }
+  .holder img { position: absolute; left: 0; top: 0; width: 100px; height: 100px; }
+  #round { left: 20px; border-radius: 50%; }
+  #plain { left: 160px; }
+  #scrolled { left: 280px; overflow: auto; border-radius: 12px; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="400" data-height="200">
+  <div id="round" class="holder"><img id="rounded" src="red.png" data-start="0" data-duration="3" data-track-index="1"></div>
+  <div id="plain" class="holder"><img id="square" src="red.png" data-start="0" data-duration="3" data-track-index="2"></div>
+  <div id="scrolled" class="holder"><img id="scrolling" src="red.png" data-start="0" data-duration="3" data-track-index="3"></div>
+</div>
+</body>
+</html>

@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -34,12 +35,22 @@ public sealed class HtmlPageOptions
     public TimeSpan ReadyTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
     public TimeSpan FrameTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Whether the worker may hand the frames over as textures of the GPU (<see cref="HtmlPageFrame.SharedTexture"/>) where it can, which
+    /// the caller then has to be able to open. Off, every frame is read into memory (<see cref="HtmlPageFrame.Pixels"/>).
+    /// </summary>
+    public bool SharedTextures { get; init; }
 }
 
-/// <summary>A frame a page drew: premultiplied BGRA pixels in sRGB, with a transparent background.</summary>
+/// <summary>
+/// A frame a page drew: premultiplied BGRA pixels in sRGB, with a transparent background; or, for a page that hands its frames over as
+/// textures of the GPU, the texture (<see cref="SharedTexture"/>).
+/// </summary>
 public sealed class HtmlPageFrame : IDisposable
 {
     private byte[]? _pixels;
+    private int _textureTaken;
 
     internal HtmlPageFrame(byte[] pixels, int width, int height, HtmlFrameTimings timings, IReadOnlyList<string> warnings)
     {
@@ -48,6 +59,37 @@ public sealed class HtmlPageFrame : IDisposable
         PixelHeight = height;
         Timings = timings;
         Warnings = warnings;
+    }
+
+    internal HtmlPageFrame(HtmlSharedTexture texture, HtmlFrameTimings timings, IReadOnlyList<string> warnings)
+    {
+        SharedTexture = texture;
+        PixelWidth = texture.Width;
+        PixelHeight = texture.Height;
+        Timings = timings;
+        Warnings = warnings;
+    }
+
+    /// <summary>
+    /// The texture of the GPU that holds the frame, or null when the frame is in <see cref="Pixels"/>. Open it
+    /// (<c>HtmlFrame.FromSharedTexture</c>, after <see cref="TakeSharedTexture"/>) before the next frame is asked for: the worker lets
+    /// go of a texture then, and a texture that nobody holds is gone.
+    /// </summary>
+    public HtmlSharedTexture? SharedTexture { get; }
+
+    /// <summary>
+    /// Hands the texture to the caller, which then owns what it names: on Windows the handle that the worker gave this process, which
+    /// <c>HtmlFrame.FromSharedTexture</c> takes over and closes. A frame that is disposed with its texture untaken closes the handle itself.
+    /// </summary>
+    public HtmlSharedTexture? TakeSharedTexture()
+    {
+        if (SharedTexture is not { } texture)
+        {
+            return null;
+        }
+
+        Interlocked.Exchange(ref _textureTaken, 1);
+        return texture;
     }
 
     public int PixelWidth { get; }
@@ -60,10 +102,13 @@ public sealed class HtmlPageFrame : IDisposable
     public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>The pixels, row by row from the top, 4 bytes each: blue, green, red, alpha, multiplied by alpha.</summary>
+    /// <exception cref="InvalidOperationException">The frame is a texture of the GPU, and has no pixels in memory.</exception>
     public ReadOnlyMemory<byte> Pixels
         => _pixels is { } pixels
             ? pixels.AsMemory(0, PixelWidth * PixelHeight * 4)
-            : throw new ObjectDisposedException(nameof(HtmlPageFrame));
+            : SharedTexture is not null
+                ? throw new InvalidOperationException("The frame is a texture of the GPU; ask the page for its pixels.")
+                : throw new ObjectDisposedException(nameof(HtmlPageFrame));
 
     public void Dispose()
     {
@@ -72,7 +117,17 @@ public sealed class HtmlPageFrame : IDisposable
         {
             ArrayPool<byte>.Shared.Return(pixels);
         }
+
+        if (SharedTexture is { Kind: HtmlSharedTextureKind.Win32Handle } texture
+            && OperatingSystem.IsWindows()
+            && Interlocked.Exchange(ref _textureTaken, 1) == 0)
+        {
+            CloseHandle((nint)texture.Handle);
+        }
     }
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    internal static extern int CloseHandle(nint handle);
 }
 
 /// <summary>Where the time of a frame went, in milliseconds.</summary>
@@ -118,7 +173,14 @@ public sealed class HtmlPage : IAsyncDisposable
         PixelHeight = opened.PixelHeight;
         LoadMilliseconds = opened.LoadMilliseconds;
         Warnings = opened.Warnings;
+        SharedTextureKind = opened.SharedTextureKind;
     }
+
+    /// <summary>
+    /// How the worker hands over the frames of this page, or null when they are written to the shared memory because the host did not
+    /// ask for textures or the system gives none. A frame of a page with a kind can still be in memory, when making its texture failed.
+    /// </summary>
+    public string? SharedTextureKind { get; }
 
     /// <summary>
     /// Whether the page defines <c>window.__hf</c> with a <c>seek</c> function and a <c>duration</c> above zero. A page that does not
@@ -175,6 +237,7 @@ public sealed class HtmlPage : IAsyncDisposable
                     BufferCapacity = capacity,
                     ReadyTimeoutMilliseconds = (int)options.ReadyTimeout.TotalMilliseconds,
                     FrameTimeoutMilliseconds = (int)options.FrameTimeout.TotalMilliseconds,
+                    AllowSharedTextures = options.SharedTextures,
                 },
                 options.ReadyTimeout + options.FrameTimeout + TimeSpan.FromSeconds(10),
                 ct);
@@ -199,7 +262,19 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson = null, CancellationToken ct = default)
-        => RenderAsync(seconds, variablesJson, clipId: null, ct);
+        => RenderAsync(seconds, variablesJson, clipId: null, requirePixels: false, ct);
+
+    /// <summary>Draws the page at <paramref name="seconds"/>, with its frame in memory where <paramref name="requirePixels"/> says so.</summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">As in the overload above.</param>
+    /// <param name="requirePixels">
+    /// Gives the pixels even where the page hands frames over as textures: for a caller that could not open the last texture it got.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, bool requirePixels, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clipId: null, requirePixels, ct);
 
     /// <summary>Draws one clip of the page, or the page without its clips, at <paramref name="seconds"/>.</summary>
     /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
@@ -212,8 +287,28 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, string? clipId, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clipId, requirePixels: false, ct);
+
+    /// <summary>
+    /// Draws one clip of the page, or the page without its clips, at <paramref name="seconds"/>, with its frame in memory where
+    /// <paramref name="requirePixels"/> says so.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clipId">As in the overload with a clip.</param>
+    /// <param name="requirePixels">
+    /// Gives the pixels even where the page hands frames over as textures: for a caller that could not open the last texture it got.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken ct)
         => RenderAsync(
-            seconds, variablesJson, new HtmlRenderFrameRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipId = clipId, Slot = 0 }, ct);
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipId = clipId, Slot = 0, RequirePixels = requirePixels,
+            },
+            ct);
 
     /// <summary>Draws the parts of the page that <paramref name="clips"/> names in one render, composed by the page, at <paramref name="seconds"/>.</summary>
     /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
@@ -223,11 +318,24 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken ct)
+        => RenderAsync(seconds, variablesJson, clips, requirePixels: false, ct);
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names, with the frame in memory where <paramref name="requirePixels"/> says so.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clips">As in the overload without <paramref name="requirePixels"/>.</param>
+    /// <param name="requirePixels">
+    /// Gives the pixels even where the page hands frames over as textures: for a caller that could not open the last texture it got.
+    /// </param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(clips);
         return RenderAsync(
-            seconds,
-            variablesJson,
             new HtmlRenderFrameRequest
             {
                 PageId = _pageId,
@@ -236,6 +344,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 ClipIds = [.. clips.ClipIds],
                 IncludePage = clips.IncludesPage,
                 Slot = 0,
+                RequirePixels = requirePixels,
             },
             ct);
     }
@@ -283,7 +392,7 @@ public sealed class HtmlPage : IAsyncDisposable
         }
     }
 
-    private async Task<HtmlPageFrame> RenderAsync(double seconds, string? variablesJson, HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+    private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -307,6 +416,21 @@ public sealed class HtmlPage : IAsyncDisposable
                 ct);
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
+
+            if (response.SharedTexture is { } shared)
+            {
+                if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
+                {
+                    throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
+                }
+
+                // The pixels stay on the GPU: there is nothing to copy out.
+                var texture = new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
+                return new HtmlPageFrame(
+                    texture,
+                    new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, 0, worker),
+                    response.Warnings);
+            }
 
             int length = checked(response.PixelWidth * response.PixelHeight * 4);
             byte[] pixels = ArrayPool<byte>.Shared.Rent(length);
@@ -371,6 +495,14 @@ public sealed class HtmlPage : IAsyncDisposable
             _renderGate.Release();
         }
     }
+
+    /// <summary>The kind of texture that the worker's name for it stands for, or null for a name this library does not know.</summary>
+    internal static HtmlSharedTextureKind? ParseSharedTextureKind(string? name) => name switch
+    {
+        "iosurface" => HtmlSharedTextureKind.IOSurface,
+        "win32" => HtmlSharedTextureKind.Win32Handle,
+        _ => null,
+    };
 
     private static unsafe void CopyOut(SharedMemoryBuffer buffer, byte[] destination, int length)
     {

@@ -45,6 +45,40 @@ clips that paint, from the lowest, with boxes in one stacking context in the ord
 a group together only where the timeline agrees with that order, so that a layer the user moved in the timeline is still in front.
 A clip that is drawn alone, or one that the engine could not group, does not blend with the others (`mix-blend-mode` and
 `backdrop-filter` see nothing behind it), which is left to the timeline that composes the pictures.
+A frame of some clips is handed over as the frame of the whole page is: as a texture of the GPU where the page has them
+(below), and as pixels in the shared memory otherwise.
+
+## Frames as textures of the GPU
+
+Reading every frame back into memory (`OnPaint`) and uploading it again costs time, most where the GPU and the CPU do not share memory.
+Where CEF draws on the GPU and the system gives the worker a way to share a texture, the host can ask for the frames as textures
+(`HtmlPageOptions.SharedTextures`; `CefHtmlPageProvider` asks, unless `BEUTL_HTML_SHARED_TEXTURE=0`), and the worker turns on CEF's
+`shared_texture_enabled` for the page. CEF then calls `OnAcceleratedPaint` with a texture that it lends for the length of the callback,
+and draws into it again afterwards, so the worker copies it, on the GPU, inside the callback, into a texture of its own that the host
+opens, and answers with its handle instead of writing the pixels to the shared memory.
+
+| System | What happens | Why |
+| --- | --- | --- |
+| macOS | Textures. An IOSurface per frame, copied by a blit on a Metal queue, named by its id; the renderer samples it as a Metal texture of the device Skia renders on | `OnAcceleratedPaint` delivers BGRA IOSurfaces with the sandbox on, and the pixels equal those of `OnPaint` |
+| Windows | Textures. A D3D11 texture per frame, copied by the GPU on a device of the worker's, shared by an NT handle that the worker duplicates into the host process; the renderer opens it as a Vulkan image (`VK_KHR_external_memory_win32`) of the device Skia renders on | `OnAcceleratedPaint` delivers NT handles of D3D11 textures. Where the renderer's device is on another adapter than CEF's, or cannot import the handle type, the open fails and the page falls back to memory |
+| Linux | Memory | The worker starts CEF with a software compositor (`disable-gpu`, `ozone-platform=headless`), and CEF then calls `OnPaint` even with `shared_texture_enabled` on |
+
+The memory path is the fallback everywhere. A page is opened in memory when the system has no way to share a texture or the host
+did not ask. When making a texture fails in the worker (`BEUTL_CEF_TEST_SHARED_TEXTURE_FAILURE=export` makes it), that frame and the
+ones after it are read into the shared memory, and the answer says so. When the host cannot open a texture it was told about (`unopenable`
+makes that), it asks again for the same frame as pixels and asks for pixels from then on. Only a frame that a request waits for is
+copied: the begin frames that run before it draw frames that are replaced, and they are lent and gone.
+`BEUTL_CEF_TEST_SHARED_TEXTURE_LOG=<file>` makes the worker note each frame it is asked to copy or to read in that file, one line each,
+for the tests that count them.
+
+On Windows a handle is the host's alone: the worker duplicates it into the host process, which owns it and closes it with the frame.
+
+On macOS the surfaces are global, which is how a process that was not started through a Mach port opens one by its id. A global
+surface can be looked up by any process of the same user that guesses its id, for as long as anything holds a reference to it: the
+worker, the host while the frame is in its cache, and any process that opened it and kept it. The worker keeps a surface only until
+the host asks for the next frame (by then the host has opened it and holds a reference of its own), which ends the worker's hold and
+no one else's: the surface lives until the host's frame leaves its cache. `BEUTL_HTML_SHARED_TEXTURE=0` keeps every frame off the GPU
+path.
 
 ## What a page can reach
 
@@ -80,10 +114,11 @@ it, as a .NET program on Unix has no way to change the one it starts children wi
 | `Hosting/CefMainThread.cs` | The main thread, CEF's external message pump, and a `SynchronizationContext` for it |
 | `Hosting/PageSession.cs` | One page: open, wait for the contract, seek, paint barrier, variables |
 | `Hosting/PageHandlers.cs`, `PageFiles.cs` | The handlers CEF calls for a page, the request policy, and the page's files |
+| `Hosting/SharedTextureExporter.cs`, `MacSharedTextureExporter.cs` | Copying a frame that CEF lends as a texture into one the host can open |
 | `Interop/` | A small binding of the CEF C API; `CefStructs.g.cs` is generated, see below |
 
-CEF's C API is called directly (no CefGlue): the worker needs a dozen interfaces, the binding is pinned to the headers of the
-build it downloads, and it leaves room for the shared GPU textures of `OnAcceleratedPaint`.
+CEF's C API is called directly (no CefGlue): the worker needs a dozen interfaces, and the binding is pinned to the headers of the
+build it downloads. `cef_accelerated_paint_info_t` differs by system and is declared by hand in `Interop/PlatformStructs.cs`.
 
 ## Moving to another CEF build
 
@@ -104,3 +139,4 @@ takes `w=;h=;scale=;times=;out=`. Environment variables for diagnosis:
 | `BEUTL_CEF_LOG` | Write Chromium's log to this file |
 | `BEUTL_CEF_TRACE=1` | Log the timing of each step of a frame |
 | `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS |
+| `BEUTL_HTML_SHARED_TEXTURE=0` | Read every frame into memory (read by the host, `CefHtmlPageProvider`) |
