@@ -1,4 +1,6 @@
-﻿using Beutl.Editor;
+﻿using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
@@ -7,8 +9,6 @@ using Beutl.IO;
 using Beutl.Media.Source;
 using Beutl.Serialization;
 using Beutl.Services;
-using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
