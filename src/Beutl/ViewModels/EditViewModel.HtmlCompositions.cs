@@ -132,7 +132,8 @@ public sealed partial class EditViewModel
                     path => HtmlCompositionFiles.GetMediaLength(decoders, path),
                     (path, kind) => HtmlCompositionFiles.GetMediaSize(decoders, path, kind),
                     decoders.HtmlPages,
-                    (editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height));
+                    (editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height),
+                    HtmlCompositionFiles.IsAnimatedImage);
             }
         }
 

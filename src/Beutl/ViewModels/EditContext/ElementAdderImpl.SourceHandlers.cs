@@ -524,7 +524,8 @@ internal sealed partial class ElementAdderImpl
                 path => HtmlCompositionFiles.GetMediaLength(Decoders, path),
                 (path, kind) => HtmlCompositionFiles.GetMediaSize(Decoders, path, kind),
                 Decoders.HtmlPages,
-                (_context.Scene.FrameSize.Value.Width, _context.Scene.FrameSize.Value.Height));
+                (_context.Scene.FrameSize.Value.Width, _context.Scene.FrameSize.Value.Height),
+                HtmlCompositionFiles.IsAnimatedImage);
             HtmlCompositionImport import = await Task.Run(
                 () => HtmlCompositionImporter.Prepare(fileName, services, cancellationToken),
                 cancellationToken);

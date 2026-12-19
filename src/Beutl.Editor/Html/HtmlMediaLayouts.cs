@@ -7,11 +7,13 @@ namespace Beutl.Editor.Html;
 /// <param name="MediaSize">The size in pixels of the picture of an image or a video by its path, as Beutl draws it, or null.</param>
 /// <param name="Pages">Opens the page of the composition in a browser, to ask where it lays out the images and the videos.</param>
 /// <param name="FallbackPageSize">The size of the page when the composition does not say: the size of the scene it goes into.</param>
+/// <param name="IsAnimated">Whether the picture of an image file by its path has more than one frame, such as an animated GIF.</param>
 internal sealed record HtmlCompositionServices(
     Func<string, double?>? MediaLength = null,
     Func<string, HtmlClipKind, (double Width, double Height)?>? MediaSize = null,
     IHtmlPageProvider? Pages = null,
-    (int Width, int Height)? FallbackPageSize = null);
+    (int Width, int Height)? FallbackPageSize = null,
+    Func<string, bool>? IsAnimated = null);
 
 /// <summary>
 /// Lets an image or a video of a composition look the same as an element of Beutl's own as it does in the page: it asks the browser
@@ -27,8 +29,12 @@ internal sealed record HtmlCompositionServices(
 /// </remarks>
 internal static class HtmlMediaLayouts
 {
-    // Where in the clip the browser is asked: just after it starts, and at the quarters, and just before it ends.
-    private static readonly double[] s_samples = [0.02, 0.25, 0.5, 0.75, 0.98];
+    // Where in the clip the browser is asked besides its first and last frames: at the quarters.
+    private static readonly double[] s_samples = [0.25, 0.5, 0.75];
+
+    // How far inside the clip its first and last frames are asked, where a fade or a move in or out is: a frame at 60 frames a second,
+    // so that a short fade at either end of a long clip is seen.
+    private const double EdgeSeconds = 1d / 60;
 
     /// <param name="plan">The plan of the composition.</param>
     /// <param name="services">What the editor can tell about the files and the browser.</param>
@@ -130,10 +136,12 @@ internal static class HtmlMediaLayouts
         double start = item.Start.ToSeconds();
         double length = Math.Max(item.Length.ToSeconds(), 1d / 30);
 
-        var samples = new List<HtmlClipMeasure>(s_samples.Length);
-        foreach (double fraction in s_samples)
+        double edge = Math.Min(EdgeSeconds, length / 4);
+        double[] times = [start + edge, .. s_samples.Select(fraction => start + (length * fraction)), start + length - edge];
+        var samples = new List<HtmlClipMeasure>(times.Length);
+        foreach (double time in times)
         {
-            IReadOnlyList<HtmlClipMeasure>? measured = page.MeasureClips(start + (length * fraction), null, [item.ClipId], cancellationToken);
+            IReadOnlyList<HtmlClipMeasure>? measured = page.MeasureClips(time, null, [item.ClipId], cancellationToken);
             if (measured is null)
             {
                 // A page that cannot measure says nothing; the element is drawn without the layout, as before.
@@ -148,7 +156,7 @@ internal static class HtmlMediaLayouts
 
         // What the page does that Beutl does not draw, and why the layout is not one place.
         var dropped = new List<string>();
-        bool found = samples.Count == s_samples.Length && samples.All(m => m.Found);
+        bool found = samples.Count == times.Length && samples.All(m => m.Found);
         if (!found)
         {
             dropped.Add("the page has no such element");
@@ -162,8 +170,14 @@ internal static class HtmlMediaLayouts
 
         dropped.AddRange(shown.SelectMany(m => m.Unsupported).Distinct(StringComparer.Ordinal));
 
-        (double Width, double Height)? natural = services.MediaSize?.Invoke(
-            HtmlCompositionPlanner.ResolveLocalPath(folder, clip.Source!)!, clip.Kind);
+        string source = HtmlCompositionPlanner.ResolveLocalPath(folder, clip.Source!)!;
+        (double Width, double Height)? natural = services.MediaSize?.Invoke(source, clip.Kind);
+        if (isImage && natural is not null && services.IsAnimated?.Invoke(source) == true)
+        {
+            // An image of Beutl's draws the first frame of a picture and does not play the others, which the page does.
+            dropped.Add("its picture is animated");
+        }
+
         bool cannotOpen = false;
         if (natural is null && isImage && services.MediaSize is not null)
         {
