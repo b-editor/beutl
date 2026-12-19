@@ -12,7 +12,21 @@ public sealed class HtmlRendererInstallDialogViewModel : IDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<HtmlRendererInstallDialogViewModel>();
     private readonly CancellationTokenSource _cancellation = new();
+    private readonly Func<IProgress<CefInstallProgress>, CancellationToken, Task> _install;
+    private readonly Action? _notInstalled;
     private bool _disposed;
+
+    /// <param name="notInstalled">Called when the installation was cancelled or failed, so that the person can be offered it again.</param>
+    public HtmlRendererInstallDialogViewModel(Action? notInstalled = null)
+        : this(static (progress, cancellationToken) => new CefInstaller().InstallAsync(progress, cancellationToken), notInstalled)
+    {
+    }
+
+    internal HtmlRendererInstallDialogViewModel(Func<IProgress<CefInstallProgress>, CancellationToken, Task> install, Action? notInstalled = null)
+    {
+        _install = install;
+        _notInstalled = notInstalled;
+    }
 
     public string Description => Strings.HtmlRendererInstallDescription;
 
@@ -46,8 +60,7 @@ public sealed class HtmlRendererInstallDialogViewModel : IDisposable
     {
         try
         {
-            var installer = new CefInstaller();
-            await installer.InstallAsync(new Progress(this), _cancellation.Token);
+            await _install(new Progress(this), _cancellation.Token);
             ProgressText.Value = Strings.HtmlRendererInstalled;
             IsIndeterminate.Value = false;
             ProgressValue.Value = ProgressMax.Value;
@@ -58,12 +71,14 @@ public sealed class HtmlRendererInstallDialogViewModel : IDisposable
             _logger.LogWarning("The installation of CEF was canceled");
             ProgressText.Value = MessageStrings.Canceled;
             IsIndeterminate.Value = false;
+            _notInstalled?.Invoke();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "CEF could not be installed");
             ProgressText.Value = string.Format(Strings.HtmlRendererInstallFailed, ex.Message);
             IsIndeterminate.Value = false;
+            _notInstalled?.Invoke();
         }
         finally
         {

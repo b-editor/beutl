@@ -15,9 +15,11 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics;
+using Beutl.Html;
 using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.PropertyAdapters;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.Dialogs;
 using Beutl.Views.Dialogs;
@@ -192,6 +194,58 @@ public sealed class HtmlClipEditorTests
         await Task.Delay(350);
         HeadlessTestHelpers.Render(3);
         HeadlessCapture.SaveIfRequested(window, "HtmlClip", "properties");
+    }
+
+    [AvaloniaTest]
+    public async Task An_installation_that_was_cancelled_or_failed_says_so_to_be_offered_again()
+    {
+        int notInstalled = 0;
+        using var cancelled = new HtmlRendererInstallDialogViewModel(
+            static (progress, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken), () => notInstalled++);
+        cancelled.Start();
+        cancelled.Cancel();
+        await cancelled.Installation!;
+        Assert.That(notInstalled, Is.EqualTo(1), "a cancelled installation");
+
+        using var failed = new HtmlRendererInstallDialogViewModel(
+            static (progress, cancellationToken) => throw new IOException("There is no room left."), () => notInstalled++);
+        failed.Start();
+        await failed.Installation!;
+        Assert.That(notInstalled, Is.EqualTo(2), "a failed installation");
+
+        using var installed = new HtmlRendererInstallDialogViewModel(static (progress, cancellationToken) => Task.CompletedTask, () => notInstalled++);
+        installed.Start();
+        await installed.Installation!;
+        Assert.That(notInstalled, Is.EqualTo(2), "an installation that succeeded is not offered again");
+    }
+
+    [AvaloniaTest]
+    public void The_install_notification_comes_again_after_an_installation_that_ended_without_the_browser()
+    {
+        if (!CefInstaller.IsSupported)
+        {
+            Assert.Ignore("CEF is not offered for this operating system and processor.");
+        }
+
+        using var notifications = new NotificationCapture();
+        var policy = new HtmlRendererInstallPolicy(notifications);
+        string? previous = Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable);
+        // A folder that holds no CEF, so that none is installed.
+        Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, _directory);
+        try
+        {
+            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
+            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
+            Assert.That(notifications.All, Has.Count.EqualTo(1), "One notification, however many frames ask.");
+
+            policy.OfferAgain();
+            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
+            Assert.That(notifications.All, Has.Count.EqualTo(2), "After an installation that did not finish, the next page asks again.");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, previous);
+        }
     }
 
     [AvaloniaTest]
