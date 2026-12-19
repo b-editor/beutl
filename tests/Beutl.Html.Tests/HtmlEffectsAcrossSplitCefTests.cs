@@ -61,6 +61,36 @@ public sealed class HtmlEffectsAcrossSplitCefTests
     }
 
     [Test]
+    public void Clips_with_nothing_of_beutl_s_between_them_are_one_render_and_the_page_composes_what_they_read()
+    {
+        // The baseline of the cases below: no element of Beutl's, so there is nothing that the page cannot see, and no clip needs more than
+        // the render of the page.
+        string folder = Page("composition-split");
+        var counter = new CountingHtmlPageProvider(_provider);
+        WithScene(counter, folder, (_, renderer) =>
+        {
+            using IHtmlPage page = _provider.Open(new HtmlPageRequest(folder, "index.html", Width, Height), CancellationToken.None);
+            counter.Reset();
+            using Bitmap frame = RenderAt(renderer, 1);
+            using Bitmap reference = Whole(page, 1);
+            SaveIfRequested(frame, "grouped-scene");
+            SaveIfRequested(reference, "whole-page");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(
+                    counter.Draws.Select(d => d.Parts?.ToString()),
+                    Is.EqualTo(new[] { "page+glass+label+mult+stripes" }),
+                    "one render, in which a clip that reads what is behind it reads the clips below it");
+                Assert.That(counter.Questions.Select(q => q.Styles), Is.All.False, "the styles of clips that have nothing under them are not asked for");
+                AssertNear(Pixel(frame, 300, 80), Pixel(reference, 300, 80), "the box that multiplies", tolerance: 6);
+                AssertNear(Pixel(frame, 100, 132), Pixel(reference, 100, 132), "the glass over the edge of the stripes", tolerance: 6);
+                AssertNear(Pixel(frame, 120, 165), Pixel(reference, 120, 165), "the label", tolerance: 6);
+            }
+        });
+    }
+
+    [Test]
     public void A_backdrop_filter_right_above_a_split_blurs_what_beutl_drew_below_it_inside_its_box()
     {
         // The gray rectangle is between the stripes and the glass. Its bottom edge is inside the glass, and its right edge is a little
