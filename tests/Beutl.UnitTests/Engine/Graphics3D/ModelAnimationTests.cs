@@ -442,6 +442,71 @@ public sealed class ModelAnimationTests
     }
 
     [Test]
+    public void Position_tolerance_counts_the_scale_of_the_parents()
+    {
+        const int frames = 120;
+        float[] times = [.. Enumerable.Range(0, frames).Select(i => i / 60f)];
+        Vector3[] positions =
+        [
+            .. Enumerable.Range(0, frames).Select(i => new Vector3(
+                0.05f * MathF.Cos(i * MathF.Tau / frames), 0.05f * MathF.Sin(i * MathF.Tau / frames), 0)),
+        ];
+        string path = Path.Combine(_root, "scaled-parent.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 0.01f, 0, 0, 0, 0.01f, 0]))],
+            [Node("Parent", children: [1], scale: [100, 100, 100]), Node("Part", mesh: 0)],
+            [0],
+            [new GltfAnimation("Circle", [VectorChannel(1, "translation", times, positions)])]);
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+
+        ImmutableArray<ModelAnimationKey> track = source.RootNode!.Children.Single().Animations[0]!.Position;
+
+        for (int i = 0; i < frames; i++)
+        {
+            var expected = new Vector3(positions[i].X, -positions[i].Y, 0);
+            float error = 100 * Vector3.Distance(EvaluateVectorTrack(track, times[i]), expected);
+            Assert.That(error, Is.LessThan(0.001f * ModelSize(source)), $"frame {i}");
+        }
+    }
+
+    [Test]
+    public void Small_scale_is_animated_beside_a_large_one()
+    {
+        string path = Path.Combine(_root, "small-scale.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Large", mesh: 0, scale: [100, 100, 100]), Node("Small", mesh: 0, scale: [0.01f, 0.01f, 0.01f])],
+            [0, 1],
+            [new GltfAnimation("Grow", [VectorChannel(1, "scale", [0f, 1f], [0.01f, 0.01f, 0.01f, 0.02f, 0.02f, 0.02f])])]);
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        ModelNodeAnimation? animation = source.RootNode!.Children.Single(node => node.Name == "Small").Animations[0];
+        Assert.That(animation?.Scale.Select(key => key.Value),
+            Is.EqualTo(new[] { new Vector3(0.01f), new Vector3(0.02f) }));
+    }
+
+    [Test]
+    public void An_animation_that_starts_mirrored_stays_mirrored()
+    {
+        string path = Path.Combine(_root, "flip.gltf");
+        WriteGltf(path,
+            [MeshDef("PartMesh", Primitive([0, 0, 0, 1, 0, 0, 0, 1, 0]))],
+            [Node("Part", mesh: 0)],
+            [0],
+            [new GltfAnimation("Flip", [VectorChannel(0, "scale", [0f, 1f], [-1, 1, 1, 1, 1, 1])])]);
+        var source = new ModelSource();
+
+        source.ReadFrom(new Uri(path));
+
+        ModelNodeAnimation animation = source.RootNode!.Animations[0]!;
+        Assert.That(animation.Scale.Select(key => key.Value), Is.EqualTo(new[] { new Vector3(-1, 1, 1), Vector3.One }));
+        Assert.That(animation.Rotation, Is.Empty);
+    }
+
+    [Test]
     public void Constant_animations_are_dropped_at_rest_and_kept_as_one_key_otherwise()
     {
         const int frames = 250;

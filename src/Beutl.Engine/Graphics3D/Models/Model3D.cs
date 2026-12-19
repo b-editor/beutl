@@ -218,20 +218,16 @@ public sealed partial class Model3D : Group3D
             Children.Add(CreateNodeObject(source, plan));
     }
 
-    internal sealed record ModelNodePlan(
-        ModelNode Node,
-        int MeshIndex,
-        ImmutableArray<ModelNodePlan> Children);
+    /// <param name="MeshIndex">The mesh that the object shows, or -1 for a group.</param>
+    private sealed record ModelNodePlan(ModelNode Node, int MeshIndex, ImmutableArray<ModelNodePlan> Children);
 
     private static ImmutableArray<ModelNodePlan> CreateNodePlans(ModelSource source, ModelNode root)
     {
         if (CreateNodePlan(source, root) is not { } result)
             return [];
 
-        if (result.MeshIndex < 0 && result.Node.Name == null && !IsAnimated(result.Node)
-            && IsIdentity(result.Node))
-            return result.Children;
-        return [result];
+        // The model itself already groups what the file has at its top.
+        return result.MeshIndex < 0 && HasNoEffect(result.Node) ? result.Children : [result];
     }
 
     // The object of a node with everything below it, or null when there is no mesh.
@@ -254,7 +250,7 @@ public sealed partial class Model3D : Group3D
             children.Add(new ModelNodePlan(node, meshIndex, []));
         foreach (ModelNodePlan child in childPlans)
             children.Add(child);
-        if (node.Name == null && !IsAnimated(node) && IsIdentity(node) && children.Count == 1)
+        if (children.Count == 1 && HasNoEffect(node))
             return children[0];
         return new ModelNodePlan(node, -1, children.ToImmutable());
     }
@@ -293,8 +289,11 @@ public sealed partial class Model3D : Group3D
         return group;
     }
 
+    private static bool HasNoEffect(ModelNode node)
+        => node.Name == null && IsIdentity(node) && !IsAnimated(node);
+
     private static bool IsAnimated(ModelNode node)
-        => !node.Animations.IsDefaultOrEmpty && node.Animations.Any(animation => animation is not null);
+        => node.Animations.Any(animation => animation != null);
 
     private static bool IsIdentity(ModelNode node)
         => node.Position == Vector3.Zero

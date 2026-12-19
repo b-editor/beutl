@@ -1,7 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Numerics;
 using Beutl.Animation;
-using Beutl.Animation.Easings;
 using Beutl.Engine;
 using Beutl.Media;
 
@@ -9,196 +8,114 @@ namespace Beutl.Graphics3D.Models;
 
 public sealed partial class Model3D
 {
-    internal bool CanApplyAnimation()
-    {
-        if (Source.Value is not { } source || source.RootNode is not { } root)
-            return false;
-        return FindTargets(source, root).Count > 0;
-    }
-
+    /// <summary>
+    /// Gets the indices of the file's animations that move a part of the model.
+    /// </summary>
     internal IReadOnlyList<int> AnimatableAnimationIndices()
     {
-        if (Source.Value is not { } source || source.RootNode is not { } root
-            || source.AnimationNames is not { } names || names.Count == 0)
+        if (Source.Value is not { RootNode: { } root, AnimationNames: { } names } source)
             return [];
 
         ImmutableArray<ModelNodePlan> plans = CreateNodePlans(source, root);
-        var indices = new List<int>();
-        for (int i = 0; i < names.Count; i++)
-        {
-            if (PlanHasAnimation(plans, i))
-                indices.Add(i);
-        }
+        return [.. Enumerable.Range(0, names.Count).Where(index => plans.Any(plan => Moves(plan, index)))];
 
-        return indices;
+        static bool Moves(ModelNodePlan plan, int index)
+            => (!plan.Node.Animations.IsEmpty && plan.Node.Animations[index] != null)
+                || plan.Children.Any(child => Moves(child, index));
     }
+
+    internal bool CanApplyAnimation() => FindAnimationTargets().Count > 0;
 
     internal void ApplyAnimation(int index)
     {
-        if (Source.Value is not { } source || source.RootNode is not { } root
-            || source.AnimationNames is not { } names || (uint)index >= (uint)names.Count)
-            return;
-
-        foreach (var (node, obj) in FindTargets(source, root))
+        foreach (var (node, target) in FindAnimationTargets())
         {
-            ModelNodeAnimation? entry = GetAnimation(node, index);
-            ApplyAnimationTrack(
-                obj.Position,
-                entry?.Position ?? default,
-                HasOtherTrack(node, index, static animation => animation.Position));
-            ApplyAnimationTrack(
-                obj.Rotation,
-                entry?.Rotation ?? default,
-                HasOtherTrack(node, index, static animation => animation.Rotation));
-            ApplyAnimationTrack(
-                obj.Scale,
-                entry?.Scale ?? default,
-                HasOtherTrack(node, index, static animation => animation.Scale));
-        }
-    }
-
-    private static bool PlanHasAnimation(ImmutableArray<ModelNodePlan> plans, int index)
-    {
-        foreach (ModelNodePlan plan in plans)
-        {
-            if (HasAnimation(plan.Node, index) || PlanHasAnimation(plan.Children, index))
-                return true;
+            Apply(target.Position, node.Animations, static animation => animation.Position);
+            Apply(target.Rotation, node.Animations, static animation => animation.Rotation);
+            Apply(target.Scale, node.Animations, static animation => animation.Scale);
         }
 
-        return false;
-    }
-
-    private static bool HasAnimation(ModelNode node, int index)
-        => !node.Animations.IsDefaultOrEmpty
-            && (uint)index < (uint)node.Animations.Length
-            && node.Animations[index] is not null;
-
-    private static ModelNodeAnimation? GetAnimation(ModelNode node, int index)
-        => !node.Animations.IsDefaultOrEmpty && (uint)index < (uint)node.Animations.Length
-            ? node.Animations[index]
-            : null;
-
-    private static bool HasOtherTrack(
-        ModelNode node, int index, Func<ModelNodeAnimation, ImmutableArray<ModelAnimationKey>> track)
-    {
-        if (node.Animations.IsDefaultOrEmpty)
-            return false;
-        for (int i = 0; i < node.Animations.Length; i++)
+        void Apply(
+            IExpressionProperty<Vector3> property,
+            ImmutableArray<ModelNodeAnimation?> animations,
+            Func<ModelNodeAnimation, ImmutableArray<ModelAnimationKey>> getKeys)
         {
-            if (i == index || node.Animations[i] is not { } animation)
-                continue;
-            if (!track(animation).IsDefaultOrEmpty)
-                return true;
-        }
-
-        return false;
-    }
-
-    private static void ApplyAnimationTrack(
-        IExpressionProperty<Vector3> property,
-        ImmutableArray<ModelAnimationKey> track,
-        bool hasOtherTrack)
-    {
-        if (!track.IsDefaultOrEmpty)
-        {
-            var animation = new KeyFrameAnimation<Vector3> { UseGlobalClock = { Value = false } };
-            foreach (ModelAnimationKey key in track)
+            ImmutableArray<ModelAnimationKey> keys = animations[index] is { } chosen ? getKeys(chosen) : [];
+            if (!keys.IsEmpty)
             {
-                animation.KeyFrames.Add(new KeyFrame<Vector3>
+                var animation = new KeyFrameAnimation<Vector3>();
+                foreach (ModelAnimationKey key in keys)
                 {
-                    KeyTime = { Value = MediaTime.FromSeconds(key.Time) },
-                    Value = { Value = key.Value },
-                    Easing = { Value = new LinearEasing() },
-                });
-            }
+                    animation.KeyFrames.Add(new KeyFrame<Vector3>
+                    {
+                        KeyTime = { Value = MediaTime.FromSeconds(key.Time) },
+                        Value = { Value = key.Value },
+                    });
+                }
 
-            property.SetKeyFrameAnimation(animation);
-        }
-        else if (hasOtherTrack)
-        {
-            property.SetKeyFrameAnimation<Vector3>(null);
+                property.SetKeyFrameAnimation(animation);
+            }
+            else if (animations.Any(animation => animation != null && !getKeys(animation).IsEmpty))
+            {
+                // The key frames there come from another animation of the file.
+                property.SetKeyFrameAnimation<Vector3>(null);
+            }
         }
     }
 
-    private Dictionary<ModelNode, Object3D> FindTargets(ModelSource source, ModelNode root)
+    // The objects of the animated nodes. Only meshes know their node, so the groups are found as their parents.
+    private Dictionary<ModelNode, Object3D> FindAnimationTargets()
     {
         var targets = new Dictionary<ModelNode, Object3D>(ReferenceEqualityComparer.Instance);
-        ImmutableArray<ModelNodePlan> plans = CreateNodePlans(source, root);
-        if (plans.IsDefaultOrEmpty)
+        if (Source.Value is not { RootNode: { } root, AnimationNames: not null } source)
             return targets;
 
-        var parents = new Dictionary<Object3D, Group3D>(ReferenceEqualityComparer.Instance);
-        IndexChildren(this);
-        var path = new List<ModelNodePlan>();
-        foreach (ModelNodePlan plan in plans)
-            VisitPlan(plan, path);
-        return targets;
-
-        void IndexChildren(Group3D group)
+        var groups = new List<Group3D>();
+        var entries = new List<(MeshObject3D Child, Group3D Owner)>();
+        CollectDescendants(this, groups, entries);
+        var owners = new Dictionary<Object3D, Group3D>(ReferenceEqualityComparer.Instance);
+        foreach (Group3D group in groups)
         {
             foreach (Object3D child in group.Children)
-            {
-                parents[child] = group;
-                if (child is Group3D childGroup and not Model3D)
-                    IndexChildren(childGroup);
-            }
+                owners[child] = group;
         }
 
-        void VisitPlan(ModelNodePlan plan, List<ModelNodePlan> ancestors)
+        var meshes = new Dictionary<string, MeshObject3D>(StringComparer.Ordinal);
+        foreach ((MeshObject3D child, _) in entries)
         {
-            ancestors.Add(plan);
-            if (plan.MeshIndex >= 0)
-            {
-                VisitMesh(plan, ancestors);
-            }
-            else
-            {
-                foreach (ModelNodePlan child in plan.Children)
-                    VisitPlan(child, ancestors);
-            }
-
-            ancestors.RemoveAt(ancestors.Count - 1);
+            // Baked vertices already hold the transforms of the nodes.
+            if (Origin(child) >= 0 && child.Mesh.Value is ModelMesh { IsLocal: true, SourceNode: { } node })
+                meshes.TryAdd(node, child);
         }
 
-        void VisitMesh(ModelNodePlan meshPlan, List<ModelNodePlan> ancestors)
+        var path = new Stack<ModelNode>();
+        foreach (ModelNodePlan plan in CreateNodePlans(source, root))
+            Visit(plan);
+        return targets;
+
+        void Visit(ModelNodePlan plan)
         {
-            string sourceNode = source.GetMeshNode(meshPlan.MeshIndex);
-            Object3D? sceneMesh = null;
-            foreach (Object3D candidate in parents.Keys)
+            path.Push(plan.Node);
+            foreach (ModelNodePlan child in plan.Children)
+                Visit(child);
+
+            if (plan.MeshIndex >= 0 && meshes.TryGetValue(source.GetMeshNode(plan.MeshIndex), out MeshObject3D? mesh))
             {
-                if (candidate is MeshObject3D meshObject
-                    && meshObject.Mesh.Value is ModelMesh mesh
-                    && mesh.IsLocal
-                    && mesh.SourceChildId == meshObject.Id.Value
-                    && mesh.SourceNode == sourceNode)
+                var objects = new List<Object3D>();
+                for (Object3D current = mesh; current != this; current = owners[current])
+                    objects.Add(current);
+
+                // Another depth means that the user has put the part somewhere else.
+                if (objects.Count == path.Count)
                 {
-                    sceneMesh = meshObject;
-                    break;
+                    foreach (var (node, target) in path.Zip(objects))
+                    {
+                        if (IsAnimated(node)) targets[node] = target;
+                    }
                 }
             }
 
-            if (sceneMesh is null)
-                return;
-
-            var scenePath = new List<Object3D>();
-            Object3D? current = sceneMesh;
-            while (current is not null && current != this)
-            {
-                scenePath.Add(current);
-                if (!parents.TryGetValue(current, out Group3D? parent))
-                {
-                    scenePath.Clear();
-                    break;
-                }
-
-                current = parent;
-            }
-
-            if (current != this || scenePath.Count != ancestors.Count)
-                return;
-
-            for (int i = 0; i < scenePath.Count; i++)
-                targets[ancestors[ancestors.Count - 1 - i].Node] = scenePath[i];
+            path.Pop();
         }
     }
 }

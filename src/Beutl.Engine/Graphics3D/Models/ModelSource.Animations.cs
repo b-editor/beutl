@@ -10,6 +10,7 @@ public partial class ModelSource
 {
     private const double DefaultTicksPerSecond = 25;
     private const double MinimumKeyDistance = 1.0 / 240.0;
+    // Relative to the size of the model and to the scale of the node.
     private const float PositionTolerance = 0.0005f;
     private const float ScaleTolerance = 0.001f;
     private const float RotationToleranceDegrees = 0.1f;
@@ -18,53 +19,25 @@ public partial class ModelSource
 
     private readonly record struct ChainNode(string RawName, NodeTransform Rest);
 
+    /// <param name="Chain">The node and the FBX pivots above it, from the node outwards.</param>
     private sealed record NodeSourceInfo(
         ModelNode Node,
         ImmutableArray<ChainNode> Chain,
         bool ParentMirrored,
         bool Mirrored,
         bool IsRoot,
-        ImmutableArray<NodeSourceInfo> Children)
-    {
-        public bool HasMeshBelow { get; init; }
-    }
+        bool HasMeshBelow,
+        ImmutableArray<NodeSourceInfo> Children);
 
-    private sealed class AnimationChannelData
-    {
-        public required (double Time, Vector3 Value)[] PositionKeys { get; init; }
-        public required (double Time, Quaternion Value)[] RotationKeys { get; init; }
-        public required (double Time, Vector3 Value)[] ScaleKeys { get; init; }
-    }
-
-    private readonly record struct TrackPoint(double Time, Vector3 Value, bool Added);
-
-    private readonly record struct QuaternionTrackPoint(double Time, Quaternion Value, bool Added);
+    private sealed record AnimationChannel(
+        (double Time, Vector3 Value)[] Position,
+        (double Time, Quaternion Value)[] Rotation,
+        (double Time, Vector3 Value)[] Scale);
 
     private static NodeTransform DecomposeRest(Matrix4x4 matrix)
     {
-        if (Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 translation)
-            && float.IsFinite(scale.X) && float.IsFinite(scale.Y) && float.IsFinite(scale.Z)
-            && float.IsFinite(translation.X) && float.IsFinite(translation.Y) && float.IsFinite(translation.Z))
-        {
-            return new NodeTransform(scale, NormalizeRotation(rotation), translation);
-        }
-
-        var x = new Vector3(matrix.M11, matrix.M12, matrix.M13);
-        var y = new Vector3(matrix.M21, matrix.M22, matrix.M23);
-        var z = new Vector3(matrix.M31, matrix.M32, matrix.M33);
-        scale = new Vector3(x.Length(), y.Length(), z.Length());
-        rotation = Quaternion.Identity;
-        if (scale.X > 0 && scale.Y > 0 && scale.Z > 0)
-        {
-            var normalized = new Matrix4x4(
-                x.X / scale.X, x.Y / scale.X, x.Z / scale.X, 0,
-                y.X / scale.Y, y.Y / scale.Y, y.Z / scale.Y, 0,
-                z.X / scale.Z, z.Y / scale.Z, z.Z / scale.Z, 0,
-                0, 0, 0, 1);
-            rotation = NormalizeRotation(Quaternion.CreateFromRotationMatrix(normalized));
-        }
-
-        return new NodeTransform(scale, rotation, matrix.Translation);
+        Matrix4x4.Decompose(matrix, out Vector3 scale, out Quaternion rotation, out Vector3 translation);
+        return new NodeTransform(scale, rotation, translation);
     }
 
     private static unsafe IReadOnlyList<string?>? ReadAnimationNames(Scene* scene)
@@ -73,822 +46,295 @@ public partial class ModelSource
             return null;
 
         var names = new string?[scene->MNumAnimations];
-        for (uint i = 0; i < scene->MNumAnimations; i++)
+        for (int i = 0; i < names.Length; i++)
         {
             string name = scene->MAnimations[i]->MName.AsString;
-            names[i] = string.IsNullOrEmpty(name) ? null : name;
+            names[i] = string.IsNullOrWhiteSpace(name) ? null : name;
         }
 
         return names;
     }
 
-    private unsafe ModelNode ReadNodeAnimations(Scene* scene, NodeSourceInfo root)
+    private unsafe ModelNode ReadNodeAnimations(Assimp assimp, Scene* scene, NodeSourceInfo root)
     {
-        int animationCount = (int)scene->MNumAnimations;
-        if (animationCount == 0)
+        if (scene->MNumAnimations == 0)
             return root.Node;
 
-        var neededNames = new HashSet<string>(StringComparer.Ordinal);
-        CollectNeededChainNames(root, neededNames);
+        // Only what moves a mesh is read, so that the joints of a skeleton cost nothing.
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        CollectAnimatableNames(root, names);
 
-        float modelSize = GetModelSize();
-        float maxRestScale = GetMaxRestScale(root);
-        Quaternion rootRotation = NormalizeRotation(Quaternion.CreateFromRotationMatrix(_toYUp));
-
-        var animationChannels = new Dictionary<string, AnimationChannelData>?[animationCount];
-        for (int animationIndex = 0; animationIndex < animationCount; animationIndex++)
+        // .NET loads version 6 of the library on Windows and version 5 elsewhere, whose rotation keys lack the
+        // interpolation that the binding declares.
+        int rotationKeySize = assimp.GetVersionMajor() >= 6 ? sizeof(QuatKey) : sizeof(double) + sizeof(Quaternion);
+        var animations = new Dictionary<string, AnimationChannel>[scene->MNumAnimations];
+        for (int i = 0; i < animations.Length; i++)
         {
-            AssimpAnimation* animation = scene->MAnimations[animationIndex];
-            double ticksPerSecond = animation->MTicksPerSecond;
-            if (ticksPerSecond == 0 || !double.IsFinite(ticksPerSecond))
-                ticksPerSecond = DefaultTicksPerSecond;
-
-            var channels = new Dictionary<string, AnimationChannelData>(StringComparer.Ordinal);
-            for (uint channelIndex = 0; channelIndex < animation->MNumChannels; channelIndex++)
+            AssimpAnimation* animation = scene->MAnimations[i];
+            double ticksPerSecond = animation->MTicksPerSecond > 0 ? animation->MTicksPerSecond : DefaultTicksPerSecond;
+            animations[i] = new Dictionary<string, AnimationChannel>(StringComparer.Ordinal);
+            for (uint j = 0; j < animation->MNumChannels; j++)
             {
-                NodeAnim* nodeAnim = animation->MChannels[channelIndex];
-                string name = nodeAnim->MNodeName.AsString;
-                if (!neededNames.Contains(name) || channels.ContainsKey(name))
-                    continue;
-
-                channels.Add(name, ReadChannel(nodeAnim, ticksPerSecond));
+                NodeAnim* channel = animation->MChannels[j];
+                string name = channel->MNodeName.AsString;
+                if (names.Contains(name))
+                    animations[i].TryAdd(name, ReadChannel(channel, ticksPerSecond, rotationKeySize));
             }
-
-            animationChannels[animationIndex] = channels;
         }
 
-        return AttachAnimations(
-            root, animationChannels, modelSize, MathF.Max(maxRestScale, float.Epsilon), rootRotation);
+        (Vector3 Min, Vector3 Max)[] bounds = [.. GetMeshBounds()];
+        float modelSize = bounds.Length == 0 ? 0f : Vector3.Distance(
+            bounds.Select(mesh => mesh.Min).Aggregate(Vector3.Min),
+            bounds.Select(mesh => mesh.Max).Aggregate(Vector3.Max));
+        return AttachAnimations(root, animations, modelSize, Quaternion.CreateFromRotationMatrix(_toYUp));
     }
 
-    private static unsafe AnimationChannelData ReadChannel(NodeAnim* channel, double ticksPerSecond)
+    private static void CollectAnimatableNames(NodeSourceInfo info, HashSet<string> names)
     {
-        var positionKeys = new (double Time, Vector3 Value)[channel->MNumPositionKeys];
-        for (uint i = 0; i < channel->MNumPositionKeys; i++)
-        {
-            VectorKey key = channel->MPositionKeys[i];
-            Vector3 value = key.MValue;
-            positionKeys[i] = (key.MTime / ticksPerSecond, new Vector3(value.X, value.Y, value.Z));
-        }
+        if (!info.HasMeshBelow) return;
 
-        var rotationKeys = new (double Time, Quaternion Value)[channel->MNumRotationKeys];
-        // The native rotation key has no interpolation field, so its stride is smaller than the binding's struct.
-        byte* rotationKeyBytes = (byte*)channel->MRotationKeys;
-        const int rotationKeyStride = 24;
-        for (uint i = 0; i < channel->MNumRotationKeys; i++)
-        {
-            byte* key = rotationKeyBytes + (i * rotationKeyStride);
-            double time = *(double*)key;
-            float w = *(float*)(key + 8);
-            float x = *(float*)(key + 12);
-            float y = *(float*)(key + 16);
-            float z = *(float*)(key + 20);
-            rotationKeys[i] = (time / ticksPerSecond, NormalizeRotation(new Quaternion(x, y, z, w)));
-        }
-
-        var scaleKeys = new (double Time, Vector3 Value)[channel->MNumScalingKeys];
-        for (uint i = 0; i < channel->MNumScalingKeys; i++)
-        {
-            VectorKey key = channel->MScalingKeys[i];
-            Vector3 value = key.MValue;
-            scaleKeys[i] = (key.MTime / ticksPerSecond, new Vector3(value.X, value.Y, value.Z));
-        }
-
-        SortKeys(positionKeys);
-        SortRotationKeys(rotationKeys);
-        SortKeys(scaleKeys);
-
-        return new AnimationChannelData
-        {
-            PositionKeys = positionKeys,
-            RotationKeys = rotationKeys,
-            ScaleKeys = scaleKeys,
-        };
-
-        static void SortKeys((double Time, Vector3 Value)[] keys)
-        {
-            for (int i = 1; i < keys.Length; i++)
-            {
-                if (keys[i].Time < keys[i - 1].Time)
-                {
-                    Array.Sort(keys, static (a, b) => a.Time.CompareTo(b.Time));
-                    return;
-                }
-            }
-        }
-
-        static void SortRotationKeys((double Time, Quaternion Value)[] keys)
-        {
-            for (int i = 1; i < keys.Length; i++)
-            {
-                if (keys[i].Time < keys[i - 1].Time)
-                {
-                    Array.Sort(keys, static (a, b) => a.Time.CompareTo(b.Time));
-                    return;
-                }
-            }
-        }
-    }
-
-    private static void CollectNeededChainNames(NodeSourceInfo info, HashSet<string> names)
-    {
-        if (info.HasMeshBelow)
-        {
-            foreach (ChainNode chainNode in info.Chain)
-                names.Add(chainNode.RawName);
-        }
-
+        foreach (ChainNode node in info.Chain)
+            names.Add(node.RawName);
         foreach (NodeSourceInfo child in info.Children)
-            CollectNeededChainNames(child, names);
+            CollectAnimatableNames(child, names);
     }
 
-    private float GetModelSize()
+    private static unsafe AnimationChannel ReadChannel(NodeAnim* channel, double ticksPerSecond, int rotationKeySize)
     {
-        var min = new Vector3(float.PositiveInfinity);
-        var max = new Vector3(float.NegativeInfinity);
-        bool any = false;
-        foreach (var (meshMin, meshMax) in GetMeshBounds())
+        var rotation = new (double Time, Quaternion Value)[channel->MNumRotationKeys];
+        for (int i = 0; i < rotation.Length; i++)
         {
-            min = Vector3.Min(min, meshMin);
-            max = Vector3.Max(max, meshMax);
-            any = true;
+            var key = (QuatKey*)((byte*)channel->MRotationKeys + ((long)i * rotationKeySize));
+            AssimpQuaternion* value = &key->MValue;
+            var quaternion = new Quaternion(value->X, value->Y, value->Z, value->W);
+            rotation[i] = (key->MTime / ticksPerSecond,
+                quaternion.LengthSquared() > 0 ? Quaternion.Normalize(quaternion) : Quaternion.Identity);
         }
 
-        return any ? Vector3.Distance(min, max) : 0f;
-    }
+        return new AnimationChannel(
+            ReadKeys(channel->MPositionKeys, channel->MNumPositionKeys),
+            rotation,
+            ReadKeys(channel->MScalingKeys, channel->MNumScalingKeys));
 
-    private static float GetMaxRestScale(NodeSourceInfo root)
-    {
-        float max = 0f;
-        Visit(root);
-        return max;
-
-        void Visit(NodeSourceInfo info)
+        (double Time, Vector3 Value)[] ReadKeys(VectorKey* keys, uint count)
         {
-            if (info.HasMeshBelow)
-            {
-                Vector3 scale = Vector3.One;
-                foreach (ChainNode chainNode in info.Chain)
-                    scale *= chainNode.Rest.Scale;
-                max = MathF.Max(max, MathF.Max(MathF.Abs(scale.X), MathF.Max(MathF.Abs(scale.Y), MathF.Abs(scale.Z))));
-            }
-
-            foreach (NodeSourceInfo child in info.Children)
-                Visit(child);
+            var result = new (double Time, Vector3 Value)[count];
+            for (int i = 0; i < result.Length; i++)
+                result[i] = (keys[i].MTime / ticksPerSecond, keys[i].MValue);
+            return result;
         }
     }
 
+    /// <param name="size">The size of the model in the space of the parent.</param>
     private static ModelNode AttachAnimations(
-        NodeSourceInfo info,
-        Dictionary<string, AnimationChannelData>?[] animationChannels,
-        float modelSize,
-        float maxRestScale,
-        Quaternion rootRotation)
+        NodeSourceInfo info, Dictionary<string, AnimationChannel>[] animations, float size, Quaternion toYUp)
     {
-        var children = info.Children.Select(child =>
-            AttachAnimations(child, animationChannels, modelSize, maxRestScale, rootRotation)).ToImmutableArray();
-        int animationCount = animationChannels.Length;
-        var animations = new ModelNodeAnimation?[animationCount];
-        if (info.HasMeshBelow)
-        {
-            for (int i = 0; i < animationCount; i++)
-            {
-                animations[i] = BuildNodeAnimation(
-                    info, animationChannels[i], modelSize, maxRestScale, rootRotation);
-            }
-        }
+        if (!info.HasMeshBelow)
+            return info.Node;
 
+        Vector3 scale = Vector3.Abs(info.Node.Scale);
+        float largest = MathF.Max(scale.X, MathF.Max(scale.Y, scale.Z));
+        float childSize = largest > 0 ? size / largest : size;
         return info.Node with
         {
-            Children = children,
-            Animations = animationCount == 0
-                ? ImmutableArray<ModelNodeAnimation?>.Empty
-                : ImmutableArray.Create(animations),
+            Children = [.. info.Children.Select(child => AttachAnimations(child, animations, childSize, toYUp))],
+            Animations = [.. animations.Select(channels => CreateNodeAnimation(info, channels, size, toYUp))],
         };
     }
 
-    private static ModelNodeAnimation? BuildNodeAnimation(
-        NodeSourceInfo info,
-        Dictionary<string, AnimationChannelData>? channels,
-        float modelSize,
-        float maxRestScale,
-        Quaternion rootRotation)
+    private static ModelNodeAnimation? CreateNodeAnimation(
+        NodeSourceInfo info, Dictionary<string, AnimationChannel> channels, float size, Quaternion toYUp)
     {
-        if (channels is null)
-            return null;
-
-        var chainStates = new (ChainNode Chain, AnimationChannelData? Channel)[info.Chain.Length];
-        bool anyChannel = false;
-        for (int i = 0; i < info.Chain.Length; i++)
-        {
-            ChainNode chainNode = info.Chain[i];
-            AnimationChannelData? channel = null;
-            channels?.TryGetValue(chainNode.RawName, out channel);
-            chainStates[i] = (chainNode, channel);
-            anyChannel |= channel is not null;
-        }
-
-        if (!anyChannel)
-            return null;
-
-        var times = CollectKeyTimes(chainStates);
+        AnimationChannel?[] chain = [.. info.Chain.Select(node => channels.GetValueOrDefault(node.RawName))];
+        double[] times =
+        [
+            .. chain.OfType<AnimationChannel>()
+                .SelectMany(channel => channel.Position.Select(key => key.Time)
+                    .Concat(channel.Rotation.Select(key => key.Time))
+                    .Concat(channel.Scale.Select(key => key.Time)))
+                .Distinct()
+                .Order()
+        ];
         if (times.Length == 0)
             return null;
 
-        Vector3 restScale = Vector3.One;
-        foreach (var (chain, channel) in chainStates)
+        // A scale with two negative signs is a half turn, which the import puts into the rotation.
+        Vector3 signs = Signs(Sample(info, chain, times[0], toYUp).Scale);
+        if (signs.X * signs.Y * signs.Z < 0) signs = Vector3.One;
+        Quaternion halfTurn = signs switch
         {
-            Vector3 nodeScale = channel is { ScaleKeys.Length: > 0 }
-                ? channel.ScaleKeys[0].Value
-                : chain.Rest.Scale;
-            restScale *= nodeScale;
-        }
+            { X: > 0, Y: < 0 } => new Quaternion(1, 0, 0, 0),
+            { Y: > 0, X: < 0 } => new Quaternion(0, 1, 0, 0),
+            { Z: > 0, X: < 0 } => new Quaternion(0, 0, 1, 0),
+            _ => Quaternion.Identity,
+        };
 
-        if (info.ParentMirrored != info.Mirrored)
-            restScale.X = -restScale.X;
+        Vector3[] scales = [.. times.Select(time => Vector3.Abs(Sample(info, chain, time, toYUp).Scale))];
+        float largestScale = scales.Max(scale => MathF.Max(scale.X, MathF.Max(scale.Y, scale.Z)));
+        var result = new ModelNodeAnimation(
+            FitTrack(times, info.Node.Position, PositionTolerance * size, Vector3.Distance,
+                (time, _) => Sample(info, chain, time, toYUp).Translation),
+            [
+                .. FitTrack(times, info.Node.Rotation, RotationToleranceDegrees, AngleBetween,
+                        (time, near) => ToEulerDegrees(
+                            Quaternion.Concatenate(halfTurn, Sample(info, chain, time, toYUp).Rotation), near))
+                    .Select(key => key with { Value = RoundNearInteger(key.Value, toZero: true) })
+            ],
+            FitTrack(times, info.Node.Scale, ScaleTolerance * largestScale, Vector3.Distance,
+                (time, _) => Sample(info, chain, time, toYUp).Scale * signs));
+        return result.IsEmpty ? null : result;
 
-        Vector3 signs = new(Sign(restScale.X), Sign(restScale.Y), Sign(restScale.Z));
-        Quaternion dRotation = RotationOfSigns(signs);
-
-        NodeTransform Evaluate(double time) => EvaluateNode(info, chainStates, rootRotation, signs, dRotation, time);
-
-        Point[] positionPoints = [.. times.Select(t => new Point(t, Evaluate(t).Translation))];
-        Point[] scalePoints = [.. times.Select(t => new Point(t, Evaluate(t).Scale))];
-        QuaternionPoint[] rotationPoints = [.. times.Select(t => new QuaternionPoint(t, Evaluate(t).Rotation))];
-
-        float positionLimit = PositionTolerance * modelSize;
-        float scaleLimit = ScaleTolerance * maxRestScale;
-        ImmutableArray<ModelAnimationKey> position = BuildVectorTrack(
-            positionPoints, Evaluate, positionLimit, info.Node.Position, static (t, transform) => transform.Translation);
-        ImmutableArray<ModelAnimationKey> scaleTrack = BuildVectorTrack(
-            scalePoints, Evaluate, scaleLimit, info.Node.Scale, static (t, transform) => transform.Scale);
-        ImmutableArray<ModelAnimationKey> rotation = BuildRotationTrack(
-            rotationPoints, Evaluate, info.Node.Rotation);
-
-        if (position.IsDefaultOrEmpty && rotation.IsDefaultOrEmpty && scaleTrack.IsDefaultOrEmpty)
-            return null;
-
-        return new ModelNodeAnimation(position, rotation, scaleTrack);
-
-        static double[] CollectKeyTimes((ChainNode Chain, AnimationChannelData? Channel)[] states)
-        {
-            var allTimes = new List<double>();
-            foreach (var (chain, channel) in states)
-            {
-                if (channel is null) continue;
-                if (!IsRestOnly(channel.PositionKeys, chain.Rest.Translation, static (a, b) => Vector3.Distance(a, b) < 1e-5f))
-                    allTimes.AddRange(channel.PositionKeys.Select(key => key.Time));
-                if (!IsRestOnly(channel.RotationKeys, chain.Rest.Rotation, static (a, b) => MathF.Abs(Quaternion.Dot(a, b)) > 1f - 1e-6f))
-                    allTimes.AddRange(channel.RotationKeys.Select(key => key.Time));
-                if (!IsRestOnly(channel.ScaleKeys, chain.Rest.Scale, static (a, b) => Vector3.Distance(a, b) < 1e-5f))
-                    allTimes.AddRange(channel.ScaleKeys.Select(key => key.Time));
-            }
-
-            allTimes.Sort();
-            var distinct = new List<double>(allTimes.Count);
-            foreach (double time in allTimes)
-            {
-                if (distinct.Count == 0 || time != distinct[^1])
-                    distinct.Add(time);
-            }
-
-            return distinct.ToArray();
-        }
-
-        static bool IsRestOnly<T>(
-            (double Time, T Value)[] keys, T rest, Func<T, T, bool> equal)
-        {
-            return keys.Length == 1
-                && keys[0].Time == 0
-                && equal(keys[0].Value, rest);
-        }
+        static Vector3 Signs(Vector3 value)
+            => new(value.X < 0 ? -1 : 1, value.Y < 0 ? -1 : 1, value.Z < 0 ? -1 : 1);
     }
 
-    private static NodeTransform EvaluateNode(
-        NodeSourceInfo info,
-        (ChainNode Chain, AnimationChannelData? Channel)[] chainStates,
-        Quaternion rootRotation,
-        Vector3 signs,
-        Quaternion dRotation,
-        double time)
+    // The transform of the object at a time, as ReadNode makes it from the matrix at rest. It does without matrices,
+    // because one with a scale of 0 cannot be taken apart again.
+    private static NodeTransform Sample(
+        NodeSourceInfo info, AnimationChannel?[] chain, double time, Quaternion toYUp)
     {
-        var (chain, channel) = chainStates[0];
-        NodeTransform result = channel is null
-            ? chain.Rest
-            : SampleChannel(channel, time, chain.Rest);
-        for (int i = 1; i < chainStates.Length; i++)
+        var (scale, rotation, translation) = (Vector3.One, Quaternion.Identity, Vector3.Zero);
+        for (int i = 0; i < chain.Length; i++)
         {
-            var (outerChain, outerChannel) = chainStates[i];
-            NodeTransform outer = outerChannel is null
-                ? outerChain.Rest
-                : SampleChannel(outerChannel, time, outerChain.Rest);
-            Vector3 scale = result.Scale * outer.Scale;
-            Quaternion rotation = NormalizeRotation(Quaternion.Concatenate(result.Rotation, outer.Rotation));
-            Vector3 translation = Vector3.Transform(result.Translation * outer.Scale, outer.Rotation) + outer.Translation;
-            result = new NodeTransform(scale, rotation, translation);
+            NodeTransform outer = info.Chain[i].Rest;
+            if (chain[i] is { } channel)
+            {
+                outer = new NodeTransform(
+                    Interpolate(channel.Scale, time, outer.Scale, Vector3.Lerp),
+                    Interpolate(channel.Rotation, time, outer.Rotation, Quaternion.Slerp),
+                    Interpolate(channel.Position, time, outer.Translation, Vector3.Lerp));
+            }
+
+            scale *= outer.Scale;
+            rotation = Quaternion.Concatenate(rotation, outer.Rotation);
+            translation = Vector3.Transform(translation * outer.Scale, outer.Rotation) + outer.Translation;
         }
 
         if (info.IsRoot)
         {
-            result = new NodeTransform(
-                result.Scale,
-                NormalizeRotation(Quaternion.Concatenate(result.Rotation, rootRotation)),
-                Vector3.Transform(result.Translation, rootRotation));
+            rotation = Quaternion.Concatenate(rotation, toYUp);
+            translation = Vector3.Transform(translation, toYUp);
         }
 
-        result = new NodeTransform(
-            result.Scale,
-            new Quaternion(result.Rotation.X, -result.Rotation.Y, -result.Rotation.Z, result.Rotation.W),
-            new Vector3(result.Translation.X, -result.Translation.Y, -result.Translation.Z));
-
+        translation = CoordinateSystem3D.FromYUp(translation);
+        // The change of axes and the mirroring of the parent turn the rotation in the same way, so both cancel out.
         if (info.ParentMirrored)
-        {
-            result = new NodeTransform(
-                result.Scale,
-                new Quaternion(result.Rotation.X, -result.Rotation.Y, -result.Rotation.Z, result.Rotation.W),
-                new Vector3(-result.Translation.X, result.Translation.Y, result.Translation.Z));
-        }
-
+            translation.X = -translation.X;
+        else
+            rotation = new Quaternion(rotation.X, -rotation.Y, -rotation.Z, rotation.W);
         if (info.ParentMirrored != info.Mirrored)
-            result = new NodeTransform(
-                new Vector3(-result.Scale.X, result.Scale.Y, result.Scale.Z),
-                result.Rotation,
-                result.Translation);
-
-        result = new NodeTransform(
-            result.Scale * signs,
-            NormalizeRotation(Quaternion.Concatenate(dRotation, result.Rotation)),
-            result.Translation);
-        return result;
+            scale.X = -scale.X;
+        return new NodeTransform(scale, Quaternion.Normalize(rotation), translation);
     }
 
-    private static NodeTransform SampleChannel(AnimationChannelData channel, double time, NodeTransform rest)
+    private static T Interpolate<T>((double Time, T Value)[] keys, double time, T rest, Func<T, T, float, T> interpolate)
     {
-        Vector3 position = channel.PositionKeys.Length > 0
-            ? SampleVector(channel.PositionKeys, time, rest.Translation)
-            : rest.Translation;
-        Quaternion rotation = channel.RotationKeys.Length > 0
-            ? SampleQuaternion(channel.RotationKeys, time, rest.Rotation)
-            : rest.Rotation;
-        Vector3 scale = channel.ScaleKeys.Length > 0
-            ? SampleVector(channel.ScaleKeys, time, rest.Scale)
-            : rest.Scale;
-        return new NodeTransform(scale, rotation, position);
-    }
+        if (keys.Length == 0) return rest;
 
-    private static Vector3 SampleVector((double Time, Vector3 Value)[] keys, double time, Vector3 fallback)
-    {
-        if (keys.Length == 0)
-            return fallback;
-        if (time <= keys[0].Time)
-            return keys[0].Value;
-        if (time >= keys[^1].Time)
-            return keys[^1].Value;
-
-        int low = 0;
-        int high = keys.Length - 1;
-        while (high - low > 1)
+        int next = 0;
+        int end = keys.Length;
+        while (next < end)
         {
-            int middle = (low + high) / 2;
-            if (keys[middle].Time <= time)
-                low = middle;
+            int middle = (next + end) / 2;
+            if (keys[middle].Time < time) next = middle + 1;
+            else end = middle;
+        }
+
+        if (next == keys.Length) return keys[^1].Value;
+        if (next == 0 || keys[next].Time == time) return keys[next].Value;
+        (double Time, T Value) previous = keys[next - 1];
+        return interpolate(previous.Value, keys[next].Value,
+            (float)((time - previous.Time) / (keys[next].Time - previous.Time)));
+    }
+
+    /// <summary>
+    /// Finds key frames whose straight lines follow <paramref name="sample"/>, or none when it stays at
+    /// <paramref name="rest"/>.
+    /// </summary>
+    /// <param name="sample">The value at a time. Angles come back as the turn nearest to the given ones.</param>
+    private static ImmutableArray<ModelAnimationKey> FitTrack(
+        double[] times, Vector3 rest, float tolerance,
+        Func<Vector3, Vector3, float> difference, Func<double, Vector3, Vector3> sample)
+    {
+        // Both steps may add up to the tolerance. Between the keys of a baked animation there is little to add.
+        float addTolerance = tolerance * 0.25f;
+        float removeTolerance = tolerance * 0.75f;
+        var keys = new List<ModelAnimationKey> { new(times[0], sample(times[0], rest)) };
+        foreach (double time in times.AsSpan(1))
+            AddUntil(time);
+
+        if (keys.TrueForAll(key => Vector3.Distance(key.Value, keys[0].Value) <= tolerance))
+            return difference(keys[0].Value, rest) <= tolerance ? [] : [keys[0]];
+
+        var kept = new SortedSet<int> { 0, keys.Count - 1 };
+        var ranges = new Stack<(int Start, int End)>([(0, keys.Count - 1)]);
+        while (ranges.TryPop(out (int Start, int End) range))
+        {
+            int farthest = 0;
+            float distance = removeTolerance;
+            for (int i = range.Start + 1; i < range.End; i++)
+            {
+                float current = difference(Between(keys[range.Start], keys[range.End], keys[i].Time), keys[i].Value);
+                if (current > distance) (farthest, distance) = (i, current);
+            }
+
+            if (farthest == 0) continue;
+            kept.Add(farthest);
+            ranges.Push((range.Start, farthest));
+            ranges.Push((farthest, range.End));
+        }
+
+        // The first and the last value are held anyway.
+        List<ModelAnimationKey> result = [.. kept.Select(index => keys[index])];
+        while (result[0].Value == result[1].Value) result.RemoveAt(0);
+        while (result[^1].Value == result[^2].Value) result.RemoveAt(result.Count - 1);
+        return [.. result];
+
+        void AddUntil(double time)
+        {
+            ModelAnimationKey start = keys[^1];
+            var end = new ModelAnimationKey(time, sample(time, start.Value));
+            double length = time - start.Time;
+            if (length > MinimumKeyDistance && !(IsStraight(0.25) && IsStraight(0.5) && IsStraight(0.75)))
+            {
+                AddUntil(start.Time + (length / 2));
+                AddUntil(time);
+            }
             else
-                high = middle;
+            {
+                keys.Add(end);
+            }
+
+            bool IsStraight(double position)
+            {
+                double at = start.Time + (length * position);
+                Vector3 value = Between(start, end, at);
+                return difference(value, sample(at, value)) <= addTolerance;
+            }
         }
 
-        if (keys[low].Time == time)
-            return keys[low].Value;
-        if (keys[high].Time == time)
-            return keys[high].Value;
-
-        double span = keys[high].Time - keys[low].Time;
-        float progress = span > 0 ? (float)((time - keys[low].Time) / span) : 0f;
-        return keys[low].Value + ((keys[high].Value - keys[low].Value) * progress);
+        static Vector3 Between(ModelAnimationKey start, ModelAnimationKey end, double time)
+            => Vector3.Lerp(start.Value, end.Value, (float)((time - start.Time) / (end.Time - start.Time)));
     }
 
-    private static Quaternion SampleQuaternion(
-        (double Time, Quaternion Value)[] keys, double time, Quaternion fallback)
+    private static float AngleBetween(Vector3 eulerDegrees, Vector3 other)
     {
-        if (keys.Length == 0)
-            return fallback;
-        if (time <= keys[0].Time)
-            return keys[0].Value;
-        if (time >= keys[^1].Time)
-            return keys[^1].Value;
-
-        int low = 0;
-        int high = keys.Length - 1;
-        while (high - low > 1)
-        {
-            int middle = (low + high) / 2;
-            if (keys[middle].Time <= time)
-                low = middle;
-            else
-                high = middle;
-        }
-
-        if (keys[low].Time == time)
-            return keys[low].Value;
-        if (keys[high].Time == time)
-            return keys[high].Value;
-
-        double span = keys[high].Time - keys[low].Time;
-        float progress = span > 0 ? (float)((time - keys[low].Time) / span) : 0f;
-        return NormalizeRotation(Quaternion.Slerp(keys[low].Value, keys[high].Value, progress));
+        Quaternion difference = Quaternion.Concatenate(
+            Viewport3DTransformMath.EulerDegreesToQuaternion(eulerDegrees),
+            Quaternion.Conjugate(Viewport3DTransformMath.EulerDegreesToQuaternion(other)));
+        // The arc cosine of W alone is too coarse for small angles.
+        float sine = new Vector3(difference.X, difference.Y, difference.Z).Length();
+        return 2f * MathF.Atan2(sine, MathF.Abs(difference.W)) * (180f / MathF.PI);
     }
 
-    private readonly record struct Point(double Time, Vector3 Value);
-    private readonly record struct QuaternionPoint(double Time, Quaternion Value);
-
-    private static ImmutableArray<ModelAnimationKey> BuildVectorTrack(
-        Point[] initial,
-        Func<double, NodeTransform> evaluate,
-        float limit,
-        Vector3 rest,
-        Func<double, NodeTransform, Vector3> component)
+    // An orientation has two sets of angles, apart from full turns. Past a pitch of 90 degrees the other one goes on.
+    private static Vector3 ToEulerDegrees(Quaternion rotation, Vector3 near)
     {
-        if (initial.Length == 0)
-            return [];
-
-        var points = new List<TrackPoint>(initial.Length);
-        foreach (Point point in initial)
-            points.Add(new TrackPoint(point.Time, point.Value, false));
-
-        var pending = points.ToArray();
-        for (int i = 0; i < pending.Length - 1; i++)
-            RefineVectorInterval(pending[i], pending[i + 1], points, evaluate, component, limit);
-
-        var kept = SimplifyVector(points, limit);
-        var keys = new List<ModelAnimationKey>(kept.Count);
-        foreach (int index in kept)
-        {
-            TrackPoint point = points[index];
-            keys.Add(new ModelAnimationKey(point.Time, point.Value));
-        }
-
-        if (keys.Count > 0)
-        {
-            Vector3 first = keys[0].Value;
-            bool constant = true;
-            foreach (ModelAnimationKey key in keys)
-            {
-                if (Vector3.Distance(key.Value, first) > limit)
-                {
-                    constant = false;
-                    break;
-                }
-            }
-
-            if (constant)
-            {
-                if (Vector3.Distance(first, rest) <= limit)
-                    return [];
-                return [new ModelAnimationKey(keys[0].Time, first)];
-            }
-        }
-
-        return [.. keys];
-
-        static void RefineVectorInterval(
-            TrackPoint start,
-            TrackPoint end,
-            List<TrackPoint> points,
-            Func<double, NodeTransform> evaluate,
-            Func<double, NodeTransform, Vector3> component,
-            float limit)
-        {
-            if (end.Time - start.Time <= MinimumKeyDistance)
-                return;
-
-            bool good = true;
-            for (int sample = 1; sample <= 3; sample++)
-            {
-                float fraction = sample * 0.25f;
-                double time = start.Time + ((end.Time - start.Time) * fraction);
-                Vector3 linear = start.Value + ((end.Value - start.Value) * fraction);
-                Vector3 real = component(time, evaluate(time));
-                if (Vector3.Distance(linear, real) > limit)
-                {
-                    good = false;
-                    break;
-                }
-            }
-
-            if (good)
-                return;
-
-            double middleTime = (start.Time + end.Time) * 0.5;
-            if (middleTime <= start.Time || middleTime >= end.Time)
-                return;
-            TrackPoint middle = new(middleTime, component(middleTime, evaluate(middleTime)), true);
-            int insert = points.FindIndex(p => p.Time >= middle.Time);
-            if (insert < 0) insert = points.Count;
-            points.Insert(insert, middle);
-            RefineVectorInterval(start, middle, points, evaluate, component, limit);
-            RefineVectorInterval(middle, end, points, evaluate, component, limit);
-        }
-
-        static List<int> SimplifyVector(List<TrackPoint> points, float limit)
-        {
-            bool[] keep = new bool[points.Count];
-            keep[0] = true;
-            keep[^1] = true;
-            for (int i = 1; i < points.Count - 1; i++)
-            {
-                if (points[i].Added) keep[i] = true;
-            }
-
-            for (int i = 0; i < points.Count; i++)
-            {
-                if (!keep[i]) continue;
-                int next = i + 1;
-                while (next < points.Count && !keep[next]) next++;
-                if (next < points.Count)
-                    SimplifyRange(i, next);
-            }
-
-            var result = new List<int>();
-            for (int i = 0; i < points.Count; i++)
-            {
-                if (keep[i]) result.Add(i);
-            }
-
-            return result;
-
-            void SimplifyRange(int start, int end)
-            {
-                if (end - start <= 1)
-                    return;
-
-                TrackPoint a = points[start];
-                TrackPoint b = points[end];
-                double span = b.Time - a.Time;
-                int best = -1;
-                float bestError = 0f;
-                for (int i = start + 1; i < end; i++)
-                {
-                    if (keep[i])
-                        continue;
-                    double fraction = span > 0 ? (points[i].Time - a.Time) / span : 0;
-                    Vector3 linear = a.Value + ((b.Value - a.Value) * (float)fraction);
-                    float error = Vector3.Distance(linear, points[i].Value);
-                    if (error > bestError)
-                    {
-                        bestError = error;
-                        best = i;
-                    }
-                }
-
-                if (best >= 0 && bestError > limit)
-                {
-                    keep[best] = true;
-                    SimplifyRange(start, best);
-                    SimplifyRange(best, end);
-                }
-            }
-        }
-    }
-
-    private static ImmutableArray<ModelAnimationKey> BuildRotationTrack(
-        QuaternionPoint[] initial,
-        Func<double, NodeTransform> evaluate,
-        Vector3 restRotation)
-    {
-        if (initial.Length == 0)
-            return [];
-
-        var points = new List<QuaternionTrackPoint>(initial.Length);
-        foreach (QuaternionPoint point in initial)
-            points.Add(new QuaternionTrackPoint(point.Time, NormalizeRotation(point.Value), false));
-
-        while (true)
-        {
-            Vector3[] eulers = ComputeEulers(points, restRotation, rounded: false);
-            bool inserted = false;
-            for (int i = 0; i < points.Count - 1; i++)
-            {
-                QuaternionTrackPoint start = points[i];
-                QuaternionTrackPoint end = points[i + 1];
-                if (end.Time - start.Time <= MinimumKeyDistance)
-                    continue;
-                if (!RotationIntervalOk(start, end, eulers[i], eulers[i + 1], evaluate))
-                {
-                    double middleTime = (start.Time + end.Time) * 0.5;
-                    if (middleTime <= start.Time || middleTime >= end.Time)
-                        continue;
-                    points.Insert(i + 1, new QuaternionTrackPoint(
-                        middleTime, NormalizeRotation(evaluate(middleTime).Rotation), true));
-                    inserted = true;
-                    break;
-                }
-            }
-
-            if (!inserted)
-                break;
-        }
-
-        Vector3[] stored = ComputeEulers(points, restRotation, rounded: true);
-        var trackPoints = new List<TrackPoint>(points.Count);
-        for (int i = 0; i < points.Count; i++)
-        {
-            trackPoints.Add(new TrackPoint(points[i].Time, stored[i], points[i].Added));
-        }
-
-        var kept = SimplifyRotation(trackPoints, stored);
-        var keys = new List<ModelAnimationKey>(kept.Count);
-        foreach (int index in kept)
-            keys.Add(new ModelAnimationKey(trackPoints[index].Time, trackPoints[index].Value));
-
-        if (keys.Count > 0)
-        {
-            Vector3 first = keys[0].Value;
-            bool constant = true;
-            foreach (ModelAnimationKey key in keys)
-            {
-                Vector3 difference = key.Value - first;
-                if (MathF.Abs(difference.X) > RotationToleranceDegrees
-                    || MathF.Abs(difference.Y) > RotationToleranceDegrees
-                    || MathF.Abs(difference.Z) > RotationToleranceDegrees)
-                {
-                    constant = false;
-                    break;
-                }
-            }
-
-            if (constant)
-            {
-                if (AngleDegrees(EulerToQuaternion(first), EulerToQuaternion(restRotation))
-                    <= RotationToleranceDegrees)
-                    return [];
-                return [new ModelAnimationKey(keys[0].Time, first)];
-            }
-        }
-
-        return [.. keys];
-
-        static bool RotationIntervalOk(
-            QuaternionTrackPoint start,
-            QuaternionTrackPoint end,
-            Vector3 startEuler,
-            Vector3 endEuler,
-            Func<double, NodeTransform> evaluate)
-        {
-            for (int sample = 1; sample <= 3; sample++)
-            {
-                float fraction = sample * 0.25f;
-                double time = start.Time + ((end.Time - start.Time) * fraction);
-                Vector3 euler = startEuler + ((endEuler - startEuler) * fraction);
-                Quaternion linear = EulerToQuaternion(euler);
-                Quaternion real = NormalizeRotation(evaluate(time).Rotation);
-                if (AngleDegrees(linear, real) > RotationToleranceDegrees)
-                    return false;
-            }
-
-            return true;
-        }
-
-        static List<int> SimplifyRotation(List<TrackPoint> points, Vector3[] orientations)
-        {
-            bool[] keep = new bool[points.Count];
-            keep[0] = true;
-            keep[^1] = true;
-            for (int i = 1; i < points.Count - 1; i++)
-            {
-                if (points[i].Added) keep[i] = true;
-            }
-
-            for (int i = 0; i < points.Count; i++)
-            {
-                if (!keep[i]) continue;
-                int next = i + 1;
-                while (next < points.Count && !keep[next]) next++;
-                if (next < points.Count)
-                    SimplifyRange(i, next);
-            }
-
-            var result = new List<int>();
-            for (int i = 0; i < points.Count; i++)
-            {
-                if (keep[i]) result.Add(i);
-            }
-
-            return result;
-
-            void SimplifyRange(int start, int end)
-            {
-                if (end - start <= 1)
-                    return;
-
-                TrackPoint a = points[start];
-                TrackPoint b = points[end];
-                double span = b.Time - a.Time;
-                int best = -1;
-                float bestError = 0f;
-                for (int i = start + 1; i < end; i++)
-                {
-                    if (keep[i])
-                        continue;
-                    double fraction = span > 0 ? (points[i].Time - a.Time) / span : 0;
-                    Vector3 linearEuler = a.Value + ((b.Value - a.Value) * (float)fraction);
-                    Quaternion linear = EulerToQuaternion(linearEuler);
-                    Quaternion actual = EulerToQuaternion(orientations[i]);
-                    float error = AngleDegrees(linear, actual);
-                    if (error > bestError)
-                    {
-                        bestError = error;
-                        best = i;
-                    }
-                }
-
-                if (best >= 0 && bestError > RotationToleranceDegrees)
-                {
-                    keep[best] = true;
-                    SimplifyRange(start, best);
-                    SimplifyRange(best, end);
-                }
-            }
-        }
-    }
-
-    private static Vector3[] ComputeEulers(
-        List<QuaternionTrackPoint> points, Vector3 restRotation, bool rounded)
-    {
-        var result = new Vector3[points.Count];
-        Vector3 reference = restRotation;
-        for (int i = 0; i < points.Count; i++)
-        {
-            Vector3 value = EulerFromQuaternion(points[i].Value, reference);
-            if (rounded)
-                value = RoundNearInteger(value, toZero: true);
-            result[i] = value;
-            reference = value;
-        }
-
-        return result;
-    }
-
-    private static Quaternion EulerToQuaternion(Vector3 euler)
-    {
-        if (!float.IsFinite(euler.X) || !float.IsFinite(euler.Y) || !float.IsFinite(euler.Z))
-            return Quaternion.Identity;
-        return NormalizeRotation(Viewport3DTransformMath.EulerDegreesToQuaternion(euler));
-    }
-
-    private static Vector3 EulerFromQuaternion(Quaternion rotation, Vector3 reference)
-    {
-        Vector3 principal = Viewport3DTransformMath.QuaternionToEulerDegrees(rotation, Vector3.Zero);
-        Vector3 first = UnwrapEuler(principal, reference);
-        var alternate = new Vector3(180f - principal.X, principal.Y + 180f, principal.Z + 180f);
-        Vector3 second = UnwrapEuler(alternate, reference);
-        return DistanceSquared(first, reference) <= DistanceSquared(second, reference) ? first : second;
-
-        static Vector3 UnwrapEuler(Vector3 value, Vector3 reference)
-            => new(
-                Viewport3DTransformMath.UnwrapAngleDegrees(value.X, reference.X),
-                Viewport3DTransformMath.UnwrapAngleDegrees(value.Y, reference.Y),
-                Viewport3DTransformMath.UnwrapAngleDegrees(value.Z, reference.Z));
-
-        static float DistanceSquared(Vector3 a, Vector3 b)
-        {
-            Vector3 d = a - b;
-            return d.X * d.X + d.Y * d.Y + d.Z * d.Z;
-        }
-    }
-
-    private static float AngleDegrees(Quaternion a, Quaternion b)
-    {
-        double ax = a.X, ay = a.Y, az = a.Z, aw = a.W;
-        double bx = b.X, by = b.Y, bz = b.Z, bw = b.W;
-        double al = Math.Sqrt(ax * ax + ay * ay + az * az + aw * aw);
-        double bl = Math.Sqrt(bx * bx + by * by + bz * bz + bw * bw);
-        if (al == 0 || bl == 0)
-            return 0f;
-        double dot = Math.Abs((ax * bx + ay * by + az * bz + aw * bw) / (al * bl));
-        dot = Math.Clamp(dot, 0.0, 1.0);
-        return (float)(2.0 * Math.Acos(dot) * (180.0 / Math.PI));
-    }
-
-    private static Quaternion RotationOfSigns(Vector3 signs)
-    {
-        bool x = signs.X < 0;
-        bool y = signs.Y < 0;
-        bool z = signs.Z < 0;
-        if (x && y && !z)
-            return new Quaternion(0, 0, 1, 0);
-        if (x && !y && z)
-            return new Quaternion(0, 1, 0, 0);
-        if (!x && y && z)
-            return new Quaternion(1, 0, 0, 0);
-        return Quaternion.Identity;
-    }
-
-    private static float Sign(float value) => value < 0 ? -1f : 1f;
-
-    private static Quaternion NormalizeRotation(Quaternion value)
-    {
-        float lengthSquared = value.LengthSquared();
-        if (!(lengthSquared > 0f) || !float.IsFinite(lengthSquared))
-            return Quaternion.Identity;
-        return Quaternion.Normalize(value);
+        Vector3 angles = Viewport3DTransformMath.QuaternionToEulerDegrees(rotation, near);
+        var other = new Vector3(
+            Viewport3DTransformMath.UnwrapAngleDegrees(180f - angles.X, near.X),
+            Viewport3DTransformMath.UnwrapAngleDegrees(angles.Y + 180f, near.Y),
+            Viewport3DTransformMath.UnwrapAngleDegrees(angles.Z + 180f, near.Z));
+        return Vector3.DistanceSquared(angles, near) <= Vector3.DistanceSquared(other, near) ? angles : other;
     }
 }
