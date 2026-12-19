@@ -1,7 +1,7 @@
 ﻿using Beutl.Audio;
 using Beutl.Editor.Html;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
-using Beutl.Media;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.Editor.Html;
@@ -98,6 +98,41 @@ public sealed class HtmlCompositionImporterTests
             Assert.That(pageClip.ClipId.Value, Is.Empty);
             Assert.That(HtmlCompositionElements.FindTie(intro), Is.SameAs(introClip));
         }
+    }
+
+    [Test]
+    public void A_lane_far_beyond_what_a_timeline_shows_is_bounded_and_adding_the_composition_returns()
+    {
+        File.WriteAllText(_file, Composition.Replace(
+            """data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="1" data-duration="4" data-track-index="1000000000">Title"""));
+
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        Element title = import.Elements.Single(e => e.Name.Value == "title");
+
+        // The lane is what the timeline draws, and not what decides the picture; the layers are walked one by one on the way in.
+        Assert.That(title.ZIndex.Value, Is.LessThanOrEqualTo(HtmlClipLayers.MaxLane + 1));
+        Assert.That(import.Plan.Notes, Has.Some.Contain("title").And.Some.Contain("data-track-index"));
+
+        var scene = new Scene(1920, 1080, "s");
+        Task adding = Task.Run(() => HtmlCompositionImporter.Add(
+            scene, import, e => new Uri(Path.Combine(_folder, e.Id.Value.ToString("N") + ".belm")), autoAdjustDuration: true));
+        Assert.That(adding.Wait(TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(scene.Children.Max(e => e.ZIndex.Value), Is.LessThanOrEqualTo(HtmlClipLayers.MaxLane + 1));
+    }
+
+    [Test]
+    public void A_file_larger_than_a_composition_can_be_is_a_page_and_is_not_read_to_find_out()
+    {
+        string large = Path.Combine(_folder, "large.html");
+        using (FileStream stream = File.Create(large))
+        {
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(Composition));
+            // What follows the markup is not text, and the clips are all at the start, where reading would find them.
+            stream.SetLength(HtmlCompositionPlanner.MaxFileBytes + 1);
+        }
+
+        Assert.That(SceneFileImporter.HasClips(_file), Is.True);
+        Assert.That(SceneFileImporter.HasClips(large), Is.False);
     }
 
     [Test]

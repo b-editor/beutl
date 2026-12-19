@@ -19,6 +19,14 @@ internal enum HtmlElementRole
 /// <param name="ClipId">The <c>id</c> of the clip; empty for the page.</param>
 /// <param name="Clip">The clip as the markup gives it; null for the page.</param>
 /// <param name="Layer">The layer counted from the layer of the page, which is 0.</param>
+/// <param name="Name">The name of the element.</param>
+/// <param name="Layout">
+/// Where the page puts the image or the video, which the element that Beutl draws it with is given; null for none, and for what the
+/// page draws.
+/// </param>
+/// <param name="KeepInPage">
+/// Whether an image that Beutl could draw is drawn by the page instead, because the page does to it what an image of Beutl's cannot.
+/// </param>
 internal sealed record HtmlPlannedElement(
     string ClipId,
     HtmlElementRole Role,
@@ -26,14 +34,21 @@ internal sealed record HtmlPlannedElement(
     MediaTime Start,
     MediaTime Length,
     int Layer,
-    string Name);
+    string Name,
+    HtmlMediaLayout? Layout = null,
+    bool KeepInPage = false);
 
 /// <summary>The elements of a composition, as its file gives them.</summary>
+/// <param name="LayoutNotes">
+/// What the images and the videos that Beutl draws do not take from the page, or why an image stays in the page; also in
+/// <paramref name="Notes"/>.
+/// </param>
 internal sealed record HtmlCompositionPlan(
     string Path,
     HtmlComposition Composition,
     IReadOnlyList<HtmlPlannedElement> Elements,
-    IReadOnlyList<string> Notes);
+    IReadOnlyList<string> Notes,
+    IReadOnlyList<string>? LayoutNotes = null);
 
 /// <summary>Decides the elements of a composition: when each starts and how long it is, and the layer it is on.</summary>
 internal static class HtmlCompositionPlanner
@@ -104,6 +119,11 @@ internal static class HtmlCompositionPlanner
             if (!clip.IsStartResolved)
             {
                 notes.Add($"The start of '{clip.Id}' could not be worked out; it starts at 0.");
+            }
+
+            if (clip.TrackIndex > HtmlClipLayers.MaxLane)
+            {
+                notes.Add($"The data-track-index of '{clip.Id}' is {clip.TrackIndex}; a lane above {HtmlClipLayers.MaxLane} is the lane {HtmlClipLayers.MaxLane}.");
             }
 
             timed.Add((clip, clip.Start, Math.Max(length, MinimumSeconds)));

@@ -9,6 +9,7 @@ using Beutl.Helpers;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -517,8 +518,15 @@ internal sealed partial class ElementAdderImpl
     {
         try
         {
+            // The images and the videos are laid out as the page lays them out, which the browser says; the scene is the size of the
+            // page when the composition does not say.
+            var services = new HtmlCompositionServices(
+                path => HtmlCompositionFiles.GetMediaLength(Decoders, path),
+                (path, kind) => HtmlCompositionFiles.GetMediaSize(Decoders, path, kind),
+                Decoders.HtmlPages,
+                (_context.Scene.FrameSize.Value.Width, _context.Scene.FrameSize.Value.Height));
             HtmlCompositionImport import = await Task.Run(
-                () => HtmlCompositionImporter.Prepare(fileName, path => HtmlCompositionFiles.GetMediaLength(Decoders, path)),
+                () => HtmlCompositionImporter.Prepare(fileName, services, cancellationToken),
                 cancellationToken);
             if (import.Plan.Composition.Clips.Count == 0)
             {
@@ -526,6 +534,15 @@ internal sealed partial class ElementAdderImpl
                     new UnsupportedElementSourceFailure(
                         typeof(ElementSource.File),
                         $"The HTML file '{fileName}' has no timed clips; add it as an HTML page."));
+            }
+
+            if (import.Plan.LayoutNotes is { Count: > 0 } layoutNotes)
+            {
+                // What of the page's own layout an image or a video does not keep, which the person would otherwise find out by looking.
+                string title = Path.GetFileName(fileName);
+                string message = string.Format(Strings.HtmlCompositionLayoutNotesFormat, string.Join(" ", layoutNotes));
+                Avalonia.Threading.Dispatcher.UIThread.Post(
+                    () => _context.GetRequiredService<INotificationService>().ShowInformation(title, message));
             }
 
             return ElementSourcePreflightResult.Ready(

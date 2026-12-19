@@ -1,4 +1,5 @@
-﻿using Beutl.Logging;
+﻿using Beutl.FFmpegIpc.Protocol.Messages;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Html;
 using Microsoft.Extensions.Logging;
@@ -146,6 +147,40 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     throw;
                 }
             }
+        }
+
+        public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+            double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+        {
+            HtmlMeasureClipsResponse response;
+            try
+            {
+                response = Task.Run(() => _page.MeasureClipsAsync(seconds, variablesJson, clipIds, cancellationToken), cancellationToken)
+                    .GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
+            {
+                throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
+            }
+
+            Report(response.Warnings);
+            return
+            [
+                .. response.Clips.Select(clip => new HtmlClipMeasure(
+                    clip.ClipId,
+                    clip.Found,
+                    clip.Tag,
+                    clip.Visible,
+                    clip.Box,
+                    clip.Matrix,
+                    clip.Content,
+                    clip.ObjectFit,
+                    clip.ObjectPosition,
+                    clip.Opacity,
+                    clip.NaturalWidth,
+                    clip.NaturalHeight,
+                    clip.Unsupported)),
+            ];
         }
 
         private static void CopyPixels(HtmlPageFrame frame, Bitmap bitmap)

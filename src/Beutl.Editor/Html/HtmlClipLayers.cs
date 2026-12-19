@@ -28,6 +28,9 @@ internal static class HtmlClipLayers
     /// <summary>The layer of the page itself, under every clip.</summary>
     public const int BaseLayer = 0;
 
+    /// <summary>The highest lane that a clip's <c>data-track-index</c> is taken to ask for.</summary>
+    public const int MaxLane = 99;
+
     public static IReadOnlyDictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips)
     {
         ArgumentNullException.ThrowIfNull(clips);
@@ -48,7 +51,8 @@ internal static class HtmlClipLayers
                 }
             }
 
-            int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, track + 1) : BaseLayer + 1;
+            // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
+            int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
             int chosen = Math.Max(floor, preferred);
             layers[clip.Key] = chosen;
             placed.Add((clip, chosen));

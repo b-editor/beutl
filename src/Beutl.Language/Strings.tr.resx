@@ -431,6 +431,9 @@
   <data name="AddHtmlComposition" xml:space="preserve">
     <value>HTML kompozisyonu ekle...</value>
   </data>
+  <data name="HtmlCompositionLayoutNotesFormat" xml:space="preserve">
+    <value>Bu kompozisyondaki bazı görüntüler ve videolar, sayfanın çizdiği gibi çizilmiyor: {0}</value>
+  </data>
   <data name="AdjustmentLayer" xml:space="preserve">
     <value>Ayar katmanı</value>
   </data>

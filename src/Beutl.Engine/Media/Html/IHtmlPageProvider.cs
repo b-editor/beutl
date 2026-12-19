@@ -108,7 +108,53 @@ public interface IHtmlPage : IDisposable
     /// <returns>The number of each clip by its <c>id</c>, or null when the page cannot say, which is what the default does.</returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
+
+    /// <summary>
+    /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
+    /// drawing the page.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clipIds">The <c>id</c> of each element to measure.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>One measure for each id, in the order of the ids; null for a page that cannot measure, which is what the default is.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+        double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+        => null;
 }
+
+/// <summary>Where a page lays out one of its elements, and what it or what it is inside does that a timeline cannot do.</summary>
+/// <param name="ClipId">The <c>id</c> of the element.</param>
+/// <param name="Found">Whether the page has an element with that id.</param>
+/// <param name="Tag">The element's tag, in lower case.</param>
+/// <param name="Visible">Whether the element is shown at that time: displayed, visible, not fully transparent, and not empty.</param>
+/// <param name="Box">The border box as <c>[left, top, width, height]</c> in CSS pixels of the page, before the element's own transform.</param>
+/// <param name="Matrix">
+/// The six numbers <c>[a, b, c, d, e, f]</c> that take a point of the border box, counted from its top left corner, to a point of the
+/// page: where the box is, and the element's own transform about its origin.
+/// </param>
+/// <param name="Content">The content box inside the border box, as <c>[left, top, width, height]</c> from its top left corner.</param>
+/// <param name="ObjectFit">The computed <c>object-fit</c>, which says where the picture is inside the content box.</param>
+/// <param name="ObjectPosition">The computed <c>object-position</c>.</param>
+/// <param name="Opacity">The opacity of the element times that of everything it is inside.</param>
+/// <param name="NaturalWidth">The width of the picture the browser has loaded, or 0 when it has none.</param>
+/// <param name="NaturalHeight">The height of the picture the browser has loaded, or 0 when it has none.</param>
+/// <param name="Unsupported">What the element, or what it is inside, does besides a position, a size, an opacity and a 2D transform.</param>
+public sealed record HtmlClipMeasure(
+    string ClipId,
+    bool Found,
+    string Tag,
+    bool Visible,
+    IReadOnlyList<double> Box,
+    IReadOnlyList<double> Matrix,
+    IReadOnlyList<double> Content,
+    string ObjectFit,
+    string ObjectPosition,
+    double Opacity,
+    double NaturalWidth,
+    double NaturalHeight,
+    IReadOnlyList<string> Unsupported);
 
 /// <summary>Why a page could not be drawn.</summary>
 public enum HtmlPageFailure
