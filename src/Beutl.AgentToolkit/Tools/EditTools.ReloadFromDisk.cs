@@ -72,6 +72,8 @@ public sealed partial class EditTools
             return null;
         }
 
+        // Where the page puts the images and the videos the files have gained is asked of the browser before the scene is changed.
+        sync.PrepareAll();
         session.InvokeEdit(() => sync.ReconcileAll());
         IReadOnlyList<HtmlCompositionChanges> taken = sync.TakeChanges();
         if (taken.Count == 0)

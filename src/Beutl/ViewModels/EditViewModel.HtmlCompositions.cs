@@ -96,6 +96,20 @@ public sealed partial class EditViewModel
         public double? GetMediaLength(string path)
             => HtmlCompositionFiles.GetMediaLength(editor.GetRequiredService<DecoderRegistry>(), path);
 
+        // The images and the videos that a reload adds are laid out as the page lays them out, as they are when a composition is added.
+        public HtmlCompositionServices? Services
+        {
+            get
+            {
+                var decoders = editor.GetRequiredService<DecoderRegistry>();
+                return new HtmlCompositionServices(
+                    path => HtmlCompositionFiles.GetMediaLength(decoders, path),
+                    (path, kind) => HtmlCompositionFiles.GetMediaSize(decoders, path, kind),
+                    decoders.HtmlPages,
+                    (editor.Scene.FrameSize.Value.Width, editor.Scene.FrameSize.Value.Height));
+            }
+        }
+
         public void Report(HtmlCompositionReport report)
         {
             void Show()
@@ -120,6 +134,9 @@ public sealed partial class EditViewModel
                         break;
                     case HtmlCompositionReportKind.FileUnreadable:
                         notifications.ShowWarning(title, Strings.HtmlCompositionFileUnreadable);
+                        break;
+                    case HtmlCompositionReportKind.MediaLayout:
+                        notifications.ShowInformation(title, string.Format(Strings.HtmlCompositionLayoutNotesFormat, report.Message));
                         break;
                 }
             }

@@ -223,6 +223,12 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }
 
+        /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
+        public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
+
+        /// <summary>The plan of the text of the file, with the new images and videos laid out, made before the scene is changed.</summary>
+        public (string Text, HtmlCompositionPlan Plan)? Prepared { get; set; }
+
         /// <summary>Whether the watcher said it lost its folder or its events, which is a reason to start another.</summary>
         public volatile bool WatcherFailed;
 

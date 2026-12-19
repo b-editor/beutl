@@ -1,6 +1,9 @@
 ﻿using Beutl.Editor.Html;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transformation;
+using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.Editor.Html;
@@ -510,6 +513,124 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Text, Does.Contain("data-start=\"2\""));
     }
 
+    private const string ExistingImage = """<img id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="4">""";
+
+    private const string GainedImage = """<img id="logo" src="logo.png" data-start="1" data-duration="3" data-track-index="3">""";
+
+    // What a browser says of an image shown 100 by 50 pixels at (60, 30) in the page, of a picture of 40 by 20 pixels.
+    private static HtmlClipMeasure Placed(string id, double opacity = 1, string[]? unsupported = null)
+        => new(id, true, "img", true, [60, 30, 100, 50], [1, 0, 0, 1, 60, 30], [0, 0, 100, 50], "fill", "50% 50%", opacity, 40, 20, unsupported ?? []);
+
+    // A composition that has an image already, which the scene has an element of and which the browser is not asked about again.
+    private HtmlCompositionSync PlaceWithAnImage()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "photo.png"), []);
+        File.WriteAllText(_file, Composition.Replace("</div>", ExistingImage + "</div>"));
+        return Place();
+    }
+
+    private void GainAnImage(FakePages pages)
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
+        _host.Services = new HtmlCompositionServices(MediaSize: (_, _) => (40, 20), Pages: pages);
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace("</div>", GainedImage + "</div>"));
+    }
+
+    [Test]
+    public void An_image_the_file_gains_is_laid_out_as_the_page_lays_it_out_and_only_that_one_is_asked_about()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        var pages = new FakePages((_, id) => id == "logo" ? Placed("logo", opacity: 0.5) : null);
+        GainAnImage(pages);
+
+        sync.PrepareAll();
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        SourceImage image = At("logo").Objects.OfType<SourceImage>().Single();
+        HtmlMediaLayout expected = HtmlMediaLayout.Compute(Placed("logo", opacity: 0.5), 40, 20, 1280, 720, out _)!;
+        var transforms = ((TransformGroup)image.Transform.Value!).Children.ToArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.EqualTo(new[] { "logo" }));
+            Assert.That(image.Opacity.Value, Is.EqualTo(50f).Within(0.01));
+            Assert.That(((TranslateTransform)transforms[0]).X.Value, Is.EqualTo((float)expected.M31).Within(0.01));
+            Assert.That(((TranslateTransform)transforms[0]).Y.Value, Is.EqualTo((float)expected.M32).Within(0.01));
+            Assert.That(((ScaleTransform)transforms[1]).ScaleX.Value, Is.EqualTo(250f).Within(0.01));
+            Assert.That(pages.Asked.Select(a => a.Id).Distinct(), Is.EqualTo(new[] { "logo" }), "the clips the scene has are not asked about again");
+            Assert.That(_host.Reports.Where(r => r.Kind == HtmlCompositionReportKind.MediaLayout), Is.Empty, "nothing was left out");
+        }
+    }
+
+    [Test]
+    public void An_image_the_file_gains_that_the_page_styles_stays_in_the_page_and_the_person_is_told()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        var pages = new FakePages((_, id) => id == "logo" ? Placed("logo", unsupported: ["filter"]) : null);
+        GainAnImage(pages);
+
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+
+        HtmlCompositionReport report = _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.MediaLayout);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("logo").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(At("logo").Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("logo"));
+            Assert.That(report.Message, Does.Contain("'logo'").And.Contain("filter"));
+        }
+    }
+
+    [Test]
+    public void Without_a_browser_an_image_the_file_gains_is_drawn_at_its_own_size_as_before()
+    {
+        HtmlCompositionSync sync = Place();
+        File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
+        File.WriteAllText(_file, Composition.Replace("</div>", GainedImage + "</div>"));
+
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+
+        Assert.That(((TransformGroup)At("logo").Objects.OfType<SourceImage>().Single().Transform.Value!).Children, Is.Empty);
+        Assert.That(_host.Reports, Is.Empty);
+    }
+
+    [Test]
+    public void A_composition_that_has_not_been_read_yet_has_no_new_images_to_ask_the_browser_about()
+    {
+        // Added after the sync started, so that it has not read the file: what the scene has is what the person has just added.
+        File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
+        File.WriteAllText(_file, Composition.Replace("</div>", GainedImage + "</div>"));
+        var pages = new FakePages((_, id) => Placed(id));
+        _host.Services = new HtmlCompositionServices(MediaSize: (_, _) => (40, 20), Pages: pages);
+        var sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        sync.Start();
+        _sync = sync;
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+
+        sync.PrepareAll();
+
+        Assert.That(pages.Asked, Is.Empty);
+    }
+
+    [Test]
+    public void A_change_of_the_file_that_the_timer_reads_has_its_new_images_laid_out_before_the_scene_is_changed()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "photo.png"), []);
+        File.WriteAllText(_file, Composition.Replace("</div>", ExistingImage + "</div>"));
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri!, autoAdjustDuration: true);
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = true, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromMilliseconds(100) };
+        _sync.Start();
+        var pages = new FakePages((_, id) => id == "logo" ? Placed("logo", opacity: 0.5) : null);
+
+        GainAnImage(pages);
+
+        bool laidOut = SpinWait.SpinUntil(
+            () => _host.Run(() => _scene.Children.FirstOrDefault(e => e.Name.Value == "logo")?.Objects.OfType<SourceImage>().FirstOrDefault()?.Opacity.Value) == 50f,
+            TimeSpan.FromSeconds(30));
+        Assert.That(laidOut, Is.True);
+        Assert.That(pages.Asked.Select(a => a.Id).Distinct(), Is.EqualTo(new[] { "logo" }), "the clips the scene has are not asked about again");
+    }
+
     [Test]
     public void An_element_taken_out_of_the_scene_is_no_longer_followed()
     {
@@ -523,9 +644,51 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Text, Is.EqualTo(Composition));
     }
 
+    private sealed class FakePages(Func<double, string, HtmlClipMeasure?> measure) : IHtmlPageProvider
+    {
+        private readonly object _gate = new();
+
+        public List<(double Seconds, string Id)> Asked { get; } = [];
+
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(this);
+
+        private sealed class Page(FakePages owner) : IHtmlPage
+        {
+            public bool HasFrameContract => true;
+
+            public double? Duration => 10;
+
+            public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+            public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+                double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+            {
+                var found = new List<HtmlClipMeasure>();
+                lock (owner._gate)
+                {
+                    foreach (string id in clipIds)
+                    {
+                        owner.Asked.Add((seconds, id));
+                        found.Add(owner.Measure(seconds, id) ?? new HtmlClipMeasure(id, false, "", false, [], [], [], "", "", 1, 0, 0, []));
+                    }
+                }
+
+                return found;
+            }
+
+            public void Dispose()
+            {
+            }
+        }
+
+        private Func<double, string, HtmlClipMeasure?> Measure { get; } = measure;
+    }
+
     private sealed class TestHost(string folder) : IHtmlCompositionHost
     {
         private readonly object _gate = new();
+
+        public HtmlCompositionServices? Services { get; set; }
 
         public List<string> Edits { get; } = [];
 

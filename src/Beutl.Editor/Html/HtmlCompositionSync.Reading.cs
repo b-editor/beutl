@@ -43,6 +43,13 @@ internal sealed partial class HtmlCompositionSync
 
         try
         {
+            // Where the page puts the images and the videos that the file has gained is asked of the browser here, and not where the
+            // scene is changed, which a person is waiting for.
+            foreach (string path in paths)
+            {
+                PrepareCore(path);
+            }
+
             // What an agent or a person did to the file is a change of the scene, which waits for the edit that is going on.
             _host.InvokeEdit(() =>
             {
@@ -149,10 +156,90 @@ internal sealed partial class HtmlCompositionSync
         return changes;
     }
 
+    /// <summary>
+    /// Reads each composition of the scene whose file has changed and asks the browser where it puts the images and the videos that the
+    /// file has gained, so that reading it into the scene need not wait for the browser. It does not change the scene, and may be
+    /// called from any thread; reading the file again does it for itself when it was not.
+    /// </summary>
+    public void PrepareAll()
+    {
+        ThrowIfDisposed();
+        foreach (string path in Paths)
+        {
+            PrepareCore(path);
+        }
+    }
+
+    private void PrepareCore(string path)
+    {
+        if (_host.Services is not { Pages: not null } services)
+        {
+            return;
+        }
+
+        Placement placement;
+        HashSet<string> known;
+        lock (_gate)
+        {
+            if (!_placements.TryGetValue(path, out Placement? found))
+            {
+                return;
+            }
+
+            // The first time a file is read is not a change of it: what the scene has is what the person has just added or opened.
+            if (found.LastText is null)
+            {
+                return;
+            }
+
+            placement = found;
+            known = [.. placement.KnownClipIds];
+        }
+
+        try
+        {
+            if (!TryReadText(placement, out string text) || string.Equals(placement.LastText, text, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
+            if (!plan.Elements.Any(item => IsNewMedia(item, known)))
+            {
+                return;
+            }
+
+            HtmlCompositionPlan laid = HtmlMediaLayouts.Apply(plan, services, include: item => IsNewMedia(item, known));
+            lock (_gate)
+            {
+                placement.Prepared = (text, laid);
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Reading it again goes on without the layout, which is what a host without a browser gets.
+            s_logger.LogWarning(ex, "The images and the videos of the composition {Path} could not be laid out.", path);
+        }
+    }
+
+    private static bool IsNewMedia(HtmlPlannedElement item, HashSet<string> known)
+        => item.Role == HtmlElementRole.Clip && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video } && !known.Contains(item.ClipId);
+
     private HtmlCompositionChanges ApplyText(Placement placement, string text)
     {
         string path = placement.Path;
-        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
+        HtmlCompositionPlan? prepared = null;
+        lock (_gate)
+        {
+            if (placement.Prepared is { } ready && string.Equals(ready.Text, text, StringComparison.Ordinal))
+            {
+                prepared = ready.Plan;
+            }
+
+            placement.Prepared = null;
+        }
+
+        HtmlCompositionPlan plan = prepared ?? HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
         List<HtmlCompositionElements.TiedElement> tied = HtmlCompositionElements.Find(_scene, path);
         var added = new List<string>();
         var removed = new List<string>();
@@ -230,10 +317,19 @@ internal sealed partial class HtmlCompositionSync
 
             SyncVariables(placement, plan.Variables, HtmlCompositionElements.Find(_scene, path));
             RememberRaw(placement, plan);
+            lock (_gate)
+            {
+                placement.KnownClipIds = [.. plan.Elements.Select(item => item.ClipId)];
+            }
         }
         finally
         {
             Interlocked.Decrement(ref _suppressed);
+        }
+
+        if (added.Count > 0 && plan.LayoutNotes is { Count: > 0 } layoutNotes)
+        {
+            _host.Report(new HtmlCompositionReport(path, HtmlCompositionReportKind.MediaLayout, [], string.Join(" ", layoutNotes)));
         }
 
         return new HtmlCompositionChanges(path, added, removed, updated, lost, plan.Notes);

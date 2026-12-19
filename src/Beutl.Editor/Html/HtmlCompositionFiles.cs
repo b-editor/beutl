@@ -1,5 +1,6 @@
 ﻿using Beutl.Composition;
 using Beutl.Editor.Services;
+using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 

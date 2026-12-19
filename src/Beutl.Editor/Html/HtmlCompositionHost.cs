@@ -29,6 +29,12 @@ internal interface IHtmlCompositionHost
     /// <summary>The length of a media file in seconds, or null when it cannot be told.</summary>
     double? GetMediaLength(string path);
 
+    /// <summary>
+    /// What it takes to lay out the images and the videos that a reload adds as the page lays them out, which is a browser to ask and the
+    /// size of their pictures; null for a host that has none, whose new media is drawn without that layout.
+    /// </summary>
+    HtmlCompositionServices? Services => null;
+
     /// <summary>Says that something happened that the person or the agent at the other end should know.</summary>
     void Report(HtmlCompositionReport report);
 }
@@ -46,6 +52,12 @@ internal enum HtmlCompositionReportKind
 
     /// <summary>The file could not be read.</summary>
     FileUnreadable,
+
+    /// <summary>
+    /// Clips were added whose images or videos are not drawn as the page draws them, or whose images are drawn by the page; the message
+    /// says which.
+    /// </summary>
+    MediaLayout,
 }
 
 /// <summary>A clip that left its file, and what of Beutl's own was on its element.</summary>
