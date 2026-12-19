@@ -488,6 +488,10 @@ internal sealed class PageSession : IPageEvents
         var deadline = Stopwatch.StartNew();
         using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
 
+        // Nothing is waited for until the refresh below asks: the begin frames of the barrier draw frames that the refresh replaces, and
+        // a frame that nobody waits for is lent and gone (it is not copied, and it is not kept).
+        _paint = null;
+
         // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws
         // it in one step. The page runs animation frames on those, so asking for two of them and waiting until the page
         // has run both says that whatever the seek changed is committed and drawn.
@@ -765,8 +769,9 @@ internal sealed class PageSession : IPageEvents
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnAcceleratedPaint target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");
         }
 
-        // The frames that come while nobody waits (a repeat of the last, an extra one at the start) are lent and gone: nothing to keep.
-        if (_target == 0 || _paint is null || _exporter is not { } exporter)
+        // The frames that come while nobody waits (the begin frames of the barrier, a repeat of the one that was taken, an extra one at the
+        // start) are lent and gone: nothing to keep, and copying them would make a texture each for nothing.
+        if (_target == 0 || _paint is not { Task.IsCompleted: false } || _exporter is not { } exporter)
         {
             return;
         }
@@ -791,6 +796,8 @@ internal sealed class PageSession : IPageEvents
 
         if (exporter.TryReadPixels(info, (void*)_target, _targetCapacity, out int width, out int height, out string? reason))
         {
+            // These pixels are the frame: a texture that an earlier paint of this render named is not.
+            _exported = null;
             _paintedWidth = width;
             _paintedHeight = height;
             _paint.TrySetResult();

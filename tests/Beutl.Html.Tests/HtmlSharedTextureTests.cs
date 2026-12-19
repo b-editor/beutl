@@ -27,6 +27,7 @@ public sealed class HtmlSharedTextureTests
 
     private readonly List<HtmlWorkerProcess> _processes = [];
     private string? _failureBefore;
+    private string? _logBefore;
 
     [SetUp]
     public void SetUp()
@@ -34,6 +35,7 @@ public sealed class HtmlSharedTextureTests
         CefTestEnvironment.RequireRenderer();
         // The worker is started by the first page, so a variable set by a test is the worker's.
         _failureBefore = Environment.GetEnvironmentVariable(SharedTextureExporters.TestFailureVariable);
+        _logBefore = Environment.GetEnvironmentVariable(SharedTextureExporters.TestExportLogVariable);
     }
 
     [TearDown]
@@ -46,6 +48,7 @@ public sealed class HtmlSharedTextureTests
 
         _processes.Clear();
         Environment.SetEnvironmentVariable(SharedTextureExporters.TestFailureVariable, _failureBefore);
+        Environment.SetEnvironmentVariable(SharedTextureExporters.TestExportLogVariable, _logBefore);
     }
 
     // A worker of its own: the failure a test asks for is the environment of the worker that starts after it is set.
@@ -63,26 +66,26 @@ public sealed class HtmlSharedTextureTests
     // asks a page for frames as the renderer does asks from there.
     private static void OnRenderThread(Action action) => RenderThread.Dispatcher.InvokeAsync(action).GetAwaiter().GetResult();
 
-    /// <summary>Skips where this system does not hand over textures, and says so; it is what the other systems keep the memory path for.</summary>
-    private static void RequireTextures(CefHtmlPageProvider provider)
+    /// <summary>
+    /// Skips where this system does not hand over textures, or has no GPU to open them on, and says so; it is what the other systems keep
+    /// the memory path for. Where it does, a page that comes back with pixels is a failure of the texture path, which the tests that
+    /// follow report: it is not a reason to skip.
+    /// </summary>
+    private static void RequireTextures()
     {
-        TestGpu.RequireAnyDevice();
-        OnRenderThread(() =>
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsWindows())
         {
-            using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
-            using HtmlFrame frame = page.RenderFrame(0, "{}", CancellationToken.None);
-            if (!frame.IsTexture)
-            {
-                Assert.Ignore("This system hands the browser's frames over in memory: CEF gives the worker no textures here.");
-            }
-        });
+            Assert.Ignore("This system hands the browser's frames over in memory: the worker shares textures on macOS and Windows only.");
+        }
+
+        TestGpu.RequireAnyDevice();
     }
 
     [Test]
     public void A_page_opened_for_textures_hands_over_its_frames_as_textures()
     {
+        RequireTextures();
         CefHtmlPageProvider provider = CreateProvider(textures: true);
-        RequireTextures(provider);
 
         OnRenderThread(() =>
         {
@@ -119,12 +122,13 @@ public sealed class HtmlSharedTextureTests
     [Test]
     public void A_thread_that_cannot_open_the_textures_of_the_system_gets_pixels_and_the_page_keeps_asking_for_textures()
     {
-        CefHtmlPageProvider provider = CreateProvider(textures: true);
-        RequireTextures(provider);
         if (!OperatingSystem.IsWindows())
         {
             Assert.Ignore("Only Windows opens its textures on the render thread alone.");
         }
+
+        RequireTextures();
+        CefHtmlPageProvider provider = CreateProvider(textures: true);
 
         using IHtmlPage page = provider.Open(Request("seek-box"), CancellationToken.None);
         // This is not the render thread, so the frame is pixels; it is no failure of the textures, and the page asks for them again where it can.
@@ -143,10 +147,8 @@ public sealed class HtmlSharedTextureTests
     [Test]
     public void A_texture_frame_draws_the_pixels_that_the_same_frame_draws_from_memory()
     {
-        CefHtmlPageProvider textureProvider = CreateProvider(textures: true);
-        RequireTextures(textureProvider);
-        TestGpu.RequireAnyDevice();
-        var textured = new RecordingProvider(textureProvider);
+        RequireTextures();
+        var textured = new RecordingProvider(CreateProvider(textures: true));
         var inMemory = new RecordingProvider(CreateProvider(textures: false));
 
         // A time that comes again is the frame the service still has: the texture is drawn a second time, and the one that follows it
@@ -186,7 +188,7 @@ public sealed class HtmlSharedTextureTests
     [Test]
     public void A_texture_that_cannot_be_made_is_replaced_by_the_pixels_of_the_frame_and_the_page_goes_on()
     {
-        RequireTextures(CreateProvider(textures: true));
+        RequireTextures();
         Environment.SetEnvironmentVariable(SharedTextureExporters.TestFailureVariable, "export");
         CefHtmlPageProvider provider = CreateProvider(textures: true);
         CefHtmlPageProvider control = CreateProvider(textures: false);
@@ -214,7 +216,7 @@ public sealed class HtmlSharedTextureTests
     [Test]
     public void A_texture_that_the_renderer_cannot_open_is_replaced_by_the_pixels_of_the_frame_and_the_page_goes_on()
     {
-        RequireTextures(CreateProvider(textures: true));
+        RequireTextures();
         Environment.SetEnvironmentVariable(SharedTextureExporters.TestFailureVariable, "unopenable");
         CefHtmlPageProvider provider = CreateProvider(textures: true);
         CefHtmlPageProvider control = CreateProvider(textures: false);
@@ -236,6 +238,42 @@ public sealed class HtmlSharedTextureTests
                 }
             }
         });
+    }
+
+    [Test]
+    public void A_frame_is_copied_once_for_each_time_the_page_is_asked_for_and_the_frames_before_it_are_not_kept()
+    {
+        RequireTextures();
+        string log = Path.Combine(Path.GetTempPath(), $"beutl-shared-textures-{Guid.NewGuid():N}.log");
+        try
+        {
+            // The worker starts with the first page, so it is the one that notes what it is asked for.
+            Environment.SetEnvironmentVariable(SharedTextureExporters.TestExportLogVariable, log);
+            CefHtmlPageProvider provider = CreateProvider(textures: true);
+            double[] times = [0.25, 0.5, 0.75, 1, 1.25, 1.5];
+            OnRenderThread(() =>
+            {
+                // This page draws on every begin frame, so the begin frames that run before the frame that is waited for deliver frames too.
+                using IHtmlPage page = provider.Open(Request("animating"), CancellationToken.None);
+                foreach (double time in times)
+                {
+                    using HtmlFrame frame = page.RenderFrame(time, "{}", CancellationToken.None);
+                    Assert.That(frame.IsTexture, Is.True, $"The frame at {time} s is a texture.");
+                }
+            });
+
+            string[] noted = File.Exists(log) ? File.ReadAllLines(log) : [];
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(noted.Count(line => line == "export"), Is.EqualTo(times.Length),
+                    "A copy, on the GPU, for each frame that was asked for. The begin frames that run before it are lent and gone: copying them makes a texture for nothing.");
+                Assert.That(noted.Count(line => line == "read"), Is.Zero, "No frame had to be read into memory.");
+            }
+        }
+        finally
+        {
+            File.Delete(log);
+        }
     }
 
     [Test]

@@ -13,11 +13,12 @@ namespace Beutl.CefWorker.Hosting;
 /// </para>
 /// <para>
 /// A surface is made for each frame, and is global, so that the host can open it by its id: the host starts the worker as a process
-/// of its own, and there is no Mach port between the two to pass a surface through. What a global surface gives is the frame of the
-/// page to any process of the same user that guesses the id (ids count up from small numbers), so the worker holds a surface for as
-/// short a time as it can. The host opens it right after the answer and keeps a reference of its own for as long as it needs the
-/// frame, and a request for the next frame comes only after that, which is when the worker lets go (<see cref="ReleaseExported"/>):
-/// a surface is open to everyone from the answer to the next request, and no longer.
+/// of its own, and there is no Mach port between the two to pass a surface through. A global surface can be looked up by any process
+/// of the same user that guesses the id (ids count up from small numbers), and it can be for as long as anything holds a reference to
+/// it: the worker, the host while the frame is in its cache, and any process that opened it and kept it. The worker holds a surface
+/// for as short a time as it can. The host opens it right after the answer and takes a reference of its own, and a request for the
+/// next frame comes only after that, which is when the worker lets go (<see cref="ReleaseExported"/>). That ends the worker's hold
+/// and no one else's: the surface lives, and can be looked up, until the last reference is gone.
 /// </para>
 /// </remarks>
 internal sealed unsafe class MacSharedTextureExporter : ISharedTextureExporter

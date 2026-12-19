@@ -96,9 +96,19 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
             return null;
         }
 
-        using var backend = new GRBackendTexture(_width, _height, false, new GRMtlTextureInfo(texture));
-        // Skia keeps its own reference to the texture while it uses it; the one made above goes when the image is released.
-        SKImage? image = SKImage.FromTexture(
+        return WrapTexture(context, texture, _width, _height);
+    }
+
+    /// <summary>
+    /// Gives <paramref name="texture"/> to Skia as an image, and with it the reference that the caller holds: the release callback is the
+    /// only place that gives it back. Skia calls the callback when it is done with the image, and also when it does not take the texture
+    /// and returns null, so the caller must not release the texture again.
+    /// </summary>
+    internal static SKImage? WrapTexture(GRContext context, IntPtr texture, int width, int height)
+    {
+        using var backend = new GRBackendTexture(width, height, false, new GRMtlTextureInfo(texture));
+        // Skia keeps its own reference to the texture while it uses it; the one the caller made goes when the image is released.
+        return SKImage.FromTexture(
             context,
             backend,
             GRSurfaceOrigin.TopLeft,
@@ -107,12 +117,6 @@ internal sealed unsafe class MetalIOSurfaceTexture : HtmlTexture
             BitmapColorSpace.Srgb.SKColorSpace,
             static state => IOSurfaceInterop.ReleaseObject((IntPtr)state),
             texture);
-        if (image is null)
-        {
-            IOSurfaceInterop.ReleaseObject(texture);
-        }
-
-        return image;
     }
 
     private SKImage? CreateMappedImage(out IDisposable? cleanup)
