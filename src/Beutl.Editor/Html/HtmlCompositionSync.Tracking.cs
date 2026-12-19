@@ -268,8 +268,8 @@ internal sealed partial class HtmlCompositionSync
 
         public FileSystemWatcher? Watcher { get; set; }
 
-        /// <summary>The clips whose elements were changed since the file was written, and how.</summary>
-        public Dictionary<string, DirtyKinds> Dirty { get; } = new(StringComparer.Ordinal);
+        /// <summary>What was changed since the file was written, and how, by the clip and the element that was changed.</summary>
+        public Dictionary<DirtyKey, DirtyKinds> Dirty { get; } = new();
 
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
@@ -300,6 +300,12 @@ internal sealed partial class HtmlCompositionSync
 
         public bool ReportedUnreadable { get; set; }
     }
+
+    /// <summary>
+    /// The element that was changed and the clip it stands for. What was done to a copy of an element is the copy's own, and is not the
+    /// clip's, which is for the write and the read to tell when they look at the scene.
+    /// </summary>
+    private readonly record struct DirtyKey(string ClipId, Element Owner);
 
     /// <summary>A variable that was changed, and the element that holds it, which tells whether it is one that follows the file.</summary>
     private sealed class DirtyVariable(HtmlVariable variable, Element owner)

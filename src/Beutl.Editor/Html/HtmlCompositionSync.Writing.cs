@@ -31,9 +31,10 @@ internal sealed partial class HtmlCompositionSync
             }
 
             Placement placement = EnsurePlacement(path);
+            var key = new DirtyKey(clipId, element);
             lock (_gate)
             {
-                placement.Dirty[clipId] = placement.Dirty.GetValueOrDefault(clipId) | kind;
+                placement.Dirty[key] = placement.Dirty.GetValueOrDefault(key) | kind;
             }
 
             _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
@@ -102,11 +103,11 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
-        Dictionary<string, DirtyKinds> dirty;
+        KeyValuePair<DirtyKey, DirtyKinds>[] touched;
         DirtyVariable[] variables;
         lock (_gate)
         {
-            dirty = new Dictionary<string, DirtyKinds>(placement.Dirty, StringComparer.Ordinal);
+            touched = [.. placement.Dirty];
             variables = [.. placement.DirtyVariables];
         }
 
@@ -115,6 +116,9 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
         List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
         HashSet<Element> following = FindFollowingElements(plan, tied);
+        // What was done to a copy of an element is the copy's own, and is not the clip's: the clip is written for what was done to the
+        // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
+        Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
 
         List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
@@ -123,13 +127,15 @@ internal sealed partial class HtmlCompositionSync
 
         // What was done to the variables of a copy of an element is the copy's own: it is not written as the default of the file, and
         // the other elements do not take it. Two elements can have the same variable changed before one write (an agent can do it in
-        // one edit): the last change of each name is the value of the file and of every element, so it is the only source of the copy.
+        // one edit): of each name, the last change that can be written is the value of the file and of every element, so it is the only
+        // source of the copy. A later change that cannot be written (keyframes or an expression take the variable over) does not take
+        // the place of one that can.
         var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
-        foreach (DirtyVariable dirtied in variables)
+        foreach (DirtyVariable edited in variables)
         {
-            if (following.Contains(dirtied.Owner))
+            if (following.Contains(edited.Owner) && IsWritable(edited.Variable))
             {
-                last[dirtied.Variable.Name.Value] = dirtied.Variable;
+                last[edited.Variable.Name.Value] = edited.Variable;
             }
         }
 
@@ -172,9 +178,9 @@ internal sealed partial class HtmlCompositionSync
 
         lock (_gate)
         {
-            foreach (string id in dirty.Keys)
+            foreach ((DirtyKey key, _) in touched)
             {
-                placement.Dirty.Remove(id);
+                placement.Dirty.Remove(key);
             }
 
             placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
@@ -587,6 +593,9 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // ---------------------------------------------------------------- variables
+
+    // Whether the variable has one value to give the file as its default.
+    private static bool IsWritable(HtmlVariable variable) => TryGetJson(variable, out _);
 
     private static bool TryGetJson(HtmlVariable variable, out JsonElement value)
     {

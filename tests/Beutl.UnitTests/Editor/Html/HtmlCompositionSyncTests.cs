@@ -1,4 +1,6 @@
-﻿using Beutl.Audio;
+﻿using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Audio;
 using Beutl.Editor.Html;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -1091,6 +1093,90 @@ public sealed class HtmlCompositionSyncTests
             {
                 Assert.That(TitleOf(element).Value.Value, Is.EqualTo("Last"), element.Name.Value);
             }
+        }
+    }
+
+    [Test]
+    public void The_last_change_that_can_be_written_is_the_value_when_a_later_change_of_the_same_variable_cannot_be()
+    {
+        HtmlCompositionSync sync = Place();
+        Element intro = At("intro");
+        HtmlNumberVariable SizeOf(Element element) => (HtmlNumberVariable)PageOf(element).Variables.Single(v => v.Name.Value == "size");
+
+        SizeOf(At("film")).Value.Value = 72;
+        SizeOf(intro).Value.Value = 5;
+        // Keyframes take the second one over before the write, so that it has no one value to give the file.
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 0f }, Easing = { Value = new LinearEasing() } }, out _);
+        animation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 100f }, Easing = { Value = new LinearEasing() } }, out _);
+        SizeOf(intro).Value.SetKeyFrameAnimation(animation);
+        sync.Flush();
+
+        AssertOnlyChange(Composition, Text, "\"default\":48", "\"default\":72");
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (Element element in _scene.Children.Where(e => !ReferenceEquals(e, intro)))
+            {
+                Assert.That(SizeOf(element).Value.Value, Is.EqualTo(72f), element.Name.Value);
+            }
+        }
+    }
+
+    [Test]
+    public void A_trim_of_a_copy_writes_no_length_to_the_file_even_where_the_length_of_its_clip_is_a_guess()
+    {
+        WriteMediaFiles();
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="20" data-width="1280" data-height="720">
+              <video id="demo" src="a.mp4" data-start="0" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """;
+        _media = Path.Combine(_folder, "copy-trim.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media), _host.GetElementUri!, autoAdjustDuration: true);
+        Element original = At("demo");
+        // What a saved project holds, when the length of the media cannot be measured where the file is read.
+        original.Length.Value = MediaTime.FromSeconds(12);
+        var sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromHours(1) };
+        sync.Start();
+        _sync = sync;
+        // The same file dropped again: the elements of the second set are copies, which do not follow the file.
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_media), _host.GetElementUri!, autoAdjustDuration: true);
+        Element copy = _scene.Children.Single(e => e.Name.Value == "demo" && !ReferenceEquals(e, original));
+
+        copy.Length.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(Page), "what is done to a copy is not the clip's, and the file is given no length that nobody set");
+            Assert.That(original.Length.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
+            Assert.That(copy.Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+        }
+    }
+
+    [Test]
+    public void What_is_done_to_a_copy_and_not_written_does_not_keep_the_element_that_follows_the_file_from_following_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Element copy = Copy("intro");
+        // The copy is moved, and what is done to a copy is never written to the clip.
+        copy.Start.Value = MediaTime.FromSeconds(5);
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="0"   data-duration="3" data-track-index="1">Intro""", """data-start="2"   data-duration="3" data-track-index="1">Intro"""));
+        sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("intro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "the element that follows the file has no edit of its own that is waiting to be written");
+            Assert.That(copy.Start.Value, Is.EqualTo(MediaTime.FromSeconds(5)), "and the copy is where it was put");
         }
     }
 

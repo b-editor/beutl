@@ -268,11 +268,16 @@ internal sealed partial class HtmlCompositionSync
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
             int pageLayer = tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value ?? 0;
-            Dictionary<string, DirtyKinds> dirty;
+            KeyValuePair<DirtyKey, DirtyKinds>[] touched;
             lock (_gate)
             {
-                dirty = new Dictionary<string, DirtyKinds>(placement.Dirty, StringComparer.Ordinal);
+                touched = [.. placement.Dirty];
             }
+
+            // What was done to a copy of an element is the copy's own: it does not keep the element that follows the file from being read.
+            Dictionary<string, DirtyKinds> dirty = touched.Length == 0
+                ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
+                : FoldDirty(touched, FindFollowingElements(plan, tied));
 
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
             var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
@@ -460,6 +465,21 @@ internal sealed partial class HtmlCompositionSync
         }
 
         return following;
+    }
+
+    // What was done to the elements that follow the file, by clip. What was done to a copy of an element is the copy's own, and is not the clip's.
+    private static Dictionary<string, DirtyKinds> FoldDirty(KeyValuePair<DirtyKey, DirtyKinds>[] touched, HashSet<Element> following)
+    {
+        var folded = new Dictionary<string, DirtyKinds>(StringComparer.Ordinal);
+        foreach ((DirtyKey key, DirtyKinds kinds) in touched)
+        {
+            if (following.Contains(key.Owner))
+            {
+                folded[key.ClipId] = folded.GetValueOrDefault(key.ClipId) | kinds;
+            }
+        }
+
+        return folded;
     }
 
     private static bool IsNamedForClip(HtmlCompositionElements.TiedElement tied, string pageName)
