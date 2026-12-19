@@ -258,6 +258,29 @@ public sealed class ApplyEditResponseSizeTests
         });
     }
 
+    // Twelve families that are not installed are twelve distinct warnings; the summary lists ten and says there are more.
+    [Test]
+    public void A_summary_of_more_distinct_warnings_than_it_lists_says_so()
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject patch = InsertPatch(12);
+        int family = 0;
+        foreach (JsonNode? element in patch["Elements"]!.AsArray())
+        {
+            element!["Objects"]![1]!["FontFamily"] = $"No Such Family 5778-{family++}";
+        }
+
+        (JsonObject response, _) = Read(session.CreateEditTools().ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response["validationStatuses"]!["Warning"]!.GetValue<int>(), Is.EqualTo(12));
+            Assert.That(response["warnings"]!.AsArray(), Has.Count.EqualTo(10));
+            Assert.That(response["hint"]!.GetValue<string>(), Does.Contain("first 10 of the 12 distinct warnings"));
+        });
+    }
+
     [Test]
     public void A_summary_lists_a_coerced_value_once_with_the_value_it_became()
     {

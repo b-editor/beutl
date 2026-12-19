@@ -50,6 +50,18 @@ public sealed partial class EditTools
         }
 
         AppliedEntityId[] inserted = created.Where(item => insertedIds.Contains(item.Id)).ToArray();
+        (List<ValidationOutcome> warnings, int distinctWarnings) = CreateSummaryWarnings(plan.Validation);
+        string hint = SummaryHint;
+        if (inserted.Length > SummaryCreatedIdLimit)
+        {
+            hint += $" createdIds holds the first {SummaryCreatedIdLimit} of the {inserted.Length} entities the edit inserted itself.";
+        }
+
+        if (distinctWarnings > warnings.Count)
+        {
+            hint += $" warnings holds the first {warnings.Count} of the {distinctWarnings} distinct warnings.";
+        }
+
         return new ApplyEditResponse(
             plan.Valid,
             plan.Operations,
@@ -58,16 +70,15 @@ public sealed partial class EditTools
             plan.ValidationCount,
             inserted.Length > SummaryCreatedIdLimit ? inserted[..SummaryCreatedIdLimit] : inserted,
             created.Count,
-            Warnings: CreateSummaryWarnings(plan.Validation),
+            Warnings: warnings,
             FirstChanges: plan.Changes.Take(SummaryChangeLimit).Select(CompactChange).ToArray(),
-            Hint: inserted.Length > SummaryCreatedIdLimit
-                ? $"{SummaryHint} createdIds holds the first {SummaryCreatedIdLimit} of the {inserted.Length} entities the edit inserted itself."
-                : SummaryHint);
+            Hint: hint);
     }
 
-    // Every outcome that is not Ok, once for each distinct one: the same warning is raised for every object that has the
-    // problem, such as a font that is not installed on each text. validationStatuses still counts all of them.
-    private static List<ValidationOutcome> CreateSummaryWarnings(IReadOnlyList<ValidationOutcome> validation)
+    // Every outcome that is not Ok, once for each distinct one and up to the limit, with how many distinct ones there are:
+    // the same warning is raised for every object that has the problem, such as a font that is not installed on each text.
+    // validationStatuses still counts all of them.
+    private static (List<ValidationOutcome> Warnings, int Distinct) CreateSummaryWarnings(IReadOnlyList<ValidationOutcome> validation)
     {
         var warnings = new List<ValidationOutcome>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -83,17 +94,14 @@ public sealed partial class EditTools
                 OriginalValue = ShortValue(outcome.OriginalValue),
                 CoercedValue = ShortValue(outcome.CoercedValue),
             };
-            if (seen.Add(JsonSerializer.Serialize(shortened, ToolResultExtensions.ToolSerializerOptions)))
+            if (seen.Add(JsonSerializer.Serialize(shortened, ToolResultExtensions.ToolSerializerOptions))
+                && warnings.Count < SummaryWarningLimit)
             {
                 warnings.Add(shortened);
-                if (warnings.Count == SummaryWarningLimit)
-                {
-                    break;
-                }
             }
         }
 
-        return warnings;
+        return (warnings, seen.Count);
     }
 
     private static FirstChange CompactChange(ChangeSetEntry change)
