@@ -17,7 +17,7 @@ package name, shows one notice and turns the extension off until it restarts.
 - [Resolution-independent rendering](resolution-independent-rendering.md): read before implementing drawables,
   filter effects, brushes, shaders, or render nodes.
 - [Tool tabs](tool-tabs.md): adding a dockable editor tool.
-- [MCP tools](mcp-tools.md): giving AI agents tools through Beutl's live MCP endpoint.
+- [MCP tools](mcp-tools.md): giving AI agents tools through Beutl's MCP servers, in the editor and in the installed server.
 - [Browser downloads](browser-downloads.md): taking over files that pages in the browser tab offer for download.
 - [File source properties](file-source-properties.md): file pickers for custom file-source and `FileInfo`
   properties.

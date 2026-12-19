@@ -17,13 +17,22 @@ public class InstalledPackageRepository : IBeutlApiResource
 {
     private readonly ILogger _logger = Log.CreateLogger<InstalledPackageRepository>();
     private readonly Subject<(PackageIdentity Package, bool Exists)> _subject = new();
-    private static string FilePath => Path.Combine(Helper.AppRoot, "installedPackages.json");
+    private readonly string _filePath;
     private Snapshot _current;
 
     public InstalledPackageRepository()
+        : this(Helper.AppRoot)
     {
+    }
+
+    // The packages of another profile than this process's, which a host without an editor reads.
+    internal InstalledPackageRepository(string profileDirectory)
+    {
+        _filePath = Path.Combine(profileDirectory, "installedPackages.json");
         _current = ReadSnapshot();
     }
+
+    private string FilePath => _filePath;
 
     private Snapshot Current => Volatile.Read(ref _current);
 

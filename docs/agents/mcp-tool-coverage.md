@@ -2,7 +2,7 @@
 
 The installed `beutl-agent` stdio server edits project files directly. Pass `instanceId` to forward a call to a running Beutl editor and `sceneId` to target a scene there. The stdio and in-app servers each expose `list_instances` for instance discovery.
 
-Extensions can add live tools through `McpToolExtension`. The stdio server lists and forwards those tools when an editor that provides them is running. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
+Extensions can add tools through `McpToolExtension`. The stdio server loads the tool extensions of the profile's installed packages when it starts and runs their tools itself, without an editor, and a call with `instanceId` runs the tool in that editor, which also lists the tools of extensions the server cannot load. Each tool is listed as `<package ID>.<name>`, and `get_started` lists the installed extensions that offer tools, each with one line about what it can make and its tool names. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
 
 ## Extensions
 
@@ -107,7 +107,7 @@ For `split_on_silence`, pass either `elementIds` or `layers` (timeline ZIndex va
 | Edit clip transitions, keyframes, and easing | `get_schema`, `read_document`, `apply_edit` | Covers serialized transition and animation settings. |
 | Edit a shader or node graph | `validate_shader`, `get_node_graph_guide`, `list_node_types`, `read_node_graph`, `edit_node_graph` | Covers shader validation, graph inspection, and graph operations. Add the graph's owning object or effect with `apply_edit`. |
 | Generate a composition from a built-in recipe | `list_compositions`, `get_composition`, `plan_composition`, `render_composition_patch`, `apply_composition` | Covers the MCP composition catalog and preview workflow. |
-| Authoring workflow and conventions | `get_started` | Summarizes the API workflow and links to installed agent skills. |
+| Authoring workflow and conventions | `get_started` | Summarizes the API workflow, links to installed agent skills, and lists the installed extensions that offer tools with what each can make. |
 
 `list_fonts` returns the registered families with their weights and styles. `projectFontsDirectory` is the project's
 `resources/fonts` folder, which need not exist yet. A `.ttf`, `.otf`, or `.ttc` file put there is registered in time for

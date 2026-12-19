@@ -327,7 +327,10 @@ public sealed class ExtensionProvider : IExtensionRegistry
                 new ExtensionId(Guid.NewGuid()),
                 extensionType.AssemblyQualifiedName
                     ?? extensionType.FullName
-                    ?? extensionType.Name);
+                    ?? extensionType.Name)
+            {
+                PackageId = ExtensionGuard.GetPackageId(extension)
+            };
         }
 
         public Extension Extension { get; }
