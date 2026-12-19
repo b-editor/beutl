@@ -1,5 +1,4 @@
-﻿using Beutl.Composition;
-using Beutl.Configuration;
+﻿using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;

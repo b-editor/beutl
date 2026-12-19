@@ -1,5 +1,4 @@
-﻿using Beutl.Graphics.Rendering;
-using Beutl.Media;
+﻿using Beutl.Media;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
 using SkiaSharp;

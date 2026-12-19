@@ -3,13 +3,11 @@ using System.Globalization;
 using System.Text;
 using Beutl.Configuration;
 using Beutl.Editor.Html;
-using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.Media.Decoding;
-using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;
