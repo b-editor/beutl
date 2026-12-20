@@ -132,10 +132,14 @@ internal sealed partial class HtmlCompositionSync
     /// <summary>
     /// Where the elements that <see cref="SplitAddedPage"/> would make for the clips of <paramref name="element"/> would be, which
     /// changes nothing: for whoever has to say whether they may be put there before the element is added. The element need not be
-    /// in the scene; the scene is only asked whether the file is placed in it already. Null when <paramref name="element"/> holds no
-    /// page of a composition.
+    /// in the scene. Null when <paramref name="element"/> holds no page of a composition.
     /// </summary>
-    public HtmlSplitPlan? PlanSplit(Element element)
+    /// <param name="element">The element that holds the page.</param>
+    /// <param name="placedIn">
+    /// The scene that is asked whether the file is placed in it already, which stays one page: the scene as the edit that adds
+    /// <paramref name="element"/> would leave it, which holds no element that the edit takes away. The scene of the sync when null.
+    /// </param>
+    public HtmlSplitPlan? PlanSplit(Element element, Scene? placedIn = null)
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(element);
@@ -144,7 +148,7 @@ internal sealed partial class HtmlCompositionSync
             return null;
         }
 
-        if (HtmlCompositionElements.Find(_scene, found.Path).Count > 0)
+        if (HtmlCompositionElements.Find(placedIn ?? _scene, found.Path).Count > 0)
         {
             return new HtmlSplitPlan(found.Path, []);
         }

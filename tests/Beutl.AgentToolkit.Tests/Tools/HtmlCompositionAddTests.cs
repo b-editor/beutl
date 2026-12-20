@@ -681,6 +681,70 @@ public sealed class HtmlCompositionAddTests
         Assert.That(Names, Is.EquivalentTo([.. s_all, "again"]));
     }
 
+    // An edit that takes the placement of a file away (the page and the clips) and inserts a page of the same file.
+    private ToolResult<ApplyEditResponse> ReplacePlacement(JsonObject newPage)
+    {
+        var elements = new JsonArray();
+        foreach (Element element in _session.Scene.Children)
+        {
+            elements.Add(new JsonObject { ["Id"] = element.Id.Value.ToString(), ["$delete"] = true });
+        }
+
+        elements.Add(newPage);
+        return new EditTools(_manager).ApplyEdit(patch: new JsonObject { ["Elements"] = elements }, schemaVersion: SchemaVersion.Current);
+    }
+
+    [Test]
+    public void An_edit_that_replaces_the_placement_of_a_file_makes_the_clips_of_the_new_page()
+    {
+        Add();
+
+        ToolResult<ApplyEditResponse> result = ReplacePlacement(PageElement(_file, "replaced", layer: 20));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names, Is.EquivalentTo(new[] { "replaced", "intro", "title", "logo", "caption" }), "the old page and its clips are gone");
+            Assert.That(PageOf(Named("replaced")).ClipId.Value, Is.Empty);
+            Assert.That(Named("title").ZIndex.Value, Is.EqualTo(23), "counted up from the layer of the new page");
+        }
+    }
+
+    [Test]
+    public void An_edit_that_replaces_the_placement_of_a_file_is_checked_against_the_locks_for_the_clips_of_the_new_page()
+    {
+        Add();
+        // The row of "title" for a page on layer 20. Nothing holds it, so the edit may delete what it deletes.
+        LockLayer(23);
+        int steps = _session.History.UndoCount;
+        string[] before = Names;
+
+        ToolResult<ApplyEditResponse> result = ReplacePlacement(PageElement(_file, "replaced", layer: 20));
+
+        AssertNothingWasChanged(result, steps, before);
+        Assert.That(result.Error!.Message, Does.Contain("Layer 23 is locked").And.Contain("'title'"));
+    }
+
+    [Test]
+    public void Of_two_new_pages_of_one_file_only_the_first_makes_clips_so_only_its_rows_are_checked()
+    {
+        // The second page would take rows 42 to 45 if it made clips. It makes none, since the first has the clips of the file.
+        LockLayer(43);
+
+        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(
+            patch: new JsonObject { ["Elements"] = new JsonArray(PageElement(_file, "first", layer: 20), PageElement(_file, "second", layer: 40)) },
+            schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names, Is.EquivalentTo(new[] { "first", "second", "intro", "title", "logo", "caption" }));
+            Assert.That(PageOf(Named("first")).ClipId.Value, Is.Empty);
+            Assert.That(PageOf(Named("second")).ClipId.Value, Is.Null, "it stays one page");
+            Assert.That(Named("title").ZIndex.Value, Is.EqualTo(23), "the clips are those of the first page");
+        }
+    }
+
     // --- What the clips are drawn with, and what the call tells of it ---
 
     private static string WithNumberVariables => Composition.Replace(

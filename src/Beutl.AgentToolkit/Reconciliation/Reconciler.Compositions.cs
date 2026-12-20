@@ -59,7 +59,9 @@ public sealed partial class Reconciler
     // of the file goes around the locked layers instead, because the timeline chooses the layers for the person; an agent writes the layer
     // of each Element it adds, so the edit is refused, as it is when the agent writes an Element onto such a row itself. A row that an
     // unlocked Element holds is no reason to refuse: an Element that an agent inserts overlaps what is there on its layer, as it is written.
-    // Run on the sandbox, before anything is applied.
+    // Run on the sandbox, before anything is applied, and asking the sandbox which files are placed: the scene as the edit leaves it, in
+    // which an edit that takes the placement of a file away and inserts a page of it makes clips, and where only the first page of a file
+    // that the edit inserts makes them, as the apply step does.
     private static void ThrowIfCompositionClipsAreLocked(IEditingSession session, Scene sandbox, IReadOnlyList<ChangeSetEntry> changes)
     {
         if (session.Root is not Scene scene)
@@ -79,9 +81,11 @@ public sealed partial class Reconciler
             return;
         }
 
+        var claimed = new HashSet<string>(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (Element page in sandbox.Children.Where(item => inserted.Contains(item.Id.Value)))
         {
-            if (sync.PlanSplit(page) is not { } split)
+            // The page that the edit inserts holds no clip id yet, so it is not a placement of its file.
+            if (sync.PlanSplit(page, sandbox) is not { Placements.Count: > 0 } split || !claimed.Add(split.Path))
             {
                 continue;
             }

@@ -1562,6 +1562,23 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void The_plan_of_a_split_asks_the_scene_it_is_given_whether_the_file_is_placed()
+    {
+        HtmlCompositionSync sync = Follow();
+        sync.SplitAddedPage(AddPage());
+        // The scene as an edit would leave it: the placement of the file is gone.
+        var without = new Scene(1920, 1080, "without");
+        Element again = Unplaced(_file, "again", 20);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.PlanSplit(again)!.Placements, Is.Empty, "the scene of the sync holds the placement");
+            Assert.That(sync.PlanSplit(again, without)!.Placements.Select(p => p.ClipId), Is.EqualTo(new[] { "intro", "next", "title" }));
+            Assert.That(sync.PlanSplit(again, _scene)!.Placements, Is.Empty);
+        }
+    }
+
+    [Test]
     public void An_image_clip_stays_drawn_by_the_page_when_no_browser_is_asked_where_the_page_puts_it()
     {
         Directory.CreateDirectory(Path.Combine(_folder, "media"));
