@@ -584,15 +584,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>HTML oluşturucu</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>HTML sayfaları Chromium ile çizilir ve Chromium henüz yüklenmemiş.</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>Yükle</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>HTML oluşturucuyu yükle</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>HTML sayfaları Chromium (CEF) ile çizilir. CEF derleme sunucusundan bir kez indirilir, sağlama toplamıyla doğrulanır ve sonraki kullanımlar için saklanır.</value>
   </data>
@@ -607,9 +598,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>Çıkarılıyor...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>HTML oluşturucu yüklendi.</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>HTML oluşturucu yüklenemedi: {0}</value>

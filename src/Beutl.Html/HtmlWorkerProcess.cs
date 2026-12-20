@@ -7,6 +7,7 @@ using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.Transport;
 using Beutl.Logging;
+using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Html;
@@ -64,6 +65,9 @@ public sealed class HtmlWorkerProcess : IDisposable
 
     /// <summary>Counts the starts of the worker. A page belongs to the generation it was opened in.</summary>
     public int Generation => Volatile.Read(ref _generation);
+
+    /// <summary>Whether the CEF that the worker runs on is there, as the next start of the worker will find it.</summary>
+    internal bool IsRuntimeInstalled => _cefRoot() is not null;
 
     public bool IsRunning
     {
@@ -197,7 +201,9 @@ public sealed class HtmlWorkerProcess : IDisposable
             }
         }
 
-        string pipeName = $"beutl-cef-{Guid.NewGuid():N}";
+        // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
+        // (#5822). The worker is given the result, a name or a path, and connects with it as it is.
+        string pipeName = PipeNames.Resolve($"beutl-cef-{Guid.NewGuid():N}");
         var server = new NamedPipeServerStream(
             pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         var logPump = new HtmlWorkerLogPump();

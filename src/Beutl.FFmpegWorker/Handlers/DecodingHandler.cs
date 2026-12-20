@@ -95,6 +95,7 @@ internal sealed partial class DecodingHandler : IDisposable
             HasAudio = reader.HasAudio,
             VideoSharedMemoryName = videoShmName,
             AudioSharedMemoryName = state.AudioBuffer?.Name,
+            AudioBufferSize = state.AudioBuffer?.Capacity ?? 0,
             VideoRingBufferSlotCount = reader.HasVideo ? slotCount : 0,
             VideoRingBufferSlotSize = slotSize,
         };

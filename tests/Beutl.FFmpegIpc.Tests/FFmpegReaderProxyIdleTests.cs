@@ -271,6 +271,78 @@ public class FFmpegReaderProxyIdleTests
             .With.Message.Contains("Audio response"));
     }
 
+    // The worker owns the buffers, so killing it must leave nothing behind (#5806): the host removes the name of each buffer as
+    // soon as it has mapped it, and no read opens a buffer by name again.
+    [Test]
+    [Platform(Exclude = "Win", Reason = "A Windows section has no name to remove: it vanishes with its last handle.")]
+    public void ReadVideo_removes_the_name_of_every_ring_buffer_it_maps()
+    {
+        using var reader = CreateVideoProxy();
+        string first = _worker.BufferName(reader.ReaderId);
+        Assert.That(SharedMemoryBackingTests.NameExists(first), Is.True, "the host maps the buffer on the first read");
+
+        Assert.That(ReadFirstByte(reader, 0), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 0)));
+        Assert.That(SharedMemoryBackingTests.NameExists(first), Is.False);
+
+        // A larger ring buffer has a name of its own, and is mapped and removed the same way.
+        _worker.RecreateVideoBufferOnNextRead(reader.ReaderId);
+        Assert.That(ReadFirstByte(reader, 1), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 1)));
+        string second = _worker.BufferName(reader.ReaderId);
+        Assert.That(second, Is.Not.EqualTo(first));
+        Assert.That(SharedMemoryBackingTests.NameExists(second), Is.False);
+        Assert.That(ReadFirstByte(reader, 2), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 2)));
+    }
+
+    [Test]
+    [Platform(Exclude = "Win", Reason = "A Windows section has no name to remove: it vanishes with its last handle.")]
+    public void A_resumed_reader_removes_the_names_of_its_new_buffers()
+    {
+        using var reader = CreateVideoProxy();
+        ReadFirstByte(reader, 0);
+        Suspend(reader);
+
+        Assert.That(ReadFirstByte(reader, 1), Is.EqualTo(FakeWorker.PixelValue(reader.ReaderId, 1)));
+
+        Assert.That(SharedMemoryBackingTests.NameExists(_worker.BufferName(reader.ReaderId)), Is.False);
+    }
+
+    [Test]
+    [Platform(Exclude = "Win", Reason = "A Windows section has no name to remove: it vanishes with its last handle.")]
+    public void ReadAudio_maps_the_whole_buffer_and_removes_its_name_when_the_worker_gives_its_size()
+    {
+        OpenFileResponse response = _worker.OpenAudio(8000, channels: 2);
+        using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
+
+        // The first read needs a small part of the buffer.
+        Assert.That(reader.ReadAudio(0, 100, out var small), Is.True);
+        using (small)
+            AssertAudio(small!, 2, 0, 100);
+        Assert.That(SharedMemoryBackingTests.NameExists(response.AudioSharedMemoryName!), Is.False);
+
+        // A longer one needs more of it, and finds it mapped: no read opens the buffer by name again.
+        Assert.That(reader.ReadAudio(100, 8000, out var large), Is.True);
+        using (large)
+            AssertAudio(large!, 2, 100, 8000);
+    }
+
+    [Test]
+    [Platform(Exclude = "Win", Reason = "A Windows section has no name to remove: it vanishes with its last handle.")]
+    public void ReadAudio_keeps_the_name_of_a_buffer_whose_size_the_worker_does_not_give()
+    {
+        // An older worker does not say how large its buffer is, so a longer read opens it by name again.
+        OpenFileResponse response = _worker.OpenAudio(8000, channels: 2, reportBufferSize: false);
+        using var reader = new FFmpegReaderProxy(_worker.Connection, response.ReaderId, response);
+
+        Assert.That(reader.ReadAudio(0, 100, out var small), Is.True);
+        using (small)
+            AssertAudio(small!, 2, 0, 100);
+        Assert.That(SharedMemoryBackingTests.NameExists(response.AudioSharedMemoryName!), Is.True);
+
+        Assert.That(reader.ReadAudio(100, 8000, out var large), Is.True);
+        using (large)
+            AssertAudio(large!, 2, 100, 8000);
+    }
+
     private static void AssertAudio(AudioBuffer audio, int channels, int start, int count)
     {
         Assert.That(audio.SampleCount, Is.EqualTo(count));
@@ -935,11 +1007,12 @@ public class FFmpegReaderProxyIdleTests
             };
         }
 
-        public OpenFileResponse OpenAudio(int sampleRate, int channels = 2, bool positions = true)
+        // Like the worker, the answer gives the size of the buffer, unless reportBufferSize is false, as for an older worker.
+        public OpenFileResponse OpenAudio(int sampleRate, int channels = 2, bool positions = true, bool reportBufferSize = true)
         {
             int id = Interlocked.Increment(ref _nextReaderId);
             string name = $"beutl-fake-audio-{Guid.NewGuid():N}";
-            _buffers[id] = SharedMemoryBuffer.Create(name, (long)sampleRate * channels * sizeof(float) + 64);
+            var buffer = _buffers[id] = SharedMemoryBuffer.Create(name, (long)sampleRate * channels * sizeof(float) + 64);
             return _audioStreams[id] = new OpenFileResponse
             {
                 ReaderId = id,
@@ -951,6 +1024,7 @@ public class FFmpegReaderProxyIdleTests
                 AudioDurationNum = 10,
                 AudioDurationDen = 1,
                 AudioSharedMemoryName = name,
+                AudioBufferSize = reportBufferSize ? buffer.Capacity : 0,
             };
         }
 
@@ -964,6 +1038,9 @@ public class FFmpegReaderProxyIdleTests
         }
 
         public bool IsClosed(int readerId) => _closed.ContainsKey(readerId);
+
+        // The name of the buffer the worker currently has for the reader.
+        public string BufferName(int readerId) => _buffers[readerId].Name;
 
         public long SlotSizeOf(int readerId) => _buffers[readerId].Capacity;
 

@@ -5,6 +5,7 @@ using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.FFmpegIpc.Transport;
 using Beutl.Logging;
+using Beutl.Utilities;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.FFmpeg;
@@ -245,8 +246,10 @@ public sealed class FFmpegWorkerProcess : IDisposable
     {
         Cleanup();
 
-        // macOSの場合、Unix Domain Socketが使われる。その際のパスの長さ制限を考慮して、パイプ名は短くする。
-        _pipeName = $"beutl-ff-{Guid.NewGuid():N}";
+        // On Unix the pipe is a domain socket at <temporary folder>/CoreFxPipe_<name>, and a socket's path holds 103 characters on macOS
+        // and 107 on Linux. The name is short, and where the temporary folder is too long for it PipeNames puts the pipe in a short
+        // folder of its own (#5822). The worker connects to whatever it gives, a name or a path.
+        _pipeName = PipeNames.Resolve($"beutl-ff-{Guid.NewGuid():N}");
 
         var pipeServer = new NamedPipeServerStream(
             _pipeName,

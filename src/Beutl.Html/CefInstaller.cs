@@ -38,8 +38,8 @@ public sealed class CefInstallException(string message, Exception? inner = null)
 /// complete installation present downloads nothing, and two callers that finish together share the one that is there first.
 /// </para>
 /// <para>
-/// Nothing downloads CEF on its own, and <see cref="HtmlPage"/> does not either: callers install it first. The editor does that
-/// when a person agrees to it, and the headless host on the first render of an HTML clip.
+/// Nothing downloads CEF on its own, and <see cref="HtmlPage"/> does not either: callers install it first. Both hosts do that without
+/// asking, when a page first needs it, through <see cref="CefInstallService"/>, which makes the one download that every page shares.
 /// </para>
 /// </remarks>
 public sealed class CefInstaller

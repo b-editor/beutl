@@ -1720,6 +1720,84 @@ public class ProjectListTests
             DateTimeOffset.UtcNow.AddHours(-hoursAgo));
 
     [AvaloniaTest]
+    public void Media_repositories_are_left_out_of_both_lists()
+    {
+        Guid media = Guid.NewGuid();
+        Guid project = Guid.NewGuid();
+        Guid unknown = Guid.NewGuid();
+        GitRepositorySummary[] repositories =
+        [
+            HostedRepository("Media", media, 1) with { Kind = GitRepositoryKinds.Media },
+            HostedRepository("Project", project, 2) with { Kind = GitRepositoryKinds.Project },
+            HostedRepository("Unknown", unknown, 3),
+        ];
+        var startScreenItems = new System.Collections.ObjectModel.ObservableCollection<RecentProjectItem>();
+        var startScreen = new RecentProjectsFeed(startScreenItems);
+        try
+        {
+            List.Feed.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal));
+            startScreen.Bind(ViewConfig, TestShell.MainViewModel);
+            startScreen.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    List.Items.Where(item => item.IsRemoteOnly).Select(item => item.UnclonedRepositoryId),
+                    Is.EqualTo(new Guid?[] { project, unknown }));
+                Assert.That(
+                    startScreenItems.Where(item => item.IsRemoteOnly).Select(item => item.UnclonedRepositoryId),
+                    Is.EqualTo(new Guid?[] { project, unknown }));
+            });
+        }
+        finally
+        {
+            startScreen.Dispose();
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        }
+    }
+
+    [AvaloniaTest]
+    public void Shared_media_repositories_are_left_out_and_marked_once()
+    {
+        Guid unknownKind = Guid.NewGuid();
+        Guid projectKind = Guid.NewGuid();
+        Guid mediaKind = Guid.NewGuid();
+        GitRepositorySummary[] repositories =
+        [
+            HostedRepository("Unknown", unknownKind, 1),
+            HostedRepository("Project", projectKind, 2) with { Kind = GitRepositoryKinds.Project },
+            HostedRepository("Media", mediaKind, 3) with { Kind = GitRepositoryKinds.Media },
+        ];
+        var sharedMedia = new HashSet<Guid> { unknownKind, projectKind, mediaKind };
+        var marked = new List<Guid>();
+        List.Feed.SetRepositoryKindForTesting = id =>
+        {
+            marked.Add(id);
+            return Task.CompletedTask;
+        };
+        try
+        {
+            List.Feed.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal), sharedMedia);
+            List.Feed.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal), sharedMedia);
+            HeadlessTestHelpers.Settle();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(List.Items.Where(item => item.IsRemoteOnly), Is.Empty);
+                Assert.That(marked, Is.EquivalentTo(new[] { unknownKind, projectKind }));
+                Assert.That(marked.Count(id => id == unknownKind), Is.EqualTo(1));
+                Assert.That(marked.Count(id => id == projectKind), Is.EqualTo(1));
+                Assert.That(marked, Does.Not.Contain(mediaKind));
+            });
+        }
+        finally
+        {
+            List.Feed.SetRepositoryKindForTesting = null;
+            List.Feed.ShowHostedRepositories([], new Dictionary<string, Guid>(StringComparer.Ordinal));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_hosted_repository_is_listed_and_selecting_it_opens_it_as_the_start_screen_does()
     {
         string local = await CreateClosedProjectAsync("hosted-local");

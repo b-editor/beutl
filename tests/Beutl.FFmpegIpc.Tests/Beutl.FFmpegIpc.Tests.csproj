@@ -4,6 +4,9 @@
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <TargetFrameworks>net11.0</TargetFrameworks>
+    <!-- Keep the SDK's executable test assembly, but use our worker entry point (TestWorkerProgram) instead of its
+         empty Main, for the tests that need a second process. VSTest still discovers and runs tests normally. -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>

@@ -63,7 +63,7 @@ public sealed partial class EditTools
     }
 
     [McpServerTool(Name = "apply_composition")]
-    [Description("Applies an explicitly named reusable composition template through the declarative editor loop. Prefer planId from plan_composition for compact plan/apply parity; expectedChangeSet remains supported.")]
+    [Description("Applies an explicitly named reusable composition template through the declarative editor loop. Prefer planId from plan_composition for compact plan/apply parity; expectedChangeSet remains supported. Its result is what apply_edit answers for the same change, next to the composition that ran. A response that would run past " + SummaryThresholdText + " characters is a summary instead, and the composition is applied in full all the same: valid, operations, counts, createdIds limited to the entities the composition inserted itself (reach the objects inside them with search_elements, or read_document with rootId), warnings, firstChanges (the first " + SummaryChangeLimitText + " changes, with a value only where it is a short scalar) and a hint, without changes, validation and appliedChangeSet; pass quiet:false to get those in full. Set includeDocument=true only when you need the full updated document.")]
     public ToolResult<ApplyCompositionResponse> ApplyComposition(
         string? name = null,
         // Unused because a name is required; kept so calls that pass it stay valid.
@@ -72,6 +72,10 @@ public sealed partial class EditTools
         string? seed = null,
         string? planId = null,
         JsonNode? expectedChangeSet = null,
+        [Description("Return the full updated document. Defaults to false to keep apply_composition responses compact; prefer createdIds or read_document_summary for follow-up edits.")]
+        bool includeDocument = false,
+        [Description("When true, return only validity, operation/validation counts, and the named entries of createdIds. Set false when you need detailed changes, validation, or appliedChangeSet even from a large composition. Omit it to get them from a composition whose response stays under " + SummaryThresholdText + " characters and a summary from a larger one. createdIdCount always reports how many entities were created, so a trimmed list never hides the total.")]
+        bool? quiet = null,
         CancellationToken cancellationToken = default)
     {
         return Execute(() =>
@@ -103,7 +107,7 @@ public sealed partial class EditTools
                         inputProps: state.InputProps,
                         seed: state.Seed)),
                     state.Id,
-                    storedResult);
+                    CreateApplyEditResponse(storedResult, includeDocument, quiet));
             }
 
             CompositionTemplateCatalog.RequireCompositionName(name, CustomPatchAdvice);
@@ -133,7 +137,7 @@ public sealed partial class EditTools
                 SchemaVersion.Current,
                 CreateCompositionRunSummary(composition),
                 null,
-                result);
+                CreateApplyEditResponse(result, includeDocument, quiet));
         });
     }
 

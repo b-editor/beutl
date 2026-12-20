@@ -10,6 +10,7 @@ using Beutl.Editor.Observers;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
+using Beutl.Html;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -185,19 +186,23 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
-        // The clips whose pages could not be drawn for want of the browser draw them once it is installed.
-        Observable.FromEvent(
-                handler => HtmlRendererInstallPolicy.Installed += handler,
-                handler => HtmlRendererInstallPolicy.Installed -= handler)
-            .ObserveOnUIDispatcher()
-            .Subscribe(_ =>
-            {
-                if (_disposed || FrameCacheManager.Value.IsDisposed) return;
-                Renderer.Value.ClearAllCaches();
-                FrameCacheManager.Value.Clear();
-                Player.QueuePreviewRender();
-            })
-            .DisposeWith(_disposables);
+        // The clips whose pages could not be drawn for want of the browser draw them once it is installed, which a page that needs it
+        // starts by itself. The application's service, not this editor's own registry, which holds only what it forwards.
+        if (editorService.AppServices.GetService<CefInstallService>() is { } htmlRendererInstall)
+        {
+            Observable.FromEvent(
+                    handler => htmlRendererInstall.Installed += handler,
+                    handler => htmlRendererInstall.Installed -= handler)
+                .ObserveOnUIDispatcher()
+                .Subscribe(_ =>
+                {
+                    if (_disposed || FrameCacheManager.Value.IsDisposed) return;
+                    Renderer.Value.ClearAllCaches();
+                    FrameCacheManager.Value.Clear();
+                    Player.QueuePreviewRender();
+                })
+                .DisposeWith(_disposables);
+        }
         _fonts.Changed += OnFontsChanged;
         Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
             .DisposeWith(_disposables);

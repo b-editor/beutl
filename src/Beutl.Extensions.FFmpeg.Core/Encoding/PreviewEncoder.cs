@@ -18,6 +18,9 @@ public sealed class PreviewEncoder : IDisposable
         _settings = new(_buffer.Name, capacity, width, height, hdr, audio, relayed, background);
     }
 
+    // The name the worker opens the buffer by; the host removes it once the worker has.
+    internal string BufferName => _buffer.Name;
+
     public bool Relayed => _settings.Relayed;
 
     public bool Background => _settings.Background;
@@ -32,6 +35,9 @@ public sealed class PreviewEncoder : IDisposable
                 IpcMessage.Create(connection.NextId(), MessageType.StartPreviewEncoder, _settings), ct).ConfigureAwait(false);
             if (response.Type == MessageType.Error) throw new InvalidOperationException(response.Error);
             _started = true;
+            // The worker opened the buffer before it answered, so both ends hold it: remove its name, and a crash of
+            // either leaves nothing behind.
+            _buffer.UnlinkBacking();
         }
         if (pixels.Length != _buffer.Capacity) throw new ArgumentException("Unexpected preview frame size.", nameof(pixels));
         _buffer.Write(pixels.Span);

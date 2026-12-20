@@ -1,4 +1,5 @@
 ﻿using Beutl.AgentToolkit.NodeGraphs;
+using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
@@ -86,14 +87,14 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             cancellationToken);
     }
 
-    public ValueTask<RenderedFrameAnalysis> RenderFrameAnalysisAsync(
+    public async ValueTask<RenderedFrameAnalysis> RenderFrameAnalysisAsync(
         Scene scene,
         MediaTime time,
         float renderScale,
         CancellationToken cancellationToken,
         FontManager fonts)
     {
-        return RenderRenderedFrameAsync(
+        RenderedFrameAnalysis analysis = await RenderRenderedFrameAsync(
             scene,
             time,
             renderScale,
@@ -106,7 +107,13 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
                 return new RenderedFrameAnalysis(renderedTime, snapshot, textBounds, graphFailures);
             },
             fonts,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+
+        // A frame that waited for CEF to be downloaded says so, as a still does, so that a storyboard reports it with the warnings of
+        // its frames. The new analysis takes the bitmap over.
+        return HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote
+            ? new RenderedFrameAnalysis(analysis.Time, analysis.Bitmap, analysis.TextBounds, [.. analysis.Warnings, installNote])
+            : analysis;
     }
 
     private async ValueTask<TResult> RenderRenderedFrameAsync<TResult>(
@@ -119,6 +126,11 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
     {
         ArgumentNullException.ThrowIfNull(scene);
         await ThrowIfGpuContextUnavailableAsync(scene, time, cancellationToken).ConfigureAwait(false);
+
+        // A page of an HTML clip is not left empty for want of its browser: the render waits for it here, off the render thread, which
+        // the editor's preview draws on and which a download must not hold up.
+        await HtmlOutputPreparation.PrepareAsync(
+            scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, decoders, cancellationToken).ConfigureAwait(false);
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>

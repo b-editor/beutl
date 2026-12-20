@@ -783,7 +783,7 @@ public sealed class ApplyEditTests
             inputProps: inputProps,
             seed: "apply-seed");
         ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(
-            planId: plan.Value!.PlanId);
+            planId: plan.Value!.PlanId, includeDocument: true);
 
         Assert.Multiple(() =>
         {
@@ -797,7 +797,7 @@ public sealed class ApplyEditTests
             Assert.That(apply.Value!.Composition.ResolvedProps["title"]!.GetValue<string>(), Is.EqualTo("APPLY PATCH"));
             Assert.That(scene.Children, Has.Count.GreaterThan(3));
             Assert.That(scene.Children.Select(element => element.Name.Value), Does.Contain("Kinetic ribbon title"));
-            Assert.That(apply.Value.Result.Document.ToJsonString(), Does.Contain("APPLY PATCH"));
+            Assert.That(apply.Value.Result.Document!.ToJsonString(), Does.Contain("APPLY PATCH"));
         });
     }
 
@@ -834,7 +834,7 @@ public sealed class ApplyEditTests
             name: "glitch-cutout-collage",
             inputProps: new JsonObject { ["title"] = "COMPOSITION PROBE" },
             seed: "existing-scene-seed");
-        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId);
+        ToolResult<ApplyCompositionResponse> apply = tools.ApplyComposition(planId: plan.Value!.PlanId, includeDocument: true);
 
         Assert.Multiple(() =>
         {
@@ -843,7 +843,7 @@ public sealed class ApplyEditTests
             Assert.That(apply.IsSuccess, Is.True, apply.Error?.Message);
             Assert.That(scene.Children.Select(element => element.Id.Value), Does.Contain(existingElement.Id.Value));
             Assert.That(scene.Children.Select(element => element.Name.Value), Does.Contain("Glitch title"));
-            Assert.That(apply.Value!.Result.Document.ToJsonString(), Does.Contain("COMPOSITION PROBE"));
+            Assert.That(apply.Value!.Result.Document!.ToJsonString(), Does.Contain("COMPOSITION PROBE"));
         });
     }
 

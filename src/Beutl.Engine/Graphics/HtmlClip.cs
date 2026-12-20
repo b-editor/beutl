@@ -734,7 +734,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 static (node, p) => node.Update(p.Clip, p.Request, p.Provider, p.Size, p.Parts, p.Draws));
         }
 
-        private void Report(string? error)
+        private void Report(string? error, HtmlPageFailure kind = HtmlPageFailure.Failed)
         {
             Error = error;
             (GetOriginal() as HtmlClip)?.ReportRenderError(error);
@@ -746,7 +746,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             {
                 // Once for each reason: a clip that cannot draw asks again on every frame.
                 _loggedError = error;
-                Logger.LogError("An HTML clip could not draw its page: {Reason}", error);
+                if (kind == HtmlPageFailure.RendererInstalling)
+                {
+                    // The first HTML clip of every new install finds the browser being downloaded. That is how things go, not a
+                    // failure, and the error log is read for failures: a download that failed says so as one.
+                    Logger.LogInformation("An HTML clip waits for its page: {Reason}", error);
+                }
+                else
+                {
+                    Logger.LogError("An HTML clip could not draw its page: {Reason}", error);
+                }
             }
         }
 
@@ -772,7 +781,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             }
             catch (HtmlPageException ex)
             {
-                Report(ex.Message);
+                Report(ex.Message, ex.Failure);
                 return null;
             }
         }

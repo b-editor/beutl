@@ -38,11 +38,12 @@ public sealed record PlanCompositionResponse(
     CompositionPlanPreview Plan,
     ReconcilePlan? DetailedPlan);
 
+// Result is what apply_edit answers for the same change: the full response of a small composition, the summary of a large one.
 public sealed record ApplyCompositionResponse(
     string SchemaVersion,
     CompositionRunSummary Composition,
     string? AppliedPlanId,
-    ReconcileResult Result);
+    ApplyEditResponse Result);
 
 public sealed record AppliedEntityId(
     string Id,

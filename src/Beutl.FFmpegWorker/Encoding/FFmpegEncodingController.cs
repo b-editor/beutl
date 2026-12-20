@@ -627,17 +627,38 @@ public class FFmpegEncodingController(string outputFile, FFmpegEncodingSettings 
 
     private Exception? FinalizeMuxer(MediaMuxer muxer, List<(MediaEncoder, MediaStream)> encoders)
     {
+        Exception? error = null;
+
+        // An export that stopped early still holds frames inside its encoders, and only a flush returns them. Each encoder
+        // flushes into its own stream, as the encode loop does when it runs to the end, which leaves nothing here.
+        // MediaMuxer.FlushCodecs wrote every packet to stream 0 whichever encoder it came from, so a video encoder's
+        // packets went to the audio stream of an MP4, where the muxer refused them, and it ignored each write's result.
+        foreach ((MediaEncoder encoder, MediaStream stream) in encoders)
+        {
+            try
+            {
+                WriteFrame(muxer, encoder, stream, null);
+            }
+            catch (Exception ex)
+            {
+                // The other encoder and the trailer follow all the same: the partial file still needs its index.
+                _logger.LogWarning(
+                    ex, "Failed to flush the {MediaType} encoder of {OutputFile}.", encoder.CodecType, OutputFile);
+                error ??= ex;
+            }
+        }
+
         try
         {
-            muxer.FlushCodecs(encoders.Select(i => i.Item1));
             muxer.WriteTrailer();
-            return null;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to finalize muxer output for {OutputFile}.", OutputFile);
-            return ex;
+            error ??= ex;
         }
+
+        return error;
     }
 
     private void ReleaseEncodingResources(List<(MediaEncoder, MediaStream)> encoders, SampleConverter? swr)

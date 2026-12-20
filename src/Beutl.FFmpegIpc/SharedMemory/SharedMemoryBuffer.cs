@@ -24,7 +24,7 @@ public sealed class SharedMemoryBuffer : IDisposable
     private const int DisposedBit = unchecked((int)0x80000000);
     private const int RefCountMask = 0x7FFFFFFF;
     private int _refState = 1;
-    private int _posixUnlinked;
+    private int _backingUnlinked;
 
     private SharedMemoryBuffer(
         MemoryMappedFile mmf, MemoryMappedViewAccessor accessor,
@@ -115,14 +115,27 @@ public sealed class SharedMemoryBuffer : IDisposable
     public void ReleasePointer() => ReleaseLease();
 
     /// <summary>
-    /// Unlinks the macOS POSIX shared memory directory entry once both endpoints have opened the mapping.
-    /// Existing mappings remain valid until unmapped or process exit, preventing leaks if a worker is killed.
+    /// Removes the buffer's name once both endpoints have mapped it: the POSIX shared memory name on macOS, and the
+    /// backing file on Linux and in the macOS fallback. A Windows section has no name to remove, as it vanishes with its
+    /// last handle. Mappings that are open stay valid until they are unmapped or their process exits, so nothing is left
+    /// behind if either process is killed. Nothing can open the buffer by name afterwards, so call this only where no
+    /// endpoint reopens it.
     /// </summary>
-    internal void UnlinkPosixBackingName()
+    internal void UnlinkBacking()
     {
-        if (_posixName is not null && Interlocked.Exchange(ref _posixUnlinked, 1) == 0)
-        {
+        if (Interlocked.Exchange(ref _backingUnlinked, 1) != 0)
+            return;
+
+        if (_posixName is not null)
             _ = MacOsShm.ShmUnlink(_posixName);
+
+        if (_filePath is not null)
+        {
+            try { File.Delete(_filePath); }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{_filePath}': {ex.Message}");
+            }
         }
     }
 
@@ -285,22 +298,11 @@ public sealed class SharedMemoryBuffer : IDisposable
         _mmf?.Dispose();
 
         if (_posixPtr != 0)
-        {
             _ = MacOsShm.Munmap(_posixPtr, (nuint)Capacity);
-            if (_ownsBacking)
-            {
-                UnlinkPosixBackingName();
-            }
-        }
 
-        if (_ownsBacking && _filePath != null)
-        {
-            try { File.Delete(_filePath); }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Warning: Failed to delete shared memory file '{_filePath}': {ex.Message}");
-            }
-        }
+        // Does nothing when this buffer unlinked its name already, and where another process did, there is no name left to remove.
+        if (_ownsBacking)
+            UnlinkBacking();
     }
 
     private static string GetSharedMemoryPath(string name)

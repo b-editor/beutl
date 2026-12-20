@@ -964,8 +964,8 @@ internal sealed class HtmlFrameService
                     _pages.Remove(key);
                 }
 
-                // A browser that is not installed is found out at once, and may be installed by the next frame.
-                if (failure is { Failure: not HtmlPageFailure.RendererMissing })
+                // A browser that is not installed, or is being downloaded, is found out at once, and may be installed by the next frame.
+                if (failure is { Failure: not (HtmlPageFailure.RendererMissing or HtmlPageFailure.RendererInstalling) })
                 {
                     _openFailures[key] = new OpenFailure(Environment.TickCount64, failure.Message, failure.Failure);
                 }

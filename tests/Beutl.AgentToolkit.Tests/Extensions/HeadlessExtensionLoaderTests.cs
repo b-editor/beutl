@@ -1,4 +1,6 @@
-﻿using System.Runtime.Loader;
+﻿using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.Loader;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +21,52 @@ public sealed class HeadlessExtensionLoaderTests
 
     [SetUp]
     public void SetUp() => _profile = TestWorkspace.CreateDirectory();
+
+    // A package whose exported tool inherits McpToolExtension through a base class in another of its assemblies. The tool's
+    // own assembly need not name McpToolExtension, and the tool is offered all the same.
+    [Test]
+    public async Task A_tool_whose_base_class_is_in_another_assembly_of_its_package_is_offered()
+    {
+        string toolBase = TestExtensionPackages.Install(_profile, "Test.SplitTools", "SplitToolBase", """
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Beutl.Extensibility;
+
+            public abstract class SplitToolBase : McpToolExtension
+            {
+                public override IReadOnlyList<McpToolDefinition> Tools { get; } = new McpToolDefinition[] { new("split", "Inherited from another assembly.") };
+
+                public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
+                    => new(McpToolResult.Text("split"));
+            }
+            """);
+        string tool = TestExtensionPackages.Compile(Path.GetDirectoryName(toolBase)!, "SplitTools", """
+            using Beutl.Extensibility;
+
+            [Export]
+            public sealed class SplitTool : SplitToolBase
+            {
+            }
+            """, toolBase);
+        Assert.That(NamesType(tool, "McpToolExtension"), Is.False, "the tool's own assembly must not name McpToolExtension");
+
+        string[] listed;
+        await using (InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile))
+        {
+            listed = [.. (await server.Client.ListToolsAsync()).Select(listedTool => listedTool.Name)];
+        }
+
+        Assert.That(listed, Does.Contain("Test.SplitTools.split"));
+    }
+
+    private static bool NamesType(string assemblyPath, string typeName)
+    {
+        using FileStream stream = File.OpenRead(assemblyPath);
+        using var peReader = new PEReader(stream);
+        MetadataReader reader = peReader.GetMetadataReader();
+        return reader.TypeReferences.Any(handle => reader.GetString(reader.GetTypeReference(handle).Name) == typeName);
+    }
 
     [Test]
     public async Task Installed_packages_offer_their_tools_and_one_that_cannot_load_does_not_stop_the_others()
@@ -136,13 +184,19 @@ public sealed class HeadlessExtensionLoaderTests
             }
             """);
 
-        // A package for the editor alone, which never mentions McpToolExtension, is not even loaded.
-        TestExtensionPackages.Install(_profile, "Test.EditorOnly", "EditorOnlyPackage", """
+        // A package for the editor alone, which never mentions McpToolExtension: its assembly loads, so that the types of a
+        // project it adds resolve (HeadlessExtensionTypesTests), and nothing of it is created.
+        TestExtensionPackages.Install(_profile, "Test.EditorOnly", "EditorOnlyPackage", $$"""
+            using System.IO;
             using Beutl.Extensibility;
 
             [Export]
             public sealed class PlainExtension : Extension
             {
+                public PlainExtension() => File.AppendAllText({{Literal(Markers)}}, "plain created\n");
+
+                public override void Load(IExtensionContext context)
+                    => File.AppendAllText({{Literal(Markers)}}, "plain load\n");
             }
             """);
         TestExtensionPackages.InstallCorrupt(_profile, "Test.Corrupt", "CorruptExtension");
@@ -180,13 +234,14 @@ public sealed class HeadlessExtensionLoaderTests
             // Loaded in the order of the package names, with the host's extensions to look up, and unloaded when the server
             // ends; an extension whose load failed is rolled back.
             Assert.That(markers, Is.EqualTo(new[] { "rolled back", "load True", "unload" }));
-            // Each skipped package or extension is logged, and a package that cannot hold a tool is left alone.
+            // Each skipped package or extension is logged. A package that cannot hold a tool is loaded for its types, and none
+            // of its extensions is created or loaded: that is for the editor.
             Assert.That(logs.Messages, Has.Some.Contain("Test.NeedsEditor").And.Contain("cannot load here"));
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnCreate"));
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnLoad").And.Contain("cannot load"));
             Assert.That(logs.Messages, Has.Some.Contain("Test.Corrupt"));
             Assert.That(AssemblyLoadContext.All.SelectMany(context => context.Assemblies).Select(assembly => assembly.GetName().Name),
-                Does.Not.Contain("EditorOnlyPackage"));
+                Does.Contain("EditorOnlyPackage"));
         });
     }
 

@@ -64,6 +64,9 @@ public sealed class App : Application
     private readonly GlobalConfiguration _configuration;
     private readonly Media.FontManager _fonts;
     private readonly DecoderRegistry _decoders;
+    // The one download of the browser that draws HTML clips, which starts by itself when a page needs it.
+    private readonly CefInstallService _htmlRendererInstall = new();
+    private readonly HtmlRendererInstallNotifier _htmlRendererNotifier;
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
     private readonly AppUpdateController _appUpdateController;
@@ -88,10 +91,12 @@ public sealed class App : Application
         _notifications = new NotificationService(new NotificationServiceHandler(() => _windows?.FindLastUsedView()));
         _tutorialService = new TutorialServiceHandler(configuration.TutorialConfig, () => _runtime?.LastUsedWindow);
         _appUpdateController = new AppUpdateController(configuration.UpdateConfig, _notifications, () => _runtime);
+        _htmlRendererNotifier = new HtmlRendererInstallNotifier(HtmlRendererStatus.ObserveInstall(_htmlRendererInstall), _notifications);
         _decoders = new DecoderRegistry(configuration.ExtensionConfig)
         {
-            // HTML clips are drawn by CEF in a worker. It is installed when the person agrees to it.
-            HtmlPages = new CefHtmlPageProvider(new HtmlRendererInstallPolicy(_notifications)),
+            // HTML clips are drawn by CEF in a worker. It is downloaded without asking when a page first needs it. The preview goes on
+            // drawing meanwhile, and the renders that write their output wait for it.
+            HtmlPages = new CefHtmlPageProvider(new BackgroundCefInstallPolicy(_htmlRendererInstall)),
         };
         _fonts = new Media.FontManager(configuration.FontConfig);
         _objectTemplateService = new ObjectTemplateService(new SceneRenderServices(_fonts, _decoders, configuration.EditorConfig, configuration.ProxyStoreConfig));
@@ -105,6 +110,7 @@ public sealed class App : Application
             .Add(() => _configuration)
             .Add(() => _fonts)
             .Add(() => _decoders)
+            .Add(() => _htmlRendererInstall)
             .Add(() => _notifications)
             .Add(() => _sharedMediaFolderService)
             .Add(() => _sharedMediaRepositoryService)
@@ -274,6 +280,9 @@ public sealed class App : Application
                 _fontWatcher.Dispose();
                 windows.Dispose();
                 _appServices.Dispose();
+                // A download that is under way is cancelled, so that it removes what it had unpacked and does not leave it.
+                _htmlRendererNotifier.Dispose();
+                _htmlRendererInstall.Dispose();
                 _sharedMediaFolderService.Dispose();
                 _sharedMediaRepositoryService.Dispose();
                 _objectTemplateService.Dispose();

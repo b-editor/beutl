@@ -1,6 +1,5 @@
 ﻿using System.Collections;
 using System.Collections.Immutable;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
@@ -9,6 +8,7 @@ using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
@@ -456,6 +456,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         NormalizeRegisteredPropertyValues(element, payload);
 
+        // A changed transition of the same type and Id is applied in place after the populate, which finds it unchanged.
+        List<(CoreObject Value, JsonObject Desired)> changedTransitions = isNew ? [] : TakeChangedTransitions(element, payload);
+
         // A start the edit names with a new anchor or offset is where the Element goes. It is set after them, so it is
         // measured from the new anchor instead of being moved again when the anchor changes.
         JsonNode? startAfterFollow = null;
@@ -479,6 +482,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ClearAbsentRegisteredObjectProperties(element, desired, payload);
         }
 
+        foreach ((CoreObject transition, JsonObject transitionDesired) in changedTransitions)
+        {
+            ApplyCoreObject(transition, transitionDesired);
+        }
+
         if (desired.TryGetPropertyValue(nameof(Element.Objects), out JsonNode? objectsNode))
         {
             ApplyIdentityList(element.Objects, typeof(EngineObject), "Objects", RequireArrayMember(objectsNode, "Objects"), element);
@@ -497,6 +505,30 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             element.Markers.Clear();
         }
+    }
+
+    // Element.Deserialize assigns both transitions from the payload on every populate, so a transition that is left out of it is
+    // cleared. The populate keeps the one the Element holds while its JSON is unchanged, so a changed transition of the same
+    // type and Id has its entry in the payload replaced by what the Element holds, and is returned with the entry to apply to
+    // it after the populate. A transition of another type or Id, or one that could not be loaded, is left to replace the old one.
+    private List<(CoreObject Value, JsonObject Desired)> TakeChangedTransitions(Element element, JsonObject payload)
+    {
+        var transitions = new List<(CoreObject, JsonObject)>();
+        foreach (IProperty<ClipTransition?> property in new[] { element.EnterTransition, element.ExitTransition })
+        {
+            if (property.Value is { } transition and not IFallback
+                && payload[property.Name] is JsonObject json
+                && CoreSerializer.ResolveActualType(json, property.ValueType) == transition.GetType()
+                && IdentityMatches(transition, json)
+                && SerializeCurrent(transition) is var held
+                && !JsonNode.DeepEquals(held, json))
+            {
+                payload[property.Name] = held;
+                transitions.Add((transition, json));
+            }
+        }
+
+        return transitions;
     }
 
     private static void KeepChangedFollowTarget<T>(IProperty<T> target, JsonObject payload)
@@ -684,11 +716,42 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyRegisteredProperties(CoreObject target, JsonObject desired, IReadOnlySet<string> excluded)
     {
-        // Base fields are applied as the CoreProperty fields they replace were, a list item by item.
+        // The entries of a list are checked before the first change, as a scene's markers are: a direct Documents.Write has no
+        // rollback, and the list is applied entry by entry, so a late rejection would leave the entries before it applied.
+        foreach (IProperty field in SavedBaseFields(target))
+        {
+            if (field is IListProperty
+                && !excluded.Contains(field.Name)
+                && desired.TryGetPropertyValue(field.Name, out JsonNode? listNode))
+            {
+                JsonArray entries = RequireArrayMember(listNode, field.Name);
+                for (int index = 0; index < entries.Count; index++)
+                {
+                    if (entries[index] is not JsonObject)
+                    {
+                        string entryPath = CreateIdentityListItemPath(field.Name, index);
+                        throw new ReconcileException(new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"List entry at '{entryPath}' is not an object.",
+                            entryPath,
+                            $"Each {field.Name} member must be a JSON object; remove null/primitive entries."));
+                    }
+                }
+            }
+        }
+
         foreach (IProperty field in SavedBaseFields(target))
         {
             if (excluded.Contains(field.Name) || !desired.TryGetPropertyValue(field.Name, out JsonNode? fieldNode))
             {
+                continue;
+            }
+
+            // A list, like Scene.Layers, is applied by Id as the lists of an element are: an entry whose Id the list holds updates
+            // that item in place, and a value it leaves out keeps what it was.
+            if (field is IListProperty listField)
+            {
+                ApplyIdentityList(listField, listField.ElementType, field.Name, RequireArrayMember(fieldNode, field.Name), target);
                 continue;
             }
 
@@ -697,19 +760,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 continue;
             }
 
-            // A list property, like Scene.Layers, is read as an array of its items.
-            Type fieldType = field is IListProperty listField ? listField.ElementType.MakeArrayType() : field.ValueType;
-            object? fieldValue = fieldNode is null
+            field.Value = fieldNode is null
                 ? null
-                : EnumJsonValueNormalizer.Deserialize(fieldNode, fieldType, CreateOptions(target));
-            if (field.Value is ICoreList list && fieldValue is IList items)
-            {
-                ReplaceItems(list, items);
-            }
-            else
-            {
-                field.Value = fieldValue;
-            }
+                : EnumJsonValueNormalizer.Deserialize(fieldNode, field.ValueType, CreateOptions(target));
         }
     }
 
@@ -732,20 +785,6 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // The base fields saved with target.
     private static IEnumerable<IProperty> SavedBaseFields(CoreObject target)
         => target.Properties.Where(property => target.IsBaseField(property) && CoreObject.IsAutoSerialized(property));
-
-    // Replaces the items of a list a base field holds, as its CoreProperty accessor did with ICoreList<T>.Replace.
-    private static void ReplaceItems(ICoreList list, IList items)
-    {
-        Type itemType = list.GetType().GetInterfaces()
-            .First(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ICoreList<>))
-            .GenericTypeArguments[0];
-        typeof(DeclarativeDocumentApplier)
-            .GetMethod(nameof(ReplaceItemsOf), BindingFlags.NonPublic | BindingFlags.Static)!
-            .MakeGenericMethod(itemType)
-            .Invoke(null, [list, items]);
-    }
-
-    private static void ReplaceItemsOf<T>(ICoreList<T> list, IList items) => list.Replace([.. items.Cast<T>()]);
 
     private static void NormalizePropertyValue(JsonObject payload, string propertyName, Type valueType)
     {

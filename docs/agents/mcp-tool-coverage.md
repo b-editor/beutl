@@ -2,7 +2,7 @@
 
 The installed `beutl-agent` stdio server edits project files directly. Pass `instanceId` to forward a call to a running Beutl editor and `sceneId` to target a scene there. The stdio and in-app servers each expose `list_instances` for instance discovery.
 
-Extensions can add tools through `McpToolExtension`. The stdio server loads the tool extensions of the profile's installed packages when it starts and runs their tools itself, without an editor, and a call with `instanceId` runs the tool in that editor, which also lists the tools of extensions the server cannot load. Each tool is listed as `<package ID>.<name>`, and `get_started` lists the installed extensions that offer tools, each with one line about what it can make and its tool names. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
+Extensions can add tools through `McpToolExtension`. The stdio server loads the profile's installed extension packages when it starts, so that the objects they add to a project open and draw, and runs the tool extensions of those packages itself, without an editor, and a call with `instanceId` runs the tool in that editor, which also lists the tools of extensions the server cannot load. Each tool is listed as `<package ID>.<name>`, and `get_started` lists the installed extensions that offer tools, each with one line about what it can make and its tool names. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
 
 ## Extensions
 
@@ -22,6 +22,8 @@ Extensions can add tools through `McpToolExtension`. The stdio server loads the 
 | `delete_store_project` | Pass `packageId`. Deletes the project, every release and its listing at once. A package ID that was ever published stays reserved, so it cannot be created again. Returns `deleted`. |
 
 The Store tools act with the signed-in user's session, as the developer dashboard does, and ask the user nothing: each change shows a notification in Beutl instead. Each of them can also return `sign_in_required`, `store_project_not_found`, `store_project_not_owned` and `store_request_failed`, which carries the HTTP status.
+
+`search_extensions`, `list_store_extensions` and `install_extension` with a `packageId` return `store_request_failed` too when the Store cannot be reached (no connection, a name that does not resolve, a timeout) or answers with an error. Its hint says to try again later, or to install the extension from a file.
 
 Use `instanceId` from `list_instances` when calling from stdio. These tools work before a project is open. Installation returns `installed` when the extension is loaded, `already_installed` for the same version, or `restart_required` when restricted mode defers loading until the next normal start. A different installed version returns `extension_version_conflict`, and a pending install or uninstall for the same package returns `extension_change_pending`. Store ownership and required license acceptance use Beutl's existing records.
 
@@ -59,6 +61,8 @@ A full desired document (`desired` or `desiredPath`) keeps the IDs of what it re
 - An entry that keeps its ID is the same object, updated in place as an entry that carries its `Id` is: its file survives `save_project`, and a plain value that the document leaves out keeps what it was, where a new entry starts from the default.
 - A `$type` and `Name` that the document holds a different number of times than the scene, such as two entries named `Title` where the scene has three, are matched in order and reported as a warning in `validation` (in the `warnings` of a summary): which entries were meant is a guess. Give such entries distinct names, or carry their IDs.
 - The response lists the entries that kept an ID in `keptIds` (the `id`, `type` and `name` of each, in document order) and counts them in `keptIdCount`, next to `createdIds`. A summary holds the first 100 of them and says so in its `hint`. Both are left out when no entry kept an ID, as for every merge patch, which keeps its semantics: it merges by ID and inserts an entry that omits it.
+
+`apply_composition` answers with `composition`, which says what ran (the name, seed, resolved props, metadata, sequences and transitions), and with `result`, which is what `apply_edit` answers for the same change. A composition is a large change, so `result` is the summary unless it stays under 16,000 characters; `createdIds` then lists the entities the composition inserted itself. Pass `quiet: false` to get every change, validation outcome and `appliedChangeSet`, or `quiet: true` for the counts and the named IDs only. The document of the updated scene is left out; pass `includeDocument: true` to get it. Errors keep their full detail.
 
 ## Timeline
 
