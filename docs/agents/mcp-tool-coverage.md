@@ -23,6 +23,8 @@ Extensions can add tools through `McpToolExtension`. The stdio server loads the 
 
 The Store tools act with the signed-in user's session, as the developer dashboard does, and ask the user nothing: each change shows a notification in Beutl instead. Each of them can also return `sign_in_required`, `store_project_not_found`, `store_project_not_owned` and `store_request_failed`, which carries the HTTP status.
 
+`search_extensions`, `list_store_extensions` and `install_extension` with a `packageId` return `store_request_failed` too when the Store cannot be reached (no connection, a name that does not resolve, a timeout) or answers with an error. Its hint says to try again later, or to install the extension from a file.
+
 Use `instanceId` from `list_instances` when calling from stdio. These tools work before a project is open. Installation returns `installed` when the extension is loaded, `already_installed` for the same version, or `restart_required` when restricted mode defers loading until the next normal start. A different installed version returns `extension_version_conflict`, and a pending install or uninstall for the same package returns `extension_change_pending`. Store ownership and required license acceptance use Beutl's existing records.
 
 After an immediate install, refresh `tools/list` to discover any tools the extension provides.
