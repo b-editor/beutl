@@ -1,5 +1,8 @@
-﻿using Beutl.Graphics;
+﻿using Beutl.Editor.Services;
+using Beutl.Graphics;
+using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Html;
@@ -12,6 +15,18 @@ namespace Beutl.Editor.Html;
 /// </param>
 /// <param name="Notes">What the file says of how it was read, and why a page stays one element.</param>
 internal sealed record HtmlCompositionSplit(Element Page, string Path, IReadOnlyList<Element> Clips, IReadOnlyList<string> Notes);
+
+/// <summary>Where the element that is made for a clip is put: its layer, and the time it plays.</summary>
+/// <param name="ClipId">The <c>id</c> of the clip.</param>
+/// <param name="Name">The name of the element.</param>
+/// <param name="Layer">The layer, counted from the layer of the page element.</param>
+/// <param name="Range">The time it plays, which is the time the composition gives the clip.</param>
+internal readonly record struct HtmlSplitPlacement(string ClipId, string Name, int Layer, TimeRange Range);
+
+/// <summary>Where the elements that a split would make are put, before any of them is made.</summary>
+/// <param name="Path">The file of the composition.</param>
+/// <param name="Placements">One for each element that would be made; empty when the page would stay one element.</param>
+internal sealed record HtmlSplitPlan(string Path, IReadOnlyList<HtmlSplitPlacement> Placements);
 
 // An element that an agent adds and that holds a composition gets the elements of its clips at once, as a person's add of the file does.
 internal sealed partial class HtmlCompositionSync
@@ -41,19 +56,12 @@ internal sealed partial class HtmlCompositionSync
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(element);
-        if (!_started || HtmlCompositionElements.FindTie(element) is not null)
+        if (FindSplit(element) is not { } found)
         {
             return null;
         }
 
-        HtmlClip? page = element.Objects.OfType<HtmlClip>().FirstOrDefault(
-            clip => clip.IsEnabled.Value && clip.ClipId.Value is null
-                    && HtmlCompositionElements.GetPath(clip) is { } candidate && HtmlCompositionFiles.IsHtml(candidate));
-        if (page is null || HtmlCompositionElements.GetPath(page) is not { } path || ReadComposition(path) is not { } read)
-        {
-            return null;
-        }
-
+        (HtmlClip page, string path, string text, HtmlCompositionPlan plan) = found;
         if (HtmlCompositionElements.Find(_scene, path).Count > 0)
         {
             return new HtmlCompositionSplit(
@@ -63,7 +71,7 @@ internal sealed partial class HtmlCompositionSync
                 [$"The composition '{Path.GetFileName(path)}' is placed in the scene already, and a scene holds one placement of a file, so this element stays one page."]);
         }
 
-        (string text, HtmlCompositionPlan plan) = read;
+        string[] declared = [.. page.Variables.Select(variable => variable.Name.Value)];
         // The page is the element as it was added, and is not changed after: what makes it the page of a composition is not a step of its
         // own, as it is not in an element that a person adds.
         using (HistoryReplay.Enter())
@@ -107,8 +115,101 @@ internal sealed partial class HtmlCompositionSync
             [.. HtmlCompositionElements.Find(_scene, path).Where(tied => !ReferenceEquals(tied.Element, element))];
 
         // The elements of one page show the same values: what the agent set on the page is what each clip is drawn with.
-        CopyVariables(clips, page.Variables.Where(IsWritable).ToArray());
-        return new HtmlCompositionSplit(element, path, [.. clips.Select(tied => tied.Element)], changes.Notes);
+        GiveVariablesToClips(page, clips);
+
+        // The variables of the elements of a composition are the ones its file declares, which the reading of the file has seen to.
+        IEnumerable<string> notes =
+        [
+            .. changes.Notes,
+            .. declared
+                .Except(page.Variables.Select(variable => variable.Name.Value), StringComparer.Ordinal)
+                .Select(name => $"The variable '{name}' was taken off the page: '{Path.GetFileName(path)}' does not declare it, with that type, in data-composition-variables."),
+        ];
+        return new HtmlCompositionSplit(element, path, [.. clips.Select(tied => tied.Element)], [.. notes]);
+    }
+
+    /// <summary>
+    /// Where the elements that <see cref="SplitAddedPage"/> would make for the clips of <paramref name="element"/> would be, which
+    /// changes nothing: for whoever has to say whether they may be put there before the element is added. The element need not be
+    /// in the scene; the scene is only asked whether the file is placed in it already. Null when <paramref name="element"/> holds no
+    /// page of a composition.
+    /// </summary>
+    public HtmlSplitPlan? PlanSplit(Element element)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(element);
+        if (FindSplit(element) is not { } found)
+        {
+            return null;
+        }
+
+        if (HtmlCompositionElements.Find(_scene, found.Path).Count > 0)
+        {
+            return new HtmlSplitPlan(found.Path, []);
+        }
+
+        int pageLayer = element.ZIndex.Value;
+        return new HtmlSplitPlan(
+            found.Path,
+            [
+                .. found.Plan.Elements
+                    .Where(item => item.Role != HtmlElementRole.Page)
+                    .Select(item => new HtmlSplitPlacement(
+                        item.ClipId,
+                        item.Role == HtmlElementRole.Audio ? item.Name + " (audio)" : item.Name,
+                        pageLayer + item.Layer,
+                        new TimeRange(item.Start, item.Length))),
+            ]);
+    }
+
+    // The page that an element holds when it is one of a composition, with its file and the plan of it; null when it holds none.
+    private (HtmlClip Page, string Path, string Text, HtmlCompositionPlan Plan)? FindSplit(Element element)
+    {
+        if (!_started || HtmlCompositionElements.FindTie(element) is not null)
+        {
+            return null;
+        }
+
+        HtmlClip? page = element.Objects.OfType<HtmlClip>().FirstOrDefault(
+            clip => clip.IsEnabled.Value && clip.ClipId.Value is null
+                    && HtmlCompositionElements.GetPath(clip) is { } candidate && HtmlCompositionFiles.IsHtml(candidate));
+        if (page is null || HtmlCompositionElements.GetPath(page) is not { } path || ReadComposition(path) is not { } read)
+        {
+            return null;
+        }
+
+        return (page, path, read.Text, read.Plan);
+    }
+
+    // Each clip is drawn with what the page was drawn with before it was split: the value of each variable, and the animation or the
+    // expression that drives it, as a copy of its own (a variable is not shared by two elements). What a person does to a variable
+    // afterwards is the sync's rule: a plain value is written to the file and given to the others.
+    private void GiveVariablesToClips(HtmlClip page, List<HtmlCompositionElements.TiedElement> clips)
+    {
+        Interlocked.Increment(ref _suppressed);
+        using IDisposable unrecorded = HistoryReplay.Enter();
+        try
+        {
+            foreach (HtmlClip target in clips.SelectMany(tied => tied.Element.Objects.OfType<HtmlClip>()).Where(clip => clip.IsEnabled.Value))
+            {
+                for (int index = 0; index < target.Variables.Count; index++)
+                {
+                    HtmlVariable own = target.Variables[index];
+                    if (page.Variables.FirstOrDefault(variable => variable.Name.Value == own.Name.Value && variable.GetType() == own.GetType()) is not { } source)
+                    {
+                        continue;
+                    }
+
+                    ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable copy);
+                    target.Variables.RemoveAt(index);
+                    target.Variables.Insert(index, (HtmlVariable)copy);
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _suppressed);
+        }
     }
 
     // The text of a composition's file and its plan; null when the file has no timed clips or cannot be read.

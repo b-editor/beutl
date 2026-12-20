@@ -5,9 +5,12 @@ using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Animation;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -170,8 +173,14 @@ public sealed class HtmlCompositionAddTests
             }
 
             Assert.That(response.Operations["insert-child"], Is.EqualTo(5), "the page and one for each clip");
-            Assert.That(response.Changes!.Where(c => c.Operation == "set-property").Select(c => c.Path),
-                Has.Some.EndsWith("/ClipId"), "the page Element's own change is told too");
+
+            // The Element the agent inserted is told as the page of the composition, which is what the scene holds: no clip id of its
+            // own is told beside it.
+            ChangeSetEntry page = response.Changes!.Single(c => c.Operation == "insert-child" && c.TargetId == Named("film").Id.Value.ToString());
+            JsonObject pageClip = ((JsonArray)page.NewValue!["Objects"]!).OfType<JsonObject>().Single();
+            Assert.That(pageClip[nameof(HtmlClip.ClipId)]!.GetValue<string>(), Is.Empty, "the page without its clips");
+            Assert.That(pageClip[nameof(HtmlClip.Width)]!.ToJsonString(), Is.EqualTo("640"), "and the size that the composition gives it");
+            Assert.That(response.Changes!.Select(c => c.Path), Has.None.EndsWith("/ClipId"));
             Assert.That(response.Valid, Is.True);
         }
     }
@@ -531,6 +540,258 @@ public sealed class HtmlCompositionAddTests
         {
             Assert.That(_session.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(12)), "as when a person adds the file");
             Assert.That(result.Value!.Changes!.Where(c => c.Path == "$/Duration").Select(c => c.NewValue!.ToString()), Is.EqualTo(new[] { "00:00:12" }));
+        }
+    }
+
+    // --- Locks: no clip lands on a locked layer or over a locked Element, as no Element that an agent writes does ---
+
+    // The layer that the clip "title" takes (track 2, counted up from the page).
+    private const int TitleLayer = PageLayer + 3;
+
+    private void LockLayer(int zIndex)
+        => _session.Invoke(() => _session.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = zIndex }, IsLocked = { Value = true } }));
+
+    // An Element that the scene holds already, as the person made it.
+    private Element Place(string name, int layer, double start, double length, bool locked = false)
+    {
+        var element = new Element
+        {
+            Name = { Value = name },
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(length) },
+            ZIndex = { Value = layer },
+        };
+        _session.Invoke(() =>
+        {
+            _session.Scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+            element.IsLocked.Value = locked;
+        });
+        return element;
+    }
+
+    private void AssertNothingWasChanged(ToolResult<ApplyEditResponse> result, int steps, string[] elements)
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error!.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(Names, Is.EqualTo(elements), "not even the page was added");
+            Assert.That(_session.History.UndoCount, Is.EqualTo(steps), "and no step of history was made");
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition), "the file was not written");
+        }
+    }
+
+    [Test]
+    public void A_locked_layer_that_a_clip_would_land_on_refuses_the_edit_and_changes_nothing()
+    {
+        LockLayer(TitleLayer);
+        int steps = _session.History.UndoCount;
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        AssertNothingWasChanged(result, steps, []);
+        Assert.That(
+            result.Error!.Message,
+            Does.Contain($"Layer {TitleLayer} is locked").And.Contain("'title'").And.Contain("film.html"),
+            "the answer says which layer, and which clip of the file wanted it");
+        Assert.That(result.Error.Hint, Does.Contain("ZIndex"), "and what to change");
+    }
+
+    [Test]
+    public void A_locked_element_that_a_clip_would_overlap_refuses_the_edit_and_changes_nothing()
+    {
+        // On the layer of the clip "title", which plays from 1 s to 5 s.
+        Place("locked", TitleLayer, start: 3, length: 1, locked: true);
+        int steps = _session.History.UndoCount;
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        AssertNothingWasChanged(result, steps, ["locked"]);
+        Assert.That(
+            result.Error!.Message,
+            Does.Contain("would overlap locked element").And.Contain("'locked'").And.Contain("'title'"));
+    }
+
+    [Test]
+    public void A_clip_whose_row_is_locked_only_where_it_does_not_play_is_placed_as_the_file_says()
+    {
+        LockLayer(PageLayer + 1);
+        LockLayer(PageLayer + 8);
+        // On the row of "title", after the clip has ended: nothing of the clip is over it.
+        Place("locked", TitleLayer, start: 6, length: 2, locked: true);
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names, Is.EquivalentTo([.. s_all, "locked"]));
+            Assert.That(Named("title").ZIndex.Value, Is.EqualTo(TitleLayer), "on the layer that its track asks for");
+        }
+    }
+
+    [Test]
+    public void A_clip_may_share_its_row_and_its_time_with_an_unlocked_element_as_any_element_an_agent_inserts_may()
+    {
+        // Under the clip "title", on its layer and during its time.
+        Element other = Place("other", TitleLayer, start: 2, length: 2);
+
+        ToolResult<ApplyEditResponse> result = Add();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names, Is.EquivalentTo([.. s_all, "other"]));
+            Assert.That(Named("title").ZIndex.Value, Is.EqualTo(TitleLayer), "the clip is where the file puts it");
+            Assert.That(other.ZIndex.Value, Is.EqualTo(TitleLayer), "and the Element that was there is where it was");
+            Assert.That(other.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2))));
+        }
+    }
+
+    [Test]
+    public void An_element_an_agent_inserts_over_an_unlocked_one_stays_where_it_is_written()
+    {
+        // The rule that the clips follow: nothing moves an Element that an agent inserted onto a row that another Element holds.
+        Element other = Place("other", PageLayer, start: 0, length: 10);
+        string plain = Path.Combine(_root, "card.html");
+        File.WriteAllText(plain, "<!doctype html>\n<html><body><h1>Card</h1></body></html>\n");
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(plain, "card"));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Named("card").ZIndex.Value, Is.EqualTo(PageLayer));
+            Assert.That(other.ZIndex.Value, Is.EqualTo(PageLayer));
+            Assert.That(Named("card").Range, Is.EqualTo(other.Range), "over it, as written");
+        }
+    }
+
+    [Test]
+    public void A_page_that_stays_one_element_is_not_refused_for_the_rows_its_clips_would_have_taken()
+    {
+        Add();
+        // The first add put "title" on this layer. The second page is the same file, on the same layer as the first, so its clips would
+        // take the rows of the first ones, which the lock covers; but a scene holds one placement of a file, so it makes no clips.
+        LockLayer(TitleLayer);
+
+        ToolResult<ApplyEditResponse> again = Add(PageElement(_file, "again", layer: PageLayer));
+
+        Assert.That(again.IsSuccess, Is.True, again.Error?.Message);
+        Assert.That(Names, Is.EquivalentTo([.. s_all, "again"]));
+    }
+
+    // --- What the clips are drawn with, and what the call tells of it ---
+
+    private static string WithNumberVariables => Composition.Replace(
+        """[{"id":"title","type":"string","default":"Hello"}]""",
+        """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":10},{"id":"scale","type":"number","default":1}]""");
+
+    [Test]
+    public void A_variable_that_the_agent_animated_or_drove_by_an_expression_is_given_to_each_clip_whole_and_as_a_copy()
+    {
+        File.WriteAllText(_file, WithNumberVariables);
+        JsonArray variables =
+        [
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlNumberVariable)),
+                ["Name"] = "size",
+                ["Value"] = 12,
+                ["Animations"] = new JsonObject
+                {
+                    ["Value"] = new JsonObject { ["$kf"] = new JsonArray(new JsonArray(0, 10), new JsonArray(2, 50)) },
+                },
+            },
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlNumberVariable)),
+                ["Name"] = "scale",
+                ["Value"] = 1,
+                ["Expressions"] = new JsonObject { ["Value"] = "2.5f" },
+            },
+        ];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables));
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        HtmlNumberVariable Variable(string element, string name) => (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
+        HtmlNumberVariable pageSize = Variable("film", "size");
+        HtmlNumberVariable pageScale = Variable("film", "scale");
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (string name in s_all)
+            {
+                HtmlNumberVariable size = Variable(name, "size");
+                HtmlNumberVariable scale = Variable(name, "scale");
+                // An animation runs from the start of the Element that holds it, as the animation of any property does.
+                MediaTime start = Named(name).Start.Value;
+                Assert.That(size.Value.Expression, Is.InstanceOf<IPropertyAnimation<float>>(), $"{name}: the animation");
+                Assert.That(size.Value.Evaluate(new EvaluationContext(start)), Is.EqualTo(10f), name);
+                Assert.That(size.Value.Evaluate(new EvaluationContext(start + MediaTime.FromSeconds(2))), Is.EqualTo(50f), name);
+                Assert.That(scale.Value.Expression, Is.InstanceOf<StringExpression<float>>(), $"{name}: the expression");
+                Assert.That(scale.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(2.5f), name);
+                if (name == "film")
+                {
+                    continue;
+                }
+
+                Assert.That(size, Is.Not.SameAs(pageSize), $"{name}: a variable is not shared by two Elements");
+                Assert.That(size.Id.Value, Is.Not.EqualTo(pageSize.Id.Value), name);
+                Assert.That(size.Value.Expression, Is.Not.SameAs(pageSize.Value.Expression), $"{name}: nor is its animation");
+                Assert.That(scale, Is.Not.SameAs(pageScale), name);
+                Assert.That(scale.Value.Expression, Is.Not.SameAs(pageScale.Value.Expression), $"{name}: nor is its expression");
+            }
+
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(WithNumberVariables), "the file is not written for what was given at the add");
+        }
+    }
+
+    [Test]
+    public void A_variable_that_the_file_does_not_declare_is_taken_off_the_page_and_the_call_says_so()
+    {
+        JsonArray variables =
+        [
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlTextVariable)),
+                ["Name"] = "ghost",
+                ["Value"] = "boo",
+            },
+        ];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables), quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PageOf(Named("film")).Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "title" }), "what the file declares");
+            Assert.That(
+                result.Value!.Validation!.Any(v => v.Message is { } message && message.Contains("'ghost'") && message.Contains("taken off")),
+                Is.True);
+        }
+    }
+
+    [Test]
+    public void The_picture_of_a_video_and_its_sound_are_grouped_and_the_call_tells_the_group()
+    {
+        File.WriteAllText(_file, Composition.Replace(
+            """<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""",
+            """<video id="demo" src="media/demo.mp4" data-start="2" data-duration="2" data-track-index="3" data-has-audio="true"></video>"""));
+
+        ToolResult<ApplyEditResponse> result = Add(quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Guid picture = Named("demo").Id.Value;
+        Guid sound = Named("demo (audio)").Id.Value;
+        ChangeSetEntry told = result.Value!.Changes!.Single(c => c.Path == "$/Groups");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_session.Scene.Groups.Single(), Is.EquivalentTo(new[] { picture, sound }));
+            Assert.That(((JsonArray)told.OldValue!).Count, Is.EqualTo(0), "the scene had no group");
+            string[] after = [.. ((JsonArray)told.NewValue!).Select(node => node!.GetValue<string>())];
+            Assert.That(after, Has.Length.EqualTo(1));
+            Assert.That(after[0].Split(':').Select(Guid.Parse), Is.EquivalentTo(new[] { picture, sound }));
         }
     }
 }

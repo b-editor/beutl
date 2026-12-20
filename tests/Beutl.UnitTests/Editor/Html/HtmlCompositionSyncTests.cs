@@ -1505,6 +1505,62 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // An element that an agent's edit would add, which the scene does not hold yet.
+    private static Element Unplaced(string file, string name = "film", int layer = 2)
+    {
+        var element = new Element
+        {
+            Name = { Value = name },
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+            ZIndex = { Value = layer },
+        };
+        element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(file) } });
+        return element;
+    }
+
+    [Test]
+    public void The_plan_of_a_split_says_where_the_elements_would_go_and_changes_nothing()
+    {
+        HtmlCompositionSync sync = Follow();
+        Element page = Unplaced(_file);
+
+        HtmlSplitPlan? plan = sync.PlanSplit(page);
+
+        Assert.That(plan, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(plan!.Path, Is.EqualTo(_file));
+            Assert.That(
+                plan.Placements.Select(p => (p.ClipId, p.Layer, p.Range.Start, p.Range.Duration)),
+                Is.EqualTo(new[]
+                {
+                    ("intro", 4, MediaTime.Zero, MediaTime.FromSeconds(3)),
+                    ("next", 4, MediaTime.FromSeconds(3.5), MediaTime.FromSeconds(3)),
+                    ("title", 5, MediaTime.FromSeconds(1), MediaTime.FromSeconds(4)),
+                }),
+                "the layers count up from the page, as they do when the split is made");
+            Assert.That(PageOf(page).ClipId.Value, Is.Null, "the element is as it was");
+            Assert.That(_scene.Children, Is.Empty);
+            Assert.That(sync.Paths, Is.Empty, "and nothing is followed");
+        }
+    }
+
+    [Test]
+    public void The_plan_of_a_split_makes_no_element_for_a_file_that_is_placed_already_and_is_none_for_a_page_that_is_not_a_composition()
+    {
+        string plain = Path.Combine(_folder, "card.html");
+        File.WriteAllText(plain, "<!doctype html>\n<html><body><h1>Card</h1></body></html>\n");
+        HtmlCompositionSync sync = Follow();
+        sync.SplitAddedPage(AddPage());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(sync.PlanSplit(Unplaced(_file, "again", 20))!.Placements, Is.Empty, "a scene holds one placement of a file");
+            Assert.That(sync.PlanSplit(Unplaced(plain, "card")), Is.Null);
+        }
+    }
+
     [Test]
     public void An_image_clip_stays_drawn_by_the_page_when_no_browser_is_asked_where_the_page_puts_it()
     {
