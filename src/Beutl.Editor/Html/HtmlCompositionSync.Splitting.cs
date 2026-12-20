@@ -115,7 +115,7 @@ internal sealed partial class HtmlCompositionSync
             [.. HtmlCompositionElements.Find(_scene, path).Where(tied => !ReferenceEquals(tied.Element, element))];
 
         // The elements of one page show the same values: what the agent set on the page is what each clip is drawn with.
-        GiveVariablesToClips(page, clips);
+        List<string> variableNotes = GiveVariablesToClips(element, page, clips);
 
         // The variables of the elements of a composition are the ones its file declares, which the reading of the file has seen to.
         IEnumerable<string> notes =
@@ -124,6 +124,7 @@ internal sealed partial class HtmlCompositionSync
             .. declared
                 .Except(page.Variables.Select(variable => variable.Name.Value), StringComparer.Ordinal)
                 .Select(name => $"The variable '{name}' was taken off the page: '{Path.GetFileName(path)}' does not declare it, with that type, in data-composition-variables."),
+            .. variableNotes,
         ];
         return new HtmlCompositionSplit(element, path, [.. clips.Select(tied => tied.Element)], [.. notes]);
     }
@@ -184,25 +185,56 @@ internal sealed partial class HtmlCompositionSync
     // Each clip is drawn with what the page was drawn with before it was split: the value of each variable, and the animation or the
     // expression that drives it, as a copy of its own (a variable is not shared by two elements). What a person does to a variable
     // afterwards is the sync's rule: a plain value is written to the file and given to the others.
-    private void GiveVariablesToClips(HtmlClip page, List<HtmlCompositionElements.TiedElement> clips)
+    //
+    // A keyframe animation counts its time from the start of the element that holds it, unless it is on the global clock. The page drew
+    // every clip with the animation as it ran from the start of the page, so each clip holds the keyframes moved by the start of the page
+    // minus its own start, which puts a keyframe at the time of the clip at which the page showed it: a clip that starts at 2 s into the
+    // page shows at 2 s of the scene what the page showed at 2 s, and the first keyframes may come to lie before the start of the clip,
+    // as they do for the back piece of an element that a person cuts. A global-clock animation and a plain value are copied as they are.
+    // An expression cannot be moved, since the time it reads counts from its own element, and is copied as it is.
+    //
+    // Returns the notes for the caller: what was moved, and what could not be.
+    private List<string> GiveVariablesToClips(Element pageElement, HtmlClip page, List<HtmlCompositionElements.TiedElement> clips)
     {
+        var moved = new List<string>();
+        var expressions = new List<string>();
         Interlocked.Increment(ref _suppressed);
         using IDisposable unrecorded = HistoryReplay.Enter();
         try
         {
-            foreach (HtmlClip target in clips.SelectMany(tied => tied.Element.Objects.OfType<HtmlClip>()).Where(clip => clip.IsEnabled.Value))
+            foreach (HtmlCompositionElements.TiedElement tied in clips)
             {
-                for (int index = 0; index < target.Variables.Count; index++)
+                MediaTime shift = pageElement.Start.Value - tied.Element.Start.Value;
+                foreach (HtmlClip target in tied.Element.Objects.OfType<HtmlClip>().Where(clip => clip.IsEnabled.Value))
                 {
-                    HtmlVariable own = target.Variables[index];
-                    if (page.Variables.FirstOrDefault(variable => variable.Name.Value == own.Name.Value && variable.GetType() == own.GetType()) is not { } source)
+                    for (int index = 0; index < target.Variables.Count; index++)
                     {
-                        continue;
-                    }
+                        HtmlVariable own = target.Variables[index];
+                        string name = own.Name.Value;
+                        if (page.Variables.FirstOrDefault(variable => variable.Name.Value == name && variable.GetType() == own.GetType()) is not { } source)
+                        {
+                            continue;
+                        }
 
-                    ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable copy);
-                    target.Variables.RemoveAt(index);
-                    target.Variables.Insert(index, (HtmlVariable)copy);
+                        ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable copy);
+                        var variable = (HtmlVariable)copy;
+                        // Before the copy is put on the clip: what is moved is nobody's but the copy's.
+                        if (shift != MediaTime.Zero)
+                        {
+                            if (ElementStructureService.ShiftLocalKeyFrames(variable, shift) && !moved.Contains(name))
+                            {
+                                moved.Add(name);
+                            }
+
+                            if (HoldsExpression(variable) && !expressions.Contains(name))
+                            {
+                                expressions.Add(name);
+                            }
+                        }
+
+                        target.Variables.RemoveAt(index);
+                        target.Variables.Insert(index, variable);
+                    }
                 }
             }
         }
@@ -210,7 +242,17 @@ internal sealed partial class HtmlCompositionSync
         {
             Interlocked.Decrement(ref _suppressed);
         }
+
+        return
+        [
+            .. moved.Select(name => $"The keyframes of the variable '{name}' count from the start of the Element that holds them, so each clip holds them moved by the start of the page minus the start of the clip, and shows at each scene time what the page showed."),
+            .. expressions.Select(name => $"The expression of the variable '{name}' is copied to each clip as it is: an expression counts time from the start of the Element that holds it and cannot be moved, so a clip that starts later than the page may show another value than the page did."),
+        ];
     }
+
+    // Whether an expression other than keyframes drives one of the properties of the variable.
+    private static bool HoldsExpression(HtmlVariable variable)
+        => variable.GetDisplayProperties().OfType<IExpressionProperty>().Any(property => property.HasExpression);
 
     // The text of a composition's file and its plan; null when the file has no timed clips or cannot be read.
     private (string Text, HtmlCompositionPlan Plan)? ReadComposition(string path)

@@ -724,11 +724,15 @@ public sealed class HtmlCompositionAddTests
             {
                 HtmlNumberVariable size = Variable(name, "size");
                 HtmlNumberVariable scale = Variable(name, "scale");
-                // An animation runs from the start of the Element that holds it, as the animation of any property does.
+                // Each clip shows at each scene time what the page showed (see the tests of the clock below).
                 MediaTime start = Named(name).Start.Value;
                 Assert.That(size.Value.Expression, Is.InstanceOf<IPropertyAnimation<float>>(), $"{name}: the animation");
-                Assert.That(size.Value.Evaluate(new EvaluationContext(start)), Is.EqualTo(10f), name);
-                Assert.That(size.Value.Evaluate(new EvaluationContext(start + MediaTime.FromSeconds(2))), Is.EqualTo(50f), name);
+                foreach (double offset in new[] { 0.0, 1.0, 2.0 })
+                {
+                    var at = new EvaluationContext(start + MediaTime.FromSeconds(offset));
+                    Assert.That(size.Value.Evaluate(at), Is.EqualTo(pageSize.Value.Evaluate(at)).Within(1e-4f), $"{name} at +{offset} s");
+                }
+
                 Assert.That(scale.Value.Expression, Is.InstanceOf<StringExpression<float>>(), $"{name}: the expression");
                 Assert.That(scale.Value.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(2.5f), name);
                 if (name == "film")
@@ -744,6 +748,163 @@ public sealed class HtmlCompositionAddTests
             }
 
             Assert.That(File.ReadAllText(_file), Is.EqualTo(WithNumberVariables), "the file is not written for what was given at the add");
+        }
+    }
+
+    private static JsonObject NumberVariable(string name, double value, JsonObject? animations = null, JsonObject? expressions = null)
+    {
+        var variable = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlNumberVariable)),
+            ["Name"] = name,
+            ["Value"] = value,
+        };
+        if (animations is not null)
+        {
+            variable["Animations"] = animations;
+        }
+
+        if (expressions is not null)
+        {
+            variable["Expressions"] = expressions;
+        }
+
+        return variable;
+    }
+
+    // 0 at the start, 1 at 4 s: a keyframe animation of the Value of a variable.
+    private static JsonObject ZeroToOneOverFourSeconds(bool globalClock = false)
+    {
+        var value = new JsonObject { ["$kf"] = new JsonArray(new JsonArray(0, 0), new JsonArray(4, 1)) };
+        if (globalClock)
+        {
+            value["UseGlobalClock"] = true;
+        }
+
+        return new JsonObject { ["Value"] = value };
+    }
+
+    private HtmlNumberVariable NumberVariableOf(string element, string name)
+        => (HtmlNumberVariable)PageOf(Named(element)).Variables.Single(v => v.Name.Value == name);
+
+    // What the variable of an Element is, at a time of the scene.
+    private float ShownAt(string element, string name, double seconds)
+        => NumberVariableOf(element, name).Value.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
+
+    private double[] KeyTimesOf(string element, string name)
+        => [.. ((IKeyFrameAnimation)NumberVariableOf(element, name).Value.Expression!).KeyFrames.Select(k => k.KeyTime.Value.ToSeconds())];
+
+    private static bool Says(ToolResult<ApplyEditResponse> result, params string[] parts)
+        => result.Value!.Validation!.Any(v => v.Message is { } message && parts.All(message.Contains));
+
+    [Test]
+    public void A_keyframed_variable_shows_in_each_clip_at_each_scene_time_what_the_page_showed()
+    {
+        File.WriteAllText(_file, WithNumberVariables);
+        JsonArray variables = [NumberVariable("size", 0, animations: ZeroToOneOverFourSeconds())];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables), quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            // "logo" starts 2 s into the page: at 2 s of the scene the page showed 0.5, and so does the clip.
+            Assert.That(ShownAt("logo", "size", 2), Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(ShownAt("logo", "size", 4), Is.EqualTo(1f).Within(1e-4f));
+            foreach (string name in s_clips)
+            {
+                double start = Named(name).Start.Value.ToSeconds();
+                foreach (double offset in new[] { 0.0, 0.5, 1.0, 2.0 })
+                {
+                    Assert.That(
+                        ShownAt(name, "size", start + offset),
+                        Is.EqualTo(ShownAt("film", "size", start + offset)).Within(1e-4f),
+                        $"{name} at {start + offset} s");
+                }
+            }
+
+            // The keyframes count from the start of the Element, so a clip holds them moved by the start of the page minus its own,
+            // which puts the first one before the start of a clip that begins later than the page. The page keeps what the agent wrote.
+            Assert.That(KeyTimesOf("film", "size"), Is.EqualTo(new[] { 0d, 4d }));
+            Assert.That(KeyTimesOf("intro", "size"), Is.EqualTo(new[] { 0d, 4d }), "it starts with the page");
+            Assert.That(KeyTimesOf("title", "size"), Is.EqualTo(new[] { -1d, 3d }));
+            Assert.That(KeyTimesOf("logo", "size"), Is.EqualTo(new[] { -2d, 2d }));
+            Assert.That(KeyTimesOf("caption", "size"), Is.EqualTo(new[] { -3d, 1d }));
+            Assert.That(Says(result, "'size'", "keyframes", "moved"), Is.True, "and the call says so");
+        }
+    }
+
+    [Test]
+    public void A_keyframed_variable_on_the_global_clock_and_a_plain_value_are_copied_as_they_are()
+    {
+        File.WriteAllText(_file, WithNumberVariables);
+        JsonArray variables =
+        [
+            NumberVariable("size", 0, animations: ZeroToOneOverFourSeconds(globalClock: true)),
+            NumberVariable("scale", 3),
+        ];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables), quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (string name in s_all)
+            {
+                Assert.That(KeyTimesOf(name, "size"), Is.EqualTo(new[] { 0d, 4d }), $"{name}: the global clock counts from the start of the scene");
+                Assert.That(ShownAt(name, "size", 2), Is.EqualTo(0.5f).Within(1e-4f), name);
+                Assert.That(NumberVariableOf(name, "scale").Value.Value, Is.EqualTo(3f), $"{name}: a plain value");
+            }
+
+            Assert.That(result.Value!.Validation!.Select(v => v.Message).OfType<string>(), Has.None.Contain("'size'"));
+            Assert.That(result.Value.Validation!.Select(v => v.Message).OfType<string>(), Has.None.Contain("'scale'"));
+        }
+    }
+
+    [Test]
+    public void An_expression_is_copied_as_it_is_and_the_call_says_that_a_time_in_it_cannot_be_moved()
+    {
+        File.WriteAllText(_file, WithNumberVariables);
+        JsonArray variables = [NumberVariable("scale", 1, expressions: new JsonObject { ["Value"] = "2.5f" })];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables), quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            foreach (string name in s_all)
+            {
+                var expression = NumberVariableOf(name, "scale").Value.Expression as StringExpression<float>;
+                Assert.That(expression?.ExpressionString, Is.EqualTo("2.5f"), name);
+            }
+
+            Assert.That(Says(result, "'scale'", "expression", "as it is", "cannot be moved"), Is.True);
+        }
+    }
+
+    [Test]
+    public void A_variable_needs_no_note_when_every_clip_starts_with_the_page()
+    {
+        // One clip, which starts where the page does: nothing is moved, and no expression is shown at another time than the page's.
+        File.WriteAllText(_file, WithNumberVariables
+            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""", string.Empty)
+            .Replace("""<section id="logo" class="clip" data-start="2" data-duration="5" data-track-index="3">Logo</section>""", string.Empty)
+            .Replace("""<section id="caption" class="clip" data-start="3" data-duration="6" data-track-index="4">Caption</section>""", string.Empty));
+        JsonArray variables =
+        [
+            NumberVariable("size", 0, animations: ZeroToOneOverFourSeconds()),
+            NumberVariable("scale", 1, expressions: new JsonObject { ["Value"] = "2.5f" }),
+        ];
+
+        ToolResult<ApplyEditResponse> result = Add(PageElement(_file, variables: variables), quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names, Is.EquivalentTo(new[] { "film", "intro" }));
+            Assert.That(KeyTimesOf("intro", "size"), Is.EqualTo(new[] { 0d, 4d }));
+            Assert.That(result.Value!.Validation!.Select(v => v.Message).OfType<string>(), Has.None.Contain("'size'"));
+            Assert.That(result.Value.Validation!.Select(v => v.Message).OfType<string>(), Has.None.Contain("'scale'"));
         }
     }
 
