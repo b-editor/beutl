@@ -366,6 +366,68 @@ public sealed class HtmlClipRenderTests
         }, extra: second);
     }
 
+    // The values that the length is asked for are those of the frame that the clip got, and not those that it was evaluated with: a draw that
+    // fails (or an evaluation that draws nothing, as a thumbnail's) leaves the clip as long as its page was for what it drew before.
+    [Test]
+    public void A_clip_whose_draw_with_new_values_fails_keeps_the_length_of_the_values_it_was_last_drawn_with()
+    {
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8,
+            RenderFailure = static (_, variables) => variables == "{\"seconds\":8}" ? new HtmlPageException("The page failed.") : null,
+        };
+        HtmlClip clip = CreateClip();
+        var seconds = new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } };
+        clip.Variables.Add(seconds);
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+            double drawn = OriginalSeconds(clip, decoders);
+            seconds.Value.Value = 8f;
+            RenderFrame(renderer, 0.5).Dispose();
+            string? error = clip.RenderError;
+            double afterFailure = OriginalSeconds(clip, decoders);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Is.EqualTo(3).Within(1e-6));
+                Assert.That(error, Is.EqualTo("The page failed."), "the draw with the new value failed");
+                Assert.That(afterFailure, Is.EqualTo(3).Within(1e-6), "the page never said a length for the new value");
+            }
+        });
+    }
+
+    // A clip whose values animate has a set of values for each frame, and the lengths that are kept are let go of at a limit, those of the clips
+    // that do not move included. The frame of such a clip is served from the cache when it is asked for again, and the length comes back with it.
+    [Test]
+    public void The_original_length_of_a_clip_that_does_not_move_survives_the_limit_of_the_lengths_that_are_kept()
+    {
+        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        HtmlFrameService.For(provider).MaxDurations = 2;
+        HtmlClip paused = CreateClip();
+        paused.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } });
+        HtmlClip moving = CreateClip();
+        var animated = new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 4f } };
+        moving.Variables.Add(animated);
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(paused, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+            // The second set of the animated clip fills the limit, and the next lets every length go.
+            animated.Value.Value = 5f;
+            RenderFrame(renderer, 1).Dispose();
+            animated.Value.Value = 6f;
+            RenderFrame(renderer, 1).Dispose();
+            // The paused clip is at a time that it was drawn at, so its frame comes from the cache.
+            RenderFrame(renderer, 0.5).Dispose();
+
+            Assert.That(OriginalSeconds(paused, decoders), Is.EqualTo(3).Within(1e-6));
+        }, extra: moving);
+    }
+
     [Test]
     public void A_clip_of_a_composition_is_at_the_time_of_the_scene_and_asks_the_page_for_itself()
     {

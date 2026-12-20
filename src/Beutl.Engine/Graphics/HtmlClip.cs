@@ -93,8 +93,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
     internal void ReportRenderWarnings(IReadOnlyList<string> warnings) => Volatile.Write(ref _renderWarnings, warnings);
 
-    // The variables, as the page is handed them, that the clip was last evaluated with: what the length of its page is asked for. Null until
-    // the clip has been evaluated. Not saved.
+    // The variables, as the page is handed them, of the frame that the clip last got, drawn or served from the cache: what the length of its
+    // page is asked for. Null until the clip has got one, and a draw that fails leaves what it was. Not saved.
     internal void ReportVariables(string variablesJson) => Volatile.Write(ref _lastVariablesJson, variablesJson);
 
     /// <summary>
@@ -205,8 +205,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     /// <remarks>
     /// The length comes from the page itself, so it is known once the page has been drawn; this never opens one, since
     /// it is asked while a menu opens. A page can take its length from a variable, so it is the length that the page gave for the
-    /// values that this clip was last evaluated with (it says it again each time that new values load it), and, for a clip that has not
-    /// been evaluated yet, the last that any page of the file gave.
+    /// values of the frame that this clip last got (the page says it again each time that new values load it), and, for a clip that has
+    /// got none yet, or whose draws all failed, the last that any page of the file gave.
     /// </remarks>
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
@@ -319,8 +319,6 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 _variablesJson = json;
                 Version++;
             }
-
-            obj.ReportVariables(json);
 
             _plannedRequest = context.TargetDomain is { } domain ? BuildRequest(domain.Size, context.Conditions.OutputScale) : null;
             context.HtmlGroups?.Register(this);
@@ -798,6 +796,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private void ReportWarnings(IReadOnlyList<string> warnings)
             => (GetOriginal() as HtmlClip)?.ReportRenderWarnings(warnings);
 
+        // The clip got a frame, and it is for these variables: how long the page is, is asked for them. Not where the evaluation only
+        // plans the frame (a thumbnail gets none), or where the draw fails.
+        private void ReportDrawn() => (GetOriginal() as HtmlClip)?.ReportVariables(_variablesJson);
+
         /// <summary>Gives the frame of the clip's time, or null, with the reason in <see cref="Error"/>.</summary>
         /// <param name="parts">What the frame draws of the page: the clip's own part, or the parts of the group it draws for.</param>
         private Counter<HtmlFrame>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
@@ -812,6 +814,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrame(
                     request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
                 Report(null);
+                ReportDrawn();
                 // The frame may have come from the cache, and says what the page reported when it was drawn.
                 ReportWarnings(frame.Value.Warnings);
                 return frame;

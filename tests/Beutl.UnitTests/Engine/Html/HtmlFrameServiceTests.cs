@@ -404,6 +404,61 @@ public sealed class HtmlFrameServiceTests
     }
 
     [Test]
+    public void A_question_about_the_clips_is_held_to_the_end_of_the_page_for_its_values_as_a_frame_is()
+    {
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = LengthOf,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        // The tab loaded the first values (3 s) and then the second (8 s), and holds the second now.
+        Frame(service, 0, Three).Release();
+        Frame(service, 0, Eight).Release();
+
+        // The question about the first values, past their end, is the question at 3 s, as the frame is the frame at 3 s: the order and the styles
+        // that the clips are grouped and drawn by are those of the time that the frame is drawn at.
+        service.GetClips(Request(), 1, 20, 30, Three, includeStyles: false, CancellationToken.None);
+        Frame(service, 20, Three).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.ClipQueries.Select(q => q.Seconds), Is.EqualTo(new[] { 3.0 }).Within(1e-9));
+            Assert.That(provider.Renders.Select(r => r.Seconds).Last(), Is.EqualTo(3.0).Within(1e-9));
+        }
+    }
+
+    [Test]
+    public void A_length_that_the_limit_let_go_of_comes_back_with_the_frame_that_is_kept()
+    {
+        var provider = new FakeHtmlPageProvider { DurationOf = LengthOf };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxDurations = 2;
+
+        // A clip that does not move is drawn once, and its frame is kept.
+        Frame(service, 0.5, Three).Release();
+        // A clip whose values animate fills the limit, and every length goes, the first clip's too.
+        Frame(service, 0, "{\"n\":1}").Release();
+        Frame(service, 0, "{\"n\":2}").Release();
+        bool goneBefore = service.TryGetKnownDuration("folder", "index.html", Three, out _);
+        int drawn = provider.RenderCount;
+
+        // The page is not asked for the first clip's frame again, which is served from the cache, and the length is there again all the same.
+        Frame(service, 0.5, Three).Release();
+        bool back = service.TryGetKnownDuration("folder", "index.html", Three, out double seconds);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(goneBefore, Is.False, "The limit let it go.");
+            Assert.That(provider.RenderCount, Is.EqualTo(drawn), "The frame was served from the cache.");
+            Assert.That(back, Is.True);
+            Assert.That(seconds, Is.EqualTo(3));
+        }
+    }
+
+    [Test]
     public void A_frame_over_a_backdrop_with_new_values_learns_the_length_for_them()
     {
         var provider = new FakeHtmlPageProvider { DurationOf = LengthOf, SupportsClipSets = true, SupportsBackdrop = true };
