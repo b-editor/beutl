@@ -553,9 +553,18 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
     private static ToolError StoreRequestFailed(Exception exception, string? target = null)
     {
         s_logger.LogWarning(exception, "A Beutl Store request failed.");
+        // The sign-in refresh and the archive download check their status themselves, so an error status also comes as an
+        // HttpRequestException that carries it.
+        Exception cause = exception is ApiRequestException { InnerException: { } inner } ? inner : exception;
+        HttpStatusCode? status = cause switch
+        {
+            ApiException api => api.StatusCode,
+            HttpRequestException { StatusCode: { } code } => code,
+            _ => null,
+        };
         return new ToolError("store_request_failed",
-            exception is ApiException api
-                ? $"The Beutl Store answered with an error ({(int)api.StatusCode})."
+            status is { } answered
+                ? $"The Beutl Store answered with an error ({(int)answered})."
                 : "The Beutl Store could not be reached.",
             target,
             "Try again later, or install the extension from a file with install_extension and its path.");

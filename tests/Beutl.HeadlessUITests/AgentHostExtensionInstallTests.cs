@@ -505,6 +505,29 @@ public sealed class AgentHostExtensionInstallTests
         });
     }
 
+    // The archive's download checks its status itself: an error status is reported as the Store's answer, with the status.
+    [AvaloniaTest]
+    public async Task Download_that_gets_an_error_status_reports_the_status()
+    {
+        await TestReset.ResetShellAsync();
+        PackageIdentity package = NewPackage();
+        using var store = new PackageStore(package, TestPackages.CreateExtensionNupkg(package))
+        {
+            Intercept = uri => uri.AbsoluteUri == DownloadUrl ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) : null
+        };
+        await using var app = CreateApplication(store, out EditorService editor);
+        var tools = new AgentHostExtensionTools(editor, TestShell.Project);
+
+        var result = await tools.InstallExtension(packageId: package.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("store_request_failed"), result.Error?.Message);
+            Assert.That(result.Error?.Message, Does.Contain("answered with an error (503)"));
+            Assert.That(new InstalledPackageRepository().ExistsPackage(package), Is.False);
+        });
+    }
+
     [AvaloniaTest]
     public async Task Cancelled_search_is_reported_as_cancelled_not_as_a_store_failure()
     {
