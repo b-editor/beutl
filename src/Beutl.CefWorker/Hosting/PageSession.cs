@@ -1878,9 +1878,10 @@ internal sealed class PageSession : IPageEvents
             }
 
             (await waiter.Task).Dispose();
-            // An answer can be there and late all the same. Where this thread was kept from the processor, the delay and the answer are both over
-            // when it wakes up, and the wait names the answer: a page that was busy for most of the time then looks like one that is free (a
-            // slow page was taken for one that is stuck now and then, with the machine loaded). The clock tells.
+            // The wait named the answer, and the clock can say that it took longer than the time all the same: where this thread, or the timer
+            // of the wait, was kept from the processor, the answer can get in before a delay that ran out late. A page that was busy for most
+            // of the time then looks like one that is free, which is the signature of a frame that is stuck (a slow page was taken for one
+            // that is stuck now and then, with the machine loaded). An answer that was not taken within the time is not one.
             bool inTime = asked.Elapsed <= within;
             if (s_trace)
             {
