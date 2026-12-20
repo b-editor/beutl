@@ -51,10 +51,10 @@ internal static unsafe class CefHost
 
         if (OperatingSystem.IsWindows())
         {
-            return new SandboxDecision(
-                false,
-                "CEF's sandbox on Windows is set up by the executable that hosts CEF, which has to link cef_sandbox.lib " +
-                "and pass its sandbox info to cef_initialize. The worker is a managed program, so page processes run without it.");
+            // The sandbox is set up by CEF's bootstrap, which hosts this program and passes its sandbox info to cef_initialize.
+            // Beutl.CefWorker.Host.dll (native/cef-host) is the bootstrap's client DLL; the processes it starts for pages run
+            // natively, without .NET. A worker that was not started that way has no sandbox info.
+            return WindowsSandbox.Decide(WindowsSandbox.SandboxInfo != 0, requested == "0", SandboxDisabledByHost);
         }
 
         // Chromium builds its sandbox on Linux in a zygote, which forks. A .NET process cannot be forked: the copy has the one
@@ -91,9 +91,15 @@ internal static unsafe class CefHost
             else
             {
                 // This program is started again for each process, except on Linux with the sandbox on, where the helper is.
-                CefObjects.Set(
-                    &settings.browser_subprocess_path,
-                    OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath);
+                // Behind CEF's bootstrap on Windows the processes are the bootstrap itself, which is CEF's default; a path
+                // named here would also turn the sandbox off.
+                if (!(OperatingSystem.IsWindows() && WindowsSandbox.SandboxInfo != 0))
+                {
+                    CefObjects.Set(
+                        &settings.browser_subprocess_path,
+                        OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath);
+                }
+
                 CefObjects.Set(&settings.resources_dir_path, CefLayout.ResourcesDirectory(distributionRoot));
                 CefObjects.Set(&settings.locales_dir_path, Path.Combine(CefLayout.ResourcesDirectory(distributionRoot), "locales"));
             }
@@ -116,7 +122,8 @@ internal static unsafe class CefHost
                 s_app.BrowserProcess.ChildProcessRoot = distributionRoot;
             }
 
-            if (CefLibrary.cef_initialize(s_mainArgs, &settings, s_app.Share(), null) == 0)
+            void* sandboxInfo = OperatingSystem.IsWindows() && Sandbox.Enabled ? (void*)WindowsSandbox.SandboxInfo : null;
+            if (CefLibrary.cef_initialize(s_mainArgs, &settings, s_app.Share(), sandboxInfo) == 0)
             {
                 throw new InvalidOperationException("cef_initialize failed.");
             }

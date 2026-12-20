@@ -156,7 +156,8 @@ def main():
         'source': {'file': source, 'sha256': source_sha256(ROOT / source)},
         **extra,
     }
-    (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+    # LF on every system: a manifest written on Windows would otherwise differ from the one in the repository.
+    (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
     print(f'{output}: {manifest["sha256"]} ({extra["compiler"]})')
 
 
