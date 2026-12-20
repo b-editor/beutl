@@ -87,14 +87,14 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             cancellationToken);
     }
 
-    public ValueTask<RenderedFrameAnalysis> RenderFrameAnalysisAsync(
+    public async ValueTask<RenderedFrameAnalysis> RenderFrameAnalysisAsync(
         Scene scene,
         MediaTime time,
         float renderScale,
         CancellationToken cancellationToken,
         FontManager fonts)
     {
-        return RenderRenderedFrameAsync(
+        RenderedFrameAnalysis analysis = await RenderRenderedFrameAsync(
             scene,
             time,
             renderScale,
@@ -107,7 +107,13 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
                 return new RenderedFrameAnalysis(renderedTime, snapshot, textBounds, graphFailures);
             },
             fonts,
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+
+        // A frame that waited for CEF to be downloaded says so, as a still does, so that a storyboard reports it with the warnings of
+        // its frames. The new analysis takes the bitmap over.
+        return HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote
+            ? new RenderedFrameAnalysis(analysis.Time, analysis.Bitmap, analysis.TextBounds, [.. analysis.Warnings, installNote])
+            : analysis;
     }
 
     private async ValueTask<TResult> RenderRenderedFrameAsync<TResult>(

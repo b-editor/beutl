@@ -300,8 +300,15 @@ public sealed class BackgroundCefInstallPolicyTests
             Interlocked.Increment(ref requests);
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         }));
+        // The retry below publishes its statuses from a pool thread, possibly while the list is read.
         var statuses = new List<CefInstallStatus>();
-        service.StatusChanged += statuses.Add;
+        service.StatusChanged += status =>
+        {
+            lock (statuses)
+            {
+                statuses.Add(status);
+            }
+        };
         var policy = new BackgroundCefInstallPolicy(service);
 
         // The render that waits is told after the attempt; the page that does not is told that it is under way.
@@ -312,12 +319,17 @@ public sealed class BackgroundCefInstallPolicyTests
         service.RetryDelay = TimeSpan.Zero;
         bool later = policy.TryEnsureInstalled(CancellationToken.None, out string? laterFailure);
         SpinWait.SpinUntil(() => Volatile.Read(ref requests) > afterFirst, s_patience);
+        CefInstallState[] states;
+        lock (statuses)
+        {
+            states = [.. statuses.Select(s => s.State)];
+        }
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(failed.State, Is.EqualTo(CefInstallState.Failed));
             Assert.That(failed.Failure, Does.Contain("503"), "The reason of the failure is the status's.");
-            Assert.That(statuses.Select(s => s.State), Does.Contain(CefInstallState.Installing));
+            Assert.That(states, Does.Contain(CefInstallState.Installing));
             Assert.That(soon, Is.False);
             Assert.That(soonFailure, Does.Contain("could not be downloaded").And.Contain("503"));
             Assert.That(afterFirst, Is.EqualTo(1), "A page that asked a moment later did not start another download.");

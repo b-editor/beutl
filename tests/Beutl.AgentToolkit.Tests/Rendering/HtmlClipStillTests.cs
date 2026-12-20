@@ -306,6 +306,32 @@ public sealed class HtmlClipStillTests
         });
     }
 
+    // render_storyboard reports the warnings of the frames it analyses, so the frame that waited for the download carries the note.
+    [Test]
+    public async Task A_frame_analysis_that_waited_for_the_download_of_CEF_says_so_once()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var policy = new SummarizingPolicy("CEF was downloaded (298 MB) and installed in 41 s.");
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new CefHtmlPageProvider(policy) };
+        var scene = new Scene(160, 90, "empty")
+        {
+            Duration = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "Scene.scene")),
+        };
+        var renderer = new StillRenderer(decoders);
+
+        using RenderedFrameAnalysis first = await renderer.RenderFrameAnalysisAsync(
+            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+        using RenderedFrameAnalysis second = await renderer.RenderFrameAnalysisAsync(
+            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Warnings, Has.Some.EqualTo("CEF was downloaded (298 MB) and installed in 41 s."));
+            Assert.That(second.Warnings, Has.None.Contain("CEF was downloaded"));
+        });
+    }
+
     private sealed class SummarizingPolicy(string summary) : ICefInstallPolicy
     {
         private string? _summary = summary;
