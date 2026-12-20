@@ -231,7 +231,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         bool known = Volatile.Read(ref _lastVariablesJson) is { } variables
             ? service.TryGetKnownDuration(folder, file, variables, out seconds)
             : service.TryGetKnownDuration(folder, file, out seconds);
-        if (!known || !(seconds > 0))
+        // A length that a media time cannot hold (a page that says its duration in milliseconds, or says 1e20) is no length that the timeline
+        // can be given: the conversion throws for it, and the menu that asks does not look for that.
+        if (!known || !(seconds > 0) || seconds >= MediaTime.MaxValue.ToSeconds())
         {
             return false;
         }

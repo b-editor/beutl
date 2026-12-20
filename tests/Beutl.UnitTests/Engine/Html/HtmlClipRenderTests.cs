@@ -399,6 +399,49 @@ public sealed class HtmlClipRenderTests
         });
     }
 
+    // A page says its length in a number, and a page that means milliseconds (Date.now() is 1.7e12 of them) or just writes 1e20 says one that no media
+    // time holds: the conversion throws, and the menu that asks for the original length of an element does not catch it.
+    [TestCase(1e20)]
+    [TestCase(1.7e12)]
+    [TestCase(double.MaxValue)]
+    public void A_length_that_a_media_time_cannot_hold_is_not_the_original_length_of_a_clip(double length)
+    {
+        var provider = new FakeHtmlPageProvider { Duration = length };
+        HtmlClip clip = CreateClip();
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+
+            bool known = true;
+            Assert.DoesNotThrow(() => known = clip.TryGetOriginalDuration(out _, decoders));
+            Assert.That(known, Is.False);
+        });
+    }
+
+    [Test]
+    public void The_longest_length_that_a_media_time_holds_is_still_the_original_length_of_a_clip()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = Math.BitDecrement(MediaTime.MaxValue.ToSeconds()) };
+        HtmlClip clip = CreateClip();
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+
+            bool known = false;
+            MediaTime length = default;
+            Assert.DoesNotThrow(() => known = clip.TryGetOriginalDuration(out length, decoders));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(known, Is.True);
+                Assert.That(length.Flicks, Is.GreaterThan(long.MaxValue - 4096), "the end of the range, and not a number that was cut short");
+            }
+        });
+    }
+
     // A clip whose values animate has a set of values for each frame, and the lengths that are kept are let go of at a limit, those of the clips
     // that do not move included. The frame of such a clip is served from the cache when it is asked for again, and the length comes back with it.
     [Test]
