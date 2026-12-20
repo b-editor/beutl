@@ -196,6 +196,11 @@ public class HtmlSandboxTests
         {
             TestContext.Out.WriteLine(renderer.Describe(browser));
             Assert.That(renderer.IsSandboxedFrom(browser), Is.True, renderer.Describe(browser));
+            // A renderer is the most restricted process of a page: Untrusted, not merely lower than the browser process's (a token at
+            // Low would pass the general check above), with a restricted token, in a job.
+            Assert.That(renderer.IntegrityLevel, Is.EqualTo(WindowsProcess.UntrustedIntegrityLevel), renderer.Describe(browser));
+            Assert.That(renderer.Restricted, Is.True, renderer.Describe(browser));
+            Assert.That(renderer.InJob, Is.True, renderer.Describe(browser));
             // The same program as the browser process, which runs CEF's entry point itself: no .NET host starts for a page's process.
             Assert.That(renderer.Image, Is.EqualTo(browser.Image).IgnoreCase, renderer.Describe(browser));
         }
@@ -342,6 +347,9 @@ public class HtmlSandboxTests
     /// <summary>What Windows says about a process: where it runs from, and the integrity level and the restrictions of its token.</summary>
     private sealed record WindowsProcess(int Pid, string Image, string CommandLine, int IntegrityLevel, bool Restricted, bool InJob)
     {
+        // SECURITY_MANDATORY_UNTRUSTED_RID: the integrity level of Chromium's renderers.
+        public const int UntrustedIntegrityLevel = 0x0000;
+
         // Chromium's sandbox: a token of a lower integrity level than the browser process's, with restricting SIDs, in a job.
         public bool IsSandboxedFrom(WindowsProcess browser) => IntegrityLevel < browser.IntegrityLevel && Restricted && InJob;
 
