@@ -8,6 +8,7 @@ using Beutl.Animation;
 using Beutl.Collections;
 using Beutl.Editor;
 using Beutl.Engine;
+using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
@@ -455,6 +456,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         NormalizeRegisteredPropertyValues(element, payload);
 
+        // A changed transition of the same type and Id is applied in place after the populate, which finds it unchanged.
+        List<(CoreObject Value, JsonObject Desired)> changedTransitions = isNew ? [] : TakeChangedTransitions(element, payload);
+
         // A start the edit names with a new anchor or offset is where the Element goes. It is set after them, so it is
         // measured from the new anchor instead of being moved again when the anchor changes.
         JsonNode? startAfterFollow = null;
@@ -478,6 +482,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             ClearAbsentRegisteredObjectProperties(element, desired, payload);
         }
 
+        foreach ((CoreObject transition, JsonObject transitionDesired) in changedTransitions)
+        {
+            ApplyCoreObject(transition, transitionDesired);
+        }
+
         if (desired.TryGetPropertyValue(nameof(Element.Objects), out JsonNode? objectsNode))
         {
             ApplyIdentityList(element.Objects, typeof(EngineObject), "Objects", RequireArrayMember(objectsNode, "Objects"), element);
@@ -496,6 +505,30 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         {
             element.Markers.Clear();
         }
+    }
+
+    // Element.Deserialize assigns both transitions from the payload on every populate, so a transition that is left out of it is
+    // cleared. The populate keeps the one the Element holds while its JSON is unchanged, so a changed transition of the same
+    // type and Id has its entry in the payload replaced by what the Element holds, and is returned with the entry to apply to
+    // it after the populate. A transition of another type or Id, or one that could not be loaded, is left to replace the old one.
+    private List<(CoreObject Value, JsonObject Desired)> TakeChangedTransitions(Element element, JsonObject payload)
+    {
+        var transitions = new List<(CoreObject, JsonObject)>();
+        foreach (IProperty<ClipTransition?> property in new[] { element.EnterTransition, element.ExitTransition })
+        {
+            if (property.Value is { } transition and not IFallback
+                && payload[property.Name] is JsonObject json
+                && CoreSerializer.ResolveActualType(json, property.ValueType) == transition.GetType()
+                && IdentityMatches(transition, json)
+                && SerializeCurrent(transition) is var held
+                && !JsonNode.DeepEquals(held, json))
+            {
+                payload[property.Name] = held;
+                transitions.Add((transition, json));
+            }
+        }
+
+        return transitions;
     }
 
     private static void KeepChangedFollowTarget<T>(IProperty<T> target, JsonObject payload)
