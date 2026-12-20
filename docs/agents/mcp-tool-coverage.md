@@ -62,6 +62,8 @@ A full desired document (`desired` or `desiredPath`) keeps the IDs of what it re
 - A `$type` and `Name` that the document holds a different number of times than the scene, such as two entries named `Title` where the scene has three, are matched in order and reported as a warning in `validation` (in the `warnings` of a summary): which entries were meant is a guess. Give such entries distinct names, or carry their IDs.
 - The response lists the entries that kept an ID in `keptIds` (the `id`, `type` and `name` of each, in document order) and counts them in `keptIdCount`, next to `createdIds`. A summary holds the first 100 of them and says so in its `hint`. Both are left out when no entry kept an ID, as for every merge patch, which keeps its semantics: it merges by ID and inserts an entry that omits it.
 
+`apply_composition` answers with `composition`, which says what ran (the name, seed, resolved props, metadata, sequences and transitions), and with `result`, which is what `apply_edit` answers for the same change. A composition is a large change, so `result` is the summary unless it stays under 16,000 characters; `createdIds` then lists the entities the composition inserted itself. Pass `quiet: false` to get every change, validation outcome and `appliedChangeSet`, or `quiet: true` for the counts and the named IDs only. The document of the updated scene is left out; pass `includeDocument: true` to get it. Errors keep their full detail.
+
 ## Timeline
 
 | Editor feature | Built-in MCP tools | Coverage |
