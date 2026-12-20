@@ -136,13 +136,19 @@ public sealed class HeadlessExtensionLoaderTests
             }
             """);
 
-        // A package for the editor alone, which never mentions McpToolExtension, is not even loaded.
-        TestExtensionPackages.Install(_profile, "Test.EditorOnly", "EditorOnlyPackage", """
+        // A package for the editor alone, which never mentions McpToolExtension: its assembly loads, so that the types of a
+        // project it adds resolve (HeadlessExtensionTypesTests), and nothing of it is created.
+        TestExtensionPackages.Install(_profile, "Test.EditorOnly", "EditorOnlyPackage", $$"""
+            using System.IO;
             using Beutl.Extensibility;
 
             [Export]
             public sealed class PlainExtension : Extension
             {
+                public PlainExtension() => File.AppendAllText({{Literal(Markers)}}, "plain created\n");
+
+                public override void Load(IExtensionContext context)
+                    => File.AppendAllText({{Literal(Markers)}}, "plain load\n");
             }
             """);
         TestExtensionPackages.InstallCorrupt(_profile, "Test.Corrupt", "CorruptExtension");
@@ -180,13 +186,14 @@ public sealed class HeadlessExtensionLoaderTests
             // Loaded in the order of the package names, with the host's extensions to look up, and unloaded when the server
             // ends; an extension whose load failed is rolled back.
             Assert.That(markers, Is.EqualTo(new[] { "rolled back", "load True", "unload" }));
-            // Each skipped package or extension is logged, and a package that cannot hold a tool is left alone.
+            // Each skipped package or extension is logged. A package that cannot hold a tool is loaded for its types, and none
+            // of its extensions is created or loaded: that is for the editor.
             Assert.That(logs.Messages, Has.Some.Contain("Test.NeedsEditor").And.Contain("cannot load here"));
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnCreate"));
             Assert.That(logs.Messages, Has.Some.Contain("ThrowsOnLoad").And.Contain("cannot load"));
             Assert.That(logs.Messages, Has.Some.Contain("Test.Corrupt"));
             Assert.That(AssemblyLoadContext.All.SelectMany(context => context.Assemblies).Select(assembly => assembly.GetName().Name),
-                Does.Not.Contain("EditorOnlyPackage"));
+                Does.Contain("EditorOnlyPackage"));
         });
     }
 
