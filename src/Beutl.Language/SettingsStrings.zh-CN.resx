@@ -1285,28 +1285,28 @@
     <value>移除</value>
   </data>
   <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>从 Beutl Hosted Git 克隆</value>
+    <value>从 Beutl Hosted Git 下载</value>
   </data>
   <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
     <value>选择仓库</value>
   </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
-    <value>登录 Beutl 即可克隆共享媒体文件夹。</value>
+    <value>登录 Beutl 即可下载共享媒体文件夹。</value>
   </data>
   <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>没有可克隆的共享媒体文件夹。</value>
+    <value>没有可下载的共享媒体文件夹。</value>
   </data>
   <data name="SharedMediaFolder_Loading" xml:space="preserve">
     <value>正在加载…</value>
   </data>
   <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>正在克隆 {0}…</value>
+    <value>正在下载 {0}…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
-    <value>{0} 已在此计算机上：{1}</value>
+    <value>{0} 已下载到此计算机：{1}</value>
   </data>
   <data name="SharedMediaFolder_CloneFailed" xml:space="preserve">
-    <value>无法克隆 {0}：{1}</value>
+    <value>无法下载 {0}：{1}</value>
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>仓库：{0}</value>

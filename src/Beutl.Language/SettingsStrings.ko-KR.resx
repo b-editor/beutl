@@ -1285,28 +1285,28 @@
     <value>제거</value>
   </data>
   <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Beutl Hosted Git에서 복제</value>
+    <value>Beutl Hosted Git에서 다운로드</value>
   </data>
   <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
     <value>리포지토리 선택</value>
   </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
-    <value>공유 미디어 폴더를 복제하려면 Beutl에 로그인하세요.</value>
+    <value>공유 미디어 폴더를 다운로드하려면 Beutl에 로그인하세요.</value>
   </data>
   <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>복제할 공유 미디어 폴더가 없습니다.</value>
+    <value>다운로드할 공유 미디어 폴더가 없습니다.</value>
   </data>
   <data name="SharedMediaFolder_Loading" xml:space="preserve">
     <value>불러오는 중…</value>
   </data>
   <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>{0} 복제 중…</value>
+    <value>{0} 다운로드 중…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
-    <value>{0}이(가) 이 컴퓨터에 있습니다: {1}</value>
+    <value>{0}이(가) 이 컴퓨터에 다운로드되었습니다: {1}</value>
   </data>
   <data name="SharedMediaFolder_CloneFailed" xml:space="preserve">
-    <value>{0}을(를) 복제하지 못했습니다: {1}</value>
+    <value>{0}을(를) 다운로드하지 못했습니다: {1}</value>
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>리포지토리: {0}</value>

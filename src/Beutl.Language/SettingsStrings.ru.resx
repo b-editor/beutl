@@ -1206,28 +1206,28 @@
     <value>Удалить</value>
   </data>
   <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Клонировать из Beutl Hosted Git</value>
+    <value>Скачать из Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
     <value>Выбрать репозиторий</value>
   </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
-    <value>Войдите в Beutl, чтобы клонировать общие папки медиа.</value>
+    <value>Войдите в Beutl, чтобы скачать общие папки медиа.</value>
   </data>
   <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>Нет общих папок медиа для клонирования.</value>
+    <value>Нет общих папок медиа для скачивания.</value>
   </data>
   <data name="SharedMediaFolder_Loading" xml:space="preserve">
     <value>Загрузка…</value>
   </data>
   <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>Клонирование {0}…</value>
+    <value>Скачивание {0}…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
-    <value>{0} находится на этом компьютере: {1}</value>
+    <value>{0} скачан на этот компьютер: {1}</value>
   </data>
   <data name="SharedMediaFolder_CloneFailed" xml:space="preserve">
-    <value>Не удалось клонировать {0}: {1}</value>
+    <value>Не удалось скачать {0}: {1}</value>
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>Репозиторий: {0}</value>
