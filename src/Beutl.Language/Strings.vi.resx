@@ -834,7 +834,7 @@
     <value>Đã thêm thư mục phương tiện chia sẻ "{0}".</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Không thể push {0} lên kho lưu trữ từ xa. Dự án dùng các tệp này trong thư mục: {1}</value>
+    <value>Không thể tải {0} lên kho từ xa. Dự án đang dùng các tệp sau trong thư mục này: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} tệp khác</value>
@@ -2912,7 +2912,7 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Theo dõi lịch sử bằng Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Commit phiên bản…</value>
+    <value>Ghi phiên bản…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Push</value>
@@ -3035,7 +3035,7 @@ Ví dụ: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Không có gì mới để ghi lại.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Commit</value>
+    <value>Ghi</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>Đã ghi lại phiên bản.</value>
@@ -3141,13 +3141,13 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Chỉ có trên kho từ xa</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>Trước {0}, sau {1}</value>
+    <value>{0} cần gửi, {1} cần nhận</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} tệp đã thay đổi</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Thư mục làm việc sạch</value>
+    <value>Không có thay đổi chưa ghi</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Tải thêm</value>
@@ -3207,7 +3207,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Dự án này dùng chung kho lưu trữ với các tệp khác. Chuyển nhánh sẽ checkout toàn bộ kho nên các tệp ngoài dự án cũng thay đổi.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Dự án sẽ đóng và mở lại sau khi pull các bản cập nhật fast-forward, và lịch sử hoàn tác hiện tại sẽ bị xóa. Các thay đổi chưa lưu sẽ được lưu trước, cất vào Git stash trong lúc pull rồi khôi phục sau. Tiếp tục?</value>
+    <value>Dự án sẽ đóng và mở lại sau khi kéo các thay đổi mới nhất, và lịch sử hoàn tác hiện tại sẽ bị xóa. Các thay đổi chưa lưu sẽ được lưu trước, tạm cất trong lúc kéo rồi khôi phục lại sau đó. Tiếp tục?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Các thao tác nhánh và kho từ xa áp dụng cho kho lưu trữ bao quanh: {0}</value>
@@ -3228,7 +3228,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Đã cập nhật</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Xuất bản nhánh…</value>
+    <value>Tải lên nhánh…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pull ↓{0}</value>
@@ -3255,7 +3255,7 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
     <value>Đang áp dụng các thay đổi từ kho từ xa…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Đang tạo commit…</value>
+    <value>Đang ghi phiên bản…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Đang khôi phục phiên bản…</value>
@@ -4939,25 +4939,25 @@ khi bật ghi lịch sử.</value>
     <value>Kết nối</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Kết nối và xuất bản</value>
+    <value>Kết nối và tải lên</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Tạo và kết nối</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Tạo và xuất bản</value>
+    <value>Tạo và tải lên</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Thao tác này sẽ thay origin hiện tại.</value>
+    <value>Thao tác này sẽ thay thế kết nối từ xa hiện tại.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>Origin hiện tại đã thay đổi. Hãy mở lại hộp thoại để xem lại trước khi kết nối.</value>
+    <value>Kết nối từ xa hiện tại đã thay đổi. Hãy mở lại hộp thoại để kiểm tra trước khi kết nối.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin đã được cấu hình. Hãy dùng Push để xuất bản lên đó.</value>
+    <value>Kết nối từ xa đã được cấu hình. Hãy dùng Push để tải lên đó.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git sẽ push đến một kho lưu trữ khác. Hãy kiểm tra các URL push của origin trước khi kết nối.</value>
+    <value>Git sẽ đẩy lên một kho khác. Hãy kiểm tra URL đẩy của kết nối từ xa trước khi kết nối.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Đăng nhập Beutl</value>
@@ -5134,10 +5134,10 @@ khi bật ghi lịch sử.</value>
     <value>Dọn dẹp bộ nhớ đệm Git LFS cục bộ…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Chỉ xóa các bản sao đệm cũ sau khi đã kiểm tra rằng origin có chúng? Thao tác này không thay đổi tệp dự án, lịch sử hay bộ nhớ từ xa. Mở các bản chụp cũ hơn có thể cần tải xuống.</value>
+    <value>Chỉ xóa các bản sao cũ trong bộ nhớ đệm sau khi xác nhận kho từ xa đã có chúng? Thao tác này không làm thay đổi tệp dự án, lịch sử hay dung lượng từ xa. Khi mở các bản chụp cũ có thể cần tải lại.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Đang đối chiếu bộ nhớ đệm LFS cục bộ với origin…</value>
+    <value>Đang đối chiếu bộ nhớ đệm LFS cục bộ với kho từ xa…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Đã dọn dẹp xong bộ nhớ đệm Git LFS cục bộ. Bộ nhớ từ xa không bị thay đổi.</value>

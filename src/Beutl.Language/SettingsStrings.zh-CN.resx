@@ -1288,21 +1288,21 @@
     <value>仓库：{0}</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
-    <value>发布到 Beutl Hosted Git</value>
+    <value>上传到 Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_Publishing" xml:space="preserve">
-    <value>正在发布 {0}…</value>
+    <value>正在上传 {0}…</value>
   </data>
   <data name="SharedMediaFolder_Published" xml:space="preserve">
-    <value>{0} 已发布到 Beutl Hosted Git：{1}</value>
+    <value>{0} 已上传到 Beutl Hosted Git：{1}</value>
   </data>
   <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
-    <value>登录 Beutl 即可发布 {0}。</value>
+    <value>登录 Beutl 即可上传 {0}。</value>
   </data>
   <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
-    <value>由于 {0} 位于另一个 Git 仓库内，Beutl 不会单独发布它。</value>
+    <value>由于 {0} 位于另一个 Git 仓库内，Beutl 不会单独上传它。</value>
   </data>
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
-    <value>无法发布 {0}：{1}</value>
+    <value>无法上传 {0}：{1}</value>
   </data>
 </root>
