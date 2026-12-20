@@ -223,6 +223,22 @@
                                         Content="{x:Static lang:SettingsStrings.SharedMediaFolder_ChooseFolder}" />
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
+                        <ctrls:OptionsDisplayItem x:Name="CloneSharedMediaFolder"
+                                                  Header="{x:Static lang:SettingsStrings.SharedMediaFolder_CloneFromHostedGit}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="CloudArrowDown" />
+                            </ctrls:OptionsDisplayItem.Icon>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <Button x:Name="CloneSharedMediaFolderButton"
+                                        VerticalAlignment="Center"
+                                        Content="{x:Static lang:SettingsStrings.SharedMediaFolder_ChooseRepository}">
+                                    <Button.Flyout>
+                                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight"
+                                                         Opening="CloneSharedMediaFolderFlyout_Opening" />
+                                    </Button.Flyout>
+                                </Button>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>
                 </Border>
             </StackPanel>

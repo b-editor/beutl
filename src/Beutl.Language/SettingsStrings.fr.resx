@@ -1205,6 +1205,30 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Retirer</value>
   </data>
+  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
+    <value>Cloner depuis Beutl Hosted Git</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
+    <value>Choisir un dépôt</value>
+  </data>
+  <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
+    <value>Connectez-vous à Beutl pour cloner des dossiers de médias partagés.</value>
+  </data>
+  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
+    <value>Aucun dossier de médias partagés à cloner.</value>
+  </data>
+  <data name="SharedMediaFolder_Loading" xml:space="preserve">
+    <value>Chargement…</value>
+  </data>
+  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
+    <value>Clonage de {0}…</value>
+  </data>
+  <data name="SharedMediaFolder_Cloned" xml:space="preserve">
+    <value>{0} est sur cet ordinateur : {1}</value>
+  </data>
+  <data name="SharedMediaFolder_CloneFailed" xml:space="preserve">
+    <value>Impossible de cloner {0} : {1}</value>
+  </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>Dépôt : {0}</value>
   </data>

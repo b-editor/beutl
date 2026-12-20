@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
+using Beutl.Api.Clients;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.Styling.Themes;
@@ -57,6 +58,7 @@ public sealed class SharedMediaFolderCaptureTests
         string work = Directory.CreateTempSubdirectory("beutl-shared-capture-settings-").FullName;
         try
         {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             string archive = Path.Combine(work, "archive");
             string clips = Directory.CreateDirectory(Path.Combine(work, "clips")).FullName;
@@ -75,14 +77,19 @@ public sealed class SharedMediaFolderCaptureTests
             using var service = new SharedMediaFolderService(
                 configuration.EditorConfig,
                 new GitInstallationLocator(
-                    new VersionControlConfig { GitExecutablePath = { Value = gitPath } }));
+                    new VersionControlConfig { GitExecutablePath = { Value = gitPath } }),
+                Path.Combine(work, "media"));
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration,
                 service,
-                api: null,
+                api.Application,
                 requestIdentity: null,
                 notifications: null);
+            GitRepositorySummary bRoll = CaptureRepository("b-roll");
+            GitRepositorySummary interviews = CaptureRepository("interviews");
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+                Task.FromResult<IReadOnlyList<GitRepositorySummary>>([bRoll, interviews]);
             var page = new EditorSettingsPage { DataContext = viewModel };
             var window = new Window { Content = page, Width = 900, Height = 820 };
             try
@@ -125,6 +132,29 @@ public sealed class SharedMediaFolderCaptureTests
                 });
                 ThemeCaptureTests.Capture(window, "shared-media-folder-settings-menu.png");
                 menu.Hide();
+                HeadlessTestHelpers.Render(3);
+
+                // Room below the new row, so its menu opens downward without covering the buttons above it.
+                page.Margin = new Avalonia.Thickness(0, 0, 0, 150);
+                HeadlessTestHelpers.Render(3);
+                scroll.ScrollToEnd();
+                HeadlessTestHelpers.Render(3);
+                Button cloneButton = page.GetVisualDescendants().OfType<Button>()
+                    .Single(button => button.Name == "CloneSharedMediaFolderButton");
+                cloneButton.BringIntoView();
+                HeadlessTestHelpers.Render(3);
+                var cloneMenu = (FAMenuFlyout)cloneButton.Flyout!;
+                HeadlessTestHelpers.Click(cloneButton, move: true, ticks: 5);
+                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                {
+                    HeadlessTestHelpers.Render(2);
+                    return cloneMenu.IsOpen
+                        && cloneMenu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text)
+                            .SequenceEqual(new[] { "b-roll", "interviews" });
+                }, message: "The clone menu did not open with the candidates.");
+                HeadlessTestHelpers.Render(5);
+                ThemeCaptureTests.Capture(window, "shared-media-folder-clone-menu.png");
+                cloneMenu.Hide();
             }
             finally
             {
@@ -334,6 +364,17 @@ public sealed class SharedMediaFolderCaptureTests
         {
             await CleanupAsync(work);
         }
+    }
+
+    private static GitRepositorySummary CaptureRepository(string name)
+    {
+        string id = Guid.NewGuid().ToString("D");
+        var timestamp = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        return new GitRepositorySummary(
+            id, name, $"https://beutl.example/api/v3/git/{id}.git", timestamp, timestamp)
+        {
+            Kind = GitRepositoryKinds.Media,
+        };
     }
 
     private static byte[] CreateLogoPng()

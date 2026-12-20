@@ -2,10 +2,14 @@
 using System.Collections.Specialized;
 using Avalonia.Threading;
 using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Objects;
+using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Language;
+using Beutl.Serialization;
 using Beutl.Services;
 using Reactive.Bindings;
 
@@ -30,6 +34,19 @@ public sealed class SharedMediaFolderRowViewModel(string name, string location, 
     public bool CanPublish => !IsMissing && !HasRemote;
 }
 
+public abstract record HostedMediaFolderListResult
+{
+    private HostedMediaFolderListResult()
+    {
+    }
+
+    public sealed record SignedOut : HostedMediaFolderListResult;
+
+    public sealed record Failed(string Message) : HostedMediaFolderListResult;
+
+    public sealed record Loaded(IReadOnlyList<GitRepositorySummary> Candidates) : HostedMediaFolderListResult;
+}
+
 public sealed class EditorSettingsPageViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
@@ -39,6 +56,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     private readonly Func<CancellationToken, Task<GitIdentity?>>? _requestIdentity;
     private readonly INotificationService? _notifications;
     private readonly HashSet<string> _publishingFolders = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _cloningFolders = new(StringComparer.Ordinal);
     private bool _disposed;
 
     public EditorSettingsPageViewModel(GlobalConfiguration configuration)
@@ -91,6 +109,13 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         RefreshSharedMediaFolders();
     }
 
+    // Test seams: replace listing hosted repositories and cloning a folder, so settings tests need no server and no Git.
+    internal Func<CancellationToken, AuthenticatedUser, Task<IReadOnlyList<GitRepositorySummary>>>?
+        ListHostedMediaFoldersForTesting { get; set; }
+
+    internal Func<string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
+        CloneHostedMediaFolderForTesting { get; set; }
+
     public ReactiveProperty<bool> AutoAdjustSceneDuration { get; }
 
     public ReactiveProperty<bool> SwapTimelineScrollDirection { get; }
@@ -123,6 +148,110 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     public void RemoveSharedMediaFolder(string name)
         => _config.SharedMediaFolders.Remove(name);
+
+    public async Task<HostedMediaFolderListResult> LoadHostedMediaFoldersAsync(CancellationToken cancellationToken)
+    {
+        if (_api is not { } api || api.AuthenticatedUser.Value is not { } owner)
+            return new HostedMediaFolderListResult.SignedOut();
+
+        IReadOnlyList<GitRepositorySummary> repositories;
+        try
+        {
+            repositories = ListHostedMediaFoldersForTesting is { } list
+                ? await list(cancellationToken, owner)
+                : await api.GetResource<HostedGitRepositoryService>().ListAsync(cancellationToken, owner);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (HostedGitApiException ex)
+        {
+            return new HostedMediaFolderListResult.Failed(ex.Message);
+        }
+        catch (Exception)
+        {
+            return new HostedMediaFolderListResult.Failed(Strings.HostedGit_RequestFailed);
+        }
+
+        SharedMediaFolders folders = _sharedMediaFolderService?.Current ?? _config.CreateSharedMediaFolders();
+        var remoteIds = new HashSet<Guid>();
+        foreach (string remote in folders.Remotes.Values)
+        {
+            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
+                remoteIds.Add(id);
+        }
+
+        var candidates = new List<GitRepositorySummary>();
+        foreach (GitRepositorySummary repository in repositories)
+        {
+            if (!SharedMediaHostedRepositories.IsMedia(repository)
+                || !SharedMediaFolders.IsValidName(repository.Name)
+                || (Guid.TryParseExact(repository.Id, "D", out Guid repositoryId)
+                    && remoteIds.Contains(repositoryId))
+                || Directory.Exists(folders.GetLocation(repository.Name)))
+            {
+                continue;
+            }
+
+            candidates.Add(repository);
+        }
+
+        candidates.Sort(static (left, right) =>
+            StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
+        return new HostedMediaFolderListResult.Loaded(candidates);
+    }
+
+    public async Task CloneHostedMediaFolderAsync(GitRepositorySummary repository)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        if (_sharedMediaFolderService is not { } service
+            || _notifications is not { } notifications
+            || !_cloningFolders.Add(repository.Name))
+        {
+            return;
+        }
+
+        try
+        {
+            notifications.ShowInformation(
+                Strings.SharedMediaFolder,
+                string.Format(SettingsStrings.SharedMediaFolder_Cloning, repository.Name));
+            SharedMediaCloneResult result = CloneHostedMediaFolderForTesting is { } clone
+                ? await clone(repository.Name, repository.Url, _api, CancellationToken.None)
+                : await service.CloneAsync(repository.Name, repository.Url, _api, CancellationToken.None);
+            switch (result)
+            {
+                case SharedMediaCloneResult.Cloned cloned:
+                    SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, repository.Name, cloned.Location);
+                    notifications.ShowSuccess(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_Cloned, repository.Name, cloned.Location));
+                    break;
+                case SharedMediaCloneResult.SignInRequired:
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        SettingsStrings.SharedMediaFolder_CloneSignIn);
+                    break;
+                case SharedMediaCloneResult.Failed failed:
+                    notifications.ShowError(
+                        Strings.SharedMediaFolder,
+                        string.Format(
+                            SettingsStrings.SharedMediaFolder_CloneFailed, repository.Name, failed.Reason));
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            notifications.ShowError(
+                Strings.SharedMediaFolder,
+                string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, repository.Name, ex.Message));
+        }
+        finally
+        {
+            _cloningFolders.Remove(repository.Name);
+        }
+    }
 
     public async Task PublishSharedMediaFolderAsync(SharedMediaFolderRowViewModel row)
     {
