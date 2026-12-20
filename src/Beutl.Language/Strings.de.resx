@@ -5149,7 +5149,7 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
     <value>Die Bereinigung ist nicht verfügbar, weil sich dieses Projekt in einem anderen Repository befindet.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Verbinden Sie zuerst ein Remote, um den Git-LFS-Cache zu bereinigen.</value>
+    <value>Verbinden Sie ein Origin-Remote, bevor Sie den Git-LFS-Cache bereinigen.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS ist für dieses Repository nicht aktiviert.</value>

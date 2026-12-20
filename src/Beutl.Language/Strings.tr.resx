@@ -5149,7 +5149,7 @@ indirilen medya burada görünür.</value>
     <value>Bu proje başka bir deponun içinde olduğundan temizlik kullanılamaz.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Git LFS önbelleğini temizlemeden önce bir uzak depo bağlayın.</value>
+    <value>Git LFS önbelleğini temizlemeden önce bir origin uzak deposu bağlayın.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Bu depo için Git LFS etkin değil.</value>

@@ -5145,7 +5145,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>このプロジェクトは別のリポジトリの中にあるため、整理できません。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Git LFS キャッシュを整理するには、先にリモートを接続してください。</value>
+    <value>Git LFS キャッシュを整理するには、先に origin を接続してください。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>このリポジトリでは Git LFS が有効になっていません。</value>

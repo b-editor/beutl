@@ -5150,7 +5150,7 @@ when history recording is enabled.</value>
     <value>Cleanup is unavailable because this project is inside another repository.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Connect a remote before cleaning up the Git LFS cache.</value>
+    <value>Connect an origin remote before cleaning up the Git LFS cache.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS is not enabled for this repository.</value>

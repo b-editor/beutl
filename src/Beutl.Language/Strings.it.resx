@@ -5149,7 +5149,7 @@ quando la registrazione della cronologia è attiva.</value>
     <value>La pulizia non è disponibile perché questo progetto si trova all'interno di un altro repository.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Collega prima un repository remoto per pulire la cache di Git LFS.</value>
+    <value>Collegare un remote origin prima di pulire la cache di Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS non è abilitato per questo repository.</value>

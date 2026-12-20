@@ -5149,7 +5149,7 @@ khi bật ghi lịch sử.</value>
     <value>Không thể dọn dẹp vì dự án này nằm trong một kho lưu trữ khác.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Hãy kết nối kho từ xa trước khi dọn bộ nhớ đệm Git LFS.</value>
+    <value>Hãy kết nối kho từ xa origin trước khi dọn dẹp bộ nhớ đệm Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS chưa được bật cho kho lưu trữ này.</value>

@@ -5150,7 +5150,7 @@ cuando el registro del historial está activado.</value>
     <value>La limpieza no está disponible porque este proyecto está dentro de otro repositorio.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Conecta un remoto antes de limpiar la caché de Git LFS.</value>
+    <value>Conecta un remoto origin antes de limpiar la caché de Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS no está habilitado en este repositorio.</value>

@@ -5149,7 +5149,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Очистка недоступна, так как этот проект находится внутри другого репозитория.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Сначала подключите удалённый репозиторий, чтобы очистить кэш Git LFS.</value>
+    <value>Подключите удалённый репозиторий origin, прежде чем очищать кэш Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS не включён для этого репозитория.</value>

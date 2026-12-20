@@ -5149,7 +5149,7 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Czyszczenie jest niedostępne, ponieważ ten projekt znajduje się w innym repozytorium.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Najpierw połącz zdalne repozytorium, aby wyczyścić pamięć podręczną Git LFS.</value>
+    <value>Połącz zdalne repozytorium origin przed czyszczeniem pamięci podręcznej Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS nie jest włączony dla tego repozytorium.</value>

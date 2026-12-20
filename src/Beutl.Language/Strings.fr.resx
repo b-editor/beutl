@@ -3147,7 +3147,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>{0} fichier(s) modifié(s)</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Aucune modification non enregistrée</value>
+    <value>Aucune modification non versionnée</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Charger plus</value>
@@ -5149,7 +5149,7 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Le nettoyage est indisponible, car ce projet se trouve dans un autre dépôt.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Connectez d'abord un dépôt distant pour nettoyer le cache Git LFS.</value>
+    <value>Connectez un dépôt distant origin avant de nettoyer le cache Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS n'est pas activé pour ce dépôt.</value>
