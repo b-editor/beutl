@@ -821,6 +821,18 @@ internal sealed class PageSession : IPageEvents
     // BEUTL_CEF_CHECK_REFS=1 makes a closing page wait until CEF has let go of its browser, and write whether it did. A reference that
     // a callback received and did not release keeps the browser for good, so this is how the tests tell that none was left.
     private static readonly bool s_checkReferences = Environment.GetEnvironmentVariable("BEUTL_CEF_CHECK_REFS") == "1";
+
+    // How long the browser may take to finish one frame before it is taken for stuck and got going again, in milliseconds (see PaintAsync);
+    // BEUTL_CEF_STUCK_MS=0 turns that off, which is how the tests tell what keeps a page from getting stuck from what gets it going.
+    private static readonly int s_stuckAfterMilliseconds =
+        int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_STUCK_MS"), out int stuckAfter) && stuckAfter >= 0 ? stuckAfter : 250;
+
+    // How long the browser is given after a capture, in ticks of Stopwatch.GetTimestamp, before the begin frame that follows it is sent and
+    // before the next capture is asked for (see PrepareNextFrameAsync): 4 ms. BEUTL_CEF_FRAME_GAP_MS sets it, which is how the tests hold
+    // a render in that wait to close its page there.
+    private static readonly long s_captureGapTicks =
+        (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
+
     private static readonly Stopwatch s_clock = Stopwatch.StartNew();
     private readonly PageOptions _options;
     private readonly PageFiles _files;
@@ -855,6 +867,16 @@ internal sealed class PageSession : IPageEvents
     private string? _bootstrapId;
     private string? _fault;
     private bool _closing;
+    private bool _restartLogged;
+    // Whether the page shows a picture that moves (see MovingPicture): a page that does not is spared what is done for one. A file is
+    // served on another thread than the one that draws.
+    private volatile bool _movingPicture;
+    // When the begin frame that follows a frame is over, and when what it draws has been delivered (see PrepareNextFrameAsync).
+    private long _quietAt;
+    private long _capturesLandBy;
+    // How long the last request for the browser's frame took to be answered, in ticks of Stopwatch.GetTimestamp.
+    private long _refreshTicks;
+    private long _slowestBarrierMilliseconds;
 
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
 
@@ -1180,13 +1202,16 @@ internal sealed class PageSession : IPageEvents
         try
         {
             await PaintAsync(ct);
+            await PrepareNextFrameAsync();
         }
         finally
         {
             _target = 0;
             if (backdrop is not null)
             {
-                // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again.
+                // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again. The
+                // picture is taken away once the begin frame that follows the frame is over: the page has nothing to commit for that one.
+                await WaitUntilAsync(_quietAt);
                 await RemoveBackdropAsync();
             }
         }
@@ -1240,6 +1265,9 @@ internal sealed class PageSession : IPageEvents
     // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
     private async Task SeekAsync(double seconds, string? variablesJson, CancellationToken ct)
     {
+        // The begin frame that went out after the last frame is over before the page is changed again (see PrepareNextFrameAsync).
+        await WaitUntilAsync(_quietAt);
+
         // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {
@@ -1640,10 +1668,132 @@ internal sealed class PageSession : IPageEvents
         // a frame that nobody waits for is lent and gone (it is not copied, and it is not kept).
         _paint = null;
 
-        // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws
-        // it in one step. The page runs animation frames on those, so asking for two of them and waiting until the page
-        // has run both says that whatever the seek changed is committed and drawn.
+        // A browser that was got going again has dropped the frame it was drawing, and the barrier can be over before the frame of the
+        // seek is drawn: a second one says that it is.
+        if (await RunBarrierAsync(deadline, ct))
+        {
+            await RunBarrierAsync(deadline, ct);
+        }
+
+        // Now the frame that the browser holds is the page as the seek left it; asking for it again gives the pixels. The capture of the
+        // browser's frames does not always answer: it can drop a request that comes soon after another capture, and then it sends nothing
+        // until a begin frame has drawn something. For a page with a picture that moves that was one frame in thirty, which waited a
+        // quarter of a second. So the first wait is short, and each one after it twice as long, up to a quarter of a second. Any other page
+        // waits as long as it always did: a capture that is slow and not dropped answers a request that was made twice with two frames,
+        // which a page that is drawn to textures copies twice (a test of the shared textures counts them, and failed now and then on Windows).
+        double wait = _movingPicture ? 25 : 250;
+        // A capture that the last render asked for, or that its last begin frame drew (see PrepareNextFrameAsync), can still be on its way when
+        // this one asks for its own (a capture takes a few milliseconds), and would be taken for it.
+        await WaitUntilAsync(_capturesLandBy);
+        if (_closing)
+        {
+            // Nothing waits for a paint that is asked for now, so a close that came during the wait would not end it, and the browser's
+            // host is gone.
+            throw new OperationCanceledException("The page was closed.");
+        }
+
+        while (true)
+        {
+            _paint = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            long asked = Stopwatch.GetTimestamp();
+            RequestRefresh();
+            try
+            {
+                await WaitAsync(_paint.Task, ct, TimeSpan.FromMilliseconds(wait), "a frame");
+                _refreshTicks = Stopwatch.GetTimestamp() - asked;
+                // The frames that come now are not for anybody: they are lent and gone.
+                _paint = null;
+                return;
+            }
+            catch (TimeoutException) when (deadline.Elapsed < _options.FrameTimeout)
+            {
+                RequestFrame();
+                wait = Math.Min(250, wait * 2);
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException($"The page did not paint within {_options.FrameTimeout.TotalSeconds:0.#} seconds.");
+            }
+        }
+    }
+
+    // The frame is taken, and the page is as the render leaves it. For a page that shows a picture that moves, one more begin frame goes
+    // out now, while the page has nothing for its main thread to commit. A compositor that runs all stages before it draws keeps in mind
+    // that the commit of its last frame had no updates (the barrier's own last frame is such a one), and what it does with a picture that
+    // moves depends on it: a GIF or a WebP that is shown asks for a tree of its own when its next frame is due, and the compositor merges
+    // that tree with the commit that is coming, unless the last commit was one without updates. Then it makes the tree at once, the commit
+    // of the seek makes a second one before the first is drawn, the second cannot be activated before the first is drawn, and the first is
+    // drawn at the end of the frame, which is held back until no tree waits: the frame never ends, CEF drops every begin frame that is sent
+    // while one is unfinished, and the page never runs another animation frame (#5826). A picture is due after any pause, so the first
+    // frame after one was the one that stalled. A frame with nothing to commit forgets the commit that had no updates, and the next one
+    // merges. The next render therefore does not change the page until this frame is over, which would give it a commit, and does not ask
+    // for its pixels until what the frame drew has been delivered, which would be taken for them.
+    // The begin frame goes out a moment after the frame is taken: the browser has not always finished the frame that the pixels were taken
+    // from (a compositor that draws in software, as on Linux, takes longer), and CEF drops a begin frame that is sent before it has, so
+    // that the one that comes right after the capture did nothing there (every frame after a pause stalled, as before). In a Linux container
+    // (1,150 frames after pauses of 5 to 150 ms) 1 ms was not enough for 6 of them, 2 ms for 1, and 4 ms and 8 ms for none.
+    // Every other page is left as it is: the begin frame and the waits cost it a good part of a frame in a row (an extra begin frame with
+    // nothing to draw makes the next ones wait for the browser's pacing), and it has no picture for the compositor to get stuck on.
+    private async Task PrepareNextFrameAsync()
+    {
+        if (!_movingPicture)
+        {
+            return;
+        }
+
+        await WaitUntilAsync(Stopwatch.GetTimestamp() + Math.Max(s_captureGapTicks, _refreshTicks));
+        if (_closing)
+        {
+            // The frame is taken, and a page that is closed has no use for the begin frame that follows it. The worker closes a page without
+            // waiting for the render that is under way, and a close takes the browser's host with it.
+            return;
+        }
+
+        RequestFrame();
+        long now = Stopwatch.GetTimestamp();
+        _quietAt = now + Stopwatch.Frequency / 1000;
+        // What it draws is delivered about as late as the frame that was asked for was: a capture takes milliseconds, and more where the
+        // machine is busy.
+        _capturesLandBy = now + Math.Max(s_captureGapTicks, 2 * _refreshTicks);
+        if (s_trace)
+        {
+            _warnings.Add("a begin frame follows the frame: the page shows a picture that moves");
+        }
+    }
+
+    // Lets the milliseconds go by until the time that Stopwatch.GetTimestamp gives; where it is past, it does not wait. The loop turns as
+    // fast as it can meanwhile, and gives CEF its turns (a loop that is not busy leaves CEF to its own timer, which is far too long).
+    private static async Task WaitUntilAsync(long timestamp)
+    {
+        if (Stopwatch.GetTimestamp() >= timestamp)
+        {
+            return;
+        }
+
+        using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
+        while (Stopwatch.GetTimestamp() < timestamp)
+        {
+            await Task.Yield();
+        }
+    }
+
+    // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws it in one step. The
+    // page runs animation frames on those, so asking for two of them and waiting until the page has run both says that whatever the seek
+    // changed is committed and drawn. True where the browser did not finish a frame for so long that it was got going again.
+    private async Task<bool> RunBarrierAsync(Stopwatch deadline, CancellationToken ct)
+    {
         Task<JsonElement> barrier = EvaluateAsync(BarrierScript, awaitPromise: true, ct);
+        // Only a page that shows a picture that moves can be stuck by it (see PrepareNextFrameAsync), and only that page is looked after: a frame
+        // of any other page that takes long is a slow one, which no restart would help. A frame of a page takes milliseconds, so one that is
+        // not over by now is stuck, unless the page is a slow one, which shows in the longest barrier it has had.
+        long stuckAfter = !_movingPicture || s_stuckAfterMilliseconds == 0
+            ? 0
+            : Math.Min(Math.Max(s_stuckAfterMilliseconds, 4 * _slowestBarrierMilliseconds), (long)(_options.FrameTimeout.TotalMilliseconds / 4));
+        // The barrier is timed from where it starts, or from where the browser was got going again, and the check for a frame that is stuck
+        // from the last time that it was made.
+        long started = Stopwatch.GetTimestamp();
+        long checkedAt = started;
+        bool restarted = false;
         int turns = 0;
         while (!barrier.IsCompleted)
         {
@@ -1655,36 +1805,96 @@ internal sealed class PageSession : IPageEvents
             {
                 throw new TimeoutException($"The page did not run an animation frame within {_options.FrameTimeout.TotalSeconds:0.#} seconds.");
             }
+
+            // Once for a barrier: a slow frame that is hidden and shown again is not got going by it, it starts again.
+            if (stuckAfter > 0 && !restarted && Stopwatch.GetElapsedTime(checkedAt).TotalMilliseconds >= stuckAfter)
+            {
+                // A page that runs a script of its own that takes long is a slow one, and does not answer: no restart helps it (the browser
+                // starts the frame again). A frame that is stuck on the compositor has nothing to run in the page, which answers.
+                if (!await PageAnswersAsync(TimeSpan.FromMilliseconds(20)))
+                {
+                    checkedAt = Stopwatch.GetTimestamp();
+                    continue;
+                }
+
+                // The frame can have ended while the page was asked: it was a slow one, and not stuck, and has nothing to be got going.
+                if (barrier.IsCompleted)
+                {
+                    continue;
+                }
+
+                if (!_restartLogged)
+                {
+                    _restartLogged = true;
+                    WorkerLog.Warning(
+                        $"The page's browser did not finish a frame within {stuckAfter} ms, as one that draws a picture that moves does when its compositor has two trees at once (#5826); it was hidden and shown again to go on. This is said once for a page.");
+                }
+
+                GetGoingAgain();
+                restarted = true;
+                started = Stopwatch.GetTimestamp();
+                if (s_trace)
+                {
+                    _warnings.Add("the browser was hidden and shown again to go on");
+                }
+            }
         }
 
         await barrier;
+        // What the barrier took after the last time that the browser was got going again: a frame that was stuck takes a few milliseconds
+        // then, and a slow page takes what it always takes, so that its next frames are not taken for stuck ones.
+        _slowestBarrierMilliseconds = Math.Max(_slowestBarrierMilliseconds, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
         if (s_trace)
         {
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] barrier done after {turns} turns, {deadline.Elapsed.TotalMilliseconds:0.0} ms");
         }
 
-        // Now the frame that the browser holds is the page as the seek left it; asking for it again gives the pixels.
-        while (true)
-        {
-            _paint = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            RequestRefresh();
-            try
-            {
-                await WaitAsync(_paint.Task, ct, TimeSpan.FromMilliseconds(250), "a frame");
-                return;
-            }
-            catch (TimeoutException) when (deadline.Elapsed < _options.FrameTimeout)
-            {
-                RequestFrame();
-            }
-            catch (TimeoutException)
-            {
-                throw new TimeoutException($"The page did not paint within {_options.FrameTimeout.TotalSeconds:0.#} seconds.");
-            }
-        }
+        return restarted;
     }
 
     // ---- DevTools ----
+
+    // Whether the page's main thread answers a call within the time. A call waits for the script that the page is running, so a page that
+    // runs one that takes long does not (a thread that is free answers in a few milliseconds); a browser that is stuck on its compositor has
+    // nothing to run, and does. An answer that comes late is dropped.
+    private async Task<bool> PageAnswersAsync(TimeSpan within)
+    {
+        int id = ++_messageId;
+        var waiter = new TaskCompletionSource<JsonDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pending[id] = waiter;
+        var asked = Stopwatch.StartNew();
+        try
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes($"{{\"id\":{id},\"method\":\"Runtime.evaluate\",\"params\":{{\"expression\":\"0\"}}}}");
+            if (!SendDevToolsMessage(bytes) || await Task.WhenAny(waiter.Task, Task.Delay(within)) != waiter.Task)
+            {
+                if (s_trace)
+                {
+                    WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] the page did not answer within {asked.Elapsed.TotalMilliseconds:0.0} ms");
+                }
+
+                return false;
+            }
+
+            (await waiter.Task).Dispose();
+            // The wait named the answer, and the clock can say that it took longer than the time all the same: where this thread, or the timer
+            // of the wait, was kept from the processor, the answer can get in before a delay that ran out late. A page that was busy for most
+            // of the time then looks like one that is free, which is the signature of a frame that is stuck (a slow page was taken for one
+            // that is stuck now and then, with the machine loaded). An answer that was not taken within the time is not one.
+            bool inTime = asked.Elapsed <= within;
+            if (s_trace)
+            {
+                WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] the page answered in {asked.Elapsed.TotalMilliseconds:0.0} ms{(inTime ? "" : ", which is late")}");
+            }
+
+            return inTime;
+        }
+        finally
+        {
+            _pending.Remove(id);
+        }
+    }
 
     private async Task<JsonElement> EvaluateAsync(string expression, bool awaitPromise, CancellationToken ct)
     {
@@ -1857,6 +2067,15 @@ internal sealed class PageSession : IPageEvents
     private unsafe void RequestFrame()
     {
         _host->send_external_begin_frame(_host);
+    }
+
+    // A frame that the browser cannot finish keeps CEF from taking another begin frame, and nothing more would happen. Hiding the browser
+    // makes its compositor abort the draw that never came and activate the tree that waits for it, which ends the frame; showing it
+    // again goes on from there, and the page draws everything again. The page sees its visibility change.
+    private unsafe void GetGoingAgain()
+    {
+        _host->was_hidden(_host, 1);
+        _host->was_hidden(_host, 0);
     }
 
     // Asks the browser for the frame it holds again; the paint comes back without a begin frame.
@@ -2032,4 +2251,19 @@ internal sealed class PageSession : IPageEvents
 
     // On the IO thread of CEF for a request, on its main thread for a navigation; the list takes its own lock.
     void IPageEvents.OnBlockedRequest(string? url) => _warnings.Add("blocked request: " + url);
+
+    void IPageEvents.OnFileServed(string path)
+    {
+        // The pictures that a name makes of the files, and those whose names say nothing; a script or a font is not read for this.
+        string mime = PageFiles.GetMimeType(path);
+        if (_movingPicture
+            || !(mime.StartsWith("image/", StringComparison.Ordinal) || mime == "application/octet-stream")
+            || !MovingPicture.IsMoving(path))
+        {
+            return;
+        }
+
+        _movingPicture = true;
+        WorkerLog.Information($"The page shows a picture that moves ({Path.GetFileName(path)}): its frames are drawn with the care that one needs (#5826).");
+    }
 }
