@@ -7,7 +7,6 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.ProjectSystem;
-using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Tests.Reconciliation;
 
@@ -68,6 +67,40 @@ public sealed class ApplyEditTransitionsInPlaceTests
             .. session.History.PeekUndo()?.Operations.OfType<IUpdatePropertyValueOperation>()
                 .Select(update => (update.Object, update.PropertyPath.Split('.')[^1])) ?? []
         ];
+    }
+
+    // The issue's steps as written: a CrossDissolveTransition of 2 s whose entry has the same $type and leaves Duration out, with
+    // the transition's Id and without it (the sibling match of the Element gives it back), and the document read back after.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void The_issues_steps_keep_the_same_transition_and_its_duration(bool carryId)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(4));
+        element.AddObject(new RectShape());
+        var transition = new CrossDissolveTransition { Duration = { Value = MediaTime.FromSeconds(2) } };
+        element.EnterTransition.Value = transition;
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject desired = ReadAsText(session, scene);
+        JsonObject entry = ElementEntry(desired)[nameof(Element.EnterTransition)]!.AsObject();
+        JsonNode? id = entry["Id"]?.DeepClone();
+        entry.Remove(nameof(ClipTransition.Duration));
+        if (!carryId)
+        {
+            entry.Remove("Id");
+        }
+
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+
+        JsonObject readBack = ElementEntry(ReadAsText(session, scene))[nameof(Element.EnterTransition)]!.AsObject();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(element.EnterTransition.Value, Is.SameAs(transition));
+            Assert.That(readBack[nameof(ClipTransition.Duration)]!.GetValue<string>(), Is.EqualTo("00:00:02"));
+            Assert.That(JsonNode.DeepEquals(readBack["Id"], id), Is.True, "The transition kept its Id.");
+            Assert.That(session.History.PeekUndo()?.Operations ?? [], Is.Empty);
+        });
     }
 
     // The issue's steps: the entry has the same $type and leaves Duration out, with the transition's Id and without it, which the
