@@ -834,7 +834,7 @@
     <value>Cartella di media condivisa «{0}» aggiunta.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Impossibile eseguire il push di {0} sul suo remoto. Il progetto usa questi file della cartella: {1}</value>
+    <value>Impossibile caricare {0} sul repository remoto. Il progetto utilizza questi file al suo interno: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>altri {0}</value>
@@ -2912,7 +2912,7 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Registra la cronologia con Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Registra versione (commit)…</value>
+    <value>Registra versione…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Push</value>
@@ -3035,7 +3035,7 @@ Esempio: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Non ci sono novità da registrare.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Commit</value>
+    <value>Registra</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>La versione è stata registrata.</value>
@@ -3141,13 +3141,13 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Solo remoto</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} avanti, {1} indietro</value>
+    <value>{0} da inviare, {1} da scaricare</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} file modificati</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Working tree pulito</value>
+    <value>Nessuna modifica non registrata</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Carica altro</value>
@@ -3207,7 +3207,7 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Questo progetto condivide un repository con altri file. Cambiando branch viene aggiornato l'intero repository, quindi cambiano anche i file esterni al progetto.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Il progetto verrà chiuso e riaperto dopo aver ottenuto gli aggiornamenti fast-forward e la cronologia di annullamento corrente verrà cancellata. Le modifiche non salvate vengono prima salvate, messe da parte in uno stash Git durante il pull e ripristinate al termine. Continuare?</value>
+    <value>Il progetto verrà chiuso e riaperto dopo aver scaricato le ultime modifiche e la cronologia di annullamento corrente verrà cancellata. Le modifiche non salvate vengono salvate prima, messe da parte temporaneamente durante l'operazione e ripristinate al termine. Continuare?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Le operazioni su branch e remoti si applicano al repository che contiene il progetto: {0}</value>
@@ -3228,7 +3228,7 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Aggiornato</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Pubblica branch…</value>
+    <value>Carica branch…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pull ↓{0}</value>
@@ -3255,7 +3255,7 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
     <value>Applicazione delle modifiche remote…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Creazione del commit…</value>
+    <value>Registrazione della versione…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Ripristino della versione…</value>
@@ -4939,25 +4939,25 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Collega</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Collega e pubblica</value>
+    <value>Collega e carica</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Crea e collega</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Crea e pubblica</value>
+    <value>Crea e carica</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Questa operazione sostituirà l'origin corrente.</value>
+    <value>Questo sostituirà il repository remoto corrente.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>L'origin corrente è cambiato. Riaprire la finestra di dialogo per rivederlo prima di collegare.</value>
+    <value>Il repository remoto corrente è cambiato. Riapri la finestra di dialogo per verificarlo prima di collegare.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>L'origin è già configurato. Usare Push per pubblicare su di esso.</value>
+    <value>Un repository remoto è già configurato. Usa Push per caricare su di esso.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git eseguirebbe il push su un repository diverso. Controllare gli URL di push dell'origin prima di collegare.</value>
+    <value>Git invierebbe a un repository diverso. Controlla gli URL di push del repository remoto prima di collegare.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Accedi a Beutl</value>
@@ -5134,10 +5134,10 @@ quando la registrazione della cronologia è attiva.</value>
     <value>Pulisci la cache locale di Git LFS…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Rimuovere le copie meno recenti nella cache solo dopo aver verificato che origin le abbia? Questa operazione non modifica i file del progetto, la cronologia né l'archivio remoto. L'apertura di snapshot meno recenti potrebbe richiedere un download.</value>
+    <value>Rimuovere le copie meno recenti nella cache solo dopo aver verificato che siano presenti sul repository remoto? I file del progetto, la cronologia e lo spazio remoto non cambiano. L'apertura di snapshot precedenti potrebbe richiedere un nuovo download.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Confronto della cache LFS locale con origin…</value>
+    <value>Verifica della cache LFS locale rispetto al repository remoto…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Pulizia della cache locale di Git LFS completata. L'archivio remoto non è stato modificato.</value>

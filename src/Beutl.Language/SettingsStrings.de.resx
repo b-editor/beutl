@@ -1209,21 +1209,21 @@
     <value>Repository: {0}</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
-    <value>In Beutl Hosted Git veröffentlichen</value>
+    <value>In Beutl Hosted Git hochladen</value>
   </data>
   <data name="SharedMediaFolder_Publishing" xml:space="preserve">
-    <value>{0} wird veröffentlicht…</value>
+    <value>{0} wird hochgeladen…</value>
   </data>
   <data name="SharedMediaFolder_Published" xml:space="preserve">
-    <value>{0} ist auf Beutl Hosted Git: {1}</value>
+    <value>{0} wurde in Beutl Hosted Git hochgeladen: {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
-    <value>Melde dich bei Beutl an, um {0} zu veröffentlichen.</value>
+    <value>Melde dich bei Beutl an, um {0} hochzuladen.</value>
   </data>
   <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
-    <value>{0} befindet sich in einem anderen Git-Repository, daher veröffentlicht Beutl es nicht separat.</value>
+    <value>{0} befindet sich in einem anderen Git-Repository, daher lädt Beutl es nicht separat hoch.</value>
   </data>
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
-    <value>{0} konnte nicht veröffentlicht werden: {1}</value>
+    <value>{0} konnte nicht hochgeladen werden: {1}</value>
   </data>
 </root>

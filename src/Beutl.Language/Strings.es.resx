@@ -759,7 +759,7 @@
     <value>Se añadió la carpeta de medios compartida «{0}».</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>No se pudo enviar {0} a su remoto. El proyecto usa estos archivos de esta carpeta: {1}</value>
+    <value>No se pudo subir {0} al remoto. El proyecto usa estos archivos de esa carpeta: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} más</value>
@@ -3177,7 +3177,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Registrar el historial con Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Confirmar versión…</value>
+    <value>Registrar versión…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Enviar</value>
@@ -3300,7 +3300,7 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>No hay cambios nuevos que registrar.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Confirmar</value>
+    <value>Registrar</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>Se ha registrado la versión.</value>
@@ -3406,13 +3406,13 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Solo en remoto</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} por delante, {1} por detrás</value>
+    <value>{0} por enviar, {1} por obtener</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} archivo(s) modificado(s)</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Árbol de trabajo limpio</value>
+    <value>Sin cambios sin registrar</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Cargar más</value>
@@ -3472,7 +3472,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Este proyecto comparte un repositorio con otros archivos. Al cambiar de rama se actualiza todo el repositorio, por lo que también cambian los archivos fuera del proyecto.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>El proyecto se cerrará y volverá a abrirse tras obtener las actualizaciones de avance rápido, y se borrará el historial de deshacer actual. Los cambios no guardados se guardarán primero, se apartarán en un stash de Git durante el pull y se restaurarán después. ¿Continuar?</value>
+    <value>El proyecto se cerrará y volverá a abrir tras obtener los últimos cambios, y se borrará el historial de deshacer actual. Los cambios sin guardar se guardan primero, se apartan temporalmente durante la actualización y se restauran después. ¿Continuar?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Las operaciones de ramas y remotos se aplican al repositorio que contiene el proyecto: {0}</value>
@@ -3490,7 +3490,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Actualizado</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Publicar rama…</value>
+    <value>Subir rama…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Obtener ↓{0}</value>
@@ -3517,7 +3517,7 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
     <value>Aplicando los cambios remotos…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Creando confirmación…</value>
+    <value>Registrando versión…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Restaurando versión…</value>
@@ -4940,25 +4940,25 @@ cuando el registro del historial está activado.</value>
     <value>Conectar</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Conectar y publicar</value>
+    <value>Conectar y subir</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Crear y conectar</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Crear y publicar</value>
+    <value>Crear y subir</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Se reemplazará el origin actual.</value>
+    <value>Esto reemplazará el remoto actual.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>El origin actual ha cambiado. Vuelve a abrir el cuadro de diálogo para revisarlo antes de conectar.</value>
+    <value>El remoto actual cambió. Vuelve a abrir el diálogo para revisarlo antes de conectar.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin ya está configurado. Usa «Enviar» para publicar en él.</value>
+    <value>Ya hay un remoto configurado. Usa «Enviar» para subir a él.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git enviaría los cambios a otro repositorio. Comprueba las URL de envío de origin antes de conectar.</value>
+    <value>Git enviaría a un repositorio diferente. Comprueba las URL de envío del remoto antes de conectar.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Iniciar sesión en Beutl</value>
@@ -5135,10 +5135,10 @@ cuando el registro del historial está activado.</value>
     <value>Limpiar la caché local de Git LFS…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>¿Eliminar las copias antiguas de la caché solo después de comprobar que están en origin? Los archivos del proyecto, el historial y el almacenamiento remoto no cambian. Al abrir versiones antiguas, es posible que haya que descargarlas de nuevo.</value>
+    <value>¿Eliminar copias antiguas en caché solo después de comprobar que el remoto las tiene? Esto no cambia los archivos del proyecto, el historial ni el almacenamiento remoto. Al abrir instantáneas antiguas puede ser necesario descargarlas de nuevo.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Comprobando la caché local de Git LFS con origin…</value>
+    <value>Comprobando la caché local de LFS con el remoto…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Se ha limpiado la caché local de Git LFS. El almacenamiento remoto no ha cambiado.</value>

@@ -50,18 +50,18 @@
     <value>{0} files</value>
   </data>
   <data name="CloneFolder" xml:space="preserve">
-    <value>Clone</value>
+    <value>Download</value>
   </data>
   <data name="CloningFolder" xml:space="preserve">
-    <value>Cloning {0}…</value>
+    <value>Downloading {0}…</value>
   </data>
   <data name="CloneSignInRequired" xml:space="preserve">
-    <value>Sign in to Beutl to clone {0}.</value>
+    <value>Sign in to Beutl to download {0}.</value>
   </data>
   <data name="CloneFailed" xml:space="preserve">
-    <value>Could not clone {0}: {1}</value>
+    <value>Could not download {0}: {1}</value>
   </data>
   <data name="RemoteMismatch" xml:space="preserve">
-    <value>{0} on this computer comes from {1}, but this project lists {2}. Beutl uses the folder on this computer and records its remote at the next save.</value>
+    <value>{0} on this computer comes from {1}, but this project lists {2}. Beutl uses the folder on this computer and updates the saved link at the next save.</value>
   </data>
 </root>
