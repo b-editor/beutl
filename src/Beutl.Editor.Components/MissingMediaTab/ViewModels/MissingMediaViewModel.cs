@@ -9,6 +9,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -154,6 +155,7 @@ public sealed class MissingMediaViewModel : IToolContext
     public ReactivePropertySlim<int> RowCount { get; } = new();
     public ReactivePropertySlim<string> Summary { get; } = new(string.Empty);
     public ReactivePropertySlim<string?> Error { get; } = new();
+    internal bool IsDisposed => _disposed;
     internal CancellationToken CancellationToken => _token;
     // Test seam: tests replace the candidate search; the app leaves it null.
     internal Func<IEnumerable<MissingMedia>, string, CancellationToken,
@@ -452,7 +454,20 @@ public sealed class MissingMediaViewModel : IToolContext
         finally { if (!_disposed) SetBusy(false); }
     }
 
-    public async Task CloneSharedMediaFolderAsync(string name, string remote)
+    public IReadOnlyList<string> GetDownloadDestinations(string name)
+        => _editor.GetService<ISharedMediaFolderHost>()?.GetDownloadDestinations(name) ?? [];
+
+    public string DownloadDefaultRoot
+        => _editor.GetService<ISharedMediaFolderHost>()?.Current.DefaultRoot
+            ?? SharedMediaFolders.Default.DefaultRoot;
+
+    internal Task<string> ResolvePickedDestinationAsync(
+        string name, string remote, string pickedFolder, CancellationToken cancellationToken = default)
+        => _editor.GetService<ISharedMediaFolderHost>() is { } host
+            ? host.ResolvePickedDestinationAsync(name, remote, pickedFolder, cancellationToken)
+            : Task.FromResult(pickedFolder);
+
+    public async Task CloneSharedMediaFolderAsync(string name, string remote, string destination)
     {
         if (_disposed || IsBusy.Value) return;
         if (_editor.GetService<ISharedMediaFolderHost>() is not { } host) return;
@@ -461,7 +476,7 @@ public sealed class MissingMediaViewModel : IToolContext
         Error.Value = null;
         try
         {
-            SharedMediaCloneResult result = await host.CloneAsync(name, remote, api, _token);
+            SharedMediaCloneResult result = await host.CloneAsync(name, remote, destination, api, _token);
             if (_disposed) return;
             switch (result)
             {

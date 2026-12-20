@@ -355,6 +355,67 @@ public sealed class StartupNotificationServiceTests
     }
 
     [AvaloniaTest]
+    public void BuildInfoBar_RendersAnActionWithMenuItemsAsADropDownAndDismissesOnlyForDismissingItems()
+    {
+        int ownActionInvocations = 0;
+        int nonDismissingInvocations = 0;
+        int dismissingInvocations = 0;
+        var dismissed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var notification = new Notification(
+            "Title",
+            "Message",
+            Actions:
+            [
+                new("Download", () => ownActionInvocations++, DismissOnInvoke: true)
+                {
+                    MenuItems =
+                    [
+                        new("First", () => nonDismissingInvocations++, DismissOnInvoke: false),
+                        new("Second", () => dismissingInvocations++),
+                    ],
+                },
+                new("Plain", () => ownActionInvocations++),
+            ]);
+        var handler = new NotificationServiceHandler();
+        FAInfoBar infoBar = handler.BuildInfoBar(notification, dismissed, () => { });
+        var actionPanel = (WrapPanel)infoBar.ActionButton!;
+        var dropDown = (DropDownButton)actionPanel.Children[0];
+        var menu = (FAMenuFlyout)dropDown.Flyout!;
+        FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(actionPanel.Children, Has.Count.EqualTo(2));
+            Assert.That(actionPanel.Children[1], Is.Not.InstanceOf<DropDownButton>());
+            Assert.That(dropDown.Content, Is.EqualTo("Download"));
+            Assert.That(items.Select(item => item.Text), Is.EqualTo(new[] { "First", "Second" }));
+            Assert.That(infoBar.IsOpen, Is.True);
+        });
+
+        items[0].RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(nonDismissingInvocations, Is.EqualTo(1));
+            Assert.That(dismissingInvocations, Is.Zero);
+            Assert.That(ownActionInvocations, Is.Zero);
+            Assert.That(infoBar.IsOpen, Is.True);
+            Assert.That(dismissed.Task.IsCompleted, Is.False);
+        });
+
+        items[1].RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(nonDismissingInvocations, Is.EqualTo(1));
+            Assert.That(dismissingInvocations, Is.EqualTo(1));
+            Assert.That(ownActionInvocations, Is.Zero);
+            Assert.That(infoBar.IsOpen, Is.False);
+            Assert.That(dismissed.Task.IsCompleted, Is.True);
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Show_WhenMainViewIsUnavailable_InvokesShowFailedInsteadOfOnClose()
     {
         int closed = 0;

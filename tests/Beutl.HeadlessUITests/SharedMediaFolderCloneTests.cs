@@ -38,6 +38,15 @@ public sealed class SharedMediaFolderCloneTests
             "The absent folder notice was not shown.");
     }
 
+    private static void StartNoticeDownload(Notification notice, string destination)
+    {
+        NotificationAction action = notice.Actions![0];
+        Assert.That(action.MenuItems, Is.Not.Null, "The Download action has no destination menu.");
+        NotificationAction item = action.MenuItems!.Single(item => item.Text == destination);
+        Assert.That(item.DismissOnInvoke, Is.False);
+        item.Callback();
+    }
+
     [AvaloniaTest]
     public async Task Clone_from_the_notice_clones_the_folder_raises_arrival_reloads_media_and_learns_the_remote()
     {
@@ -83,7 +92,7 @@ public sealed class SharedMediaFolderCloneTests
                     Assert.That(folderNotice.Actions[1].DismissOnInvoke, Is.False);
                 });
 
-                folderNotice.Actions![0].Callback();
+                StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => Directory.Exists(fixture.Footage)
                         && File.Exists(Path.Combine(fixture.Footage, "logo.png"))
@@ -166,7 +175,7 @@ public sealed class SharedMediaFolderCloneTests
             {
                 Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
 
-                folderNotice.Actions![0].Callback();
+                StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
                 folderNotice.OnClose?.Invoke();
                 Assert.That(folderNotice.CancellationToken.IsCancellationRequested, Is.True);
                 await HeadlessTestHelpers.WaitUntilAsync(
@@ -310,7 +319,7 @@ public sealed class SharedMediaFolderCloneTests
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
             Assert.That(folderNotice.Actions![0].Text, Is.EqualTo(MissingMediaStrings.CloneFolder));
-            folderNotice.Actions[0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
 
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => source.MeshCount == 1 && folderNotice.CancellationToken.IsCancellationRequested,
@@ -362,7 +371,7 @@ public sealed class SharedMediaFolderCloneTests
             Assert.That(TestShell.Editor.ApiApplication?.AuthenticatedUser.Value, Is.Null);
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
-            folderNotice.Actions![0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
             string expected = string.Format(MissingMediaStrings.CloneSignInRequired, "footage");
             Notification error = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification => notification.Message == expected),
@@ -407,7 +416,7 @@ public sealed class SharedMediaFolderCloneTests
             using var notifications = new NotificationCapture(TestShell.Notifications);
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
-            folderNotice.Actions![0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
             string prefix = string.Format(MissingMediaStrings.CloneFailed, "footage", string.Empty);
             Notification error = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification =>

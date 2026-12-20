@@ -14,6 +14,9 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using Moq;
 using SkiaSharp;
+using static Beutl.HeadlessUITests.GitTestSupport;
+using static Beutl.HeadlessUITests.SharedMediaFolderCloneTestSupport;
+using static Beutl.HeadlessUITests.SharedMediaRepositoryServiceTests;
 
 namespace Beutl.HeadlessUITests;
 
@@ -141,6 +144,100 @@ public sealed class SharedMediaFolderNoticeTests
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
             if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task The_folder_notice_lists_download_destinations_and_downloads_to_the_chosen_one()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-notice-menu-").FullName;
+        var arrived = new List<SharedMediaFolderArrivedEventArgs>();
+        void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
+        {
+            lock (arrived)
+                arrived.Add(e);
+        }
+
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
+            SharedMediaFolderCloneFixture fixture = await PrepareAsync(
+                git.GitPath,
+                work,
+                "SharedNoticeMenu",
+                [("logo.png", Png)],
+                (scene, editor, footage) =>
+                {
+                    using (editor.HistoryManager.SuppressRecording())
+                        AddImageElement(scene, Path.Combine(footage, "logo.png"));
+                },
+                gitOrigin: origin,
+                listedRemote: origin);
+            string other = Directory.CreateDirectory(Path.Combine(work, "other", "source")).FullName;
+            TestShell.Configuration.EditorConfig.SharedMediaFolders["other"] = other;
+            await Service.RefreshRemotesAsync(CancellationToken.None);
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            Service.FolderArrived += OnArrived;
+            try
+            {
+                fixture.Editor.NotifyMissingMedia();
+                await fixture.Editor.WaitForMissingMediaAsync();
+                string folderMessage = string.Format(MissingMediaStrings.SharedMediaFolderMissing, "footage");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => notifications.All.Any(notification => notification.Message == folderMessage),
+                    TimeSpan.FromSeconds(30),
+                    "The absent folder notice was not shown.");
+                Notification folderNotice = notifications.All.Single(
+                    notification => notification.Message == folderMessage);
+                NotificationAction download = folderNotice.Actions!
+                    .Single(action => action.Text == MissingMediaStrings.CloneFolder);
+                IReadOnlyList<string> destinations = Service.GetDownloadDestinations("footage");
+                string chosen = destinations[^1];
+                NotificationAction[] items = download.MenuItems!.ToArray();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(chosen, Is.EqualTo(Path.Combine(work, "other", "footage")));
+                    Assert.That(download.DismissOnInvoke, Is.False);
+                    Assert.That(items.Select(item => item.Text), Is.EqualTo(
+                        destinations.Append(Strings.SharedMediaFolder_DownloadElsewhere).ToArray()));
+                    Assert.That(items.All(item => !item.DismissOnInvoke), Is.True);
+                    Assert.That(items[0].Text, Is.EqualTo(Path.TrimEndingDirectorySeparator(fixture.Footage)));
+                });
+
+                NotificationAction chosenItem = items.Single(item => item.Text == chosen);
+                chosenItem.Callback();
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => File.Exists(Path.Combine(chosen, "logo.png"))
+                        && folderNotice.CancellationToken.IsCancellationRequested,
+                    TimeSpan.FromSeconds(30),
+                    "The folder did not download to the chosen destination.");
+                SharedMediaFolderArrivedEventArgs[] arrival;
+                lock (arrived)
+                    arrival = arrived.ToArray();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(File.ReadAllBytes(Path.Combine(chosen, "logo.png")), Is.EqualTo(Png));
+                    Assert.That(TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(chosen));
+                    Assert.That(arrival, Has.Length.EqualTo(1));
+                    Assert.That(arrival[0].Name, Is.EqualTo("footage"));
+                    Assert.That(arrival[0].Location, Is.EqualTo(chosen));
+                    Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
+                });
+            }
+            finally
+            {
+                Service.FolderArrived -= OnArrived;
+            }
+        }
+        finally
+        {
+            TestShell.Configuration.EditorConfig.SharedMediaFolders.Remove("other");
+            await CleanupAsync(work);
         }
     }
 

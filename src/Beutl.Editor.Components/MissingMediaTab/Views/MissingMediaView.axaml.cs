@@ -2,8 +2,10 @@
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Configuration;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
 using Beutl.Language;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.MissingMediaTab.Views;
@@ -41,11 +43,74 @@ public partial class MissingMediaView : UserControl
             await vm.SetSharedMediaFolderLocationAsync(row.Name, path);
     }
 
-    private async void CloneFolderClick(object? sender, RoutedEventArgs e)
+    private async void CloneFolderFlyout_Opening(object? sender, EventArgs e)
     {
-        if (DataContext is not MissingMediaViewModel vm || sender is not Control { DataContext: MissingMediaFolderRowViewModel row }
-            || row.Remote is not { } remote) return;
-        await vm.CloneSharedMediaFolderAsync(row.Name, remote);
+        if (sender is not FAMenuFlyout { Target.DataContext: MissingMediaFolderRowViewModel row } menu
+            || DataContext is not MissingMediaViewModel vm
+            || row.Remote is not { } remote)
+        {
+            return;
+        }
+
+        SharedMediaDownloadMenu.Fill(
+            menu,
+            vm.GetDownloadDestinations(row.Name),
+            destination => _ = vm.CloneSharedMediaFolderAsync(row.Name, remote, destination),
+            () => _ = ChooseCloneDestinationAsync(vm, row, remote));
+    }
+
+    private async Task ChooseCloneDestinationAsync(
+        MissingMediaViewModel vm, MissingMediaFolderRowViewModel row, string remote)
+    {
+        if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
+            return;
+
+        IStorageFolder? start = null;
+        string defaultRoot = vm.DownloadDefaultRoot;
+        if (Directory.Exists(defaultRoot))
+        {
+            try
+            {
+                start = await storage.TryGetFolderFromPathAsync(defaultRoot);
+            }
+            catch (Exception ex)
+            {
+                if (!vm.IsDisposed) vm.Error.Value = ex.Message;
+                return;
+            }
+        }
+
+        IReadOnlyList<IStorageFolder> folders;
+        try
+        {
+            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, row.Name),
+                AllowMultiple = false,
+                SuggestedStartLocation = start,
+            });
+        }
+        catch (Exception ex)
+        {
+            if (!vm.IsDisposed) vm.Error.Value = ex.Message;
+            return;
+        }
+
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked)
+            return;
+
+        string destination;
+        try
+        {
+            destination = await vm.ResolvePickedDestinationAsync(row.Name, remote, picked);
+        }
+        catch (Exception ex)
+        {
+            if (!vm.IsDisposed) vm.Error.Value = ex.Message;
+            return;
+        }
+
+        await vm.CloneSharedMediaFolderAsync(row.Name, remote, destination);
     }
 
     private async void ApplyClick(object? sender, RoutedEventArgs e)
