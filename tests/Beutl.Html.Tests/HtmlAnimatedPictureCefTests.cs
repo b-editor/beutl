@@ -127,6 +127,72 @@ public class HtmlAnimatedPictureCefTests
         await AssertBeginFramesAfterFramesAsync(page, "seek-box", 3, expected: false);
     }
 
+    // The worker leaves a moment after a frame that it took before it sends the begin frame that follows (PageSession.PrepareNextFrameAsync), and
+    // the render after it leaves one before it asks for its pixels, and the worker closes a page without waiting for a render that is under
+    // way. A page that is closed in one of those waits has no browser to send to when the wait is over: a render that sends all the same fails
+    // in the worker, with a null reference where the browser's host was. The waits are held for two seconds (BEUTL_CEF_FRAME_GAP_MS) so that
+    // the page is closed in them: in the wait after the first frame, and in the one that the second render makes.
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task A_page_that_is_closed_while_its_render_waits_leaves_the_render_and_the_worker_as_they_should_be(int render)
+    {
+        Remember("BEUTL_CEF_FRAME_GAP_MS");
+        Environment.SetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS", "2000");
+        HtmlPage page = await OpenAsync(new Case("anim.webp", "still", 0, 1), stuckAfter: null);
+        HtmlWorkerProcess process = _process!;
+        int generation = process.Generation;
+        Exception? ended = null;
+        try
+        {
+            if (render == 2)
+            {
+                // Ends after its own wait; the begin frame that it sends is what the second render waits for.
+                using HtmlPageFrame first = await page.RenderAsync(0);
+            }
+
+            Task<HtmlPageFrame> waiting = page.RenderAsync(0.5);
+            // The frame of a page like this one is taken within milliseconds, and the render is in its wait for the rest of the two seconds.
+            await Task.Delay(800);
+            await page.DisposeAsync();
+            try
+            {
+                using HtmlPageFrame frame = await waiting;
+            }
+            catch (Exception ex)
+            {
+                ended = ex;
+            }
+        }
+        finally
+        {
+            await page.DisposeAsync();
+        }
+
+        // A render that is under way when its page is closed ends as that says: the worker drew the frame, and this side cannot read it from
+        // the buffer that went with the page; or the worker says that the render was canceled, as a close says to every wait of the page.
+        // What it never ends with is a failure of its own.
+        bool asAClosedPageSaysIt = ended is null or ObjectDisposedException
+                                   || (ended is HtmlRenderException
+                                       && (ended.Message.Contains("cancel", StringComparison.OrdinalIgnoreCase)
+                                           || ended.Message.Contains("closed", StringComparison.OrdinalIgnoreCase)));
+        Assert.That(asAClosedPageSaysIt, Is.True, $"the render ended with {ended}");
+        Assert.That(process.IsRunning, Is.True, "the worker ended");
+        Assert.That(process.Generation, Is.EqualTo(generation), "the worker was started again");
+
+        // And it draws another page, one that has no wait to be held in.
+        await using HtmlPage other = await new HtmlWorkerClient(process).OpenPageAsync(new HtmlPageOptions
+        {
+            RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+            Width = 200,
+            Height = 100,
+            ReadyTimeout = TimeSpan.FromSeconds(20),
+            FrameTimeout = s_frameTimeout,
+        });
+        using HtmlPageFrame drawn = await other.RenderAsync(0.5);
+        Assert.That(drawn.PixelWidth, Is.EqualTo(200));
+        Assert.That(process.Generation, Is.EqualTo(generation), "the worker was started again to draw it");
+    }
+
     private Task<HtmlPage> OpenAsync(Case drawn, string? stuckAfter, bool trace = false)
         => OpenAsync("animated-picture", $$"""{"picture":"{{drawn.Picture}}","mode":"{{drawn.Mode}}"}""", stuckAfter, trace);
 

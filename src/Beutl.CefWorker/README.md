@@ -169,11 +169,15 @@ frame that is sent before it has, so that one sent at once did nothing there (fo
 after a pause stalled; of 1,150 frames after a pause 1 ms was not enough for 6, 2 ms for 1, and 4 ms for none). The next render does not
 change the page until that frame is over (1 ms), which would give it a commit, and does not ask for its pixels until what the frame drew
 has been delivered (4 ms, or twice as long as the last request for pixels took), which would be taken for them: a render that comes soon
-after another waits, and one that comes later does not. A render over a picture of what is behind the clips takes the picture away after
-that frame, for the same reason. A page that has a loop of animation frames of its own gets nothing from the begin frame, since each of its
-begin frames carries a commit that may have no updates. So a barrier that has not ended after 250 ms hides the browser and shows it again,
+after another waits, and one that comes later does not. A page can be closed during either wait (the worker closes a page without waiting for
+the render that is under way, and a close takes the browser's host with it): the render then leaves the begin frame out, or ends without
+asking for its pixels. `BEUTL_CEF_FRAME_GAP_MS` is the 4 ms, which `HtmlAnimatedPictureCefTests` use to hold a render in those waits and
+close its page there. A render over a picture of what is behind the clips takes the picture away after that frame, for the same reason.
+A page that has a loop of animation frames of its own gets nothing from the begin frame, since each of its begin frames carries a commit
+that may have no updates. So a barrier that has not ended after 250 ms hides the browser and shows it again,
 which makes the compositor abort the draw that never came and activate the tree that waits; the barrier is then run again. It does so only
-where the page's main thread answers a call within 20 ms: a page that is running a script of its own that takes long has a slow frame and
+where the page's main thread answers a call within 20 ms (an answer that came later does not count, even if the worker, kept from
+the processor, found it there when it woke up): a page that is running a script of its own that takes long has a slow frame and
 is not stuck, and starting its frame again would not help it, while a frame that is stuck on the compositor has nothing to run in the
 page. That happens once for a barrier, and the time the barrier then takes is remembered (a slow page is given four times as long from then
 on). The page sees its visibility change. `BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off, which `HtmlAnimatedPictureCefTests` use

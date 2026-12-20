@@ -98,21 +98,71 @@ public class MovingPictureTests
         Assert.That(IsMoving([.. s_oneFrame[..19], 0x99, 1, 2, 3, 4]), Is.False, "has a block that no GIF has");
     }
 
-    [Test]
-    public void A_gif_whose_first_picture_is_larger_than_what_is_read_is_taken_for_one_that_moves()
+    // A header and a screen (19 bytes), then one part of the given size in blocks of 255 bytes, and the trailer. The part is a picture, or an
+    // extension (an application's, which comes before the pictures) that the pictures follow; a picture takes the header of 11 bytes.
+    private static byte[] GifWithOneLargePart(bool extension, int megabytes, bool endsEarly = false)
     {
-        // A header and a screen, then one picture of 17 MB in blocks of 255 bytes, and the trailer.
         var bytes = new List<byte>(s_oneFrame[..19]);
-        bytes.AddRange([0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2]);
+        bytes.AddRange(extension ? [0x21, 0xFF] : [0x2C, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2]);
         byte[] block = new byte[256];
         block[0] = 255;
-        for (int i = 0; i < 17 * 1024 * 1024 / 255; i++)
+        for (int i = 0; i < megabytes * 1024 * 1024 / 255; i++)
         {
             bytes.AddRange(block);
         }
 
-        bytes.AddRange([0, 0x3B]);
-        Assert.That(IsMoving([.. bytes]), Is.True);
+        if (!endsEarly)
+        {
+            bytes.AddRange(extension ? [0, .. s_oneFrame[19..^1], 0x3B] : [0, 0x3B]);
+        }
+
+        return [.. bytes];
+    }
+
+    [TestCase(false, TestName = "A_gif_whose_first_picture_is_larger_than_what_is_read_is_taken_for_one_that_moves")]
+    [TestCase(true, TestName = "A_gif_whose_first_extension_is_larger_than_what_is_read_is_taken_for_one_that_moves")]
+    public void A_gif_with_a_part_larger_than_what_is_read_is_taken_for_one_that_moves_and_is_not_read_to_its_end(bool extension)
+    {
+        byte[] bytes = GifWithOneLargePart(extension, megabytes: 40);
+        Assert.That(bytes.Length, Is.GreaterThan(2 * (MovingPicture.MaxGifBytes + MovingPicture.HeadBytes)), "the file is much larger than what is read");
+
+        using var stream = new CountingStream(bytes);
+        Assert.That(MovingPicture.IsMoving(stream), Is.True);
+
+        // The head that the other formats are told from, and the walk through the GIF from its start, which the budget limits wherever the
+        // blocks go: a request of the page waits for it while the file is served.
+        Assert.That(stream.BytesRead, Is.LessThanOrEqualTo(MovingPicture.MaxGifBytes + MovingPicture.HeadBytes), "bytes of the file that were read");
+    }
+
+    [Test]
+    public void A_gif_that_ends_inside_a_large_part_does_not_move()
+    {
+        // Not through the budget when the file ends: the answer is the one for a file that is cut short, whatever its size.
+        foreach (bool extension in new[] { false, true })
+        {
+            byte[] bytes = GifWithOneLargePart(extension, megabytes: 3, endsEarly: true);
+            Assert.That(IsMoving(bytes), Is.False, extension ? "ends inside an extension" : "ends inside its first picture");
+        }
+    }
+
+    // A stream that counts the bytes that were read from it: how much of a file the worker takes while it serves a request for it.
+    private sealed class CountingStream(byte[] bytes) : MemoryStream(bytes)
+    {
+        public long BytesRead { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = base.Read(buffer, offset, count);
+            BytesRead += read;
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = base.Read(buffer);
+            BytesRead += read;
+            return read;
+        }
     }
 
     [Test]

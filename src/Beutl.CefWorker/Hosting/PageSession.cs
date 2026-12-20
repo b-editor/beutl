@@ -827,6 +827,12 @@ internal sealed class PageSession : IPageEvents
     private static readonly int s_stuckAfterMilliseconds =
         int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_STUCK_MS"), out int stuckAfter) && stuckAfter >= 0 ? stuckAfter : 250;
 
+    // How long the browser is given after a capture, in ticks of Stopwatch.GetTimestamp, before the begin frame that follows it is sent and
+    // before the next capture is asked for (see PrepareNextFrameAsync): 4 ms. BEUTL_CEF_FRAME_GAP_MS sets it, which is how the tests hold
+    // a render in that wait to close its page there.
+    private static readonly long s_captureGapTicks =
+        (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
+
     private static readonly Stopwatch s_clock = Stopwatch.StartNew();
     private readonly PageOptions _options;
     private readonly PageFiles _files;
@@ -1679,6 +1685,13 @@ internal sealed class PageSession : IPageEvents
         // A capture that the last render asked for, or that its last begin frame drew (see PrepareNextFrameAsync), can still be on its way when
         // this one asks for its own (a capture takes a few milliseconds), and would be taken for it.
         await WaitUntilAsync(_capturesLandBy);
+        if (_closing)
+        {
+            // Nothing waits for a paint that is asked for now, so a close that came during the wait would not end it, and the browser's
+            // host is gone.
+            throw new OperationCanceledException("The page was closed.");
+        }
+
         while (true)
         {
             _paint = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1728,13 +1741,20 @@ internal sealed class PageSession : IPageEvents
             return;
         }
 
-        await WaitUntilAsync(Stopwatch.GetTimestamp() + Math.Max(Stopwatch.Frequency * 4 / 1000, _refreshTicks));
+        await WaitUntilAsync(Stopwatch.GetTimestamp() + Math.Max(s_captureGapTicks, _refreshTicks));
+        if (_closing)
+        {
+            // The frame is taken, and a page that is closed has no use for the begin frame that follows it. The worker closes a page without
+            // waiting for the render that is under way, and a close takes the browser's host with it.
+            return;
+        }
+
         RequestFrame();
         long now = Stopwatch.GetTimestamp();
         _quietAt = now + Stopwatch.Frequency / 1000;
         // What it draws is delivered about as late as the frame that was asked for was: a capture takes milliseconds, and more where the
         // machine is busy.
-        _capturesLandBy = now + Math.Max(Stopwatch.Frequency * 4 / 1000, 2 * _refreshTicks);
+        _capturesLandBy = now + Math.Max(s_captureGapTicks, 2 * _refreshTicks);
         if (s_trace)
         {
             _warnings.Add("a begin frame follows the frame: the page shows a picture that moves");
@@ -1797,6 +1817,12 @@ internal sealed class PageSession : IPageEvents
                     continue;
                 }
 
+                // The frame can have ended while the page was asked: it was a slow one, and not stuck, and has nothing to be got going.
+                if (barrier.IsCompleted)
+                {
+                    continue;
+                }
+
                 if (!_restartLogged)
                 {
                     _restartLogged = true;
@@ -1852,12 +1878,16 @@ internal sealed class PageSession : IPageEvents
             }
 
             (await waiter.Task).Dispose();
+            // An answer can be there and late all the same. Where this thread was kept from the processor, the delay and the answer are both over
+            // when it wakes up, and the wait names the answer: a page that was busy for most of the time then looks like one that is free (a
+            // slow page was taken for one that is stuck now and then, with the machine loaded). The clock tells.
+            bool inTime = asked.Elapsed <= within;
             if (s_trace)
             {
-                WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] the page answered in {asked.Elapsed.TotalMilliseconds:0.0} ms");
+                WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] the page answered in {asked.Elapsed.TotalMilliseconds:0.0} ms{(inTime ? "" : ", which is late")}");
             }
 
-            return true;
+            return inTime;
         }
         finally
         {

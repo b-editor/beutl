@@ -14,11 +14,13 @@ namespace Beutl.CefWorker.Hosting;
 /// </remarks>
 internal static class MovingPicture
 {
-    // How much of a GIF is read to count its frames: a first frame as large as this is taken for one of several.
-    private const long MaxGifBytes = 16 * 1024 * 1024;
+    // How much of a GIF is read to count its frames, whatever the blocks of it say: a file that is not through by then is taken for one
+    // that moves, as one whose first frame is as large as this. A request of the page waits for the answer while it is served.
+    internal const long MaxGifBytes = 16 * 1024 * 1024;
 
     // What the other formats are told from: the header of a WebP, the chunks of a PNG that come before its picture, the header of an AVIF.
-    private const int HeadBytes = 64 * 1024;
+    // A GIF is read from its start again.
+    internal const int HeadBytes = 64 * 1024;
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
@@ -140,10 +142,17 @@ internal static class MovingPicture
     }
 
     // A GIF is a header, a screen and a table of colors, and then blocks until a trailer: extensions, and pictures that each have a
-    // table of their own and data in blocks of up to 255 bytes. It moves when it has a second picture.
+    // table of their own and data in blocks of up to 255 bytes. It moves when it has a second picture. The reader is given a budget of
+    // bytes, however the blocks go (a first picture or an extension of a gigabyte is not read to its end), and a file that is not through
+    // within it is taken for one that moves: that is the answer that is looked after. A file that ends early, or is not a GIF, is not.
     private static bool HasSeveralGifFrames(Stream stream)
     {
-        var reader = new GifReader(stream);
+        var reader = new GifReader(stream, MaxGifBytes);
+        return CountsSeveralGifFrames(reader) || reader.OutOfBudget;
+    }
+
+    private static bool CountsSeveralGifFrames(GifReader reader)
+    {
         // The signature and version, the size of the screen, and its flags, which say whether a table of colors follows.
         if (!reader.Skip(10))
         {
@@ -157,7 +166,7 @@ internal static class MovingPicture
         }
 
         int frames = 0;
-        while (reader.Total < MaxGifBytes)
+        while (true)
         {
             switch (reader.Read())
             {
@@ -197,26 +206,26 @@ internal static class MovingPicture
                         break;
                     }
 
-                // The trailer, the end of the file, or something that is not a GIF.
+                // The trailer, the end of the file, the end of the budget, or something that is not a GIF.
                 default:
                     return false;
             }
         }
-
-        // A file that large is not read to its end.
-        return true;
     }
 
-    private sealed class GifReader(Stream stream)
+    // Reads a stream forward through a buffer, and takes no more of it than the budget: a read that would go past it stops the walk, which
+    // says so (OutOfBudget) to tell it from a file that ends.
+    private sealed class GifReader(Stream stream, long budget)
     {
         private readonly byte[] _buffer = new byte[64 * 1024];
         private int _length;
         private int _position;
+        private long _taken;
 
-        /// <summary>How many bytes have been read or skipped.</summary>
-        public long Total { get; private set; }
+        /// <summary>Whether the reading stopped for the budget, and not for the end of the file.</summary>
+        public bool OutOfBudget { get; private set; }
 
-        /// <summary>The next byte, or -1 where the file ends.</summary>
+        /// <summary>The next byte, or -1 where the file ends or the budget does.</summary>
         public int Read()
         {
             if (!Fill())
@@ -224,7 +233,6 @@ internal static class MovingPicture
                 return -1;
             }
 
-            Total++;
             return _buffer[_position++];
         }
 
@@ -239,7 +247,6 @@ internal static class MovingPicture
 
                 int step = (int)Math.Min(count, _length - _position);
                 _position += step;
-                Total += step;
                 count -= step;
             }
 
@@ -276,8 +283,16 @@ internal static class MovingPicture
                 return true;
             }
 
-            _length = stream.Read(_buffer, 0, _buffer.Length);
+            long left = budget - _taken;
+            if (left <= 0)
+            {
+                OutOfBudget = true;
+                return false;
+            }
+
+            _length = stream.Read(_buffer, 0, (int)Math.Min(_buffer.Length, left));
             _position = 0;
+            _taken += _length;
             return _length > 0;
         }
     }
