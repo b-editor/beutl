@@ -112,6 +112,128 @@ public sealed class HostedGitRepositoryServiceTests
     }
 
     [Test]
+    public async Task Create_sends_no_kind_without_one_and_the_kind_with_one()
+    {
+        Guid id = Guid.Parse(RepositoryId);
+        var creationId = Guid.NewGuid();
+        var bodies = new List<string>();
+        using var http = new HttpClient(new DelegateHttpHandler(async request =>
+        {
+            Assert.That(request.Headers.Authorization?.ToString(), Is.EqualTo("Bearer desktop-token"));
+            Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(request.RequestUri!.AbsolutePath, Is.EqualTo("/api/v3/repos"));
+            bodies.Add(await request.Content!.ReadAsStringAsync());
+            return Json(Repository(), HttpStatusCode.Created);
+        }));
+        await using var app = CreateApp(http);
+        AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
+        var service = app.GetResource<HostedGitRepositoryService>();
+
+        Assert.That(await service.CreateAsync(" Sample ", creationId, owner), Is.EqualTo(Repository()));
+        Assert.That(await service.CreateAsync(" Sample ", GitRepositoryKinds.Media, creationId, owner), Is.EqualTo(Repository()));
+
+        using JsonDocument first = JsonDocument.Parse(bodies[0]);
+        using JsonDocument second = JsonDocument.Parse(bodies[1]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.RootElement.TryGetProperty("kind", out _), Is.False);
+            Assert.That(first.RootElement.GetProperty("name").GetString(), Is.EqualTo("Sample"));
+            Assert.That(first.RootElement.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
+            Assert.That(first.RootElement.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
+            Assert.That(second.RootElement.GetProperty("kind").GetString(), Is.EqualTo("media"));
+            Assert.That(second.RootElement.GetProperty("name").GetString(), Is.EqualTo("Sample"));
+            Assert.That(second.RootElement.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
+            Assert.That(second.RootElement.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
+        });
+    }
+
+    [Test]
+    public async Task SetKind_patches_only_the_kind_and_returns_the_updated_summary()
+    {
+        Guid id = Guid.Parse(RepositoryId);
+        string? method = null;
+        string? path = null;
+        string? authorization = null;
+        string? body = null;
+        using var http = new HttpClient(new DelegateHttpHandler(async request =>
+        {
+            method = request.Method.Method;
+            path = request.RequestUri!.AbsolutePath;
+            authorization = request.Headers.Authorization?.ToString();
+            body = await request.Content!.ReadAsStringAsync();
+            return Json(Repository() with { Kind = GitRepositoryKinds.Media });
+        }));
+        await using var app = CreateApp(http);
+        AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
+        var service = app.GetResource<HostedGitRepositoryService>();
+
+        GitRepositorySummary updated = await service.SetKindAsync(id, GitRepositoryKinds.Media, owner);
+
+        using JsonDocument json = JsonDocument.Parse(body!);
+        Assert.Multiple(() =>
+        {
+            Assert.That(method, Is.EqualTo("PATCH"));
+            Assert.That(path, Is.EqualTo($"/api/v3/repos/{RepositoryId}"));
+            Assert.That(authorization, Is.EqualTo("Bearer desktop-token"));
+            Assert.That(json.RootElement.EnumerateObject().Select(property => property.Name), Is.EqualTo(new[] { "kind" }));
+            Assert.That(json.RootElement.GetProperty("kind").GetString(), Is.EqualTo("media"));
+            Assert.That(updated, Is.EqualTo(Repository() with { Kind = GitRepositoryKinds.Media }));
+            Assert.That(updated.Kind, Is.EqualTo("media"));
+        });
+    }
+
+    [Test]
+    public async Task Invalid_kinds_throw_without_a_request()
+    {
+        int requests = 0;
+        using var http = new HttpClient(new DelegateHttpHandler((_, _) =>
+        {
+            requests++;
+            throw new AssertionException("Unexpected HTTP request");
+        }));
+        await using var app = CreateApp(http);
+        AuthenticatedUser owner = ApiTestAuthentication.SignIn(app, id: "owner", token: "desktop-token");
+        var service = app.GetResource<HostedGitRepositoryService>();
+        Guid id = Guid.Parse(RepositoryId);
+
+        Assert.Throws<ArgumentException>(() => service.CreateAsync("Sample", "folder", Guid.NewGuid(), owner));
+        Assert.Throws<ArgumentException>(() => service.SetKindAsync(id, "folder", owner));
+        Assert.That(requests, Is.Zero);
+    }
+
+    [Test]
+    public void Summaries_read_the_kind_and_default_to_none()
+    {
+        string withoutKind = $$"""
+            {
+              "id": "{{RepositoryId}}",
+              "name": "Sample",
+              "url": "https://example.invalid/Sample",
+              "createdAt": "2026-11-24T07:00:00Z",
+              "updatedAt": "2026-11-24T07:00:00Z"
+            }
+            """;
+        string withKind = $$"""
+            {
+              "id": "{{RepositoryId}}",
+              "name": "Sample",
+              "url": "https://example.invalid/Sample",
+              "createdAt": "2026-11-24T07:00:00Z",
+              "updatedAt": "2026-11-24T07:00:00Z",
+              "kind": "media"
+            }
+            """;
+
+        GitRepositorySummary missing = JsonSerializer.Deserialize<GitRepositorySummary>(withoutKind)!;
+        GitRepositorySummary media = JsonSerializer.Deserialize<GitRepositorySummary>(withKind)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(missing.Kind, Is.Null);
+            Assert.That(media.Kind, Is.EqualTo("media"));
+        });
+    }
+
+    [Test]
     public async Task Repositories_use_the_native_device_proof()
     {
         var auth = new AuthResponse

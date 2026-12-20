@@ -255,7 +255,13 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             }
         }
 
-        GitRepositorySummary repository = await service.CreateAsync(name, creationId, owner, cancellationToken)
+        // A folder that holds a Beutl project stays a project on Beutl Hosted Git, so the project lists keep showing it,
+        // as they do for such a folder that was uploaded before repositories had a kind.
+        string kind = GitRepositoryCloner.FindProjectFiles(Current.GetLocation(name), cancellationToken).Count == 0
+            ? GitRepositoryKinds.Media
+            : GitRepositoryKinds.Project;
+        GitRepositorySummary repository = await service.CreateAsync(
+                name, kind, creationId, owner, cancellationToken)
             .ConfigureAwait(false);
         await HostedGitRepositoryConnection.ConfigureAsync(
                 service,

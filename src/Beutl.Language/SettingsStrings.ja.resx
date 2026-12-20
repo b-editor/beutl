@@ -1369,6 +1369,30 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>削除</value>
   </data>
+  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
+    <value>Beutl Hosted Git からダウンロード</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
+    <value>リポジトリを選択</value>
+  </data>
+  <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
+    <value>Beutl にサインインすると、共有素材フォルダーをダウンロードできます。</value>
+  </data>
+  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
+    <value>ダウンロードできる共有素材フォルダーはありません。</value>
+  </data>
+  <data name="SharedMediaFolder_Loading" xml:space="preserve">
+    <value>読み込み中…</value>
+  </data>
+  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
+    <value>{0} をダウンロードしています…</value>
+  </data>
+  <data name="SharedMediaFolder_Cloned" xml:space="preserve">
+    <value>{0} をこの PC にダウンロードしました: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_CloneFailed" xml:space="preserve">
+    <value>{0} をダウンロードできませんでした: {1}</value>
+  </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>リポジトリ: {0}</value>
   </data>

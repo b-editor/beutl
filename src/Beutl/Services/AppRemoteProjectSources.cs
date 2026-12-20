@@ -218,9 +218,16 @@ internal sealed class AppRemoteProjectSources
 
         string[] paths = await OnUIThreadAsync(() => _view.RecentProjects.Distinct(StringComparer.Ordinal).ToArray());
         var locator = new LocalRepositoryLocator(new GitInstallationLocator(_configuration.VersionControlConfig));
-        Dictionary<string, Guid> local = await locator.FindProjectRepositoriesAsync(paths, repositories, cancellationToken)
-            .ConfigureAwait(false);
+        SharedMediaFolderService? sharedMediaFolders = _appServices?.GetService<SharedMediaFolderService>();
+        Task<Dictionary<string, Guid>> localTask =
+            locator.FindProjectRepositoriesAsync(paths, repositories, cancellationToken);
+        Task<HashSet<Guid>> sharedMediaTask = sharedMediaFolders is null
+            ? Task.FromResult(new HashSet<Guid>())
+            : SharedMediaHostedRepositories.FindLocalAsync(sharedMediaFolders.Current, repositories, cancellationToken);
+        await Task.WhenAll(localTask, sharedMediaTask).ConfigureAwait(false);
+        Dictionary<string, Guid> local = localTask.Result;
         var cloned = local.Values.ToHashSet();
+        cloned.UnionWith(sharedMediaTask.Result);
         var listedPaths = paths.Select(NormalizePath).ToHashSet(PathComparer);
         lock (_hostedClonesGate)
         {
@@ -234,7 +241,8 @@ internal sealed class AppRemoteProjectSources
         }
         return repositories
             .Where(repository => Guid.TryParseExact(repository.Id, "D", out Guid id)
-                && id != Guid.Empty && !cloned.Contains(id))
+                && id != Guid.Empty && !cloned.Contains(id)
+                && !SharedMediaHostedRepositories.IsMedia(repository))
             .OrderByDescending(repository => repository.UpdatedAt)
             .Select(repository => new RemoteHostedRepository(repository.Id, repository.Name, repository.UpdatedAt))
             .ToArray();

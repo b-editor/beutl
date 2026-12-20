@@ -4,6 +4,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
+using Beutl.Api.Clients;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
@@ -623,6 +624,374 @@ public sealed class SharedMediaFolderSettingsTests
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Hosted_media_folder_candidates_are_filtered_and_sorted()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-clone-list-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string defaultRoot = Path.Combine(work, "media");
+            Directory.CreateDirectory(Path.Combine(defaultRoot, "stock"));
+            File.WriteAllText(Path.Combine(defaultRoot, "stock", "clip.png"), "clip");
+            Directory.CreateDirectory(Path.Combine(defaultRoot, "empty"));
+            string clips = Path.Combine(work, "clips");
+            string linkedId = Guid.NewGuid().ToString("D");
+            string linkedRemote = $"https://beutl.example/api/v3/git/{linkedId}.git";
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, clips, linkedRemote);
+            string gone = Path.Combine(work, "gone");
+            string goneId = Guid.NewGuid().ToString("D");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(
+                gitPath, gone, $"https://beutl.example/api/v3/git/{goneId}.git");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
+            configuration.EditorConfig.SharedMediaFolders["gone"] = gone;
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, CreateLocator(gitPath), defaultRoot);
+            await service.RefreshRemotesAsync(CancellationToken.None);
+            // Deleted after its remote was learned: the remote outlives the folder until the next refresh.
+            Directory.Delete(gone, recursive: true);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            int listCalls = 0;
+            viewModel.ListHostedMediaFoldersForTesting = (_, user) =>
+            {
+                listCalls++;
+                Assert.That(user, Is.SameAs(api.Application.AuthenticatedUser.Value));
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
+                [
+                    Repository(Guid.NewGuid().ToString("D"), "footage"),
+                    Repository(linkedId, "linked"),
+                    Repository(Guid.NewGuid().ToString("D"), "stock"),
+                    Repository(Guid.NewGuid().ToString("D"), "Intro", GitRepositoryKinds.Project),
+                    Repository(Guid.NewGuid().ToString("D"), "bad/name"),
+                    Repository(Guid.NewGuid().ToString("D"), "Zebra"),
+                    Repository(Guid.NewGuid().ToString("D"), "alpha"),
+                    Repository(Guid.NewGuid().ToString("D"), "empty"),
+                    Repository(goneId, "gone"),
+                ]);
+            };
+
+            HostedMediaFolderListResult result = await viewModel.LoadHostedMediaFoldersAsync(CancellationToken.None);
+
+            Assert.That(result, Is.TypeOf<HostedMediaFolderListResult.Loaded>());
+            var loaded = (HostedMediaFolderListResult.Loaded)result;
+            Assert.Multiple(() =>
+            {
+                Assert.That(service.Current.GetRemote("clips"), Is.EqualTo(linkedRemote));
+                Assert.That(service.Current.GetRemote("gone"), Is.Not.Null);
+                Assert.That(Directory.Exists(service.Current.GetLocation("stock")), Is.True);
+                Assert.That(listCalls, Is.EqualTo(1));
+                Assert.That(loaded.Candidates.Select(repository => repository.Name),
+                    Is.EqualTo(new[] { "alpha", "empty", "footage", "gone", "Zebra" }));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Load_hosted_media_folders_reports_signed_out_without_listing()
+    {
+        await using FakeBeutlApi api = FakeBeutlApi.CreateSignedOut();
+        var configuration = new GlobalConfiguration();
+        using var service = new SharedMediaFolderService(configuration.EditorConfig);
+        using var viewModel = new EditorSettingsPageViewModel(
+            configuration, service, api.Application, requestIdentity: null, notifications: null);
+        int listCalls = 0;
+        viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+        {
+            listCalls++;
+            return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([]);
+        };
+
+        HostedMediaFolderListResult result = await viewModel.LoadHostedMediaFoldersAsync(CancellationToken.None);
+
+        using var withoutApi = new EditorSettingsPageViewModel(
+            configuration, service, api: null, requestIdentity: null, notifications: null);
+        HostedMediaFolderListResult noApiResult = await withoutApi.LoadHostedMediaFoldersAsync(CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.TypeOf<HostedMediaFolderListResult.SignedOut>());
+            Assert.That(noApiResult, Is.TypeOf<HostedMediaFolderListResult.SignedOut>());
+            Assert.That(listCalls, Is.Zero);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Choosing_a_repository_clones_registers_it_and_ignores_a_second_click()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-clone-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string defaultRoot = Path.Combine(work, "media");
+            string destination = Path.Combine(defaultRoot, "footage");
+            var configuration = new GlobalConfiguration();
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var notifications = new NotificationCapture();
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications);
+            GitRepositorySummary footage = Repository(Guid.NewGuid().ToString("D"), "footage");
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+                Task.FromResult<IReadOnlyList<GitRepositorySummary>>([footage]);
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            int cloneCalls = 0;
+            string? clonedName = null;
+            string? clonedUrl = null;
+            viewModel.CloneHostedMediaFolderForTesting = async (name, url, _, ct) =>
+            {
+                Interlocked.Increment(ref cloneCalls);
+                clonedName = name;
+                clonedUrl = url;
+                Directory.CreateDirectory(destination);
+                await gate.Task.WaitAsync(ct);
+                return new SharedMediaCloneResult.Cloned(destination);
+            };
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 900 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                FAMenuFlyout menu = OpenCloneMenu(page);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => menu.Items.OfType<FAMenuFlyoutItem>().Any(item => item.Text == "footage"),
+                    message: "The hosted media folder did not appear in the clone menu.");
+                FAMenuFlyoutItem item = menu.Items.OfType<FAMenuFlyoutItem>()
+                    .Single(candidate => candidate.Text == "footage");
+                item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+
+                await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref cloneCalls) == 1);
+                string cloningText = string.Format(SettingsStrings.SharedMediaFolder_Cloning, "footage");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(clonedName, Is.EqualTo("footage"));
+                    Assert.That(clonedUrl, Is.EqualTo(footage.Url));
+                    Assert.That(notifications.All, Has.Count.EqualTo(1));
+                    Assert.That(notifications.All.Single().Message, Is.EqualTo(cloningText));
+                    Assert.That(notifications.All.Single().Type, Is.EqualTo(NotificationType.Information));
+                });
+
+                item.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+                HeadlessTestHelpers.Render(3);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(Volatile.Read(ref cloneCalls), Is.EqualTo(1));
+                    Assert.That(notifications.All, Has.Count.EqualTo(1));
+                });
+
+                gate.SetResult();
+                string clonedText = string.Format(
+                    SettingsStrings.SharedMediaFolder_Cloned, "footage", destination);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => notifications.All.Any(notification => notification.Message == clonedText),
+                    message: "The cloned notice was not shown.");
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.SharedMediaFolderRows.Any(row => row.Name == "footage"),
+                    message: "The cloned folder row did not appear.");
+                HeadlessTestHelpers.Render(3);
+                Notification clonedNotice = notifications.All.Single(
+                    notification => notification.Message == clonedText);
+                OptionsDisplayItem row = Row(page, "footage");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(clonedNotice.Title, Is.EqualTo(Strings.SharedMediaFolder));
+                    Assert.That(clonedNotice.Type, Is.EqualTo(NotificationType.Success));
+                    Assert.That(notifications.All, Has.Count.EqualTo(2));
+                    Assert.That(configuration.EditorConfig.SharedMediaFolders["footage"], Is.EqualTo(destination));
+                    Assert.That(viewModel.SharedMediaFolderRows.Single().Location, Is.EqualTo(destination));
+                    Assert.That(row.Description, Is.EqualTo(destination));
+                });
+                menu.Hide();
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_failed_clone_shows_the_failure_notice_and_adds_no_settings_entry()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-clone-failed-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string defaultRoot = Path.Combine(work, "media");
+            var configuration = new GlobalConfiguration();
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var notifications = new NotificationCapture();
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications);
+            GitRepositorySummary footage = Repository(Guid.NewGuid().ToString("D"), "footage");
+            const string reason = "offline";
+            viewModel.CloneHostedMediaFolderForTesting = (_, _, _, _) =>
+                Task.FromResult<SharedMediaCloneResult>(new SharedMediaCloneResult.Failed(reason));
+
+            await viewModel.CloneHostedMediaFolderAsync(footage);
+
+            viewModel.CloneHostedMediaFolderForTesting = (_, _, _, _) =>
+                Task.FromException<SharedMediaCloneResult>(new InvalidOperationException("disk full"));
+            await viewModel.CloneHostedMediaFolderAsync(footage);
+
+            string failedText = string.Format(
+                SettingsStrings.SharedMediaFolder_CloneFailed, "footage", reason);
+            string exceptionText = string.Format(
+                SettingsStrings.SharedMediaFolder_CloneFailed, "footage", "disk full");
+            Notification failedNotice = notifications.All.Single(notification => notification.Message == failedText);
+            Notification exceptionNotice = notifications.All.Single(
+                notification => notification.Message == exceptionText);
+            Assert.Multiple(() =>
+            {
+                Assert.That(notifications.All, Has.Count.EqualTo(4));
+                Assert.That(failedNotice.Title, Is.EqualTo(Strings.SharedMediaFolder));
+                Assert.That(failedNotice.Type, Is.EqualTo(NotificationType.Error));
+                Assert.That(exceptionNotice.Title, Is.EqualTo(Strings.SharedMediaFolder));
+                Assert.That(exceptionNotice.Type, Is.EqualTo(NotificationType.Error));
+                Assert.That(configuration.EditorConfig.SharedMediaFolders.ContainsKey("footage"), Is.False);
+                Assert.That(viewModel.SharedMediaFolderRows, Is.Empty);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Clone_flyout_shows_candidate_items_and_the_sign_in_item_when_signed_out()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-clone-flyout-").FullName;
+        try
+        {
+            await using (FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync())
+            {
+                string defaultRoot = Path.Combine(work, "signed-in");
+                var configuration = new GlobalConfiguration();
+                using var service = new SharedMediaFolderService(
+                    configuration.EditorConfig, installation: null, defaultRoot);
+                using var viewModel = new EditorSettingsPageViewModel(
+                    configuration, service, api.Application, requestIdentity: null, notifications: null);
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                GitRepositorySummary footage = Repository(Guid.NewGuid().ToString("D"), "footage");
+                GitRepositorySummary zebra = Repository(Guid.NewGuid().ToString("D"), "Zebra");
+                viewModel.ListHostedMediaFoldersForTesting = async (_, _) =>
+                {
+                    await gate.Task;
+                    return new GitRepositorySummary[] { zebra, footage };
+                };
+                var page = new EditorSettingsPage { DataContext = viewModel };
+                var window = new Window { Content = page, Width = 900, Height = 900 };
+                try
+                {
+                    window.Show();
+                    HeadlessTestHelpers.Render(3);
+                    FAMenuFlyout menu = OpenCloneMenu(page);
+                    HeadlessTestHelpers.Render(3);
+                    FAMenuFlyoutItem[] loading = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(loading, Has.Length.EqualTo(1));
+                        Assert.That(loading[0].Text, Is.EqualTo(SettingsStrings.SharedMediaFolder_Loading));
+                        Assert.That(loading[0].IsEnabled, Is.False);
+                    });
+
+                    gate.SetResult();
+                    await HeadlessTestHelpers.WaitUntilAsync(
+                        () => menu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text)
+                            .SequenceEqual(new[] { "footage", "Zebra" }),
+                        message: "The clone menu did not show the hosted media folders.");
+                    FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                    Assert.That(items.All(item => item.IsEnabled), Is.True);
+                    menu.Hide();
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+
+            await using (FakeBeutlApi api = FakeBeutlApi.CreateSignedOut())
+            {
+                string defaultRoot = Path.Combine(work, "signed-out");
+                var configuration = new GlobalConfiguration();
+                using var service = new SharedMediaFolderService(
+                    configuration.EditorConfig, installation: null, defaultRoot);
+                using var viewModel = new EditorSettingsPageViewModel(
+                    configuration, service, api.Application, requestIdentity: null, notifications: null);
+                int listCalls = 0;
+                viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+                {
+                    listCalls++;
+                    return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([]);
+                };
+                var page = new EditorSettingsPage { DataContext = viewModel };
+                var window = new Window { Content = page, Width = 900, Height = 900 };
+                try
+                {
+                    window.Show();
+                    HeadlessTestHelpers.Render(3);
+                    FAMenuFlyout menu = OpenCloneMenu(page);
+                    await HeadlessTestHelpers.WaitUntilAsync(
+                        () => menu.Items.OfType<FAMenuFlyoutItem>().Any(
+                            item => item.Text == SettingsStrings.SharedMediaFolder_CloneSignIn),
+                        message: "The clone menu did not show the sign-in item.");
+                    FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                    Assert.Multiple(() =>
+                    {
+                        Assert.That(items, Has.Length.EqualTo(1));
+                        Assert.That(items[0].Text, Is.EqualTo(SettingsStrings.SharedMediaFolder_CloneSignIn));
+                        Assert.That(items[0].IsEnabled, Is.False);
+                        Assert.That(listCalls, Is.Zero);
+                    });
+                    menu.Hide();
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static GitRepositorySummary Repository(string id, string name, string kind = GitRepositoryKinds.Media)
+    {
+        var timestamp = new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        return new GitRepositorySummary(
+            id, name, $"https://beutl.example/api/v3/git/{id}.git", timestamp, timestamp)
+        {
+            Kind = kind,
+        };
+    }
+
+    private static FAMenuFlyout OpenCloneMenu(EditorSettingsPage page)
+    {
+        Button button = page.GetVisualDescendants().OfType<Button>()
+            .Single(item => item.Name == "CloneSharedMediaFolderButton");
+        button.BringIntoView();
+        HeadlessTestHelpers.Render(3);
+        var menu = (FAMenuFlyout)button.Flyout!;
+        menu.ShowAt(button);
+        HeadlessTestHelpers.Render(3);
+        return menu;
     }
 
     private static GitInstallationLocator CreateLocator(string gitPath)
