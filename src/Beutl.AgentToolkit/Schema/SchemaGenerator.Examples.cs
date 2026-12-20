@@ -153,6 +153,11 @@ public sealed partial class SchemaGenerator
                 ExampleTypes(typeof(LinearGradientBrush), typeof(GradientStop), typeof(FilterEffectGroup), typeof(Blur), typeof(Brightness)),
                 ["targeted", "gradient", "effect"]),
             new ExampleSpec(
+                CreateHtmlClipExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(typeof(Element), typeof(HtmlClip)),
+                ["targeted", "html", "web", "hyperframes", "new-object", "minimal"]),
+            new ExampleSpec(
                 CreateGeometryShapePathExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Brush],
                 ExampleTypes(typeof(GeometryShape), typeof(PathGeometry), typeof(PathFigure), typeof(LineSegment), typeof(SolidColorBrush)),

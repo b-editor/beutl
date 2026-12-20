@@ -70,6 +70,9 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
             + "and the sceneId of each changed scene. It does not read the project's list of scenes again, so add or remove "
             + "scenes of such a project with add_scene and remove_scene on that instance. "
             + "File paths passed to tools must be absolute. "
+            + "Everything placed on the timeline is part of the Beutl project, whatever made it: HTML clips (pages written in "
+            + "HTML, CSS and JavaScript that Beutl draws), Beutl's own elements and the tools of installed extensions mix "
+            + "freely, and get_started says what each is good at. "
             + "A call naming the instanceId of a window that has closed returns instance_unavailable rather than editing "
             + "another project.";
         options.Capabilities ??= new ServerCapabilities();

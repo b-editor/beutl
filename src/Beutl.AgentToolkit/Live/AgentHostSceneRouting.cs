@@ -35,10 +35,11 @@ public static class AgentHostSceneRouting
     ], StringComparer.Ordinal);
 
     // Tools that accept sceneId but also work without one. The AI generation tools exist only in the
-    // editor; they save next to the scene sceneId names, or the selected tab's scene without one.
+    // editor; they save next to the scene sceneId names, or the selected tab's scene without one. get_started
+    // summarizes the Elements of the scene it is given.
     public static readonly FrozenSet<string> SceneOptional = FrozenSet.ToFrozenSet(
     [
-        "read_operation_status", "list_compositions", "render_composition_patch",
+        "get_started", "read_operation_status", "list_compositions", "render_composition_patch",
         "measure_audio_loudness", "detect_cuts",
         "generate_image", "edit_image", "generate_video", "edit_video"
     ], StringComparer.Ordinal);

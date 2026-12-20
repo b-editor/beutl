@@ -59,7 +59,6 @@ public sealed partial class QueryTools(
     AgentToolkitServedSkills? servedSkills = null, IExtensionCapabilitySource? extensionCapabilities = null) : ToolBase
 {
     internal const string GetStartedToolName = "get_started";
-    private const string ExtensionsEssential = "Installed extensions can offer tools of their own: the extensions field of this answer lists each one's tool names and what it can make. They suit work that elements cannot do cheaply, such as synthesizing a voice. A tool that makes media writes a standard file (WAV, WebVTT, PNG, WebM) and returns its path, and apply_edit places the file in the scene.";
     private const string RawHttpNote = "Raw HTTP MCP responses are Server-Sent Events. Read the JSON from the data: line, then decode result.content[0].text as the tool JSON payload. When returnImageContent=true, subsequent content blocks may include image/png data for visual review. notifications/initialized may return no body.";
 
     private readonly SchemaGenerator _schemaGenerator = schemaGenerator;
@@ -93,7 +92,7 @@ public sealed partial class QueryTools(
             $"Read {AgentToolkitMcpServer.GetSkillUri(name)} with resources/read or open the installed SKILL.md. {guidance}");
 
     [McpServerTool(Name = GetStartedToolName)]
-    [Description("Returns the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
+    [Description("Returns what each way of making visuals in Beutl is good at (HTML clips, Beutl elements, the tools of installed extensions, which mix freely), the Elements the open project already holds and how to edit them in place, and the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. In live MCP, pass sceneId to include the scene's Elements. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
     public ToolResult<GettingStartedResponse> GetStarted()
         => Execute(() => CreateGettingStarted());
 
@@ -101,8 +100,8 @@ public sealed partial class QueryTools(
     {
         // Only the extensions that offer tools are listed, so a host without any answers as small as before.
         IReadOnlyList<ExtensionCapability> extensions = _extensionCapabilities?.GetCapabilities() ?? [];
-        return new GettingStartedResponse(
-            SchemaVersion.Current,
+        ProjectOverview? project = TryDescribeProject();
+        string[] mechanics =
             [
                 "In live MCP, call list_instances and list_scenes, then pass instanceId and sceneId on each scene tool call. The visible editor selection stays unchanged; no attach is required. In stdio MCP, create_project/open_project starts a file session. read_operation_status reports persistence behavior.",
                 "Read read_document_summary for scene and element handles, or search_elements for specific clips or objects; read_document returns the editable data (or writes it to outputPath to keep responses compact). Use get_schema(type=...) for the specific types and properties needed by the edit.",
@@ -119,7 +118,7 @@ public sealed partial class QueryTools(
                 "An Element's start can follow a marker or a beat: set its FollowMarker (a marker name) or FollowBeat (a beat of the scene's grid) and FollowOffset instead of Start, and moving the marker or changing the scene's Bpm moves it.",
                 "Use measure_object_bounds for actual bounds and transforms. Start with Drawable AlignmentX/AlignmentY at Center, then choose Left/Right and Top/Bottom independently when they better suit the object, layout, or motion. TranslateTransform.X/Y offsets the chosen alignment; check animation for unintended anchor shifts. ScaleTransform uses percentages. Beutl source code is not required.",
                 "Call validate_shader to check compilation. A successful compilation does not verify rendered output; render_still and render_storyboard return rendered evidence.",
-                "For procedural drawings such as diagrams, draw-on maps, and counters, add a CSharpScriptDrawable, draw on its Canvas using PascalCase HTML Canvas 2D names, and put user-editable values in Parameters.",
+                "Procedural drawings such as diagrams, draw-on maps, and counters can be a CSharpScriptDrawable, which draws with C# on its Canvas (PascalCase HTML Canvas 2D names), keeps user-editable values in Parameters and runs inside Beutl with nothing to download, or an HTML clip, which draws the same things with the web platform's layout, fonts, SVG and canvas.",
                 "For GPU passes in GLSL without C#, with several passes, inputs and intermediate images, add a NodeGraphFilterEffect (or a NodeGraphDrawable) with apply_edit, read get_node_graph_guide, and build its graph with edit_node_graph; read_node_graph shows the graph's ports and diagnostics. Built-in effects need no graph.",
                 "For 3D scenes (Scene3D), Beutl uses +X right, +Y down, +Z away from the viewer (1 unit = 1 px at z = 0 for a 1080 px render height with the default PerspectiveCamera at (0,0,-935.3074) and Up=(0,-1,0); other render heights scale proportionally). Use read_scene3d to inspect evaluated 3D hierarchies, cameras, lights, materials, world orientation quaternions, and projected 2D bounds without requiring a GPU. Use list_examples(category: '3d') to discover 3D recipes, then get_examples(name: ...) to fetch one recipe patch.",
                 "measure_frame_differences reports numerical changes between frames; check_scene sweeps a scene or time window for text bounds, overlap, reading time, blank frames, flat frames and content dips (frames that look half built for a moment at a transition), flashes per second, static stretches, audio, motion easings, opening change, and rhythm alignment (which needs rhythmElementId or rhythmAudioPath) findings with the time range (and Element/object IDs for scoped findings); analyze_audio_rhythm reports estimated beats and onsets; detect_cuts reports shot changes in a video file or timeline clip; extract_media_storyboard extracts frames from a video file with a contact sheet; compare_scene_with_media compares rendered scene frames with a reference video's frames and reports structural similarity, pixel deltas, and foreground bounds; measure_audio_loudness reports loudness, peaks, clipping, and silence of the scene's mix or a file. Measurements and findings are data, not quality or completion verdicts; treat check_scene findings as questions to judge, not rules.",
@@ -127,12 +126,51 @@ public sealed partial class QueryTools(
                 "To add an effect, drawable or tool that Beutl lacks, write it as an extension, build it, and load it into the live editor with reload_extension after each build; that tool's description gives the project setup.",
                 "Call send_feedback on your own judgment when a built-in tool misbehaves or a documented capability is missing; name the tool and error code, leave out project content, paths and prompts, and continue the task if the report cannot be sent.",
                 "export_video writes to the requested path. To meet a delivery spec, pass its encoder settings to export_video (videoCodec, pixelFormat, the color tags, encoderOptions, audioCodec, audioBitrate and containerOptions such as {\"movflags\":\"+faststart\"}) and read the settings used from the result's encoderSettings. Exported pixels follow the file's declared transfer, BT.709 by default, so a tool that decodes without converting reads mid grays darker (#80 as #75); that is correct and needs no grading afterwards. Successful validation, rendering, saving, or exporting confirms that operation only; the agent evaluates the result against the user's request.",
-                .. (extensions.Count == 0 ? Array.Empty<string>() : [ExtensionsEssential])
-            ],
+            ];
+
+        // What comes first depends on the project, and nothing is left out: an empty project, or none yet, starts with the
+        // HTML clip workflow, and one that holds Elements starts with how to edit them (the project field lists them).
+        var essentials = new List<string> { GettingStartedGuide.Options };
+        if (project is { ElementCount: > 0 })
+        {
+            essentials.AddRange(GettingStartedGuide.ExistingElements);
+            essentials.AddRange(mechanics);
+            essentials.AddRange(GettingStartedGuide.HtmlClips);
+        }
+        else
+        {
+            essentials.AddRange(GettingStartedGuide.HtmlClips);
+            if (project is null)
+                essentials.Add(GettingStartedGuide.NoProject);
+            essentials.AddRange(mechanics);
+            essentials.AddRange(GettingStartedGuide.ExistingElements);
+        }
+
+        if (extensions.Count > 0)
+            essentials.Add(GettingStartedGuide.ExtensionsPresent);
+
+        return new GettingStartedResponse(
+            SchemaVersion.Current,
+            project,
+            essentials,
             CreateRecommendedSkills(_optionalSkillGroups),
             SchemaGenerator.CreateListedCategoryAliases(),
             RawHttpNote,
             extensions.Count == 0 ? null : extensions);
+    }
+
+    // The scene this call is bound to, summarized for get_started. A call that names none, or whose scene cannot be read,
+    // gets no summary and still gets its answer.
+    private ProjectOverview? TryDescribeProject()
+    {
+        try
+        {
+            return GettingStartedGuide.Describe(sessions.CurrentSession);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     [McpServerTool(Name = "get_schema")]
@@ -472,6 +510,9 @@ public sealed record GetExamplesResponse(
 
 public sealed record GettingStartedResponse(
     string SchemaVersion,
+    // Null when the call has no scene, which leaves it out.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    ProjectOverview? Project,
     IReadOnlyList<string> Essentials,
     IReadOnlyList<RecommendedSkill> RecommendedSkills,
     IReadOnlyDictionary<string, string> CategoryAliases,

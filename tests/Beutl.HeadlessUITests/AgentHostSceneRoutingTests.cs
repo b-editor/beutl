@@ -125,6 +125,47 @@ public sealed class AgentHostSceneRoutingTests
         Assert.That(context["timeline"], Is.Null);
     }
 
+    // get_started lists the Elements of the scene it is given, without changing the visible editor, and answers as before without one.
+    [AvaloniaTest]
+    public async Task Get_started_lists_the_elements_of_the_scene_it_is_given()
+    {
+        (Scene first, Scene second, _) = await CreateScenesAsync();
+        await using var host = CreateHost();
+        await host.StartAsync();
+        await using McpClient client = await ConnectAsync(host);
+        var seed = Target(second.Id.Value);
+        seed["schemaVersion"] = "1";
+        seed["patch"] = new JsonObject
+        {
+            ["Elements"] = new JsonArray(new JsonObject
+            {
+                ["$type"] = "[Beutl.ProjectSystem]:Element",
+                ["Name"] = "Title",
+                ["Start"] = "00:00:01",
+                ["Length"] = "00:00:03"
+            })
+        };
+        Success(await client.CallToolAsync("apply_edit", seed));
+        Element title = second.Children.Single();
+
+        var getStarted = (await client.ListToolsAsync()).Single(tool => tool.Name == "get_started").JsonSchema;
+        JsonObject given = Success(await client.CallToolAsync("get_started", Target(second.Id.Value)));
+        JsonObject without = Success(await client.CallToolAsync("get_started"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(getStarted.GetProperty("properties").TryGetProperty("sceneId", out _), Is.True);
+            Assert.That(getStarted.TryGetProperty("required", out JsonElement required)
+                        && required.EnumerateArray().Any(item => item.GetString() == "sceneId"), Is.False);
+            Assert.That(given["project"]!["scene"]!.GetValue<string>(), Is.EqualTo("Second"));
+            Assert.That(given["project"]!["elementCount"]!.GetValue<int>(), Is.EqualTo(1));
+            Assert.That(given["project"]!["elements"]![0]!.GetValue<string>(),
+                Does.StartWith("Title | 1-4 s |").And.EndWith($"| Id {title.Id.Value}"));
+            Assert.That(without.ContainsKey("project"), Is.False);
+            Assert.That(SelectedScene(), Is.SameAs(first), "Asking for a scene's Elements must not activate its tab.");
+        });
+    }
+
     [AvaloniaTest]
     public async Task Scene_calls_require_a_target_and_preserve_the_visible_editor()
     {

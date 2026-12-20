@@ -7,6 +7,8 @@ description: Make a video in Beutl from a brief or a shot list, even a one-line 
 
 Beutl provides editing operations and rendered output. The agent decides the visual design and evaluates the result against the user's request. Operation success and numerical measurements do not establish visual quality or completion.
 
+An Element can hold Beutl's own objects, an `HtmlClip` that draws a page written in HTML, CSS and JavaScript (`get_started` describes it), or media that an extension made, and these mix freely on one timeline. The mechanics below (`Start` and `Length`, rows, names, scene inputs, applying patches) apply to every Element, whatever it holds.
+
 ## Reviewing renders
 
 Look at frames at full size as well as on the contact sheet, including frames in the middle of transitions and across cuts, and say what is wrong before what works: text that collides or clips, plates and boxes nobody designed, a damaged logo. Pair visual review with `check_scene` (treating its findings as questions, not rules) and, when legibility on small screens matters, a low-`renderScale` storyboard; do not score the video. Fix what you find and render again.

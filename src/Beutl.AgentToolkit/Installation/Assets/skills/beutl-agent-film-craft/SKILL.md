@@ -5,13 +5,13 @@ description: Plan and direct an original film in Beutl—story, look, motion, so
 
 # Beutl Film Craft
 
-Use this skill when making an original video from a brief, such as a promo, launch film, explainer, or vertical social clip. The creative guidance lives in `references/`, copied unchanged from HyperFrames (HeyGen, Apache-2.0; see `references/SOURCE.md`). Use their creative decisions; carry them out with the Beutl MCP server and `beutl-agent-timeline-from-shotlist`.
+Use this skill when making an original video from a brief, such as a promo, launch film, explainer, or vertical social clip. The creative guidance lives in `references/`, copied unchanged from HyperFrames (HeyGen, Apache-2.0; see `references/SOURCE.md`). Use their creative decisions; carry them out with the Beutl MCP server and `beutl-agent-timeline-from-shotlist`, with Beutl elements, HTML clips, or both.
 
 ## How to read the references
 
 The references were written for HyperFrames, which builds films from HTML, CSS, and GSAP. In Beutl:
 
-- Never run `npx hyperframes` commands, write HTML or GSAP, or install HyperFrames. Use the Beutl equivalent in the table below; when there is none, skip that step.
+- The `npx hyperframes` commands are not part of Beutl. Use the Beutl equivalent in the table below; when there is none, skip that step. HyperFrames' page format works here: a page written to its `window.__hf` contract is drawn as an HTML clip (`get_started` describes it), so when you choose to write HTML and GSAP, the references' techniques for them apply as they are, and Beutl composes the result with the rest of the timeline.
 - Paths such as `../story.md` or `format.md` point at HyperFrames files. Only the files in `references/` are here; ignore links to the rest.
 - When this skill came from the Beutl MCP server or the Agent tab rather than a skills folder, read each reference with `resources/read` at `skill://beutl/beutl-agent-film-craft/` followed by its path, such as `skill://beutl/beutl-agent-film-craft/references/story.md`.
 - Where a reference expects the person to answer, follow the brief instead: when the brief says to work without stops, take your own recommendation and keep going.

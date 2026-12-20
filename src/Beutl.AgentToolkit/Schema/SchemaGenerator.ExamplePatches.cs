@@ -84,6 +84,33 @@ public sealed partial class SchemaGenerator
             new JsonObject { ["Elements"] = new JsonArray(SerializeWithoutIds(element)) });
     }
 
+    private static DeclarativeExample CreateHtmlClipExample()
+    {
+        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
+        string htmlClipType = IdentityHelper.WriteDiscriminator(typeof(HtmlClip));
+
+        return new DeclarativeExample(
+            "insert-html-clip",
+            "Minimal patch for one Element that draws an HTML page you wrote. Source is the page's absolute path (or a folder that holds index.html); the page follows the HyperFrames contract, window.__hf = { duration, seek(t) }, where t is in seconds from the Element's start. Set the Element's Length to the time the page should show: the page's own duration does not set it. What the page leaves empty is transparent, so Elements below it show through. For the values the page reads with window.__hyperframes.getVariables(), add Variables (HtmlTextVariable, HtmlNumberVariable, HtmlColorVariable or HtmlBooleanVariable, named as the page declares them in data-composition-variables). New Elements and Objects omit Id.",
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    ["$type"] = elementType,
+                    [nameof(CoreObject.Name)] = "html-clip",
+                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(4).ToString("c"),
+                    [nameof(Element.ZIndex)] = 10,
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        ["$type"] = htmlClipType,
+                        [nameof(CoreObject.Name)] = "page",
+                        [nameof(HtmlClip.Source)] = "<absolute path of the page, such as /path/to/page.html>"
+                    })
+                })
+            });
+    }
+
     private static DeclarativeExample CreateGeometryShapePathExample()
     {
         string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
