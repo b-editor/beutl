@@ -1380,12 +1380,16 @@ public sealed class SharedMediaFolderSettingsTests
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration, service, api.Application, requestIdentity: null, notifications: null);
             int listCalls = 0;
-            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+            // Takes some time, but well under the 0.5 s after which the loading row may show.
+            viewModel.ListHostedMediaFoldersForTesting = async (cancellationToken, _) =>
             {
                 listCalls++;
-                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
-                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+                await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken);
+                return [Repository(Guid.NewGuid().ToString("D"), "footage")];
             };
+            bool loadingRowShown = false;
+            using IDisposable watch = viewModel.IsHostedListLoadingRowVisible
+                .Subscribe(visible => loadingRowShown |= visible);
             var page = new EditorSettingsPage { DataContext = viewModel };
             var window = new Window { Content = page, Width = 900, Height = 900 };
             try
@@ -1394,11 +1398,14 @@ public sealed class SharedMediaFolderSettingsTests
                 HeadlessTestHelpers.Render(3);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => listCalls == 1 && viewModel.HostedMediaFolderRows.Count == 1);
+                // Past the moment a delayed loading row would have shown.
+                await Task.Delay(TimeSpan.FromMilliseconds(600));
                 HeadlessTestHelpers.Render(3);
                 OptionsDisplayItem loadingRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
                     .Single(row => row.Name == "HostedListLoadingRow");
                 Assert.Multiple(() =>
                 {
+                    Assert.That(loadingRowShown, Is.False, "The loading row showed for a list that took 0.1 s.");
                     Assert.That(viewModel.HostedListState.Value, Is.TypeOf<HostedListState.Idle>());
                     Assert.That(viewModel.IsHostedListLoadingRowVisible.Value, Is.False);
                     Assert.That(loadingRow.IsEffectivelyVisible, Is.False);
