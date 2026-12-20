@@ -34,6 +34,9 @@ internal interface IPageEvents
     void OnDevToolsMessage(ReadOnlySpan<byte> message);
 
     void OnBlockedRequest(string? url);
+
+    /// <summary>A file of the page's folder is about to be served, from the thread that CEF serves requests on.</summary>
+    void OnFileServed(string path);
 }
 
 /// <summary>The <c>cef_client_t</c> of one page, which hands CEF the handlers below.</summary>
@@ -531,9 +534,22 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             }
 
             // What the host put behind the clips for this render is served from where it lies. When no render has one, the name is a 404.
-            FileResourceHandler handler = events.Files.IsBackdropUrl(url)
-                ? events.ActiveBackdrop is { } backdrop ? new FileResourceHandler(backdrop) : new FileResourceHandler((string?)null)
-                : new FileResourceHandler(events.Files.Resolve(url!));
+            FileResourceHandler handler;
+            if (events.Files.IsBackdropUrl(url))
+            {
+                handler = events.ActiveBackdrop is { } backdrop ? new FileResourceHandler(backdrop) : new FileResourceHandler((string?)null);
+            }
+            else
+            {
+                string? path = events.Files.Resolve(url!);
+                if (path is not null)
+                {
+                    events.OnFileServed(path);
+                }
+
+                handler = new FileResourceHandler(path);
+            }
+
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.
             cef_resource_handler_t* native = handler.Native;
             return native;

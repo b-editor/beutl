@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using Beutl.Media.Html;
 
 namespace Beutl.Html.Tests;
 
@@ -6,7 +7,7 @@ namespace Beutl.Html.Tests;
 /// A page that shows a GIF or a WebP that moves is drawn in the time of any other page, whether or not the page was left alone before the
 /// frame (#5826): its browser used to wait for the whole frame timeout for the first frame after a pause. What keeps the browser from
 /// getting stuck, and what gets it going again where it is stuck anyway, are tested apart, with <c>BEUTL_CEF_STUCK_MS=0</c> turning the
-/// second off for the first.
+/// second off for the first. Only a page that shows such a picture is looked after: every other page is drawn as it always was.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -16,16 +17,18 @@ public class HtmlAnimatedPictureCefTests
     private static readonly TimeSpan s_frameTimeout = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan s_slowest = TimeSpan.FromSeconds(4);
 
+    // What the tests set for the worker, with what the runner had set before.
+    private readonly Dictionary<string, string?> _environment = [];
     private HtmlWorkerProcess? _process;
-    private string? _stuckBefore;
 
     /// <param name="Picture">The file of the picture that the page shows.</param>
-    /// <param name="Mode">What the page does: <c>still</c>, <c>seek</c> (its seek moves a box) or <c>ticker</c> (as seek, with a loop of animation frames that changes nothing).</param>
+    /// <param name="Mode">What the page does: <c>still</c>, <c>seek</c> (its seek moves a box), <c>ticker</c> (as seek, with a loop of animation frames that changes nothing) or <c>slow</c> (as ticker, and each of its animation frames takes 300 ms).</param>
     /// <param name="PauseMilliseconds">How long the page is left alone before each frame.</param>
     /// <param name="Frames">How many frames are drawn, at times that go on in half seconds and start again after four.</param>
-    public sealed record Case(string Picture, string Mode, int PauseMilliseconds, int Frames)
+    /// <param name="Backdrop">Whether the frames are drawn over a picture of what is behind the page, as the clips of a page are that blend with it.</param>
+    public sealed record Case(string Picture, string Mode, int PauseMilliseconds, int Frames, bool Backdrop = false)
     {
-        public override string ToString() => $"{Picture}, {Mode}, {PauseMilliseconds} ms between frames";
+        public override string ToString() => $"{Picture}, {Mode}, {PauseMilliseconds} ms between frames{(Backdrop ? ", over a backdrop" : "")}";
     }
 
     public static IEnumerable<Case> Cases()
@@ -39,11 +42,18 @@ public class HtmlAnimatedPictureCefTests
                     yield return new Case(picture, mode, pause, 8);
                 }
             }
+
+            // The picture that a render over a backdrop shows is taken away after the frame, which is a change of the page.
+            foreach (int pause in new[] { 150, 400 })
+            {
+                yield return new Case(picture, "seek", pause, 8, Backdrop: true);
+            }
         }
 
         // Frames in a row stalled only now and then.
         yield return new Case("anim.webp", "still", 0, 30);
         yield return new Case("anim.webp", "seek", 0, 30);
+        yield return new Case("anim.webp", "seek", 0, 30, Backdrop: true);
     }
 
     [TearDown]
@@ -51,7 +61,12 @@ public class HtmlAnimatedPictureCefTests
     {
         _process?.Dispose();
         _process = null;
-        Environment.SetEnvironmentVariable("BEUTL_CEF_STUCK_MS", _stuckBefore);
+        foreach ((string name, string? value) in _environment)
+        {
+            Environment.SetEnvironmentVariable(name, value);
+        }
+
+        _environment.Clear();
     }
 
     [TestCaseSource(nameof(Cases))]
@@ -70,22 +85,99 @@ public class HtmlAnimatedPictureCefTests
         await DrawFramesAsync(page, drawn);
     }
 
-    private async Task<HtmlPage> OpenAsync(Case drawn, string? stuckAfter)
+    [Test]
+    public async Task A_page_that_is_busy_with_a_script_is_not_taken_for_one_that_is_stuck()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("On Windows the renderer of a page whose animation frames run a script for 5 ms or more ends (STATUS_STACK_BUFFER_OVERRUN), with or without a picture.");
+        }
+
+        // A frame that takes 600 ms is a slow one: the page is running a script of its own, which does not answer the worker's call, and
+        // hiding the browser and showing it again would start the frame again. The picture changes every ten seconds, so that nothing but
+        // the page's own slowness is to be told from a frame that is stuck.
+        var drawn = new Case("slow.gif", "slow", 150, 5);
+        await using HtmlPage page = await OpenAsync(drawn, stuckAfter: null, trace: true);
+        var restarts = new List<int>();
+        for (int i = 0; i < drawn.Frames; i++)
+        {
+            await Task.Delay(drawn.PauseMilliseconds);
+            using HtmlPageFrame frame = await page.RenderAsync(i * 0.5);
+            restarts.Add(frame.Warnings.Count(x => x.Contains("hidden and shown again", StringComparison.Ordinal)));
+        }
+
+        TestContext.Out.WriteLine($"{drawn}: restarts in each of the frames: {string.Join(", ", restarts)}");
+        Assert.That(restarts, Has.All.EqualTo(0), $"restarts in each of the frames: {string.Join(", ", restarts)}");
+    }
+
+    [TestCase("anim.webp", true)]
+    [TestCase("anim.gif", true)]
+    [TestCase("still.webp", false)]
+    public async Task Only_a_page_that_shows_a_picture_that_moves_is_given_a_begin_frame_after_its_frame(string picture, bool moves)
+    {
+        var drawn = new Case(picture, "seek", 0, 3);
+        await using HtmlPage page = await OpenAsync(drawn, stuckAfter: null, trace: true);
+        await AssertBeginFramesAfterFramesAsync(page, drawn.ToString(), drawn.Frames, moves);
+    }
+
+    [Test]
+    public async Task A_page_that_shows_no_picture_is_given_no_begin_frame_after_its_frame()
+    {
+        await using HtmlPage page = await OpenAsync("seek-box", variablesJson: null, stuckAfter: null, trace: true);
+        await AssertBeginFramesAfterFramesAsync(page, "seek-box", 3, expected: false);
+    }
+
+    private Task<HtmlPage> OpenAsync(Case drawn, string? stuckAfter, bool trace = false)
+        => OpenAsync("animated-picture", $$"""{"picture":"{{drawn.Picture}}","mode":"{{drawn.Mode}}"}""", stuckAfter, trace);
+
+    private async Task<HtmlPage> OpenAsync(string folder, string? variablesJson, string? stuckAfter, bool trace)
+    {
+        // What the runner set is put back by the teardown, whether or not the test is skipped for want of a renderer.
+        Remember("BEUTL_CEF_STUCK_MS");
+        Remember("BEUTL_CEF_TRACE");
         CefTestEnvironment.RequireRenderer();
-        _stuckBefore = Environment.GetEnvironmentVariable("BEUTL_CEF_STUCK_MS");
-        // The worker reads it when it starts.
+        // The worker reads them when it starts.
         Environment.SetEnvironmentVariable("BEUTL_CEF_STUCK_MS", stuckAfter);
+        Environment.SetEnvironmentVariable("BEUTL_CEF_TRACE", trace ? "1" : null);
         _process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
         return await new HtmlWorkerClient(_process).OpenPageAsync(new HtmlPageOptions
         {
-            RootDirectory = CefTestEnvironment.PageFolder("animated-picture"),
+            RootDirectory = CefTestEnvironment.PageFolder(folder),
             Width = 200,
             Height = 100,
-            VariablesJson = $$"""{"picture":"{{drawn.Picture}}","mode":"{{drawn.Mode}}"}""",
+            VariablesJson = variablesJson,
             ReadyTimeout = TimeSpan.FromSeconds(20),
             FrameTimeout = s_frameTimeout,
         });
+    }
+
+    private void Remember(string name)
+    {
+        _environment.TryAdd(name, Environment.GetEnvironmentVariable(name));
+    }
+
+    // The worker says in the warnings of a frame (it is asked to by BEUTL_CEF_TRACE) that it sent the begin frame that follows it.
+    private static async Task AssertBeginFramesAfterFramesAsync(HtmlPage page, string what, int frames, bool expected)
+    {
+        for (int i = 0; i < frames; i++)
+        {
+            using HtmlPageFrame frame = await page.RenderAsync(i * 0.5);
+            bool given = frame.Warnings.Any(x => x.Contains("a begin frame follows the frame", StringComparison.Ordinal));
+            Assert.That(given, Is.EqualTo(expected), $"frame {i} of {what}");
+        }
+    }
+
+    private static async Task<HtmlPageFrame> RenderAsync(HtmlPage page, double seconds, Case drawn)
+    {
+        if (!drawn.Backdrop)
+        {
+            return await page.RenderAsync(seconds);
+        }
+
+        // Nothing behind the page: what the page draws is what is read, but the render is the one that puts a picture in the page and
+        // takes it away.
+        byte[] nothing = new byte[page.PixelWidth * page.PixelHeight * 4];
+        return await page.RenderOverAsync(seconds, null, HtmlClipSet.PageOnly, nothing, requirePixels: true, CancellationToken.None);
     }
 
     private static async Task DrawFramesAsync(HtmlPage page, Case drawn)
@@ -98,7 +190,7 @@ public class HtmlAnimatedPictureCefTests
                 await Task.Delay(drawn.PauseMilliseconds);
                 double seconds = i % 8 * 0.5;
                 var clock = Stopwatch.StartNew();
-                using HtmlPageFrame frame = await page.RenderAsync(seconds);
+                using HtmlPageFrame frame = await RenderAsync(page, seconds, drawn);
                 clock.Stop();
                 milliseconds.Add(clock.ElapsedMilliseconds);
 

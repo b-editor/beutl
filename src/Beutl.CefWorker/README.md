@@ -151,21 +151,41 @@ second, and the second cannot be activated before the first is drawn. In this mo
 back for as long as a tree waits: the frame never ends, CEF drops every begin frame that is sent while one is unfinished, and the page runs
 no more animation frames. A picture is due after any pause, which is why the first frame after one stalled.
 
-The worker does three things about it. After it has taken a frame it sends one more begin frame while the page has nothing to commit,
-which makes the scheduler forget the commit without updates, so that the next frame merges the picture's tree with its own commit. The
-next render does not change the page until that frame is over (1 ms), which would give it a commit, and does not ask for its pixels until
-what the frame drew has been delivered (4 ms, or twice as long as the last request for pixels took), which would be taken for them: a
-render that comes soon after another waits, and one that comes later does not. A page that has a loop of animation frames of its own gets
-nothing from the begin frame, since each of its begin frames carries a commit that may have no updates. So a barrier that has not ended
-after 250 ms hides the browser and shows it again, which makes the compositor abort the draw that never came and activate the tree that
-waits; the barrier is then run again. The page sees its visibility change. `BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off,
-which `HtmlAnimatedPictureCefTests` use to tell the two apart.
+The worker looks after a page that shows such a picture, and only that page. It tells one when it serves the file: a page reaches nothing
+but its own files and data it carries itself, so a picture that moves is one of the files, and its format says so (a GIF with a second
+picture, a WebP with the animation flag of its header, a PNG with an animation control before its data, an AVIF with the brand `avis`).
+A picture that a page builds as it runs, or that it carries as a `data:` URL, is not told, and its page is drawn as every other is. Every
+other page is left as it was, because what is done for a picture costs a page without one: with the extra begin frame and the waits below
+on every page, frames drawn in a row (1280x720, Apple M3) took 50 % longer on average for a page whose seek moves a box (4.8 ms to
+7.2 ms, and the 95th percentile of a frame went from 5 ms to 30 ms, for a begin frame with nothing to draw makes the next ones wait for
+the browser's pacing), 2.3 times as long for a page of gradients and shadows, and 7.9 times for a page with a loop of animation frames of
+its own (4.8 ms to 38 ms).
+
+For a page that shows one, the worker does three things. After it has taken a frame it sends one more begin frame while the page has
+nothing to commit, which makes the scheduler forget the commit without updates, so that the next frame merges the picture's tree with its
+own commit. The begin frame goes out 4 ms after the capture (or as long as the capture took, if that was longer): the browser has not always
+finished the frame that the pixels were taken from, which is so on Linux, where the compositor draws in software, and CEF drops a begin
+frame that is sent before it has, so that one sent at once did nothing there (found by running the tests in a Linux container: every frame
+after a pause stalled; of 1,150 frames after a pause 1 ms was not enough for 6, 2 ms for 1, and 4 ms for none). The next render does not
+change the page until that frame is over (1 ms), which would give it a commit, and does not ask for its pixels until what the frame drew
+has been delivered (4 ms, or twice as long as the last request for pixels took), which would be taken for them: a render that comes soon
+after another waits, and one that comes later does not. A render over a picture of what is behind the clips takes the picture away after
+that frame, for the same reason. A page that has a loop of animation frames of its own gets nothing from the begin frame, since each of its
+begin frames carries a commit that may have no updates. So a barrier that has not ended after 250 ms hides the browser and shows it again,
+which makes the compositor abort the draw that never came and activate the tree that waits; the barrier is then run again. It does so only
+where the page's main thread answers a call within 20 ms: a page that is running a script of its own that takes long has a slow frame and
+is not stuck, and starting its frame again would not help it, while a frame that is stuck on the compositor has nothing to run in the
+page. That happens once for a barrier, and the time the barrier then takes is remembered (a slow page is given four times as long from then
+on). The page sees its visibility change. `BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off, which `HtmlAnimatedPictureCefTests` use
+to tell the two apart.
 
 The request for the pixels (`Invalidate`) is the other thing the picture changes. The capture of the browser's frames can drop a request
-that comes soon after another capture, and then sends nothing until a begin frame has drawn something, which for a page with a picture that
-moves made one frame in thirty wait a quarter of a second. The wait now starts at 25 ms and doubles up to 250 ms. A capture that is still
-on its way when the next request is made comes back as the frame before (about once in three thousand frames drawn in a row, before the
-render waited for it), which is what the 4 ms are for.
+that comes soon after another capture, and then sends nothing until a begin frame has drawn something, which made one frame in thirty wait
+a quarter of a second for a page with a picture that moves (and one in a hundred for a page with a loop of animation frames of its own).
+For a page with a picture that moves the wait now starts at 25 ms and doubles up to 250 ms; every other page waits 250 ms, as it always did,
+because a capture that is slow and not dropped answers a request that was made twice with two frames, which a page that is drawn to
+textures copies twice. A capture that is still on its way when the next request is made comes back as the frame before (about once in
+three thousand frames drawn in a row, before the render waited for it), which is what the 4 ms are for.
 
 ### Several renders at once
 
