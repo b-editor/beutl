@@ -10,6 +10,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Logging;
 using Beutl.Services;
 using Beutl.Views.Dialogs;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels;
@@ -24,6 +25,8 @@ internal sealed class RecentProjectsFeed : IDisposable
     internal const int MaxShownProjects = 100;
 
     private static readonly ILogger s_logger = Log.CreateLogger<RecentProjectsFeed>();
+    private static readonly object s_sharedMediaMarkGate = new();
+    private static readonly HashSet<(Guid RepositoryId, string AccountId)> s_sharedMediaMarks = [];
 
     // A hosted repository deleted through one feed, so the others of the same window stop listing it: each feed lists
     // the repositories it fetched itself. Only a feed that lists hosted repositories listens.
@@ -39,6 +42,8 @@ internal sealed class RecentProjectsFeed : IDisposable
     private CancellationTokenSource? _repositoryScan;
     private IReadOnlyList<GitRepositorySummary> _hostedRepositories = [];
     private Dictionary<string, Guid> _localRepositories = new(StringComparer.Ordinal);
+    private IReadOnlySet<Guid> _sharedMediaRepositories = new HashSet<Guid>();
+    private SharedMediaFolderService? _sharedMediaFolders;
     private bool _deletingHostedRepository;
 
     // thumbnailDecodeWidth, when given, is the width the entries hold their pictures at.
@@ -47,6 +52,9 @@ internal sealed class RecentProjectsFeed : IDisposable
         _items = items;
         _thumbnailDecodeWidth = thumbnailDecodeWidth;
     }
+
+    // Test seam: replaces asking the server to mark a shared media repository as media.
+    internal Func<Guid, Task>? SetRepositoryKindForTesting { get; set; }
 
     // Lists the recent projects of configuration, and the hosted repositories of owner's account. A null
     // configuration lists nothing, and a null owner no hosted repository.
@@ -73,6 +81,7 @@ internal sealed class RecentProjectsFeed : IDisposable
     public void Dispose()
     {
         Bind(null, null);
+        StopListeningToSharedMediaFolders();
     }
 
     private void BindHostedProjects(MainViewModel? owner)
@@ -86,9 +95,11 @@ internal sealed class RecentProjectsFeed : IDisposable
         _repositorySource = null;
         if (_repositoryOwner is not null)
             HostedRepositoryDeleted -= OnHostedRepositoryDeleted;
+        StopListeningToSharedMediaFolders();
         _repositoryOwner = owner;
         _hostedRepositories = [];
         _localRepositories.Clear();
+        _sharedMediaRepositories = new HashSet<Guid>();
 
         if (owner is null)
         {
@@ -96,11 +107,30 @@ internal sealed class RecentProjectsFeed : IDisposable
             return;
         }
 
+        if (owner.AppServices.GetService<SharedMediaFolderService>() is { } sharedMediaFolders)
+        {
+            _sharedMediaFolders = sharedMediaFolders;
+            sharedMediaFolders.Changed += OnSharedMediaFoldersChanged;
+        }
         HostedRepositoryDeleted += OnHostedRepositoryDeleted;
         var source = new HostedRepositoryPickerViewModel(owner._beutlClients, CancellationToken.None);
         _repositorySource = source;
         _repositoriesSubscription = source.Repositories.Subscribe(_ => RefreshHostedProjects());
         source.SetActive(true);
+    }
+
+    private void OnSharedMediaFoldersChanged(object? sender, SharedMediaFoldersChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(RefreshHostedProjects);
+    }
+
+    private void StopListeningToSharedMediaFolders()
+    {
+        if (_sharedMediaFolders is { } sharedMediaFolders)
+        {
+            sharedMediaFolders.Changed -= OnSharedMediaFoldersChanged;
+            _sharedMediaFolders = null;
+        }
     }
 
     private void RefreshHostedProjects()
@@ -114,6 +144,7 @@ internal sealed class RecentProjectsFeed : IDisposable
         {
             _hostedRepositories = [];
             _localRepositories.Clear();
+            _sharedMediaRepositories = new HashSet<Guid>();
             Sync();
             return;
         }
@@ -131,9 +162,14 @@ internal sealed class RecentProjectsFeed : IDisposable
     {
         try
         {
-            Dictionary<string, Guid> localRepositories = await locator.FindProjectRepositoriesAsync(paths, repositories, scan.Token);
+            Task<Dictionary<string, Guid>> localTask =
+                locator.FindProjectRepositoriesAsync(paths, repositories, scan.Token);
+            Task<HashSet<Guid>> sharedMediaTask = _sharedMediaFolders is { } sharedMediaFolders
+                ? SharedMediaHostedRepositories.FindLocalAsync(sharedMediaFolders.Current, repositories, scan.Token)
+                : Task.FromResult(new HashSet<Guid>());
+            await Task.WhenAll(localTask, sharedMediaTask);
             if (ReferenceEquals(_repositoryScan, scan) && ReferenceEquals(_repositorySource?.User, user))
-                ShowHostedRepositories(repositories, localRepositories);
+                ShowHostedRepositories(repositories, localTask.Result, sharedMediaTask.Result);
         }
         catch (OperationCanceledException) when (scan.IsCancellationRequested)
         {
@@ -155,10 +191,68 @@ internal sealed class RecentProjectsFeed : IDisposable
     // Lists repositories, with localRepositories naming the recent projects that are clones of them. Tests stand in
     // for the account's repositories here.
     internal void ShowHostedRepositories(IReadOnlyList<GitRepositorySummary> repositories, Dictionary<string, Guid> localRepositories)
+        => ShowHostedRepositories(repositories, localRepositories, new HashSet<Guid>());
+
+    internal void ShowHostedRepositories(
+        IReadOnlyList<GitRepositorySummary> repositories, Dictionary<string, Guid> localRepositories,
+        IReadOnlySet<Guid> sharedMediaRepositories)
     {
         _hostedRepositories = repositories;
         _localRepositories = localRepositories;
+        _sharedMediaRepositories = sharedMediaRepositories;
         Sync();
+        MarkSharedMediaRepositories();
+    }
+
+    private void MarkSharedMediaRepositories()
+    {
+        var listed = new Dictionary<Guid, GitRepositorySummary>();
+        foreach (GitRepositorySummary repository in _hostedRepositories)
+        {
+            if (Guid.TryParseExact(repository.Id, "D", out Guid id))
+                listed.TryAdd(id, repository);
+        }
+
+        HostedGitRepositoryService? service = _repositorySource?.Service;
+        AuthenticatedUser? user = _repositorySource?.User;
+        Func<Guid, Task>? seam = SetRepositoryKindForTesting;
+        string accountId = user?.Profile.Id ?? string.Empty;
+
+        foreach (Guid id in _sharedMediaRepositories)
+        {
+            if (!listed.TryGetValue(id, out GitRepositorySummary? repository)
+                || SharedMediaHostedRepositories.IsMedia(repository))
+            {
+                continue;
+            }
+
+            if (seam is null && (service is null || user is null))
+                continue;
+
+            lock (s_sharedMediaMarkGate)
+            {
+                if (!s_sharedMediaMarks.Add((id, accountId)))
+                    continue;
+            }
+
+            _ = MarkSharedMediaRepositoryAsync(id, seam, service, user);
+        }
+    }
+
+    private async Task MarkSharedMediaRepositoryAsync(
+        Guid repositoryId, Func<Guid, Task>? seam, HostedGitRepositoryService? service, AuthenticatedUser? user)
+    {
+        try
+        {
+            Task request = seam is not null
+                ? seam(repositoryId)
+                : service!.SetKindAsync(repositoryId, GitRepositoryKinds.Media, user!);
+            await request.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogInformation(ex, "Could not mark shared media repository {RepositoryId} as media.", repositoryId);
+        }
     }
 
     // Asks before deleting the hosted repository of item, the one it was cloned from or the one it stands for.
@@ -269,8 +363,13 @@ internal sealed class RecentProjectsFeed : IDisposable
         var hosted = new Dictionary<Guid, GitRepositorySummary>();
         foreach (GitRepositorySummary repository in _hostedRepositories.OrderByDescending(repo => repo.UpdatedAt))
         {
-            if (Guid.TryParseExact(repository.Id, "D", out Guid id) && id != Guid.Empty && !clonedIds.Contains(id))
+            if (Guid.TryParseExact(repository.Id, "D", out Guid id) && id != Guid.Empty
+                && !clonedIds.Contains(id)
+                && !SharedMediaHostedRepositories.IsMedia(repository)
+                && !_sharedMediaRepositories.Contains(id))
+            {
                 hosted.TryAdd(id, repository);
+            }
         }
 
         var localPaths = files.ToHashSet(StringComparer.Ordinal);
