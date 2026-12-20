@@ -92,13 +92,21 @@ internal sealed class PageBackdrop(nint pointer, int width, int height)
 }
 
 /// <summary>One rendered frame: the pixels were written to the buffer the caller handed in.</summary>
+/// <param name="Stamp">
+/// What names the frame in a later request that asks whether the page is as it was when it drew it; 0 when the page cannot tell at this time.
+/// </param>
+/// <param name="Unchanged">
+/// The page is as it was when it drew the frame that the request named, so nothing was drawn and the target holds nothing of this request.
+/// </param>
 internal sealed record PageFrameResult(
     int PixelWidth,
     int PixelHeight,
     double SeekMilliseconds,
     double PaintMilliseconds,
     IReadOnlyList<string> Warnings,
-    SharedTextureFrame? SharedTexture = null);
+    SharedTextureFrame? SharedTexture = null,
+    long Stamp = 0,
+    bool Unchanged = false);
 
 /// <summary>
 /// One page in an off-screen browser: it is opened once, then asked for its frame at a time.
@@ -154,7 +162,8 @@ internal sealed class PageSession : IPageEvents
         })(
         """;
 
-    private const string BarrierScript = "new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(function () { resolve(true); }); }); })";
+    // Two animation frames of the worker's own: the page's are the ones its scripts ask for, which the watch of the document counts.
+    private const string BarrierScript = "new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); })";
 
     private const string ReadyScript = """
         (function () {
@@ -477,6 +486,229 @@ internal sealed class PageSession : IPageEvents
         })();
         """;
 
+    // Tells whether the page is as it was at the last time it was asked, without drawing it. A frame of a page is the page's state, which a
+    // seek sets, and the browser paints what that state is: so the state is what is watched, and a frame that was drawn for a state stands for
+    // every time the state is the same. It is a count that goes up whenever anything that can change a pixel is seen to have changed since the
+    // question before: a write that the page's own scripts made to the document (what a MutationObserver sees, leaving out a write that
+    // put back what was there), a style sheet that is not what it was, an animation that is not where it was, a scroll that a script made,
+    // a form control that holds another value. Whatever moves without a write, or that is not seen, makes the page one that cannot be told:
+    // a canvas, a video, a frame, an animated picture, an animation that runs on its own, a font or a picture that is still loading, a
+    // shadow tree, a style sheet too big to read each time. The answer is then not stable, and the frame is drawn every time, as it was before.
+    // The worker's own writes (the isolation style, the picture behind the clips) are left out by bracketing them in begin and end.
+    private const string ChangeWatchScript = """
+        (function () {
+          var name = '__beutlChangeWatch';
+          if (Object.prototype.hasOwnProperty.call(window, name)) return;
+          var epoch = 1;
+          var nonce = String(performance.timeOrigin);
+          var queue = [];
+          var touched = false;
+          var opaque = '';
+          var previous = null;
+          var shadowsLooked = false;
+          var observer = null;
+          var absorb = function (list) {
+            for (var i = 0; i < list.length; i++) queue.push(list[i]);
+            // Nobody asked for a long while, and the page wrote a great deal: that it did is all there is to remember.
+            if (queue.length > 20000) { queue.length = 0; touched = true; }
+          };
+          try {
+            observer = new MutationObserver(absorb);
+            observer.observe(document, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
+          } catch (e) { opaque = 'no observer'; }
+
+          // A scroll position is not written to the document, so the scripts that set it say so.
+          var touch = function () { touched = true; };
+          var wrap = function (target, key) {
+            var d = Object.getOwnPropertyDescriptor(target, key);
+            if (!d) return;
+            try {
+              if (typeof d.value === 'function') {
+                var original = d.value;
+                Object.defineProperty(target, key, { value: function () { touch(); return original.apply(this, arguments); }, writable: true, configurable: true, enumerable: d.enumerable });
+              } else if (d.set) {
+                var setter = d.set;
+                Object.defineProperty(target, key, { get: d.get, set: function (v) { touch(); return setter.call(this, v); }, configurable: true, enumerable: d.enumerable });
+              }
+            } catch (e) { opaque = 'no hook'; }
+          };
+          ['scrollTop', 'scrollLeft', 'scroll', 'scrollTo', 'scrollBy', 'scrollIntoView'].forEach(function (key) { wrap(Element.prototype, key); });
+          ['scroll', 'scrollTo', 'scrollBy'].forEach(function (key) { wrap(window, key); });
+          // A shadow tree has its own writes, which the observer of the document does not see.
+          var attach = Element.prototype.attachShadow;
+          if (typeof attach === 'function') {
+            Element.prototype.attachShadow = function () { opaque = 'shadow tree'; return attach.apply(this, arguments); };
+          }
+          // What a page sets in motion for the next frame is drawn in the frame that the worker draws, and is not there when it is asked
+          // whether the page changed: a seek that leaves its writes to an animation frame, a box that is measured and then laid out again.
+          // A frame that the page asks for from outside the frame of another (a seek, an event) is such a thing; one asked for from inside is
+          // a page that keeps drawing by itself, and what it writes is seen as writes. A box that is observed is laid out again after a seek
+          // in a callback that runs in the frame, so a page that observes boxes cannot be told.
+          var nativeFrame = window.requestAnimationFrame;
+          var inFrame = 0;
+          var scheduled = 0;
+          if (typeof nativeFrame === 'function') {
+            window.requestAnimationFrame = function (callback) {
+              if (inFrame === 0) scheduled++;
+              return nativeFrame.call(window, function (time) {
+                inFrame++;
+                try { return callback(time); } finally { inFrame--; }
+              });
+            };
+          }
+          ['ResizeObserver', 'IntersectionObserver'].forEach(function (key) {
+            var Native = window[key];
+            if (typeof Native !== 'function') return;
+            var Watched = function () { opaque = key; return Reflect.construct(Native, arguments, new.target || Watched); };
+            Watched.prototype = Native.prototype;
+            window[key] = Watched;
+          });
+
+          // What the writes since the question before come to: a node that came or went counts, except where one text was taken out and an
+          // equal one put in its place (what setting the text of an element to what it has does); and so does a value that is not the one it
+          // was, where the value at the start of the writes is the old value of the first record of it. A write to what is not in the
+          // document paints nothing; where it is put in, a record of the document says so.
+          var replacedByTheSame = function (plan) {
+            var gone = plan.removed.filter(function (n) { return plan.added.indexOf(n) < 0; });
+            var came = plan.added.filter(function (n) { return plan.removed.indexOf(n) < 0; });
+            if (gone.length !== 1 || came.length !== 1 || gone[0].nodeType !== 3 || came[0].nodeType !== 3) return false;
+            var from = plan.removedAt[plan.removed.indexOf(gone[0])];
+            var to = plan.addedAt[plan.added.indexOf(came[0])];
+            return gone[0].data === came[0].data && from.before === to.before && from.after === to.after;
+          };
+          var written = function (records) {
+            var first = new Map();
+            var plans = new Map();
+            for (var i = 0; i < records.length; i++) {
+              var r = records[i];
+              if (r.type === 'childList') {
+                if (!r.target.isConnected) continue;
+                var plan = plans.get(r.target);
+                if (!plan) { plan = { removed: [], removedAt: [], added: [], addedAt: [] }; plans.set(r.target, plan); }
+                var context = { before: r.previousSibling, after: r.nextSibling };
+                for (var a = 0; a < r.removedNodes.length; a++) { plan.removed.push(r.removedNodes[a]); plan.removedAt.push(context); }
+                for (var b = 0; b < r.addedNodes.length; b++) { plan.added.push(r.addedNodes[b]); plan.addedAt.push(context); }
+                continue;
+              }
+              if (!r.target.isConnected) continue;
+              var list = first.get(r.target);
+              if (!list) { list = []; first.set(r.target, list); }
+              var key = r.type === 'attributes' ? '@' + (r.attributeNamespace || '') + '|' + r.attributeName : '#';
+              var known = false;
+              for (var k = 0; k < list.length; k++) if (list[k].key === key) { known = true; break; }
+              if (!known) list.push({ key: key, name: r.attributeName, ns: r.attributeNamespace, old: r.oldValue });
+            }
+            var changed = false;
+            plans.forEach(function (plan) {
+              if (!changed && !replacedByTheSame(plan)) changed = true;
+            });
+            if (changed) return true;
+            first.forEach(function (list, target) {
+              if (changed) return;
+              for (var j = 0; j < list.length; j++) {
+                var item = list[j];
+                var now = item.key === '#' ? target.data : (item.ns ? target.getAttributeNS(item.ns, item.name) : target.getAttribute(item.name));
+                if (now !== item.old) { changed = true; return; }
+              }
+            });
+            return changed;
+          };
+
+          var dynamic = 'canvas,video,audio,iframe,frame,object,embed,marquee,animate,animateTransform,animateMotion,set,'
+            + 'img[src*=".gif" i],img[src*=".apng" i],img[src^="data:image/gif" i],[style*=".gif" i],[style*=".apng" i],[style*="image/gif" i]';
+          var animatedPicture = /\.gif\b|\.apng\b|image\/gif/i;
+
+          var hash = function (h, text) {
+            for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+            return h;
+          };
+
+          // Why the page cannot be told, or an empty string; and what the state is that is read: where the animations are, what the style
+          // sheets say, what the form controls hold.
+          var look = function () {
+            if (opaque) return { why: opaque };
+            if (!shadowsLooked) {
+              shadowsLooked = true;
+              var all = document.getElementsByTagName('*');
+              for (var a = 0; a < all.length; a++) if (all[a].shadowRoot) { opaque = 'shadow tree'; return { why: opaque }; }
+            }
+            if (document.fonts && document.fonts.status !== 'loaded') return { why: 'fonts' };
+            var images = document.images;
+            for (var i = 0; i < images.length; i++) if (!images[i].complete) return { why: 'picture' };
+            if (document.querySelector(dynamic)) return { why: 'dynamic element' };
+            var h = 2166136261;
+            var animations = document.getAnimations ? document.getAnimations() : [];
+            for (var n = 0; n < animations.length; n++) {
+              var animation = animations[n];
+              if (animation.playState === 'running' || animation.playState === 'pending') return { why: 'animation' };
+              var timing = null;
+              try { timing = animation.effect && animation.effect.getComputedTiming ? animation.effect.getComputedTiming() : null; } catch (e) { }
+              h = hash(h, timing ? timing.phase + ':' + timing.progress + ':' + timing.currentIteration : 'time:' + animation.currentTime);
+            }
+            var sheets = [];
+            for (var s = 0; s < document.styleSheets.length; s++) sheets.push(document.styleSheets[s]);
+            var adopted = document.adoptedStyleSheets || [];
+            for (var d = 0; d < adopted.length; d++) sheets.push(adopted[d]);
+            var count = 0;
+            for (var t = 0; t < sheets.length; t++) {
+              // The style that hides the clips that are not drawn is the worker's, and says what is drawn, which the question is about
+              // for each part of the page apart: it is not the state of the page.
+              if (sheets[t].ownerNode && sheets[t].ownerNode.id === 'hf-clip-isolation') continue;
+              var rules = null;
+              try { rules = sheets[t].cssRules; } catch (e) { continue; }
+              if (!rules) continue;
+              for (var u = 0; u < rules.length; u++) {
+                var text = rules[u].cssText;
+                if (animatedPicture.test(text)) return { why: 'animated picture' };
+                h = hash(h, text);
+                if (++count > 4000) return { why: 'style sheet' };
+              }
+            }
+            h = hash(h, String(document.fonts ? document.fonts.size : 0));
+            var controls = document.querySelectorAll('input,textarea,select');
+            for (var c = 0; c < controls.length; c++) {
+              var control = controls[c];
+              h = hash(h, control.value + '|' + control.checked + '|' + control.selectedIndex);
+            }
+            return { why: '', state: h + ':' + count };
+          };
+
+          var api = {
+            // The animation frame of the worker, which is not the page's: it is not told to the page.
+            frame: function (callback) { return nativeFrame.call(window, callback); },
+            // The writes of the page that are waiting are the page's, and are kept; what the worker writes next is not.
+            begin: function () { if (observer) absorb(observer.takeRecords()); },
+            end: function () { if (observer) observer.takeRecords(); },
+            probe: function () {
+              if (observer) absorb(observer.takeRecords());
+              var records = queue;
+              queue = [];
+              var seen = look();
+              var cause = touched ? 'a script scrolled'
+                : scheduled > 0 ? 'an animation frame was asked for'
+                : previous === null ? 'first question'
+                : written(records) ? 'a write to the document'
+                : seen.why !== '' ? 'cannot be told'
+                : seen.state !== previous ? 'a style sheet, an animation, a control or the fonts'
+                : '';
+              touched = false;
+              scheduled = 0;
+              previous = seen.why === '' ? seen.state : null;
+              if (cause !== '') epoch++;
+              return { doc: nonce, epoch: epoch, stable: seen.why === '', why: seen.why, cause: cause };
+            }
+          };
+          Object.defineProperty(window, name, { value: api, writable: false, configurable: false, enumerable: false });
+        })();
+        """;
+
+    // Brackets the worker's own writes to the document, so that they are not taken for the page's.
+    private const string WatchBegin = "(function () { var w = window.__beutlChangeWatch; if (w) w.begin(); try { return (";
+
+    private const string WatchEnd = "); } finally { if (w) w.end(); } })()";
+
+    private const string ProbeScript = "(function () { var w = window.__beutlChangeWatch; return w ? w.probe() : null; })()";
+
     // Defines what a HyperFrames page reads before its own scripts run: the values of the variables, and a getVariables()
     // that merges them over the declared defaults, as HyperFrames' runtime does. A page that brings its own runtime replaces
     // the object; nothing here is known to the page by name. The values go in as the text of a JSON string that is parsed
@@ -510,6 +742,13 @@ internal sealed class PageSession : IPageEvents
 
     private static readonly bool s_trace = Environment.GetEnvironmentVariable("BEUTL_CEF_TRACE") == "1";
 
+    // BEUTL_HTML_REUSE=0 turns off what lets a frame that the page would draw again stand for the one before it: the page is then drawn
+    // every time, as it was before.
+    private static readonly bool s_watchChanges = Environment.GetEnvironmentVariable("BEUTL_HTML_REUSE") != "0";
+
+    // The parts of a page that have a frame to compare with; more than this are the pages of an editor that asks for many different ones.
+    private const int MaxPaintRecords = 32;
+
     // BEUTL_CEF_CHECK_REFS=1 makes a closing page wait until CEF has let go of its browser, and write whether it did. A reference that
     // a callback received and did not release keeps the browser for good, so this is how the tests tell that none was left.
     private static readonly bool s_checkReferences = Environment.GetEnvironmentVariable("BEUTL_CEF_CHECK_REFS") == "1";
@@ -541,9 +780,16 @@ internal sealed class PageSession : IPageEvents
     private string? _sharedTextureNote;
     private string? _loadedVariablesJson;
     private bool _isolationApplied;
+    // What the page was when each part of it was last drawn: the frame's stamp, and the state that the watch of the document gave then.
+    private readonly Dictionary<string, PaintRecord> _paints = [];
+    private long _nextStamp;
     private string? _bootstrapId;
     private string? _fault;
     private bool _closing;
+
+    private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
+
+    private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
 
     public PageSession(PageOptions options)
     {
@@ -608,6 +854,11 @@ internal sealed class PageSession : IPageEvents
         await CallAsync("Page.enable", "{}", ct);
         await CallAsync("Runtime.enable", "{}", ct);
         await AddScriptAsync(IsolationScript, ct);
+        if (s_watchChanges)
+        {
+            await AddScriptAsync(ChangeWatchScript, ct);
+        }
+
         await InstallBootstrapAsync(_options.VariablesJson, ct);
 
         PageInfo info = await LoadAsync(ct);
@@ -771,6 +1022,19 @@ internal sealed class PageSession : IPageEvents
     public async Task<PageFrameResult> RenderAsync(
         double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
         PageBackdrop? backdrop, CancellationToken ct)
+        => await RenderAsync(seconds, variablesJson, selection, destination, capacity, requirePixels, backdrop, since: 0, ct);
+
+    /// <summary>
+    /// Draws the parts that <paramref name="selection"/> names as the render above does, unless <paramref name="since"/> is the stamp of
+    /// the frame of the same parts that the page drew last, and the page is as it was then: nothing is drawn, and the result says so.
+    /// </summary>
+    /// <remarks>
+    /// "As it was" is what the watch of the document says after the seek of this request (see <see cref="ChangeWatchScript"/>); a page that
+    /// cannot be told gives no stamp, so that it is drawn every time. A render over a picture is never taken for another.
+    /// </remarks>
+    public async Task<PageFrameResult> RenderAsync(
+        double seconds, string? variablesJson, ClipSelection? selection, nint destination, int capacity, bool requirePixels,
+        PageBackdrop? backdrop, long since, CancellationToken ct)
     {
         if (_fault is not null)
         {
@@ -789,11 +1053,26 @@ internal sealed class PageSession : IPageEvents
         var watch = Stopwatch.StartNew();
         await SeekAsync(seconds, variablesJson, ct);
 
+        string selected = SerializeSelection(selection);
         // After the seek, which can build the clips of the page, and before the paint that shows them.
         if (selection is not null || _isolationApplied)
         {
-            await EvaluateAsync(IsolationStyleScript + SerializeSelection(selection) + ")", awaitPromise: false, ct);
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + selected + ")" + WatchEnd, awaitPromise: false, ct);
             _isolationApplied = selection is not null;
+        }
+
+        // Is the page as it was when this part of it was drawn? A render over a picture is the page over what was behind it, which is
+        // not the page.
+        WatchState? state = backdrop is null && s_watchChanges ? await ProbeAsync(ct) : null;
+        if (state is { Stable: true } stable
+            && since != 0
+            && _paints.TryGetValue(selected, out PaintRecord record)
+            && record.Stamp == since
+            && record.Epoch == stable.Epoch
+            && string.Equals(record.Doc, stable.Doc, StringComparison.Ordinal))
+        {
+            return new PageFrameResult(
+                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.ToArray(), Stamp: since, Unchanged: true);
         }
 
         if (backdrop is not null)
@@ -844,7 +1123,49 @@ internal sealed class PageSession : IPageEvents
         }
 
         double paintMs = watch.Elapsed.TotalMilliseconds;
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported);
+        long stamp = 0;
+        if (state is { Stable: true } painted)
+        {
+            if (_paints.Count >= MaxPaintRecords)
+            {
+                _paints.Clear();
+            }
+
+            stamp = ++_nextStamp;
+            _paints[selected] = new PaintRecord(stamp, painted.Doc, painted.Epoch);
+        }
+
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported, stamp);
+    }
+
+    // The watch of the document says whether it is as it was at the question before. Null where there is no watch, which is a page
+    // that replaced it or a document that was not made for it: that page is drawn every time.
+    private async Task<WatchState?> ProbeAsync(CancellationToken ct)
+    {
+        try
+        {
+            JsonElement answer = await EvaluateAsync(ProbeScript, awaitPromise: false, ct);
+            if (answer.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            bool stable = answer.GetProperty("stable").GetBoolean();
+            if (s_trace)
+            {
+                string said = stable
+                    ? $"the page is as it was: {(answer.GetProperty("cause").GetString() is { Length: > 0 } cause ? "no, " + cause : "yes")}"
+                    : $"the page cannot be told to be as it was: {answer.GetProperty("why").GetString()}";
+                WorkerLog.Information(said);
+                _warnings.Add(said);
+            }
+
+            return new WatchState(answer.GetProperty("doc").GetString() ?? "", answer.GetProperty("epoch").GetInt64(), stable);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
     }
 
     // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
@@ -905,7 +1226,7 @@ internal sealed class PageSession : IPageEvents
         // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
         if (_isolationApplied)
         {
-            await EvaluateAsync(IsolationStyleScript + "null)", awaitPromise: false, ct);
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
             _isolationApplied = false;
         }
 
@@ -1139,7 +1460,7 @@ internal sealed class PageSession : IPageEvents
         // A clip that was drawn alone before is measured as the page has it.
         if (_isolationApplied)
         {
-            await EvaluateAsync(IsolationStyleScript + "null)", awaitPromise: false, ct);
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
             _isolationApplied = false;
         }
 
@@ -1189,8 +1510,9 @@ internal sealed class PageSession : IPageEvents
     {
         await InstallBootstrapAsync(variablesJson, ct);
         await LoadAsync(ct);
-        // A new document has none of the style the old one had.
+        // A new document has none of the style the old one had, and is none of the states that frames were drawn for.
         _isolationApplied = false;
+        _paints.Clear();
     }
 
     // The script that runs in every document before its own scripts do. A set of values is one script; the one before it goes.

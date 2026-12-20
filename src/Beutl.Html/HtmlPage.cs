@@ -97,6 +97,12 @@ public sealed class HtmlPageFrame : IDisposable
 
     public int PixelHeight { get; }
 
+    /// <summary>
+    /// What names this frame to the page that drew it, in a later <see cref="HtmlPage.RenderIfChangedAsync"/>; 0 when the page cannot tell,
+    /// at the time of this frame, whether it has changed since.
+    /// </summary>
+    public long Stamp { get; internal set; }
+
     public HtmlFrameTimings Timings { get; }
 
     /// <summary>What the page reported while drawing, such as scripts that threw and requests that were blocked.</summary>
@@ -532,11 +538,47 @@ public sealed class HtmlPage : IAsyncDisposable
                 fact.DescendantBackdrop));
     }
 
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names as <see cref="RenderAsync(double, string?, HtmlClipSet, bool, CancellationToken)"/>
+    /// does, unless the page is as it was when it drew the frame that <paramref name="since"/> names: then nothing is drawn, and that frame is
+    /// the frame at <paramref name="seconds"/>.
+    /// </summary>
+    /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
+    /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
+    /// <param name="clips">What is drawn, as in the render of a set; null draws the whole page. It is the set of the frame of <paramref name="since"/>.</param>
+    /// <param name="requirePixels">Gives the pixels even where the page hands frames over as textures.</param>
+    /// <param name="since">The <see cref="HtmlPageFrame.Stamp"/> of the frame that the caller holds; 0 draws.</param>
+    /// <param name="ct">Cancels the wait.</param>
+    /// <returns>The frame, or null when the page is as it was when it drew the frame of <paramref name="since"/>.</returns>
+    /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
+    /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
+    public Task<HtmlPageFrame?> RenderIfChangedAsync(
+        double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, long since, CancellationToken ct)
+        => RenderCoreAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipIds = clips is null ? null : [.. clips.ClipIds],
+                IncludePage = clips?.IncludesPage ?? false,
+                Slot = 0,
+                RequirePixels = requirePixels,
+                Since = since,
+            },
+            beforeRequest: null,
+            ct);
+
     private Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
         => RenderAsync(frameRequest, beforeRequest: null, ct);
 
-    // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
+    // A request that does not name a frame to compare with is always answered with one.
     private async Task<HtmlPageFrame> RenderAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
+        => await RenderCoreAsync(frameRequest, beforeRequest, ct)
+           ?? throw new HtmlRenderException("The worker said that the page had not changed, and was not asked.");
+
+    // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
+    private async Task<HtmlPageFrame?> RenderCoreAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed != 0, this);
         if (!IsUsable)
@@ -562,6 +604,11 @@ public sealed class HtmlPage : IAsyncDisposable
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
 
+            if (response.Unchanged)
+            {
+                return null;
+            }
+
             if (response.SharedTexture is { } shared)
             {
                 if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
@@ -574,7 +621,10 @@ public sealed class HtmlPage : IAsyncDisposable
                 return new HtmlPageFrame(
                     texture,
                     new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, 0, worker),
-                    response.Warnings);
+                    response.Warnings)
+                {
+                    Stamp = response.Stamp,
+                };
             }
 
             int length = checked(response.PixelWidth * response.PixelHeight * 4);
@@ -595,7 +645,10 @@ public sealed class HtmlPage : IAsyncDisposable
                 response.PixelWidth,
                 response.PixelHeight,
                 new HtmlFrameTimings(response.SeekMilliseconds, response.PaintMilliseconds, response.TotalMilliseconds, transfer, worker + transfer),
-                response.Warnings);
+                response.Warnings)
+            {
+                Stamp = response.Stamp,
+            };
         }
         finally
         {

@@ -58,6 +58,52 @@ public sealed class HtmlClipRenderTests
     }
 
     [Test]
+    public void A_page_that_is_as_it_was_is_drawn_once_and_shows_the_same_picture_for_the_frames_that_follow()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 5, SupportsReuse = true, AsItWas = static (_, _) => true };
+        HtmlClip clip = CreateClip();
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            using Bitmap first = RenderFrame(renderer, 0.5);
+            using Bitmap second = RenderFrame(renderer, 0.5 + (1 / 30.0));
+            using Bitmap third = RenderFrame(renderer, 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderCount, Is.EqualTo(1));
+                // The page was at 0.5 when it drew the frame, and it is that frame that is shown.
+                AssertNear(Pixel(first, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
+                AssertNear(Pixel(second, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
+                AssertNear(Pixel(third, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
+            }
+        });
+    }
+
+    [Test]
+    public void A_page_that_moves_is_drawn_for_every_frame_whatever_it_is_asked()
+    {
+        // The page says it is as it was only where it is the same time; every frame is another time.
+        var provider = new FakeHtmlPageProvider { Duration = 5, SupportsReuse = true, AsItWas = static (drawn, now) => drawn == now };
+        HtmlClip clip = CreateClip();
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            using Bitmap first = RenderFrame(renderer, 0.5);
+            using Bitmap second = RenderFrame(renderer, 0.5 + (1 / 30.0));
+            using Bitmap third = RenderFrame(renderer, 1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderCount, Is.EqualTo(3));
+                AssertNear(Pixel(first, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5), 40, 0));
+                AssertNear(Pixel(second, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(0.5 + (1 / 30.0)), 40, 0));
+                AssertNear(Pixel(third, 8, 24), Color.FromRgb(FakeHtmlPageProvider.RedAt(1), 40, 0));
+            }
+        });
+    }
+
+    [Test]
     public void What_the_page_leaves_empty_stays_transparent()
     {
         var provider = new FakeHtmlPageProvider();
@@ -274,6 +320,8 @@ public sealed class HtmlClipRenderTests
     public void Two_clips_of_one_page_at_one_time_are_two_frames_and_one_open_page()
     {
         var provider = new FakeHtmlPageProvider { Duration = 10 };
+        // A page that is asked for twice at once is opened a second time, in a lane of its own, when the machine has the room; here it is not.
+        HtmlFrameService.For(provider).MaxLanes = 1;
         HtmlClip a = CreateClip();
         a.ClipId.Value = "a";
         HtmlClip b = CreateClip();

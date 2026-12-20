@@ -223,6 +223,33 @@ public interface IHtmlPage : IDisposable
         => throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
 
     /// <summary>
+    /// Whether the page can say that it is as it was when it drew a frame, so that the frame stands for the frame at another time
+    /// (<see cref="RenderFrameIfChanged"/>). Without it, a frame is drawn for every time that is asked for.
+    /// </summary>
+    bool SupportsReuse => false;
+
+    /// <summary>
+    /// Draws the page as <see cref="RenderFrame(double, string?, HtmlClipSet, CancellationToken)"/> does, unless the page, put at
+    /// <paramref name="seconds"/>, is as it was when it drew <paramref name="previous"/>: it paints the same pixels then, and nothing is drawn.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clips">What is drawn; null draws the whole page. It is what <paramref name="previous"/> drew.</param>
+    /// <param name="previous">A frame that this page drew of the same parts with the same variables, which the caller still holds.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>
+    /// The frame, which the caller owns; or null when the page is as it was when it drew <paramref name="previous"/>, which is then the frame
+    /// of <paramref name="seconds"/>. A page says null only if it is sure: whatever it cannot tell, such as a canvas that a script paints, is
+    /// drawn. The default draws every time.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    HtmlFrame? RenderFrameIfChanged(
+        double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+        => clips is null
+            ? RenderFrame(seconds, variablesJson, cancellationToken)
+            : RenderFrame(seconds, variablesJson, clips, cancellationToken);
+
+    /// <summary>
     /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
     /// drawing the page.
     /// </summary>

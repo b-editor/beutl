@@ -7,9 +7,11 @@ namespace Beutl.Html.Tests;
 /// Counts what a real browser is asked to draw, and can be told to draw one clip at a time, as the engine does with a provider that
 /// does not draw several clips in one render. It is the seam for "one render per frame".
 /// </summary>
-internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool supportsClipSets = true, bool supportsBackdrop = true) : IHtmlPageProvider
+internal sealed class CountingHtmlPageProvider(
+    IHtmlPageProvider inner, bool supportsClipSets = true, bool supportsBackdrop = true, bool supportsReuse = false) : IHtmlPageProvider
 {
     private readonly Lock _lock = new();
+    private readonly List<IHtmlPage> _pages = [];
 
     /// <summary>What each draw was asked for: the time, and the parts of the page; null for the whole page.</summary>
     public List<(double Seconds, HtmlClipSet? Parts)> Draws { get; } = [];
@@ -21,6 +23,11 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
     public List<(double Seconds, bool Styles)> Questions { get; } = [];
 
     public int Opened { get; private set; }
+
+    /// <summary>How many times a page was asked whether it is as it was, and how many times it said so; those frames are not draws.</summary>
+    public int Compared { get; private set; }
+
+    public int AsItWas { get; private set; }
 
     public int DrawCount
     {
@@ -36,6 +43,9 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
     public bool SupportsClipSets { get; } = supportsClipSets && inner.SupportsClipSets;
 
     public bool SupportsBackdrop { get; } = supportsBackdrop && inner.SupportsBackdrop;
+
+    /// <summary>Whether the pages are asked whether they are as they were, and a draw that they did not make is not one.</summary>
+    public bool SupportsReuse { get; } = supportsReuse;
 
     /// <summary>The parts of each draw over a picture of what is behind them, with the time.</summary>
     public List<(double Seconds, HtmlClipSet Parts)> DrawsOver { get; } = [];
@@ -55,9 +65,26 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
         lock (_lock)
         {
             Opened++;
+            _pages.Add(page);
         }
 
         return new Page(this, page);
+    }
+
+    /// <summary>Closes every page that was opened through this, for a test that is done with them.</summary>
+    public void CloseAll()
+    {
+        IHtmlPage[] pages;
+        lock (_lock)
+        {
+            pages = [.. _pages];
+            _pages.Clear();
+        }
+
+        foreach (IHtmlPage page in pages)
+        {
+            page.Dispose();
+        }
     }
 
     private sealed class Page(CountingHtmlPageProvider owner, IHtmlPage page) : IHtmlPage
@@ -109,6 +136,29 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
         }
 
         public bool SupportsBackdrop => owner.SupportsBackdrop && page.SupportsBackdrop;
+
+        // Only where the test asks for it: the page's own answer, and a draw that it did not make is not counted as one.
+        public bool SupportsReuse => owner.SupportsReuse && page.SupportsReuse;
+
+        public HtmlFrame? RenderFrameIfChanged(
+            double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+        {
+            HtmlFrame? frame = page.RenderFrameIfChanged(seconds, variablesJson, clips, previous, cancellationToken);
+            lock (owner._lock)
+            {
+                owner.Compared++;
+                if (frame is null)
+                {
+                    owner.AsItWas++;
+                }
+                else
+                {
+                    owner.Draws.Add((seconds, clips));
+                }
+            }
+
+            return frame;
+        }
 
         // A draw over what is behind the clips counts as a draw of its parts, and is told apart in a list of its own.
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)

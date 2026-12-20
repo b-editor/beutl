@@ -369,6 +369,32 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             return true;
         }
 
+        /// <summary>
+        /// The frame that this clip asks for when it is drawn, which the scene can have drawn ahead of it together with the frames of the other
+        /// clips of the page. False for a clip that draws nothing of its own (it is drawn by the clip of its group), for one that is drawn over
+        /// a picture of what is behind it, which is known only when that is drawn, and for one that cannot be drawn at all.
+        /// </summary>
+        internal bool TryGetFrameJob(out IHtmlPageProvider provider, out HtmlFrameService.FrameJob job)
+        {
+            provider = null!;
+            job = default;
+            if (!IsEnabled
+                || _isThumbnail
+                || _provider is not { } owner
+                || _plannedRequest is not { } request
+                || Source is not { IsOffline: false } source
+                || !(_group?.DrawsGroup ?? true)
+                || _group is { Reading.Kind: HtmlReadKind.LastResort })
+            {
+                return false;
+            }
+
+            provider = owner;
+            job = new HtmlFrameService.FrameJob(
+                request, source.Revision, PageSeconds, _frameRate, _variablesJson, _group?.Clips ?? HtmlClipSet.FromClipId(ClipId), _cancellationToken);
+            return true;
+        }
+
         /// <summary>Whether the pages of this clip can be drawn over a picture of what is behind them, which a last resort asks of them.</summary>
         internal bool CanReadBackdrop => _provider is { SupportsBackdrop: true };
 
@@ -775,12 +801,12 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             public bool Update(
                 Resource clip, HtmlPageRequest request, IHtmlPageProvider provider, Size size, HtmlClipSet? parts, bool draws)
             {
-                if (clip.Compare(_clip)
-                    && request == _request
+                bool sameAsked = request == _request
                     && ReferenceEquals(provider, _provider)
                     && size == _size
                     && Equals(parts, _parts)
-                    && draws == _draws)
+                    && draws == _draws;
+                if (sameAsked && clip.Compare(_clip))
                 {
                     return false;
                 }
@@ -790,7 +816,14 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 _size = size;
                 _parts = parts;
                 _draws = draws;
+                HtmlFrame? before = _frame?.Value;
                 Fetch(clip);
+                // A page that is as it was gives the frame it gave before, and what was drawn of it stays what is drawn.
+                if (sameAsked && before is not null && ReferenceEquals(before, _frame?.Value))
+                {
+                    return false;
+                }
+
                 MarkChanged();
                 return true;
             }
