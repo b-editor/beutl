@@ -293,8 +293,7 @@ public sealed class ApplyEditHistoryScopeTests
         }
     }
 
-    [TestCase(nameof(Element.EnterTransition), false)]
-    [TestCase(nameof(Element.ExitTransition), false)]
+    // A changed transition is applied in place, which ApplyEditTransitionsInPlaceTests covers.
     [TestCase(nameof(CustomSerializedTransformElement.CustomTransform), false)]
     [TestCase(nameof(Element.EnterTransition), true)]
     [TestCase(nameof(Element.ExitTransition), true)]
@@ -315,14 +314,7 @@ public sealed class ApplyEditHistoryScopeTests
         if (!remove)
         {
             value = DocumentJson.Serialize((ICoreSerializable)original[propertyName]!);
-            if (propertyName == nameof(CustomSerializedTransformElement.CustomTransform))
-            {
-                value[nameof(TranslateTransform.X)] = 50;
-            }
-            else
-            {
-                value[nameof(ClipTransition.Duration)] = DocumentJson.SerializeNode(MediaTime.FromSeconds(1));
-            }
+            value[nameof(TranslateTransform.X)] = 50;
         }
 
         using var session = new AgentToolkitTestSession(scene);
@@ -352,10 +344,6 @@ public sealed class ApplyEditHistoryScopeTests
             Assert.That(applied, Is.Not.SameAs(original[propertyName]));
             Assert.That(remove ? applied is null : JsonNode.DeepEquals(
                 DocumentJson.Serialize((ICoreSerializable)applied!), value), Is.True);
-            if (applied is ClipTransition transition)
-            {
-                Assert.That(transition.TimeRange.Value, Is.EqualTo(element.Range));
-            }
             foreach ((string name, Func<object?> property) in properties.Where(pair => pair.Key != propertyName))
             {
                 Assert.That(property(), Is.SameAs(original[name]));
