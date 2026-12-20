@@ -212,6 +212,9 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <summary>Whether the worker this page was opened in is still the one running.</summary>
     public bool IsUsable => _disposed == 0 && _process.IsRunning && _process.Generation == _generation;
 
+    // The name the worker opened the shared buffer by, which nothing can open again once both ends have it.
+    internal string BufferName => _buffer.Name;
+
     internal static async Task<HtmlPage> OpenAsync(HtmlWorkerProcess process, HtmlPageOptions options, CancellationToken ct)
     {
         if (options.Width <= 0 || options.Height <= 0)
@@ -251,7 +254,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 ct);
 
             // Both ends have the mapping now; a name left behind would outlive a crash of either.
-            buffer.UnlinkPosixBackingName();
+            buffer.UnlinkBacking();
             return new HtmlPage(process, connection, generation, opened, buffer, options.FrameTimeout);
         }
         catch

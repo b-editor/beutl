@@ -23,6 +23,10 @@ public sealed class OpenFileResponse
     public string? VideoSharedMemoryName { get; set; }
     public string? AudioSharedMemoryName { get; set; }
 
+    // The size of the audio buffer, which a read never outgrows: the host maps all of it when it first opens the buffer, and
+    // then no read opens it by name again. 0 when the worker does not say (an older worker).
+    public long AudioBufferSize { get; set; }
+
     // Video stream info
     public string? VideoCodecName { get; set; }
     public long VideoNumFrames { get; set; }

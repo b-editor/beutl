@@ -1,4 +1,6 @@
-﻿namespace Beutl.Html.Tests;
+﻿using Beutl.FFmpegIpc.SharedMemory;
+
+namespace Beutl.Html.Tests;
 
 /// <summary>Draws real pages with CEF. They skip, saying so, on a machine where CEF is not installed.</summary>
 [TestFixture]
@@ -60,6 +62,34 @@ public class HtmlRenderingTests
         FrameAssert.AssertPixel(atOne, 150, 100, 0, 0, 0, 0);
         Assert.That(at0.Pixels.Span.SequenceEqual(atHalf.Pixels.Span), Is.False);
         Assert.That(atHalf.Pixels.Span.SequenceEqual(atOne.Pixels.Span), Is.False);
+    }
+
+    // The editor owns the page's buffer and the worker opens it. Once the worker has, nothing needs the name, and an editor that
+    // crashes with pages open must not leave the buffers behind (#5806).
+    [Test]
+    [Platform(Exclude = "Win", Reason = "A Windows section has no name to remove: it vanishes with its last handle.")]
+    public async Task An_open_page_has_no_name_left_for_its_shared_buffer()
+    {
+        await using HtmlPage page = await Open("seek-box");
+
+        Assert.That(CanOpenBuffer(page.BufferName), Is.False, "the buffer can still be opened by its name");
+        // The two ends go on sharing the pages.
+        using HtmlPageFrame frame = await page.RenderAsync(0.5);
+        FrameAssert.AssertPixel(frame, 150, 100, 0, 0, 255, 255);
+    }
+
+    private static bool CanOpenBuffer(string name)
+    {
+        try
+        {
+            SharedMemoryBuffer.Open(name, 1).Dispose();
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            // Neither a POSIX shared memory object nor a backing file has the name.
+            return false;
+        }
     }
 
     [Test]
