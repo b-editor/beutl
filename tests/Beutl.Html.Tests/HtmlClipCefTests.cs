@@ -394,6 +394,29 @@ public sealed class HtmlClipCefTests
         });
     }
 
+    // The first answer to the frame of 0.8 says that the page is as it was and has the report; the draw that follows it has none. The clip
+    // that shows the frame says what the page reported.
+    [Test]
+    public void A_page_that_reports_once_at_a_time_is_said_by_the_clip_that_shows_the_frame()
+    {
+        HtmlClip clip = CreateClip("throws-once");
+
+        Render(clip, (renderer, _) =>
+        {
+            RenderFrame(renderer, 0.2).Dispose();
+            IReadOnlyList<string> drawn = clip.RenderWarnings;
+            RenderFrame(renderer, 0.8).Dispose();
+            IReadOnlyList<string> thrown = clip.RenderWarnings;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Is.Empty);
+                Assert.That(thrown, Has.Some.StartsWith("seek threw: Error: seek went wrong"));
+                Assert.That(clip.RenderError, Is.Null);
+            }
+        });
+    }
+
     private HtmlClip CreateClip(string page) => new() { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder(page)) } };
 
     private static T Variable<T>(HtmlClip clip, string name) where T : HtmlVariable

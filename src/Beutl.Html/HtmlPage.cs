@@ -611,6 +611,7 @@ public sealed class HtmlPage : IAsyncDisposable
             {
                 // The page is as it was, but its seek reported something at this time. That is for the frame of this time to say, which a
                 // frame of an earlier time cannot, so the page is asked to draw.
+                string[] reported = response.Warnings;
                 frameRequest.Since = 0;
                 response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
                     _process,
@@ -620,6 +621,9 @@ public sealed class HtmlPage : IAsyncDisposable
                     frameRequest,
                     _frameTimeout + TimeSpan.FromSeconds(10),
                     ct);
+                // The seek of the second draw is the second at this time: a page that reports once, such as one that throws the first time it
+                // passes a time and remembers that it did, reported it to the first, and the frame says it all the same.
+                response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
             }
 
             double worker = watch.Elapsed.TotalMilliseconds;

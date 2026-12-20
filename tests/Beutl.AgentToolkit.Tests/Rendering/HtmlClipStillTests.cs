@@ -266,6 +266,32 @@ public sealed class HtmlClipStillTests
         });
     }
 
+    // Three pages that each report 20 different things are 60 lines, and a render keeps 50 of them: a still keeps to that as the storyboard and the
+    // export do, and says how many more there were.
+    [Test]
+    public async Task A_still_keeps_at_most_the_warnings_of_a_render_and_says_how_many_more_there_were()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        string[] reports = [.. Enumerable.Range(0, 20).Select(i => $"console: complaint {i}")];
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => reports) };
+        Scene scene = CreateScene(dir, CreateClip(dir, "page-a"));
+        AddClip(scene, dir, CreateClip(dir, "page-b"), zIndex: 1);
+        AddClip(scene, dir, CreateClip(dir, "page-c"), zIndex: 2);
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
+            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+
+        Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
+        string[] notes = [.. still.Value!.Warnings.Where(w => w.EndsWith("more warnings were left out."))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(still.Value.Warnings.Count(w => w.StartsWith("HTML page")), Is.EqualTo(RenderWarningSet.MaxCount));
+            Assert.That(notes, Is.EqualTo(new[] { $"{3 * reports.Length - RenderWarningSet.MaxCount} more warnings were left out." }));
+        });
+    }
+
     [Test]
     public async Task A_page_that_says_something_new_in_every_frame_does_not_fill_the_result_of_an_export()
     {
@@ -529,9 +555,11 @@ public sealed class HtmlClipStillTests
         public string? TakeInstallSummary() => Interlocked.Exchange(ref _summary, null);
     }
 
-    private static HtmlClip CreateClip(string dir)
+    private static HtmlClip CreateClip(string dir) => CreateClip(dir, "page");
+
+    private static HtmlClip CreateClip(string dir, string folder)
     {
-        string page = Path.Combine(dir, "page");
+        string page = Path.Combine(dir, folder);
         Directory.CreateDirectory(page);
         File.WriteAllText(Path.Combine(page, "index.html"), "<html></html>");
         return new HtmlClip { Source = { Value = HtmlSource.Open(page) } };
@@ -555,12 +583,12 @@ public sealed class HtmlClipStillTests
     }
 
     // Another element of the scene, over the first, that shows the same page.
-    private static void AddClip(Scene scene, string dir, HtmlClip clip)
+    private static void AddClip(Scene scene, string dir, HtmlClip clip, int zIndex = 1)
     {
         var element = new Element
         {
             Length = { Value = MediaTime.FromSeconds(1) },
-            ZIndex = { Value = 1 },
+            ZIndex = { Value = zIndex },
             Uri = new Uri(Path.Combine(dir, "element-" + Guid.NewGuid().ToString("N") + ".belm")),
         };
         element.AddObject(clip);

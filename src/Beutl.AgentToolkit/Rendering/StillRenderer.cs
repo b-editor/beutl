@@ -50,7 +50,11 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         }
 
         StillFrameVisibilityAnalysis analysis = AnalyzeFrameVisibility(snapshot);
-        List<string> warnings = [.. analysis.Warnings, .. graphFailures];
+        // What the pages of HTML clips reported is bounded as it is in a storyboard and an export: a render keeps so many distinct warnings.
+        var kept = new RenderWarningSet();
+        kept.AddRange(analysis.Warnings);
+        kept.AddRange(graphFailures);
+        List<string> warnings = [.. kept.ToList()];
         // A render that waited for CEF to be downloaded says so, since it took far longer than a render does.
         if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
         {

@@ -216,6 +216,9 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         // Null where the page says that it is as it was at the frame that the render was asked to compare with.
         private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPageFrame?> render)
         {
+            // What the page reported to the draw that asked for a texture, when the texture could not be opened and the page is drawn again.
+            IReadOnlyList<string> earlier = [];
+
             // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
             if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
             {
@@ -238,6 +241,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     {
                         return Stamped(opened, textured);
                     }
+
+                    earlier = warnings;
                 }
 
                 // This process cannot open the texture, so the page is asked for pixels, from now on as well.
@@ -252,7 +257,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             }
 
             Bitmap bitmap = ReadPixels(pixels, out IReadOnlyList<string> said);
-            return Stamped(HtmlFrame.FromBitmap(bitmap, said), pixels);
+            // The second draw is the second seek at the time, and a page that reports once reported it to the first.
+            return Stamped(HtmlFrame.FromBitmap(bitmap, HtmlWarnings.Join(earlier, said)), pixels);
         }
 
         // The stamp is what the worker answers to a question whether the page is as it was when it drew the frame.

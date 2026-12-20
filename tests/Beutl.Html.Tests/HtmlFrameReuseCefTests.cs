@@ -382,6 +382,34 @@ public sealed class HtmlFrameReuseCefTests
         }
     }
 
+    // The page holds still and throws the first time it is put at a time, and not the second: the answer that says "as it was" is the one
+    // that has the report, and the draw that follows it has none. The frame says it all the same.
+    [Test]
+    public async Task A_page_that_reports_once_at_a_time_still_says_it_when_it_is_drawn_again()
+    {
+        await using HtmlPage page = await new HtmlWorkerClient(_process).OpenPageAsync(new HtmlPageOptions
+        {
+            RootDirectory = CefTestEnvironment.PageFolder("throws-once"),
+            Width = 200,
+            Height = 100,
+        });
+        using HtmlPageFrame first = await page.RenderAsync(0.2, null, (string?)null, CancellationToken.None);
+
+        HtmlPageFrame? reported = await page.RenderIfChangedAsync(0.8, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        // Without being asked whether it changed, the page at the same time throws no more: that is what the report of the frame above stands on.
+        using HtmlPageFrame again = await page.RenderAsync(0.8, null, (string?)null, CancellationToken.None);
+        using (reported)
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(first.Stamp, Is.Not.Zero, "the page can be told");
+                Assert.That(again.Warnings, Is.Empty, "the page reports once at a time");
+                Assert.That(reported, Is.Not.Null, "the frame of 0.8 is the one that carries the report");
+                Assert.That(reported!.Warnings, Has.Some.Contain("seek went wrong"));
+            }
+        }
+    }
+
     [Test]
     public async Task A_page_that_is_asked_about_a_frame_that_another_part_drew_draws_its_own()
     {
