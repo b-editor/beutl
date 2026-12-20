@@ -834,7 +834,7 @@
     <value>Dodano udostępniony folder mediów „{0}”.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Nie udało się wysłać {0} do repozytorium zdalnego. Projekt używa tych plików z tego folderu: {1}</value>
+    <value>Nie udało się przesłać {0} do zdalnego repozytorium. Projekt używa następujących plików z tego folderu: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} więcej</value>
@@ -2912,7 +2912,7 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Śledź historię w Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Zatwierdź wersję…</value>
+    <value>Zapisz wersję…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Wyślij</value>
@@ -3035,7 +3035,7 @@ Przykład: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Nie ma nic nowego do zarejestrowania.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Zatwierdź</value>
+    <value>Zapisz</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>Wersja została zarejestrowana.</value>
@@ -3141,13 +3141,13 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
     <value>Tylko zdalna</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>Przed: {0}, za: {1}</value>
+    <value>{0} do wysłania, {1} do pobrania</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>Zmienione pliki: {0}</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Katalog roboczy czysty</value>
+    <value>Brak niezapisanych zmian wersji</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Wczytaj więcej</value>
@@ -3207,7 +3207,7 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
     <value>Ten projekt współdzieli repozytorium z innymi plikami. Przełączenie gałęzi wyewidencjonowuje całe repozytorium, więc zmienią się także pliki poza projektem.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Projekt zostanie zamknięty i otwarty ponownie po pobraniu aktualizacji typu fast-forward, a bieżąca historia cofania zostanie wyczyszczona. Niezapisane zmiany zostaną najpierw zapisane, odłożone do stashu Git na czas pobierania i przywrócone po jego zakończeniu. Kontynuować?</value>
+    <value>Po pobraniu najnowszych zmian projekt zostanie zamknięty i ponownie otwarty, co wyczyści bieżącą historię cofania. Niezapisane zmiany zostaną najpierw zapisane, tymczasowo odłożone na czas pobierania, a potem przywrócone. Kontynuować?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Operacje na gałęziach i zdalnych repozytoriach dotyczą repozytorium nadrzędnego: {0}</value>
@@ -3228,7 +3228,7 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
     <value>Aktualne</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Opublikuj gałąź…</value>
+    <value>Prześlij gałąź…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pobierz ↓{0}</value>
@@ -3255,7 +3255,7 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
     <value>Stosowanie zmian ze zdalnego repozytorium…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Tworzenie zatwierdzenia…</value>
+    <value>Zapisywanie wersji…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Przywracanie wersji…</value>
@@ -4939,25 +4939,25 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Połącz</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Połącz i opublikuj</value>
+    <value>Połącz i prześlij</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Utwórz i połącz</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Utwórz i opublikuj</value>
+    <value>Utwórz i prześlij</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Spowoduje to zastąpienie bieżącego origin.</value>
+    <value>Spowoduje to zastąpienie bieżącego zdalnego połączenia.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>Bieżący origin uległ zmianie. Otwórz okno ponownie, aby go sprawdzić przed połączeniem.</value>
+    <value>Bieżące zdalne połączenie uległo zmianie. Otwórz ponownie okno dialogowe, aby je sprawdzić przed połączeniem.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin jest już skonfigurowany. Użyj Wyślij, aby opublikować do niego.</value>
+    <value>Zdalne repozytorium jest już skonfigurowane. Użyj Wyślij, aby przesłać do niego.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git wysłałby zmiany do innego repozytorium. Sprawdź adresy URL wysyłania origin przed połączeniem.</value>
+    <value>Git wysłałby zmiany do innego repozytorium. Sprawdź zdalne adresy URL wysyłania przed połączeniem.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Zaloguj się do Beutl</value>
@@ -5134,10 +5134,10 @@ gdy zapisywanie historii jest włączone.</value>
     <value>Wyczyść lokalną pamięć podręczną Git LFS…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Usunąć starsze kopie z pamięci podręcznej dopiero po sprawdzeniu, że origin je ma? Nie zmienia to plików projektu, historii ani magazynu zdalnego. Otwarcie starszych migawek może wymagać pobrania.</value>
+    <value>Usunąć starsze kopie z pamięci podręcznej dopiero po sprawdzeniu, że istnieją w zdalnym repozytorium? Nie zmienia to plików projektu, historii ani zdalnego miejsca. Otwieranie starszych migawek może wymagać ponownego pobrania.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Sprawdzanie lokalnej pamięci podręcznej LFS względem origin…</value>
+    <value>Sprawdzanie lokalnej pamięci podręcznej LFS względem zdalnego repozytorium…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Czyszczenie lokalnej pamięci podręcznej Git LFS zakończone. Magazyn zdalny nie został zmieniony.</value>

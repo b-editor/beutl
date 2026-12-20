@@ -116,18 +116,18 @@
     <value>{0} dosya</value>
   </data>
   <data name="CloneFolder" xml:space="preserve">
-    <value>Klonla</value>
+    <value>İndir</value>
   </data>
   <data name="CloningFolder" xml:space="preserve">
-    <value>{0} klonlanıyor…</value>
+    <value>{0} indiriliyor…</value>
   </data>
   <data name="CloneSignInRequired" xml:space="preserve">
-    <value>{0} öğesini klonlamak için Beutl'da oturum açın.</value>
+    <value>{0} klasörünü indirmek için Beutl'e giriş yapın.</value>
   </data>
   <data name="CloneFailed" xml:space="preserve">
-    <value>{0} klonlanamadı: {1}</value>
+    <value>{0} indirilemedi: {1}</value>
   </data>
   <data name="RemoteMismatch" xml:space="preserve">
-    <value>Bu bilgisayardaki {0} {1} kaynağından geliyor, ancak bu proje {2} olarak kayıtlı. Beutl bu bilgisayardaki klasörü kullanır ve sonraki kayıtta bunun uzak deposunu kaydeder.</value>
+    <value>Bu bilgisayardaki {0} klasörü {1} kaynağından alınmış, ancak bu projede {2} kayıtlı. Beutl bu bilgisayardaki klasörü kullanır ve bir sonraki kayıtta kayıtlı bağlantıyı günceller.</value>
   </data>
 </root>
