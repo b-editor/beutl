@@ -1,4 +1,4 @@
-using Beutl.Html;
+﻿using Beutl.Html;
 
 namespace Beutl.Services;
 
@@ -17,6 +17,7 @@ internal sealed class HtmlRendererInstallNotifier : IDisposable
     private readonly IDisposable _subscription;
     private string? _told;
 
+    /// <summary>Starts telling the person of each failed download that <paramref name="statuses"/> reports, until it is disposed.</summary>
     /// <param name="statuses">What the installation says as it goes on, which <see cref="HtmlRendererStatus.ObserveInstall"/> gives.</param>
     /// <param name="notifications">Where the person is told.</param>
     public HtmlRendererInstallNotifier(IObservable<CefInstallStatus> statuses, INotificationService notifications)

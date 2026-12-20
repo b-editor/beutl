@@ -16,10 +16,13 @@ public sealed class BackgroundCefInstallPolicy(CefInstallService service) : ICef
 
     public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure)
     {
-        CefInstallResult result = service.Start();
+        CefInstallResult result = Ensure(cancellationToken);
         failure = result.Failure;
         return result.Installed;
     }
+
+    /// <summary>Starts the download, or joins the one that is under way, and says so, without waiting for it.</summary>
+    public CefInstallResult Ensure(CancellationToken cancellationToken) => service.Start();
 
     public async Task WaitForInstallAsync(CancellationToken cancellationToken)
         => _ = await service.EnsureAsync(cancellationToken).ConfigureAwait(false);

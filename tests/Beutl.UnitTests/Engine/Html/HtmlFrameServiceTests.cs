@@ -453,25 +453,26 @@ public sealed class HtmlFrameServiceTests
         opened.Release();
     }
 
-    [Test]
-    public void A_browser_that_is_not_installed_is_asked_again_by_the_next_frame()
+    [TestCase(HtmlPageFailure.RendererMissing, TestName = "A_browser_that_is_not_installed_is_asked_again_by_the_next_frame")]
+    [TestCase(HtmlPageFailure.RendererInstalling, TestName = "A_browser_that_is_being_downloaded_is_asked_again_by_the_next_frame")]
+    public void A_browser_that_is_not_there_yet_is_asked_again_by_the_next_frame(HtmlPageFailure kind)
     {
         var provider = new FakeHtmlPageProvider
         {
-            OpenFailure = _ => new HtmlPageException("No browser.", HtmlPageFailure.RendererMissing),
+            OpenFailure = _ => new HtmlPageException("No browser.", kind),
         };
         HtmlFrameService service = HtmlFrameService.For(provider);
 
         HtmlPageException? first = Assert.Throws<HtmlPageException>(() => Frame(service, 0));
         HtmlPageException? second = Assert.Throws<HtmlPageException>(() => Frame(service, 1));
-        // The person installs it between two frames.
+        // The browser is installed between two frames.
         provider.OpenFailure = null;
         Counter<HtmlFrame> installed = Frame(service, 2);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(first!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
-            Assert.That(second!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
+            Assert.That(first!.Failure, Is.EqualTo(kind));
+            Assert.That(second!.Failure, Is.EqualTo(kind));
             Assert.That(provider.Opened, Has.Count.EqualTo(3));
             Assert.That(installed.Value.IsDisposed, Is.False);
         }

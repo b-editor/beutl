@@ -1,4 +1,4 @@
-using Beutl.Html;
+﻿using Beutl.Html;
 
 namespace Beutl.Services;
 

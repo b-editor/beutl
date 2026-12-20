@@ -59,6 +59,24 @@ public sealed class CefHtmlPageProviderTests
         }
     }
 
+    // A browser that is being downloaded is not one that cannot be had: the engine reports the first as waiting and the second as a failure.
+    [TestCase(true, HtmlPageFailure.RendererInstalling, TestName = "A_policy_that_is_downloading_CEF_makes_the_page_fail_as_installing")]
+    [TestCase(false, HtmlPageFailure.RendererMissing, TestName = "A_policy_that_cannot_install_CEF_makes_the_page_fail_as_missing")]
+    public void A_page_fails_as_installing_only_when_the_policy_says_that_CEF_is_being_downloaded(bool installing, HtmlPageFailure expected)
+    {
+        var policy = new ResultPolicy(new CefInstallResult(false, "The reason.", installing));
+        CefHtmlPageProvider provider = CreateProvider(() => null, policy);
+
+        HtmlPageException? failure = Assert.Throws<HtmlPageException>(() => provider.Open(Request("seek-box"), CancellationToken.None));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failure!.Failure, Is.EqualTo(expected));
+            Assert.That(failure.Message, Is.EqualTo("The reason."));
+            Assert.That(policy.Asked, Is.EqualTo(1));
+        }
+    }
+
     [Test]
     public void A_worker_that_did_not_start_in_time_is_a_failed_open_and_not_a_cancellation()
     {
@@ -246,17 +264,43 @@ public sealed class CefHtmlPageProviderTests
             int afterPresent = waited;
 
             // Nobody to ask: the pages then say why they could not be drawn.
-            await CreateProvider(() => null).PrepareForOutputAsync(CancellationToken.None);
+            CefHtmlPageProvider unasked = CreateProvider(() => null);
+            await unasked.PrepareForOutputAsync(CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(afterMissing, Is.EqualTo(1), "The policy was asked to have CEF installed.");
                 Assert.That(afterPresent, Is.EqualTo(1), "A CEF that is there is not asked for again.");
+                // What a render asks before it looks at its scene: only a browser that is not there, and could be had, is waited for.
+                Assert.That(missing.NeedsPreparationForOutput, Is.True);
+                Assert.That(present.NeedsPreparationForOutput, Is.False, "A render costs nothing once CEF is there.");
+                Assert.That(unasked.NeedsPreparationForOutput, Is.False);
             }
         }
         finally
         {
             Directory.Delete(installed, recursive: true);
+        }
+    }
+
+    // A policy that answers with a whole result, as the editor's does while it downloads.
+    private sealed class ResultPolicy(CefInstallResult result) : ICefInstallPolicy
+    {
+        private int _asked;
+
+        public int Asked => Volatile.Read(ref _asked);
+
+        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure)
+        {
+            CefInstallResult answer = Ensure(cancellationToken);
+            failure = answer.Failure;
+            return answer.Installed;
+        }
+
+        public CefInstallResult Ensure(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _asked);
+            return result;
         }
     }
 

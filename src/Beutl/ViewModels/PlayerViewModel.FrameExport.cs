@@ -213,28 +213,28 @@ public partial class PlayerViewModel
     {
         await Pause();
 
+        // The frame that was asked for is the one at the playhead now. The wait below can last as long as a download, and the person can
+        // seek meanwhile: what is saved is still this frame.
+        Scene scene = Scene ?? throw new Exception("Scene is null.");
+        MediaTime time = CurrentFrame.Value;
+
         // The saved frame does not leave an HTML page empty for want of its browser: it waits for it here, off the render thread, which the
         // preview draws on, and not while the browser is downloaded.
-        if (Scene is { } scene)
-        {
-            await HtmlOutputPreparation.PrepareAsync(
-                scene,
-                new TimeRange(CurrentFrame.Value, MediaTime.Zero),
-                frameRate: null,
-                EditViewModel.GetRequiredService<DecoderRegistry>(),
-                CancellationToken.None);
-        }
+        await HtmlOutputPreparation.PrepareAsync(
+            scene,
+            new TimeRange(time, MediaTime.Zero),
+            frameRate: null,
+            EditViewModel.GetRequiredService<DecoderRegistry>(),
+            CancellationToken.None);
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
-            if (Scene == null) throw new Exception("Scene is null.");
-
             // This renderer forces original sources, so unlike preview it cannot fall back to a
             // proxy when the original is missing; without this check the render resource path
             // swallows the open failure and the user saves a blank frame with no error. Match the
             // export preflight before spending the render.
             IReadOnlySet<string> referencedSources =
-                Beutl.Editor.ExportSourceValidator.CollectRenderableSources(Scene, CurrentFrame.Value);
+                Beutl.Editor.ExportSourceValidator.CollectRenderableSources(scene, time);
             IReadOnlyList<string> missingSources =
                 Beutl.Editor.ExportSourceValidator.GetMissingPaths(referencedSources);
             if (missingSources.Count > 0)
@@ -246,9 +246,9 @@ public partial class PlayerViewModel
                     missingSources.Count));
             }
 
-            using var renderer = ExportRendererFactory.Create(Scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>(), outputScale);
+            using var renderer = ExportRendererFactory.Create(scene, EditViewModel.GetRequiredService<Beutl.Media.FontManager>(), EditViewModel.GetRequiredService<DecoderRegistry>(), outputScale);
 
-            var compositionFrame = renderer.Compositor.EvaluateGraphics(CurrentFrame.Value);
+            var compositionFrame = renderer.Compositor.EvaluateGraphics(time);
             renderer.Render(compositionFrame);
 
             return renderer.Snapshot();

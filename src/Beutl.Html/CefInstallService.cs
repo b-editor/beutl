@@ -30,7 +30,11 @@ public sealed record CefInstallStatus(CefInstallState State, CefInstallProgress 
 /// <summary>Whether CEF is installed, and if it is not, why a page cannot be drawn now.</summary>
 /// <param name="Installed">Whether CEF is installed and the page can be opened again.</param>
 /// <param name="Failure">Why not, in a sentence a person or an agent can act on, when it is not installed.</param>
-public readonly record struct CefInstallResult(bool Installed, string? Failure);
+/// <param name="Installing">
+/// Whether CEF is being downloaded, so that it is not that CEF cannot be had but that it is not there yet: the page is drawn when the
+/// download ends. False when it is installed, and when it cannot be, which <paramref name="Failure"/> then says.
+/// </param>
+public readonly record struct CefInstallResult(bool Installed, string? Failure, bool Installing = false);
 
 /// <summary>
 /// The one download of CEF that a process makes. A page that needs CEF and finds it missing asks here, and one download serves every
@@ -216,7 +220,7 @@ public sealed class CefInstallService : IDisposable
     {
         if (!waiting)
         {
-            return new Attempt(new CefInstallResult(false, DownloadingMessage), null);
+            return new Attempt(new CefInstallResult(false, DownloadingMessage, Installing: true), null);
         }
 
         _waiters++;

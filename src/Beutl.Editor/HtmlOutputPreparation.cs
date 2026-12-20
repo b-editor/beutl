@@ -1,4 +1,4 @@
-using Beutl.Composition;
+﻿using Beutl.Composition;
 using Beutl.Graphics.Rendering;
 using Beutl.IO;
 using Beutl.Media;
@@ -9,16 +9,16 @@ using Beutl.ProjectSystem;
 namespace Beutl.Editor;
 
 /// <summary>
-/// What a render that writes its output does before it draws: when the scene has HTML pages to draw, it waits for the browser that
-/// draws them, so that the pages are not left empty. The editor's preview does not wait: it draws everything else while the browser is
-/// downloaded, and the pages when it is there.
+/// What a render that writes its output does before it draws: when the browser that draws HTML pages is not there and the scene has
+/// pages to draw, it waits for the browser, so that the pages are not left empty. The editor's preview does not wait: it draws
+/// everything else while the browser is downloaded, and the pages when it is there.
 /// </summary>
 internal static class HtmlOutputPreparation
 {
     /// <summary>
-    /// Has the browser of HTML pages ready, if what is rendered draws any page: an export of <paramref name="range"/>, or a frame, which
-    /// is a range that is empty. It is awaited before the render goes to the render thread, so that a download does not hold the
-    /// preview up, which draws on that thread.
+    /// Has the browser of HTML pages ready, if it is not and what is rendered draws any page: an export of <paramref name="range"/>, or a
+    /// frame, which is a range that is empty. It is awaited before the render goes to the render thread, so that a download does not hold
+    /// the preview up, which draws on that thread. It costs nothing once the browser is there: the scene is not looked at then.
     /// </summary>
     /// <param name="scene">The scene that is rendered.</param>
     /// <param name="range">The part of the scene that is rendered, in the scene's time.</param>
@@ -29,7 +29,10 @@ internal static class HtmlOutputPreparation
         Scene scene, TimeRange range, Rational? frameRate, DecoderRegistry? decoders, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (decoders?.HtmlPages is not { } provider)
+
+        // Asked before the scene is walked, which takes the render thread: the browser is there on every render but the first, and
+        // an export of a scene without a page would otherwise pay for the walk each time.
+        if (decoders?.HtmlPages is not { NeedsPreparationForOutput: true } provider)
         {
             return;
         }

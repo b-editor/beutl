@@ -16,6 +16,18 @@ public interface ICefInstallPolicy
     bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure);
 
     /// <summary>
+    /// What <see cref="TryEnsureInstalled"/> says, and whether CEF is being downloaded when it is not there yet: a page that is told so is
+    /// not drawn <i>for now</i>, which is not a failure to report as one. A policy that starts the download without waiting for it, as the
+    /// editor's does, gives that; the default says that CEF is not being downloaded.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    CefInstallResult Ensure(CancellationToken cancellationToken)
+    {
+        bool installed = TryEnsureInstalled(cancellationToken, out string? failure);
+        return new CefInstallResult(installed, failure);
+    }
+
+    /// <summary>
     /// Called before a render that writes what it draws, off the thread that draws, when the render has pages to draw: completes when CEF
     /// is installed, or when it cannot be, whichever the policy finds out first. It does not report a failure; the pages that are then
     /// drawn do, through <see cref="TryEnsureInstalled"/>. The default asks that on a thread of the pool.

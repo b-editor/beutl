@@ -14,6 +14,7 @@ public sealed class AutomaticCefInstallPolicy : ICefInstallPolicy
     {
     }
 
+    /// <summary>Downloads CEF through <paramref name="service"/>, which the pages that need it share.</summary>
     /// <param name="service">The download that every page asks; the editor shares its own with what shows it.</param>
     public AutomaticCefInstallPolicy(CefInstallService service) => _service = service;
 

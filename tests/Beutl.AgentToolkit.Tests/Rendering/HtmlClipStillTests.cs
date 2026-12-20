@@ -1,6 +1,8 @@
 ﻿using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.Editor;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Html;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -342,8 +344,59 @@ public sealed class HtmlClipStillTests
         return scene;
     }
 
+    // A browser that is there has nothing to get ready: the render does not ask it to, and does not even look at its scene for that.
+    [Test]
+    public async Task A_still_does_not_ask_a_browser_that_is_ready_to_get_ready()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser(needsPreparation: false);
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+
+        await new StillRenderer(decoders).RenderAsync(
+            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(browser.Events, Has.None.EqualTo("prepare asked"));
+            Assert.That(browser.Events, Has.Some.EqualTo("drawn"), "The page is drawn all the same.");
+        });
+    }
+
+    [Test]
+    public async Task A_render_does_not_wait_for_the_render_thread_to_find_that_the_browser_is_ready()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(needsPreparation: false) };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        using var started = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+
+        // The preview draws on the render thread, which is busy for as long as it draws; the scene is walked on that thread.
+        Task busy = RenderThread.Dispatcher.InvokeAsync(() =>
+        {
+            started.Set();
+            release.Wait(TimeSpan.FromSeconds(30));
+        });
+        try
+        {
+            Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True, "The render thread did not start the work that keeps it busy.");
+
+            ValueTask preparing = HtmlOutputPreparation.PrepareAsync(
+                scene, new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)), frameRate: null, decoders, CancellationToken.None);
+
+            Assert.That(preparing.IsCompleted, Is.True, "The scene is walked, which waits for the render thread, though there is nothing to prepare.");
+            await preparing;
+        }
+        finally
+        {
+            release.Set();
+            await busy;
+        }
+    }
+
     // A browser that draws every page as a red frame, or fails, and says in what order it was asked to get ready and to draw.
-    private sealed class FakeBrowser(HtmlPageException? failure = null, TimeSpan preparation = default) : IHtmlPageProvider
+    private sealed class FakeBrowser(HtmlPageException? failure = null, TimeSpan preparation = default, bool needsPreparation = true) : IHtmlPageProvider
     {
         private readonly List<string> _events = [];
 
@@ -358,6 +411,8 @@ public sealed class HtmlClipStillTests
                 }
             }
         }
+
+        public bool NeedsPreparationForOutput => needsPreparation;
 
         public async ValueTask PrepareForOutputAsync(CancellationToken cancellationToken)
         {

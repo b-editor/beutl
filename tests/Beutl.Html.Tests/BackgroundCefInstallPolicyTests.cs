@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using Beutl.Media.Html;
 
 namespace Beutl.Html.Tests;
 
@@ -89,6 +90,101 @@ public sealed class BackgroundCefInstallPolicyTests
             Assert.That(laterFailure, Is.Null);
             Assert.That(service.Status.State, Is.EqualTo(CefInstallState.Idle));
             Assert.That(new CefInstaller(_home, _distribution, () => new HttpClient(), CefInstallerTests.ExtractFakeDistribution).IsInstalled, Is.True);
+        }
+    }
+
+    // The page that is told that CEF is being downloaded is not told that CEF cannot be had: the first is how a new install starts,
+    // and the second is a failure.
+    [Test]
+    public async Task A_page_is_told_that_CEF_is_being_downloaded_and_not_that_it_cannot_be_had()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var service = CreateService(() => new CefInstallerTests.GatedHandler(requested, release.Task, _payload));
+        Task installed = WhenInstalled(service);
+        var policy = new BackgroundCefInstallPolicy(service);
+
+        CefInstallResult first = policy.Ensure(CancellationToken.None);
+        await requested.Task.WaitAsync(s_patience);
+        CefInstallResult second = policy.Ensure(CancellationToken.None);
+        release.SetResult();
+        await installed.WaitAsync(s_patience);
+        CefInstallResult after = policy.Ensure(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first, Is.EqualTo(new CefInstallResult(false, CefInstallService.DownloadingMessage, Installing: true)));
+            Assert.That(second, Is.EqualTo(first), "A page that asks again while it runs is told the same.");
+            Assert.That(after, Is.EqualTo(new CefInstallResult(true, null)), "Once it is installed, nothing is being downloaded.");
+        }
+    }
+
+    [Test]
+    public async Task A_download_that_failed_is_not_told_as_one_that_is_under_way_until_it_is_tried_again()
+    {
+        using var service = CreateService(() => new CefInstallerTests.StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var policy = new BackgroundCefInstallPolicy(service);
+        await policy.WaitForInstallAsync(CancellationToken.None);
+
+        CefInstallResult failed = policy.Ensure(CancellationToken.None);
+        service.RetryDelay = TimeSpan.Zero;
+        CefInstallResult again = policy.Ensure(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(failed.Installed, Is.False);
+            Assert.That(failed.Installing, Is.False, "A download that failed is a failure, which the page reports as one.");
+            Assert.That(failed.Failure, Does.Contain("could not be downloaded").And.Contain("503"));
+            Assert.That(again, Is.EqualTo(new CefInstallResult(false, CefInstallService.DownloadingMessage, Installing: true)), "Tried again, it is under way again.");
+        }
+    }
+
+    [Test]
+    public void A_folder_that_cannot_be_used_is_not_told_as_a_download_under_way()
+    {
+        Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, Path.Combine(_home, "somewhere"));
+        using var service = CreateService(() => new CefInstallerTests.StubHandler(_ => throw new InvalidOperationException("no request is made")));
+
+        CefInstallResult result = new BackgroundCefInstallPolicy(service).Ensure(CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Installed, Is.False);
+            Assert.That(result.Installing, Is.False, "Nothing is downloaded, so nothing is on its way.");
+            Assert.That(result.Failure, Does.Contain(CefInstallation.OverrideVariable));
+        }
+    }
+
+    // The editor's preview draws a page, finds CEF missing and is told so; what the page then reports, the engine logs as information
+    // or as an error by it.
+    [Test]
+    public async Task A_page_opened_while_CEF_downloads_fails_as_installing_and_after_a_failed_download_as_missing()
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var downloading = CreateService(() => new CefInstallerTests.GatedHandler(requested, release.Task, _payload));
+        using var failing = CreateService(() => new CefInstallerTests.StubHandler(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)));
+        var failingPolicy = new BackgroundCefInstallPolicy(failing);
+        await failingPolicy.WaitForInstallAsync(CancellationToken.None);
+
+        HtmlPageException? whileDownloading = OpenFailure(new BackgroundCefInstallPolicy(downloading));
+        HtmlPageException? afterFailure = OpenFailure(failingPolicy);
+        release.SetResult();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(whileDownloading!.Failure, Is.EqualTo(HtmlPageFailure.RendererInstalling));
+            Assert.That(whileDownloading.Message, Is.EqualTo(CefInstallService.DownloadingMessage));
+            Assert.That(afterFailure!.Failure, Is.EqualTo(HtmlPageFailure.RendererMissing));
+            Assert.That(afterFailure.Message, Does.Contain("could not be downloaded"));
+        }
+
+        static HtmlPageException? OpenFailure(ICefInstallPolicy policy)
+        {
+            using var process = new HtmlWorkerProcess(static () => null, AppContext.BaseDirectory);
+            var provider = new CefHtmlPageProvider(policy, new HtmlWorkerClient(process));
+            return Assert.Throws<HtmlPageException>(() => provider.Open(
+                new HtmlPageRequest(CefTestEnvironment.PageFolder("seek-box"), "index.html", 400, 200, 1f), CancellationToken.None));
         }
     }
 

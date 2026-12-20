@@ -1,6 +1,7 @@
 ﻿using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
+using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Html;
@@ -8,6 +9,8 @@ using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.Engine.Graphics.Backend;
+using Beutl.UnitTests.TestInfrastructure;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.UnitTests.Engine.Html;
 
@@ -215,6 +218,38 @@ public sealed class HtmlClipRenderTests
                 Assert.That(clip.RenderError, Does.Contain("no browser"));
             }
         });
+    }
+
+    // The error log is read for failures, and every new install finds the browser being downloaded when its first HTML clip is drawn:
+    // that is told as information, once, and only a browser that cannot be had, or a page that failed, is an error.
+    [TestCase(HtmlPageFailure.RendererInstalling, LogLevel.Information, TestName = "A_browser_that_is_being_downloaded_is_logged_once_as_information_and_not_as_an_error")]
+    [TestCase(HtmlPageFailure.RendererMissing, LogLevel.Error, TestName = "A_browser_that_cannot_be_had_is_logged_once_as_an_error")]
+    [TestCase(HtmlPageFailure.Failed, LogLevel.Error, TestName = "A_page_that_failed_is_logged_once_as_an_error")]
+    [TestCase(HtmlPageFailure.PageMissing, LogLevel.Error, TestName = "A_page_that_is_missing_is_logged_once_as_an_error")]
+    public void A_page_that_is_not_drawn_is_logged_once_at_the_level_of_its_kind(HtmlPageFailure kind, LogLevel expected)
+    {
+        // Every test of the process logs to the same category, so the line is found by its reason.
+        string reason = $"Not drawn, {kind}, {Guid.NewGuid():N}.";
+        using var logs = new CapturingLoggerProvider(category => category == typeof(HtmlClip).FullName);
+        Log.LoggerFactory.AddProvider(logs);
+        var provider = new FakeHtmlPageProvider { OpenFailure = _ => new HtmlPageException(reason, kind) };
+        HtmlClip clip = CreateClip();
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            // The clip asks again on every frame, and says the reason once.
+            RenderFrame(renderer, 0.5).Dispose();
+            RenderFrame(renderer, 1).Dispose();
+            RenderFrame(renderer, 1.5).Dispose();
+        });
+
+        (LogLevel Level, string Message)[] told = [.. logs.Records.Where(record => record.Message.Contains(reason, StringComparison.Ordinal))];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(told, Has.Length.EqualTo(1), "The reason is logged once, however many frames ask.");
+            Assert.That(told.Select(record => record.Level), Is.EqualTo(new[] { expected }));
+            Assert.That(clip.RenderError, Is.EqualTo(reason), "Whatever the level, the clip says why it draws nothing.");
+        }
     }
 
     [Test]
