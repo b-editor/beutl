@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Beutl.Utilities;
 using Microsoft.Win32.SafeHandles;
 
 namespace Beutl.Services;
@@ -33,10 +34,12 @@ internal sealed partial class PackageLinkBroker : IDisposable
     private Func<WindowRequest, Task<LaunchAnswer>>? _windowHandler;
     private Func<LaunchAnswer>? _lateWindowAnswer;
 
-    internal static string PipeName => ResolvePipeName(
+    // A name whose socket does not fit in the temporary folder (#5822) is a path in a private short folder instead. The hash is
+    // predictable, so that folder is the user's own and not a shared one, where another user could take the name first.
+    internal static string PipeName => PipeNames.Resolve(ResolvePipeName(
         CreatePipeName(Environment.UserName, BeutlEnvironment.GetHomeDirectoryPath(), AppContext.BaseDirectory),
         OperatingSystem.IsLinux() ? Environment.GetEnvironmentVariable("FLATPAK_ID") : null,
-        Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
+        Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR")));
 
     // How long a window request waits for the application to answer it.
     internal TimeSpan WindowAnswerTimeout { get; set; } = TimeSpan.FromSeconds(3);
