@@ -104,7 +104,7 @@ public sealed partial class EditorSettingsPage : UserControl
         }
     }
 
-    private async void SharedMediaDownloadFlyout_Opening(object? sender, EventArgs e)
+    private void SharedMediaDownloadFlyout_Opening(object? sender, EventArgs e)
     {
         if (sender is not FAMenuFlyout { Target.DataContext: SharedMediaRowViewModel row } menu
             || DataContext is not EditorSettingsPageViewModel vm)
@@ -122,7 +122,18 @@ public sealed partial class EditorSettingsPage : UserControl
     private async Task ChooseDownloadDestinationAsync(EditorSettingsPageViewModel vm, SharedMediaRowViewModel row)
     {
         string title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, row.Name);
-        string? picked = await PickFolderAsync(title, vm.DownloadDefaultRoot);
+        string? picked;
+        try
+        {
+            picked = await PickFolderAsync(title, vm.DownloadDefaultRoot);
+        }
+        catch (Exception ex)
+        {
+            // Started from a menu item without waiting, so nothing else would see the failure.
+            s_logger.LogWarning(ex, "Could not open the folder picker for shared media folder {Name}.", row.Name);
+            return;
+        }
+
         if (picked is null || DataContext != vm)
             return;
 

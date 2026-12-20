@@ -236,7 +236,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
                 {
                     string chosen = destination;
                     downloadItems.Add(new NotificationAction(
-                        chosen,
+                        SharedMediaDownloadMenu.FormatDestination(chosen),
                         () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, chosen),
                         DismissOnInvoke: false));
                 }

@@ -203,12 +203,15 @@ public sealed class SharedMediaFolderNoticeTests
                     Assert.That(chosen, Is.EqualTo(Path.Combine(work, "other", "footage")));
                     Assert.That(download.DismissOnInvoke, Is.False);
                     Assert.That(items.Select(item => item.Text), Is.EqualTo(
-                        destinations.Append(Strings.SharedMediaFolder_DownloadElsewhere).ToArray()));
+                        destinations.Select(SharedMediaDownloadMenu.FormatDestination)
+                            .Append(Strings.SharedMediaFolder_DownloadElsewhere).ToArray()));
                     Assert.That(items.All(item => !item.DismissOnInvoke), Is.True);
-                    Assert.That(items[0].Text, Is.EqualTo(Path.TrimEndingDirectorySeparator(fixture.Footage)));
+                    Assert.That(items[0].Text, Is.EqualTo(
+                        SharedMediaDownloadMenu.FormatDestination(Path.TrimEndingDirectorySeparator(fixture.Footage))));
                 });
 
-                NotificationAction chosenItem = items.Single(item => item.Text == chosen);
+                NotificationAction chosenItem = items.Single(
+                    item => item.Text == SharedMediaDownloadMenu.FormatDestination(chosen));
                 chosenItem.Callback();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => File.Exists(Path.Combine(chosen, "logo.png"))

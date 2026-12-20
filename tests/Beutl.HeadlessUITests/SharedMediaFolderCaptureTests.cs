@@ -232,6 +232,9 @@ public sealed class SharedMediaFolderCaptureTests
                     "The hosted row did not show 42% progress.");
                 Assert.That(viewModel.HostedMediaFolderRows.Single(row => row.Name == "b-roll").ProgressText,
                     Does.StartWith("Receiving objects"));
+                // The bar animates its value in real time, which frame ticks alone do not advance.
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                HeadlessTestHelpers.Render(3);
                 CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-downloading.png");
                 gate.SetResult();
                 await download.WaitAsync(TimeSpan.FromSeconds(10));
@@ -551,7 +554,7 @@ public sealed class SharedMediaFolderCaptureTests
                 ThemeCaptureTests.Capture(missingWindow, "shared-media-folder-missing-media-tab.png");
 
                 // Room for the destination paths, which are longer than the tab's default width.
-                missingWindow.Width = 520;
+                missingWindow.Width = 640;
                 HeadlessTestHelpers.Render(3);
                 var missingMenu = (FAMenuFlyout)cloneButton.Flyout!;
                 missingMenu.ShowAt(cloneButton);

@@ -42,7 +42,8 @@ public sealed class SharedMediaFolderCloneTests
     {
         NotificationAction action = notice.Actions![0];
         Assert.That(action.MenuItems, Is.Not.Null, "The Download action has no destination menu.");
-        NotificationAction item = action.MenuItems!.Single(item => item.Text == destination);
+        NotificationAction item = action.MenuItems!.Single(
+            item => item.Text == SharedMediaDownloadMenu.FormatDestination(destination));
         Assert.That(item.DismissOnInvoke, Is.False);
         item.Callback();
     }

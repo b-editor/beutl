@@ -1030,8 +1030,9 @@ public sealed class SharedMediaFolderSettingsTests
                     for (int i = 0; i < destinations.Count; i++)
                     {
                         var destinationItem = (FAMenuFlyoutItem)items[i + 1];
-                        Assert.That(destinationItem.Text, Is.EqualTo(destinations[i]));
+                        Assert.That(destinationItem.Text, Is.EqualTo(SharedMediaDownloadMenu.FormatDestination(destinations[i])));
                         Assert.That(destinationItem.Tag, Is.EqualTo(destinations[i]));
+                        Assert.That(ToolTip.GetTip(destinationItem), Is.EqualTo(destinations[i]));
                         Assert.That(destinationItem.IconSource, Is.InstanceOf<FluentIconSource>());
                         Assert.That(((FluentIconSource)destinationItem.IconSource!).Icon, Is.EqualTo(FluentIcon.Folder));
                     }

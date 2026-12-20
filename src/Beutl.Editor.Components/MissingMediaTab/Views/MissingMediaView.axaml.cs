@@ -43,7 +43,7 @@ public partial class MissingMediaView : UserControl
             await vm.SetSharedMediaFolderLocationAsync(row.Name, path);
     }
 
-    private async void CloneFolderFlyout_Opening(object? sender, EventArgs e)
+    private void CloneFolderFlyout_Opening(object? sender, EventArgs e)
     {
         if (sender is not FAMenuFlyout { Target.DataContext: MissingMediaFolderRowViewModel row } menu
             || DataContext is not MissingMediaViewModel vm

@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.MissingMediaTab.ViewModels;
 using Beutl.Editor.Components.MissingMediaTab.Views;
@@ -198,12 +199,14 @@ public partial class MissingMediaTests
                     Assert.That(chooseFolder.IsEffectivelyVisible, Is.True);
                     Assert.That(header.Text, Is.EqualTo(Strings.SharedMediaFolder_DownloadTo));
                     Assert.That(header.IsEnabled, Is.False);
-                    Assert.That(destinationItems.Select(item => item.Text), Is.EqualTo(destinations));
+                    Assert.That(destinationItems.Select(item => item.Tag), Is.EqualTo(destinations));
+                    Assert.That(destinationItems.Select(item => item.Text),
+                        Is.EqualTo(destinations.Select(SharedMediaDownloadMenu.FormatDestination)));
                     Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Last().Text,
                         Is.EqualTo(Strings.SharedMediaFolder_DownloadElsewhere));
                 });
 
-                FAMenuFlyoutItem chosen = destinationItems.Single(item => item.Text == destination);
+                FAMenuFlyoutItem chosen = destinationItems.Single(item => Equals(item.Tag, destination));
                 chosen.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => Directory.Exists(destination)

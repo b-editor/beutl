@@ -227,18 +227,9 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string name, string remote, string pickedFolder, CancellationToken cancellationToken)
     {
         string picked = SharedMediaFolderNaming.Normalize(pickedFolder);
-        if (_installation is not null)
-        {
-            using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
-                    _installation, picked, cancellationToken)
-                .ConfigureAwait(false);
-            if (repository is { IsRepositoryTop: true })
-            {
-                string? origin = await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false);
-                if (IsSameRemote(origin, remote))
-                    return picked;
-            }
-        }
+        // A folder Git cannot examine is not this repository; the download then reports why it cannot proceed.
+        if (await IsSameRepositoryTopAsync(picked, remote, cancellationToken).ConfigureAwait(false))
+            return picked;
 
         if (Directory.Exists(picked)
             && !IsDestinationOccupied(picked)
