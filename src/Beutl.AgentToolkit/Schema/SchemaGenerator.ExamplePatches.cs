@@ -111,6 +111,61 @@ public sealed partial class SchemaGenerator
             });
     }
 
+    // The composition of the example below, which its description holds and the tests write to a file.
+    private const string CompositionSketch = """
+        <!doctype html>
+        <html>
+        <head>
+        <style>
+          #root { position: relative; width: 1280px; height: 720px; font-family: sans-serif; color: #fff; }
+          .clip { position: absolute; margin: 0; }
+          #backdrop { inset: 0; background: #101820; }
+          #title { left: 120px; top: 260px; font-size: 96px; }
+          #logo { right: 80px; top: 60px; width: 120px; height: 120px; border-radius: 24px; background: #3f34f0; }
+          #caption { left: 120px; bottom: 80px; font-size: 36px; color: #cbd5e1; }
+        </style>
+        </head>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="8" data-width="1280" data-height="720">
+          <div id="backdrop" class="clip" data-start="0" data-duration="8" data-track-index="1"></div>
+          <h1 id="title" class="clip" data-start="0.5" data-duration="4" data-track-index="2">Title</h1>
+          <div id="logo" class="clip" data-start="1" data-duration="6.5" data-track-index="3"></div>
+          <p id="caption" class="clip" data-start="2" data-duration="5" data-track-index="4">Caption</p>
+        </div>
+        <script>
+          window.__hf = { duration: 8, seek(t) { document.getElementById("title").style.opacity = Math.min(1, Math.max(0, (t - 0.5) * 2)); } };
+        </script>
+        </body>
+        </html>
+        """;
+
+    private static DeclarativeExample CreateHtmlCompositionExample()
+    {
+        string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));
+        string htmlClipType = IdentityHelper.WriteDiscriminator(typeof(HtmlClip));
+
+        return new DeclarativeExample(
+            "insert-html-composition",
+            "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. A person can then move, trim and restack each clip on the timeline, and Beutl writes that back to data-start, data-duration and data-track-index. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
+            new JsonObject
+            {
+                ["Elements"] = new JsonArray(new JsonObject
+                {
+                    ["$type"] = elementType,
+                    [nameof(CoreObject.Name)] = "film",
+                    [nameof(Element.Start)] = TimeSpan.Zero.ToString("c"),
+                    [nameof(Element.Length)] = TimeSpan.FromSeconds(8).ToString("c"),
+                    [nameof(Element.ZIndex)] = 10,
+                    [nameof(Element.Objects)] = new JsonArray(new JsonObject
+                    {
+                        ["$type"] = htmlClipType,
+                        [nameof(CoreObject.Name)] = "page",
+                        [nameof(HtmlClip.Source)] = "<absolute path of film.html, such as /path/to/film.html>"
+                    })
+                })
+            });
+    }
+
     private static DeclarativeExample CreateGeometryShapePathExample()
     {
         string elementType = IdentityHelper.WriteDiscriminator(typeof(Element));

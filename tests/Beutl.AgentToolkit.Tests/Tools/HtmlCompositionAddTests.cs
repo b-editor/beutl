@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Schema;
@@ -540,6 +541,55 @@ public sealed class HtmlCompositionAddTests
         {
             Assert.That(_session.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(12)), "as when a person adds the file");
             Assert.That(result.Value!.Changes!.Where(c => c.Path == "$/Duration").Select(c => c.NewValue!.ToString()), Is.EqualTo(new[] { "00:00:12" }));
+        }
+    }
+
+    // --- get_examples: the composition that its description holds adds the Elements that the description promises ---
+
+    [Test]
+    public void The_composition_example_adds_the_elements_its_description_promises()
+    {
+        using Beutl.Services.LibraryService library = TypeRegistration.CreateLibraryService();
+        DeclarativeExample example = new SchemaGenerator(library).GenerateExamples(nameFilter: "insert-html-composition").Single();
+        int start = example.Description.IndexOf("<!doctype html>", StringComparison.Ordinal);
+        int end = example.Description.IndexOf("</html>", StringComparison.Ordinal) + "</html>".Length;
+        Assert.That(start, Is.GreaterThan(0), "the description holds the file");
+        string html = example.Description[start..end];
+        File.WriteAllText(_file, html);
+        var patch = (JsonObject)example.Patch.DeepClone();
+        patch["Elements"]![0]!["Objects"]![0]![nameof(HtmlClip.Source)] = _file;
+        int pageLayer = patch["Elements"]![0]![nameof(Element.ZIndex)]!.GetValue<int>();
+
+        ToolResult<ApplyEditResponse> result = new EditTools(_manager).ApplyEdit(patch: patch, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        // What the file says of each clip, and the row its track asks for, counted up from the page.
+        (string Id, double Start, double Length, int Row)[] clips =
+        [
+            .. Regex.Matches(html, @"id=""(?<id>\w+)""[^>]*data-start=""(?<start>[\d.]+)"" data-duration=""(?<length>[\d.]+)"" data-track-index=""(?<track>\d+)""")
+                .Select(match => (
+                    match.Groups["id"].Value,
+                    double.Parse(match.Groups["start"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                    double.Parse(match.Groups["length"].Value, System.Globalization.CultureInfo.InvariantCulture),
+                    pageLayer + int.Parse(match.Groups["track"].Value, System.Globalization.CultureInfo.InvariantCulture) + 1)),
+        ];
+        string[] expectedNames = ["film", .. clips.Select(clip => clip.Id)];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clips.Select(clip => clip.Id), Is.EqualTo(new[] { "backdrop", "title", "logo", "caption" }));
+            Assert.That(Names, Is.EquivalentTo(expectedNames));
+            Assert.That(Named("film").ZIndex.Value, Is.EqualTo(pageLayer), "the page keeps its row");
+            Assert.That(PageOf(Named("film")).ClipId.Value, Is.Empty);
+            foreach ((string id, double clipStart, double length, int row) in clips)
+            {
+                Element element = Named(id);
+                Assert.That(element.Start.Value, Is.EqualTo(MediaTime.FromSeconds(clipStart)), id);
+                Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(length)), id);
+                Assert.That(element.ZIndex.Value, Is.EqualTo(row), id);
+                Assert.That(example.Description, Does.Contain($"{id} on row {row}"), $"the description says where {id} goes");
+            }
+
+            Assert.That(example.Description, Does.Contain($"on row {pageLayer} "), "and where the page stays");
         }
     }
 

@@ -74,6 +74,23 @@ public sealed class HtmlClipSchemaTests
         }
     }
 
+    [Test]
+    public void The_hints_say_what_a_person_can_do_with_the_clips_of_a_composition_and_which_declarations_are_applied()
+    {
+        var result = _query.GetSchema(type: nameof(HtmlClip), includeExamples: false);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        TypeDescriptor clip = result.Value!.Types.Single(type => type.Type == typeof(HtmlClip).FullName);
+        PropertyDescriptor clipId = clip.Properties.Single(property => property.Name == nameof(HtmlClip.ClipId));
+        PropertyDescriptor source = clip.Properties.Single(property => property.Name == nameof(HtmlClip.Source));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clipId.UsageHint, Does.Contain("a page, which is one Element").And.Contain("Element of its own that a person can move, trim and restack on the timeline"));
+            Assert.That(source.UsageHint, Does.Contain("timed clips").And.Contain("a variable for each declaration"));
+            Assert.That(source.UsageHint, Does.Not.Contain("only applied by the editor"));
+        }
+    }
+
     [TestCase(typeof(HtmlTextVariable))]
     [TestCase(typeof(HtmlNumberVariable))]
     [TestCase(typeof(HtmlColorVariable))]
