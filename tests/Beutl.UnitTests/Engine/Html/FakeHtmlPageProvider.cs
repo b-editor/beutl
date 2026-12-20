@@ -105,6 +105,12 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
     public double? Duration { get; set; } = 2;
 
+    /// <summary>
+    /// What the pages say their length is for the variables that they were last called with, in place of <see cref="Duration"/>, for pages
+    /// that take their length from a variable: such a page loads again for new values and says the length that they give.
+    /// </summary>
+    public Func<string?, double?>? DurationOf { get; set; }
+
     public bool HasFrameContract { get; set; } = true;
 
     /// <summary>Returns what opening a page throws, or null to let it open.</summary>
@@ -173,6 +179,17 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         private readonly ConditionalWeakTable<HtmlFrame, StrongBox<double>> _drawnAt = new();
         private int _disposed;
 
+        // The values that the page has loaded: those it was opened with, and then those of each call that gives some.
+        private string? _variables = request.VariablesJson;
+
+        private void Load(string? variablesJson)
+        {
+            if (variablesJson is not null)
+            {
+                _variables = variablesJson;
+            }
+        }
+
         public bool SupportsReuse => owner.SupportsReuse;
 
         // The frames that this page drew are known by their time, which is what the page was at when it drew them.
@@ -192,6 +209,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            Load(variablesJson);
             if (_drawnAt.TryGetValue(previous, out StrongBox<double>? drawn))
             {
                 lock (owner._lock)
@@ -221,7 +239,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
         public bool HasFrameContract => owner.HasFrameContract;
 
-        public double? Duration => owner.Duration;
+        public double? Duration => owner.DurationOf is { } lengthOf ? lengthOf(_variables) : owner.Duration;
 
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
             => Render(seconds, variablesJson, clipId: null, cancellationToken);
@@ -305,6 +323,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            Load(variablesJson);
             Interlocked.Increment(ref owner._paintOrderQueries);
             lock (owner._lock)
             {
@@ -322,6 +341,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
             double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
         {
+            Load(variablesJson);
             lock (owner._lock)
             {
                 owner.ClipQueries.Add((seconds, includeStyles));
@@ -355,6 +375,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)
         {
+            Load(variablesJson);
             int active = Interlocked.Increment(ref owner._active);
             try
             {

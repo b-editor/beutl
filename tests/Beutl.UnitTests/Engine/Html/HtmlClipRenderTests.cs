@@ -309,6 +309,63 @@ public sealed class HtmlClipRenderTests
         });
     }
 
+    // A page can take its length from a variable (#5805). The original length of a clip is the length that its page gave for the values that
+    // the clip was last drawn with: the page says it again each time that new values load it.
+    [Test]
+    public void The_original_length_of_a_clip_is_the_length_of_its_page_for_the_values_it_was_last_drawn_with()
+    {
+        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        HtmlClip clip = CreateClip();
+        var seconds = new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } };
+        clip.Variables.Add(seconds);
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+            double drawn = OriginalSeconds(clip, decoders);
+            seconds.Value.Value = 8f;
+            // It has not been drawn with the new value yet: its page was 3 seconds for the value that it was drawn with.
+            double beforeDrawing = OriginalSeconds(clip, decoders);
+            RenderFrame(renderer, 0.5).Dispose();
+            double changed = OriginalSeconds(clip, decoders);
+            seconds.Value.Value = 3f;
+            RenderFrame(renderer, 0.5).Dispose();
+            double back = OriginalSeconds(clip, decoders);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Is.EqualTo(3).Within(1e-6));
+                Assert.That(beforeDrawing, Is.EqualTo(3).Within(1e-6));
+                Assert.That(changed, Is.EqualTo(8).Within(1e-6));
+                Assert.That(back, Is.EqualTo(3).Within(1e-6));
+            }
+        });
+    }
+
+    [Test]
+    public void Two_clips_of_one_page_with_other_values_are_each_as_long_as_the_page_says_for_theirs()
+    {
+        var provider = new FakeHtmlPageProvider { DurationOf = static variables => variables == "{\"seconds\":3}" ? 3 : 8 };
+        HtmlClip first = CreateClip();
+        first.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 3f } });
+        HtmlClip second = CreateClip();
+        second.Variables.Add(new HtmlNumberVariable { Name = { Value = "seconds" }, Value = { Value = 8f } });
+        var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = provider };
+
+        WithRenderer(first, provider, renderer =>
+        {
+            // The second is drawn after the first, so the last length that any page of the file gave is its.
+            RenderFrame(renderer, 0.5).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(OriginalSeconds(first, decoders), Is.EqualTo(3).Within(1e-6));
+                Assert.That(OriginalSeconds(second, decoders), Is.EqualTo(8).Within(1e-6));
+            }
+        }, extra: second);
+    }
+
     [Test]
     public void A_clip_of_a_composition_is_at_the_time_of_the_scene_and_asks_the_page_for_itself()
     {
@@ -464,6 +521,9 @@ public sealed class HtmlClipRenderTests
     }
 
     private HtmlClip CreateClip() => new() { Source = { Value = HtmlSource.Open(_folder) } };
+
+    private static double OriginalSeconds(HtmlClip clip, DecoderRegistry decoders)
+        => clip.TryGetOriginalDuration(out MediaTime length, decoders) ? length.ToSeconds() : double.NaN;
 
     private static void WithRenderer(
         HtmlClip clip, FakeHtmlPageProvider? provider, Action<SceneRenderer> run, float renderScale = 1f, HtmlClip? extra = null)

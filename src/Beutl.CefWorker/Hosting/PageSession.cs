@@ -158,7 +158,14 @@ internal sealed class PageSession : IPageEvents
             }
           }
           if (pending.length) await Promise.all(pending);
-          return { failure: failure };
+          // The length that the page has by now: a page reads its variables while it loads, so a seek after a load for new values is the
+          // first moment that the length that comes from them can be read. The page's own object is read again, as a page can replace it.
+          var duration = null;
+          try {
+            var latest = window.__hf;
+            if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
+          } catch (e) { }
+          return { failure: failure, duration: duration };
         })(
         """;
 
@@ -898,6 +905,12 @@ internal sealed class PageSession : IPageEvents
 
     public bool IsFaulted => _fault is not null;
 
+    /// <summary>
+    /// The page's own length in seconds (<c>window.__hf.duration</c>) as it said it last: when it was opened, and after each seek that a
+    /// request made, which is where a page that loads again for new variables says the length that comes from them. Null where it gives none.
+    /// </summary>
+    public double? Duration { get; private set; }
+
     // ---- opening and closing ----
 
     public async Task<PageInfo> OpenAsync(CancellationToken ct)
@@ -931,6 +944,7 @@ internal sealed class PageSession : IPageEvents
         await InstallBootstrapAsync(_options.VariablesJson, ct);
 
         PageInfo info = await LoadAsync(ct);
+        Duration = info.Duration;
         return info with { LoadMilliseconds = watch.Elapsed.TotalMilliseconds, SharedTextureKind = _exporter?.Kind };
     }
 
@@ -1248,11 +1262,25 @@ internal sealed class PageSession : IPageEvents
         }
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        JsonElement seek = await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct);
-        if (seek.ValueKind == JsonValueKind.Object && seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
+        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+    }
+
+    // What a seek says: that the page's seek threw, and the length that the page has when it is over.
+    private void ReadSeek(JsonElement seek)
+    {
+        if (seek.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        if (seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
         {
             _warnings.Add("seek threw: " + failure.GetString());
         }
+
+        Duration = seek.TryGetProperty("duration", out JsonElement duration) && duration.ValueKind == JsonValueKind.Number
+            ? duration.GetDouble()
+            : null;
     }
 
     private static string SerializeSelection(ClipSelection? selection)
@@ -1520,11 +1548,7 @@ internal sealed class PageSession : IPageEvents
         }
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        JsonElement seek = await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct);
-        if (seek.ValueKind == JsonValueKind.Object && seek.TryGetProperty("failure", out JsonElement failure) && failure.ValueKind == JsonValueKind.String)
-        {
-            _warnings.Add("seek threw: " + failure.GetString());
-        }
+        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
 
         // A clip that was drawn alone before is measured as the page has it.
         if (_isolationApplied)

@@ -66,7 +66,12 @@ public interface IHtmlPage : IDisposable
     /// <summary>Whether the page defines <c>window.__hf</c>; one that does not is drawn as it is, whatever the time.</summary>
     bool HasFrameContract { get; }
 
-    /// <summary>The length of the page in seconds, from <c>window.__hf.duration</c>, or null when it does not say.</summary>
+    /// <summary>
+    /// The length of the page in seconds, from <c>window.__hf.duration</c>, or null when it does not say, as the page said it last: when
+    /// it was opened, and after every call that draws it or asks it. A page reads its variables while it loads, so one that is called with a
+    /// new set of them loads again, and its length can be another; this is the length for the variables of the last call, and the engine reads
+    /// it after each call, for the set that the call was made with.
+    /// </summary>
     double? Duration { get; }
 
     /// <summary>

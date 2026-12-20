@@ -66,6 +66,13 @@ internal sealed class HtmlFrameService
     internal int MaxOpenPages { get; set; } = 6;
 
     /// <summary>
+    /// The most lengths that are kept, one for each set of values that a page was drawn or asked with: the values of a clip that animate are
+    /// a set for each frame. They are all let go of when another would be one too many, and a length that is not known is not used, so
+    /// that costs a frame that is drawn at the time that was asked for, and not at the end of the page.
+    /// </summary>
+    internal int MaxDurations { get; set; } = 4096;
+
+    /// <summary>
     /// How many renders of one page can be under way at once: each is a browser tab of its own, opened when a frame asks for two renders
     /// of the page and the tab is not there yet. 1 draws every page in turn, as a page that was never opened twice does. A lane costs the
     /// memory of a page, so a machine with few processors has none besides the first.
@@ -394,6 +401,7 @@ internal sealed class HtmlFrameService
                         && TryGetCachedWithoutWarnings(drawn, out previous))
                     {
                         frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
+                        RecordDuration(entry, variablesJson);
                         if (frame is null)
                         {
                             // The page is as it was: the earlier frame is this one, and its reference is the caller's. It is kept as the
@@ -411,6 +419,7 @@ internal sealed class HtmlFrameService
                         frame = clips is null
                             ? entry.Page.RenderFrame(key.Seconds, variablesJson, (string?)null, cancellationToken)
                             : entry.Page.RenderFrame(key.Seconds, variablesJson, clips, cancellationToken);
+                        RecordDuration(entry, variablesJson);
                     }
                 }
                 catch (OperationCanceledException)
@@ -516,6 +525,7 @@ internal sealed class HtmlFrameService
                 try
                 {
                     frame = entry.Page.RenderFrame(time, variablesJson, clips, backdrop, cancellationToken);
+                    RecordDuration(entry, variablesJson);
                 }
                 catch (OperationCanceledException)
                 {
@@ -622,6 +632,7 @@ internal sealed class HtmlFrameService
                 try
                 {
                     clips = entry.Page.QueryClips(time, variablesJson, includeStyles, cancellationToken);
+                    RecordDuration(entry, variablesJson);
                 }
                 catch (OperationCanceledException)
                 {
@@ -648,16 +659,26 @@ internal sealed class HtmlFrameService
         }
     }
 
-    /// <summary>Opens the page, if it is not open, and says how long it is.</summary>
-    /// <returns>The length in seconds from <c>window.__hf.duration</c>, or null when the page does not say.</returns>
+    /// <summary>Opens the page, if it is not open, and says how long it is for the variables of the request.</summary>
+    /// <returns>
+    /// The length in seconds from <c>window.__hf.duration</c> as the page gave it when it was drawn or asked with those variables last, or null
+    /// when the page does not say, or has not been drawn with them: a page can take its length from a variable.
+    /// </returns>
     /// <exception cref="HtmlPageException">The page could not be opened.</exception>
     public double? GetDuration(HtmlPageRequest request, long revision, CancellationToken cancellationToken)
     {
         var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, revision);
-        return GetOrOpenPage(page, request, cancellationToken).Duration;
+        GetOrOpenPage(page, request, cancellationToken);
+        lock (_lock)
+        {
+            return _durations.GetValueOrDefault(new DurationKey(page, request.VariablesJson ?? NoVariables));
+        }
     }
 
-    /// <summary>Says how long the page of this file is, when a page of it has been opened; it opens nothing.</summary>
+    /// <summary>
+    /// Says how long the page of this file is, when a page of it has said it: the length that it gave last, for the variables that it was last
+    /// drawn or asked with. It opens nothing.
+    /// </summary>
     /// <returns>Whether the page gave a length.</returns>
     public bool TryGetKnownDuration(string folder, string entryFile, out double seconds)
     {
@@ -672,6 +693,35 @@ internal sealed class HtmlFrameService
 
         seconds = 0;
         return false;
+    }
+
+    /// <summary>
+    /// Says how long the page of this file is for these variables, when a page of it has been drawn or asked with them: a page can take its
+    /// length from a variable, so the length that it gave for other values is not it. It opens nothing.
+    /// </summary>
+    /// <returns>Whether the page gave a length for these variables.</returns>
+    public bool TryGetKnownDuration(string folder, string entryFile, string variablesJson, out double seconds)
+    {
+        lock (_lock)
+        {
+            // The page at another size says the same length, and the file as it was before a change is another page: the newest counts.
+            long newest = long.MinValue;
+            double? length = null;
+            foreach ((DurationKey key, double? known) in _durations)
+            {
+                if (key.Page.Revision >= newest
+                    && string.Equals(key.Variables, variablesJson, StringComparison.Ordinal)
+                    && string.Equals(key.Page.EntryFile, entryFile, StringComparison.Ordinal)
+                    && string.Equals(key.Page.Folder, folder, StringComparison.Ordinal))
+                {
+                    newest = key.Page.Revision;
+                    length = known;
+                }
+            }
+
+            seconds = length ?? 0;
+            return length is not null;
+        }
     }
 
     /// <summary>Closes every page, and lets go of every frame; clips that are drawing a frame keep theirs.</summary>
@@ -979,13 +1029,32 @@ internal sealed class HtmlFrameService
             throw failure;
         }
 
-        entry.Duration = entry.Page.HasFrameContract ? entry.Page.Duration : null;
-        entry.DurationVariables = request.VariablesJson ?? NoVariables;
+        RecordDuration(entry, request.VariablesJson ?? NoVariables);
         lock (_lock)
         {
-            _durations[new DurationKey(key.Page, entry.DurationVariables)] = entry.Duration;
-            _knownDurations[(key.Page.Folder, key.Page.EntryFile)] = entry.Duration;
             _openFailures.Remove(key);
+        }
+    }
+
+    // Under the gate of the entry, after a call into its page. A page says its length each time that it is opened, drawn or asked, and a page
+    // that took it from a variable says another for values that it loads again for: what it says now is its length for the variables of the
+    // call. It is kept for the tab, and by the variables for every tab, which is what a frame is held to the end of the page by, and for the
+    // clips that ask how long their page is.
+    private void RecordDuration(PageEntry entry, string variablesJson)
+    {
+        double? duration = entry.Page.HasFrameContract ? entry.Page.Duration : null;
+        entry.Duration = duration;
+        entry.DurationVariables = variablesJson;
+        lock (_lock)
+        {
+            var key = new DurationKey(entry.Key.Page, variablesJson);
+            if (_durations.Count >= Math.Max(1, MaxDurations) && !_durations.ContainsKey(key))
+            {
+                _durations.Clear();
+            }
+
+            _durations[key] = duration;
+            _knownDurations[(key.Page.Folder, key.Page.EntryFile)] = duration;
         }
     }
 
@@ -1220,7 +1289,7 @@ internal sealed class HtmlFrameService
             set => Volatile.Write(ref _page, value);
         }
 
-        /// <summary>The page's length as it said it when it was opened, which is for the variables of <see cref="DurationVariables"/>.</summary>
+        /// <summary>The page's length as it said it last, which is for the variables of <see cref="DurationVariables"/>.</summary>
         public double? Duration { get; set; }
 
         public string DurationVariables { get; set; } = NoVariables;

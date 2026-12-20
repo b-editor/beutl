@@ -34,6 +34,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 {
     private string? _renderError;
     private IReadOnlyList<string> _renderWarnings = [];
+    private string? _lastVariablesJson;
 
     public HtmlClip()
     {
@@ -91,6 +92,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public IReadOnlyList<string> RenderWarnings => Volatile.Read(ref _renderWarnings);
 
     internal void ReportRenderWarnings(IReadOnlyList<string> warnings) => Volatile.Write(ref _renderWarnings, warnings);
+
+    // The variables, as the page is handed them, that the clip was last evaluated with: what the length of its page is asked for. Null until
+    // the clip has been evaluated. Not saved.
+    internal void ReportVariables(string variablesJson) => Volatile.Write(ref _lastVariablesJson, variablesJson);
 
     /// <summary>
     /// Gives the clip a variable for each of the <paramref name="declarations"/> of its page: the ones it has keep their
@@ -199,7 +204,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
     /// <remarks>
     /// The length comes from the page itself, so it is known once the page has been drawn; this never opens one, since
-    /// it is asked while a menu opens.
+    /// it is asked while a menu opens. A page can take its length from a variable, so it is the length that the page gave for the
+    /// values that this clip was last evaluated with (it says it again each time that new values load it), and, for a clip that has not
+    /// been evaluated yet, the last that any page of the file gave.
     /// </remarks>
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
@@ -213,9 +220,18 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         string path = source.Uri.LocalPath;
-        if (Path.GetDirectoryName(path) is not { } folder
-            || !HtmlFrameService.For(provider).TryGetKnownDuration(folder, Path.GetFileName(path), out double seconds)
-            || !(seconds > 0))
+        if (Path.GetDirectoryName(path) is not { } folder)
+        {
+            return false;
+        }
+
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        string file = Path.GetFileName(path);
+        double seconds;
+        bool known = Volatile.Read(ref _lastVariablesJson) is { } variables
+            ? service.TryGetKnownDuration(folder, file, variables, out seconds)
+            : service.TryGetKnownDuration(folder, file, out seconds);
+        if (!known || !(seconds > 0))
         {
             return false;
         }
@@ -303,6 +319,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 _variablesJson = json;
                 Version++;
             }
+
+            obj.ReportVariables(json);
 
             _plannedRequest = context.TargetDomain is { } domain ? BuildRequest(domain.Size, context.Conditions.OutputScale) : null;
             context.HtmlGroups?.Register(this);

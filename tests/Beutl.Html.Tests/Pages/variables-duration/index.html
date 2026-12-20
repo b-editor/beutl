@@ -1,0 +1,26 @@
+<!doctype html>
+<html data-composition-variables='[
+  {"id":"seconds","type":"number","label":"Seconds","default":2,"min":1,"max":60}
+]'>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  /* The box is 20 by 20 pixels and moves 10 pixels a second, so its place says the time that the page was put at. */
+  #box { position: absolute; top: 0; left: 0; width: 20px; height: 20px; background: rgb(255, 0, 0); }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  // The length of the page comes from a variable that is read once, while the page starts, as most pages read theirs: a new value loads the
+  // page again, and the length that comes with it is another.
+  var v = window.__hyperframes.getVariables();
+  var box = document.getElementById('box');
+  window.__hf = {
+    duration: v.seconds,
+    seek: function (t) { box.style.left = (t * 10) + 'px'; }
+  };
+</script>
+</body>
+</html>

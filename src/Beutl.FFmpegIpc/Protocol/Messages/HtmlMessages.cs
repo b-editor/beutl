@@ -177,6 +177,14 @@ public sealed class HtmlRenderFrameResponse
     /// frame of this request.
     /// </summary>
     public bool Unchanged { get; set; }
+
+    /// <summary>
+    /// The page's own length in seconds (<c>window.__hf.duration</c>) as it says it after the seek of this request, or null when it gives
+    /// none. A page reads its variables while it loads, so one that is asked with a new set of them loads again, and its length can be
+    /// another: this is the length for the variables of the request, which <see cref="HtmlOpenPageResponse.Duration"/> is for the variables
+    /// the page was opened with. Every request that seeks the page says it, one that draws nothing as well.
+    /// </summary>
+    public double? Duration { get; set; }
 }
 
 /// <summary>Asks where the browser lays out some clips of a composition at one time, without drawing anything.</summary>
@@ -201,6 +209,9 @@ public sealed class HtmlMeasureClipsResponse
     public HtmlMeasuredClip[] Clips { get; set; } = [];
 
     public string[] Warnings { get; set; } = [];
+
+    /// <summary>The page's own length after the seek of this request, as <see cref="HtmlRenderFrameResponse.Duration"/> says it.</summary>
+    public double? Duration { get; set; }
 }
 
 /// <summary>Where the browser puts one element, and what it does to it that a timeline cannot do.</summary>
@@ -278,6 +289,9 @@ public sealed class HtmlQueryPageResponse
 
     /// <summary>What the page says of each top-level timed clip that it paints, from the lowest.</summary>
     public HtmlClipFact[] Clips { get; set; } = [];
+
+    /// <summary>The page's own length after the seek of this request, as <see cref="HtmlRenderFrameResponse.Duration"/> says it.</summary>
+    public double? Duration { get; set; }
 }
 
 /// <summary>What a page says of one of its top-level timed clips.</summary>
