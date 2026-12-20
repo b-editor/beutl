@@ -14,6 +14,7 @@ internal static class TestWorkerProgram
     public const string LiveMcpTokenWorkerArgument = "--live-mcp-token-worker";
     public const string ConfigurationInitializationWorkerArgument = "--configuration-initialization-worker";
     public const string DefaultFontWorkerArgument = "--default-font-worker";
+    public const string PackageLinkBrokerWorkerArgument = "--package-link-broker-worker";
 
     private static async Task<int> Main(string[] args)
     {
@@ -32,6 +33,9 @@ internal static class TestWorkerProgram
                     break;
                 case [PackageInstallWorkerArgument]:
                     PackageInstallerCrashRecoveryTests.RunCrashWorker();
+                    break;
+                case [PackageLinkBrokerWorkerArgument]:
+                    await Services.PackageLinkBrokerLongTemporaryFolderTests.RunWorkerAsync();
                     break;
                 case [BitmapSaveWorkerArgument, var linear]:
                     Engine.BitmapTests.RunSaveFailureWorker(bool.Parse(linear));
