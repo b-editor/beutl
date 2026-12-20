@@ -34,6 +34,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 {
     private string? _renderError;
     private IReadOnlyList<string> _renderWarnings = [];
+    private string? _lastVariablesJson;
 
     public HtmlClip()
     {
@@ -91,6 +92,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public IReadOnlyList<string> RenderWarnings => Volatile.Read(ref _renderWarnings);
 
     internal void ReportRenderWarnings(IReadOnlyList<string> warnings) => Volatile.Write(ref _renderWarnings, warnings);
+
+    // The variables, as the page is handed them, of the frame that the clip last got, drawn or served from the cache: what the length of its
+    // page is asked for. Null until the clip has got one, and a draw that fails leaves what it was. Not saved.
+    internal void ReportVariables(string variablesJson) => Volatile.Write(ref _lastVariablesJson, variablesJson);
 
     /// <summary>
     /// Gives the clip a variable for each of the <paramref name="declarations"/> of its page: the ones it has keep their
@@ -199,7 +204,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
     /// <remarks>
     /// The length comes from the page itself, so it is known once the page has been drawn; this never opens one, since
-    /// it is asked while a menu opens.
+    /// it is asked while a menu opens. A page can take its length from a variable, so it is the length that the page gave for the
+    /// values of the frame that this clip last got (the page says it again each time that new values load it), and, for a clip that has
+    /// got none yet, or whose draws all failed, the last that any page of the file gave.
     /// </remarks>
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
@@ -213,9 +220,20 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         }
 
         string path = source.Uri.LocalPath;
-        if (Path.GetDirectoryName(path) is not { } folder
-            || !HtmlFrameService.For(provider).TryGetKnownDuration(folder, Path.GetFileName(path), out double seconds)
-            || !(seconds > 0))
+        if (Path.GetDirectoryName(path) is not { } folder)
+        {
+            return false;
+        }
+
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        string file = Path.GetFileName(path);
+        double seconds;
+        bool known = Volatile.Read(ref _lastVariablesJson) is { } variables
+            ? service.TryGetKnownDuration(folder, file, variables, out seconds)
+            : service.TryGetKnownDuration(folder, file, out seconds);
+        // A length that a media time cannot hold (a page that says its duration in milliseconds, or says 1e20) is no length that the timeline
+        // can be given: the conversion throws for it, and the menu that asks does not look for that.
+        if (!known || !(seconds > 0) || seconds >= MediaTime.MaxValue.ToSeconds())
         {
             return false;
         }
@@ -780,6 +798,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private void ReportWarnings(IReadOnlyList<string> warnings)
             => (GetOriginal() as HtmlClip)?.ReportRenderWarnings(warnings);
 
+        // The clip got a frame, and it is for these variables: how long the page is, is asked for them. Not where the evaluation only
+        // plans the frame (a thumbnail gets none), or where the draw fails.
+        private void ReportDrawn() => (GetOriginal() as HtmlClip)?.ReportVariables(_variablesJson);
+
         /// <summary>Gives the frame of the clip's time, or null, with the reason in <see cref="Error"/>.</summary>
         /// <param name="parts">What the frame draws of the page: the clip's own part, or the parts of the group it draws for.</param>
         private Counter<HtmlFrame>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
@@ -794,6 +816,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrame(
                     request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
                 Report(null);
+                ReportDrawn();
                 // The frame may have come from the cache, and says what the page reported when it was drawn.
                 ReportWarnings(frame.Value.Warnings);
                 return frame;

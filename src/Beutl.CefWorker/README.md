@@ -23,6 +23,12 @@ into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the pag
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
 page declares in `data-composition-variables`.
 
+A page reads its variables while it loads, so a frame with other values loads the page again, and a page that takes its length
+from a variable has another. The length is read again at the end of every seek, in the script of the seek, and every answer to a
+request that seeks the page (a frame, a question about the clips, a measure) carries it as `Duration`: the length for the variables
+of that request, where the answer to the open says it for the variables the page was opened with. The host keeps it for each set
+of variables, as it keeps frames, and says it again after each call.
+
 ### Some clips of a composition
 
 A frame can be asked for some of the top-level timed clips of a composition: the elements that have an `id` and `data-start`, in

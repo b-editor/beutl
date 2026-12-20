@@ -173,6 +173,41 @@ public sealed class HtmlClipCefTests
         });
     }
 
+    // The length of the page comes from a variable (#5805): a clip whose variable was changed is as long as the page says for the new
+    // value, once it has been drawn with it, and the page still says its own for the value that it had.
+    [Test]
+    public void The_original_length_of_a_clip_follows_the_variable_that_the_length_of_its_page_comes_from()
+    {
+        HtmlClip clip = CreateClip("variables-duration");
+        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(Path.Combine(CefTestEnvironment.PageFolder("variables-duration"), "index.html")));
+
+        Render(clip, (renderer, _) =>
+        {
+            using Bitmap declared = RenderFrame(renderer, 0);
+            double asDeclared = OriginalSeconds(clip);
+
+            Variable<HtmlNumberVariable>(clip, "seconds").Value.Value = 6;
+            double beforeDrawing = OriginalSeconds(clip);
+            using Bitmap longer = RenderFrame(renderer, 0);
+            double asChanged = OriginalSeconds(clip);
+
+            Variable<HtmlNumberVariable>(clip, "seconds").Value.Value = 2;
+            using Bitmap back = RenderFrame(renderer, 0);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(asDeclared, Is.EqualTo(2).Within(1e-6), "the default of the variable");
+                Assert.That(beforeDrawing, Is.EqualTo(2).Within(1e-6), "the clip has not been drawn with the new value yet");
+                Assert.That(asChanged, Is.EqualTo(6).Within(1e-6), "the value that the page was drawn with");
+                Assert.That(OriginalSeconds(clip), Is.EqualTo(2).Within(1e-6), "back to the first value");
+                Assert.That(clip.RenderError, Is.Null);
+            }
+        });
+    }
+
+    private double OriginalSeconds(HtmlClip clip)
+        => clip.TryGetOriginalDuration(out MediaTime length, _decoders) ? length.ToSeconds() : double.NaN;
+
     [Test]
     public void A_variable_that_is_linked_to_a_scene_input_follows_it()
     {

@@ -162,6 +162,8 @@ public sealed class HtmlPage : IAsyncDisposable
     private readonly SharedMemoryBuffer _buffer;
     private readonly SemaphoreSlim _renderGate = new(1, 1);
     private readonly TimeSpan _frameTimeout;
+    private readonly Lock _durationLock = new();
+    private double? _duration;
     private int _disposed;
 
     private HtmlPage(
@@ -174,7 +176,7 @@ public sealed class HtmlPage : IAsyncDisposable
         _buffer = buffer;
         _frameTimeout = frameTimeout;
         HasFrameContract = opened.HasFrameContract;
-        Duration = opened.Duration;
+        _duration = opened.Duration;
         DeclarationsJson = opened.DeclarationsJson;
         PixelWidth = opened.PixelWidth;
         PixelHeight = opened.PixelHeight;
@@ -195,8 +197,30 @@ public sealed class HtmlPage : IAsyncDisposable
     /// </summary>
     public bool HasFrameContract { get; }
 
-    /// <summary>The page's own length in seconds, when it gives one.</summary>
-    public double? Duration { get; }
+    /// <summary>
+    /// The page's own length in seconds, when it gives one, as it said it last: when the page was opened, and after every frame that was
+    /// drawn and every question that was asked of it. A page reads its variables while it loads, so one that is asked with a new set of
+    /// them loads again, and its length can be another: this is the length for the variables of the last call, and a caller that asks with
+    /// several sets reads it after each call, for the set that it asked with.
+    /// </summary>
+    public double? Duration
+    {
+        get
+        {
+            lock (_durationLock)
+            {
+                return _duration;
+            }
+        }
+    }
+
+    private void SayDuration(double? duration)
+    {
+        lock (_durationLock)
+        {
+            _duration = duration;
+        }
+    }
 
     /// <summary>The raw texts of the <c>data-composition-variables</c> attributes of the document, as a JSON array of strings.</summary>
     public string? DeclarationsJson { get; }
@@ -504,6 +528,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
+            SayDuration(response.Duration);
             var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
             foreach (HtmlClipFact clip in response.Clips)
             {
@@ -626,6 +651,8 @@ public sealed class HtmlPage : IAsyncDisposable
                 response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
             }
 
+            // A frame that is not drawn was still asked, and the page was put at its time with its variables first.
+            SayDuration(response.Duration);
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
 
@@ -704,7 +731,7 @@ public sealed class HtmlPage : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
-            return await Request<HtmlMeasureClipsRequest, HtmlMeasureClipsResponse>(
+            HtmlMeasureClipsResponse response = await Request<HtmlMeasureClipsRequest, HtmlMeasureClipsResponse>(
                 _process,
                 _connection,
                 MessageType.MeasureHtmlClips,
@@ -712,6 +739,8 @@ public sealed class HtmlPage : IAsyncDisposable
                 new HtmlMeasureClipsRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipIds = [.. clipIds] },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
+            SayDuration(response.Duration);
+            return response;
         }
         finally
         {
