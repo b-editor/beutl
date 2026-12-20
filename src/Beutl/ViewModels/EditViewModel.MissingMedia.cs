@@ -286,7 +286,10 @@ public sealed partial class EditViewModel : IMediaRepairHost
             switch (result)
             {
                 case SharedMediaCloneResult.Cloned:
+                case SharedMediaCloneResult.FoundExisting:
                     EditorService.ClosePresentSharedMediaFolderNotices();
+                    break;
+                case SharedMediaCloneResult.Canceled:
                     break;
                 case SharedMediaCloneResult.SignInRequired:
                     notifications.ShowError(Strings.SharedMediaFolder,

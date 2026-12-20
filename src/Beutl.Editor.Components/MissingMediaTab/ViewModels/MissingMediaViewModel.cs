@@ -466,7 +466,10 @@ public sealed class MissingMediaViewModel : IToolContext
             switch (result)
             {
                 case SharedMediaCloneResult.Cloned:
+                case SharedMediaCloneResult.FoundExisting:
                     await RefreshRowsAsync();
+                    break;
+                case SharedMediaCloneResult.Canceled:
                     break;
                 case SharedMediaCloneResult.SignInRequired:
                     Error.Value = string.Format(MissingMediaStrings.CloneSignInRequired, name);

@@ -12,6 +12,10 @@ internal abstract record SharedMediaCloneResult
 
     public sealed record Cloned(string Location) : SharedMediaCloneResult;
 
+    public sealed record FoundExisting(string Location) : SharedMediaCloneResult;
+
+    public sealed record Canceled : SharedMediaCloneResult;
+
     public sealed record SignInRequired : SharedMediaCloneResult;
 
     public sealed record Failed(string Reason) : SharedMediaCloneResult;
@@ -47,4 +51,20 @@ internal interface ISharedMediaFolderHost
 
     Task<SharedMediaCloneResult> CloneAsync(
         string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken);
+
+    Task<SharedMediaCloneResult> CloneAsync(
+        string name, string remote, string destination, BeutlApiApplication? api, CancellationToken cancellationToken);
+
+    IReadOnlyList<string> GetDownloadDestinations(string name);
+
+    Task<string> ResolvePickedDestinationAsync(
+        string name, string remote, string pickedFolder, CancellationToken cancellationToken);
+
+    IReadOnlyCollection<SharedMediaDownload> Downloads { get; }
+
+    SharedMediaDownload? FindDownload(string name);
+
+    string? GetLastDownloadFailure(string name);
+
+    event EventHandler? DownloadsChanged;
 }

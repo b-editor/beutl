@@ -39,7 +39,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     private readonly string? _defaultRoot;
     private readonly object _refreshLock = new();
     private readonly object _creationIdsLock = new();
+    private readonly object _downloadsLock = new();
     private readonly Dictionary<(string Owner, string Name), Guid> _creationIds = new();
+    private readonly Dictionary<string, ActiveDownload> _downloads = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _downloadFailures = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _runGate = new(1, 1);
     private CancellationTokenSource? _refreshCancellation;
     private volatile SharedMediaFolders _current = null!;
@@ -79,10 +82,15 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
     public event EventHandler<SharedMediaFolderArrivedEventArgs>? FolderArrived;
 
+    public event EventHandler? DownloadsChanged;
+
     // Test seam: replaces creating the hosted repository and connecting its remote.
     internal Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
         ConnectHostedRemoteForTesting
     { get; set; }
+
+    // Test seam: replaces the Git runner of the cloner, so tests can hold a download or observe the clone command.
+    internal Func<string, IGitCliRunner>? CloneRunnerForTesting { get; set; }
 
     public string Add(string folderPath)
         => SharedMediaFolderNaming.Add(_editorConfig.SharedMediaFolders, folderPath);
@@ -95,48 +103,347 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         _editorConfig.SharedMediaFolders.Remove(name);
     }
 
-    public async Task<SharedMediaCloneResult> CloneAsync(
-        string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken)
+    public IReadOnlyCollection<SharedMediaDownload> Downloads
     {
-        if (_cloner is null)
-            return new SharedMediaCloneResult.Failed(Strings.VersionControl_GitNotInstalled);
+        get
+        {
+            lock (_downloadsLock)
+            {
+                return _downloads.Values.Select(static active => active.Download).ToArray();
+            }
+        }
+    }
 
-        string destination = Current.GetLocation(name);
+    public SharedMediaDownload? FindDownload(string name)
+    {
+        lock (_downloadsLock)
+        {
+            return _downloads.TryGetValue(name, out ActiveDownload? active) ? active.Download : null;
+        }
+    }
+
+    public string? GetLastDownloadFailure(string name)
+    {
+        lock (_downloadsLock)
+        {
+            return _downloadFailures.TryGetValue(name, out string? reason) ? reason : null;
+        }
+    }
+
+    public Task<SharedMediaCloneResult> CloneAsync(
+        string name, string remote, BeutlApiApplication? api, CancellationToken cancellationToken)
+        => CloneAsync(name, remote, Current.GetLocation(name), api, cancellationToken);
+
+    public async Task<SharedMediaCloneResult> CloneAsync(
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        CancellationToken cancellationToken)
+    {
+        destination = SharedMediaFolderNaming.Normalize(destination);
+        ActiveDownload active;
+        bool started = false;
+        lock (_downloadsLock)
+        {
+            if (!_downloads.TryGetValue(name, out active!))
+            {
+                active = new ActiveDownload(
+                    new SharedMediaDownload(name, destination),
+                    new TaskCompletionSource<SharedMediaCloneResult>(TaskCreationOptions.RunContinuationsAsynchronously));
+                _downloads.Add(name, active);
+                _downloadFailures.Remove(name);
+                started = true;
+            }
+        }
+
+        if (started)
+        {
+            DownloadsChanged?.Invoke(this, EventArgs.Empty);
+            _ = RunDownloadAsync(name, remote, destination, api, active);
+        }
+
+        return await active.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public IReadOnlyList<string> GetDownloadDestinations(string name)
+    {
+        var destinations = new List<string>();
+        var seen = new HashSet<string>(StringComparer.FromComparison(PathBoundary.Comparison));
+        void Add(string path)
+        {
+            string normalized = SharedMediaFolderNaming.Normalize(path);
+            if (seen.Add(normalized))
+                destinations.Add(normalized);
+        }
+
+        if (_editorConfig.SharedMediaFolders.TryGetValue(name, out string? registered))
+            Add(registered);
+        Add(Path.Combine(Current.DefaultRoot, name));
+        int extraParents = 0;
+        foreach ((string otherName, string location) in _editorConfig.SharedMediaFolders)
+        {
+            if (extraParents >= 2)
+                break;
+            if (string.Equals(otherName, name, StringComparison.Ordinal))
+                continue;
+            string? parent = Path.GetDirectoryName(SharedMediaFolderNaming.Normalize(location));
+            if (parent is null || !Directory.Exists(parent))
+                continue;
+            string candidate = SharedMediaFolderNaming.Normalize(Path.Combine(parent, name));
+            if (seen.Add(candidate))
+            {
+                destinations.Add(candidate);
+                extraParents++;
+            }
+        }
+
+        return destinations;
+    }
+
+    public async Task<string> ResolvePickedDestinationAsync(
+        string name, string remote, string pickedFolder, CancellationToken cancellationToken)
+    {
+        string picked = SharedMediaFolderNaming.Normalize(pickedFolder);
+        if (_installation is not null)
+        {
+            using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
+                    _installation, picked, cancellationToken)
+                .ConfigureAwait(false);
+            if (repository is { IsRepositoryTop: true })
+            {
+                string? origin = await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false);
+                if (IsSameRemote(origin, remote))
+                    return picked;
+            }
+        }
+
+        if (Directory.Exists(picked)
+            && !IsDestinationOccupied(picked)
+            && string.Equals(Path.GetFileName(picked), name, PathBoundary.Comparison))
+        {
+            return picked;
+        }
+
+        return SharedMediaFolderNaming.Normalize(Path.Combine(picked, name));
+    }
+
+    private async Task RunDownloadAsync(
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        ActiveDownload active)
+    {
+        SharedMediaDownload download = active.Download;
+        CancellationToken token = download.Token;
+        SharedMediaCloneResult result;
         try
         {
+            result = await DownloadCoreAsync(name, remote, destination, api, download, token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            result = new SharedMediaCloneResult.Canceled();
+        }
+        catch (Exception ex)
+        {
+            string reason = ex is GitOperationException { Stderr.Length: 0 }
+                ? Strings.HostedGit_CloneFailed : ex.Message;
+            SetDownloadFailure(name, reason);
+            result = new SharedMediaCloneResult.Failed(reason);
+        }
+        finally
+        {
+            lock (_downloadsLock)
+            {
+                if (_downloads.TryGetValue(name, out ActiveDownload? current)
+                    && ReferenceEquals(current, active))
+                {
+                    _downloads.Remove(name);
+                }
+            }
+        }
+
+        download.DisposeCancellation();
+        DownloadsChanged?.Invoke(this, EventArgs.Empty);
+        active.Completion.TrySetResult(result);
+    }
+
+    private async Task<SharedMediaCloneResult> DownloadCoreAsync(
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        SharedMediaDownload download,
+        CancellationToken token)
+    {
+        if (await IsSameRepositoryTopAsync(destination, remote, token).ConfigureAwait(false))
+        {
+            await RegisterAndRaiseAsync(name, destination).ConfigureAwait(false);
+            ClearDownloadFailure(name);
+            return new SharedMediaCloneResult.FoundExisting(destination);
+        }
+
+        if (IsDestinationOccupied(destination))
+        {
+            string reason = string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination);
+            SetDownloadFailure(name, reason);
+            return new SharedMediaCloneResult.Failed(reason);
+        }
+
+        if (_cloner is null)
+        {
+            string reason = Strings.VersionControl_GitNotInstalled;
+            SetDownloadFailure(name, reason);
+            return new SharedMediaCloneResult.Failed(reason);
+        }
+
+        GitRepositoryCloner cloner = CloneRunnerForTesting is { } runnerFactory
+            ? new GitRepositoryCloner(_installation!, runnerFactory)
+            : _cloner;
+        try
+        {
+            var progress = new DownloadProgress(download);
             if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
             {
                 if (api?.AuthenticatedUser.Value is not { } owner)
                     return new SharedMediaCloneResult.SignInRequired();
 
                 HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
-                GitRepositorySummary repository = await service.GetAsync(id, cancellationToken, owner)
+                GitRepositorySummary repository = await service.GetAsync(id, token, owner)
                     .ConfigureAwait(false);
                 await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository,
-                    (hostedRemote, token) => _cloner.CloneAsync(
-                        hostedRemote, destination, revision: null, progress: null, token),
-                    cancellationToken).ConfigureAwait(false);
+                    (hostedRemote, ct) => cloner.CloneAsync(
+                        hostedRemote, destination, revision: null, progress, ct),
+                    token).ConfigureAwait(false);
             }
             else
             {
-                await _cloner.CloneAsync(remote, destination, progress: null,
-                    cancellationToken: cancellationToken).ConfigureAwait(false);
+                await cloner.CloneAsync(remote, destination, progress: progress,
+                    cancellationToken: token).ConfigureAwait(false);
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            throw;
+            return new SharedMediaCloneResult.Canceled();
         }
         catch (Exception ex)
         {
             string reason = ex is GitOperationException { Stderr.Length: 0 }
                 ? Strings.HostedGit_CloneFailed : ex.Message;
+            SetDownloadFailure(name, reason);
             return new SharedMediaCloneResult.Failed(reason);
         }
 
-        await RefreshRemotesAsync(cancellationToken).ConfigureAwait(false);
-        FolderArrived?.Invoke(this, new SharedMediaFolderArrivedEventArgs(name, destination));
+        await RegisterAndRaiseAsync(name, destination).ConfigureAwait(false);
+        ClearDownloadFailure(name);
         return new SharedMediaCloneResult.Cloned(destination);
+    }
+
+    private async Task<bool> IsSameRepositoryTopAsync(
+        string destination, string remote, CancellationToken cancellationToken)
+    {
+        if (_installation is null)
+            return false;
+        try
+        {
+            using SharedMediaRepository? repository = await SharedMediaRepository.OpenAsync(
+                    _installation, destination, cancellationToken)
+                .ConfigureAwait(false);
+            if (repository is not { IsRepositoryTop: true })
+                return false;
+            string? origin = await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false);
+            return IsSameRemote(origin, remote);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsSameRemote(string? origin, string? remote)
+    {
+        if (string.IsNullOrWhiteSpace(origin) || string.IsNullOrWhiteSpace(remote))
+            return false;
+        bool originHosted = HostedGitRemoteUrl.TryGetRepositoryId(origin, out Guid originId);
+        bool remoteHosted = HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid remoteId);
+        if (originHosted && remoteHosted)
+            return originId == remoteId;
+        try
+        {
+            return string.Equals(
+                GitRemoteUrl.Parse(origin).Url,
+                GitRemoteUrl.Parse(remote).Url,
+                StringComparison.Ordinal);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsDestinationOccupied(string destination)
+    {
+        try
+        {
+            return File.Exists(destination)
+                || (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
+    }
+
+    private async Task RegisterAndRaiseAsync(string name, string destination)
+    {
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            SharedMediaFolderNaming.SetLocation(_editorConfig.SharedMediaFolders, name, destination);
+        }
+        else
+        {
+            await Dispatcher.UIThread.InvokeAsync(
+                () => SharedMediaFolderNaming.SetLocation(_editorConfig.SharedMediaFolders, name, destination),
+                DispatcherPriority.Normal);
+        }
+
+        await RefreshRemotesAsync(CancellationToken.None).ConfigureAwait(false);
+        FolderArrived?.Invoke(this, new SharedMediaFolderArrivedEventArgs(name, destination));
+    }
+
+    private void SetDownloadFailure(string name, string reason)
+    {
+        lock (_downloadsLock)
+        {
+            _downloadFailures[name] = reason;
+        }
+    }
+
+    private void ClearDownloadFailure(string name)
+    {
+        lock (_downloadsLock)
+        {
+            _downloadFailures.Remove(name);
+        }
+    }
+
+    private sealed class ActiveDownload(SharedMediaDownload download, TaskCompletionSource<SharedMediaCloneResult> completion)
+    {
+        public SharedMediaDownload Download { get; } = download;
+
+        public TaskCompletionSource<SharedMediaCloneResult> Completion { get; } = completion;
+    }
+
+    private sealed class DownloadProgress(SharedMediaDownload download) : IProgress<string>
+    {
+        public void Report(string value) => download.Report(value);
     }
 
     public async Task<SharedMediaPublishResult> PublishAsync(

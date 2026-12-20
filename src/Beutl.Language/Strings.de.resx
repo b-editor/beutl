@@ -812,6 +812,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Geteilter Medienordner</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} enthält bereits Dateien. Wählen Sie einen anderen Speicherort.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Als geteilten Medienordner verwenden</value>
   </data>

@@ -737,6 +737,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>共享媒体文件夹</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} 中已有文件。请选择其他位置。</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>用作共享媒体文件夹</value>
   </data>

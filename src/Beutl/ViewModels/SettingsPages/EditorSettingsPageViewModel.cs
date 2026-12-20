@@ -246,6 +246,14 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                         Strings.SharedMediaFolder,
                         string.Format(SettingsStrings.SharedMediaFolder_Cloned, repository.Name, cloned.Location));
                     break;
+                case SharedMediaCloneResult.FoundExisting found:
+                    SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, repository.Name, found.Location);
+                    notifications.ShowSuccess(
+                        Strings.SharedMediaFolder,
+                        string.Format(SettingsStrings.SharedMediaFolder_Cloned, repository.Name, found.Location));
+                    break;
+                case SharedMediaCloneResult.Canceled:
+                    break;
                 case SharedMediaCloneResult.SignInRequired:
                     notifications.ShowError(
                         Strings.SharedMediaFolder,

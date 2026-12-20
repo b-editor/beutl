@@ -812,6 +812,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Shared media folder</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} already has files in it. Choose another location.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Use as shared media folder</value>
   </data>

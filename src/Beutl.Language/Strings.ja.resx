@@ -807,6 +807,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>共有素材フォルダー</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} には既にファイルがあります。別の場所を選んでください。</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>共有素材フォルダーにする</value>
   </data>

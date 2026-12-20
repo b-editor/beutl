@@ -812,6 +812,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Paylaşılan medya klasörü</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} zaten dosya içeriyor. Başka bir konum seçin.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Paylaşılan medya klasörü olarak kullan</value>
   </data>

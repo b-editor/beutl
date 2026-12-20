@@ -812,6 +812,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Общая папка медиа</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} уже содержит файлы. Выберите другое место.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Использовать как общую папку медиа</value>
   </data>

@@ -737,6 +737,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Carpeta de medios compartida</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} ya contiene archivos. Elige otra ubicación.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Usar como carpeta de medios compartida</value>
   </data>

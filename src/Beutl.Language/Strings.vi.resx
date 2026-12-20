@@ -812,6 +812,9 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Thư mục phương tiện chia sẻ</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} đã chứa tệp. Hãy chọn vị trí khác.</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Dùng làm thư mục phương tiện chia sẻ</value>
   </data>
