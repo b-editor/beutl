@@ -292,7 +292,11 @@ internal sealed partial class DeclarativeDocumentApplier
         {
             if (expressions?.TryGetPropertyValue(property.Name, out JsonNode? node) == true && node is not null)
             {
-                property.DeserializeExpression(node);
+                // Reading it again would put a new, equal expression over the one the property has, and record that.
+                if (!JsonNode.DeepEquals(property.SerializeExpression(), node))
+                {
+                    property.DeserializeExpression(node);
+                }
             }
             else
             {
