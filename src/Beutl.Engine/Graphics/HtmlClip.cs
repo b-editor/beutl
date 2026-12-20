@@ -33,6 +33,7 @@ namespace Beutl.Graphics;
 public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 {
     private string? _renderError;
+    private IReadOnlyList<string> _renderWarnings = [];
 
     public HtmlClip()
     {
@@ -80,6 +81,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public string? RenderError => Volatile.Read(ref _renderError);
 
     internal void ReportRenderError(string? error) => Volatile.Write(ref _renderError, error);
+
+    /// <summary>
+    /// What the page reported while the browser drew the frame this clip showed the last time it was drawn: a script of the page that
+    /// threw (its <c>seek</c> among them), a message it wrote to the console as an error, a request that was refused. The clip drew the
+    /// page all the same, so these are not a <see cref="RenderError"/>, and they are why the picture may not be the one its author meant.
+    /// Empty when the page had nothing to report, or when the clip drew nothing. Not saved.
+    /// </summary>
+    public IReadOnlyList<string> RenderWarnings => Volatile.Read(ref _renderWarnings);
+
+    internal void ReportRenderWarnings(IReadOnlyList<string> warnings) => Volatile.Write(ref _renderWarnings, warnings);
 
     /// <summary>
     /// Gives the clip a variable for each of the <paramref name="declarations"/> of its page: the ones it has keep their
@@ -590,7 +601,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             var request = new HtmlPageRequest(folder, entry, width, height, PageScale(context.OutputScale, width, height));
             var backdrop = new HtmlBackdropFrame(
-                provider, request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, size, _cancellationToken, Report);
+                provider, request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, size, _cancellationToken, Report, ReportWarnings);
             using (context.PushTransform(GetTransformMatrix(availableSize, size)))
             {
                 context.DrawNode(
@@ -737,7 +748,13 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private void Report(string? error, HtmlPageFailure kind = HtmlPageFailure.Failed)
         {
             Error = error;
-            (GetOriginal() as HtmlClip)?.ReportRenderError(error);
+            if (GetOriginal() is HtmlClip original)
+            {
+                original.ReportRenderError(error);
+                // A clip that has no frame of its page, or draws none of its own, has nothing that the page said of it.
+                original.ReportRenderWarnings([]);
+            }
+
             if (error is null)
             {
                 _loggedError = null;
@@ -759,6 +776,10 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             }
         }
 
+        // What the page reported while it drew the frame that the clip shows. It follows the report that the clip drew, which clears it.
+        private void ReportWarnings(IReadOnlyList<string> warnings)
+            => (GetOriginal() as HtmlClip)?.ReportRenderWarnings(warnings);
+
         /// <summary>Gives the frame of the clip's time, or null, with the reason in <see cref="Error"/>.</summary>
         /// <param name="parts">What the frame draws of the page: the clip's own part, or the parts of the group it draws for.</param>
         private Counter<HtmlFrame>? FetchFrame(IHtmlPageProvider provider, HtmlPageRequest request, HtmlClipSet? parts)
@@ -773,6 +794,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 Counter<HtmlFrame> frame = HtmlFrameService.For(provider).GetFrame(
                     request, source.Revision, PageSeconds, _frameRate, _variablesJson, parts, _cancellationToken);
                 Report(null);
+                // The frame may have come from the cache, and says what the page reported when it was drawn.
+                ReportWarnings(frame.Value.Warnings);
                 return frame;
             }
             catch (OperationCanceledException)

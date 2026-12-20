@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  #box { position: absolute; top: 0; left: 0; width: 100px; height: 100px; background: rgb(255, 0, 0); }
+</style>
+</head>
+<body>
+<div id="box"></div>
+<script>
+  // A page that holds still and whose seek throws the first time it is put at a time past half a second, and remembers that it did: the
+  // second seek at the same time goes through, so what the page reported is in the answer to the first seek only.
+  var reported = {};
+  window.__hf = {
+    duration: 2,
+    seek: function (t) {
+      if (t > 0.5 && !reported[t]) {
+        reported[t] = true;
+        throw new Error('seek went wrong');
+      }
+    }
+  };
+</script>
+</body>
+</html>

@@ -385,13 +385,13 @@ internal sealed class HtmlFrameService
                 Counter<HtmlFrame>? previous = null;
                 try
                 {
-                    // The frame that this tab drew of these parts with these variables last, if it is kept, is the one that the page is
-                    // asked to compare itself with.
+                    // The frame that this tab drew of these parts with these variables last, if it is kept and the page had nothing to
+                    // report when it drew it, is the one that the page is asked to compare itself with.
                     var parts = new DrawnKey(clips, variablesJson);
                     if (ReuseFrames
                         && entry.Page.SupportsReuse
                         && entry.Drawn.TryGetValue(parts, out FrameKey drawn)
-                        && TryGetCached(drawn, out previous))
+                        && TryGetCachedWithoutWarnings(drawn, out previous))
                     {
                         frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
                         if (frame is null)
@@ -1016,6 +1016,25 @@ internal sealed class HtmlFrameService
         }
 
         counter = null;
+        return false;
+    }
+
+    // A frame that stands for the frame of another time says there what the page reported at its own: the clip that shows it reports it, and
+    // the page may not have reported it at that other time. A frame with something to say is therefore not one that a page is asked to
+    // stand in for a later time; the page is drawn there, and what it reports then is what that frame says.
+    private bool TryGetCachedWithoutWarnings(FrameKey key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Counter<HtmlFrame>? counter)
+    {
+        if (TryGetCached(key, out counter))
+        {
+            if (counter.Value.Warnings.Count == 0)
+            {
+                return true;
+            }
+
+            counter.Release();
+            counter = null;
+        }
+
         return false;
     }
 

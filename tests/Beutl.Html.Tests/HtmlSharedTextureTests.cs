@@ -243,6 +243,30 @@ public sealed class HtmlSharedTextureTests
         });
     }
 
+    // The page throws the first time it is put at a time and not the second. The draw that made the texture saw it, and the draw that reads the
+    // pixels instead, because the texture could not be opened, is the second: the frame says what the first saw.
+    [Test]
+    public void A_texture_that_the_renderer_cannot_open_does_not_cost_the_frame_what_the_page_reported_while_it_was_drawn()
+    {
+        RequireTextures();
+        Environment.SetEnvironmentVariable(SharedTextureExporters.TestFailureVariable, "unopenable");
+        CefHtmlPageProvider provider = CreateProvider(textures: true);
+
+        using IHtmlPage page = provider.Open(Request("throws-once"), CancellationToken.None);
+        OnRenderThread(() =>
+        {
+            using HtmlFrame frame = page.RenderFrame(0.75, "{}", CancellationToken.None);
+            using HtmlFrame again = page.RenderFrame(0.75, "{}", CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(frame.IsTexture, Is.False, "The texture of the frame cannot be opened.");
+                Assert.That(frame.Warnings, Has.Some.Contain("seek went wrong"));
+                Assert.That(again.Warnings, Is.Empty, "The page reports once at a time, and the frame above is the only one that says it.");
+            }
+        });
+    }
+
     [Test]
     public void A_frame_is_copied_once_for_each_time_the_page_is_asked_for_and_the_frames_before_it_are_not_kept()
     {

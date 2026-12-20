@@ -544,7 +544,8 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <summary>
     /// Draws the parts of the page that <paramref name="clips"/> names as <see cref="RenderAsync(double, string?, HtmlClipSet, bool, CancellationToken)"/>
     /// does, unless the page is as it was when it drew the frame that <paramref name="since"/> names: then nothing is drawn, and that frame is
-    /// the frame at <paramref name="seconds"/>.
+    /// the frame at <paramref name="seconds"/>. A page that reported something while it was put at <paramref name="seconds"/> is drawn all the
+    /// same: what it reported belongs to the frame of that time, and the frame it is as it was at cannot carry it.
     /// </summary>
     /// <param name="seconds">The time passed to <c>window.__hf.seek</c>.</param>
     /// <param name="variablesJson">The values of the variables, as in the overload without a clip.</param>
@@ -552,7 +553,9 @@ public sealed class HtmlPage : IAsyncDisposable
     /// <param name="requirePixels">Gives the pixels even where the page hands frames over as textures.</param>
     /// <param name="since">The <see cref="HtmlPageFrame.Stamp"/> of the frame that the caller holds; 0 draws.</param>
     /// <param name="ct">Cancels the wait.</param>
-    /// <returns>The frame, or null when the page is as it was when it drew the frame of <paramref name="since"/>.</returns>
+    /// <returns>
+    /// The frame, or null when the page is as it was when it drew the frame of <paramref name="since"/> and had nothing to report.
+    /// </returns>
     /// <exception cref="HtmlRenderException">The page or the worker reported an error.</exception>
     /// <exception cref="HtmlWorkerException">The worker stopped, so the page is gone; open it again.</exception>
     public Task<HtmlPageFrame?> RenderIfChangedAsync(
@@ -604,6 +607,25 @@ public sealed class HtmlPage : IAsyncDisposable
                 frameRequest,
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
+            if (response.Unchanged && response.Warnings.Length > 0)
+            {
+                // The page is as it was, but its seek reported something at this time. That is for the frame of this time to say, which a
+                // frame of an earlier time cannot, so the page is asked to draw.
+                string[] reported = response.Warnings;
+                frameRequest.Since = 0;
+                response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+                    _process,
+                    _connection,
+                    MessageType.RenderHtmlFrame,
+                    MessageType.RenderHtmlFrameResult,
+                    frameRequest,
+                    _frameTimeout + TimeSpan.FromSeconds(10),
+                    ct);
+                // The seek of the second draw is the second at this time: a page that reports once, such as one that throws the first time it
+                // passes a time and remembers that it did, reported it to the first, and the frame says it all the same.
+                response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
+            }
+
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
 

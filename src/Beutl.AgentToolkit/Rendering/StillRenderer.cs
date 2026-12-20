@@ -50,7 +50,11 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         }
 
         StillFrameVisibilityAnalysis analysis = AnalyzeFrameVisibility(snapshot);
-        List<string> warnings = [.. analysis.Warnings, .. graphFailures];
+        // What the pages of HTML clips reported is bounded as it is in a storyboard and an export: a render keeps so many distinct warnings.
+        var kept = new RenderWarningSet();
+        kept.AddRange(analysis.Warnings);
+        kept.AddRange(graphFailures);
+        List<string> warnings = [.. kept.ToList()];
         // A render that waited for CEF to be downloaded says so, since it took far longer than a render does.
         if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
         {
@@ -67,9 +71,10 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
             CreateActiveElementSummaries(scene, time));
     }
 
-    // What a node graph or an HTML clip failed on while the scene was drawn, which the render itself did not stop on.
+    // What a node graph or an HTML clip failed on while the scene was drawn, which the render itself did not stop on, and what the
+    // pages of the HTML clips reported while they were drawn.
     private static IReadOnlyList<string> CollectRenderFailures(Scene scene)
-        => [.. NodeGraphDiagnostics.CollectRenderFailures(scene), .. HtmlClipDiagnostics.CollectRenderFailures(scene)];
+        => [.. NodeGraphDiagnostics.CollectRenderFailures(scene), .. HtmlClipDiagnostics.CollectRenderReports(scene)];
 
     public ValueTask<Bitmap> RenderBitmapAsync(
         Scene scene,
@@ -136,7 +141,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {
             // What an earlier render found is not this render's to report: only a clip drawn below says why it failed.
-            HtmlClipDiagnostics.ForgetRenderFailures(scene);
+            HtmlClipDiagnostics.ForgetRenderReports(scene);
             using var renderer = ExportRendererFactory.Create(scene, fonts, decoders, normalizedScale);
 
             ThrowIfSourcesMissing(scene, time + scene.Start.Value);

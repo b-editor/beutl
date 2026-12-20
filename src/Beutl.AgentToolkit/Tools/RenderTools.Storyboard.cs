@@ -52,8 +52,7 @@ public sealed partial class RenderTools
 
         var renderedShots = new List<RenderStoryboardShot>(plan.Shots.Count);
         var eyeTraceFrames = new List<StoryboardEyeTraceFrame>(plan.Shots.Count);
-        var warnings = new List<string>();
-        var seenWarnings = new HashSet<string>(StringComparer.Ordinal);
+        var warnings = new RenderWarningSet();
 
         // Each still is written on the thread pool while the next frame renders, and leaves a scaled-down copy
         // for the contact sheet, which is then drawn from memory.
@@ -72,13 +71,7 @@ public sealed partial class RenderTools
                     plan.Fonts).ConfigureAwait(false);
                 try
                 {
-                    foreach (string warning in frame.Warnings)
-                    {
-                        if (seenWarnings.Add(warning))
-                        {
-                            warnings.Add(warning);
-                        }
-                    }
+                    warnings.AddRange(frame.Warnings);
 
                     StillFrameVisibilityAnalysis visibility = StillRenderer.AnalyzeFrameVisibility(frame.Bitmap);
                     NormalizedFocalPoint? focalPoint = string.Equals(shot.Kind, StoryboardFrameKindShot, StringComparison.Ordinal)
@@ -114,7 +107,7 @@ public sealed partial class RenderTools
             storyboardRenderer.RenderContactSheet(cells, StoryboardRenderer.MaxColumns, plan.ContactSheetPath);
             CutEyeTrace[] cutEyeTrace = BuildCutEyeTrace(eyeTraceFrames);
             return new StoryboardRenderOutcome(
-                new RenderStoryboardResponse(plan.ContactSheetPath, renderedShots, cutEyeTrace, warnings),
+                new RenderStoryboardResponse(plan.ContactSheetPath, renderedShots, cutEyeTrace, warnings.ToList()),
                 cells,
                 stills);
         }

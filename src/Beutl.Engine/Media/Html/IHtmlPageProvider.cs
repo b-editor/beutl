@@ -260,7 +260,8 @@ public interface IHtmlPage : IDisposable
     /// <returns>
     /// The frame, which the caller owns; or null when the page is as it was when it drew <paramref name="previous"/>, which is then the frame
     /// of <paramref name="seconds"/>. A page says null only if it is sure: whatever it cannot tell, such as a canvas that a script paints, is
-    /// drawn. The default draws every time.
+    /// drawn, and so is a page that reported something while it was put at <paramref name="seconds"/> (<see cref="HtmlFrame.Warnings"/>), since
+    /// what it reports belongs to the frame of that time and an earlier frame cannot carry it. The default draws every time.
     /// </returns>
     /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
     HtmlFrame? RenderFrameIfChanged(

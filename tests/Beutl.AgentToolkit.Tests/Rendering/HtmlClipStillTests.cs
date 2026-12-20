@@ -1,5 +1,7 @@
-﻿using Beutl.AgentToolkit.Rendering;
+﻿using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.AgentToolkit.Tools;
 using Beutl.Editor;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -140,6 +142,214 @@ public sealed class HtmlClipStillTests
         });
     }
 
+    private const string SeekFailure = "seek threw: Error: boom";
+    private const string ConsoleError = "console: the page complains";
+
+    private static string PageReport(string dir, string warning)
+        => $"HTML page '{Path.Combine(dir, "page", "index.html")}' reported: {warning}";
+
+    // What a page reports while the browser draws it is the page's and not a failure: the clips that show it still draw, and each result
+    // that draws says it once, whatever clips and frames and renders show the page.
+    [Test]
+    public async Task A_still_says_what_the_page_reported_once_though_two_clips_show_the_page()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]) };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        AddClip(scene, dir, CreateClip(dir));
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
+            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+
+        Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
+        Assert.Multiple(() =>
+        {
+            Assert.That(still.Value!.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)));
+            Assert.That(still.Value.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
+            Assert.That(still.Value.Warnings.Where(w => w.Contains("could not draw")), Is.Empty, "The page was drawn.");
+        });
+    }
+
+    [Test]
+    public async Task A_storyboard_says_what_the_page_reported_once_across_its_shots_and_again_when_its_frames_are_kept()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]);
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        using var session = new AgentToolkitTestSession(scene);
+        using var jobs = new RenderJobManager();
+        RenderTools tools = TestRenderTools.Create(session.CreateManager(), renderJobs: jobs, decoders: decoders);
+
+        RenderStoryboardResponse first = await RenderStoryboard(tools, Path.Combine(dir, "first"));
+        int drawnForTheFirst = browser.Events.Count(e => e == "drawn");
+        RenderStoryboardResponse second = await RenderStoryboard(tools, Path.Combine(dir, "second"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.Shots, Has.Count.EqualTo(3));
+            Assert.That(drawnForTheFirst, Is.EqualTo(3), "Each shot is another time of the page.");
+            Assert.That(first.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)));
+            Assert.That(first.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
+            Assert.That(browser.Events.Count(e => e == "drawn"), Is.EqualTo(drawnForTheFirst), "The second storyboard is made of frames that are kept.");
+            Assert.That(second.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)), "A frame that is kept keeps what the page reported.");
+            Assert.That(second.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
+        });
+    }
+
+    private static async Task<RenderStoryboardResponse> RenderStoryboard(RenderTools tools, string directory)
+    {
+        ToolResult<RenderStoryboardResult> result = ToolResultReader.Read<RenderStoryboardResult>(
+            await tools.RenderStoryboard(directory, timeSeconds: [0, 0.4, 0.8]));
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        return result.Value!.Result!;
+    }
+
+    [Test]
+    public async Task An_export_says_what_the_page_reported_once_across_its_frames()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure, ConsoleError]) };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        using var session = new AgentToolkitTestSession(scene);
+        var encoder = new DelegateEncoder(".html-warnings", async (controller, frames, _, token) =>
+        {
+            for (long frame = 0; frame < frames.FrameCount; frame++)
+            {
+                using Bitmap? bitmap = await frames.ReadNextFrame();
+            }
+
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+        }, audioEnabled: false);
+        using var jobs = new RenderJobManager();
+        RenderTools tools = TestRenderTools.Create(session.CreateManager(), new EncoderRegistration(encoder), jobs, decoders: decoders);
+
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(dir, "page.html-warnings"), frameRateNumerator: 4);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        ExportVideoResponse response = result.Value!.Result!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Frames, Is.EqualTo(4));
+            Assert.That(response.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)));
+            Assert.That(response.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, ConsoleError)));
+        });
+    }
+
+    // A page writes what it likes and as much of it as it likes, and a result is read by someone: a report is a line, and a render does
+    // not have more of them than a result can carry, however many different things the page says.
+    [Test]
+    public async Task What_a_page_reported_is_a_line_of_the_result_and_not_a_longer_one_than_a_line_may_be()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        string stack = "seek threw: Error: boom\n    at seek (index.html:1:2)\r\n    at <anonymous>:3:4";
+        string flood = new('x', 5000);
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [stack, flood]) };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
+            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+
+        string prefix = PageReport(dir, string.Empty);
+        string[] reports = [.. still.Value!.Warnings.Where(w => w.StartsWith("HTML page"))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(reports, Has.Length.EqualTo(2));
+            Assert.That(reports, Has.None.Contain('\n').And.None.Contain('\r'), "A report is one line, however many the page wrote.");
+            Assert.That(reports[0], Is.EqualTo(PageReport(dir, "seek threw: Error: boom | at seek (index.html:1:2) | at <anonymous>:3:4")));
+            Assert.That(reports[1], Does.StartWith(prefix + new string('x', 100)).And.EndsWith("... (shortened)"));
+            Assert.That(reports[1].Length, Is.EqualTo(prefix.Length + HtmlClipDiagnostics.MaxPageTextLength + "... (shortened)".Length));
+        });
+    }
+
+    // Three pages that each report 20 different things are 60 lines, and a render keeps 50 of them: a still keeps to that as the storyboard and the
+    // export do, and says how many more there were.
+    [Test]
+    public async Task A_still_keeps_at_most_the_warnings_of_a_render_and_says_how_many_more_there_were()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        string[] reports = [.. Enumerable.Range(0, 20).Select(i => $"console: complaint {i}")];
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => reports) };
+        Scene scene = CreateScene(dir, CreateClip(dir, "page-a"));
+        AddClip(scene, dir, CreateClip(dir, "page-b"), zIndex: 1);
+        AddClip(scene, dir, CreateClip(dir, "page-c"), zIndex: 2);
+        using var session = new AgentToolkitTestSession(scene);
+
+        ToolResult<RenderStillResponse> still = ToolResultReader.Read<RenderStillResponse>(
+            await TestRenderTools.Create(session.CreateManager(), decoders: decoders)
+                .RenderStill(Path.Combine(dir, "still.png"), timeSeconds: 0.5));
+
+        Assert.That(still.IsSuccess, Is.True, still.Error?.Message);
+        string[] notes = [.. still.Value!.Warnings.Where(w => w.EndsWith("more warnings were left out."))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(still.Value.Warnings.Count(w => w.StartsWith("HTML page")), Is.EqualTo(RenderWarningSet.MaxCount));
+            Assert.That(notes, Is.EqualTo(new[] { $"{3 * reports.Length - RenderWarningSet.MaxCount} more warnings were left out." }));
+        });
+    }
+
+    [Test]
+    public async Task A_page_that_says_something_new_in_every_frame_does_not_fill_the_result_of_an_export()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        const int expectedFrames = 120;
+        // Every frame is another time of the page, and the page writes the time.
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: seconds => [$"console: at {seconds:0.000}"], duration: 10) };
+        Scene scene = CreateScene(dir, CreateClip(dir), elementSeconds: 10);
+        scene.Duration.Value = MediaTime.FromSeconds(4);
+        using var session = new AgentToolkitTestSession(scene);
+        var encoder = new DelegateEncoder(".html-warnings", async (controller, frames, _, token) =>
+        {
+            for (long frame = 0; frame < frames.FrameCount; frame++)
+            {
+                using Bitmap? bitmap = await frames.ReadNextFrame();
+            }
+
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+        }, audioEnabled: false);
+        using var jobs = new RenderJobManager();
+        RenderTools tools = TestRenderTools.Create(session.CreateManager(), new EncoderRegistration(encoder), jobs, decoders: decoders);
+
+        ToolResult<ExportVideoResult> result = await tools.ExportVideo(Path.Combine(dir, "page.html-warnings"), frameRateNumerator: 30);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        ExportVideoResponse response = result.Value!.Result!;
+        string[] notes = [.. response.Warnings.Where(w => w.EndsWith("more warnings were left out."))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Frames, Is.EqualTo(expectedFrames));
+            Assert.That(response.Warnings.Count(w => w.StartsWith("HTML page")), Is.EqualTo(RenderWarningSet.MaxCount));
+            Assert.That(notes, Has.Length.EqualTo(1), "What was left out is said, once.");
+        });
+    }
+
+    // A clip reports when it is drawn and says nothing when it is not, so what it reported last is not this render's.
+    [Test]
+    public async Task A_clip_the_render_does_not_draw_does_not_report_what_the_page_said_in_an_earlier_still()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var decoders = new DecoderRegistry(new()) { HtmlPages = new FakeBrowser(warnings: _ => [SeekFailure]) };
+        HtmlClip clip = CreateClip(dir);
+        Scene scene = CreateScene(dir, clip, elementSeconds: 0.5);
+        var renderer = new StillRenderer(decoders);
+
+        RenderStillResponse drawn = await renderer.RenderAsync(
+            scene, MediaTime.Zero, Path.Combine(dir, "first.png"), 1, CancellationToken.None, TestFonts.Manager);
+        RenderStillResponse skipped = await renderer.RenderAsync(
+            scene, MediaTime.FromSeconds(0.75), Path.Combine(dir, "second.png"), 1, CancellationToken.None, TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(drawn.Warnings, Has.Exactly(1).EqualTo(PageReport(dir, SeekFailure)));
+            Assert.That(skipped.Warnings.Where(w => w.StartsWith("HTML")), Is.Empty);
+            Assert.That(clip.RenderWarnings, Is.Empty);
+        });
+    }
+
     [Test]
     public async Task A_page_that_is_drawn_is_in_the_still_without_a_warning()
     {
@@ -155,7 +365,7 @@ public sealed class HtmlClipStillTests
         SKColor center = decoded.GetPixel(80, 45);
         Assert.Multiple(() =>
         {
-            Assert.That(response.Warnings.Where(w => w.StartsWith("HTML clip")), Is.Empty);
+            Assert.That(response.Warnings.Where(w => w.StartsWith("HTML")), Is.Empty);
             Assert.That((center.Red, center.Green, center.Blue, center.Alpha), Is.EqualTo(((byte)255, (byte)0, (byte)0, (byte)255)));
         });
     }
@@ -345,9 +555,11 @@ public sealed class HtmlClipStillTests
         public string? TakeInstallSummary() => Interlocked.Exchange(ref _summary, null);
     }
 
-    private static HtmlClip CreateClip(string dir)
+    private static HtmlClip CreateClip(string dir) => CreateClip(dir, "page");
+
+    private static HtmlClip CreateClip(string dir, string folder)
     {
-        string page = Path.Combine(dir, "page");
+        string page = Path.Combine(dir, folder);
         Directory.CreateDirectory(page);
         File.WriteAllText(Path.Combine(page, "index.html"), "<html></html>");
         return new HtmlClip { Source = { Value = HtmlSource.Open(page) } };
@@ -368,6 +580,19 @@ public sealed class HtmlClipStillTests
         element.AddObject(clip);
         scene.Children.Add(element);
         return scene;
+    }
+
+    // Another element of the scene, over the first, that shows the same page.
+    private static void AddClip(Scene scene, string dir, HtmlClip clip, int zIndex = 1)
+    {
+        var element = new Element
+        {
+            Length = { Value = MediaTime.FromSeconds(1) },
+            ZIndex = { Value = zIndex },
+            Uri = new Uri(Path.Combine(dir, "element-" + Guid.NewGuid().ToString("N") + ".belm")),
+        };
+        element.AddObject(clip);
+        scene.Children.Add(element);
     }
 
     // A browser that is there has nothing to get ready: the render does not ask it to, and does not even look at its scene for that.
@@ -422,7 +647,13 @@ public sealed class HtmlClipStillTests
     }
 
     // A browser that draws every page as a red frame, or fails, and says in what order it was asked to get ready and to draw.
-    private sealed class FakeBrowser(HtmlPageException? failure = null, TimeSpan preparation = default, bool needsPreparation = true) : IHtmlPageProvider
+    private sealed class FakeBrowser(
+        HtmlPageException? failure = null,
+        TimeSpan preparation = default,
+        bool needsPreparation = true,
+        Func<double, string[]>? warnings = null,
+        double duration = 1)
+        : IHtmlPageProvider
     {
         private readonly List<string> _events = [];
 
@@ -447,7 +678,7 @@ public sealed class HtmlClipStillTests
             Record("prepared");
         }
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, failure, Record);
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, failure, warnings, duration, Record);
 
         private void Record(string name)
         {
@@ -457,11 +688,16 @@ public sealed class HtmlClipStillTests
             }
         }
 
-        private sealed class Page(HtmlPageRequest request, HtmlPageException? failure, Action<string> record) : IHtmlPage
+        private sealed class Page(
+            HtmlPageRequest request, HtmlPageException? failure, Func<double, string[]>? warnings, double length, Action<string> record) : IHtmlPage
         {
             public bool HasFrameContract => true;
 
-            public double? Duration => 1;
+            public double? Duration => length;
+
+            // The frame comes with what the page reports at its time, as the browser's does.
+            public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+                => HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken), warnings?.Invoke(seconds) ?? []);
 
             public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
             {
