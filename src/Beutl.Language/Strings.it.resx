@@ -815,6 +815,15 @@
   <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
     <value>{0} contiene già file. Scegli un'altra posizione.</value>
   </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>Scarica in</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>Scegli un'altra posizione…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>Scegli la cartella in cui inserire {0}</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Usa come cartella di media condivisa</value>
   </data>

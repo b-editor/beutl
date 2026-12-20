@@ -815,6 +815,15 @@
   <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
     <value>{0} đã chứa tệp. Hãy chọn vị trí khác.</value>
   </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>Tải xuống vào</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>Chọn vị trí khác…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>Chọn thư mục để đặt {0}</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Dùng làm thư mục phương tiện chia sẻ</value>
   </data>

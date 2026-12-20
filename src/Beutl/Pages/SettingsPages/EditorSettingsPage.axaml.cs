@@ -1,8 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Beutl.Api.Clients;
 using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.ViewModels.SettingsPages;
@@ -14,11 +15,43 @@ namespace Beutl.Pages.SettingsPages;
 public sealed partial class EditorSettingsPage : UserControl
 {
     private static readonly ILogger s_logger = Log.CreateLogger<EditorSettingsPage>();
-    private int _cloneMenuVersion;
+    private EditorSettingsPageViewModel? _hostedMediaFoldersFor;
 
     public EditorSettingsPage()
     {
         InitializeComponent();
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        LoadHostedMediaFoldersIfNeeded();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _hostedMediaFoldersFor = null;
+    }
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        _hostedMediaFoldersFor = null;
+        LoadHostedMediaFoldersIfNeeded();
+    }
+
+    private void LoadHostedMediaFoldersIfNeeded()
+    {
+        if (TopLevel.GetTopLevel(this) is null)
+            return;
+        if (DataContext is not EditorSettingsPageViewModel vm)
+            return;
+        if (ReferenceEquals(_hostedMediaFoldersFor, vm))
+            return;
+
+        _hostedMediaFoldersFor = vm;
+        vm.LoadHostedMediaFolders();
     }
 
     private async void AddSharedMediaFolder_Click(object? sender, RoutedEventArgs e)
@@ -71,68 +104,74 @@ public sealed partial class EditorSettingsPage : UserControl
         }
     }
 
-    private async void CloneSharedMediaFolderFlyout_Opening(object? sender, EventArgs e)
+    private async void SharedMediaDownloadFlyout_Opening(object? sender, EventArgs e)
     {
-        if (sender is not FAMenuFlyout menu || DataContext is not EditorSettingsPageViewModel vm)
-            return;
-
-        int version = ++_cloneMenuVersion;
-        menu.Items.Clear();
-        menu.Items.Add(DisabledItem(SettingsStrings.SharedMediaFolder_Loading));
-
-        HostedMediaFolderListResult result = await vm.LoadHostedMediaFoldersAsync(CancellationToken.None);
-        if (version != _cloneMenuVersion || DataContext != vm)
-            return;
-
-        menu.Items.Clear();
-        switch (result)
+        if (sender is not FAMenuFlyout { Target.DataContext: SharedMediaRowViewModel row } menu
+            || DataContext is not EditorSettingsPageViewModel vm)
         {
-            case HostedMediaFolderListResult.SignedOut:
-                menu.Items.Add(DisabledItem(SettingsStrings.SharedMediaFolder_CloneSignIn));
-                break;
-            case HostedMediaFolderListResult.Failed failed:
-                menu.Items.Add(DisabledItem(failed.Message));
-                break;
-            case HostedMediaFolderListResult.Loaded { Candidates.Count: 0 }:
-                menu.Items.Add(DisabledItem(SettingsStrings.SharedMediaFolder_NoHostedFolders));
-                break;
-            case HostedMediaFolderListResult.Loaded loaded:
-                foreach (GitRepositorySummary repository in loaded.Candidates)
-                {
-                    var item = new FAMenuFlyoutItem
-                    {
-                        Text = repository.Name,
-                        Tag = repository,
-                    };
-                    item.Click += CloneSharedMediaFolder_Click;
-                    menu.Items.Add(item);
-                }
-                break;
+            return;
         }
+
+        SharedMediaDownloadMenu.Fill(
+            menu,
+            vm.GetDownloadDestinations(row),
+            destination => _ = vm.DownloadAsync(row, destination),
+            () => _ = ChooseDownloadDestinationAsync(vm, row));
     }
 
-    private async void CloneSharedMediaFolder_Click(object? sender, RoutedEventArgs e)
+    private async Task ChooseDownloadDestinationAsync(EditorSettingsPageViewModel vm, SharedMediaRowViewModel row)
     {
-        if (sender is Control { Tag: GitRepositorySummary repository }
+        string title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, row.Name);
+        string? picked = await PickFolderAsync(title, vm.DownloadDefaultRoot);
+        if (picked is null || DataContext != vm)
+            return;
+
+        string destination;
+        try
+        {
+            destination = await vm.ResolvePickedDestinationAsync(row, picked, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Could not resolve the download destination for shared media folder {Name}.", row.Name);
+            return;
+        }
+
+        if (DataContext != vm)
+            return;
+        await vm.DownloadAsync(row, destination);
+    }
+
+    private void CancelSharedMediaDownload_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: SharedMediaRowViewModel row }
             && DataContext is EditorSettingsPageViewModel vm)
         {
-            await vm.CloneHostedMediaFolderAsync(repository);
+            vm.CancelDownload(row);
         }
     }
 
-    private static FAMenuFlyoutItem DisabledItem(string text)
-        => new() { Text = text, IsEnabled = false };
+    private void RetryHostedMediaFolders_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is EditorSettingsPageViewModel vm)
+            vm.LoadHostedMediaFolders();
+    }
 
-    private async Task<string?> PickFolderAsync(string title)
+    private async Task<string?> PickFolderAsync(string title, string? suggestedStartLocation = null)
     {
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
             return null;
+
+        IStorageFolder? start = null;
+        if (!string.IsNullOrEmpty(suggestedStartLocation) && Directory.Exists(suggestedStartLocation))
+            start = await storage.TryGetFolderFromPathAsync(suggestedStartLocation);
 
         IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
             new FolderPickerOpenOptions
             {
                 Title = title,
                 AllowMultiple = false,
+                SuggestedStartLocation = start,
             });
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }

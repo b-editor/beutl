@@ -1,5 +1,10 @@
 ﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Beutl.Api;
 using Beutl.Api.Clients;
@@ -11,27 +16,375 @@ using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
+using FluentIcon = FluentIcons.Common.Icon;
+using HostedListStateType = Beutl.ViewModels.SettingsPages.HostedListState;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 
-public sealed class SharedMediaFolderRowViewModel(string name, string location, string? remote = null)
+// The download state a row shows while its shared media folder is downloading, and its last failure.
+public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposable
 {
-    public string Name { get; } = name;
+    private static readonly TimeSpan ProgressUpdateInterval = TimeSpan.FromMilliseconds(100);
+    private readonly object _updateSync = new();
+    private readonly CancellationTokenSource _lifetime = new();
+    private SharedMediaDownload? _download;
+    private CancellationTokenSource? _delayCancellation;
+    private bool _updateScheduled;
+    private bool _pendingUpdate;
+    private DateTime _lastUpdateUtc = DateTime.MinValue;
+    private bool _disposed;
+    private string? _downloadDestination;
+    private string? _progressText = SettingsStrings.SharedMediaFolder_DownloadPreparing;
+    private int? _percentage;
+    private bool _isCanceling;
+    private string? _failureText;
 
-    public string Location { get; } = location;
+    internal SharedMediaRowViewModel(string name, GitRepositorySummary? repository, SharedMediaFolderService? service)
+    {
+        Name = name;
+        Repository = repository;
+        if (service is not null && repository is not null)
+        {
+            string? failure = service.GetLastDownloadFailure(name);
+            if (!string.IsNullOrEmpty(failure))
+                _failureText = string.Format(SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, failure);
+            if (service.FindDownload(name) is { } download)
+            {
+                _download = download;
+                _downloadDestination = download.Destination;
+                _progressText = FormatProgress(download);
+                _percentage = download.Percentage;
+                _isCanceling = download.IsCanceling;
+                download.Changed += OnDownloadChanged;
+            }
+        }
+    }
 
-    public bool IsMissing { get; } = !Directory.Exists(location);
+    public string Name { get; }
 
-    public string? Remote { get; } = string.IsNullOrEmpty(remote) ? null : remote;
+    public GitRepositorySummary? Repository { get; }
+
+    public bool CanDownload => Repository is not null;
+
+    public bool IsDownloading => _download is not null;
+
+    public string? DownloadDestination => _downloadDestination;
+
+    public string? ProgressText => _progressText;
+
+    public int? Percentage => _percentage;
+
+    public bool IsCanceling => _isCanceling;
+
+    public string? FailureText => _failureText;
+
+    public bool HasFailure => FailureText is not null;
+
+    public bool IsIndeterminate => Percentage is null;
+
+    public double ProgressValue => Percentage ?? 0;
+
+    public string PercentageText => Percentage is { } percentage ? $"{percentage}%" : string.Empty;
+
+    public bool CanCancel => !IsCanceling;
+
+    public string DownloadNamedText => string.Format(SettingsStrings.SharedMediaFolder_DownloadNamed, Name);
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void Cancel()
+    {
+        _download?.Cancel();
+    }
+
+    public void Dispose()
+    {
+        lock (_updateSync)
+        {
+            if (_disposed)
+                return;
+            _disposed = true;
+            _delayCancellation?.Cancel();
+            _delayCancellation?.Dispose();
+            _delayCancellation = null;
+        }
+
+        if (_download is not null)
+        {
+            _download.Changed -= OnDownloadChanged;
+            _download = null;
+        }
+
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+        PropertyChanged = null;
+    }
+
+    protected void RaisePropertyChanged([CallerMemberName] string? propertyName = null)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+    protected virtual void OnDownloadStateChanged()
+    {
+    }
+
+    private static string FormatProgress(SharedMediaDownload download)
+        => download.IsCanceling
+            ? SettingsStrings.SharedMediaFolder_DownloadCanceling
+            : download.ProgressText ?? SettingsStrings.SharedMediaFolder_DownloadPreparing;
+
+    private void OnDownloadChanged(object? sender, EventArgs e)
+    {
+        if (sender is not SharedMediaDownload download)
+            return;
+        RequestDownloadUpdate(download.IsCanceling);
+    }
+
+    private void RequestDownloadUpdate(bool immediate)
+    {
+        if (_disposed)
+            return;
+        CancellationTokenSource? delayCancellation = null;
+        TimeSpan wait;
+        lock (_updateSync)
+        {
+            if (_disposed)
+                return;
+            if (_updateScheduled)
+            {
+                _pendingUpdate = true;
+                if (!immediate)
+                    return;
+
+                // A cancel must not wait behind the progress throttle.
+                _delayCancellation?.Cancel();
+                _delayCancellation?.Dispose();
+                _delayCancellation = null;
+                _pendingUpdate = false;
+                _lastUpdateUtc = DateTime.UtcNow;
+                wait = TimeSpan.Zero;
+            }
+            else
+            {
+                DateTime now = DateTime.UtcNow;
+                TimeSpan since = now - _lastUpdateUtc;
+                wait = immediate || since >= ProgressUpdateInterval
+                    ? TimeSpan.Zero
+                    : ProgressUpdateInterval - since;
+                _updateScheduled = true;
+                _lastUpdateUtc = now + wait;
+                if (wait > TimeSpan.Zero)
+                {
+                    _delayCancellation?.Cancel();
+                    _delayCancellation?.Dispose();
+                    _delayCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+                    delayCancellation = _delayCancellation;
+                }
+            }
+        }
+
+        if (wait <= TimeSpan.Zero)
+        {
+            Dispatcher.UIThread.Post(ApplyPendingDownloadUpdate, DispatcherPriority.Background);
+        }
+        else
+        {
+            _ = ApplyAfterDelayAsync(wait, delayCancellation!.Token);
+        }
+    }
+
+    private async Task ApplyAfterDelayAsync(TimeSpan wait, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(wait, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (_disposed || cancellationToken.IsCancellationRequested)
+            return;
+        Dispatcher.UIThread.Post(ApplyPendingDownloadUpdate, DispatcherPriority.Background);
+    }
+
+    private void ApplyPendingDownloadUpdate()
+    {
+        if (_disposed)
+            return;
+        SharedMediaDownload? download = _download;
+        if (download is null)
+        {
+            lock (_updateSync)
+            {
+                _delayCancellation?.Dispose();
+                _delayCancellation = null;
+                _updateScheduled = false;
+                _pendingUpdate = false;
+            }
+
+            return;
+        }
+
+        lock (_updateSync)
+        {
+            _delayCancellation?.Dispose();
+            _delayCancellation = null;
+            _pendingUpdate = false;
+        }
+
+        ApplyDownloadState(download);
+        bool again;
+        lock (_updateSync)
+        {
+            _updateScheduled = false;
+            again = _pendingUpdate;
+            _pendingUpdate = false;
+        }
+
+        if (again && !_disposed)
+            RequestDownloadUpdate(immediate: download.IsCanceling);
+    }
+
+    private void ApplyDownloadState(SharedMediaDownload download)
+    {
+        string? destination = download.Destination;
+        string? progress = FormatProgress(download);
+        int? percentage = download.Percentage;
+        bool canceling = download.IsCanceling;
+        bool changed = false;
+        if (!string.Equals(_downloadDestination, destination, StringComparison.Ordinal))
+        {
+            _downloadDestination = destination;
+            RaisePropertyChanged(nameof(DownloadDestination));
+            changed = true;
+        }
+
+        if (!string.Equals(_progressText, progress, StringComparison.Ordinal))
+        {
+            _progressText = progress;
+            RaisePropertyChanged(nameof(ProgressText));
+            changed = true;
+        }
+
+        if (_percentage != percentage)
+        {
+            _percentage = percentage;
+            RaisePropertyChanged(nameof(Percentage));
+            RaisePropertyChanged(nameof(IsIndeterminate));
+            RaisePropertyChanged(nameof(ProgressValue));
+            RaisePropertyChanged(nameof(PercentageText));
+            changed = true;
+        }
+
+        if (_isCanceling != canceling)
+        {
+            _isCanceling = canceling;
+            RaisePropertyChanged(nameof(IsCanceling));
+            RaisePropertyChanged(nameof(CanCancel));
+            changed = true;
+        }
+
+        if (changed)
+            OnDownloadStateChanged();
+    }
+}
+
+public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
+{
+    private readonly object? _descriptionLine;
+
+    internal SharedMediaFolderRowViewModel(
+        string name,
+        string location,
+        string? remote = null,
+        GitRepositorySummary? repository = null,
+        SharedMediaFolderService? service = null)
+        : base(name, repository, service)
+    {
+        Location = location;
+        IsMissing = !Directory.Exists(location);
+        Remote = string.IsNullOrEmpty(remote) ? null : remote;
+        RepositoryText = string.IsNullOrEmpty(remote)
+            ? null
+            : HostedGitRemoteUrl.TryGetRepositoryId(remote, out _)
+                ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
+                : string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
+        _descriptionLine = IsMissing && CanDownload
+            ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
+            : RepositoryText;
+    }
+
+    public string Location { get; }
+
+    public bool IsMissing { get; }
+
+    public string? Remote { get; }
 
     public bool HasRemote => Remote is not null;
 
-    public string? RepositoryText { get; } = string.IsNullOrEmpty(remote)
-        ? null
-        : string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
+    public string? RepositoryText { get; }
 
     public bool CanPublish => !IsMissing && !HasRemote;
+
+    public bool ShowStateLabel => IsMissing && !CanDownload;
+
+    public object? DescriptionLine => _descriptionLine;
+
+    private static TextBlock CreateSecondLine(string text, string brushResource)
+        => new()
+        {
+            Text = text,
+            FontSize = 12,
+            FontWeight = FontWeight.Normal,
+            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brushResource),
+        };
+}
+
+public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
+{
+    private readonly TextBlock? _failureLine;
+
+    internal HostedMediaFolderRowViewModel(GitRepositorySummary repository, SharedMediaFolderService? service)
+        : base(repository.Name, repository, service)
+    {
+        _failureLine = FailureText is { } failure
+            ? new TextBlock
+            {
+                Text = failure,
+                FontSize = 12,
+                FontWeight = FontWeight.Normal,
+                TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("SystemFillColorCriticalBrush"),
+            }
+            : null;
+    }
+
+    public string Remote => Repository!.Url;
+
+    public string Description => IsDownloading && DownloadDestination is { } destination
+        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
+        : SettingsStrings.SharedMediaFolder_OnHostedGit;
+
+    public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine;
+
+    public FluentIcon Icon => HasFailure
+        ? FluentIcon.CloudError
+        : IsDownloading
+            ? FluentIcon.CloudArrowDown
+            : FluentIcon.Cloud;
+
+    protected override void OnDownloadStateChanged()
+    {
+        RaisePropertyChanged(nameof(Description));
+        RaisePropertyChanged(nameof(DescriptionLine));
+        RaisePropertyChanged(nameof(Icon));
+        RaisePropertyChanged(nameof(HasFailure));
+    }
 }
 
 public abstract record HostedMediaFolderListResult
@@ -47,6 +400,19 @@ public abstract record HostedMediaFolderListResult
     public sealed record Loaded(IReadOnlyList<GitRepositorySummary> Candidates) : HostedMediaFolderListResult;
 }
 
+public abstract record HostedListState
+{
+    private HostedListState()
+    {
+    }
+
+    public sealed record Idle : HostedListState;
+
+    public sealed record Loading : HostedListState;
+
+    public sealed record Failed(string Message) : HostedListState;
+}
+
 public sealed class EditorSettingsPageViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
@@ -56,7 +422,13 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     private readonly Func<CancellationToken, Task<GitIdentity?>>? _requestIdentity;
     private readonly INotificationService? _notifications;
     private readonly HashSet<string> _publishingFolders = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _cloningFolders = new(StringComparer.Ordinal);
+    private readonly IDisposable? _authenticatedUserSubscription;
+    private IReadOnlyList<GitRepositorySummary> _listedHostedRepositories = [];
+    private CancellationTokenSource? _hostedListCancellation;
+    private CancellationTokenSource? _loadingRowDelayCancellation;
+    private AuthenticatedUser? _authenticatedUser;
+    private bool _authenticatedUserSubscriptionInitialized;
+    private int _hostedLoadVersion;
     private bool _disposed;
 
     public EditorSettingsPageViewModel(GlobalConfiguration configuration)
@@ -103,9 +475,21 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
 
         if (_sharedMediaFolderService is not null)
+        {
             _sharedMediaFolderService.Changed += OnSharedMediaFolderServiceChanged;
+            _sharedMediaFolderService.DownloadsChanged += OnDownloadsChanged;
+        }
         else
+        {
             config.SharedMediaFolders.CollectionChanged += OnSharedMediaFoldersChanged;
+        }
+
+        if (_api is not null)
+        {
+            _authenticatedUser = _api.AuthenticatedUser.Value;
+            _authenticatedUserSubscription = _api.AuthenticatedUser.Subscribe(OnAuthenticatedUserChanged);
+        }
+
         RefreshSharedMediaFolders();
     }
 
@@ -114,7 +498,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ListHostedMediaFoldersForTesting
     { get; set; }
 
-    internal Func<string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
+    internal Func<string, string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
         CloneHostedMediaFolderForTesting
     { get; set; }
 
@@ -142,6 +526,19 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     public ObservableCollection<SharedMediaFolderRowViewModel> SharedMediaFolderRows { get; } = [];
 
+    public ObservableCollection<HostedMediaFolderRowViewModel> HostedMediaFolderRows { get; } = [];
+
+    public ReactivePropertySlim<HostedListState> HostedListState { get; } = new(new HostedListStateType.Idle());
+
+    public ReactivePropertySlim<bool> IsHostedListLoadingRowVisible { get; } = new(false);
+
+    public ReactivePropertySlim<bool> IsHostedListFailed { get; } = new(false);
+
+    public ReactivePropertySlim<string?> HostedListFailureMessage { get; } = new(null);
+
+    internal string DownloadDefaultRoot
+        => _sharedMediaFolderService?.Current.DefaultRoot ?? _config.CreateSharedMediaFolders().DefaultRoot;
+
     public string AddSharedMediaFolder(string folderPath)
         => SharedMediaFolderNaming.Add(_config.SharedMediaFolders, folderPath);
 
@@ -150,6 +547,50 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     public void RemoveSharedMediaFolder(string name)
         => _config.SharedMediaFolders.Remove(name);
+
+    // The page asks when it is attached, and signing in asks again: the list changes with the account.
+    public void LoadHostedMediaFolders()
+    {
+        _ = LoadHostedMediaFoldersAsync();
+    }
+
+    public async Task LoadHostedMediaFoldersAsync()
+    {
+        if (_disposed)
+            return;
+        CancelHostedListRequest();
+        CancelLoadingRowDelay();
+        var cancellation = new CancellationTokenSource();
+        _hostedListCancellation = cancellation;
+        int version = ++_hostedLoadVersion;
+        SetHostedListState(new HostedListStateType.Loading());
+        StartLoadingRowDelay(version);
+        HostedMediaFolderListResult result;
+        try
+        {
+            result = await LoadHostedMediaFoldersAsync(cancellation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellation.Token.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (_disposed || version != _hostedLoadVersion)
+            return;
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            ApplyHostedMediaFolderList(result, cancellation);
+        }
+        else
+        {
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (_disposed || version != _hostedLoadVersion)
+                    return;
+                ApplyHostedMediaFolderList(result, cancellation);
+            });
+        }
+    }
 
     public async Task<HostedMediaFolderListResult> LoadHostedMediaFoldersAsync(CancellationToken cancellationToken)
     {
@@ -220,63 +661,86 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         }
     }
 
-    public async Task CloneHostedMediaFolderAsync(GitRepositorySummary repository)
+    internal IReadOnlyList<string> GetDownloadDestinations(SharedMediaRowViewModel row)
+        => _sharedMediaFolderService?.GetDownloadDestinations(row.Name) ?? [];
+
+    internal Task<string> ResolvePickedDestinationAsync(
+        SharedMediaRowViewModel row, string pickedFolder, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(repository);
-        if (_sharedMediaFolderService is not { } service
-            || _notifications is not { } notifications
-            || !_cloningFolders.Add(repository.Name))
+        if (_sharedMediaFolderService is not { } service || row.Repository is not { } repository
+            || string.IsNullOrEmpty(repository.Url))
         {
-            return;
+            return Task.FromResult(pickedFolder);
         }
 
+        return service.ResolvePickedDestinationAsync(row.Name, repository.Url, pickedFolder, cancellationToken);
+    }
+
+    public async Task DownloadAsync(SharedMediaRowViewModel row, string destination)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        if (_sharedMediaFolderService is not { } service || row.Repository is not { } repository)
+            return;
+
+        SharedMediaCloneResult result;
         try
         {
-            notifications.ShowInformation(
-                Strings.SharedMediaFolder,
-                string.Format(SettingsStrings.SharedMediaFolder_Cloning, repository.Name));
-            SharedMediaCloneResult result = CloneHostedMediaFolderForTesting is { } clone
-                ? await clone(repository.Name, repository.Url, _api, CancellationToken.None)
-                : await service.CloneAsync(repository.Name, repository.Url, _api, CancellationToken.None);
-            switch (result)
+            if (CloneHostedMediaFolderForTesting is { } clone)
             {
-                case SharedMediaCloneResult.Cloned cloned:
-                    SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, repository.Name, cloned.Location);
-                    notifications.ShowSuccess(
-                        Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_Cloned, repository.Name, cloned.Location));
-                    break;
-                case SharedMediaCloneResult.FoundExisting found:
-                    SharedMediaFolderNaming.SetLocation(_config.SharedMediaFolders, repository.Name, found.Location);
-                    notifications.ShowSuccess(
-                        Strings.SharedMediaFolder,
-                        string.Format(SettingsStrings.SharedMediaFolder_Cloned, repository.Name, found.Location));
-                    break;
-                case SharedMediaCloneResult.Canceled:
-                    break;
-                case SharedMediaCloneResult.SignInRequired:
-                    notifications.ShowError(
-                        Strings.SharedMediaFolder,
-                        SettingsStrings.SharedMediaFolder_CloneSignIn);
-                    break;
-                case SharedMediaCloneResult.Failed failed:
-                    notifications.ShowError(
-                        Strings.SharedMediaFolder,
-                        string.Format(
-                            SettingsStrings.SharedMediaFolder_CloneFailed, repository.Name, failed.Reason));
-                    break;
+                result = await service.CloneWithOverrideAsync(
+                    row.Name,
+                    repository.Url,
+                    destination,
+                    _api,
+                    (name, remote, destinationFolder, _, api, cancellationToken) =>
+                        clone(name, remote, destinationFolder, api, cancellationToken),
+                    CancellationToken.None);
+            }
+            else
+            {
+                result = await service.CloneAsync(
+                    row.Name, repository.Url, destination, _api, CancellationToken.None);
             }
         }
         catch (Exception ex)
         {
-            notifications.ShowError(
+            _notifications?.ShowError(
                 Strings.SharedMediaFolder,
-                string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, repository.Name, ex.Message));
+                string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, ex.Message));
+            return;
         }
-        finally
+
+        switch (result)
         {
-            _cloningFolders.Remove(repository.Name);
+            case SharedMediaCloneResult.Cloned cloned:
+                _notifications?.ShowSuccess(
+                    Strings.SharedMediaFolder,
+                    string.Format(SettingsStrings.SharedMediaFolder_Cloned, row.Name, cloned.Location));
+                break;
+            case SharedMediaCloneResult.FoundExisting found:
+                _notifications?.ShowInformation(
+                    Strings.SharedMediaFolder,
+                    string.Format(SettingsStrings.SharedMediaFolder_FoundExisting, row.Name, found.Location));
+                break;
+            case SharedMediaCloneResult.Failed failed:
+                _notifications?.ShowError(
+                    Strings.SharedMediaFolder,
+                    string.Format(SettingsStrings.SharedMediaFolder_CloneFailed, row.Name, failed.Reason));
+                break;
+            case SharedMediaCloneResult.SignInRequired:
+                _notifications?.ShowError(
+                    Strings.SharedMediaFolder,
+                    SettingsStrings.SharedMediaFolder_CloneSignIn);
+                break;
+            case SharedMediaCloneResult.Canceled:
+                break;
         }
+    }
+
+    public void CancelDownload(SharedMediaRowViewModel row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        _sharedMediaFolderService?.FindDownload(row.Name)?.Cancel();
     }
 
     public async Task PublishSharedMediaFolderAsync(SharedMediaFolderRowViewModel row)
@@ -336,6 +800,130 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         }
     }
 
+    private void ApplyHostedMediaFolderList(
+        HostedMediaFolderListResult result, CancellationTokenSource cancellation)
+    {
+        if (ReferenceEquals(_hostedListCancellation, cancellation))
+        {
+            _hostedListCancellation = null;
+            cancellation.Dispose();
+        }
+
+        CancelLoadingRowDelay();
+        switch (result)
+        {
+            case HostedMediaFolderListResult.Loaded loaded:
+                _listedHostedRepositories = loaded.Candidates;
+                SetHostedListState(new HostedListStateType.Idle());
+                break;
+            case HostedMediaFolderListResult.Failed failed:
+                _listedHostedRepositories = [];
+                SetHostedListState(new HostedListStateType.Failed(failed.Message));
+                break;
+            case HostedMediaFolderListResult.SignedOut:
+                _listedHostedRepositories = [];
+                SetHostedListState(new HostedListStateType.Idle());
+                break;
+        }
+
+        RefreshSharedMediaFolders();
+    }
+
+    private void SetHostedListState(HostedListState state)
+    {
+        HostedListState.Value = state;
+        IsHostedListFailed.Value = state is HostedListStateType.Failed;
+        HostedListFailureMessage.Value = state is HostedListStateType.Failed failed ? failed.Message : null;
+        IsHostedListLoadingRowVisible.Value = false;
+        if (state is not HostedListStateType.Loading)
+            CancelLoadingRowDelay();
+    }
+
+    private void StartLoadingRowDelay(int version)
+    {
+        CancelLoadingRowDelay();
+        var cancellation = new CancellationTokenSource();
+        _loadingRowDelayCancellation = cancellation;
+        _ = ShowLoadingRowAfterDelayAsync(version, cancellation.Token);
+    }
+
+    private void CancelLoadingRowDelay()
+    {
+        CancellationTokenSource? cancellation = _loadingRowDelayCancellation;
+        _loadingRowDelayCancellation = null;
+        if (cancellation is null)
+            return;
+        cancellation.Cancel();
+        cancellation.Dispose();
+    }
+
+    private async Task ShowLoadingRowAfterDelayAsync(int version, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(500, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            if (_disposed
+                || cancellationToken.IsCancellationRequested
+                || version != _hostedLoadVersion
+                || HostedListState.Value is not HostedListStateType.Loading)
+            {
+                return;
+            }
+
+            IsHostedListLoadingRowVisible.Value = true;
+        });
+    }
+
+    private void CancelHostedListRequest()
+    {
+        CancellationTokenSource? cancellation = _hostedListCancellation;
+        _hostedListCancellation = null;
+        if (cancellation is null)
+            return;
+        cancellation.Cancel();
+        cancellation.Dispose();
+    }
+
+    private void OnAuthenticatedUserChanged(AuthenticatedUser? user)
+    {
+        if (!_authenticatedUserSubscriptionInitialized)
+        {
+            _authenticatedUserSubscriptionInitialized = true;
+            _authenticatedUser = user;
+            return;
+        }
+
+        if (ReferenceEquals(_authenticatedUser, user))
+            return;
+        _authenticatedUser = user;
+        Dispatcher.UIThread.Post(() => ApplyAuthenticatedUserChange(user));
+    }
+
+    private void ApplyAuthenticatedUserChange(AuthenticatedUser? user)
+    {
+        if (_disposed)
+            return;
+        if (user is not null)
+        {
+            LoadHostedMediaFolders();
+            return;
+        }
+
+        CancelHostedListRequest();
+        CancelLoadingRowDelay();
+        _listedHostedRepositories = [];
+        SetHostedListState(new HostedListStateType.Idle());
+        RefreshSharedMediaFolders();
+    }
+
     private void OnSharedMediaFoldersChanged(object? sender, NotifyCollectionChangedEventArgs e)
         => RefreshSharedMediaFolders();
 
@@ -351,13 +939,50 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             RefreshSharedMediaFolders();
     }
 
+    private void OnDownloadsChanged(object? sender, EventArgs e)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => OnDownloadsChanged(sender, e));
+            return;
+        }
+
+        if (!_disposed)
+            RefreshSharedMediaFolders();
+    }
+
     private void RefreshSharedMediaFolders()
     {
+        if (_disposed)
+            return;
+        foreach (SharedMediaFolderRowViewModel row in SharedMediaFolderRows)
+            row.Dispose();
         SharedMediaFolderRows.Clear();
+        foreach (HostedMediaFolderRowViewModel row in HostedMediaFolderRows)
+            row.Dispose();
+        HostedMediaFolderRows.Clear();
+
+        IReadOnlyList<GitRepositorySummary> listed = _listedHostedRepositories;
+        var byName = new Dictionary<string, GitRepositorySummary>(StringComparer.Ordinal);
+        foreach (GitRepositorySummary repository in listed)
+            byName.TryAdd(repository.Name, repository);
+
         foreach ((string name, string location) in _config.SharedMediaFolders)
         {
             string? remote = _sharedMediaFolderService?.Current.GetRemote(name);
-            SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(name, location, remote));
+            GitRepositorySummary? repository = !Directory.Exists(location)
+                && byName.TryGetValue(name, out GitRepositorySummary? match)
+                    ? match
+                    : null;
+            SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(
+                name, location, remote, repository, _sharedMediaFolderService));
+        }
+
+        foreach (GitRepositorySummary repository in listed)
+        {
+            if (_config.SharedMediaFolders.ContainsKey(repository.Name))
+                continue;
+            HostedMediaFolderRows.Add(new HostedMediaFolderRowViewModel(repository, _sharedMediaFolderService));
         }
     }
 
@@ -365,10 +990,27 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _authenticatedUserSubscription?.Dispose();
+        CancelHostedListRequest();
+        CancelLoadingRowDelay();
         if (_sharedMediaFolderService is not null)
+        {
             _sharedMediaFolderService.Changed -= OnSharedMediaFolderServiceChanged;
+            _sharedMediaFolderService.DownloadsChanged -= OnDownloadsChanged;
+        }
         else
+        {
             _config.SharedMediaFolders.CollectionChanged -= OnSharedMediaFoldersChanged;
+        }
+
+        foreach (SharedMediaFolderRowViewModel row in SharedMediaFolderRows)
+            row.Dispose();
+        foreach (HostedMediaFolderRowViewModel row in HostedMediaFolderRows)
+            row.Dispose();
+        HostedListState.Dispose();
+        IsHostedListLoadingRowVisible.Dispose();
+        IsHostedListFailed.Dispose();
+        HostedListFailureMessage.Dispose();
         _disposables.Dispose();
     }
 }

@@ -140,6 +140,28 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string destination,
         BeutlApiApplication? api,
         CancellationToken cancellationToken)
+        => await CloneInternalAsync(name, remote, destination, api, cloneOverride: null, cancellationToken)
+            .ConfigureAwait(false);
+
+    // Test seam: replaces the clone itself while keeping the download tracking, registration and arrival.
+    internal Task<SharedMediaCloneResult> CloneWithOverrideAsync(
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>
+            cloneOverride,
+        CancellationToken cancellationToken)
+        => CloneInternalAsync(name, remote, destination, api, cloneOverride, cancellationToken);
+
+    private async Task<SharedMediaCloneResult> CloneInternalAsync(
+        string name,
+        string remote,
+        string destination,
+        BeutlApiApplication? api,
+        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
+            cloneOverride,
+        CancellationToken cancellationToken)
     {
         destination = SharedMediaFolderNaming.Normalize(destination);
         ActiveDownload active;
@@ -160,7 +182,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         if (started)
         {
             DownloadsChanged?.Invoke(this, EventArgs.Empty);
-            _ = RunDownloadAsync(name, remote, destination, api, active);
+            _ = RunDownloadAsync(name, remote, destination, api, cloneOverride, active);
         }
 
         return await active.Completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -233,6 +255,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string remote,
         string destination,
         BeutlApiApplication? api,
+        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
+            cloneOverride,
         ActiveDownload active)
     {
         SharedMediaDownload download = active.Download;
@@ -240,7 +264,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         SharedMediaCloneResult result;
         try
         {
-            result = await DownloadCoreAsync(name, remote, destination, api, download, token)
+            result = await DownloadCoreAsync(name, remote, destination, api, download, cloneOverride, token)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -277,6 +301,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         string destination,
         BeutlApiApplication? api,
         SharedMediaDownload download,
+        Func<string, string, string, IProgress<string>, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
+            cloneOverride,
         CancellationToken token)
     {
         if (await IsSameRepositoryTopAsync(destination, remote, token).ConfigureAwait(false))
@@ -291,6 +317,46 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             string reason = string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination);
             SetDownloadFailure(name, reason);
             return new SharedMediaCloneResult.Failed(reason);
+        }
+
+        if (cloneOverride is not null)
+        {
+            try
+            {
+                var overrideProgress = new DownloadProgress(download);
+                SharedMediaCloneResult overrideResult = await cloneOverride(
+                        name, remote, destination, overrideProgress, api, token)
+                    .ConfigureAwait(false);
+                switch (overrideResult)
+                {
+                    case SharedMediaCloneResult.Cloned cloned:
+                        string clonedLocation = SharedMediaFolderNaming.Normalize(cloned.Location);
+                        await RegisterAndRaiseAsync(name, clonedLocation).ConfigureAwait(false);
+                        ClearDownloadFailure(name);
+                        return new SharedMediaCloneResult.Cloned(clonedLocation);
+                    case SharedMediaCloneResult.FoundExisting found:
+                        string foundLocation = SharedMediaFolderNaming.Normalize(found.Location);
+                        await RegisterAndRaiseAsync(name, foundLocation).ConfigureAwait(false);
+                        ClearDownloadFailure(name);
+                        return new SharedMediaCloneResult.FoundExisting(foundLocation);
+                    case SharedMediaCloneResult.Failed failed:
+                        SetDownloadFailure(name, failed.Reason);
+                        return failed;
+                    default:
+                        return overrideResult;
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return new SharedMediaCloneResult.Canceled();
+            }
+            catch (Exception ex)
+            {
+                string reason = ex is GitOperationException { Stderr.Length: 0 }
+                    ? Strings.HostedGit_CloneFailed : ex.Message;
+                SetDownloadFailure(name, reason);
+                return new SharedMediaCloneResult.Failed(reason);
+            }
         }
 
         if (_cloner is null)

@@ -815,6 +815,15 @@
   <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
     <value>{0} already has files in it. Choose another location.</value>
   </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>Download to</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>Choose another location…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>Choose the folder to put {0} in</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Use as shared media folder</value>
   </data>
