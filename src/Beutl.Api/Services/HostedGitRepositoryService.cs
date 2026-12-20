@@ -84,6 +84,18 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
             cancellationToken, expectedUser, collection: true);
     }
 
+    public Task<GitRepositorySummary> CreateAsync(
+        string name, string kind, Guid creationId, AuthenticatedUser expectedUser, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expectedUser);
+        var request = new CreateGitRepositoryRequest(ValidateName(name), ValidateId(creationId), expectedUser.Profile.Id)
+        {
+            Kind = ValidateKind(kind),
+        };
+        return SendAsync((auth, token) => _app.GitRepositories.Create(auth, request, token),
+            cancellationToken, expectedUser, collection: true);
+    }
+
     public Task<GitRepositorySummary> GetAsync(
         Guid repositoryId, CancellationToken cancellationToken = default, AuthenticatedUser? expectedUser = null)
     {
@@ -96,6 +108,16 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
         string id = ValidateId(repositoryId);
         var request = new RenameGitRepositoryRequest(ValidateName(name));
         return SendAsync((auth, token) => _app.GitRepositories.Rename(auth, id, request, token), cancellationToken);
+    }
+
+    public Task<GitRepositorySummary> SetKindAsync(
+        Guid repositoryId, string kind, AuthenticatedUser expectedUser, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expectedUser);
+        string id = ValidateId(repositoryId);
+        var request = new SetGitRepositoryKindRequest(ValidateKind(kind));
+        return SendAsync((auth, token) => _app.GitRepositories.SetKind(auth, id, request, token),
+            cancellationToken, expectedUser);
     }
 
     public Task DeleteAsync(Guid repositoryId, CancellationToken cancellationToken = default)
@@ -367,6 +389,11 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
 
     private static string ValidateName(string name)
         => IsValidRepositoryName(name) ? name.Trim() : throw new ArgumentException(Strings.HostedGit_InvalidRepositoryName, nameof(name));
+
+    private static string ValidateKind(string kind)
+        => kind is GitRepositoryKinds.Project or GitRepositoryKinds.Media
+            ? kind
+            : throw new ArgumentException("Repository kind must be \"project\" or \"media\".", nameof(kind));
 
     private static string ValidateId(Guid id)
         => id != Guid.Empty ? id.ToString("D") : throw new ArgumentException(Strings.HostedGit_InvalidRepositoryId, nameof(id));

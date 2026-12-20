@@ -255,7 +255,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             }
         }
 
-        GitRepositorySummary repository = await service.CreateAsync(name, creationId, owner, cancellationToken)
+        GitRepositorySummary repository = await service.CreateAsync(
+                name, GitRepositoryKinds.Media, creationId, owner, cancellationToken)
             .ConfigureAwait(false);
         await HostedGitRepositoryConnection.ConfigureAsync(
                 service,

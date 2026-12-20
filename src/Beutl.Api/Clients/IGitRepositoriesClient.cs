@@ -16,6 +16,9 @@ internal interface IGitRepositoriesClient
     [Patch("/api/v3/repos/{id}")]
     Task<GitRepositorySummary> Rename([Header("Authorization")] string authorization, string id, [Body] RenameGitRepositoryRequest request, CancellationToken cancellationToken);
 
+    [Patch("/api/v3/repos/{id}")]
+    Task<GitRepositorySummary> SetKind([Header("Authorization")] string authorization, string id, [Body] SetGitRepositoryKindRequest request, CancellationToken cancellationToken);
+
     [Delete("/api/v3/repos/{id}")]
     Task Delete([Header("Authorization")] string authorization, string id, CancellationToken cancellationToken);
 

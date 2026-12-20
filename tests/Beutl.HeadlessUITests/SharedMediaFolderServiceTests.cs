@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json;
 using Avalonia.Headless.NUnit;
 using Avalonia.Threading;
 using Beutl.Api;
@@ -610,8 +611,70 @@ public sealed class SharedMediaFolderServiceTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task PublishAsync_creates_the_hosted_repository_as_media()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-media-kind-").FullName;
+        try
+        {
+            using var handler = new RecordingPostHandler();
+            using var http = new HttpClient(handler);
+            await using var clients = new BeutlApiApplication(
+                http,
+                new ExtensionProvider(new ExtensionConfig()),
+                new ViewConfig(),
+                new UpdateConfig());
+            AiTestSupport.SetAuthenticatedUser(clients, "owner");
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            var identity = new GitIdentity("Shared Media Test", "shared-media@example.invalid");
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                clients,
+                _ => Task.FromResult<GitIdentity?>(identity),
+                progress: null,
+                CancellationToken.None);
+
+            Assert.That(handler.PostBodies, Has.Count.EqualTo(1));
+            using JsonDocument body = JsonDocument.Parse(handler.PostBodies[0]);
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(body.RootElement.GetProperty("kind").GetString(), Is.EqualTo("media"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
     private static GitInstallationLocator CreateLocator(string gitPath)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+
+    private sealed class RecordingPostHandler : HttpMessageHandler
+    {
+        public List<string> PostBodies { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            if (request.Method == HttpMethod.Post && request.RequestUri?.AbsolutePath == "/api/v3/repos")
+            {
+                PostBodies.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+    }
 }
 
 internal sealed class FakeBeutlApi : IAsyncDisposable
