@@ -1,4 +1,5 @@
 ﻿using Beutl.Composition;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -211,6 +212,18 @@ public partial class PlayerViewModel
     public async Task<Bitmap> DrawFrameAtScale(float outputScale)
     {
         await Pause();
+
+        // The saved frame does not leave an HTML page empty for want of its browser: it waits for it here, off the render thread, which the
+        // preview draws on, and not while the browser is downloaded.
+        if (Scene is { } scene)
+        {
+            await HtmlOutputPreparation.PrepareAsync(
+                scene,
+                new TimeRange(CurrentFrame.Value, MediaTime.Zero),
+                frameRate: null,
+                EditViewModel.GetRequiredService<DecoderRegistry>(),
+                CancellationToken.None);
+        }
 
         return await RenderThread.Dispatcher.InvokeAsync(() =>
         {

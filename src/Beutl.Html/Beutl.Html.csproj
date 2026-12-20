@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.Html.Tests" />
+    <!-- The editor's tests install a fake build, to see what the editor does once CEF is there. -->
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
     <InternalsVisibleTo Include="Beutl.UnitTests" />
   </ItemGroup>
 

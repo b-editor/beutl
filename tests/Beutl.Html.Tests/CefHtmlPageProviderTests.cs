@@ -229,6 +229,52 @@ public sealed class CefHtmlPageProviderTests
         Assert.That(frame.GetRow<Bgra8888>(100)[150].R, Is.EqualTo(255));
     }
 
+    [Test]
+    public async Task A_render_that_writes_its_output_waits_for_the_policy_only_where_CEF_is_missing()
+    {
+        int waited = 0;
+        var policy = new WaitingPolicy(() => Interlocked.Increment(ref waited));
+        string installed = Directory.CreateTempSubdirectory("bt-cef-present-").FullName;
+        try
+        {
+            CefHtmlPageProvider missing = CreateProvider(() => null, policy);
+            await missing.PrepareForOutputAsync(CancellationToken.None);
+            int afterMissing = waited;
+
+            CefHtmlPageProvider present = CreateProvider(() => installed, policy);
+            await present.PrepareForOutputAsync(CancellationToken.None);
+            int afterPresent = waited;
+
+            // Nobody to ask: the pages then say why they could not be drawn.
+            await CreateProvider(() => null).PrepareForOutputAsync(CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(afterMissing, Is.EqualTo(1), "The policy was asked to have CEF installed.");
+                Assert.That(afterPresent, Is.EqualTo(1), "A CEF that is there is not asked for again.");
+            }
+        }
+        finally
+        {
+            Directory.Delete(installed, recursive: true);
+        }
+    }
+
+    private sealed class WaitingPolicy(Action onWait) : ICefInstallPolicy
+    {
+        public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure)
+        {
+            failure = "not used";
+            return false;
+        }
+
+        public Task WaitForInstallAsync(CancellationToken cancellationToken)
+        {
+            onWait();
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class DelegatePolicy(DelegatePolicy.TryEnsure ensure) : ICefInstallPolicy
     {
         public delegate bool TryEnsure(CancellationToken cancellationToken, out string? failure);

@@ -1,4 +1,5 @@
 ﻿using Beutl.AgentToolkit.NodeGraphs;
+using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
@@ -119,6 +120,11 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
     {
         ArgumentNullException.ThrowIfNull(scene);
         await ThrowIfGpuContextUnavailableAsync(scene, time, cancellationToken).ConfigureAwait(false);
+
+        // A page of an HTML clip is not left empty for want of its browser: the render waits for it here, off the render thread, which
+        // the editor's preview draws on and which a download must not hold up.
+        await HtmlOutputPreparation.PrepareAsync(
+            scene, new TimeRange(time + scene.Start.Value, MediaTime.Zero), frameRate: null, decoders, cancellationToken).ConfigureAwait(false);
 
         float normalizedScale = float.IsFinite(renderScale) && renderScale > 0f ? renderScale : 1f;
         return await RenderThread.Dispatcher.InvokeAsync(() =>

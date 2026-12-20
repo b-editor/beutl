@@ -65,6 +65,9 @@ public sealed class HtmlWorkerProcess : IDisposable
     /// <summary>Counts the starts of the worker. A page belongs to the generation it was opened in.</summary>
     public int Generation => Volatile.Read(ref _generation);
 
+    /// <summary>Whether the CEF that the worker runs on is there, as the next start of the worker will find it.</summary>
+    internal bool IsRuntimeInstalled => _cefRoot() is not null;
+
     public bool IsRunning
     {
         get

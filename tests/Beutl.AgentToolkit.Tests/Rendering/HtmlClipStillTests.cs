@@ -171,6 +171,114 @@ public sealed class HtmlClipStillTests
         Assert.That(response.Warnings, Has.Some.Contain("no browser"));
     }
 
+    // The pages are not left empty for want of their browser: an output render waits for it, before it draws, and once.
+    [Test]
+    public async Task A_still_waits_for_the_browser_before_it_draws_a_page()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser(preparation: TimeSpan.FromMilliseconds(150));
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+
+        await new StillRenderer(decoders).RenderAsync(
+            scene, MediaTime.Zero, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+
+        Assert.That(browser.Events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }), "It is ready before the first page is drawn.");
+        Assert.That(browser.Events.Count(e => e == "prepare asked"), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task A_frame_of_a_storyboard_waits_for_the_browser_too()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser(preparation: TimeSpan.FromMilliseconds(100));
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+
+        using RenderedFrameAnalysis frame = await new StillRenderer(decoders).RenderFrameAnalysisAsync(
+            scene, MediaTime.Zero, 1f, CancellationToken.None, TestFonts.Manager);
+
+        Assert.That(browser.Events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }));
+    }
+
+    // A render that has no page to draw does not ask for the browser, which would be downloaded for nothing.
+    [TestCase("no clip", TestName = "A_still_of_a_scene_without_an_HTML_clip_does_not_get_the_browser_ready")]
+    [TestCase("disabled clip", TestName = "A_still_of_a_disabled_HTML_clip_does_not_get_the_browser_ready")]
+    [TestCase("outside the element", TestName = "A_still_outside_the_element_of_an_HTML_clip_does_not_get_the_browser_ready")]
+    [TestCase("missing page file", TestName = "A_still_of_an_HTML_clip_whose_file_is_gone_does_not_get_the_browser_ready")]
+    public async Task A_still_that_draws_no_page_does_not_get_the_browser_ready(string situation)
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser();
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        HtmlClip clip = CreateClip(dir);
+        Scene scene = CreateScene(dir, clip, elementSeconds: 0.5);
+        MediaTime time = MediaTime.Zero;
+        switch (situation)
+        {
+            case "no clip":
+                scene.Children.Clear();
+                break;
+            case "disabled clip":
+                clip.IsEnabled.Value = false;
+                break;
+            case "outside the element":
+                time = MediaTime.FromSeconds(0.75);
+                break;
+            case "missing page file":
+                File.Delete(Path.Combine(dir, "page", "index.html"));
+                break;
+        }
+
+        try
+        {
+            await new StillRenderer(decoders).RenderAsync(
+                scene, time, Path.Combine(dir, "still.png"), 1, CancellationToken.None, TestFonts.Manager);
+        }
+        catch (RenderingUnavailableException)
+        {
+            // A file that is gone stops the render, after the browser was not asked for.
+        }
+
+        Assert.That(browser.Events, Has.None.EqualTo("prepare asked"));
+    }
+
+    [Test]
+    public async Task An_export_waits_for_the_browser_before_its_first_frame_and_an_audio_only_one_does_not()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var browser = new FakeBrowser(preparation: TimeSpan.FromMilliseconds(100));
+        var decoders = new DecoderRegistry(new()) { HtmlPages = browser };
+        Scene scene = CreateScene(dir, CreateClip(dir));
+        scene.Duration.Value = MediaTime.FromSeconds(0.1);
+        var video = new DelegateEncoder(".html-prepare", async (controller, frames, _, token) =>
+        {
+            for (long frame = 0; frame < frames.FrameCount; frame++)
+            {
+                using Bitmap? bitmap = await frames.ReadNextFrame();
+            }
+
+            await File.WriteAllTextAsync(controller.OutputFile, "encoded", token);
+        }, audioEnabled: false);
+
+        await new VideoExporter(new EncoderRegistration(video), decoders).ExportAsync(
+            scene, Path.Combine(dir, "video.html-prepare"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+        string[] events = browser.Events;
+
+        var audioOnly = new FakeBrowser();
+        var audio = new DelegateEncoder(
+            ".html-audio", (controller, _, _, token) => File.WriteAllTextAsync(controller.OutputFile, "encoded", token), videoEnabled: false);
+        await new VideoExporter(new EncoderRegistration(audio), new DecoderRegistry(new()) { HtmlPages = audioOnly }).ExportAsync(
+            scene, Path.Combine(dir, "audio.html-audio"), new Rational(30, 1), 44100, 1, CancellationToken.None, TestFonts.Manager);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(events.Take(3), Is.EqualTo(new[] { "prepare asked", "prepared", "drawn" }));
+            Assert.That(events.Count(e => e == "prepare asked"), Is.EqualTo(1), "Once for the export, not for each frame.");
+            Assert.That(audioOnly.Events, Is.Empty, "A file without pictures draws no page.");
+        });
+    }
+
     [Test]
     public async Task A_render_that_waited_for_the_download_of_CEF_says_so_once()
     {
@@ -234,12 +342,41 @@ public sealed class HtmlClipStillTests
         return scene;
     }
 
-    // A browser that draws every page as a red frame, or fails.
-    private sealed class FakeBrowser(HtmlPageException? failure = null) : IHtmlPageProvider
+    // A browser that draws every page as a red frame, or fails, and says in what order it was asked to get ready and to draw.
+    private sealed class FakeBrowser(HtmlPageException? failure = null, TimeSpan preparation = default) : IHtmlPageProvider
     {
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, failure);
+        private readonly List<string> _events = [];
 
-        private sealed class Page(HtmlPageRequest request, HtmlPageException? failure) : IHtmlPage
+        /// <summary>"prepared" when it was asked to get ready for an output render and was, and "drawn" for each page drawn.</summary>
+        public string[] Events
+        {
+            get
+            {
+                lock (_events)
+                {
+                    return [.. _events];
+                }
+            }
+        }
+
+        public async ValueTask PrepareForOutputAsync(CancellationToken cancellationToken)
+        {
+            Record("prepare asked");
+            await Task.Delay(preparation, cancellationToken);
+            Record("prepared");
+        }
+
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request, failure, Record);
+
+        private void Record(string name)
+        {
+            lock (_events)
+            {
+                _events.Add(name);
+            }
+        }
+
+        private sealed class Page(HtmlPageRequest request, HtmlPageException? failure, Action<string> record) : IHtmlPage
         {
             public bool HasFrameContract => true;
 
@@ -252,6 +389,7 @@ public sealed class HtmlClipStillTests
                     throw failure;
                 }
 
+                record("drawn");
                 int width = (int)(request.Width * request.DeviceScaleFactor);
                 int height = (int)(request.Height * request.DeviceScaleFactor);
                 var bitmap = new Bitmap(width, height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);

@@ -45,6 +45,21 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     /// </summary>
     public bool UseSharedTextures { get; init; } = Environment.GetEnvironmentVariable(SharedTexturesVariable) != "0";
 
+    /// <summary>
+    /// Has CEF installed before a render that writes its output draws, if it is not: the policy downloads it, or joins the download that
+    /// is under way, and this completes when that ends, off the thread that draws, so that the pages are not left empty. It does not
+    /// fail for a download that did not work; the pages then say why they could not be drawn.
+    /// </summary>
+    public async ValueTask PrepareForOutputAsync(CancellationToken cancellationToken)
+    {
+        if (_installPolicy is null || _client.Process.IsRuntimeInstalled)
+        {
+            return;
+        }
+
+        await _installPolicy.WaitForInstallAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);

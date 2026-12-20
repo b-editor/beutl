@@ -584,15 +584,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>HTML-Renderer</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>HTML-Seiten werden mit Chromium gezeichnet, das noch nicht installiert ist.</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>Installieren</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>HTML-Renderer installieren</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>HTML-Seiten werden mit Chromium (CEF) gezeichnet. Es wird einmal vom CEF-Build-Server heruntergeladen, anhand der Prüfsumme geprüft und für später aufbewahrt.</value>
   </data>
@@ -607,9 +598,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>Wird entpackt...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>Der HTML-Renderer ist installiert.</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>Der HTML-Renderer konnte nicht installiert werden: {0}</value>

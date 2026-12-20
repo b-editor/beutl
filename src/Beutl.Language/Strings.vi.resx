@@ -584,15 +584,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>Trình kết xuất HTML</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>Các trang HTML được vẽ bằng Chromium, nhưng Chromium chưa được cài đặt.</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>Cài đặt</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>Cài đặt trình kết xuất HTML</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>Các trang HTML được vẽ bằng Chromium (CEF). Chromium được tải một lần từ máy chủ bản dựng CEF, kiểm tra bằng mã kiểm tra rồi giữ lại để dùng về sau.</value>
   </data>
@@ -607,9 +598,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>Đang giải nén...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>Đã cài đặt trình kết xuất HTML.</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>Không thể cài đặt trình kết xuất HTML: {0}</value>

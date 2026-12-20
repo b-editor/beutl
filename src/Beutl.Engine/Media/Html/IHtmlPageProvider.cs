@@ -28,6 +28,18 @@ public interface IHtmlPageProvider
     /// Beutl drew under it needs where Beutl has no equivalent of what it reads. Without it, such a clip is drawn as the page draws it.
     /// </summary>
     bool SupportsBackdrop => false;
+
+    /// <summary>
+    /// Called before a render that writes what it draws (an export, an image saved to a file) and draws pages, once for the render and
+    /// off the render thread, so that a provider whose browser is not there yet can have it ready here and the pages are not left empty.
+    /// A render that is only looked at does not call it: it draws what it can, and the rest when the browser is there.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <remarks>
+    /// It does not fail for want of a browser: a browser that cannot be had is what <see cref="Open"/> reports, with the reason. The default
+    /// has nothing to prepare.
+    /// </remarks>
+    ValueTask PrepareForOutputAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 }
 
 /// <summary>A page to open: the folder it is served from, its entry file and the size it is laid out at.</summary>
