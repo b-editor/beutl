@@ -391,6 +391,78 @@ public sealed class HtmlClipRenderTests
         }
     }
 
+    [Test]
+    public void A_clip_keeps_what_the_page_reported_while_its_frame_was_drawn_until_it_draws_another()
+    {
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 5,
+            WarningsAt = static seconds => seconds < 1 ? ["seek threw: Error: boom"] : [],
+        };
+        HtmlClip clip = CreateClip();
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+            IReadOnlyList<string> whileItReported = clip.RenderWarnings;
+            RenderFrame(renderer, 1.5).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(whileItReported, Is.EqualTo(new[] { "seek threw: Error: boom" }));
+                Assert.That(clip.RenderWarnings, Is.Empty, "What the page reported at one time is not what it reported at the next.");
+                Assert.That(clip.RenderError, Is.Null, "A page that reported something was still drawn.");
+            }
+        });
+    }
+
+    [Test]
+    public void A_clip_that_could_not_draw_its_page_has_none_of_what_the_page_reported_before()
+    {
+        int attempts = 0;
+        var provider = new FakeHtmlPageProvider
+        {
+            Duration = 5,
+            WarningsAt = static _ => ["console: the page complains"],
+            RenderFailure = (_, _) => ++attempts == 2 ? new HtmlPageException("The renderer stopped.") : null,
+        };
+        HtmlClip clip = CreateClip();
+
+        WithRenderer(clip, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+            IReadOnlyList<string> beforeFailure = clip.RenderWarnings;
+            RenderFrame(renderer, 1).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(beforeFailure, Is.EqualTo(new[] { "console: the page complains" }));
+                Assert.That(clip.RenderError, Is.EqualTo("The renderer stopped."));
+                Assert.That(clip.RenderWarnings, Is.Empty, "A clip that drew nothing has nothing that the page said of its frame.");
+            }
+        });
+    }
+
+    [Test]
+    public void A_clip_given_a_frame_from_the_cache_has_what_the_page_reported_when_it_was_drawn()
+    {
+        var provider = new FakeHtmlPageProvider { Duration = 5, WarningsAt = static _ => ["console: the page complains"] };
+        HtmlClip first = CreateClip();
+        HtmlClip second = CreateClip();
+
+        WithRenderer(first, provider, renderer =>
+        {
+            RenderFrame(renderer, 0.5).Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderCount, Is.EqualTo(1), "The second clip is at the same frame, which is kept.");
+                Assert.That(first.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
+                Assert.That(second.RenderWarnings, Is.EqualTo(new[] { "console: the page complains" }));
+            }
+        }, extra: second);
+    }
+
     private HtmlClip CreateClip() => new() { Source = { Value = HtmlSource.Open(_folder) } };
 
     private static void WithRenderer(

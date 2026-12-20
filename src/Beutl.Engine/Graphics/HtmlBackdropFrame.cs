@@ -25,7 +25,8 @@ internal sealed class HtmlBackdropFrame(
     HtmlClipSet parts,
     Size size,
     CancellationToken cancellationToken,
-    Action<string?, HtmlPageFailure> report) : IBackdrop
+    Action<string?, HtmlPageFailure> report,
+    Action<IReadOnlyList<string>> reportWarnings) : IBackdrop
 {
     /// <summary>Reads what is under the page, has the page draw the part over it, and puts the frame in the page's place.</summary>
     public void Draw(ImmediateCanvas canvas)
@@ -47,6 +48,8 @@ internal sealed class HtmlBackdropFrame(
                 }
 
                 report(null, HtmlPageFailure.Failed);
+                // What the page reported while it drew the part over the picture, which is the frame that the clip shows.
+                reportWarnings(frame.Value.Warnings);
             }
             finally
             {

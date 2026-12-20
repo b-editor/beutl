@@ -73,6 +73,9 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// <summary>The time of the frame that a page was asked about and the time it was asked to draw, in the sequence they were asked.</summary>
     public List<(double Drawn, double Seconds)> ReuseQuestions { get; } = [];
 
+    /// <summary>What the pages report while they draw a frame at a time, which the frame carries; nothing where it is not set.</summary>
+    public Func<double, IReadOnlyList<string>>? WarningsAt { get; set; }
+
     /// <summary>How long a draw takes, which lets draws on several pages overlap.</summary>
     public TimeSpan RenderDelay { get; set; }
 
@@ -174,13 +177,16 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
         // The frames that this page drew are known by their time, which is what the page was at when it drew them.
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
-            => Drawn(HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken)), seconds);
+            => Drawn(FrameOf(Render(seconds, variablesJson, cancellationToken), seconds), seconds);
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => Drawn(clipId is null ? HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken)) : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken)), seconds);
+            => Drawn(FrameOf(clipId is null ? Render(seconds, variablesJson, cancellationToken) : Render(seconds, variablesJson, clipId, cancellationToken), seconds), seconds);
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
-            => Drawn(HtmlFrame.FromBitmap(Render(seconds, variablesJson, clips, cancellationToken)), seconds);
+            => Drawn(FrameOf(Render(seconds, variablesJson, clips, cancellationToken), seconds), seconds);
+
+        // The frame of a picture, with what the page reports at the time it was drawn at.
+        private HtmlFrame FrameOf(Bitmap bitmap, double seconds) => HtmlFrame.FromBitmap(bitmap, owner.WarningsAt?.Invoke(seconds) ?? []);
 
         public HtmlFrame? RenderFrameIfChanged(
             double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
@@ -293,7 +299,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 below[i] = (Math.Min(a, 255u) << 24) | (Math.Min(r, 255u) << 16) | (Math.Min(g, 255u) << 8) | Math.Min(b, 255u);
             }
 
-            return HtmlFrame.FromBitmap(result);
+            return FrameOf(result, seconds);
         }
 
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)

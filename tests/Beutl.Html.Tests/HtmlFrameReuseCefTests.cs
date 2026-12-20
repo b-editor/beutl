@@ -154,6 +154,7 @@ public sealed class HtmlFrameReuseCefTests
               seek: function (t) {
                 switch (mode) {
                   case 'hold': box.style.left = Math.min(t, 1) * 100 + 'px'; break;
+                  case 'throws': if (t > 0.5) throw new Error('seek went wrong'); break;
                   case 'style': box.style.left = (t * 30) + 'px'; break;
                   case 'text': txt.textContent = 'T' + Math.floor(t * 10); break;
                   case 'class': box.className = Math.floor(t) % 2 ? 'b' : 'a'; break;
@@ -208,6 +209,9 @@ public sealed class HtmlFrameReuseCefTests
         yield return new Case("static", [0, 0.2, 0.4, 0.6, 0.8, 1], 5);
         yield return new Case("hold", [0, 0.5, 1, 1.2, 1.4, 1.6], 3);
         yield return new Case("waapi", [0, 0.5, 1, 1.2, 1.4, 1.6], 3);
+        // A seek that throws changes nothing on the page, and what it reports belongs to the frame of its time: the frames from there on are
+        // drawn, though the page is as it was, and the ones before it are not.
+        yield return new Case("throws", [0, 0.2, 0.4, 0.6, 0.8, 1], 2);
         // A write that is the same as the one before does not change a page, and one that is not does, for what the page writes to.
         yield return new Case("text", [0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12], 5);
         yield return new Case("class", [0, 0.5, 1, 1.5, 2], 2);
@@ -355,6 +359,27 @@ public sealed class HtmlFrameReuseCefTests
         }
 
         Assert.That(unchanged, Is.EqualTo(sweep.Unchanged), $"{sweep.Mode}: how many frames were taken for the one before\n{log}");
+    }
+
+    [Test]
+    public async Task A_page_that_is_as_it_was_but_reported_something_at_the_time_draws_the_frame_that_says_it()
+    {
+        await using HtmlPage page = await OpenAsync("throws");
+        using HtmlPageFrame first = await page.RenderAsync(0.2, null, (string?)null, CancellationToken.None);
+
+        HtmlPageFrame? quiet = await page.RenderIfChangedAsync(0.4, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        HtmlPageFrame? reported = await page.RenderIfChangedAsync(0.8, null, null, requirePixels: true, first.Stamp, CancellationToken.None);
+        using (reported)
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(first.Stamp, Is.Not.Zero, "the page can be told, which is what the rest depends on");
+                Assert.That(first.Warnings, Is.Empty);
+                Assert.That(quiet, Is.Null, "nothing was reported at 0.4, and the page is as it was");
+                Assert.That(reported, Is.Not.Null, "the frame of 0.8 is the one that carries what the page reported at 0.8");
+                Assert.That(reported!.Warnings, Has.Some.Contain("seek went wrong"));
+            }
+        }
     }
 
     [Test]

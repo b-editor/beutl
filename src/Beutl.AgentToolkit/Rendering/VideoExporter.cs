@@ -93,9 +93,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
             int requestedAudioBitrate = 0;
             long totalProgress = 0;
             ExportedEncoderSettings? exportedSettings = null;
-            var graphWarnings = new List<string>();
-            var seenGraphWarnings = new HashSet<string>(StringComparer.Ordinal);
-            var graphWarningsLock = new object();
+            var graphWarnings = new RenderWarningSet();
             // The snapshot is not edited while it exports, so it is walked for its graphs once.
             IReadOnlyList<(EngineObject Owner, GraphModel Root)>? graphRoots = null;
             var job = new ExportJob(scene, fonts, decoders)
@@ -109,7 +107,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                         controller, scene, frameRate, normalizedSampleRate, crf, bitrate, settings);
                     requestedAudioBitrate = controller.AudioSettings.Bitrate.Value;
                     // The first frame is rendered after this returns, and only a clip that it draws may report why it failed.
-                    HtmlClipDiagnostics.ForgetRenderFailures(scene);
+                    HtmlClipDiagnostics.ForgetRenderReports(scene);
                     // Like the editor's output panel, write only what the format holds: an audio-only file
                     // (.mp3, .wav) neither renders frames nor needs the video sources.
                     if (controller.IsVideoEnabled)
@@ -126,17 +124,8 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                 {
                     graphRoots ??= NodeGraphDiagnostics.ListGraphRoots(renderedScene);
                     IReadOnlyList<string> failures =
-                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderFailures(renderedScene)];
-                    lock (graphWarningsLock)
-                    {
-                        foreach (string failure in failures)
-                        {
-                            if (seenGraphWarnings.Add(failure))
-                            {
-                                graphWarnings.Add(failure);
-                            }
-                        }
-                    }
+                        [.. NodeGraphDiagnostics.CollectRenderFailures(graphRoots), .. HtmlClipDiagnostics.CollectRenderReports(renderedScene)];
+                    graphWarnings.AddRange(failures);
                 },
                 ObserveProgress = (providers, controller) =>
                 {
@@ -174,10 +163,7 @@ public sealed class VideoExporter(EncoderRegistration encoders, DecoderRegistry 
                         warnings.Add(bitrateWarning);
                     }
 
-                    lock (graphWarningsLock)
-                    {
-                        warnings.AddRange(graphWarnings);
-                    }
+                    warnings.AddRange(graphWarnings.ToList());
 
                     if (HtmlClipDiagnostics.TakeInstallNote(decoders) is { } installNote)
                     {

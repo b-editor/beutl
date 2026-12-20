@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.Logging;
 using Beutl.Media;
@@ -127,6 +128,11 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     {
         private static readonly ILogger s_logger = Log.CreateLogger<CefHtmlPage>();
 
+        // The worker serves a page from an address of its own, https://hc-<id>.invalid/, new for every tab that the page is open in, and the
+        // browser writes it into the stack of an error. It means nothing to whoever reads the warning, and the same complaint of the same
+        // page would read differently by tab, so it is taken off and the page's own paths are what is left.
+        private static readonly Regex s_pageOrigin = new(@"https://hc-[^/\s)]+\.invalid/?", RegexOptions.CultureInvariant);
+
         private readonly HtmlPage _page;
         private readonly HashSet<string> _reported = [];
 
@@ -144,7 +150,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             _page = page;
             _kind = HtmlPage.ParseSharedTextureKind(page.SharedTextureKind);
             _textures = texturesWanted && _kind is not null;
-            Report(page.Warnings);
+            Said(page.Warnings);
         }
 
         public bool HasFrameContract => _page.HasFrameContract;
@@ -197,8 +203,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             source.GetPixelSpan().CopyTo(pixels);
             // The frame is drawn back over the picture it was made from, once and at once, so it is read into memory: a texture of the GPU
             // would have to outlive a draw that the renderer has not submitted when this returns.
-            return HtmlFrame.FromBitmap(ReadPixels(Draw(
-                () => _page.RenderOverAsync(seconds, variablesJson, clips, pixels, requirePixels: true, cancellationToken), cancellationToken)));
+            Bitmap over = ReadPixels(
+                Draw(() => _page.RenderOverAsync(seconds, variablesJson, clips, pixels, requirePixels: true, cancellationToken), cancellationToken),
+                out IReadOnlyList<string> warnings);
+            return HtmlFrame.FromBitmap(over, warnings);
         }
 
         private HtmlFrame RenderFrame(Func<bool, HtmlPageFrame> render)
@@ -219,14 +227,14 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
                 using (textured)
                 {
-                    Report(textured.Warnings);
+                    IReadOnlyList<string> warnings = Said(textured.Warnings);
                     if (textured.TakeSharedTexture() is not { } texture)
                     {
                         // The worker could not make a texture of this frame, and wrote the pixels.
-                        return Stamped(HtmlFrame.FromBitmap(ToBitmap(textured)), textured);
+                        return Stamped(HtmlFrame.FromBitmap(ToBitmap(textured), warnings), textured);
                     }
 
-                    if (HtmlFrame.FromSharedTexture(texture) is { } opened)
+                    if (HtmlFrame.FromSharedTexture(texture, warnings) is { } opened)
                     {
                         return Stamped(opened, textured);
                     }
@@ -243,8 +251,8 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 return null;
             }
 
-            HtmlFrame frame = HtmlFrame.FromBitmap(ReadPixels(pixels));
-            return Stamped(frame, pixels);
+            Bitmap bitmap = ReadPixels(pixels, out IReadOnlyList<string> said);
+            return Stamped(HtmlFrame.FromBitmap(bitmap, said), pixels);
         }
 
         // The stamp is what the worker answers to a question whether the page is as it was when it drew the frame.
@@ -304,11 +312,14 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         }
 
         // The pixels of the worker's buffer are copied out, and the frame is disposed with the call.
-        private Bitmap ReadPixels(HtmlPageFrame frame)
+        private Bitmap ReadPixels(HtmlPageFrame frame) => ReadPixels(frame, out _);
+
+        // The same, and what the page reported while it drew the frame is given back as well.
+        private Bitmap ReadPixels(HtmlPageFrame frame, out IReadOnlyList<string> warnings)
         {
             using (frame)
             {
-                Report(frame.Warnings);
+                warnings = Said(frame.Warnings);
                 return ToBitmap(frame);
             }
         }
@@ -343,7 +354,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
             }
 
-            Report(response.Warnings);
+            Said(response.Warnings);
             return
             [
                 .. response.Clips.Select(clip => new HtmlClipMeasure(
@@ -380,16 +391,31 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             }
         }
 
-        private void Report(IReadOnlyList<string> warnings)
+        // What the page reported, as the people who read it should have it: without the worker's own addresses. It goes to the log, and
+        // returns for the frame that it was reported with, which carries it to the clips that show the frame.
+        private IReadOnlyList<string> Said(IReadOnlyList<string> warnings)
         {
+            if (warnings.Count == 0)
+            {
+                return warnings;
+            }
+
+            string[] said = new string[warnings.Count];
+            for (int i = 0; i < said.Length; i++)
+            {
+                said[i] = s_pageOrigin.Replace(warnings[i], "");
+            }
+
             // A page that complains does it on every frame; each complaint is logged once.
-            foreach (string warning in warnings)
+            foreach (string warning in said)
             {
                 if (_reported.Count < 64 && _reported.Add(warning))
                 {
                     s_logger.LogWarning("An HTML page reported: {Warning}", warning);
                 }
             }
+
+            return said;
         }
 
         public void Dispose()
