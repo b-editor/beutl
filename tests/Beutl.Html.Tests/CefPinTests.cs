@@ -39,7 +39,7 @@ public class CefPinTests
 
         string source = File.ReadAllText(Path.Combine(directory!, "native", "cef-host", "linux", "beutl-cef-helper.c"));
         System.Text.RegularExpressions.Match match =
-            System.Text.RegularExpressions.Regex.Match(source, @"^#define BEUTL_CEF_API_VERSION (\d+)$", System.Text.RegularExpressions.RegexOptions.Multiline);
+            System.Text.RegularExpressions.Regex.Match(source, @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
 
         Assert.That(match.Success, Is.True, "the helper names the CEF API version it selects");
         Assert.That(int.Parse(match.Groups[1].Value), Is.EqualTo(CefPin.ApiVersion));
