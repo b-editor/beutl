@@ -162,7 +162,8 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
     {
         if (_disposed)
             return;
-        CancellationTokenSource? delayCancellation = null;
+        // Read under the lock: disposing the row disposes the source, and this runs on Git's output thread.
+        CancellationToken delayToken = default;
         TimeSpan wait;
         lock (_updateSync)
         {
@@ -196,7 +197,7 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
                     _delayCancellation?.Cancel();
                     _delayCancellation?.Dispose();
                     _delayCancellation = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
-                    delayCancellation = _delayCancellation;
+                    delayToken = _delayCancellation.Token;
                 }
             }
         }
@@ -207,7 +208,7 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
         }
         else
         {
-            _ = ApplyAfterDelayAsync(wait, delayCancellation!.Token);
+            _ = ApplyAfterDelayAsync(wait, delayToken);
         }
     }
 

@@ -1424,7 +1424,7 @@ public sealed class SharedMediaFolderSettingsTests
     }
 
     [AvaloniaTest]
-    public async Task A_one_second_hosted_list_shows_the_loading_row_after_half_a_second()
+    public async Task A_slow_hosted_list_shows_the_loading_row_after_half_a_second()
     {
         string work = Directory.CreateTempSubdirectory("beutl-shared-settings-slow-load-").FullName;
         try
@@ -1437,10 +1437,12 @@ public sealed class SharedMediaFolderSettingsTests
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration, service, api.Application, requestIdentity: null, notifications: null);
             int listCalls = 0;
+            // The list stays on its way until the loading row has been checked, however slowly the test runs.
+            var answer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             viewModel.ListHostedMediaFoldersForTesting = async (_, _) =>
             {
                 Interlocked.Increment(ref listCalls);
-                await Task.Delay(1000);
+                await answer.Task;
                 return new GitRepositorySummary[]
                 {
                     Repository(Guid.NewGuid().ToString("D"), "footage"),
@@ -1477,6 +1479,7 @@ public sealed class SharedMediaFolderSettingsTests
                     Assert.That(ring.Height, Is.EqualTo(20));
                 });
 
+                answer.SetResult();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => Volatile.Read(ref listCalls) == 1
                         && viewModel.HostedListState.Value is HostedListState.Idle

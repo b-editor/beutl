@@ -747,7 +747,7 @@
     <value>选择其他位置…</value>
   </data>
   <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
-    <value>选择要放入 {0} 的文件夹</value>
+    <value>选择用于存放 {0} 的文件夹</value>
   </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>用作共享媒体文件夹</value>
