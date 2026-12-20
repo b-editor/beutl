@@ -431,6 +431,62 @@ public sealed class HtmlFrameServiceTests
     }
 
     [Test]
+    public void A_question_that_a_tab_of_another_scale_answers_is_held_to_the_end_of_the_page_by_the_length_that_tab_gave()
+    {
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = LengthOf,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        // The page is open at twice the density, and said 3 s for these values there.
+        Frame(service, 0, Three, Request(scale: 2f)).Release();
+
+        // A clip at the ordinary density asks about its clips at 20 s: no tab of its own is open, and the one that is answers it, as it
+        // answers it without a page of its own to open. The length that tab gave is the page's, at any density, and the frame that the clip
+        // asks for next is held to it as well.
+        service.GetClips(Request(scale: 1f), 1, 20, 30, Three, includeStyles: false, CancellationToken.None);
+        Frame(service, 20, Three, Request(scale: 1f)).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.ClipQueries.Select(q => q.Seconds), Is.EqualTo(new[] { 3.0 }).Within(1e-9));
+            Assert.That(provider.Renders.Select(r => r.Seconds).Last(), Is.EqualTo(3.0).Within(1e-9));
+            Assert.That(provider.Opened, Has.Count.EqualTo(2), "The question opened no page; the frame at the other density did.");
+        }
+    }
+
+    [Test]
+    public void An_answer_that_is_kept_for_the_end_of_the_page_is_found_for_a_later_time_without_opening_the_page()
+    {
+        var provider = new FakeHtmlPageProvider
+        {
+            DurationOf = LengthOf,
+            SupportsClipSets = true,
+            PaintOrder = new Dictionary<string, int> { ["a"] = 1 },
+        };
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxOpenPages = 1;
+
+        // The first question is at the end of the page, which the page says when it is opened, and it is kept for that time.
+        service.GetClips(Request(), 1, 20, 30, Three, includeStyles: false, CancellationToken.None);
+        // Another page takes the only place, and the first is closed.
+        Frame(service, 0, "{}", new HtmlPageRequest("folder", "other.html", 8, 8)).Release();
+        int opened = provider.Opened.Count;
+
+        // A later time past the end is the same answer, and it is found where it was kept: the page is not opened to look.
+        service.GetClips(Request(), 1, 25, 30, Three, includeStyles: false, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.Opened, Has.Count.EqualTo(opened), "The page that was closed was not opened for an answer that is kept.");
+            Assert.That(provider.ClipQueries.Select(q => q.Seconds), Is.EqualTo(new[] { 3.0 }).Within(1e-9));
+        }
+    }
+
+    [Test]
     public void A_length_that_the_limit_let_go_of_comes_back_with_the_frame_that_is_kept()
     {
         var provider = new FakeHtmlPageProvider { DurationOf = LengthOf };

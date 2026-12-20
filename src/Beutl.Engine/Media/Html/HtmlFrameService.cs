@@ -594,10 +594,16 @@ internal sealed class HtmlFrameService
         var ofPage = new OrderPage(request.Folder, request.EntryFile, request.Width, request.Height, revision);
         double fps = frameRate > 0 && double.IsFinite(frameRate) ? frameRate : 30;
         double at = Math.Round(seconds * fps) / fps;
+        // A time past the end of the page is its end, as it is for a frame, and it is one answer. The length is the one that is kept for these
+        // values, which is what the frames of this clip are held by, and not the tab's (a tab goes from one set of values to another): it is
+        // read before the answers that are kept are looked through, which are kept by the time that they were asked at, so that the time that
+        // is looked for is the time that was stored. Where it is not known the time is as it was asked.
+        if (KnownDuration(page, variablesJson) is { } length)
+        {
+            at = Clamp(at, length);
+        }
+
         HtmlPageRequest open = request with { VariablesJson = variablesJson };
-        // The frames of this clip are held to the end of the page by the length that is kept for this page, even where the question is
-        // answered by the same file at another scale (below); both are at the same time then.
-        PageKey ofFrames = page;
         lock (_lock)
         {
             if (_pagesThatCannotSay.Contains(ofPage))
@@ -634,8 +640,9 @@ internal sealed class HtmlFrameService
                     continue;
                 }
 
-                // A time past the end of the page is its end, as it is for a frame, and it is one answer.
-                double time = Clamp(at, KnownDuration(ofFrames, variablesJson));
+                // The length may have been learned while this waited for the tab, or be known only to the tab of another scale that answers (page
+                // is that tab's here, which says the same length for the same values).
+                double time = Clamp(at, KnownDuration(page, variablesJson));
                 var key = new OrderKey(ofPage, variablesJson, time);
                 lock (_lock)
                 {
