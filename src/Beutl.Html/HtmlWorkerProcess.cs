@@ -18,6 +18,12 @@ public sealed class HtmlRuntimeMissingException(string message) : Exception(mess
 /// <summary>The worker that draws HTML did not start, or stopped.</summary>
 public class HtmlWorkerException(string message, Exception? inner = null) : Exception(message, inner);
 
+/// <summary>The worker ended while it was starting, with the exit code it ended with.</summary>
+internal sealed class HtmlWorkerExitedException(int exitCode, string message) : HtmlWorkerException(message)
+{
+    public int ExitCode { get; } = exitCode;
+}
+
 /// <summary>
 /// The process that draws HTML pages with CEF, started when something asks for it and again when it has stopped.
 /// </summary>
@@ -42,6 +48,8 @@ public sealed class HtmlWorkerProcess : IDisposable
     private readonly object _gate = new();
     private readonly Func<string?> _cefRoot;
     private readonly string _baseDirectory;
+    private readonly string? _hostLibrary;
+    private readonly string? _hostedWorker;
     private readonly CancellationTokenSource _disposed = new();
     private Process? _process;
     private IpcConnection? _connection;
@@ -50,6 +58,7 @@ public sealed class HtmlWorkerProcess : IDisposable
     private int _reportedGeneration;
     private Exception? _lastStartupFailure;
     private long _retryAfter;
+    private bool _bootstrapDisabled;
 
     /// <summary>The worker of the whole process, which the editor and the headless host draw HTML pages with.</summary>
     public static HtmlWorkerProcess Shared => s_shared.Value;
@@ -59,10 +68,14 @@ public sealed class HtmlWorkerProcess : IDisposable
     {
     }
 
-    internal HtmlWorkerProcess(Func<string?> cefRoot, string baseDirectory)
+    /// <param name="hostLibrary">The DLL that CEF's bootstrap loads on Windows instead of the one next to the worker; for tests.</param>
+    /// <param name="hostedWorker">The assembly that the bootstrap's DLL is told to run on Windows instead of the worker's; for tests.</param>
+    internal HtmlWorkerProcess(Func<string?> cefRoot, string baseDirectory, string? hostLibrary = null, string? hostedWorker = null)
     {
         _cefRoot = cefRoot;
         _baseDirectory = baseDirectory;
+        _hostLibrary = hostLibrary;
+        _hostedWorker = hostedWorker;
     }
 
     /// <summary>Raised when the worker process ends without being asked to, with the generation it was.</summary>
@@ -190,6 +203,7 @@ public sealed class HtmlWorkerProcess : IDisposable
             ?? throw new HtmlWorkerException("The HTML renderer (Beutl.CefWorker) is not deployed next to the application.");
 
         string launcher = worker;
+        string? hostedWorker = null;
         bool sandbox = true;
         if (OperatingSystem.IsMacOS())
         {
@@ -205,7 +219,40 @@ public sealed class HtmlWorkerProcess : IDisposable
                 sandbox = false;
             }
         }
+        else if (OperatingSystem.IsWindows())
+        {
+            // Chromium's sandbox on Windows is set up by CEF's bootstrap, which hosts the worker (see TryDeployBootstrap).
+            string hostLibrary = _hostLibrary ?? Path.Combine(Path.GetDirectoryName(worker)!, HostLibraryName);
+            if (!_bootstrapDisabled && TryDeployBootstrap(root, hostLibrary, out string? bootstrap) && CanLoad(Path.ChangeExtension(bootstrap, ".dll")))
+            {
+                launcher = bootstrap;
+                hostedWorker = _hostedWorker ?? Path.ChangeExtension(worker, ".dll");
+            }
+            else
+            {
+                // What kept the copies from being made, or from loading, will still be there at the next start: this process does
+                // not set them up again, as it does not start the bootstrap again after one that did not start.
+                _bootstrapDisabled = true;
+                sandbox = false;
+            }
+        }
 
+        try
+        {
+            await StartWorkerAsync(worker, launcher, hostedWorker, root, sandbox, ct);
+        }
+        catch (Exception ex) when (hostedWorker is not null && ex is HtmlWorkerExitedException or System.ComponentModel.Win32Exception)
+        {
+            // Nothing that draws a page is lost by running without the sandbox, as it ran before there was one; a system that does
+            // not let the bootstrap start is not asked again by this process.
+            _bootstrapDisabled = true;
+            s_logger.LogWarning(ex, "The HTML renderer did not start through CEF's sandbox bootstrap; it starts without the sandbox");
+            await StartWorkerAsync(worker, worker, null, root, sandbox: false, ct);
+        }
+    }
+
+    private async Task StartWorkerAsync(string worker, string launcher, string? hostedWorker, string root, bool sandbox, CancellationToken ct)
+    {
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
         // (#5822). The worker is given the result, a name or a path, and connects with it as it is.
         string pipeName = PipeNames.Resolve($"beutl-cef-{Guid.NewGuid():N}");
@@ -232,6 +279,12 @@ public sealed class HtmlWorkerProcess : IDisposable
             if (workerTemporaryFolder is not null)
             {
                 info.Environment["TMPDIR"] = workerTemporaryFolder;
+            }
+
+            if (hostedWorker is not null)
+            {
+                // The bootstrap's DLL starts this assembly in the bootstrap's own process.
+                info.ArgumentList.Add("--beutl-worker=" + hostedWorker);
             }
 
             info.ArgumentList.Add("--pipe");
@@ -267,7 +320,7 @@ public sealed class HtmlWorkerProcess : IDisposable
                 {
                     2 => new HtmlRuntimeMissingException("CEF is not installed, or is incomplete, so HTML pages cannot be drawn."),
                     5 => new HtmlWorkerException("The installed CEF is not the build the renderer was made for; install it again."),
-                    _ => new HtmlWorkerException($"The HTML renderer exited with code {code} while starting. {logPump.GetTail()}".Trim()),
+                    _ => new HtmlWorkerExitedException(code, $"The HTML renderer exited with code {code} while starting. {logPump.GetTail()}".Trim()),
                 };
             }
 
@@ -392,6 +445,153 @@ public sealed class HtmlWorkerProcess : IDisposable
         catch (Exception ex) when (ex is IOException or OperationCanceledException or ObjectDisposedException or FFmpegWorkerException)
         {
             // The worker is gone, and the page with it.
+        }
+    }
+
+    private const string HostLibraryName = "Beutl.CefWorker.Host.dll";
+    private const string HostPrefix = "BeutlCefHost-";
+    private static readonly TimeSpan s_staleHostAge = TimeSpan.FromMinutes(10);
+    private static readonly System.Text.RegularExpressions.Regex s_hostFileName = new(@"^BeutlCefHost-[0-9a-f]{12}\.(exe|dll)(\.[0-9a-f]{32}\.tmp)?$");
+
+    /// <summary>
+    /// Makes the executable that a worker is started through on Windows, where Chromium's sandbox is set up by CEF's bootstrap:
+    /// a copy of <c>bootstrapc.exe</c> and, beside it under the same name, the DLL the bootstrap loads (<c>Beutl.CefWorker.Host.dll</c>,
+    /// which starts the worker's assembly inside the bootstrap's process). The bootstrap needs <c>chrome_elf.dll</c> next to it,
+    /// so both go in CEF's <c>Release</c> folder. The name carries a hash of the DLL, so that the copies of different versions of
+    /// the application, which share the CEF folder, do not take each other's, and has no dot, which the bootstrap would cut at.
+    /// </summary>
+    /// <remarks>
+    /// The bootstrap refuses a mixture of signed and unsigned files (itself, <c>chrome_elf.dll</c> and the DLL): the copies are as
+    /// signed as their originals are.
+    /// </remarks>
+    internal static bool TryDeployBootstrap(string root, string hostLibrary, out string host)
+    {
+        host = string.Empty;
+        string bootstrap = CefLayout.WindowsBootstrap(root);
+        if (!File.Exists(bootstrap) || !File.Exists(hostLibrary))
+        {
+            s_logger.LogWarning(
+                "CEF's sandbox bootstrap ({Bootstrap}) or its client DLL ({Library}) is missing; the renderer runs without the sandbox", bootstrap, hostLibrary);
+            return false;
+        }
+
+        try
+        {
+            string release = CefLayout.ReleaseDirectory(root);
+            string stem = HostPrefix + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(hostLibrary)).AsSpan(0, 6));
+            PlaceCopy(hostLibrary, Path.Combine(release, stem + ".dll"));
+            PlaceCopy(bootstrap, Path.Combine(release, stem + ".exe"));
+            RemoveStaleHosts(release, stem);
+            host = Path.Combine(release, stem + ".exe");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "The sandbox's bootstrap could not be placed in {Root}; the renderer runs without the sandbox", root);
+            return false;
+        }
+    }
+
+    // The bootstrap stops with a crash, and a report of it, when it cannot load its DLL (a file the system's policy does not allow, one
+    // that is damaged): loading it here first finds that out without one.
+    private static bool CanLoad(string library)
+    {
+        if (System.Runtime.InteropServices.NativeLibrary.TryLoad(library, out nint handle))
+        {
+            System.Runtime.InteropServices.NativeLibrary.Free(handle);
+            return true;
+        }
+
+        s_logger.LogWarning("{Library} cannot be loaded, so CEF's bootstrap could not load it either; the renderer runs without the sandbox", library);
+        return false;
+    }
+
+    // The file is whole or not there, also when two editors make it at once: written beside, then moved into place. A copy that
+    // is already there and the same is left alone, which a copy in use has to be. Its time says when it was last wanted.
+    private static void PlaceCopy(string source, string destination)
+    {
+        if (SameContent(source, destination))
+        {
+            Touch(destination);
+            return;
+        }
+
+        string temporary = $"{destination}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.Copy(source, temporary);
+            File.SetLastWriteTimeUtc(temporary, DateTime.UtcNow);
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception inner) when (inner is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            // Another process placed the same file first, and is running it.
+            if (!SameContent(source, destination))
+            {
+                throw;
+            }
+
+            Touch(destination);
+        }
+    }
+
+    private static void Touch(string path)
+    {
+        try
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // It is in use by a process that holds it fixed; it is in use, which is as good.
+        }
+    }
+
+    private static bool SameContent(string a, string b)
+    {
+        try
+        {
+            var first = new FileInfo(a);
+            var second = new FileInfo(b);
+            return first.Exists && second.Exists && first.Length == second.Length && File.ReadAllBytes(a).AsSpan().SequenceEqual(File.ReadAllBytes(b));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // The copies of an older version of the application stay in the CEF folder, and are taken away once nothing has asked for them
+    // for a while: one in use cannot be removed, and one that was wanted a moment ago may be about to be started by another editor.
+    private static void RemoveStaleHosts(string release, string keepStem)
+    {
+        foreach (string path in Directory.EnumerateFiles(release, HostPrefix + "*"))
+        {
+            string name = Path.GetFileName(path);
+            if (name.StartsWith(keepStem, StringComparison.Ordinal) || !s_hostFileName.IsMatch(name))
+            {
+                continue;
+            }
+
+            try
+            {
+                if (DateTime.UtcNow - File.GetLastWriteTimeUtc(path) > s_staleHostAge)
+                {
+                    File.Delete(path);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // It is in use, or another process removed it first.
+            }
         }
     }
 

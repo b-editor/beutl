@@ -30,6 +30,12 @@ internal static class CefLayout
     public static string ReleaseDirectory(string root) => Path.Combine(root, "Release");
 
     /// <summary>
+    /// The executable that hosts CEF on Windows and sets up Chromium's sandbox, which loads a DLL of the application and calls
+    /// it with the sandbox info. It has to run from a folder that holds <c>chrome_elf.dll</c>, which is <c>Release</c>.
+    /// </summary>
+    public static string WindowsBootstrap(string root) => Path.Combine(ReleaseDirectory(root), "bootstrapc.exe");
+
+    /// <summary>
     /// Where CEF's resource files are on Windows and Linux: in <c>Release</c>, next to the library. CEF looks for its ICU data
     /// and the pak files beside the library whatever its resources path says, and the archive keeps them in a folder of their
     /// own, so the installer moves them in.

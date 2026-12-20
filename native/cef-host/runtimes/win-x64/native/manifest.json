@@ -1,0 +1,15 @@
+{
+  "sha256": "c48065fee26f6e69c368aa6ed03defee08e623a0f421706ac89a5d447cf52453",
+  "architectures": [
+    "x64"
+  ],
+  "source": {
+    "file": "windows/beutl-cef-host.cpp",
+    "sha256": "aae70cb6a846b76d0b818e725498d875a1a74ebd21a6eed87eac0d3cc1df3cb7"
+  },
+  "compiler": "Microsoft (R) C/C++ Optimizing Compiler Version 19.52.37032 for x64",
+  "nethost": {
+    "package": "microsoft.netcore.app.host.win-x64",
+    "version": "11.0.0"
+  }
+}

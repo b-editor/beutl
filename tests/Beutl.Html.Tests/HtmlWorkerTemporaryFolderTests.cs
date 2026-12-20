@@ -64,9 +64,10 @@ public class HtmlWorkerTemporaryFolderTests
         using var scope = new TemporaryFolderScope(temporaryFolder);
         using var process = new HtmlWorkerProcess(() => _cef, _app);
 
-        HtmlWorkerException? error = await Assert.ThrowsAsync<HtmlWorkerException>(() => process.EnsureStartedAsync());
+        HtmlWorkerExitedException? error = await Assert.ThrowsAsync<HtmlWorkerExitedException>(() => process.EnsureStartedAsync());
 
-        Match told = Regex.Match(error!.Message, @"exited with code 7 while starting\. TMPDIR=(\S*)");
+        Assert.That(error!.ExitCode, Is.EqualTo(7));
+        Match told = Regex.Match(error.Message, @"exited with code 7 while starting\. TMPDIR=(\S*)");
         Assert.That(told.Success, Is.True, error.Message);
         return told.Groups[1].Value;
     }
