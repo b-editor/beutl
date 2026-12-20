@@ -683,6 +683,30 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyRegisteredProperties(CoreObject target, JsonObject desired, IReadOnlySet<string> excluded)
     {
+        // The entries of a list are checked before the first change, as a scene's markers are: a direct Documents.Write has no
+        // rollback, and the list is applied entry by entry, so a late rejection would leave the entries before it applied.
+        foreach (IProperty field in SavedBaseFields(target))
+        {
+            if (field is IListProperty
+                && !excluded.Contains(field.Name)
+                && desired.TryGetPropertyValue(field.Name, out JsonNode? listNode))
+            {
+                JsonArray entries = RequireArrayMember(listNode, field.Name);
+                for (int index = 0; index < entries.Count; index++)
+                {
+                    if (entries[index] is not JsonObject)
+                    {
+                        string entryPath = CreateIdentityListItemPath(field.Name, index);
+                        throw new ReconcileException(new ToolError(
+                            ErrorCode.ValidationRejected,
+                            $"List entry at '{entryPath}' is not an object.",
+                            entryPath,
+                            $"Each {field.Name} member must be a JSON object; remove null/primitive entries."));
+                    }
+                }
+            }
+        }
+
         foreach (IProperty field in SavedBaseFields(target))
         {
             if (excluded.Contains(field.Name) || !desired.TryGetPropertyValue(field.Name, out JsonNode? fieldNode))

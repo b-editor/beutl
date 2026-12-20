@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Editor.Operations;
@@ -57,6 +58,24 @@ public sealed class ApplyEditLayersByIdTests
         }
 
         return scene;
+    }
+
+    // A direct write has no rollback: an entry that is not an object is rejected before any layer changes.
+    [Test]
+    public void A_list_with_an_entry_that_is_not_an_object_is_rejected_before_any_layer_changes()
+    {
+        Scene scene = CreateSceneWithLayers(out TimelineLayer[] layers);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject desired = ReadAsText(session, scene);
+        EntryOf(desired, layers[0])["Name"] = "Changed";
+        desired["Layers"]!.AsArray().Add(42);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(() => session.Documents.Write(scene, desired), Throws.InstanceOf<ReconcileException>());
+            Assert.That(scene.Layers.Select(layer => layer.Name.Value), Is.EqualTo(new[] { "Music", "Voice", "Video" }));
+            Assert.That(scene.Layers, Is.EqualTo(layers));
+        });
     }
 
     // The issue's steps: a layer whose entry has its Name and ZIndex but not its flags and color, with the Id of the layer
