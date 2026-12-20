@@ -2,7 +2,7 @@
 
 The installed `beutl-agent` stdio server edits project files directly. Pass `instanceId` to forward a call to a running Beutl editor and `sceneId` to target a scene there. The stdio and in-app servers each expose `list_instances` for instance discovery.
 
-Extensions can add tools through `McpToolExtension`. The stdio server loads the tool extensions of the profile's installed packages when it starts and runs their tools itself, without an editor, and a call with `instanceId` runs the tool in that editor, which also lists the tools of extensions the server cannot load. Each tool is listed as `<package ID>.<name>`, and `get_started` lists the installed extensions that offer tools, each with one line about what it can make and its tool names. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
+Extensions can add tools through `McpToolExtension`. The stdio server loads the profile's installed extension packages when it starts, so that the objects they add to a project open and draw, and runs the tool extensions of those packages itself, without an editor, and a call with `instanceId` runs the tool in that editor, which also lists the tools of extensions the server cannot load. Each tool is listed as `<package ID>.<name>`, and `get_started` lists the installed extensions that offer tools, each with one line about what it can make and its tool names. See the [MCP tool extension guide](../extension-authoring/mcp-tools.md).
 
 ## Extensions
 

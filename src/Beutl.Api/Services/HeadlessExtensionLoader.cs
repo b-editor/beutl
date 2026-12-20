@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics;
+using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using Beutl.Extensibility;
@@ -9,10 +10,12 @@ using NuGet.Packaging.Core;
 namespace Beutl.Api.Services;
 
 /// <summary>
-/// Loads the <see cref="McpToolExtension"/>s of a profile's installed packages into a process that has no editor, such as
-/// the MCP server agents install. Nothing else of a package is created: its other extensions are for the editor. A package
-/// or an extension that cannot load here, for example because it needs the editor's UI types, is skipped and logged, and
-/// the rest still load.
+/// Loads the installed packages of a profile into a process that has no editor, such as the MCP server agents install. The
+/// assemblies of every extension package load, so that the types a project names, such as the drawables an extension adds,
+/// resolve when it is read; and the <see cref="McpToolExtension"/>s of those assemblies are created, which are the tools
+/// the server offers. Nothing else of a package is created: its other extensions are for the editor. A package that
+/// cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension that cannot load here,
+/// for example because it needs the editor's UI types, is skipped and logged, and the rest of its package still loads.
 /// </summary>
 internal sealed class HeadlessExtensionLoader : IAsyncDisposable
 {
@@ -25,7 +28,10 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     private readonly PackageAssemblyLoader _assemblies;
     private readonly ILogger _logger;
     private readonly object _gate = new();
+    // Every package whose assemblies are loaded, with or without tools. The list keeps each load context alive: a
+    // collectible context that nothing refers to is unloaded, and its types would stop resolving.
     private readonly List<LoadedPackage> _loaded = [];
+    private readonly List<PackageStatus> _statuses = [];
     private bool _disposed;
 
     // services are what Extension.Load sees as IExtensionContext.Services.
@@ -46,9 +52,23 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             new PackageApiCheckCache(Path.Combine(profileDirectory, "packageApiChecks.mcp.json"))));
     }
 
+    // The extension packages the profile has installed, in the order they were loaded, with whether each loaded: what a
+    // project says about an object whose type this host cannot load names the package that holds it.
+    public IReadOnlyList<PackageStatus> Packages
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _statuses];
+            }
+        }
+    }
+
     // Loads the packages the profile has installed, in the order of their names, as the editor does.
     public void LoadInstalledPackages()
     {
+        long started = Stopwatch.GetTimestamp();
         var repository = new InstalledPackageRepository(_profileDirectory);
         var resolver = new PackagePathResolver(Path.Combine(_profileDirectory, "packages"));
         foreach (PackageIdentity identity in repository.GetLocalPackages().OrderBy(package => package.Id, StringComparer.OrdinalIgnoreCase))
@@ -56,13 +76,32 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             try
             {
                 if (PackageManager.ReadInstalledPackage(identity, resolver) is { } package)
+                {
                     LoadPackage(package);
+                }
+                else
+                {
+                    // The profile lists it, and its folder is gone: its types are named by the package's own id.
+                    _logger.LogWarning("Skipping package {PackageId}: its folder is not in the profile's packages folder.", identity.Id);
+                    RecordStatus(new PackageStatus(
+                        identity.Id, identity.Version.ToString(), [], "its files are not in the profile's packages folder"));
+                }
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: it could not be read.", identity.Id);
+                _logger.LogWarning(ex, "Skipping package {PackageId}: it could not be read.", identity.Id);
+                // Its assemblies are not known, so a type name is matched to it by the package's own id.
+                RecordStatus(new PackageStatus(identity.Id, identity.Version.ToString(), [], Describe(ex)));
             }
         }
+
+        // What the start of the server spends on the packages, which grows with the number installed.
+        IReadOnlyList<PackageStatus> packages = Packages;
+        _logger.LogInformation(
+            "Loaded the installed packages in {Elapsed} ms: {Loaded} loaded, {Failed} could not be loaded here.",
+            (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+            packages.Count(package => package.Failure is null),
+            packages.Count(package => package.Failure is not null));
     }
 
     private void LoadPackage(LocalPackage package)
@@ -70,17 +109,34 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         if (package.Tags.GetPackageKind() != PackageKind.Extension)
             return;
 
-        // A package that never mentions McpToolExtension cannot hold one, so it is not worth loading and checking.
-        if (!_assemblies.FindAssemblyPaths(package.InstalledPath).Any(ReferencesMcpToolExtension))
+        // The assemblies of every package load, with or without tools: the types of the objects in a project resolve
+        // by the name of the assembly that holds them, and an extension that only adds drawables or effects has no
+        // tools to be loaded for.
+        Assembly[] assemblies;
+        PluginLoadContext loadContext;
+        try
+        {
+            (assemblies, loadContext) = _assemblies.Load(package, package.InstalledPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Skipping package {PackageId}: it could not be loaded here, so a project keeps the data of its types and does not draw them.",
+                package.Name);
+            RecordStatus(new PackageStatus(package.Name, package.Version, FindAssemblyNames(package), Describe(ex)));
             return;
+        }
 
-        PluginLoadContext? loadContext = null;
+        // The package stays loaded whatever its tools do: a tool that cannot load here costs the tool, not the types.
         var extensions = new List<McpToolExtension>();
         try
         {
-            Assembly[] assemblies;
-            (assemblies, loadContext) = _assemblies.Load(package, package.InstalledPath);
-            foreach (Assembly assembly in assemblies)
+            // A package that never mentions McpToolExtension cannot hold one, so it is not scanned or created from. The
+            // check is for the whole package: an exported tool can inherit McpToolExtension through a base class in
+            // another assembly of the package, and its own assembly then need not name McpToolExtension.
+            bool mayHoldTools = assemblies.Any(assembly => ReferencesMcpToolExtension(assembly.Location));
+            foreach (Assembly assembly in mayHoldTools ? assemblies : [])
             {
                 foreach (Type type in FindExtensionTypes(assembly, package))
                 {
@@ -89,30 +145,79 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
                 }
             }
 
-            if (extensions.Count == 0)
+            if (extensions.Count > 0)
             {
-                Unload(package, loadContext);
-                return;
+                foreach (McpToolExtension extension in extensions)
+                    ExtensionGuard.SetPackage(extension, package);
+                _provider.AddExtensions(package.LocalId, extensions);
             }
-
-            foreach (McpToolExtension extension in extensions)
-                ExtensionGuard.SetPackage(extension, package);
-            _provider.AddExtensions(package.LocalId, extensions);
-            lock (_gate)
-            {
-                _loaded.Add(new LoadedPackage(package, loadContext, extensions));
-            }
-
-            _logger.LogInformation(
-                "Loaded {Count} MCP tool extension(s) of package {PackageId}.", extensions.Count, package.Name);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: it could not be loaded here.", package.Name);
+            _logger.LogWarning(ex, "Skipping the MCP tools of package {PackageId}: they could not be loaded here.", package.Name);
             foreach (McpToolExtension extension in extensions)
                 RollBack(extension, unload: true);
-            Unload(package, loadContext);
+            extensions.Clear();
         }
+
+        lock (_gate)
+        {
+            _loaded.Add(new LoadedPackage(package, loadContext, extensions));
+        }
+
+        RecordStatus(new PackageStatus(
+            package.Name, package.Version, [.. assemblies.Select(assembly => assembly.GetName().Name).OfType<string>()], null));
+
+        if (extensions.Count > 0)
+        {
+            _logger.LogInformation(
+                "Loaded {Count} MCP tool extension(s) of package {PackageId}.", extensions.Count, package.Name);
+        }
+        else
+        {
+            _logger.LogInformation(
+                "Loaded the assemblies of package {PackageId}, which have no MCP tools, so that its types resolve.", package.Name);
+        }
+    }
+
+    private void RecordStatus(PackageStatus status)
+    {
+        lock (_gate)
+        {
+            _statuses.Add(status);
+        }
+    }
+
+    // The assemblies of a package that did not load, by name, when they can be found.
+    private IReadOnlyList<string> FindAssemblyNames(LocalPackage package)
+    {
+        try
+        {
+            return [.. _assemblies.FindAssemblyPaths(package.InstalledPath).Select(Path.GetFileNameWithoutExtension).OfType<string>()];
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return [];
+        }
+    }
+
+    // One line for a warning that an agent reads: for a package built for another Beutl, which APIs of it this one lacks, and
+    // for any other failure the first line of what went wrong with the kind of exception that raised it.
+    private static string Describe(Exception exception)
+    {
+        if (exception is PackageApiMismatchException mismatch)
+        {
+            string examples = string.Join(", ", mismatch.Problems.Take(3).Select(problem => problem.Api));
+            string builtFor = mismatch.Package.TargetVersion is { } target ? $"it was built for Beutl {target} and uses" : "it uses";
+            return $"{builtFor} {mismatch.Problems.Count} API(s) that Beutl {BeutlApplication.Version} does not have, such as {examples}";
+        }
+
+        Exception cause = exception.GetBaseException();
+        string line = cause.Message.Split('\n', 2)[0].Trim();
+        if (line.Length > 200)
+            line = line[..200] + "...";
+
+        return line.Length == 0 ? cause.GetType().Name : $"{cause.GetType().Name}: {line}";
     }
 
     // The public types that are exported as extensions and derive from McpToolExtension. A type that needs what this host
@@ -219,23 +324,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         }
     }
 
-    private void Unload(LocalPackage package, PluginLoadContext? loadContext)
-    {
-        if (loadContext is null)
-            return;
-
-        try
-        {
-            loadContext.Unload();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not unload the assemblies of package {PackageId}.", package.Name);
-        }
-    }
-
     private static bool ReferencesMcpToolExtension(string path)
     {
+        if (string.IsNullOrEmpty(path))
+            return true;
+
         try
         {
             using FileStream stream = File.OpenRead(path);
@@ -311,3 +404,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
 
     private sealed record LoadedPackage(LocalPackage Package, PluginLoadContext LoadContext, IReadOnlyList<McpToolExtension> Extensions);
 }
+
+// An installed extension package as this host loaded it. Assemblies are the names of those it brings, which the types it adds
+// are written with, when they could be found; Failure is null for a package that loaded, and one line that says why for one
+// that did not.
+internal sealed record PackageStatus(string Name, string Version, IReadOnlyList<string> Assemblies, string? Failure);
