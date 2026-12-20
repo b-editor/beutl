@@ -227,6 +227,21 @@ public sealed class GetStartedGuideTests
         });
     }
 
+    // A long name is cut at its limit, and the cut never keeps the space before it, wherever the limit falls between words.
+    [TestCase(39)]
+    [TestCase(40)]
+    public void A_long_name_is_cut_at_its_limit_without_the_space_before_the_cut(int letters)
+    {
+        var scene = new Scene(1280, 720, "Cut");
+        string word = new('a', letters);
+        AddElement(scene, word + " tail", 0, 2, 0, new TextBlock());
+        using var session = new AgentToolkitTestSession(scene);
+
+        string line = GetStarted(session).Project!.Elements.Single();
+
+        Assert.That(line, Does.StartWith(word + "... | 0-2 s |"));
+    }
+
     [Test]
     public void A_live_call_can_name_the_scene_get_started_summarizes()
     {

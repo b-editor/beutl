@@ -171,14 +171,15 @@ internal static class GettingStartedGuide
                 continue;
             }
 
+            // The space before a word counts, so the cut never leaves one before the "...".
+            if (builder.Length + (space ? 1 : 0) >= length)
+                return builder.Append("...").ToString();
+
             if (space)
             {
                 builder.Append(' ');
                 space = false;
             }
-
-            if (builder.Length >= length)
-                return builder.Append("...").ToString();
 
             builder.Append(c);
         }
