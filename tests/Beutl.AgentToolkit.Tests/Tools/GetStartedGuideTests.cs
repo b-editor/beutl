@@ -1,4 +1,7 @@
-﻿using System.Text.Json;
+﻿using System.Globalization;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Beutl.AgentToolkit.Common;
@@ -15,6 +18,7 @@ using Beutl.Graphics.Shapes;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using ModelContextProtocol.Server;
+using DescriptionAttribute = System.ComponentModel.DescriptionAttribute;
 
 namespace Beutl.AgentToolkit.Tests.Tools;
 
@@ -150,6 +154,152 @@ public sealed class GetStartedGuideTests
             Assert.That(result.Value.Project.Elements, Has.Count.EqualTo(GettingStartedGuide.MaxElements));
             Assert.That(result.Value.Project.OmittedElements, Is.EqualTo(500 - GettingStartedGuide.MaxElements));
             Assert.That(json.Length, Is.LessThan(MaxAnswerCharacters), $"the answer is {json.Length} characters");
+        });
+    }
+
+    // A narrated video of 357 s with 436 Elements listed only its first 35 s (#5828). The list now reaches both ends of the
+    // timeline, and every Element starts within a stretch of one it lists.
+    [Test]
+    public void A_long_project_lists_elements_from_the_whole_timeline()
+    {
+        Scene scene = CreateNarratedScene();
+        using var session = new AgentToolkitTestSession(scene);
+
+        ProjectOverview project = GetStarted(session).Project!;
+
+        double[] starts = [.. project.Elements.Select(StartOf)];
+        double[] all = [.. scene.Children.Select(element => element.Start.Value.ToSeconds())];
+        double stretch = (all.Max() - all.Min()) / (GettingStartedGuide.MaxElements - 1);
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.ElementCount, Is.EqualTo(436));
+            Assert.That(project.Elements, Has.Count.EqualTo(GettingStartedGuide.MaxElements));
+            Assert.That(project.OmittedElements, Is.EqualTo(436 - GettingStartedGuide.MaxElements));
+            Assert.That(starts, Is.Ordered);
+            Assert.That(starts[0], Is.EqualTo(all.Min()).Within(stretch));
+            Assert.That(starts[^1], Is.EqualTo(all.Max()).Within(stretch));
+            Assert.That(all.Max(start => starts.Min(listed => Math.Abs(listed - start))), Is.LessThanOrEqualTo(stretch + 1e-6));
+        });
+    }
+
+    [Test]
+    public void The_same_elements_are_listed_whatever_the_order_of_the_scene()
+    {
+        using var forward = new AgentToolkitTestSession(CreateNarratedScene(twins: true));
+        using var backward = new AgentToolkitTestSession(CreateNarratedScene(reversed: true, twins: true));
+
+        string[] first = [.. GetStarted(forward).Project!.Elements];
+        string[] again = [.. GetStarted(forward).Project!.Elements];
+        string[] reversed = [.. GetStarted(backward).Project!.Elements];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(again, Is.EqualTo(first));
+            Assert.That(reversed, Is.EqualTo(first));
+        });
+    }
+
+    // A title among a run of captions says more about a project than one more caption, and a request names it ("the title at
+    // the end"), so it is listed wherever it starts, also between the starts of two captions.
+    [TestCase(338.7)]
+    [TestCase(120.1)]
+    public void A_title_among_a_run_of_captions_is_listed_wherever_it_starts(double start)
+    {
+        Scene scene = CreateNarratedScene(titleStart: start);
+        Element title = scene.Children.Single(element => element.Name.Value == "Ending title");
+        using var session = new AgentToolkitTestSession(scene);
+
+        string[] lines = [.. GetStarted(session).Project!.Elements];
+
+        string? line = lines.SingleOrDefault(candidate => candidate.EndsWith($"| Id {title.Id.Value}", StringComparison.Ordinal));
+        Assert.Multiple(() =>
+        {
+            Assert.That(line, Is.Not.Null, "the title is one of the lines");
+            Assert.That(line, Does.StartWith("Ending title | ").And.Contain("TextBlock \"The end\""));
+        });
+    }
+
+    // Where the Elements start does not decide what the list reaches: after 300 of them in the first half minute, one that starts
+    // at the 50th minute is still listed.
+    [Test]
+    public void An_element_that_starts_long_after_a_dense_start_is_listed()
+    {
+        var scene = new Scene(1280, 720, "Late");
+        for (int i = 0; i < 300; i++)
+        {
+            AddElement(scene, $"Cue {i}", i * 0.1, 0.5, i % 8, new TextBlock());
+        }
+
+        Element late = AddElement(scene, "Late cue", 3000, 0.5, 3, new TextBlock());
+        using var session = new AgentToolkitTestSession(scene);
+
+        string[] lines = [.. GetStarted(session).Project!.Elements];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines, Has.Length.EqualTo(GettingStartedGuide.MaxElements));
+            Assert.That(lines[^1], Does.EndWith($"| Id {late.Id.Value}"));
+            Assert.That(lines.Select(StartOf), Is.Ordered);
+        });
+    }
+
+    [TestCase(40, 0)]
+    [TestCase(41, 1)]
+    public void A_project_of_forty_elements_lists_them_all_and_one_more_leaves_one_out(int count, int omitted)
+    {
+        var scene = new Scene(1280, 720, "Edge");
+        for (int i = 0; i < count; i++)
+        {
+            // Several start together, on several rows.
+            AddElement(scene, $"Element {i}", i % 7, 1, i % 5, new TextBlock());
+        }
+
+        using var session = new AgentToolkitTestSession(scene);
+
+        ProjectOverview project = GetStarted(session).Project!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.ElementCount, Is.EqualTo(count));
+            Assert.That(project.Elements, Has.Count.EqualTo(GettingStartedGuide.MaxElements));
+            Assert.That(project.Elements, Is.Unique);
+            Assert.That(project.OmittedElements, Is.EqualTo(omitted));
+            Assert.That(project.Elements.Select(StartOf), Is.Ordered);
+        });
+    }
+
+    // Two times that Elements start at leave little time to spread over, and the list still fills.
+    [Test]
+    public void Elements_that_start_together_still_fill_the_list()
+    {
+        var scene = new Scene(1280, 720, "Cues");
+        for (int i = 0; i < 200; i++)
+        {
+            AddElement(scene, $"Cue {i}", i < 100 ? 0 : 10, 1 + i % 3, i % 30, new TextBlock());
+        }
+
+        using var session = new AgentToolkitTestSession(scene);
+
+        ProjectOverview project = GetStarted(session).Project!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(project.Elements, Has.Count.EqualTo(GettingStartedGuide.MaxElements));
+            Assert.That(project.Elements, Is.Unique);
+            Assert.That(project.OmittedElements, Is.EqualTo(160));
+        });
+    }
+
+    [Test]
+    public void The_description_says_how_many_elements_are_listed_and_that_a_long_project_is_spread()
+    {
+        string description = typeof(QueryTools).GetMethod(nameof(QueryTools.GetStarted))!
+            .GetCustomAttribute<DescriptionAttribute>()!.Description;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(GettingStartedGuide.MaxElementsText, Is.EqualTo(GettingStartedGuide.MaxElements.ToString(CultureInfo.InvariantCulture)));
+            Assert.That(description, Does.Contain($"up to {GettingStartedGuide.MaxElementsText}, spread over its timeline"));
         });
     }
 
@@ -329,6 +479,63 @@ public sealed class GetStartedGuideTests
         scene.Children.Add(element);
         return element;
     }
+
+    // The project of the Issue in shape: a narrated video of about 350 s with 436 Elements. A run of 271 captions is on row 11 and
+    // 140 narration clips on row 10, a sparser run of 20 clips on row 0, and five Elements that nothing is like: an opening card,
+    // a logo, a lower third, a closing card and a title that stays on screen to the end. Every Element has an Id of its own that
+    // does not change, so the same scene can be built with its children in another order. With twins, four of the clips start
+    // with another one, on its row, so that two Elements of one kind tie in everything but their Ids.
+    private static Scene CreateNarratedScene(bool reversed = false, double titleStart = 338.7, bool twins = false)
+    {
+        var elements = new List<Element>();
+        for (int i = 0; i < 20; i++)
+        {
+            int slot = twins && i >= 16 ? i - 16 : i;
+            elements.Add(CreateElement(elements.Count, $"Clip {i}", slot * 17.8, 16, 0, new RectShape()));
+        }
+
+        elements.Add(CreateElement(elements.Count, "Opening card", 0, 6, 2, new RectShape()));
+        elements.Add(CreateElement(elements.Count, "Logo", 120, 5, 3, new EllipseShape()));
+        elements.Add(CreateElement(elements.Count, "Lower third", 200, 6, 4, new RectShape()));
+        elements.Add(CreateElement(elements.Count, "Closing card", 340, 10, 5, new RectShape()));
+        for (int i = 0; i < 140; i++)
+            elements.Add(CreateElement(elements.Count, $"Narration {i}", 0.3 + i * 2.5, 2.2, 10, new EllipseShape()));
+        for (int i = 0; i < 271; i++)
+            elements.Add(CreateElement(elements.Count, $"Caption {i}", 0.3 + i * 1.3, 1.2, 11, new TextBlock { Text = { Value = $"Caption number {i}" } }));
+
+        elements.Add(CreateElement(elements.Count, "Ending title", titleStart, 18.8, 7, new TextBlock { Text = { Value = "The end" } }));
+
+        var scene = new Scene(1920, 1080, "Narrated");
+        foreach (Element element in reversed ? Enumerable.Reverse(elements) : elements)
+        {
+            scene.Children.Add(element);
+        }
+
+        return scene;
+    }
+
+    private static Element CreateElement(int number, string name, double start, double length, int row, params EngineObject[] objects)
+    {
+        var element = new Element
+        {
+            // As scattered as the Ids Beutl makes, and the same on every run.
+            Id = { Value = new Guid(MD5.HashData(BitConverter.GetBytes(number))) },
+            Name = { Value = name },
+            Start = { Value = MediaTime.FromSeconds(start) },
+            Length = { Value = MediaTime.FromSeconds(length) },
+            ZIndex = { Value = row }
+        };
+        foreach (EngineObject obj in objects)
+        {
+            element.AddObject(obj);
+        }
+
+        return element;
+    }
+
+    // The second a line of the list starts at: "name | 12.5-14 s | row 3 | ...".
+    private static double StartOf(string line)
+        => double.Parse(Regex.Match(line, @" \| (?<start>[0-9.]+)-[0-9.]+ s \| row ").Groups["start"].Value, CultureInfo.InvariantCulture);
 
     private QueryTools CreateQuery(AgentToolkitTestSession session)
         => new(session.CreateManager(), new SchemaGenerator(_library), TestFonts.Manager);

@@ -92,7 +92,7 @@ public sealed partial class QueryTools(
             $"Read {AgentToolkitMcpServer.GetSkillUri(name)} with resources/read or open the installed SKILL.md. {guidance}");
 
     [McpServerTool(Name = GetStartedToolName)]
-    [Description("Returns what each way of making visuals in Beutl is good at (HTML clips, Beutl elements, the tools of installed extensions, which mix freely), the Elements the open project already holds and how to edit them in place, and the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. In live MCP, pass sceneId to include the scene's Elements. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
+    [Description("Returns what each way of making visuals in Beutl is good at (HTML clips, Beutl elements, the tools of installed extensions, which mix freely), the Elements the open project already holds (up to " + GettingStartedGuide.MaxElementsText + ", spread over its timeline when it holds more) and how to edit them in place, and the editing API workflow: discover/open, inspect schema and document data, apply edits, render, save, and export. In live MCP, pass sceneId to include the scene's Elements. Describes operation semantics only; it does not choose a creative direction or judge whether a video is finished.")]
     public ToolResult<GettingStartedResponse> GetStarted()
         => Execute(() => CreateGettingStarted());
 

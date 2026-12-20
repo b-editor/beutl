@@ -16,7 +16,7 @@ namespace Beutl.AgentToolkit.Tools;
 /// <param name="ElementCount">How many Elements the scene holds, listed or not.</param>
 /// <param name="Elements">
 /// Up to <see cref="GettingStartedGuide.MaxElements"/> Elements by start time, each as one line: name, the seconds it covers, its
-/// row, what it holds and its Id.
+/// row, what it holds and its Id. A scene that holds more is shown by a spread over the time its Elements start in.
 /// </param>
 /// <param name="OmittedElements">How many Elements the list leaves out.</param>
 /// <param name="SceneInputs">The names of the scene's inputs, the values that its properties can be linked to.</param>
@@ -40,6 +40,14 @@ internal static class GettingStartedGuide
     // The longest list of Elements get_started carries, so that a project of hundreds of Elements still answers in a size
     // that a client shows. read_document_summary and search_elements list the rest.
     internal const int MaxElements = 40;
+
+    // Descriptions are constants, so they state the limit as text. A test holds it to MaxElements.
+    internal const string MaxElementsText = "40";
+
+    // A stretch of less than a flick, the unit of MediaTime, in seconds. Two Elements start together or at least a flick apart,
+    // so below it a stretch admits every Element that does not start together with a listed one, and halving it again changes
+    // nothing.
+    private const double MinimumStretch = 1e-9;
     private const int MaxSceneInputs = 12;
     private const int MaxObjectsShown = 3;
 
@@ -91,7 +99,9 @@ internal static class GettingStartedGuide
         Element[] ordered = scene.Children
             .OrderBy(element => element.Start.Value.ToSeconds())
             .ThenBy(element => element.ZIndex.Value)
+            .ThenBy(element => element.Id.Value)
             .ToArray();
+        Element[] listed = Spread(ordered);
         string[] inputs = scene.Inputs
             .Select(input => input.Name.Value)
             .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -103,9 +113,77 @@ internal static class GettingStartedGuide
             $"{scene.FrameSize.Value.Width}x{scene.FrameSize.Value.Height}",
             scene.Duration.Value.ToTimeSpan().ToString("c", CultureInfo.InvariantCulture),
             ordered.Length,
-            ordered.Take(MaxElements).Select(DescribeElement).ToArray(),
-            Math.Max(0, ordered.Length - MaxElements),
+            listed.Select(DescribeElement).ToArray(),
+            ordered.Length - listed.Length,
             inputs.Length == 0 ? null : inputs);
+    }
+
+    // The Elements the list shows, by start time. A scene of MaxElements or fewer shows all of them. A longer one gets a spread
+    // over the time its Elements start in, so that the list reaches both ends of the timeline instead of its first stretch:
+    // - An Element with few look-alikes (the same row and the same kinds of objects) goes first, the longest first among
+    //   them. A title among captions or a logo among clips says more about the project than one more of a run, and it is what
+    //   a request names, such as "the title at the end". Elements that tie in both go by Id, which is random, so the ones that
+    //   a later pass adds are not all taken from the start of the timeline.
+    // - An Element is listed when it starts at least a stretch from every Element listed so far, a stretch being the time the
+    //   Elements start in divided by MaxElements - 1. No two listed Elements crowd each other, and every Element starts within
+    //   a stretch of a listed one.
+    // - Where that leaves the list short, as when many Elements start together, the stretch is halved and the Elements are
+    //   gone through again, until the list is full.
+    // `ordered` is by start time, then row, then Id, so the list comes out the same whatever the order of the scene.
+    private static Element[] Spread(Element[] ordered)
+    {
+        if (ordered.Length <= MaxElements)
+            return ordered;
+
+        double[] starts = [.. ordered.Select(element => element.Start.Value.ToSeconds())];
+        (int Row, string Objects)[] kinds =
+        [
+            .. ordered.Select(element => (element.ZIndex.Value, string.Join('+', element.Objects.Select(obj => obj.GetType().Name))))
+        ];
+        Dictionary<(int Row, string Objects), int> likeness = kinds.GroupBy(kind => kind).ToDictionary(group => group.Key, group => group.Count());
+        int[] priority =
+        [
+            .. Enumerable.Range(0, ordered.Length)
+                .OrderBy(i => likeness[kinds[i]])
+                .ThenByDescending(i => ordered[i].Length.Value.ToSeconds())
+                .ThenBy(i => ordered[i].Id.Value)
+        ];
+
+        var listed = new List<int>(MaxElements);
+        var taken = new bool[ordered.Length];
+        double stretch = (starts[^1] - starts[0]) / (MaxElements - 1);
+        while (listed.Count < MaxElements)
+        {
+            foreach (int i in priority)
+            {
+                if (listed.Count == MaxElements)
+                    break;
+
+                if (!taken[i] && listed.All(j => Math.Abs(starts[i] - starts[j]) >= stretch))
+                {
+                    taken[i] = true;
+                    listed.Add(i);
+                }
+            }
+
+            // What is still left to list starts together with a listed Element.
+            if (stretch < MinimumStretch)
+                break;
+
+            stretch /= 2;
+        }
+
+        foreach (int i in priority)
+        {
+            if (listed.Count == MaxElements)
+                break;
+
+            if (!taken[i])
+                listed.Add(i);
+        }
+
+        listed.Sort();
+        return [.. listed.Select(i => ordered[i])];
     }
 
     private static string DescribeElement(Element element)
