@@ -85,7 +85,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
     // The HTML compositions that the scene holds elements of are kept with their files: what a tool does to their elements is
     // written to the file when the call that did it ends, and what was done to the file is read when an agent asks for it
-    // (reload_from_disk), or when the session opens.
+    // (reload_from_disk), or when the session opens. A composition that an agent adds is read by the call that adds it, which
+    // makes the elements of its clips (Reconciler.SplitsCompositions), so nothing waits for a timer or a watcher here.
     private void StartHtmlCompositions(Scene scene)
     {
         _htmlCompositions?.Dispose();

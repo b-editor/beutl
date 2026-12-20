@@ -7,6 +7,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.Media.Html;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 
 namespace Beutl.UnitTests.Editor.Html;
@@ -1392,6 +1393,136 @@ public sealed class HtmlCompositionSyncTests
             Assert.That(placed, Is.EqualTo(MediaTime.FromSeconds(5)), "the page lasts as long as the clip does, and not one frame");
             Assert.That(afterGuess, Is.EqualTo(MediaTime.FromSeconds(5)), "a guess does not change a length that an element has");
             Assert.That(afterLength, Is.EqualTo(MediaTime.FromSeconds(20)), "and the length that the file gives does");
+        }
+    }
+
+    // ---------------------------------------------------------------- an agent adds a page that is a composition
+
+    // A sync that follows a scene with no composition in it yet.
+    private HtmlCompositionSync Follow(Scene? scene = null)
+    {
+        var sync = new HtmlCompositionSync(scene ?? _scene, _host)
+        {
+            Watches = false,
+            WriteDelay = TimeSpan.FromHours(1),
+            ReadDelay = TimeSpan.FromHours(1),
+        };
+        sync.Start();
+        _sync = sync;
+        return sync;
+    }
+
+    // The element an agent writes for a page: one HtmlClip with the file as its source, and no clip id.
+    private Element AddPage(string? file = null, string name = "film", int layer = 2)
+    {
+        var element = new Element
+        {
+            Name = { Value = name },
+            Start = { Value = MediaTime.Zero },
+            Length = { Value = MediaTime.FromSeconds(10) },
+            ZIndex = { Value = layer },
+        };
+        element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(file ?? _file) } });
+        _scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        return element;
+    }
+
+    [Test]
+    public void A_page_an_agent_adds_becomes_the_page_of_its_composition_and_gets_the_elements_of_its_clips()
+    {
+        HtmlCompositionSync sync = Follow();
+        Element page = AddPage();
+
+        HtmlCompositionSplit? split = sync.SplitAddedPage(page);
+
+        Assert.That(split, Is.Not.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(split!.Page, Is.SameAs(page));
+            Assert.That(split.Clips.Select(e => e.Name.Value), Is.EqualTo(new[] { "intro", "next", "title" }), "in the order of the file");
+            Assert.That(PageOf(page).ClipId.Value, Is.Empty);
+            Assert.That(page.ZIndex.Value, Is.EqualTo(2), "the page keeps the layer it was given");
+            Assert.That(page.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+            Assert.That(At("intro").ZIndex.Value, Is.EqualTo(4), "layers count up from the page: lane 1 is the second layer above it");
+            Assert.That(At("title").ZIndex.Value, Is.EqualTo(5));
+            Assert.That(At("next").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)), "a clip that follows another starts where the file says");
+            Assert.That(_scene.Children.Count, Is.EqualTo(4));
+            Assert.That(sync.Paths, Is.EqualTo(new[] { _file }));
+            Assert.That(_host.Edits, Is.Empty, "the sync opens no step of history: the step is the caller's");
+            Assert.That(Text, Is.EqualTo(Composition));
+        }
+    }
+
+    [Test]
+    public void What_was_split_is_no_change_of_the_file_to_read_again_and_the_elements_follow_the_file_from_then_on()
+    {
+        HtmlCompositionSync sync = Follow();
+        sync.SplitAddedPage(AddPage());
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        At("intro").Start.Value = MediaTime.FromSeconds(1.25);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.IsEmpty, Is.True);
+            AssertOnlyChange(Composition, Text, """id="intro"   class="clip" data-start="0"   data-duration""", """id="intro"   class="clip" data-start="1.25"   data-duration""");
+        }
+    }
+
+    [Test]
+    public void A_page_without_timed_clips_is_left_as_the_agent_wrote_it()
+    {
+        string plain = Path.Combine(_folder, "card.html");
+        File.WriteAllText(plain, "<!doctype html>\n<html><body><h1>Card</h1></body></html>\n");
+        HtmlCompositionSync sync = Follow();
+        Element page = AddPage(plain, "card");
+
+        Assert.That(sync.SplitAddedPage(page), Is.Null);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PageOf(page).ClipId.Value, Is.Null);
+            Assert.That(_scene.Children, Is.EqualTo(new[] { page }));
+            Assert.That(sync.Paths, Is.Empty, "a page is not followed");
+        }
+    }
+
+    [Test]
+    public void A_page_whose_file_is_placed_already_stays_one_element_and_the_notes_say_why()
+    {
+        HtmlCompositionSync sync = Follow();
+        sync.SplitAddedPage(AddPage());
+        Element again = AddPage(name: "again", layer: 20);
+
+        HtmlCompositionSplit? split = sync.SplitAddedPage(again);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(split!.Clips, Is.Empty);
+            Assert.That(split.Notes.Single(), Does.Contain("placed in the scene already"));
+            Assert.That(PageOf(again).ClipId.Value, Is.Null);
+            Assert.That(_scene.Children.Count, Is.EqualTo(5), "the four of the first placement, and the page that stayed as it was");
+        }
+    }
+
+    [Test]
+    public void An_image_clip_stays_drawn_by_the_page_when_no_browser_is_asked_where_the_page_puts_it()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder, "media"));
+        File.WriteAllBytes(Path.Combine(_folder, "media", "logo.png"), [0x89, 0x50, 0x4e, 0x47]);
+        File.WriteAllText(_file, Composition.Replace(
+            """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""",
+            """<img id="title" src="media/logo.png" data-start="1" data-duration="4" data-track-index="2">"""));
+        HtmlCompositionSync sync = Follow();
+
+        HtmlCompositionSplit? split = sync.SplitAddedPage(AddPage());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("title").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(PageOf(At("title")).ClipId.Value, Is.EqualTo("title"));
+            Assert.That(split!.Notes, Has.Some.Contain("'title' stays drawn by the page"));
+            Assert.That(_host.Reports.Select(r => r.Kind), Has.Some.EqualTo(HtmlCompositionReportKind.MediaLayout), "and the person is told, as for any clip that is laid out in part");
         }
     }
 

@@ -241,12 +241,19 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         }
 
         Element[] affectedSuppressedElements = GetAffectedSuppressedElements(session.Root, plan);
+        CompositionSplits splits = CompositionSplits.None;
         session.History.ExecuteInTransaction(
             () =>
             {
                 using (ReadAgentTimes())
                 {
                     session.Documents.Write(session.Root, desiredDocument, readFromFiles);
+                }
+
+                if (SplitsCompositions && !readFromFiles && session.Root is Scene composed)
+                {
+                    // In the step of the edit, so that undo takes the Elements of the clips away with the page, and redo brings them back.
+                    splits = SplitInsertedCompositions(session, composed, plan);
                 }
 
                 if (session.Root is Scene scene)
@@ -263,7 +270,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         session.MarkDirtyIfFileSession();
 
-        return new ReconcileResult(plan, session.Documents.Read(session.Root));
+        return new ReconcileResult(splits.Add(plan), session.Documents.Read(session.Root));
     }
 
     private static Element[] GetAffectedSuppressedElements(CoreObject root, ReconcilePlan plan)
