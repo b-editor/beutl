@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  /* The picture is 40 by 40 pixels, red and blue in turn, and sits where nothing else of the page does. */
+  #picture { position: absolute; left: 40px; top: 10px; width: 40px; height: 40px; }
+  #box { position: absolute; left: 0; top: 70px; width: 20px; height: 20px; background: rgb(255, 0, 0); }
+</style>
+</head>
+<body>
+<img id="picture">
+<div id="box"></div>
+<script>
+  // picture: the file that is shown (anim.webp or anim.gif, two frames that go on for ever).
+  // mode: still (the seek does nothing), seek (the seek moves the box, so the page has a commit with updates for every frame),
+  // ticker (as seek, and the page has a loop of animation frames of its own that changes nothing: a frame is pending between two
+  // frames of the worker, so every begin frame carries one for the page).
+  var v = window.__hyperframes.getVariables();
+  var box = document.getElementById('box');
+  document.getElementById('picture').src = v.picture;
+  window.__hf = {
+    duration: 10,
+    seek: function (t) { if (v.mode !== 'still') box.style.left = (t * 40) + 'px'; }
+  };
+  if (v.mode === 'ticker') (function loop() { requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
