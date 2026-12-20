@@ -227,6 +227,45 @@ public sealed class CefHtmlPageProviderTests
         }
     }
 
+    // The page throws in its seek after half a second and writes an error to the console in every seek, and neither stops the frame.
+    [Test]
+    public void A_frame_comes_with_what_the_page_reported_and_with_the_pages_own_paths()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+
+        using IHtmlPage page = provider.Open(Request("errors", 100, 100), CancellationToken.None);
+        using HtmlFrame quiet = page.RenderFrame(0.25, null, CancellationToken.None);
+        using HtmlFrame thrown = page.RenderFrame(0.75, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(quiet.Warnings, Has.Some.EqualTo("console: the page complains"));
+            Assert.That(quiet.Warnings, Has.None.Contain("seek threw"), "the seek did not throw at 0.25");
+            Assert.That(thrown.Warnings, Has.Some.EqualTo("console: the page complains"));
+            Assert.That(thrown.Warnings, Has.Some.StartsWith("seek threw: Error: seek went wrong"));
+            // The stack of the error names the file of the page, and not the address that the worker serves it from.
+            Assert.That(thrown.Warnings, Has.Some.Contain("index.html:"));
+            Assert.That(thrown.Warnings, Has.None.Contain("hc-"));
+            Assert.That(thrown.Warnings, Has.None.Contain(".invalid"));
+        }
+    }
+
+    // The same complaint of the same page is the same text in every tab it is open in, which is what lets a result say it once.
+    [Test]
+    public void The_same_page_in_two_tabs_reports_the_same_text()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+
+        using IHtmlPage first = provider.Open(Request("errors", 100, 100), CancellationToken.None);
+        using IHtmlPage second = provider.Open(Request("errors", 100, 100), CancellationToken.None);
+        using HtmlFrame inFirst = first.RenderFrame(0.75, null, CancellationToken.None);
+        using HtmlFrame inSecond = second.RenderFrame(0.75, null, CancellationToken.None);
+
+        Assert.That(inSecond.Warnings, Is.EqualTo(inFirst.Warnings));
+    }
+
     [Test]
     public void A_worker_that_is_killed_fails_the_next_frame_with_the_providers_exception_and_a_new_page_opens()
     {

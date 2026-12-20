@@ -338,6 +338,85 @@ public sealed class HtmlClipCefTests
         }
     }
 
+    // The page throws in its seek after half a second and writes an error to the console in every seek, and neither stops the clip.
+    [Test]
+    public void A_clip_says_what_the_page_reported_while_the_browser_drew_the_frame_it_shows()
+    {
+        HtmlClip clip = CreateClip("errors");
+
+        Render(clip, (renderer, _) =>
+        {
+            using Bitmap quiet = RenderFrame(renderer, 0.25);
+            IReadOnlyList<string> early = clip.RenderWarnings;
+            using Bitmap thrown = RenderFrame(renderer, 0.75);
+            IReadOnlyList<string> late = clip.RenderWarnings;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(early, Has.Some.EqualTo("console: the page complains"));
+                Assert.That(early, Has.None.Contain("seek threw"), "the seek did not throw at 0.25");
+                Assert.That(late, Has.Some.EqualTo("console: the page complains"));
+                Assert.That(late, Has.Some.StartsWith("seek threw: Error: seek went wrong"));
+                Assert.That(clip.RenderError, Is.Null, "the page was drawn all the same");
+                Assert.That(IsRed(Pixel(quiet, 50, 50)), Is.True);
+                Assert.That(IsRed(Pixel(thrown, 50, 50)), Is.True);
+            }
+        });
+    }
+
+    // The picture of the page is the same at every time, so the browser says that it is as it was: the frame before stands for the later
+    // times, except where the seek reported something, which only a frame of that time can say, and the frame after that must not say it
+    // again at a time when the seek did not throw.
+    [Test]
+    public void A_page_that_looks_the_same_says_what_it_reported_at_the_time_it_reported_it_and_not_at_the_others()
+    {
+        HtmlClip clip = CreateClip("throws-late");
+
+        Render(clip, (renderer, _) =>
+        {
+            RenderFrame(renderer, 0.2).Dispose();
+            IReadOnlyList<string> drawn = clip.RenderWarnings;
+            RenderFrame(renderer, 0.4).Dispose();
+            IReadOnlyList<string> asItWas = clip.RenderWarnings;
+            RenderFrame(renderer, 0.8).Dispose();
+            IReadOnlyList<string> thrown = clip.RenderWarnings;
+            RenderFrame(renderer, 0.3).Dispose();
+            IReadOnlyList<string> back = clip.RenderWarnings;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Is.Empty);
+                Assert.That(asItWas, Is.Empty, "the seek did not throw at 0.4");
+                Assert.That(thrown, Has.Some.StartsWith("seek threw: Error: seek went wrong"), "the seek threw at 0.8, and the page looks as it did");
+                Assert.That(back, Is.Empty, "the seek did not throw at 0.3, and the frame of 0.8 must not say that it did");
+                Assert.That(clip.RenderError, Is.Null);
+            }
+        });
+    }
+
+    // The first answer to the frame of 0.8 says that the page is as it was and has the report; the draw that follows it has none. The clip
+    // that shows the frame says what the page reported.
+    [Test]
+    public void A_page_that_reports_once_at_a_time_is_said_by_the_clip_that_shows_the_frame()
+    {
+        HtmlClip clip = CreateClip("throws-once");
+
+        Render(clip, (renderer, _) =>
+        {
+            RenderFrame(renderer, 0.2).Dispose();
+            IReadOnlyList<string> drawn = clip.RenderWarnings;
+            RenderFrame(renderer, 0.8).Dispose();
+            IReadOnlyList<string> thrown = clip.RenderWarnings;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Is.Empty);
+                Assert.That(thrown, Has.Some.StartsWith("seek threw: Error: seek went wrong"));
+                Assert.That(clip.RenderError, Is.Null);
+            }
+        });
+    }
+
     private HtmlClip CreateClip(string page) => new() { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder(page)) } };
 
     private static T Variable<T>(HtmlClip clip, string name) where T : HtmlVariable

@@ -38,17 +38,24 @@ public sealed class HtmlFrame : IDisposable
     private Bitmap? _bitmap;
     private int _disposed;
 
-    private HtmlFrame(Bitmap? bitmap, HtmlTexture? texture)
+    private HtmlFrame(Bitmap? bitmap, HtmlTexture? texture, IReadOnlyList<string> warnings)
     {
         _bitmap = bitmap;
         _texture = texture;
+        Warnings = warnings;
     }
 
     /// <summary>The frame of pixels in memory; the frame owns <paramref name="bitmap"/> from now on.</summary>
-    public static HtmlFrame FromBitmap(Bitmap bitmap)
+    public static HtmlFrame FromBitmap(Bitmap bitmap) => FromBitmap(bitmap, []);
+
+    /// <summary>The frame of pixels in memory, with what the page reported while it drew them; the frame owns <paramref name="bitmap"/> from now on.</summary>
+    /// <param name="bitmap">The pixels.</param>
+    /// <param name="warnings">What the page reported while it drew the frame, as <see cref="Warnings"/> says.</param>
+    public static HtmlFrame FromBitmap(Bitmap bitmap, IReadOnlyList<string> warnings)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
-        return new HtmlFrame(bitmap, null);
+        ArgumentNullException.ThrowIfNull(warnings);
+        return new HtmlFrame(bitmap, null, warnings);
     }
 
     /// <summary>
@@ -56,11 +63,34 @@ public sealed class HtmlFrame : IDisposable
     /// the process that made it may let go of it once this has returned.
     /// </summary>
     /// <returns>The frame, or null when this process cannot open that texture: the caller asks for pixels instead.</returns>
-    public static HtmlFrame? FromSharedTexture(in HtmlSharedTexture texture)
+    public static HtmlFrame? FromSharedTexture(in HtmlSharedTexture texture) => FromSharedTexture(texture, []);
+
+    /// <summary>
+    /// Opens the texture that a browser process shared, as <see cref="FromSharedTexture(in HtmlSharedTexture)"/> does, for a frame that
+    /// comes with what the page reported while it drew it.
+    /// </summary>
+    /// <param name="texture">The texture the browser drew the frame into.</param>
+    /// <param name="warnings">What the page reported while it drew the frame, as <see cref="Warnings"/> says.</param>
+    /// <returns>The frame, or null when this process cannot open that texture: the caller asks for pixels instead.</returns>
+    public static HtmlFrame? FromSharedTexture(in HtmlSharedTexture texture, IReadOnlyList<string> warnings)
     {
+        ArgumentNullException.ThrowIfNull(warnings);
         HtmlTexture? opened = HtmlTexture.TryOpen(texture);
-        return opened is null ? null : new HtmlFrame(null, opened);
+        return opened is null ? null : new HtmlFrame(null, opened, warnings);
     }
+
+    /// <summary>
+    /// What the page reported while the browser drew this frame, in the order it reported it: a script of the page that threw (the
+    /// <c>seek</c> among them), a message it wrote to the console as an error, a request that was refused. The page was drawn all the same,
+    /// and these say why the picture may not be the one its author meant. Nothing for a page that had nothing to report.
+    /// </summary>
+    /// <remarks>
+    /// A frame is shared by every clip that draws it and kept for the time it was drawn at, so the clips that are served it from the cache
+    /// have the same warnings as the one that asked for the browser to draw it. A browser that says a page is as it was when it drew an
+    /// earlier frame has the earlier frame stand for the time (<see cref="IHtmlPage.RenderFrameIfChanged"/>), which is why a page that
+    /// reports something at a time is drawn at that time and never taken for unchanged.
+    /// </remarks>
+    public IReadOnlyList<string> Warnings { get; }
 
     /// <summary>
     /// Whether the thread that asks can open a texture of this kind now. Some kinds can be opened only on the render thread, by the
