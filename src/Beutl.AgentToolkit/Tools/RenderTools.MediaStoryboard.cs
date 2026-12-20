@@ -6,7 +6,6 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.Editor.Services;
-using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Source;
 using ModelContextProtocol.Protocol;
@@ -149,7 +148,7 @@ public sealed partial class RenderTools
             string safeBasename = NormalizeStoryboardBasename(
                 basename ?? $"{Path.GetFileNameWithoutExtension(filePath)}-storyboard");
 
-            MediaStoryboardResponse response = await Task.Run(
+            await using MediaStoryboardOutcome outcome = await Task.Run(
                 () => ExtractMediaStoryboardCoreAsync(
                     filePath,
                     normalizedDirectory,
@@ -166,14 +165,15 @@ public sealed partial class RenderTools
                 cancellationToken).ConfigureAwait(false);
             ImageContentBlock? image = returnImageContent
                 ? ImageContentBlock.FromBytes(
-                    ImagePreviewEncoder.EncodePngFile(response.ContactSheetPath),
+                    storyboardRenderer.RenderContactSheetPng(
+                        outcome.Cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge),
                     "image/png")
                 : null;
-            return (response, image);
+            return (outcome.Response, image);
         });
     }
 
-    private async Task<MediaStoryboardResponse> ExtractMediaStoryboardCoreAsync(
+    private async Task<MediaStoryboardOutcome> ExtractMediaStoryboardCoreAsync(
         string filePath,
         string normalizedDirectory,
         string safeBasename,
@@ -308,73 +308,79 @@ public sealed partial class RenderTools
             }
 
             Directory.CreateDirectory(normalizedDirectory);
-            var renderedShots = new List<RenderStoryboardShot>(plannedFrames.Count);
-            var responseFrames = new List<MediaStoryboardFrame>(plannedFrames.Count);
-            foreach ((MediaStoryboardFrameSelection selection, string stillPath, double frameSeconds) in plannedFrames)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!reader.TryReadFrame(selection.FrameIndex, out Ref<Bitmap>? bitmap))
-                {
-                    throw new ReconcileException(new ToolError(
-                        ErrorCode.MediaUnsupported,
-                        "The video's frames could not be read.",
-                        filePath));
-                }
 
-                using (bitmap)
+            // Each still is written on the thread pool while the next frame is read, and leaves a scaled-down copy for the
+            // contact sheet, which is then drawn from memory.
+            var stills = new StoryboardStillWriter(plannedFrames.Count, cancellationToken);
+            try
+            {
+                var responseFrames = new List<MediaStoryboardFrame>(plannedFrames.Count);
+                foreach ((MediaStoryboardFrameSelection selection, string stillPath, double frameSeconds) in plannedFrames)
                 {
-                    Bitmap source = bitmap.Value;
-                    PixelSize targetSize = ScaleDownSize(source.Width, source.Height, maxLongEdge);
-                    Bitmap? scaled = null;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!reader.TryReadFrame(selection.FrameIndex, out Ref<Bitmap>? bitmap))
+                    {
+                        throw new ReconcileException(new ToolError(
+                            ErrorCode.MediaUnsupported,
+                            "The video's frames could not be read.",
+                            filePath));
+                    }
+
+                    // The reader's frame can point into memory it reuses for the next read, so the writer gets a copy.
+                    RenderedFrameAnalysis? still;
+                    using (bitmap)
+                    {
+                        still = new RenderedFrameAnalysis(
+                            MediaTime.FromFrames(selection.FrameIndex, reader.FrameRate),
+                            CreateStill(bitmap.Value, maxLongEdge),
+                            []);
+                    }
+
                     try
                     {
-                        Bitmap toSave = source;
-                        if (targetSize.Width != source.Width || targetSize.Height != source.Height)
-                        {
-                            scaled = MediaFrameComparer.ToMeasurable(
-                                source,
-                                new PixelRect(0, 0, source.Width, source.Height),
-                                targetSize);
-                            toSave = scaled;
-                        }
-
                         // A parallel call can have written the same name since the check above.
                         destructiveGuard.EnsureOverwriteAllowed(stillPath, confirmOverwrite);
-                        if (!toSave.Save(stillPath, EncodedImageFormat.Png))
-                        {
-                            throw new IOException($"Failed to write storyboard still image to '{stillPath}'.");
-                        }
+                        var shot = new RenderStoryboardShot(
+                            selection.Name,
+                            frameSeconds,
+                            stillPath,
+                            VisibilityAnalysis: null);
+                        await stills.AddAsync(still, stillPath, StoryboardRenderer.CreateLabel(shot)).ConfigureAwait(false);
+                        still = null;
                     }
                     finally
                     {
-                        scaled?.Dispose();
+                        still?.Dispose();
                     }
+
+                    responseFrames.Add(new MediaStoryboardFrame(
+                        selection.Name,
+                        frameSeconds,
+                        selection.FrameIndex,
+                        stillPath,
+                        selection.ShotStartSeconds,
+                        selection.ShotEndSeconds));
                 }
 
-                responseFrames.Add(new MediaStoryboardFrame(
-                    selection.Name,
-                    frameSeconds,
-                    selection.FrameIndex,
-                    stillPath,
-                    selection.ShotStartSeconds,
-                    selection.ShotEndSeconds));
-                renderedShots.Add(new RenderStoryboardShot(
-                    selection.Name,
-                    frameSeconds,
-                    stillPath,
-                    VisibilityAnalysis: null));
+                IReadOnlyList<ContactSheetCell> cells = await stills.CompleteAsync().ConfigureAwait(false);
+                destructiveGuard.EnsureOverwriteAllowed(resolvedContactSheetPath, confirmOverwrite);
+                storyboardRenderer.RenderContactSheet(cells, StoryboardRenderer.MaxColumns, resolvedContactSheetPath);
+                return new MediaStoryboardOutcome(
+                    new MediaStoryboardResponse(
+                        resolvedContactSheetPath,
+                        reader.FrameSize.Width,
+                        reader.FrameSize.Height,
+                        reader.FrameRate.ToDouble(),
+                        reader.Duration.ToSeconds(),
+                        responseFrames),
+                    cells,
+                    stills);
             }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            destructiveGuard.EnsureOverwriteAllowed(resolvedContactSheetPath, confirmOverwrite);
-            storyboardRenderer.RenderContactSheet(renderedShots, resolvedContactSheetPath);
-            return new MediaStoryboardResponse(
-                resolvedContactSheetPath,
-                reader.FrameSize.Width,
-                reader.FrameSize.Height,
-                reader.FrameRate.ToDouble(),
-                reader.Duration.ToSeconds(),
-                responseFrames);
+            catch
+            {
+                await stills.DisposeAsync().ConfigureAwait(false);
+                throw;
+            }
         }
         catch (InvalidDataException)
         {
@@ -438,6 +444,16 @@ public sealed partial class RenderTools
             "Pass a smaller sampleCount or use a shorter window.");
     }
 
+    // The still a frame becomes: the frame scaled down to maxLongEdge, or a copy of it. Either way the result is the writer's,
+    // and nothing in it points into the reader's memory.
+    private static Bitmap CreateStill(Bitmap frame, int maxLongEdge)
+    {
+        PixelSize targetSize = ScaleDownSize(frame.Width, frame.Height, maxLongEdge);
+        return targetSize.Width != frame.Width || targetSize.Height != frame.Height
+            ? MediaFrameComparer.ToMeasurable(frame, new PixelRect(0, 0, frame.Width, frame.Height), targetSize)
+            : frame.Clone();
+    }
+
     private static PixelSize ScaleDownSize(int width, int height, int maxLongEdge)
     {
         if (maxLongEdge <= 0)
@@ -462,4 +478,18 @@ public sealed partial class RenderTools
         long FrameIndex,
         double? ShotStartSeconds,
         double? ShotEndSeconds);
+
+    // What a media storyboard leaves behind: its response, and the scaled-down frames its contact sheet was drawn from,
+    // which a preview of the sheet is drawn from too. Disposing it frees the frames.
+    private sealed class MediaStoryboardOutcome(
+        MediaStoryboardResponse response,
+        IReadOnlyList<ContactSheetCell> cells,
+        StoryboardStillWriter stills) : IAsyncDisposable
+    {
+        public MediaStoryboardResponse Response { get; } = response;
+
+        public IReadOnlyList<ContactSheetCell> Cells { get; } = cells;
+
+        public ValueTask DisposeAsync() => stills.DisposeAsync();
+    }
 }
