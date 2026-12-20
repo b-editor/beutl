@@ -43,7 +43,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
         Action openAiJobCenter,
         IObservable<AppUpdateStatus>? appUpdateStatus = null,
         Action? openAppUpdate = null,
-        IObservable<int>? runningAgentCount = null)
+        IObservable<int>? runningAgentCount = null,
+        IObservable<HtmlRendererStatus>? htmlRendererStatus = null)
     {
         _openAppUpdate = openAppUpdate;
         _editorService = editorService;
@@ -96,8 +97,13 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(AppUpdateStatus.Idle)
             .DisposeWith(_disposables);
 
+        HtmlRenderer = (htmlRendererStatus ?? Observable.Return(HtmlRendererStatus.Idle))
+            .ObserveOnUIDispatcher()
+            .ToReadOnlyReactivePropertySlim(HtmlRendererStatus.Idle)
+            .DisposeWith(_disposables);
+
         Activities = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, ListActivities)
+            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, ListActivities)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -112,8 +118,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
+        // The same for the download of the browser that draws HTML clips.
+        RendererProgress = HtmlRenderer
+            .Select(renderer => renderer.IsBusy ? renderer.Progress : null)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         ToolTip = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, BuildToolTip)
+            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, BuildToolTip)
             .ToReadOnlyReactivePropertySlim(StatusStrings.Title)
             .DisposeWith(_disposables);
 
@@ -143,6 +155,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
     }
 
     public ReadOnlyReactivePropertySlim<AppUpdateStatus> AppUpdate { get; }
+
+    /// <summary>The download of the browser that draws HTML clips, which starts by itself when a page needs it.</summary>
+    public ReadOnlyReactivePropertySlim<HtmlRendererStatus> HtmlRenderer { get; }
+
+    public ReadOnlyReactivePropertySlim<double?> RendererProgress { get; }
 
     public ReadOnlyReactivePropertySlim<TitleBarActivities> Activities { get; }
 
@@ -349,7 +366,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
     private static string BuildToolTip(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update)
+        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update,
+        HtmlRendererStatus htmlRenderer)
     {
         List<string> lines = [StatusStrings.Title];
         if (runningStartupTasks)
@@ -362,12 +380,15 @@ public sealed class TitleBarStatusViewModel : IDisposable
             lines.Add($"{AgentStrings.Title}: {string.Format(StatusStrings.RunningCount, runningAgents)}");
         if (update.IsActive)
             lines.Add($"{Strings.Update}: {update.Text}");
+        if (htmlRenderer.IsActive)
+            lines.Add($"{Strings.HtmlRendererTitle}: {htmlRenderer.Text}");
 
         return string.Join(Environment.NewLine, lines);
     }
 
     private static TitleBarActivities ListActivities(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update)
+        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update,
+        HtmlRendererStatus htmlRenderer)
     {
         var activities = TitleBarActivities.None;
         if (runningStartupTasks)
@@ -378,6 +399,8 @@ public sealed class TitleBarStatusViewModel : IDisposable
             activities |= TitleBarActivities.AiJob;
         if (update.IsBusy)
             activities |= TitleBarActivities.Update;
+        if (htmlRenderer.IsBusy)
+            activities |= TitleBarActivities.HtmlRenderer;
 
         return activities;
     }

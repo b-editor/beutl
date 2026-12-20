@@ -360,7 +360,7 @@ public class CefInstallerTests
     }
 
     // Answers once the test lets it: a download that is under way while another caller finishes.
-    private sealed class GatedHandler(TaskCompletionSource requested, Task gate, byte[] payload) : HttpMessageHandler
+    internal sealed class GatedHandler(TaskCompletionSource requested, Task gate, byte[] payload) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

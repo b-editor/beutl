@@ -25,7 +25,7 @@ internal sealed class HtmlBackdropFrame(
     HtmlClipSet parts,
     Size size,
     CancellationToken cancellationToken,
-    Action<string?> report) : IBackdrop
+    Action<string?, HtmlPageFailure> report) : IBackdrop
 {
     /// <summary>Reads what is under the page, has the page draw the part over it, and puts the frame in the page's place.</summary>
     public void Draw(ImmediateCanvas canvas)
@@ -46,7 +46,7 @@ internal sealed class HtmlBackdropFrame(
                         frame.Value, new Rect(size), Brushes.Resource.White, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None));
                 }
 
-                report(null);
+                report(null, HtmlPageFailure.Failed);
             }
             finally
             {
@@ -58,7 +58,7 @@ internal sealed class HtmlBackdropFrame(
         }
         catch (HtmlPageException ex)
         {
-            report(ex.Message);
+            report(ex.Message, ex.Failure);
         }
     }
 

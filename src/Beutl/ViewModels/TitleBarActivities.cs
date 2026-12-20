@@ -9,4 +9,5 @@ public enum TitleBarActivities
     Output = 2,
     AiJob = 4,
     Update = 8,
+    HtmlRenderer = 16,
 }

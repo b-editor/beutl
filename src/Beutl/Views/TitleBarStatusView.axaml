@@ -192,7 +192,7 @@
                             </ItemsControl>
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
-                                  RowDefinitions="Auto,Auto,Auto"
+                                  RowDefinitions="Auto,Auto,Auto,Auto"
                                   RowSpacing="4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
@@ -226,6 +226,29 @@
                                     <HyperlinkButton Padding="0"
                                                      Click="OnOpenAppUpdateClick"
                                                      Content="{x:Static lang:MessageStrings.UpdateAction_ShowProgress}" />
+                                </StackPanel>
+                                <!--  HTMLクリップを描画するブラウザーのダウンロード  -->
+                                <TextBlock x:Name="HtmlRendererLabel"
+                                           Grid.Row="3"
+                                           Classes="label"
+                                           IsVisible="{Binding HtmlRenderer.Value.IsActive}"
+                                           Text="{x:Static lang:Strings.HtmlRendererTitle}" />
+                                <StackPanel x:Name="HtmlRendererRow"
+                                            Grid.Row="3"
+                                            Grid.Column="1"
+                                            IsVisible="{Binding HtmlRenderer.Value.IsActive}"
+                                            Spacing="4"
+                                            ToolTip.Tip="{x:Static lang:Strings.HtmlRendererInstallDescription}">
+                                    <TextBlock Classes.warning="{Binding HtmlRenderer.Value.IsFailed}"
+                                               Text="{Binding HtmlRenderer.Value.Text}"
+                                               TextWrapping="Wrap" />
+                                    <ProgressBar Height="4"
+                                                 MinWidth="0"
+                                                 AutomationProperties.Name="{x:Static lang:Strings.HtmlRendererTitle}"
+                                                 IsIndeterminate="{Binding HtmlRenderer.Value.Progress, Converter={x:Static ObjectConverters.IsNull}}"
+                                                 IsVisible="{Binding HtmlRenderer.Value.IsBusy}"
+                                                 Maximum="1"
+                                                 Value="{Binding HtmlRenderer.Value.Progress, TargetNullValue=0}" />
                                 </StackPanel>
                             </Grid>
                         </StackPanel>
@@ -267,6 +290,7 @@
                                          Activities="{Binding Activities.Value}"
                                          IsUpdateInstalling="{Binding IsUpdateInstalling.Value}"
                                          OutputProgress="{Binding OutputProgress.Value}"
+                                         RendererProgress="{Binding RendererProgress.Value}"
                                          UpdateProgress="{Binding UpdateProgress.Value}" />
     </Button>
 </UserControl>

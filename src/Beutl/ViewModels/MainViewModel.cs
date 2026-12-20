@@ -11,6 +11,7 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Services.Captions;
 using Beutl.Editor.VersionControl;
+using Beutl.Html;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Services;
@@ -168,7 +169,8 @@ public sealed partial class MainViewModel : BasePageViewModel
             app.OpenAiJobCenter,
             AppServices.GetRequiredService<AppUpdateController>().Status,
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
-            agentWorkspaceHost.ThreadSessions.RunningCount);
+            agentWorkspaceHost.ThreadSessions.RunningCount,
+            AppServices.GetService<CefInstallService>() is { } htmlRendererInstall ? HtmlRendererStatus.Observe(htmlRendererInstall) : null);
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
         _idleUnloader = new ProjectIdleUnloader(

@@ -119,9 +119,10 @@ public sealed partial class EditTools(AgentSessionManager sessions) : ToolBase
 
     // For the edit of an agent, whose times written as numbers are seconds. An edit the toolkit builds, such as a duplicate,
     // holds flick counts and goes through ReconcilerFor. The full desired document of an agent keeps the Ids of the entries it
-    // rebuilds, matched by type and Name; only Apply does that, as a patch carries the Ids it means.
+    // rebuilds, matched by type and Name; only Apply does that, as a patch carries the Ids it means. An Element that the agent
+    // inserts with a composition for its page gets the Elements of the clips, as it does when a person adds the file.
     private Reconciler AgentReconcilerFor(IEditingSession session)
-        => new(session.Fonts) { ReadsNumbersAsSeconds = true, KeepsIdsByName = true };
+        => new(session.Fonts) { ReadsNumbersAsSeconds = true, KeepsIdsByName = true, SplitsCompositions = true };
 
     private readonly CompositionTemplateCatalog _compositionCatalog = new();
 

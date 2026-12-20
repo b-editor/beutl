@@ -13,6 +13,9 @@ public sealed class CapturingLoggerProvider(Func<string, bool> categoryFilter, b
 
     public ConcurrentQueue<string> Messages { get; } = new();
 
+    // The level and the message of each log together, which the two queues above cannot give when logs come from several threads.
+    public ConcurrentQueue<(LogLevel Level, string Message)> Records { get; } = new();
+
     public ILogger CreateLogger(string categoryName) => new CapturingLogger(this, categoryFilter(categoryName));
 
     public void Dispose() => _disposed = true;
@@ -29,8 +32,10 @@ public sealed class CapturingLoggerProvider(Func<string, bool> categoryFilter, b
             if (!IsEnabled(logLevel))
                 return;
 
+            string message = formatter(state, exception);
             provider.Entries.Enqueue((logLevel, exception));
-            provider.Messages.Enqueue(formatter(state, exception));
+            provider.Messages.Enqueue(message);
+            provider.Records.Enqueue((logLevel, message));
             if (provider._throwOnLog)
                 throw new InvalidOperationException("Logging failed");
         }

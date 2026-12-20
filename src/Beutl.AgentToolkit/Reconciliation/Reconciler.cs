@@ -57,7 +57,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         JsonObject desiredDocument,
         IReadOnlySet<Guid>? knownNewIds,
         bool honorLocks = true,
-        bool keepIdsByName = false)
+        bool keepIdsByName = false,
+        bool splitsCompositions = false)
     {
         JsonObject currentDocument = session.Documents.Read(session.Root);
         // Before any Id is minted: what is matched is not new.
@@ -95,7 +96,14 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         var changes = new List<ChangeSetEntry>();
         CompareObject(new ObjectLookup(session.Root), currentDocument, desiredDocument, "$", changes, validation);
         if (honorLocks)
+        {
             ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
+            if (splitsCompositions && sandbox.Root is Scene sandboxScene)
+            {
+                ThrowIfCompositionClipsAreLocked(session, sandboxScene, changes);
+            }
+        }
+
         ValidateInsertedSubtrees(sandbox, changes, validation);
         ValidateChangedElementTimelines(sandbox, changes, validation);
         ValidateChangedObjectTimelines(sandbox, changes, validation);
@@ -228,11 +236,13 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     {
         JsonObject desiredDocument;
         ReconcilePlan plan;
+        // What is read from the scene's own files is not new media, whatever an Element holds.
+        bool splitsCompositions = SplitsCompositions && !readFromFiles;
         // Planning reads the times of the document, in the sandbox and where it checks them, and so does applying it.
         using (ReadAgentTimes())
         {
             desiredDocument = PrepareDesired(session, desired, readFromFiles);
-            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName);
+            plan = PlanPrepared(session, desiredDocument, knownNewIds, honorLocks, keepIdsByName, splitsCompositions);
         }
 
         if (validate?.Invoke(plan) is { } error)
@@ -241,12 +251,19 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         }
 
         Element[] affectedSuppressedElements = GetAffectedSuppressedElements(session.Root, plan);
+        CompositionSplits splits = CompositionSplits.None;
         session.History.ExecuteInTransaction(
             () =>
             {
                 using (ReadAgentTimes())
                 {
                     session.Documents.Write(session.Root, desiredDocument, readFromFiles);
+                }
+
+                if (splitsCompositions && session.Root is Scene composed)
+                {
+                    // In the step of the edit, so that undo takes the Elements of the clips away with the page, and redo brings them back.
+                    splits = SplitInsertedCompositions(session, composed, plan);
                 }
 
                 if (session.Root is Scene scene)
@@ -263,7 +280,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         session.MarkDirtyIfFileSession();
 
-        return new ReconcileResult(plan, session.Documents.Read(session.Root));
+        return new ReconcileResult(splits.Add(plan), session.Documents.Read(session.Root));
     }
 
     private static Element[] GetAffectedSuppressedElements(CoreObject root, ReconcilePlan plan)

@@ -3,8 +3,10 @@
 The process that draws HTML pages with CEF (Chromium Embedded Framework), one page per request, and hands the pixels to
 Beutl. It is MIT-licensed. CEF itself is not shipped. A caller installs the pinned build with `CefInstaller.InstallAsync`
 before it opens a page, as `HtmlWorkerClient.OpenPageAsync` only starts the worker, and the worker does not start without it
-(`HtmlRuntimeMissingException`). The editor does that when a person agrees to it, and the headless host on the first render
-of an HTML clip. `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
+(`HtmlRuntimeMissingException`). Both hosts do that without asking, when a page first needs it (`CefInstallService`, one download
+for every page that asks): the headless host has the page wait for it, and the editor, whose preview must go on drawing, starts it
+in the background, shows how far it got in the title bar's status, and has only the renders that write their output wait for it
+(`IHtmlPageProvider.PrepareForOutputAsync`). `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
 
 ## Why a process of its own
 
