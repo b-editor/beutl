@@ -1,0 +1,42 @@
+# This workflow is managed by gh actions-lock.
+name: Build CEF host native
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'native/cef-host/**/*.c'
+      - 'native/cef-host/build.py'
+      - 'native/cef-host/verify.py'
+      - '.github/workflows/build-cef-host-native.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64]
+    # The oldest runner of each architecture, so that the helper needs no newer glibc than the one the preview transport does.
+    runs-on: ${{ matrix.rid == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the helper
+        run: python3 native/cef-host/build.py --rid ${{ matrix.rid }} --output native/cef-host/artifacts/runtimes
+      - name: Compare it with the checked-in one
+        run: |
+          built=native/cef-host/artifacts/runtimes/${{ matrix.rid }}/native
+          committed=native/cef-host/runtimes/${{ matrix.rid }}/native
+          if cmp -s "$built/Beutl.CefWorker.Helper" "$committed/Beutl.CefWorker.Helper"; then
+            echo "The checked-in helper is what this runner builds."
+          else
+            echo "::notice::This runner builds another file than the checked-in helper (compiler: $(sed -n 's/.*"compiler": "\(.*\)".*/\1/p' "$built/manifest.json")). Replace the checked-in runtime with the artifact if the source changed."
+          fi
+      - name: Ask the helper whether this runner allows the sandbox's namespaces
+        run: native/cef-host/artifacts/runtimes/${{ matrix.rid }}/native/Beutl.CefWorker.Helper --probe-userns || echo "The probe exits with $? here."
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cef-host-native-${{ matrix.rid }}
+          path: native/cef-host/artifacts/
+          if-no-files-found: error

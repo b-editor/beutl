@@ -26,4 +26,6 @@
     <InternalsVisibleTo Include="Beutl.Html.Tests" />
   </ItemGroup>
 
+  <Import Project="CefHelper.targets" />
+
 </Project>

@@ -8,6 +8,7 @@ Everything Beutl uses that is not an ordinary managed package from NuGet is list
 | --- | --- | --- | --- | --- |
 | libSkiaSharp | Patched build for every runtime, with binaries committed | `native/SkiaSharp`, `src/Beutl.Engine/runtimes` | [mono/SkiaSharp](https://github.com/mono/SkiaSharp), [mono/skia](https://github.com/mono/skia) | Every patch below is gone |
 | libBeutlDataChannel | Our C ABI over a patched libdatachannel and Mbed TLS, with binaries committed | `native/libdatachannel` | [paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel), [Mbed-TLS/mbedtls](https://github.com/Mbed-TLS/mbedtls) | The patch and `packetizer.hpp` go as below; the C ABI in `preview.cpp` stays ours |
+| Beutl.CefWorker.Helper | Our own C program that starts Chromium's sandbox (its zygote) on Linux, because the HTML worker is a .NET program that cannot be forked, with binaries committed | `native/cef-host` | None | CEF's sandbox no longer needs a process that forks, or the worker stops being a .NET program |
 | libBeutlAVF | Our own Swift library, with binaries committed because only macOS can build it | `src/Beutl.Extensions.AVFoundation` | None | A macOS job builds it for every package, so nothing has to be committed |
 
 ### What each patch waits for
@@ -48,6 +49,7 @@ Each binary we commit carries a record of what built it. CI compares libSkiaShar
 
 - **libSkiaSharp:** `python3 native/SkiaSharp/verify.py` checks the source, patch and binary hashes against `build.json` in each runtime, and the architecture and exports of the binary. See `native/SkiaSharp/README.md`.
 - **libBeutlDataChannel:** the source pins and SHA-256 manifests sit next to each runtime, but nothing compares them with the committed files: the native workflow builds and tests fresh ones. Review the manifest when replacing a runtime. See `native/libdatachannel/README.md`.
+- **Beutl.CefWorker.Helper:** `python3 native/cef-host/verify.py` checks the source and binary hashes against the `manifest.json` in each runtime, the architecture and that the file is executable; `native/cef-host/test_verify.py` and the verify step of `dotnet.yml` and `build-executable.yml` run it in CI. `.github/workflows/build-cef-host-native.yml` rebuilds both architectures. See `native/cef-host/README.md`.
 - **libBeutlAVF:** `python3 build/avf_build_record.py` checks a hash of the Swift sources and of each dylib against `src/Beutl.Extensions.AVFoundation/runtimes/build.json`, which also names the toolchain. `build/test_avf_build_record.py` runs that check in CI, so a change to the Swift sources committed without new dylibs fails there.
 
 To change libBeutlAVF, edit the Swift sources and run `dotnet build src/Beutl.Extensions.AVFoundation` on macOS. The Swift build overwrites both dylibs and rewrites `build.json`; commit all three with the source change.

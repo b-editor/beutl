@@ -144,7 +144,7 @@ internal static class Program
         AppHandler app;
         try
         {
-            app = CefHost.Initialize(cefDir, [], CefHost.GetSwitches());
+            app = CefHost.Initialize(cefDir, []);
             await app.BrowserProcess.ContextInitialized.WaitAsync(TimeSpan.FromSeconds(30), ct);
         }
         catch (Exception ex)
@@ -153,7 +153,9 @@ internal static class Program
             return ExitStartFailed;
         }
 
-        WorkerLog.Information($"CEF {CefPin.Version} started; sandbox {(CefHost.Sandbox.Enabled ? "on" : "off")}.");
+        WorkerLog.Information(
+            $"CEF {CefPin.Version} started; sandbox {(CefHost.Sandbox.Enabled ? "on" : "off")}"
+            + (CefHost.Sandbox.Note is { Length: > 0 } note ? $" ({note})." : "."));
         if (selfTest is not null)
         {
             return await SelfTest.RunAsync(selfTest);
