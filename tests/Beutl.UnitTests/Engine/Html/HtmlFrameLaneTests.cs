@@ -348,7 +348,7 @@ public sealed class HtmlFrameLaneTests
     }
 
     [Test]
-    public void Frames_that_stand_for_the_frames_of_other_times_weigh_nothing_and_leave_the_frame_that_was_drawn_where_it_is()
+    public void Frames_that_stand_for_the_frames_of_other_times_do_not_weigh_the_picture_again_and_leave_the_frame_that_was_drawn_where_it_is()
     {
         FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
         provider.SupportsReuse = true;
@@ -371,6 +371,59 @@ public sealed class HtmlFrameLaneTests
             Assert.That(provider.RenderCount, Is.EqualTo(1));
             Assert.That(provider.ReuseQuestions, Has.Count.EqualTo(20), "one for each time, and none for the time that was kept");
         }
+    }
+
+    [Test]
+    public void A_picture_that_is_kept_under_two_times_stays_in_the_budget_until_both_of_them_go()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        provider.SupportsReuse = true;
+        provider.AsItWas = static (_, _) => true;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        // Room for one frame of 8 by 8 pixels, which is 256 bytes, and not for two.
+        service.FrameBudgetBytes = 300;
+
+        // The picture of the first part is kept under 1, where it was drawn, and under 2, where the page was as it was.
+        Frame(service, 1, s_a).Release();
+        Frame(service, 2, s_a).Release();
+        // The second part does not fit beside it. The first is pushed out under both of its times, and not under the older one only,
+        // which would leave the picture in memory under the other while the cache counts the bytes of one picture.
+        Frame(service, 3, s_b).Release();
+
+        Assert.That(provider.FramesInMemory, Is.EqualTo(1), "only the frame of the second part is in memory");
+    }
+
+    [Test]
+    public void Pictures_that_are_kept_under_many_times_are_pushed_out_with_all_of_their_times_when_new_frames_come()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        provider.SupportsReuse = true;
+        // The page holds still for ten seconds at a time, and is another picture after them.
+        provider.AsItWas = static (drawn, now) => Math.Floor(drawn / 10) == Math.Floor(now / 10);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+
+        // Six pictures, each kept under ten times.
+        for (int second = 0; second < 60; second++)
+        {
+            Frame(service, second, s_a).Release();
+        }
+
+        // The editor is scrubbed through them: a time of each picture is asked for, and the cache answers with the frame that it kept under that
+        // time, which makes that time the last used and leaves the frame that was drawn where it was.
+        for (int stretch = 0; stretch < 6; stretch++)
+        {
+            Frame(service, (stretch * 10) + 5, s_a).Release();
+        }
+
+        // The budget now holds three pictures, and the page goes on to new ones, each held still for ten seconds.
+        service.FrameBudgetBytes = (3 * 256) + 1;
+        for (int second = 60; second < 120; second++)
+        {
+            Frame(service, second, s_a).Release();
+            Assert.That(provider.FramesInMemory, Is.LessThanOrEqualTo(3), $"after the frame at {second}");
+        }
+
+        Assert.That(provider.FramesInMemory, Is.EqualTo(3), "the cache is full, and not emptied to make room");
     }
 
     [Test]

@@ -113,8 +113,10 @@ anything that can change a pixel is seen to have changed since the question befo
   puts back what was there, and a text that is replaced by an equal one, are not a change);
 - a style sheet that is not what it was, or an animation that is not where it was (its phase, progress and iteration, which the seek sets);
 - a script that scrolled something, a form control that holds another value, a font that was added;
-- a style sheet that a script turned off or gave other media, and an animation whose keyframes or target a script replaced, which change
-  no rule, no node and no progress.
+- a style sheet that a script turned off or gave other media; the target and the composite mode of an animation, and the keyframes and
+  timing of an animation that a script made (`element.animate()`, `new Animation()`), which a script can replace while no rule, no node
+  and no progress changes. The keyframes of a CSS animation or transition are those of the style sheet, and are watched as part of it:
+  an `@keyframes` rule that is edited is a change, and `setKeyframes()` on one of these animations is not seen.
 
 The worker's own writes (the isolation style, the picture behind the clips) are left out. Whatever moves without a write, or is not seen,
 makes the page one that cannot be told, and its frames carry no stamp, so they are drawn every time as they were: a canvas, a video, an
@@ -124,13 +126,14 @@ still without decoding it), an animation that runs on its own, a callback of an 
 what the seek stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page
 would do it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
 `IntersectionObserver`), a style sheet of more than 4000 rules, more than 64 animations that a script made. The cases the watch does not
-see are a seek that defers its writes to a timer, and state that is not written (focus, a selection, a popover); a page that does either
-is not one the worker can tell, and `BEUTL_HTML_REUSE=0` in the environment of the worker (and of the engine) turns the question off for
+see are a seek that defers its writes to a timer, state that is not written (focus, a selection, a popover), and `setKeyframes()` on a
+CSS animation or transition; a page that does one of these is not one the worker can tell, and `BEUTL_HTML_REUSE=0` in the environment of the worker (and of the engine) turns the question off for
 all pages. With `BEUTL_CEF_TRACE=1` the warnings of each frame say what the watch found.
 
-A page that draws a picture that moves (a GIF or a WebP that is shown) and is painted again after it has been left alone for a while
-(150 ms was enough in a test) has been seen not to run its next animation frame, so that the frame times out. It is so with the watch
-off, and the watch does not change it.
+A page that shows an animated GIF or WebP in an `<img>` (of any size, and with no script) and is painted again after it has been left
+alone for a while (150 ms is enough) does not run its next animation frame, so that the frame times out after the frame timeout, 30 s.
+It is so on a worker that has no watch, and the watch does not change it. A picture that is hidden (`display: none`,
+`visibility: hidden`) or outside the viewport, a CSS `background-image`, and a still picture do not do it.
 
 The state is of the whole page: a page where one clip moves is drawn for every part of it that the scene asks for, and a page that holds
 still is drawn for none. A render over a picture of what is behind the clips is never taken for another.

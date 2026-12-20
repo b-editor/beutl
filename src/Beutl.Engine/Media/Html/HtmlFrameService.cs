@@ -49,6 +49,7 @@ internal sealed class HtmlFrameService
     private readonly LinkedList<OrderKey> _recentOrders = new();
     private readonly HashSet<OrderPage> _pagesThatCannotSay = [];
     private readonly LinkedList<FrameKey> _recent = new();
+    private readonly Dictionary<Counter<HtmlFrame>, Weight> _weights = new(ReferenceEqualityComparer.Instance);
     private long _frameBytes;
     private long _clock;
     private TimeSpan _extraLaneIdle = TimeSpan.FromSeconds(30);
@@ -98,8 +99,9 @@ internal sealed class HtmlFrameService
     }
 
     /// <summary>
-    /// The most frames that are kept, whatever they weigh. A frame that stands for the frames of other times (<see cref="KeepAlias"/>) weighs
-    /// nothing, so the bytes alone would never push out the entries of a page that holds still for a long time.
+    /// The most frames that are kept, whatever they weigh. A picture that stands for the frames of other times (<see cref="KeepAlias"/>) is
+    /// counted once in bytes, however many times it is kept under, so the bytes alone would never push out the entries of a page that holds
+    /// still for a long time.
     /// </summary>
     internal int MaxFrameEntries { get; set; } = 16384;
 
@@ -688,6 +690,7 @@ internal sealed class HtmlFrameService
             _paintOrders.Clear();
             _recentOrders.Clear();
             _pagesThatCannotSay.Clear();
+            _weights.Clear();
             _frameBytes = 0;
         }
 
@@ -1065,13 +1068,13 @@ internal sealed class HtmlFrameService
     }
 
     // The frame of an earlier time stands for the frame of this time, as the page says it is as it was: kept under this time as well, with a
-    // reference of its own and no weight, since the pixels are the same.
+    // reference of its own. The pixels are the same, so they are counted once, and only until the last of the times that hold them goes.
     private void KeepAlias(FrameKey key, Counter<HtmlFrame> counter)
     {
         counter.AddRef();
         try
         {
-            Keep(key, counter, 0);
+            Keep(key, counter, counter.Value.ByteCount);
         }
         catch
         {
@@ -1089,24 +1092,26 @@ internal sealed class HtmlFrameService
         List<Counter<HtmlFrame>>? released = null;
         lock (_lock)
         {
+            // The new entry is weighed before the one it replaces is let go, so a picture that is kept again under the same time is not
+            // taken off the scale for a moment.
+            Weigh(counter, bytes);
             if (_frames.TryGetValue(key, out FrameEntry? old))
             {
                 (released ??= []).Add(old.Counter);
                 _recent.Remove(old.Node);
-                _frameBytes -= old.Bytes;
+                Unweigh(old.Counter);
             }
 
             var node = new LinkedListNode<FrameKey>(key);
             _recent.AddFirst(node);
-            _frames[key] = new FrameEntry(counter, bytes, node);
-            _frameBytes += bytes;
+            _frames[key] = new FrameEntry(counter, node);
             while ((_frameBytes > FrameBudgetBytes || _frames.Count > MaxFrameEntries) && _recent.Count > 1)
             {
                 LinkedListNode<FrameKey> last = _recent.Last!;
                 _recent.RemoveLast();
                 FrameEntry victim = _frames[last.Value];
                 _frames.Remove(last.Value);
-                _frameBytes -= victim.Bytes;
+                Unweigh(victim.Counter);
                 (released ??= []).Add(victim.Counter);
             }
         }
@@ -1117,6 +1122,32 @@ internal sealed class HtmlFrameService
             {
                 frame.Release();
             }
+        }
+    }
+
+    // Under _lock. A picture weighs what it is once, however many of the entries hold it: a frame that stands for the frames of other times
+    // is the same picture, and while any of them is kept the picture is in memory. Counted by the entry, an alias that weighs nothing would
+    // go on holding the picture after the entry that weighs it was pushed out, and the cache would hold more than the budget says.
+    private void Weigh(Counter<HtmlFrame> counter, long bytes)
+    {
+        if (_weights.TryGetValue(counter, out Weight? weight))
+        {
+            weight.Entries++;
+            return;
+        }
+
+        _weights[counter] = new Weight(bytes) { Entries = 1 };
+        _frameBytes += bytes;
+    }
+
+    // Under _lock. The bytes are given back when the last entry that holds the picture goes.
+    private void Unweigh(Counter<HtmlFrame> counter)
+    {
+        Weight weight = _weights[counter];
+        if (--weight.Entries == 0)
+        {
+            _weights.Remove(counter);
+            _frameBytes -= weight.Bytes;
         }
     }
 
@@ -1140,7 +1171,15 @@ internal sealed class HtmlFrameService
     // It is the order of a page at a time, as the variables make the page.
     private readonly record struct OrderKey(OrderPage Page, string Variables, double Seconds);
 
-    private sealed record FrameEntry(Counter<HtmlFrame> Counter, long Bytes, LinkedListNode<FrameKey> Node);
+    private sealed record FrameEntry(Counter<HtmlFrame> Counter, LinkedListNode<FrameKey> Node);
+
+    /// <summary>What a picture weighs, and how many entries of the cache hold it.</summary>
+    private sealed class Weight(long bytes)
+    {
+        public long Bytes { get; } = bytes;
+
+        public int Entries { get; set; }
+    }
 
     /// <summary>What a page said of its clips at a time, whether that has the styles, and its place in the list of those used lately.</summary>
     private sealed record ClipsEntry(IReadOnlyDictionary<string, HtmlClipPaintInfo> Clips, bool HasStyles, LinkedListNode<OrderKey> Node);

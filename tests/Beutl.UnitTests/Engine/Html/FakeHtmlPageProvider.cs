@@ -85,6 +85,21 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// <summary>The page, in the order the pages were opened from 0, of every draw: the time and the parts as in <see cref="RenderedParts"/>.</summary>
     public List<(double Seconds, HtmlClipSet? Parts, int Page)> RenderedOn { get; } = [];
 
+    /// <summary>The frames that the pages drew, in the sequence they were drawn; a frame that was let go of is disposed.</summary>
+    public List<HtmlFrame> DrawnFrames { get; } = [];
+
+    /// <summary>How many of the frames that the pages drew are still in memory: held by the cache or by a clip that has not released it.</summary>
+    public int FramesInMemory
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return DrawnFrames.Count(f => !f.IsDisposed);
+            }
+        }
+    }
+
     public double? Duration { get; set; } = 2;
 
     public bool HasFrameContract { get; set; } = true;
@@ -190,6 +205,11 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         private HtmlFrame Drawn(HtmlFrame frame, double seconds)
         {
             _drawnAt.AddOrUpdate(frame, new StrongBox<double>(seconds));
+            lock (owner._lock)
+            {
+                owner.DrawnFrames.Add(frame);
+            }
+
             return frame;
         }
 
