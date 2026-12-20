@@ -158,6 +158,11 @@ public sealed partial class SchemaGenerator
                 ExampleTypes(typeof(Element), typeof(HtmlClip)),
                 ["targeted", "html", "web", "hyperframes", "new-object", "minimal"]),
             new ExampleSpec(
+                CreateHtmlCompositionExample(),
+                [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject],
+                ExampleTypes(typeof(Element), typeof(HtmlClip)),
+                ["targeted", "html", "web", "hyperframes", "composition", "timeline", "tracks", "new-object"]),
+            new ExampleSpec(
                 CreateGeometryShapePathExample(),
                 [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject, KnownLibraryItemFormats.Brush],
                 ExampleTypes(typeof(GeometryShape), typeof(PathGeometry), typeof(PathFigure), typeof(LineSegment), typeof(SolidColorBrush)),

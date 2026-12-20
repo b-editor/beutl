@@ -201,6 +201,35 @@ public sealed class GetStartedGuideTests
         Assert.That(title.Start.Value.ToSeconds(), Is.EqualTo(3.5).Within(1e-6));
     }
 
+    // The guidance says what a person keeps editing and what each way leaves them, as facts. The text on the ways of making visuals
+    // orders none of them, and names none as the one to use (the text on how a tool works is not what is meant: it has to say what a
+    // call needs).
+    [Test]
+    public void The_guidance_says_what_a_person_can_edit_as_facts_and_orders_no_way()
+    {
+        using var session = new AgentToolkitTestSession(new Scene(1280, 720, "Brand teaser"));
+        string essentials = string.Join('\n', GetStarted(session).Essentials);
+        string ways = string.Join('\n', [GettingStartedGuide.Options, .. GettingStartedGuide.HtmlClips]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(essentials, Does.Contain("A Beutl project is what a person keeps editing after the export"));
+            Assert.That(essentials, Does.Contain("move, trim, restack and adjust Elements on the timeline"));
+            Assert.That(essentials, Does.Contain("What a person can edit there is what is an Element"));
+            Assert.That(essentials, Does.Contain("A page is one Element, so what it draws inside changes only when someone edits the HTML or its variables"));
+            Assert.That(essentials, Does.Contain("can be moved, trimmed and restacked only as a whole"));
+            Assert.That(essentials, Does.Contain("such as a title, a logo, a caption or a diagram, can be edited on the timeline when it is a clip of its own"));
+            Assert.That(essentials, Does.Contain("moves, trims, layer changes and variable values back into the HTML"));
+            Assert.That(essentials, Does.Contain("get_examples(name: \"insert-html-composition\")"), "and where the single step is shown");
+            // The old routine is not described any more.
+            Assert.That(essentials, Does.Not.Contain("empty ClipId"));
+            // Facts, not rules: no word that orders, and no way named as the one to use.
+            Assert.That(Regex.IsMatch(ways, @"\b(must|should|always|never|prefer|ought)\b", RegexOptions.IgnoreCase), Is.False);
+            Assert.That(ways, Does.Not.Contain("use compositions").IgnoreCase);
+            Assert.That(ways, Does.Not.Contain("use a composition").IgnoreCase);
+        });
+    }
+
     [Test]
     public void The_html_clip_example_adds_an_element_that_draws_the_page()
     {
