@@ -207,6 +207,32 @@ public sealed class HeadlessExtensionTypesTests
             """, BeutlReferences());
     }
 
+    // Every incident is of a package that did not load, but a newer Beutl saved the project and may have left members this
+    // one does not know, which make no incident: the warning that says so stays, beside the one that names the package.
+    [Test]
+    public async Task A_project_a_newer_Beutl_saved_keeps_its_warning_beside_the_package_it_names()
+    {
+        string stubs = Path.Combine(_profile, "stubs");
+        string newer = TestExtensionPackages.Compile(stubs, "Beutl.Utilities", "namespace Beutl.Utilities { public class NotInHost { } }");
+        TestExtensionPackages.Install(
+            _profile, "Test.Newer", "TypesTestNewer", "public class Uses { public System.Type Type = typeof(Beutl.Utilities.NotInHost); }", newer);
+        (string projectPath, _) = CreateProject("[TypesTestNewer]TypesTestNewer:Thing");
+        JsonObject root = JsonNode.Parse(File.ReadAllText(projectPath))!.AsObject();
+        root["appVersion"] = "99.0.0";
+        File.WriteAllText(projectPath, root.ToJsonString());
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.LastSavedWith, Is.EqualTo("99.0.0"));
+            Assert.That(opened.RecoveryIncidents, Has.Count.EqualTo(1));
+            Assert.That(opened.Warnings, Has.Some.Contain("newer version of Beutl"));
+            Assert.That(opened.Warnings, Has.Some.Contain("Test.Newer 1.0.0 (1 object(s);"));
+        });
+    }
+
     [Test]
     public async Task A_type_that_cannot_load_here_is_recovered_as_before_and_its_package_is_named()
     {

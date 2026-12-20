@@ -1,4 +1,7 @@
-﻿namespace Beutl.AgentToolkit.Extensions;
+﻿using Beutl.AgentToolkit.Tools;
+using Beutl.Serialization;
+
+namespace Beutl.AgentToolkit.Extensions;
 
 // What open_project says about the objects of a project whose types belong to an installed extension package that this host
 // could not use: which package, how many objects, and why.
@@ -32,6 +35,17 @@ internal static class InstalledExtensionPackageNotes
         }
 
         return counts;
+    }
+
+    // The installed packages that hold the types of the incidents whose type did not resolve, as Find counts them. An
+    // incident of another reason, such as an object whose type loaded and whose saved values failed to read, is not put
+    // down to its package: it keeps its own reason and message.
+    public static IReadOnlyList<(InstalledExtensionPackage Package, int Objects)> FindUnresolved(
+        IReadOnlyList<InstalledExtensionPackage> packages, IEnumerable<RecoveryIncident> incidents)
+    {
+        return Find(
+            packages,
+            incidents.Where(incident => incident.Reason == nameof(FallbackReason.TypeNotFound)).Select(incident => incident.TypeName));
     }
 
     // The sentence for the packages Find returned, which names each with its version, its objects and why they were not

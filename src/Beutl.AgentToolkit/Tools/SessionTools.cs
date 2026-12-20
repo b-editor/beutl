@@ -16,6 +16,7 @@ using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Utilities;
 using ModelContextProtocol.Server;
+using NuGet.Versioning;
 
 namespace Beutl.AgentToolkit.Tools;
 
@@ -139,8 +140,12 @@ public sealed class SessionTools(
         // one of its types did not. The warning names that package and why; the extension is installed, so it is not said
         // to be missing.
         IReadOnlyList<(InstalledExtensionPackage Package, int Objects)> held =
-            InstalledExtensionPackageNotes.Find(installedPackages, incidents.Select(incident => incident.TypeName));
-        bool onlyHeld = held.Count > 0 && held.Sum(entry => entry.Objects) == incidents.Count;
+            InstalledExtensionPackageNotes.FindUnresolved(installedPackages, incidents);
+        // A project that a newer Beutl saved can also hold members this build does not know, which make no recovery
+        // incident, so its incidents alone do not show that all of its unknown data is of those packages.
+        bool onlyHeld = held.Count > 0
+                        && held.Sum(entry => entry.Objects) == incidents.Count
+                        && !WasSavedByNewerBeutl(project);
         string heldNotes = InstalledExtensionPackageNotes.Describe(held);
         if (onlyHeld)
         {
@@ -169,6 +174,14 @@ public sealed class SessionTools(
         }
 
         return new DeserializationWarningCollection(warnings, incidents);
+    }
+
+    private static bool WasSavedByNewerBeutl(Project project)
+    {
+        return RootFileVersions.GetLastSavedVersion(project) is { } saved
+               && NuGetVersion.TryParse(saved, out NuGetVersion? savedVersion)
+               && NuGetVersion.TryParse(BeutlApplication.Version, out NuGetVersion? running)
+               && savedVersion > running;
     }
 
     private static string DescribeElementFile(Scene scene, Element element)

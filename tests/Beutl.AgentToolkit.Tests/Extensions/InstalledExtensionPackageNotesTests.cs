@@ -1,4 +1,6 @@
 ﻿using Beutl.AgentToolkit.Extensions;
+using Beutl.AgentToolkit.Tools;
+using Beutl.Serialization;
 
 namespace Beutl.AgentToolkit.Tests.Extensions;
 
@@ -26,6 +28,21 @@ public sealed class InstalledExtensionPackageNotesTests
         var found = InstalledExtensionPackageNotes.Find([s_psd, s_lines], names);
 
         Assert.That(found, Is.EqualTo(new[] { (s_lines, 2), (s_psd, 2) }));
+    }
+
+    [Test]
+    public void FindUnresolved_puts_down_to_a_package_only_the_types_that_did_not_resolve()
+    {
+        RecoveryIncident[] incidents =
+        [
+            new("scene", "Scene", "a.belm", nameof(FallbackReason.TypeNotFound), "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable", null),
+            // Its type loaded and its saved values failed to read, which is not the package's doing.
+            new("scene", "Scene", "b.belm", nameof(FallbackReason.DeserializationFailed), "[FocusLinesAssembly]FocusLines.Graphics:FocusLinesDrawable", "bad value"),
+        ];
+
+        var found = InstalledExtensionPackageNotes.FindUnresolved([s_psd, s_lines], incidents);
+
+        Assert.That(found, Is.EqualTo(new[] { (s_lines, 1) }));
     }
 
     [Test]

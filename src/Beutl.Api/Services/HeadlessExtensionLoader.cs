@@ -123,8 +123,11 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
         var extensions = new List<McpToolExtension>();
         try
         {
-            // A package that never mentions McpToolExtension cannot hold one, so it is not scanned or created from.
-            foreach (Assembly assembly in assemblies.Where(assembly => ReferencesMcpToolExtension(assembly.Location)))
+            // A package that never mentions McpToolExtension cannot hold one, so it is not scanned or created from. The
+            // check is for the whole package: an exported tool can inherit McpToolExtension through a base class in
+            // another assembly of the package, and its own assembly then need not name McpToolExtension.
+            bool mayHoldTools = assemblies.Any(assembly => ReferencesMcpToolExtension(assembly.Location));
+            foreach (Assembly assembly in mayHoldTools ? assemblies : [])
             {
                 foreach (Type type in FindExtensionTypes(assembly, package))
                 {
