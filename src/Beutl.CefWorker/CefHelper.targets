@@ -1,17 +1,21 @@
 <Project>
-  <!-- Beutl.CefWorker.Helper, the native program CEF starts for its zygote and its other child processes on Linux, so that
-       Chromium's sandbox runs under this .NET program. Normal builds compile no native code: the binaries are checked in
-       (native/cef-host/README.md). The name starts with Beutl.CefWorker, so the Nuke publish carries it with the worker. -->
+  <!-- The native program that makes Chromium's sandbox run under this .NET program (native/cef-host/README.md): on Linux
+       Beutl.CefWorker.Helper, the program CEF starts for its zygote and its other child processes; on Windows
+       Beutl.CefWorker.Host.dll, the DLL that CEF's bootstrap loads, which starts this program inside the bootstrap's process.
+       Normal builds compile no native code: the binaries are checked in. The names start with Beutl.CefWorker, so the Nuke
+       publish carries them with the worker. -->
   <PropertyGroup>
     <_CefHelperRid>$(RuntimeIdentifier)</_CefHelperRid>
     <_CefHelperRid Condition="'$(_CefHelperRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_CefHelperRid>
     <_CefHelperRoot>$(MSBuildThisFileDirectory)../../native/cef-host/runtimes/$(_CefHelperRid)/native/</_CefHelperRoot>
+    <_CefHelperFile Condition="$(_CefHelperRid.StartsWith('linux-'))">Beutl.CefWorker.Helper</_CefHelperFile>
+    <_CefHelperFile Condition="$(_CefHelperRid.StartsWith('win-'))">Beutl.CefWorker.Host.dll</_CefHelperFile>
   </PropertyGroup>
-  <ItemGroup Condition="$(_CefHelperRid.StartsWith('linux-'))">
-    <Content Include="$(_CefHelperRoot)Beutl.CefWorker.Helper" Link="Beutl.CefWorker.Helper"
+  <ItemGroup Condition="'$(_CefHelperFile)' != ''">
+    <Content Include="$(_CefHelperRoot)$(_CefHelperFile)" Link="$(_CefHelperFile)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-  <Target Name="RequireCefHelper" BeforeTargets="Build;Publish" Condition="$(_CefHelperRid.StartsWith('linux-'))">
+  <Target Name="RequireCefHelper" BeforeTargets="Build;Publish" Condition="'$(_CefHelperFile)' != ''">
     <Error Condition="!Exists('$(_CefHelperRoot)manifest.json')" Text="Missing the CEF helper for $(_CefHelperRid). See native/cef-host/README.md." />
   </Target>
 </Project>

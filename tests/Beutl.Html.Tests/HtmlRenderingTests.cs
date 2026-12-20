@@ -410,16 +410,12 @@ public class HtmlRenderingTests
 
         Assert.That(info.CefVersion, Is.EqualTo(CefPin.Version));
         Assert.That(info.Platform, Is.EqualTo(CefPin.CurrentPlatform));
-        if (OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsWindows())
         {
             Assert.That(info.SandboxEnabled, Is.True, info.SandboxNote);
         }
-        else if (!OperatingSystem.IsLinux())
-        {
-            // Linux is on where the system lets a program without privileges make user namespaces, which HtmlSandboxTests checks.
-            Assert.That(info.SandboxEnabled, Is.False);
-            Assert.That(info.SandboxNote, Is.Not.Empty, "a missing sandbox is explained");
-        }
+
+        // Linux is on where the system lets a program without privileges make user namespaces, which HtmlSandboxTests checks.
     }
 
     private async Task<HtmlWorkerInfoResponseLike> Describe()

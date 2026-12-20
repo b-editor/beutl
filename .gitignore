@@ -66,6 +66,9 @@ project.lock.json
 project.fragment.lock.json
 artifacts/
 
+# The nethost files native/cef-host/build.py downloads for the Windows DLL
+native/cef-host/.nethost/
+
 # StyleCop
 StyleCopReport.xml
 

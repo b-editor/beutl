@@ -5,8 +5,10 @@ on:
   push:
     paths:
       - 'native/cef-host/**/*.c'
+      - 'native/cef-host/**/*.cpp'
       - 'native/cef-host/build.py'
       - 'native/cef-host/verify.py'
+      - 'native/cef-host/windows/nethost.json'
       - '.github/workflows/build-cef-host-native.yml'
 permissions:
   contents: read
@@ -15,25 +17,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        rid: [linux-x64, linux-arm64]
-    # The oldest runner of each architecture, so that the helper needs no newer glibc than the one the preview transport does.
-    runs-on: ${{ matrix.rid == 'linux-arm64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
+        rid: [linux-x64, linux-arm64, win-x64, win-arm64]
+    # Linux: the oldest runner of each architecture, so that the helper needs no newer glibc than the one the preview transport
+    # does. Windows: both DLLs on the x64 runner, where the arm64 one is cross-compiled (as build-preview-native.yml does).
+    runs-on: ${{ matrix.rid == 'linux-arm64' && 'ubuntu-22.04-arm' || startsWith(matrix.rid, 'win-') && 'windows-latest' || 'ubuntu-22.04' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      - name: Configure Windows compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          $arch = '${{ matrix.rid }}'.Substring(4)
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=$arch -host_arch=x64"
+          foreach ($name in @('PATH', 'INCLUDE', 'LIB', 'LIBPATH', 'VCINSTALLDIR', 'VCToolsInstallDir', 'VCToolsVersion', 'WindowsSdkDir', 'WindowsSDKVersion', 'VSINSTALLDIR', 'VSCMD_ARG_TGT_ARCH')) {
+            "$name=$([Environment]::GetEnvironmentVariable($name))" >> $env:GITHUB_ENV
+          }
       - name: Build the helper
         run: python3 native/cef-host/build.py --rid ${{ matrix.rid }} --output native/cef-host/artifacts/runtimes
       - name: Compare it with the checked-in one
+        shell: bash
         run: |
+          case "${{ matrix.rid }}" in win-*) name=Beutl.CefWorker.Host.dll ;; *) name=Beutl.CefWorker.Helper ;; esac
           built=native/cef-host/artifacts/runtimes/${{ matrix.rid }}/native
           committed=native/cef-host/runtimes/${{ matrix.rid }}/native
-          if cmp -s "$built/Beutl.CefWorker.Helper" "$committed/Beutl.CefWorker.Helper"; then
+          if cmp -s "$built/$name" "$committed/$name"; then
             echo "The checked-in helper is what this runner builds."
           else
             echo "::notice::This runner builds another file than the checked-in helper (compiler: $(sed -n 's/.*"compiler": "\(.*\)".*/\1/p' "$built/manifest.json")). Replace the checked-in runtime with the artifact if the source changed."
           fi
       - name: Ask the helper whether this runner allows the sandbox's namespaces
+        if: runner.os == 'Linux'
         run: native/cef-host/artifacts/runtimes/${{ matrix.rid }}/native/Beutl.CefWorker.Helper --probe-userns || echo "The probe exits with $? here."
       - uses: actions/upload-artifact@v7.0.2
         with:
