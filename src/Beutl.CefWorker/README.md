@@ -127,11 +127,12 @@ what the seek stored, and a seek that leaves its writes to a frame: the question
 would do it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
 `IntersectionObserver`), a style sheet of more than 4000 rules, more than 64 animations that a script made. The cases the watch does not
 see are a seek that defers its writes to a timer, state that is not written (focus, a selection, a popover), and `setKeyframes()` on a
-CSS animation or transition; a page that does one of these is not one the worker can tell, and `BEUTL_HTML_REUSE=0` in the environment of the worker (and of the engine) turns the question off for
-all pages. With `BEUTL_CEF_TRACE=1` the warnings of each frame say what the watch found.
+CSS animation or transition. The watch cannot see these, so a page that does one of them still has its frames stamped, and may be given
+the frame of an earlier time; `BEUTL_HTML_REUSE=0` in the environment of the worker (and of the engine) turns the question off for all
+pages. With `BEUTL_CEF_TRACE=1` the warnings of each frame say what the watch found.
 
 A page that shows an animated GIF or WebP in an `<img>` (of any size, and with no script) and is painted again after it has been left
-alone for a while (150 ms is enough) does not run its next animation frame, so that the frame times out after the frame timeout, 30 s.
+alone for a while (150 ms is enough) does not run its next animation frame, so that the frame times out after the frame timeout, 30 s (#5826).
 It is so on a worker that has no watch, and the watch does not change it. A picture that is hidden (`display: none`,
 `visibility: hidden`) or outside the viewport, a CSS `background-image`, and a still picture do not do it.
 
