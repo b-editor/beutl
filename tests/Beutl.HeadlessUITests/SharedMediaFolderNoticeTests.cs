@@ -165,6 +165,11 @@ public sealed class SharedMediaFolderNoticeTests
         try
         {
             string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
+            // Before the scene reopens: its first missing-media scan can show the notice at once, and the notice
+            // already shows its destinations, so the capture and the second folder come first.
+            string other = Directory.CreateDirectory(Path.Combine(work, "other", "source")).FullName;
+            TestShell.Configuration.EditorConfig.SharedMediaFolders["other"] = other;
+            using var notifications = new NotificationCapture(TestShell.Notifications);
             SharedMediaFolderCloneFixture fixture = await PrepareAsync(
                 git.GitPath,
                 work,
@@ -177,10 +182,6 @@ public sealed class SharedMediaFolderNoticeTests
                 },
                 gitOrigin: origin,
                 listedRemote: origin);
-            string other = Directory.CreateDirectory(Path.Combine(work, "other", "source")).FullName;
-            TestShell.Configuration.EditorConfig.SharedMediaFolders["other"] = other;
-            await Service.RefreshRemotesAsync(CancellationToken.None);
-            using var notifications = new NotificationCapture(TestShell.Notifications);
             Service.FolderArrived += OnArrived;
             try
             {
