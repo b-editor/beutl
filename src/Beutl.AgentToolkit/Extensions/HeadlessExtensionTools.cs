@@ -6,10 +6,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Beutl.AgentToolkit.Extensions;
 
 // The tools of extensions in the installed server: those of the packages the profile has installed, which it loads once as
-// it starts. A package installed later is listed from the next start of the server.
-internal sealed class HeadlessExtensionTools(ExtensionToolCatalog catalog, IAsyncDisposable? owned = null) : IAsyncDisposable, IDisposable
+// it starts. A package installed later is listed from the next start of the server. The assemblies of every installed
+// extension package load, with or without tools, so that the types a project names resolve; the Packages say which did.
+internal sealed class HeadlessExtensionTools(
+    ExtensionToolCatalog catalog,
+    IAsyncDisposable? owned = null,
+    IReadOnlyList<InstalledExtensionPackage>? packages = null) : IAsyncDisposable, IDisposable, IInstalledExtensionPackages
 {
     public ExtensionToolCatalog Catalog => catalog;
+
+    public IReadOnlyList<InstalledExtensionPackage> Packages { get; } = packages ?? [];
 
     public static HeadlessExtensionTools Load(string profileDirectory, GlobalConfiguration configuration, ILoggerFactory? loggers)
     {
@@ -26,7 +32,9 @@ internal sealed class HeadlessExtensionTools(ExtensionToolCatalog catalog, IAsyn
                 new ExtensionToolCatalog(
                     extensions, new HeadlessExtensionToolRunner(services),
                     CreateLogger<ExtensionToolCatalog>(loggers)),
-                loader);
+                loader,
+                [.. loader.Packages.Select(package => new InstalledExtensionPackage(
+                    package.Name, package.Version, package.Assemblies, package.Failure))]);
         }
         catch
         {
