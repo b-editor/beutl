@@ -834,7 +834,7 @@
     <value>Added the shared media folder "{0}".</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Could not push {0} to its remote. The project uses these files from it: {1}</value>
+    <value>Could not upload {0} to the remote. The project uses these files from it: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} more</value>
@@ -2913,7 +2913,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Track history with Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Commit Version…</value>
+    <value>Record Version…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Push</value>
@@ -3036,7 +3036,7 @@ Example: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>There is nothing new to record.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Commit</value>
+    <value>Record</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>The version was recorded.</value>
@@ -3142,13 +3142,13 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Remote only</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} ahead, {1} behind</value>
+    <value>{0} to push, {1} to pull</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} changed file(s)</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Working tree clean</value>
+    <value>No uncommitted changes</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Load More</value>
@@ -3208,7 +3208,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>This project shares a repository with other files. Switching branches checks the whole repository out, so files outside the project change too.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>The project will close and reopen after pulling fast-forward updates, and the current undo history will be cleared. Unsaved changes are saved first, set aside in a Git stash during the pull, and restored afterwards. Continue?</value>
+    <value>The project will close and reopen after pulling the latest changes, and the current undo history will be cleared. Unsaved changes are saved first, temporarily set aside during the pull, and restored afterwards. Continue?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Branch and remote operations apply to the enclosing repository: {0}</value>
@@ -3229,7 +3229,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Up to date</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Publish branch…</value>
+    <value>Upload branch…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pull ↓{0}</value>
@@ -3256,7 +3256,7 @@ Resolve the conflicts with an external Git tool before editing. The project may 
     <value>Applying remote changes…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Creating commit…</value>
+    <value>Recording version…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Restoring version…</value>
@@ -4940,25 +4940,25 @@ when history recording is enabled.</value>
     <value>Connect</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Connect and publish</value>
+    <value>Connect and upload</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Create and connect</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Create and publish</value>
+    <value>Create and upload</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>This will replace the current origin.</value>
+    <value>This will replace the current remote.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>The current origin changed. Reopen the dialog to review it before connecting.</value>
+    <value>The current remote changed. Reopen the dialog to review it before connecting.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin is already configured. Use Push to publish to it.</value>
+    <value>A remote is already configured. Use Push to upload to it.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git would push to a different repository. Check the origin push URLs before connecting.</value>
+    <value>Git would push to a different repository. Check the remote push URLs before connecting.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Sign in to Beutl</value>
@@ -5135,10 +5135,10 @@ when history recording is enabled.</value>
     <value>Clean up local Git LFS cache…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Remove older cached copies only after checking that origin has them? This does not change project files, history, or remote storage. Opening older snapshots may require a download.</value>
+    <value>Remove older cached copies only after checking that the remote has them? This does not change project files, history, or remote storage. Opening older snapshots may require a download.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Checking the local LFS cache against origin…</value>
+    <value>Checking the local LFS cache against the remote…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Local Git LFS cache cleanup finished. Remote storage was not changed.</value>
@@ -5150,7 +5150,7 @@ when history recording is enabled.</value>
     <value>Cleanup is unavailable because this project is inside another repository.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Connect an origin remote before cleaning up the Git LFS cache.</value>
+    <value>Connect a remote before cleaning up the Git LFS cache.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS is not enabled for this repository.</value>

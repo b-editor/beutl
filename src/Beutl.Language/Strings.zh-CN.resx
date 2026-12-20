@@ -759,7 +759,7 @@
     <value>已添加共享媒体文件夹“{0}”。</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>无法将 {0} 推送到其远程仓库。项目使用了此文件夹中的这些文件：{1}</value>
+    <value>无法将 {0} 上传到远程。项目正在使用此文件夹中的以下文件：{1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>还有 {0} 个</value>
@@ -3177,7 +3177,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>使用 Git 跟踪历史记录</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>提交版本…</value>
+    <value>记录版本…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>推送</value>
@@ -3300,7 +3300,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>没有需要记录的新更改。</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>提交</value>
+    <value>记录</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>已记录版本。</value>
@@ -3406,13 +3406,13 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>仅远程</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>领先 {0}，落后 {1}</value>
+    <value>待发送 {0}，待获取 {1}</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} 个已更改的文件</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>工作树干净</value>
+    <value>没有未记录的更改</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>加载更多</value>
@@ -3472,7 +3472,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>此项目与其他文件共享仓库。切换分支会检出整个仓库，因此项目外的文件也会更改。</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>拉取快进更新后，项目将关闭并重新打开，当前撤销历史将被清除。未保存的更改会先保存，在拉取期间暂存到 Git stash 中，完成后再恢复。是否继续？</value>
+    <value>拉取最新更改后将关闭并重新打开项目，当前的撤销历史将被清除。未保存的更改会先保存，在拉取期间暂时存放，完成后再恢复。是否继续？</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>分支和远程操作将应用于包含此项目的仓库：{0}</value>
@@ -3490,7 +3490,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>已是最新</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>发布分支…</value>
+    <value>上传分支…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>拉取 ↓{0}</value>
@@ -3517,7 +3517,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>正在应用远程更改…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>正在创建提交…</value>
+    <value>正在记录版本…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>正在还原版本…</value>
@@ -4940,25 +4940,25 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>连接</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>连接并发布</value>
+    <value>连接并上传</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>创建并连接</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>创建并发布</value>
+    <value>创建并上传</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>将替换当前的 origin。</value>
+    <value>这将替换当前的远程连接。</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>当前的 origin 已更改。请重新打开对话框，确认后再连接。</value>
+    <value>当前的远程连接已更改。请重新打开对话框确认后再连接。</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>已配置 origin。请使用“推送”发布到该远程。</value>
+    <value>已配置远程连接。请使用“推送”上传到该远程。</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git 将推送到其他仓库。请在连接前检查 origin 的推送 URL。</value>
+    <value>Git 将推送到其他仓库。连接前请检查远程推送 URL。</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>登录 Beutl</value>
@@ -5135,10 +5135,10 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>清理本地 Git LFS 缓存…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>是否在确认 origin 上存在副本后删除旧缓存？这不会更改项目文件、历史记录或远程存储。打开旧快照时可能需要重新下载。</value>
+    <value>仅在确认远程已有副本后才删除旧缓存？这不会更改项目文件、历史记录或远程存储空间。打开较早的快照时可能需要重新下载。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>正在与 origin 核对本地 Git LFS 缓存…</value>
+    <value>正在将本地 LFS 缓存与远程核对…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>本地 Git LFS 缓存清理完成，远程存储未更改。</value>
@@ -5150,7 +5150,7 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
     <value>此项目位于另一个仓库中，无法清理。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>清理 Git LFS 缓存前，请先连接 origin 远程仓库。</value>
+    <value>清理 Git LFS 缓存前，请先连接远程仓库。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>此仓库未启用 Git LFS。</value>

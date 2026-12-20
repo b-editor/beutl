@@ -116,18 +116,18 @@
     <value>{0} arquivos</value>
   </data>
   <data name="CloneFolder" xml:space="preserve">
-    <value>Clonar</value>
+    <value>Baixar</value>
   </data>
   <data name="CloningFolder" xml:space="preserve">
-    <value>Clonando {0}…</value>
+    <value>Baixando {0}…</value>
   </data>
   <data name="CloneSignInRequired" xml:space="preserve">
-    <value>Entre no Beutl para clonar {0}.</value>
+    <value>Entre no Beutl para baixar {0}.</value>
   </data>
   <data name="CloneFailed" xml:space="preserve">
-    <value>Não foi possível clonar {0}: {1}</value>
+    <value>Não foi possível baixar {0}: {1}</value>
   </data>
   <data name="RemoteMismatch" xml:space="preserve">
-    <value>{0} neste computador vem de {1}, mas este projeto indica {2}. O Beutl usa a pasta deste computador e registrará seu remoto no próximo salvamento.</value>
+    <value>{0} neste computador vem de {1}, mas este projeto indica {2}. O Beutl usa a pasta neste computador e atualizará o link salvo na próxima vez que salvar.</value>
   </data>
 </root>

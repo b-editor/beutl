@@ -1288,21 +1288,21 @@
     <value>Repositorio: {0}</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
-    <value>Publicar en Beutl Hosted Git</value>
+    <value>Subir a Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_Publishing" xml:space="preserve">
-    <value>Publicando {0}…</value>
+    <value>Subiendo {0}…</value>
   </data>
   <data name="SharedMediaFolder_Published" xml:space="preserve">
-    <value>{0} está en Beutl Hosted Git: {1}</value>
+    <value>{0} se subió a Beutl Hosted Git: {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
-    <value>Inicia sesión en Beutl para publicar {0}.</value>
+    <value>Inicia sesión en Beutl para subir {0}.</value>
   </data>
   <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
-    <value>{0} está dentro de otro repositorio Git, por lo que Beutl no lo publica por separado.</value>
+    <value>{0} está dentro de otro repositorio Git, por lo que Beutl no lo sube por separado.</value>
   </data>
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
-    <value>No se pudo publicar {0}: {1}</value>
+    <value>No se pudo subir {0}: {1}</value>
   </data>
 </root>

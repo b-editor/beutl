@@ -834,7 +834,7 @@
     <value>Общая папка медиа «{0}» добавлена.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Не удалось отправить {0} в удалённый репозиторий. Проект использует эти файлы из этой папки: {1}</value>
+    <value>Не удалось загрузить {0} на удалённый сервер. Проект использует следующие файлы из этой папки: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>ещё {0}</value>
@@ -2912,7 +2912,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Отслеживать историю с помощью Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Зафиксировать версию…</value>
+    <value>Записать версию…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Отправить</value>
@@ -3035,7 +3035,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Новых изменений для записи нет.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Зафиксировать</value>
+    <value>Записать</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>Версия записана.</value>
@@ -3141,13 +3141,13 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Только на удалённом</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>Впереди: {0}, позади: {1}</value>
+    <value>{0} к отправке, {1} к получению</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>Изменённых файлов: {0}</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Рабочее дерево чистое</value>
+    <value>Нет незаписанных изменений</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Загрузить ещё</value>
@@ -3207,7 +3207,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Этот проект находится в одном репозитории с другими файлами. При переключении ветки извлекается весь репозиторий, поэтому файлы вне проекта тоже изменятся.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Проект будет закрыт и открыт заново после получения обновлений fast-forward, а текущая история отмены будет очищена. Несохранённые изменения сначала сохранятся, на время получения будут отложены в stash Git и затем восстановлены. Продолжить?</value>
+    <value>После получения последних изменений проект закроется и откроется заново, а текущая история отмены будет очищена. Несохранённые изменения сначала сохранятся, временно отложатся на время получения и затем восстановятся. Продолжить?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Операции с ветками и удалённым репозиторием применяются ко всему содержащему репозиторию: {0}</value>
@@ -3228,7 +3228,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Актуально</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Опубликовать ветку…</value>
+    <value>Загрузить ветку…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Получить ↓{0}</value>
@@ -3255,7 +3255,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Применение удалённых изменений…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Создание коммита…</value>
+    <value>Запись версии…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Восстановление версии…</value>
@@ -4939,25 +4939,25 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Подключить</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Подключить и опубликовать</value>
+    <value>Подключить и загрузить</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Создать и подключить</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Создать и опубликовать</value>
+    <value>Создать и загрузить</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Текущий origin будет заменён.</value>
+    <value>Текущее удалённое подключение будет заменено.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>Текущий origin изменился. Откройте диалог заново, чтобы проверить его перед подключением.</value>
+    <value>Текущее удалённое подключение изменилось. Откройте диалог заново, чтобы проверить его перед подключением.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin уже настроен. Используйте «Отправить», чтобы опубликовать в него.</value>
+    <value>Удалённое подключение уже настроено. Используйте «Отправить», чтобы загрузить в него.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git отправил бы данные в другой репозиторий. Проверьте URL отправки origin перед подключением.</value>
+    <value>Git отправит изменения в другой репозиторий. Проверьте URL отправки удалённого подключения перед продолжением.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Войти в Beutl</value>
@@ -5134,10 +5134,10 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Очистить локальный кэш Git LFS…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Убрать старые кэшированные копии только после проверки, что они есть в origin? Файлы проекта, история и удалённое хранилище не изменятся. Для открытия старых снимков может потребоваться загрузка.</value>
+    <value>Удалить старые копии из кэша только после проверки, что они есть на удалённом сервере? Файлы проекта, история и объём удалённого хранилища не изменятся. Для открытия старых снимков может потребоваться повторная загрузка.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Сверка локального кэша LFS с origin…</value>
+    <value>Сверка локального кэша LFS с удалённым сервером…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Очистка локального кэша Git LFS завершена. Удалённое хранилище не изменялось.</value>
@@ -5149,7 +5149,7 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
     <value>Очистка недоступна, так как этот проект находится внутри другого репозитория.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Подключите удалённый репозиторий origin, прежде чем очищать кэш Git LFS.</value>
+    <value>Сначала подключите удалённый репозиторий, чтобы очистить кэш Git LFS.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Git LFS не включён для этого репозитория.</value>

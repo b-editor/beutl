@@ -1209,21 +1209,21 @@
     <value>Depo: {0}</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
-    <value>Beutl Hosted Git'e yayınla</value>
+    <value>Beutl Hosted Git'e yükle</value>
   </data>
   <data name="SharedMediaFolder_Publishing" xml:space="preserve">
-    <value>{0} yayınlanıyor…</value>
+    <value>{0} yükleniyor…</value>
   </data>
   <data name="SharedMediaFolder_Published" xml:space="preserve">
-    <value>{0} Beutl Hosted Git üzerinde: {1}</value>
+    <value>{0} Beutl Hosted Git'e yüklendi: {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
-    <value>{0} klasörünü yayınlamak için Beutl'e giriş yapın.</value>
+    <value>{0} klasörünü yüklemek için Beutl'e giriş yapın.</value>
   </data>
   <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
-    <value>{0} başka bir Git deposunun içinde olduğundan Beutl onu tek başına yayınlamaz.</value>
+    <value>{0} başka bir Git deposunun içinde olduğundan Beutl onu tek başına yüklemez.</value>
   </data>
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
-    <value>{0} yayınlanamadı: {1}</value>
+    <value>{0} yüklenemedi: {1}</value>
   </data>
 </root>

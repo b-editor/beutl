@@ -829,7 +829,7 @@
     <value>共有素材フォルダー「{0}」を追加しました。</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>{0} をリモートにプッシュできませんでした。プロジェクトはこのフォルダーの次のファイルを使っています: {1}</value>
+    <value>{0} をリモートにアップロードできませんでした。プロジェクトはこのフォルダーの次のファイルを使っています: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>ほか {0} 件</value>
@@ -2907,7 +2907,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>Git で履歴を記録</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>バージョンをコミット…</value>
+    <value>バージョンを記録…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>プッシュ</value>
@@ -3030,7 +3030,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>記録する新しい変更はありません。</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>コミット</value>
+    <value>記録</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>バージョンを記録しました。</value>
@@ -3136,13 +3136,13 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リモートのみ</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} 先行、{1} 遅延</value>
+    <value>未送信 {0}、未取得 {1}</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>変更されたファイル: {0}</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>作業ツリーに変更はありません</value>
+    <value>未記録の変更はありません</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>さらに読み込む</value>
@@ -3202,7 +3202,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>このプロジェクトは他のファイルとリポジトリを共有しています。ブランチを切り替えるとリポジトリ全体がチェックアウトされ、プロジェクト外のファイルも変更されます。</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>fast-forward 更新のプル後にプロジェクトを閉じて開き直すため、現在の取り消し履歴は消去されます。未保存の変更は先に保存され、プルの間は Git のスタッシュに退避され、終了後に戻されます。続行しますか？</value>
+    <value>最新の変更を取り込んだ後、プロジェクトを閉じて開き直すため、現在の取り消し履歴は消去されます。未保存の変更は先に保存されて一時的に退避され、取り込み後に戻されます。続行しますか？</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>ブランチとリモートの操作は親リポジトリ全体に適用されます: {0}</value>
@@ -3211,7 +3211,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リモート URL</value>
   </data>
   <data name="VersionControl_RemoteCredentialsSaveFailed" xml:space="preserve">
-    <value>入力された認証情報を保存できませんでした。利用可能な Git credential helper を設定して、もう一度お試しください。</value>
+    <value>入力された認証情報を保存できませんでした。利用可能な Git の資格情報ヘルパーを設定して、もう一度お試しください。</value>
   </data>
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>リモートを設定…</value>
@@ -3223,7 +3223,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>最新です</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>ブランチを公開…</value>
+    <value>ブランチをアップロード…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>プル ↓{0}</value>
@@ -3250,7 +3250,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>リモートの変更を適用中…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>コミットを作成中…</value>
+    <value>バージョンを記録中…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>バージョンを復元中…</value>
@@ -3274,7 +3274,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>大きなメディアは Git LFS で保存されます。リモートホスティングでは、LFS のストレージ容量と帯域幅に上限が適用される場合があります。</value>
   </data>
   <data name="VersionControl_IgnoredProjectFilesNoticeFormat" xml:space="preserve">
-    <value>リポジトリの ignore ルールにより、次のプロジェクト内のファイルはバージョンに保存されません: {0}</value>
+    <value>リポジトリの除外設定により、次のプロジェクト内のファイルはバージョンに保存されません: {0}</value>
   </data>
   <data name="VersionControl_LargeMediaWarningFormat" xml:space="preserve">
     <value>{0} は大きなファイルですが、Git LFS が有効ではありません。コミットするとリポジトリ履歴のサイズが恒久的に増える可能性があります。コミットは続行されます。</value>
@@ -4935,25 +4935,25 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>接続</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>接続して公開</value>
+    <value>接続してアップロード</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>作成して接続</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>作成して公開</value>
+    <value>作成してアップロード</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>現在の origin が置き換わります。</value>
+    <value>現在の接続先が置き換わります。</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>現在の origin が変更されました。ダイアログを開き直して確認してから接続してください。</value>
+    <value>現在の接続先が変更されました。ダイアログを開き直して確認してから接続してください。</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>origin が設定されています。公開するにはプッシュを実行してください。</value>
+    <value>接続先はすでに設定されています。アップロードするにはプッシュを実行してください。</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git のプッシュ先が選択したリポジトリと異なります。origin のプッシュ先を確認してください。</value>
+    <value>Git のプッシュ先が選択したリポジトリと異なります。接続先のプッシュ URL を確認してください。</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Beutl にサインイン</value>
@@ -5130,10 +5130,10 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>ローカルの Git LFS キャッシュを整理…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>origin にコピーがあることを確認してから、古いキャッシュを削除しますか？ プロジェクトのファイル、履歴、リモートの容量は変わりません。古いスナップショットを開くときに再ダウンロードが必要になる場合があります。</value>
+    <value>リモートにコピーがあることを確認してから、古いキャッシュを削除しますか？ プロジェクトのファイル、履歴、リモートの容量は変わりません。古いスナップショットを開くときに再ダウンロードが必要になる場合があります。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>origin と照合してローカルの LFS キャッシュを確認しています…</value>
+    <value>リモートと照合してローカルの LFS キャッシュを確認しています…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>ローカルの Git LFS キャッシュの整理が完了しました。リモートの容量は変わりません。</value>
@@ -5145,7 +5145,7 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
     <value>このプロジェクトは別のリポジトリの中にあるため、整理できません。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Git LFS キャッシュを整理するには、先に origin を接続してください。</value>
+    <value>Git LFS キャッシュを整理するには、先にリモートを接続してください。</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>このリポジトリでは Git LFS が有効になっていません。</value>

@@ -834,7 +834,7 @@
     <value>Paylaşılan medya klasörü "{0}" eklendi.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>{0} uzak deposuna push edilemedi. Proje bu klasördeki şu dosyaları kullanıyor: {1}</value>
+    <value>{0} uzak depoya yüklenemedi. Proje bu klasördeki şu dosyaları kullanıyor: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} tane daha</value>
@@ -2912,7 +2912,7 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>Geçmişi Git ile izle</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Sürümü commit et…</value>
+    <value>Sürümü kaydet…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Push</value>
@@ -3035,7 +3035,7 @@ GetProperty&lt;T&gt;("path", time) veya GetProperty&lt;T&gt;(guid, "propertyName
     <value>Kaydedilecek yeni bir şey yok.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Commit et</value>
+    <value>Kaydet</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>Sürüm kaydedildi.</value>
@@ -3141,13 +3141,13 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Yalnızca uzak depoda</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} önde, {1} geride</value>
+    <value>Gönderilecek {0}, alınacak {1}</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} değişen dosya</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Çalışma ağacı temiz</value>
+    <value>Kaydedilmemiş sürüm değişikliği yok</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Daha fazla yükle</value>
@@ -3207,7 +3207,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Bu proje bir depoyu başka dosyalarla paylaşıyor. Dal değiştirmek tüm depoyu çıkış yaptırır, bu nedenle proje dışındaki dosyalar da değişir.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Proje, fast-forward güncellemeleri pull edildikten sonra kapanıp yeniden açılacak ve geçerli geri alma geçmişi temizlenecek. Kaydedilmemiş değişiklikler önce kaydedilir, pull sırasında bir Git stash'e ayrılır ve sonra geri yüklenir. Devam edilsin mi?</value>
+    <value>En son değişiklikler alındıktan sonra proje kapatılıp yeniden açılacak ve mevcut geri alma geçmişi temizlenecek. Kaydedilmemiş değişiklikler önce kaydedilir, işlem sırasında geçici olarak kenara alınır ve ardından geri yüklenir. Devam edilsin mi?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Dal ve uzak depo işlemleri çevreleyen depoya uygulanır: {0}</value>
@@ -3228,7 +3228,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Güncel</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Dalı yayımla…</value>
+    <value>Dalı yükle…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pull ↓{0}</value>
@@ -3255,7 +3255,7 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
     <value>Uzak depo değişiklikleri uygulanıyor…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Commit oluşturuluyor…</value>
+    <value>Sürüm kaydediliyor…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Sürüm geri yükleniyor…</value>
@@ -4939,25 +4939,25 @@ indirilen medya burada görünür.</value>
     <value>Bağlan</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Bağlan ve yayımla</value>
+    <value>Bağlan ve yükle</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Oluştur ve bağla</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Oluştur ve yayımla</value>
+    <value>Oluştur ve yükle</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Bu, geçerli origin'in yerini alacak.</value>
+    <value>Bu işlem mevcut uzak bağlantıyı değiştirecek.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>Geçerli origin değişti. Bağlanmadan önce incelemek için iletişim kutusunu yeniden açın.</value>
+    <value>Mevcut uzak bağlantı değişti. Bağlanmadan önce kontrol etmek için pencereyi yeniden açın.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>Origin zaten yapılandırılmış. Ona yayımlamak için Push'u kullanın.</value>
+    <value>Bir uzak bağlantı zaten yapılandırılmış. Ona yüklemek için Push'u kullanın.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git farklı bir depoya push ederdi. Bağlanmadan önce origin push URL'lerini kontrol edin.</value>
+    <value>Git farklı bir depoya gönderecek. Bağlanmadan önce uzak gönderim URL'lerini kontrol edin.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Beutl'da oturum aç</value>
@@ -5134,10 +5134,10 @@ indirilen medya burada görünür.</value>
     <value>Yerel Git LFS önbelleğini temizle…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Eski önbellek kopyaları yalnızca origin'de bulunduğu doğrulandıktan sonra kaldırılsın mı? Bu işlem proje dosyalarını, geçmişi veya uzak depolamayı değiştirmez. Eski anlık görüntüleri açmak bir indirme gerektirebilir.</value>
+    <value>Eski önbellek kopyaları yalnızca uzak depoda oldukları doğrulandıktan sonra silinsin mi? Bu işlem proje dosyalarını, geçmişi veya uzak depolama alanını değiştirmez. Eski anlık görüntüleri açarken yeniden indirme gerekebilir.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Yerel LFS önbelleği origin ile karşılaştırılarak denetleniyor…</value>
+    <value>Yerel LFS önbelleği uzak depo ile karşılaştırılıyor…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Yerel Git LFS önbelleği temizliği tamamlandı. Uzak depolama değiştirilmedi.</value>
@@ -5149,7 +5149,7 @@ indirilen medya burada görünür.</value>
     <value>Bu proje başka bir deponun içinde olduğundan temizlik kullanılamaz.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsNoOrigin" xml:space="preserve">
-    <value>Git LFS önbelleğini temizlemeden önce bir origin uzak deposu bağlayın.</value>
+    <value>Git LFS önbelleğini temizlemeden önce bir uzak depo bağlayın.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsLfsUnavailable" xml:space="preserve">
     <value>Bu depo için Git LFS etkin değil.</value>
