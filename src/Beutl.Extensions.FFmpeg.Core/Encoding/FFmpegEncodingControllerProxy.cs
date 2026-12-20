@@ -207,11 +207,12 @@ public class FFmpegEncodingControllerProxy(string outputFile, FFmpegEncodingSett
         using var a0 = audioBuffer0;
         using var a1 = audioBuffer1;
 
-        // Both endpoints now hold live mappings; unlink macOS POSIX names so SIGKILL never leaks kernel SHM objects.
-        v0.UnlinkPosixBackingName();
-        v1.UnlinkPosixBackingName();
-        a0.UnlinkPosixBackingName();
-        a1.UnlinkPosixBackingName();
+        // Both endpoints now hold live mappings; unlink the names (the POSIX names of macOS, the files of Linux) so that
+        // killing either process never leaves a buffer behind.
+        v0.UnlinkBacking();
+        v1.UnlinkBacking();
+        a0.UnlinkBacking();
+        a1.UnlinkBacking();
 
         SharedMemoryBuffer[] videoBuffers = [v0, v1];
         SharedMemoryBuffer[] audioBuffers = [a0, a1];

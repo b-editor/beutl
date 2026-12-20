@@ -130,6 +130,10 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         }
 
         var buffer = SharedMemoryBuffer.Open(request.BufferName, request.BufferCapacity);
+        // The host mapped the buffer before it named it, so both ends hold it now. Nothing reopens it by name, and a page
+        // can take seconds to load: remove the name at once, so that an editor that crashes meanwhile leaves no file. The
+        // host removes it again when it hears the answer.
+        buffer.UnlinkBacking();
         var session = new PageSession(new PageOptions(
             request.RootDirectory,
             request.EntryFile,

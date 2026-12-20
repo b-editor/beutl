@@ -23,25 +23,7 @@ public class EncodeSharedMemoryCleanupTests
     [Test]
     public async Task Cancelling_before_the_worker_acknowledges_removes_the_buffers_it_created()
     {
-        var workerCreated = new TaskCompletionSource<FFmpegWorkerProcess>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var startConfigured = new TaskCompletionSource<ProcessStartInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var proxy = new FFmpegEncodingControllerProxy("cleanup.mp4", new FFmpegEncodingSettings())
-        {
-            // A shell that only sleeps stands in for the worker process, so that disposal has a process to kill, while
-            // FakeWorker speaks for the worker over the pipe the host opens.
-            WorkerFactory = () =>
-            {
-                var worker = new FFmpegWorkerProcess(false, start =>
-                {
-                    start.FileName = "/bin/sh";
-                    start.ArgumentList.Add("-c");
-                    start.ArgumentList.Add("exec sleep 60");
-                    startConfigured.TrySetResult(start);
-                });
-                workerCreated.TrySetResult(worker);
-                return worker;
-            },
-        };
+        (FFmpegEncodingControllerProxy proxy, var workerCreated, var startConfigured) = CreateProxyWithStandInWorker();
 
         using var cancellation = new CancellationTokenSource();
         using var provider = new EmptyProvider();
@@ -80,6 +62,71 @@ public class EncodeSharedMemoryCleanupTests
         }
     }
 
+    // Once the worker acknowledges, the host opens the four buffers, and then no endpoint reopens them by name: it removes
+    // the names (the files of Linux, the POSIX names of macOS), so that killing either process leaves nothing behind (#5806).
+    [Test]
+    public async Task Once_the_worker_acknowledges_the_host_removes_the_names_of_the_buffers_it_opened()
+    {
+        (FFmpegEncodingControllerProxy proxy, var workerCreated, var startConfigured) = CreateProxyWithStandInWorker();
+
+        using var cancellation = new CancellationTokenSource();
+        using var provider = new EmptyProvider();
+        using var fakeWorker = new FakeWorker();
+        Task encode = proxy.Encode(provider, provider, cancellation.Token).AsTask();
+        try
+        {
+            await PipeTestHelpers.AwaitWithTimeout(workerCreated.Task, s_timeout, "the encode to create its worker");
+            ProcessStartInfo start = await startConfigured.Task;
+            string pipeName = start.ArgumentList[start.ArgumentList.IndexOf("--pipe") + 1];
+            await PipeTestHelpers.AwaitWithTimeout(
+                fakeWorker.CreateBuffersAsync(pipeName), s_timeout, "the worker to create its buffers");
+            Assert.That(fakeWorker.Buffers.Select(buffer => CanOpen(buffer.Name, buffer.Capacity)), Is.All.True,
+                "the worker's buffers have names until the host has opened them");
+
+            await fakeWorker.AcknowledgeAsync();
+
+            // The encode is still running, the worker is alive, and the cleanup after the encode has not run: the host removed
+            // the names itself.
+            await PipeTestHelpers.WaitUntil(
+                () => fakeWorker.Buffers.All(buffer => !CanOpen(buffer.Name, buffer.Capacity)),
+                s_timeout, "the host to remove the names of the buffers it opened");
+            Assert.That(encode.IsCompleted, Is.False);
+        }
+        finally
+        {
+            cancellation.Cancel();
+            try { await encode.WaitAsync(s_timeout); }
+            catch (Exception) { }
+        }
+    }
+
+    // A shell that only sleeps stands in for the worker process, so that disposal has a process to kill, while FakeWorker
+    // speaks for the worker over the pipe the host opens.
+    private static (
+        FFmpegEncodingControllerProxy Proxy,
+        TaskCompletionSource<FFmpegWorkerProcess> WorkerCreated,
+        TaskCompletionSource<ProcessStartInfo> StartConfigured) CreateProxyWithStandInWorker()
+    {
+        var workerCreated = new TaskCompletionSource<FFmpegWorkerProcess>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var startConfigured = new TaskCompletionSource<ProcessStartInfo>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var proxy = new FFmpegEncodingControllerProxy("cleanup.mp4", new FFmpegEncodingSettings())
+        {
+            WorkerFactory = () =>
+            {
+                var worker = new FFmpegWorkerProcess(false, start =>
+                {
+                    start.FileName = "/bin/sh";
+                    start.ArgumentList.Add("-c");
+                    start.ArgumentList.Add("exec sleep 60");
+                    startConfigured.TrySetResult(start);
+                });
+                workerCreated.TrySetResult(worker);
+                return worker;
+            },
+        };
+        return (proxy, workerCreated, startConfigured);
+    }
+
     private static bool CanOpen(string name, long capacity)
     {
         try
@@ -116,6 +163,7 @@ public class EncodeSharedMemoryCleanupTests
         private readonly List<SharedMemoryBuffer> _created = [];
         private NamedPipeClientStream? _pipe;
         private IpcConnection? _connection;
+        private int _startId;
 
         public List<(string Name, long Capacity)> Buffers { get; } = [];
 
@@ -131,6 +179,7 @@ public class EncodeSharedMemoryCleanupTests
             if (message.Type != MessageType.StartEncode)
                 throw new InvalidOperationException($"Expected StartEncode, got {message.Type}.");
 
+            _startId = message.Id;
             var request = message.RequirePayload<EncodeStartRequest>(MessageType.StartEncode);
             // The names the host sends, when it sends all four; otherwise names the worker picks itself, which the host
             // learns only from the acknowledgement.
@@ -149,6 +198,20 @@ public class EncodeSharedMemoryCleanupTests
                 _created.Add(SharedMemoryBuffer.Create(name, Capacity));
                 Buffers.Add((name, Capacity));
             }
+        }
+
+        // What EncodingHandler.HandleStartAsync answers once its buffers exist: their names and sizes.
+        public async Task AcknowledgeAsync()
+        {
+            await _connection!.SendAsync(IpcMessage.Create(_startId, MessageType.StartEncodeAck, new EncodeStartAckMessage
+            {
+                VideoSharedMemoryName = Buffers[0].Name,
+                VideoSharedMemoryName2 = Buffers[1].Name,
+                AudioSharedMemoryName = Buffers[2].Name,
+                AudioSharedMemoryName2 = Buffers[3].Name,
+                VideoBufferSize = Capacity,
+                AudioBufferSize = Capacity,
+            }));
         }
 
         public void Dispose()

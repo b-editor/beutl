@@ -183,6 +183,8 @@ public sealed class FFmpegReaderAudioConversionTests
         })).GetPayload<OpenFileResponse>()!;
         Assert.That(opened.AudioNumChannels, Is.EqualTo(6));
         Assert.That(opened.AudioSpeakerMask, Is.EqualTo((uint)AudioChannelLayout.Surround51.Speakers));
+        // The answer says how large the buffer is, so that the host maps all of it at its first read and no read opens it again.
+        Assert.That(opened.AudioBufferSize, Is.EqualTo((long)opened.AudioSampleRate * 6 * sizeof(float) + 64));
         ReadAudioResponse Read(int length) => handler.HandleReadAudio(IpcMessage.Create(2, MessageType.ReadAudio,
             new ReadAudioRequest { ReaderId = opened.ReaderId, Start = 0, Length = length })).GetPayload<ReadAudioResponse>()!;
 

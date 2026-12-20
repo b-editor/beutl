@@ -25,6 +25,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
     private int _readerId;
     private string? _videoShmName;
     private string? _audioShmName;
+    private long _audioBufferSize;
     private SharedMemoryBuffer? _videoBuffer;
     private SharedMemoryBuffer? _audioBuffer;
     private BitmapColorSpace? _colorSpace;
@@ -52,6 +53,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         _reopen = reopen;
         _videoShmName = openResponse.VideoSharedMemoryName;
         _audioShmName = openResponse.AudioSharedMemoryName;
+        _audioBufferSize = openResponse.AudioBufferSize;
         _memoryBytes = openResponse.VideoRingBufferSlotSize * openResponse.VideoRingBufferSlotCount;
 
         if (openResponse.HasVideo)
@@ -489,6 +491,7 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         _readerId = response.ReaderId;
         _videoShmName = response.VideoSharedMemoryName;
         _audioShmName = response.AudioSharedMemoryName;
+        _audioBufferSize = response.AudioBufferSize;
         if (response.HasVideo)
         {
             _ringSlotCount = response.VideoRingBufferSlotCount;
@@ -596,6 +599,9 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         string shmName = _videoShmName
             ?? throw new InvalidOperationException("Video shared memory name not provided");
         _videoBuffer = SharedMemoryBuffer.Open(shmName, requiredCapacity);
+        // The worker mapped the buffer when it created it, so both ends hold it now; a worker killed from here on leaves
+        // nothing behind. Each name is opened once: a larger ring buffer gets a new name, and a resumed reader new ones.
+        _videoBuffer.UnlinkBacking();
     }
 
     private void EnsureAudioBuffer(int requiredSize)
@@ -606,7 +612,12 @@ public sealed class FFmpegReaderProxy : MediaReader, IIdleSuspendableReader
         _audioBuffer?.Dispose();
         string shmName = _audioShmName
             ?? throw new InvalidOperationException("Audio shared memory name not provided");
-        _audioBuffer = SharedMemoryBuffer.Open(shmName, requiredSize);
+        // A worker that gives its buffer's size has it mapped whole, and no later read needs to open it by name again.
+        // Only then is its name removed, since an older worker's buffer is opened again to read more than before.
+        bool mappedWhole = _audioBufferSize >= requiredSize;
+        _audioBuffer = SharedMemoryBuffer.Open(shmName, mappedWhole ? _audioBufferSize : requiredSize);
+        if (mappedWhole)
+            _audioBuffer.UnlinkBacking();
     }
 
     private static BitmapColorSpace BuildColorSpaceFromArrays(float[] transferFn, float[] toXyzD50)
