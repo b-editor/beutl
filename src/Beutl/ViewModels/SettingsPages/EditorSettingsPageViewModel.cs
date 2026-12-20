@@ -16,9 +16,9 @@ using Beutl.Editor.VersionControl;
 using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
+using Reactive.Bindings;
 using FluentIcon = FluentIcons.Common.Icon;
 using HostedListStateType = Beutl.ViewModels.SettingsPages.HostedListState;
-using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
 

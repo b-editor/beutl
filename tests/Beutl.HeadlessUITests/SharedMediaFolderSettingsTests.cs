@@ -16,9 +16,9 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
 using FluentAvalonia.UI.Controls;
+using Moq;
 using FluentIcon = FluentIcons.Common.Icon;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
-using Moq;
 
 namespace Beutl.HeadlessUITests;
 
