@@ -7,7 +7,7 @@ namespace Beutl.Html.Tests;
 /// Counts what a real browser is asked to draw, and can be told to draw one clip at a time, as the engine does with a provider that
 /// does not draw several clips in one render. It is the seam for "one render per frame".
 /// </summary>
-internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool supportsClipSets = true) : IHtmlPageProvider
+internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool supportsClipSets = true, bool supportsBackdrop = true) : IHtmlPageProvider
 {
     private readonly Lock _lock = new();
 
@@ -16,6 +16,9 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
 
     /// <summary>What each question about the order of the clips was asked at, and what the page said.</summary>
     public List<(double Seconds, string Answer)> Orders { get; } = [];
+
+    /// <summary>The time of each question about the clips, and whether it wanted their styles.</summary>
+    public List<(double Seconds, bool Styles)> Questions { get; } = [];
 
     public int Opened { get; private set; }
 
@@ -32,11 +35,17 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
 
     public bool SupportsClipSets { get; } = supportsClipSets && inner.SupportsClipSets;
 
+    public bool SupportsBackdrop { get; } = supportsBackdrop && inner.SupportsBackdrop;
+
+    /// <summary>The parts of each draw over a picture of what is behind them, with the time.</summary>
+    public List<(double Seconds, HtmlClipSet Parts)> DrawsOver { get; } = [];
+
     public void Reset()
     {
         lock (_lock)
         {
             Draws.Clear();
+            DrawsOver.Clear();
         }
     }
 
@@ -99,15 +108,38 @@ internal sealed class CountingHtmlPageProvider(IHtmlPageProvider inner, bool sup
             return page.RenderFrame(seconds, variablesJson, clips, cancellationToken);
         }
 
-        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+        public bool SupportsBackdrop => owner.SupportsBackdrop && page.SupportsBackdrop;
+
+        // A draw over what is behind the clips counts as a draw of its parts, and is told apart in a list of its own.
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
         {
-            IReadOnlyDictionary<string, int>? order = owner.SupportsClipSets ? page.GetPaintOrder(seconds, variablesJson, cancellationToken) : null;
             lock (owner._lock)
             {
-                owner.Orders.Add((seconds, order is null ? "null" : string.Join(",", order.OrderBy(p => p.Value).Select(p => $"{p.Key}={p.Value}"))));
+                owner.DrawsOver.Add((seconds, clips));
             }
 
-            return order;
+            Note(seconds, clips);
+            return page.RenderFrame(seconds, variablesJson, clips, backdrop, cancellationToken);
+        }
+
+        public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => QueryClips(seconds, variablesJson, includeStyles: false, cancellationToken)
+                ?.ToDictionary(static pair => pair.Key, static pair => pair.Value.PaintOrder, StringComparer.Ordinal);
+
+        // The question the engine asks, which is about the order and, where something is behind the clips, about their styles too.
+        public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
+            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+        {
+            IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips = owner.SupportsClipSets
+                ? page.QueryClips(seconds, variablesJson, includeStyles, cancellationToken)
+                : null;
+            lock (owner._lock)
+            {
+                owner.Orders.Add((seconds, clips is null ? "null" : string.Join(",", clips.OrderBy(p => p.Value.PaintOrder).Select(p => $"{p.Key}={p.Value.PaintOrder}"))));
+                owner.Questions.Add((seconds, includeStyles));
+            }
+
+            return clips;
         }
 
         public void Dispose() => page.Dispose();

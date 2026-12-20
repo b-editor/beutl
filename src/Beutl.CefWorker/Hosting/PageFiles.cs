@@ -44,6 +44,19 @@ internal sealed class PageFiles
         => url is not null && url.StartsWith(Origin + "/", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Where the picture that the host hands a render as what is behind the clips is served, while that render lasts. It is a name of no
+    /// file: the page's folder is not written to, and a file of the folder with this name is never served.
+    /// </summary>
+    public const string BackdropPath = "/.beutl-backdrop";
+
+    public string BackdropUrl => Origin + BackdropPath;
+
+    public bool IsBackdropUrl(string? url)
+        => url is not null
+           && url.StartsWith(BackdropUrl, StringComparison.OrdinalIgnoreCase)
+           && (url.Length == BackdropUrl.Length || url[BackdropUrl.Length] is '?' or '#');
+
+    /// <summary>
     /// Maps a URL of the page's origin to a file inside the folder.
     /// </summary>
     /// <returns>The full path, or null when the URL names nothing that the page may read.</returns>
@@ -187,13 +200,20 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         "frame-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'";
 
     private readonly string? _path;
-    private FileStream? _stream;
+    private readonly PageBackdrop? _backdrop;
+    private Stream? _stream;
     private long _length;
     private int _status = 200;
 
     public FileResourceHandler(string? path)
     {
         _path = path;
+    }
+
+    /// <summary>Answers with the picture that was handed over as what is behind the clips, which is read where it lies in memory.</summary>
+    public FileResourceHandler(PageBackdrop backdrop)
+    {
+        _backdrop = backdrop;
     }
 
     protected override void Fill(cef_resource_handler_t* native)
@@ -216,8 +236,15 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         return 1;
     }
 
-    private void OpenFile()
+    private unsafe void OpenFile()
     {
+        if (_backdrop is { } backdrop)
+        {
+            _stream = new UnmanagedMemoryStream((byte*)backdrop.Pointer, backdrop.Length, backdrop.Length, FileAccess.Read);
+            _length = backdrop.Length;
+            return;
+        }
+
         if (_path is not null && File.Exists(_path))
         {
             try
@@ -245,7 +272,9 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
             response->set_status_text(response, statusText.Pointer);
         }
 
-        string mime = handler._path is null ? "text/plain" : PageFiles.GetMimeType(handler._path);
+        string mime = handler._backdrop is not null
+            ? "application/octet-stream"
+            : handler._path is null ? "text/plain" : PageFiles.GetMimeType(handler._path);
         using (var mimeType = new ScopedCefString(mime))
         {
             response->set_mime_type(response, mimeType.Pointer);

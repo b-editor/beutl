@@ -194,10 +194,28 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 ClipSelection? selection = request.ClipIds is { } ids
                     ? new ClipSelection(request.IncludePage, ids)
                     : ClipSelection.FromClipId(request.ClipId);
+                PageBackdrop? backdrop = null;
+                if (request.BackdropWidth > 0)
+                {
+                    // The picture goes behind the clips, in a place of the buffer that is not the one the frame is written to.
+                    long backdropOffset = request.BackdropSlot * entry.FrameBytes;
+                    if (request.BackdropSlot < 0
+                        || request.BackdropSlot == request.Slot
+                        || request.BackdropHeight <= 0
+                        || (long)request.BackdropWidth * request.BackdropHeight * 4 > entry.FrameBytes
+                        || backdropOffset + entry.FrameBytes > entry.Buffer.Capacity)
+                    {
+                        throw new ArgumentOutOfRangeException(
+                            nameof(request), $"The picture behind the clips ({request.BackdropWidth}x{request.BackdropHeight} in slot {request.BackdropSlot}) does not fit the page's buffer.");
+                    }
+
+                    backdrop = new PageBackdrop(pointer + (nint)backdropOffset, request.BackdropWidth, request.BackdropHeight);
+                }
+
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
                         request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
-                        request.RequirePixels, ct));
+                        request.RequirePixels, backdrop, ct));
             }
             finally
             {
@@ -270,6 +288,26 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         }
     }
 
+    private static HtmlClipFact ToMessage(PageClipFact fact)
+    {
+        var message = new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder, StackingContext = fact.StackingContext };
+        if (fact.Style is { } style)
+        {
+            message.Styled = true;
+            message.MixBlendMode = style.MixBlendMode;
+            message.BackdropFilter = style.BackdropFilter;
+            message.Opacity = style.Opacity;
+            message.Box = style.Box;
+            message.Radii = style.Radii;
+            message.BackdropRoot = style.BackdropRoot;
+            message.ShapedBox = style.ShapedBox;
+            message.DescendantBlend = style.DescendantBlend;
+            message.DescendantBackdrop = style.DescendantBackdrop;
+        }
+
+        return message;
+    }
+
     private async Task<IpcMessage> QueryPageAsync(IpcMessage message, CancellationToken ct)
     {
         HtmlQueryPageRequest request = message.GetPayload<HtmlQueryPageRequest>()
@@ -284,11 +322,11 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
         try
         {
             IReadOnlyList<PageClipFact> facts = await mainThread.InvokeAsync(
-                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, ct));
+                () => entry.Session.QueryAsync(request.Time, request.VariablesJson, request.IncludeStyles, ct));
             return IpcMessage.Create(message.Id, MessageType.QueryHtmlPageResult, new HtmlQueryPageResponse
             {
                 PageId = request.PageId,
-                Clips = [.. facts.Select(static fact => new HtmlClipFact { Id = fact.Id, PaintOrder = fact.PaintOrder })],
+                Clips = [.. facts.Select(static fact => ToMessage(fact))],
             });
         }
         finally

@@ -26,6 +26,12 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// <summary>Whether the pages draw several clips in one render, as the browser's do; without it, the engine draws each clip alone.</summary>
     public bool SupportsClipSets { get; set; }
 
+    /// <summary>Whether the pages can draw clips over a picture of what is behind them, as the browser's do.</summary>
+    public bool SupportsBackdrop { get; set; }
+
+    /// <summary>The time, the parts and a copy of the picture behind them, of every draw over a backdrop.</summary>
+    public List<(double Seconds, HtmlClipSet Parts, Bitmap Backdrop)> RenderedOver { get; } = [];
+
     /// <summary>What the pages say of the order they paint their clips in, or null for pages that cannot say.</summary>
     public IReadOnlyDictionary<string, int>? PaintOrder { get; set; }
 
@@ -34,6 +40,15 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     /// it is used in place of <see cref="PaintOrder"/> where it is set.
     /// </summary>
     public Func<double, IReadOnlyDictionary<string, int>?>? PaintOrderAt { get; set; }
+
+    /// <summary>
+    /// What the pages say of their clips at a time, ranks and styles, in place of <see cref="PaintOrder"/> and <see cref="PaintOrderAt"/>;
+    /// the styles are given where the question wants them.
+    /// </summary>
+    public Func<double, IReadOnlyDictionary<string, HtmlClipPaintInfo>?>? ClipsAt { get; set; }
+
+    /// <summary>The time of each question about the clips and whether it wanted the styles, in the sequence they were asked.</summary>
+    public List<(double Seconds, bool Styles)> ClipQueries { get; } = [];
 
     /// <summary>How many times the pages were asked for their order.</summary>
     public int PaintOrderQueries => Volatile.Read(ref _paintOrderQueries);
@@ -154,6 +169,43 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             return Draw(seconds, variablesJson, clips);
         }
 
+        public bool SupportsBackdrop => owner.SupportsBackdrop;
+
+        // What a browser does with a backdrop, as far as the clips are boxes: the part over the picture, which is the bottom of the page.
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            if (!owner.SupportsBackdrop)
+            {
+                throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
+            }
+
+            lock (owner._lock)
+            {
+                owner.Renders.Add((seconds, variablesJson));
+                owner.RenderedParts.Add((seconds, clips));
+                owner.RenderedOver.Add((seconds, clips, backdrop.Clone()));
+            }
+
+            using Bitmap part = Draw(seconds, variablesJson, clips);
+            Bitmap result = backdrop.Clone();
+            Span<uint> below = result.GetPixelSpan<uint>();
+            ReadOnlySpan<uint> over = part.GetPixelSpan<uint>();
+            for (int i = 0; i < below.Length && i < over.Length; i++)
+            {
+                uint source = over[i];
+                uint destination = below[i];
+                uint inverse = 255 - (source >> 24);
+                uint a = (source >> 24) + (((destination >> 24) * inverse + 127) / 255);
+                uint r = ((source >> 16) & 0xFF) + ((((destination >> 16) & 0xFF) * inverse + 127) / 255);
+                uint g = ((source >> 8) & 0xFF) + ((((destination >> 8) & 0xFF) * inverse + 127) / 255);
+                uint b = (source & 0xFF) + (((destination & 0xFF) * inverse + 127) / 255);
+                below[i] = (Math.Min(a, 255u) << 24) | (Math.Min(r, 255u) << 16) | (Math.Min(g, 255u) << 8) | Math.Min(b, 255u);
+            }
+
+            return HtmlFrame.FromBitmap(result);
+        }
+
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -169,6 +221,40 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             }
 
             return owner.PaintOrderAt is { } at ? at(seconds) : owner.PaintOrder;
+        }
+
+        public IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
+            double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+        {
+            lock (owner._lock)
+            {
+                owner.ClipQueries.Add((seconds, includeStyles));
+            }
+
+            IReadOnlyDictionary<string, HtmlClipPaintInfo>? clips;
+            if (owner.ClipsAt is { } at)
+            {
+                ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+                Interlocked.Increment(ref owner._paintOrderQueries);
+                lock (owner._lock)
+                {
+                    owner.PaintOrderTimes.Add(seconds);
+                }
+
+                clips = owner.SupportsClipSets ? at(seconds) : null;
+            }
+            else
+            {
+                IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
+                clips = order?.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value), StringComparer.Ordinal);
+            }
+
+            if (clips is null || includeStyles)
+            {
+                return clips;
+            }
+
+            return clips.ToDictionary(static pair => pair.Key, static pair => new HtmlClipPaintInfo(pair.Value.PaintOrder), StringComparer.Ordinal);
         }
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)

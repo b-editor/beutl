@@ -21,6 +21,13 @@ public interface IHtmlPageProvider
     /// clip is drawn on its own and Beutl composes the pictures.
     /// </summary>
     bool SupportsClipSets => false;
+
+    /// <summary>
+    /// Whether the pages that this opens can draw clips over a picture that the engine hands them as what is behind the clips
+    /// (<see cref="IHtmlPage.RenderFrame(double, string?, HtmlClipSet, Bitmap, CancellationToken)"/>), which a clip whose style reads what
+    /// Beutl drew under it needs where Beutl has no equivalent of what it reads. Without it, such a clip is drawn as the page draws it.
+    /// </summary>
+    bool SupportsBackdrop => false;
 }
 
 /// <summary>A page to open: the folder it is served from, its entry file and the size it is laid out at.</summary>
@@ -127,6 +134,40 @@ public interface IHtmlPage : IDisposable
     IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken) => null;
 
     /// <summary>
+    /// Says what the page knows of its top-level timed clips where it is at <paramref name="seconds"/>: where it paints each, and, if
+    /// asked, what the style of each does to what is behind it.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>, so that clips that the page builds in its seek are there.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="includeStyles">
+    /// Whether to read the computed style of each clip and of what is in it as well, which takes time that grows with the number of
+    /// elements in the clips.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>
+    /// One entry for each clip that the page has, by its <c>id</c>, with the paint order as <see cref="GetPaintOrder"/> numbers it; null
+    /// when the page cannot say. The default says the paint order as <see cref="GetPaintOrder"/> does, and nothing of the styles.
+    /// </returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    IReadOnlyDictionary<string, HtmlClipPaintInfo>? QueryClips(
+        double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
+    {
+        IReadOnlyDictionary<string, int>? order = GetPaintOrder(seconds, variablesJson, cancellationToken);
+        if (order is null)
+        {
+            return null;
+        }
+
+        var clips = new Dictionary<string, HtmlClipPaintInfo>(order.Count, StringComparer.Ordinal);
+        foreach ((string id, int rank) in order)
+        {
+            clips[id] = new HtmlClipPaintInfo(rank);
+        }
+
+        return clips;
+    }
+
+    /// <summary>
     /// Draws one clip of a composition, or the page without its clips, as <see cref="RenderFrame(double, string?, CancellationToken)"/>
     /// draws the page, and may hand the frame over as a texture of the GPU as it does.
     /// </summary>
@@ -154,6 +195,32 @@ public interface IHtmlPage : IDisposable
             ? RenderFrame(seconds, variablesJson, clipId, cancellationToken)
             : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clips, cancellationToken));
     }
+
+    /// <summary>
+    /// Whether the page can draw clips over a picture that is handed to it as what is behind them, which
+    /// <see cref="RenderFrame(double, string?, HtmlClipSet, Bitmap, CancellationToken)"/> does.
+    /// </summary>
+    bool SupportsBackdrop => false;
+
+    /// <summary>
+    /// Draws the parts of the page that <paramref name="clips"/> names over <paramref name="backdrop"/>, a picture of what is behind them:
+    /// it is the bottom of the composition for this frame, so a clip that blends with or filters what is behind it reads it, as it reads
+    /// whatever the page paints before it. The frame is what the page shows of the parts and of the backdrop together, and covers the
+    /// backdrop wherever the page has a pixel to show.
+    /// </summary>
+    /// <param name="seconds">The time handed to <c>seek</c>.</param>
+    /// <param name="variablesJson">A JSON object of variable values, or null to leave them as they are.</param>
+    /// <param name="clips">The clips that are drawn; the set has no page of its own, whose pixels would be those of the backdrop.</param>
+    /// <param name="backdrop">
+    /// What is behind the clips, as premultiplied BGRA in sRGB: the size of a frame of the page, <c>Width * DeviceScaleFactor</c> by
+    /// <c>Height * DeviceScaleFactor</c> pixels, as the frames that the page draws are.
+    /// </param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The frame, as <see cref="RenderFrame(double, string?, HtmlClipSet, CancellationToken)"/> gives it. The caller owns it.</returns>
+    /// <exception cref="HtmlPageException">The page or the browser failed; the page is not usable afterwards.</exception>
+    /// <exception cref="NotSupportedException">The page cannot draw over a backdrop, which <see cref="SupportsBackdrop"/> says.</exception>
+    HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
+        => throw new NotSupportedException("This page cannot draw clips over a picture of what is behind them.");
 
     /// <summary>
     /// Asks the browser where it lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without

@@ -146,10 +146,12 @@ public sealed class HtmlGroupedRenderCefTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(counter.DrawCount, Is.EqualTo(2), "the clips below the element are one render, and the clips above it another");
+                // The glass filters what is behind it and the orange box multiplies with it, and the element of Beutl's is behind them: the page
+                // cannot do either to it in the render of the stripes, so each of the two is a render of its own, and Beutl does what they say.
+                Assert.That(counter.DrawCount, Is.EqualTo(4), "the clips below the element are one render, and each clip above it that reads what is behind it another");
                 Assert.That(
                     counter.Draws.Select(d => d.Parts?.ToString()),
-                    Is.EquivalentTo(new[] { "page+stripes", "glass+label+mult" }));
+                    Is.EquivalentTo(new[] { "page+stripes", "glass", "mult", "label" }));
 
                 // Over the stripes and under the rest: the element is gray over the red band, away from the glass.
                 AssertNear(Pixel(frame, 10, 10), Color.FromRgb(128, 128, 128), "the element is over the stripes");

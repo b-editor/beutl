@@ -48,10 +48,54 @@ timeline is still in front, and it does not group a clip that the answer leaves 
 A page can stack its clips differently as it plays, so the engine asks for each time that it draws, and keeps the answer for that
 time. The question costs the snapshot, which grows with the number of nodes in the page: a fraction of a millisecond more than a
 render for a small page, and a few milliseconds for a thousand boxes.
-A clip that is drawn alone, or one that the engine could not group, does not blend with the others (`mix-blend-mode` and
-`backdrop-filter` see nothing behind it), which is left to the timeline that composes the pictures.
+A clip that the engine could not group, or one that Beutl changes alone, is drawn by itself, and what its style reads of what is behind
+it is what the next section says.
 A frame of some clips is handed over as the frame of the whole page is: as a texture of the GPU where the page has them
 (below), and as pixels in the shared memory otherwise.
+
+### A clip that reads what is behind it, where Beutl drew something there
+
+The browser composes the clips of one render, so a `mix-blend-mode` or a `backdrop-filter` of a clip sees the clips below it in the
+same render. It cannot see what Beutl drew under the page (an element of the timeline between two clips), so the engine says
+what such a clip does to the engine's own picture of it. Where something is drawn below a clip, the question `QueryHtmlPage` carries
+`includeStyles`, and each clip's answer also holds what its style does to what is behind it: the computed `mix-blend-mode` and
+`backdrop-filter`, the opacity of the clip and of what holds it, its border box and the radii of its corners, whether its element is a
+stacking context and a backdrop root, whether its area is not the rectangle of its box in the page's pixels (a rotation, a skew, a scale, 3D, a clip path or a mask),
+and whether something inside the clip blends or filters. It is read with the order, at the time of the frame, and costs a read of the
+computed style of the clips' subtrees (a fraction of a millisecond per thousand nodes).
+
+What the engine does with it:
+
+| What the clip reads | What the engine does |
+| --- | --- |
+| `mix-blend-mode` on the clip's element, of the names Beutl has a blend mode for (`multiply`, `screen`, `overlay`, `darken`, `lighten`, `color-dodge`, `color-burn`, `hard-light`, `soft-light`, `difference`, `exclusion`, `hue`, `saturation`, `color`, `luminosity`, `plus-lighter`) | The clip is a part of its own, drawn with that blend mode of Beutl's. A blend mode that the user gave the clip in Beutl is the one that is used |
+| `backdrop-filter` of `blur`, `brightness`, `saturate`, `grayscale`, `hue-rotate`, `invert` and `opacity` functions, on a box that is a rectangle with round corners | Beutl filters what is behind the clip with the effects that match, inside the clip's border box and its rounded corners, at the opacity of the element, and the clip's own picture goes over it |
+| What has no match: `plus-darker`, `sepia`, `contrast`, `drop-shadow`, `url()`, a filter that does not read, an element that is turned, skewed, scaled (by its transform, its `scale` property, a zoom, or what holds it), in 3D, clipped or masked, corners that are elliptical, or something inside the clip that blends or filters what is outside the clip | The last resort, below |
+
+A part is cut where something is drawn below it and the clip reads: a clip that is blended as a whole is a part of its own; a clip with
+a backdrop filter starts a part that takes the clips above it, which are drawn over its filtered backdrop; a clip that needs the last
+resort takes the clips above it as well, whatever they read, since the page draws them over the same picture. A run of clips at the
+bottom of the frame, with nothing under it, is not asked about styles at all.
+
+The last resort has the page do it. The engine reads back what Beutl has drawn so far, brings it to the page's pixels, in sRGB and at the
+density of the render, and puts it in the second frame of the page's shared memory (`HtmlRenderFrameRequest.BackdropSlot`, with its
+size in `BackdropWidth` and `BackdropHeight`; the page's buffer holds two frames for it). The worker serves the picture to the page
+under a name of the page's own origin (`/.beutl-backdrop`, which no file of the folder can take), and a script reads it into a canvas
+(`#hf-backdrop`) that is the first child of the composition's root, fixed to the viewport, and the lowest layer of the stacking context
+it is in. The clips' blend modes and backdrop filters see it as they see anything painted before them. The frame is taken, the canvas is
+taken away, and the engine puts the frame back over the pixels the picture came from, replacing them, sample for sample. The page's file
+is not touched, and the page needs no API for it: the canvas exists only while the frame is drawn. The frame holds what was under the
+clips at that moment, so it is never kept, and a frame that has one is drawn again whenever it is asked for. It is the slowest way to draw a
+clip: the whole surface is read back, converted, written, copied into the page and drawn again.
+
+What stays approximate where Beutl does it: the functions of a backdrop filter run on the encoded values that a browser applies them
+to (Beutl's `Gamma` of 2.2 goes before and after them, a plain power that is off the curve of sRGB by a couple of levels in the darkest
+tones), so a blur, an `invert` or a `brightness` gives the page's own tones to within a few levels. Beutl composes in linear light, so
+the blend modes other than `multiply` differ from the browser's, and so does a clip's own picture where it is translucent: the 15 % white
+of a frosted panel is lighter over a dark color in the scene than in the page, as is any translucent clip that Beutl composes across a
+split. A backdrop filter's blur reads past the border of the box, where the browser repeats the edge. A clip with both a blend mode and a
+backdrop filter has its backdrop filtered and then the clip blended. The last resort brings what is under the page to 8 bits of sRGB, so a
+value above 1 of an HDR scene is clamped in the page's area.
 
 ## Frames as textures of the GPU
 
