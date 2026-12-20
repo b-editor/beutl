@@ -42,8 +42,9 @@ public sealed class SharedMediaFolderCloneTests
     {
         NotificationAction action = notice.Actions![0];
         Assert.That(action.MenuItems, Is.Not.Null, "The Download action has no destination menu.");
+        // A label is the shortened path, or the whole one where two short forms would read the same.
         NotificationAction item = action.MenuItems!.Single(
-            item => item.Text == SharedMediaDownloadMenu.FormatDestination(destination));
+            item => item.Text == SharedMediaDownloadMenu.FormatDestination(destination) || item.Text == destination);
         Assert.That(item.DismissOnInvoke, Is.False);
         item.Callback();
     }

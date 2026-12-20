@@ -48,6 +48,21 @@ public sealed class SharedMediaDownloadMenuTests
     }
 
     [Test]
+    public void Destinations_whose_short_forms_match_keep_their_whole_paths()
+    {
+        string first = Join("Volumes", "External Drive A", "Projects", "Beutl Media", "footage");
+        string second = Join("Volumes", "External Drive B", "Projects", "Beutl Media", "footage");
+        string third = Join("Users", "someone-with-a-long-account-name", "Documents", "Beutl Media", "footage");
+
+        Assert.That(SharedMediaDownloadMenu.FormatDestinations([first, second, third]), Is.EqualTo(new[]
+        {
+            first,
+            second,
+            Join("Users", "\u2026", "Beutl Media", "footage"),
+        }));
+    }
+
+    [Test]
     public void A_long_destination_with_two_names_is_shown_whole()
     {
         string path = Join("a-parent-folder-with-a-really-long-name-of-its-own", "footage");

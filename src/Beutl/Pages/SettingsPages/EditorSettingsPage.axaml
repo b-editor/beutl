@@ -169,7 +169,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaFolderRowViewModel">
                                     <ctrls:OptionsDisplayItem Header="{Binding Name}"
-                                                              Description="{Binding Location}"
+                                                              Description="{Binding Description}"
                                                               DescriptionLine="{Binding DescriptionLine}">
                                         <ctrls:OptionsDisplayItem.Icon>
                                             <icons:FluentIcon Icon="Folder" />
@@ -185,8 +185,8 @@
                                                                Foreground="{DynamicResource SystemFillColorCautionBrush}"
                                                                IsVisible="{Binding ShowStateLabel}"
                                                                Text="{x:Static lang:SettingsStrings.SharedMediaFolder_NotOnThisComputer}" />
-                                                    <Grid IsVisible="{Binding CanDownload}">
-                                                        <DropDownButton IsVisible="{Binding !IsDownloading}"
+                                                    <Grid IsVisible="{Binding ShowsDownloadArea}">
+                                                        <DropDownButton IsVisible="{Binding CanStartDownload}"
                                                                         VerticalAlignment="Center"
                                                                         AutomationProperties.Name="{Binding DownloadNamedText}"
                                                                         Content="{x:Static lang:SettingsStrings.SharedMediaFolder_Download}">
@@ -266,7 +266,7 @@
                                         </ctrls:OptionsDisplayItem.Icon>
                                         <ctrls:OptionsDisplayItem.ActionButton>
                                             <Grid VerticalAlignment="Center">
-                                                <DropDownButton IsVisible="{Binding !IsDownloading}"
+                                                <DropDownButton IsVisible="{Binding CanStartDownload}"
                                                                 VerticalAlignment="Center"
                                                                 AutomationProperties.Name="{Binding DownloadNamedText}"
                                                                 Content="{x:Static lang:SettingsStrings.SharedMediaFolder_Download}">

@@ -1027,10 +1027,11 @@ public sealed class SharedMediaFolderSettingsTests
                     var header = (FAMenuFlyoutItem)items[0];
                     Assert.That(header.Text, Is.EqualTo(Strings.SharedMediaFolder_DownloadTo));
                     Assert.That(header.IsEnabled, Is.False);
+                    IReadOnlyList<string> labels = SharedMediaDownloadMenu.FormatDestinations(destinations);
                     for (int i = 0; i < destinations.Count; i++)
                     {
                         var destinationItem = (FAMenuFlyoutItem)items[i + 1];
-                        Assert.That(destinationItem.Text, Is.EqualTo(SharedMediaDownloadMenu.FormatDestination(destinations[i])));
+                        Assert.That(destinationItem.Text, Is.EqualTo(labels[i]));
                         Assert.That(destinationItem.Tag, Is.EqualTo(destinations[i]));
                         Assert.That(ToolTip.GetTip(destinationItem), Is.EqualTo(destinations[i]));
                         Assert.That(destinationItem.IconSource, Is.InstanceOf<FluentIconSource>());
@@ -1706,6 +1707,209 @@ public sealed class SharedMediaFolderSettingsTests
         finally
         {
             Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_running_download_of_an_unlisted_folder_keeps_a_row_with_cancel()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-unlisted-download-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = FakeBeutlApi.CreateSignedOut();
+            string defaultRoot = Path.Combine(work, "media");
+            var configuration = new GlobalConfiguration();
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 900 };
+            // Started elsewhere for a folder Settings does not list, as Missing Media does for another remote.
+            string destination = Path.Combine(work, "elsewhere", "clips");
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<SharedMediaCloneResult> download = service.CloneWithOverrideAsync(
+                "clips",
+                "https://example.com/studio/clips.git",
+                destination,
+                api.Application,
+                async (_, _, _, progress, _, cancellationToken) =>
+                {
+                    progress.Report("Receiving objects:  10% (1/10)");
+                    started.TrySetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                    return new SharedMediaCloneResult.Cloned(destination);
+                },
+                CancellationToken.None);
+            try
+            {
+                window.Show();
+                await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.HostedMediaFolderRows.SingleOrDefault() is { Name: "clips", IsDownloading: true },
+                    message: "The running download got no row.");
+                HostedMediaFolderRowViewModel row = viewModel.HostedMediaFolderRows.Single();
+                OptionsDisplayItem rowView = HostedRow(page, "clips");
+                Button cancelButton = rowView.GetVisualDescendants().OfType<Button>()
+                    .Single(button => Equals(button.Content, Strings.Cancel));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(row.CanDownload, Is.False);
+                    Assert.That(row.CanStartDownload, Is.False);
+                    Assert.That(row.Description,
+                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)));
+                    Assert.That(cancelButton.IsEffectivelyVisible, Is.True);
+                    Assert.That(rowView.GetVisualDescendants().OfType<DropDownButton>()
+                        .Any(button => button.IsEffectivelyVisible), Is.False);
+                });
+
+                cancelButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                    Is.TypeOf<SharedMediaCloneResult.Canceled>());
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.HostedMediaFolderRows.Count == 0,
+                    message: "The row of the canceled download stayed.");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_missing_registered_folder_shows_its_download_and_its_failure_on_its_row()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-missing-download-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string defaultRoot = Path.Combine(work, "media");
+            string missing = Path.Combine(work, "missing", "footage");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = missing;
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+                Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
+                    [Repository(Guid.NewGuid().ToString("D"), "footage")]);
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 900 };
+            try
+            {
+                window.Show();
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.SharedMediaFolderRows.SingleOrDefault()?.CanDownload == true,
+                    message: "The missing folder did not offer the download.");
+                string remote = viewModel.SharedMediaFolderRows.Single().Repository!.Url;
+                string destination = Path.Combine(work, "elsewhere", "footage");
+                var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Task<SharedMediaCloneResult> download = service.CloneWithOverrideAsync(
+                    "footage",
+                    remote,
+                    destination,
+                    api.Application,
+                    async (_, _, _, progress, _, cancellationToken) =>
+                    {
+                        progress.Report("Receiving objects:  30% (3/10)");
+                        await release.Task.WaitAsync(cancellationToken);
+                        return new SharedMediaCloneResult.Failed("The server went away.");
+                    },
+                    CancellationToken.None);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: true, Percentage: 30 },
+                    message: "The missing folder's row did not show the download.");
+                SharedMediaFolderRowViewModel downloading = viewModel.SharedMediaFolderRows.Single();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(downloading.Description,
+                        Is.EqualTo(string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)));
+                    Assert.That(downloading.DescriptionLine, Is.EqualTo("Receiving objects"));
+                    Assert.That(downloading.ShowStateLabel, Is.False);
+                    Assert.That(downloading.CanStartDownload, Is.False);
+                    Assert.That(downloading.ShowsDownloadArea, Is.True);
+                });
+
+                release.SetResult();
+                Assert.That(await download.WaitAsync(TimeSpan.FromSeconds(10)),
+                    Is.TypeOf<SharedMediaCloneResult.Failed>());
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.SharedMediaFolderRows.SingleOrDefault() is { IsDownloading: false, HasFailure: true },
+                    message: "The failure did not reach the missing folder's row.");
+                SharedMediaFolderRowViewModel failed = viewModel.SharedMediaFolderRows.Single();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(failed.Description, Is.EqualTo(missing));
+                    Assert.That(failed.DescriptionLine, Is.InstanceOf<TextBlock>());
+                    Assert.That(((TextBlock)failed.DescriptionLine!).Text, Is.EqualTo(
+                        string.Format(SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, "The server went away.")));
+                    Assert.That(failed.CanStartDownload, Is.True);
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Signing_out_while_the_list_is_on_its_way_keeps_its_folders_away()
+    {
+        await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+        string defaultRoot = Path.Combine(Path.GetTempPath(), "beutl-shared-settings-signout-" + Guid.NewGuid().ToString("N"));
+        var configuration = new GlobalConfiguration();
+        using var service = new SharedMediaFolderService(
+            configuration.EditorConfig, installation: null, defaultRoot);
+        using var viewModel = new EditorSettingsPageViewModel(
+            configuration, service, api.Application, requestIdentity: null, notifications: null);
+        // A server answer already on its way does not stop when the request is canceled.
+        var answer = new TaskCompletionSource<IReadOnlyList<GitRepositorySummary>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        int listCalls = 0;
+        viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+        {
+            listCalls++;
+            return answer.Task;
+        };
+        var page = new EditorSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 900 };
+        try
+        {
+            window.Show();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => listCalls == 1 && viewModel.HostedListState.Value is HostedListState.Loading,
+                message: "The hosted list was not requested.");
+
+            AiTestSupport.SetAuthenticatedUser(api.Application, null);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => viewModel.HostedListState.Value is HostedListState.Idle,
+                message: "Signing out did not end the loading state.");
+            answer.SetResult([Repository(Guid.NewGuid().ToString("D"), "footage")]);
+            await Task.Delay(TimeSpan.FromMilliseconds(200));
+            HeadlessTestHelpers.Settle();
+            HeadlessTestHelpers.Render(2);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.HostedMediaFolderRows, Is.Empty);
+                Assert.That(viewModel.HostedListState.Value, Is.TypeOf<HostedListState.Idle>());
+                Assert.That(listCalls, Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

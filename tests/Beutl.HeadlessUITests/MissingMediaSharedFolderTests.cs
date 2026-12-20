@@ -201,7 +201,7 @@ public partial class MissingMediaTests
                     Assert.That(header.IsEnabled, Is.False);
                     Assert.That(destinationItems.Select(item => item.Tag), Is.EqualTo(destinations));
                     Assert.That(destinationItems.Select(item => item.Text),
-                        Is.EqualTo(destinations.Select(SharedMediaDownloadMenu.FormatDestination)));
+                        Is.EqualTo(SharedMediaDownloadMenu.FormatDestinations(destinations)));
                     Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Last().Text,
                         Is.EqualTo(Strings.SharedMediaFolder_DownloadElsewhere));
                 });

@@ -44,9 +44,11 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
     {
         Name = name;
         Repository = repository;
-        if (service is not null && repository is not null)
+        if (service is not null)
         {
-            string? failure = service.GetLastDownloadFailure(name);
+            // A failure shows where Download can try again; a running download shows on its folder's row whoever
+            // started it, so it can always be canceled.
+            string? failure = repository is null ? null : service.GetLastDownloadFailure(name);
             if (!string.IsNullOrEmpty(failure))
                 _failureText = string.Format(SettingsStrings.SharedMediaFolder_DownloadFailedOnRow, failure);
             if (service.FindDownload(name) is { } download)
@@ -66,6 +68,10 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
     public GitRepositorySummary? Repository { get; }
 
     public bool CanDownload => Repository is not null;
+
+    public bool CanStartDownload => CanDownload && !IsDownloading;
+
+    public bool ShowsDownloadArea => CanDownload || IsDownloading;
 
     public bool IsDownloading => _download is not null;
 
@@ -127,6 +133,18 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
     protected virtual void OnDownloadStateChanged()
     {
     }
+
+    // A second line in a theme color; OptionsDisplayItem shows a string line in the secondary color only.
+    protected static TextBlock CreateSecondLine(string text, string brushResource)
+        => new()
+        {
+            Text = text,
+            FontSize = 12,
+            FontWeight = FontWeight.Normal,
+            TextWrapping = TextWrapping.Wrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brushResource),
+        };
 
     private static string FormatProgress(SharedMediaDownload download)
         => download.IsCanceling
@@ -293,7 +311,8 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
 
 public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
 {
-    private readonly object? _descriptionLine;
+    private readonly object? _idleLine;
+    private readonly TextBlock? _failureLine;
 
     internal SharedMediaFolderRowViewModel(
         string name,
@@ -311,9 +330,12 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
             : HostedGitRemoteUrl.TryGetRepositoryId(remote, out _)
                 ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
                 : string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
-        _descriptionLine = IsMissing && CanDownload
+        _idleLine = IsMissing && CanDownload
             ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
             : RepositoryText;
+        _failureLine = IsMissing && FailureText is { } failure
+            ? CreateSecondLine(failure, "SystemFillColorCriticalBrush")
+            : null;
     }
 
     public string Location { get; }
@@ -328,20 +350,20 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
 
     public bool CanPublish => !IsMissing && !HasRemote;
 
-    public bool ShowStateLabel => IsMissing && !CanDownload;
+    public bool ShowStateLabel => IsMissing && !CanDownload && !IsDownloading;
 
-    public object? DescriptionLine => _descriptionLine;
+    // While the folder downloads, the row says where to and how far, as a hosted row does.
+    public string Description => IsDownloading && DownloadDestination is { } destination
+        ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
+        : Location;
 
-    private static TextBlock CreateSecondLine(string text, string brushResource)
-        => new()
-        {
-            Text = text,
-            FontSize = 12,
-            FontWeight = FontWeight.Normal,
-            TextWrapping = TextWrapping.Wrap,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(brushResource),
-        };
+    public object? DescriptionLine => IsDownloading ? ProgressText : _failureLine ?? _idleLine;
+
+    protected override void OnDownloadStateChanged()
+    {
+        RaisePropertyChanged(nameof(Description));
+        RaisePropertyChanged(nameof(DescriptionLine));
+    }
 }
 
 public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
@@ -351,20 +373,17 @@ public sealed class HostedMediaFolderRowViewModel : SharedMediaRowViewModel
     internal HostedMediaFolderRowViewModel(GitRepositorySummary repository, SharedMediaFolderService? service)
         : base(repository.Name, repository, service)
     {
-        _failureLine = FailureText is { } failure
-            ? new TextBlock
-            {
-                Text = failure,
-                FontSize = 12,
-                FontWeight = FontWeight.Normal,
-                TextWrapping = TextWrapping.Wrap,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("SystemFillColorCriticalBrush"),
-            }
-            : null;
+        _failureLine = FailureText is { } failure ? CreateSecondLine(failure, "SystemFillColorCriticalBrush") : null;
     }
 
-    public string Remote => Repository!.Url;
+    // A running download whose folder is neither registered nor listed, such as one Missing Media started from
+    // another remote: the row lasts while it runs, for its progress and Cancel.
+    internal HostedMediaFolderRowViewModel(string name, SharedMediaFolderService service)
+        : base(name, repository: null, service)
+    {
+    }
+
+    public string? Remote => Repository?.Url;
 
     public string Description => IsDownloading && DownloadDestination is { } destination
         ? string.Format(SettingsStrings.SharedMediaFolder_DownloadingTo, destination)
@@ -561,6 +580,8 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         CancelHostedListRequest();
         CancelLoadingRowDelay();
         var cancellation = new CancellationTokenSource();
+        // Read once: canceling a request also disposes its source.
+        CancellationToken token = cancellation.Token;
         _hostedListCancellation = cancellation;
         int version = ++_hostedLoadVersion;
         SetHostedListState(new HostedListStateType.Loading());
@@ -568,14 +589,15 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         HostedMediaFolderListResult result;
         try
         {
-            result = await LoadHostedMediaFoldersAsync(cancellation.Token).ConfigureAwait(false);
+            result = await LoadHostedMediaFoldersAsync(token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellation.Token.IsCancellationRequested)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             return;
         }
 
-        if (_disposed || version != _hostedLoadVersion)
+        // A list that arrives after its request was canceled or replaced, as by signing out, stays away.
+        if (_disposed || token.IsCancellationRequested || version != _hostedLoadVersion)
             return;
         if (Dispatcher.UIThread.CheckAccess())
         {
@@ -585,7 +607,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (_disposed || version != _hostedLoadVersion)
+                if (_disposed || token.IsCancellationRequested || version != _hostedLoadVersion)
                     return;
                 ApplyHostedMediaFolderList(result, cancellation);
             });
@@ -917,6 +939,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
             return;
         }
 
+        _hostedLoadVersion++;
         CancelHostedListRequest();
         CancelLoadingRowDelay();
         _listedHostedRepositories = [];
@@ -967,6 +990,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         foreach (GitRepositorySummary repository in listed)
             byName.TryAdd(repository.Name, repository);
 
+        var shown = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string name, string location) in _config.SharedMediaFolders)
         {
             string? remote = _sharedMediaFolderService?.Current.GetRemote(name);
@@ -976,13 +1000,26 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                     : null;
             SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(
                 name, location, remote, repository, _sharedMediaFolderService));
+            shown.Add(name);
         }
 
         foreach (GitRepositorySummary repository in listed)
         {
-            if (_config.SharedMediaFolders.ContainsKey(repository.Name))
+            if (!shown.Add(repository.Name))
                 continue;
             HostedMediaFolderRows.Add(new HostedMediaFolderRowViewModel(repository, _sharedMediaFolderService));
+        }
+
+        // Every running download keeps a row, and with it Cancel: one from Missing Media or the notice can be for a
+        // folder this list does not hold, and the list empties when signing out or failing to load.
+        if (_sharedMediaFolderService is { } service)
+        {
+            foreach (SharedMediaDownload download in service.Downloads
+                         .OrderBy(static download => download.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                if (shown.Add(download.Name))
+                    HostedMediaFolderRows.Add(new HostedMediaFolderRowViewModel(download.Name, service));
+            }
         }
     }
 

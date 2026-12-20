@@ -25,16 +25,17 @@ internal static class SharedMediaDownloadMenu
             Text = Strings.SharedMediaFolder_DownloadTo,
             IsEnabled = false,
         });
-        foreach (string destination in destinations)
+        IReadOnlyList<string> labels = FormatDestinations(destinations);
+        for (int i = 0; i < destinations.Count; i++)
         {
+            string chosen = destinations[i];
             var item = new FAMenuFlyoutItem
             {
-                Text = FormatDestination(destination),
+                Text = labels[i],
                 IconSource = new FluentIconSource { Icon = Icon.Folder },
-                Tag = destination,
+                Tag = chosen,
             };
-            ToolTip.SetTip(item, destination);
-            string chosen = destination;
+            ToolTip.SetTip(item, chosen);
             item.Click += (_, _) => downloadTo(chosen);
             menu.Items.Add(item);
         }
@@ -47,6 +48,24 @@ internal static class SharedMediaDownloadMenu
         };
         elsewhere.Click += (_, _) => chooseOther();
         menu.Items.Add(elsewhere);
+    }
+
+    // The labels of a menu's destinations: shortened, except that destinations whose short forms would read the same
+    // keep their whole paths, so no two choices look alike.
+    internal static IReadOnlyList<string> FormatDestinations(IReadOnlyList<string> destinations)
+    {
+        ArgumentNullException.ThrowIfNull(destinations);
+        string[] labels = destinations.Select(FormatDestination).ToArray();
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string label in labels)
+            counts[label] = counts.GetValueOrDefault(label) + 1;
+        for (int i = 0; i < labels.Length; i++)
+        {
+            if (counts[labels[i]] > 1)
+                labels[i] = destinations[i];
+        }
+
+        return labels;
     }
 
     // A menu stops growing at FluentAvalonia's presenter width (456 px) and scrolls sideways over its last item, so a

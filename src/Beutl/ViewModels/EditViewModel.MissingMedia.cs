@@ -232,11 +232,13 @@ public sealed partial class EditViewModel : IMediaRepairHost
             var downloadItems = new List<NotificationAction>();
             if (EditorService.AppServices.GetService<SharedMediaFolderService>() is { } sharedMediaFolders)
             {
-                foreach (string destination in sharedMediaFolders.GetDownloadDestinations(folder.Name))
+                IReadOnlyList<string> destinations = sharedMediaFolders.GetDownloadDestinations(folder.Name);
+                IReadOnlyList<string> labels = SharedMediaDownloadMenu.FormatDestinations(destinations);
+                for (int i = 0; i < destinations.Count; i++)
                 {
-                    string chosen = destination;
+                    string chosen = destinations[i];
                     downloadItems.Add(new NotificationAction(
-                        SharedMediaDownloadMenu.FormatDestination(chosen),
+                        labels[i],
                         () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, chosen),
                         DismissOnInvoke: false));
                 }
