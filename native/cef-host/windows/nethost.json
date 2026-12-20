@@ -1,0 +1,13 @@
+{
+  "version": "11.0.0",
+  "packages": {
+    "win-x64": {
+      "id": "microsoft.netcore.app.host.win-x64",
+      "sha512": "7Lo4roW0o2e3SlN2SkKRUvpYv2ibVid0vgNGFylLpGjNSwAwGR/Fe50uvqdtSF1TdKXMOut9P88Z3nTltRAL7g=="
+    },
+    "win-arm64": {
+      "id": "microsoft.netcore.app.host.win-arm64",
+      "sha512": "gT3WiR0ggF8wtTOG7IQNXcCUUA92Y8XKKSj721nRUN3wjuTiWrXa+BeaOT6oiFA5qAe9SWkD2bCnhTddbFgpAA=="
+    }
+  }
+}

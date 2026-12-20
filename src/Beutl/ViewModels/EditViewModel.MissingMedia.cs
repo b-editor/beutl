@@ -229,10 +229,32 @@ public sealed partial class EditViewModel : IMediaRepairHost
         List<NotificationAction> actions = [];
         if (folder.Remote is { } remote)
         {
+            var downloadItems = new List<NotificationAction>();
+            if (EditorService.AppServices.GetService<SharedMediaFolderService>() is { } sharedMediaFolders)
+            {
+                IReadOnlyList<string> destinations = sharedMediaFolders.GetDownloadDestinations(folder.Name);
+                IReadOnlyList<string> labels = SharedMediaDownloadMenu.FormatDestinations(destinations);
+                for (int i = 0; i < destinations.Count; i++)
+                {
+                    string chosen = destinations[i];
+                    downloadItems.Add(new NotificationAction(
+                        labels[i],
+                        () => _ = CloneSharedMediaFolderAsync(folder.Name, remote, chosen),
+                        DismissOnInvoke: false));
+                }
+            }
+
+            downloadItems.Add(new NotificationAction(
+                Strings.SharedMediaFolder_DownloadElsewhere,
+                () => _ = ChooseDownloadDestinationForFolderAsync(folder.Name, remote),
+                DismissOnInvoke: false));
             actions.Add(new NotificationAction(
                 MissingMediaStrings.CloneFolder,
-                () => _ = CloneSharedMediaFolderAsync(folder.Name, remote),
-                DismissOnInvoke: false));
+                static () => { },
+                DismissOnInvoke: false)
+            {
+                MenuItems = downloadItems,
+            });
         }
         actions.Add(new NotificationAction(
             MissingMediaStrings.ChooseFolder,
@@ -257,7 +279,7 @@ public sealed partial class EditViewModel : IMediaRepairHost
     // The clone belongs to the project notice and stays when this scene's tab closes, so it reaches the host and API
     // through the app services rather than the editor's own. It also outlives the notice: closing the notice must not
     // stop a clone halfway, nor the reload of the open projects that follows it.
-    private async Task CloneSharedMediaFolderAsync(string name, string remote)
+    private async Task CloneSharedMediaFolderAsync(string name, string remote, string destination)
     {
         if (!_cloningSharedMediaFolders.Add(name))
             return;
@@ -282,11 +304,14 @@ public sealed partial class EditViewModel : IMediaRepairHost
             }
 
             SharedMediaCloneResult result = await host.CloneAsync(
-                name, remote, EditorService.ApiApplication, CancellationToken.None);
+                name, remote, destination, EditorService.ApiApplication, CancellationToken.None);
             switch (result)
             {
                 case SharedMediaCloneResult.Cloned:
+                case SharedMediaCloneResult.FoundExisting:
                     EditorService.ClosePresentSharedMediaFolderNotices();
+                    break;
+                case SharedMediaCloneResult.Canceled:
                     break;
                 case SharedMediaCloneResult.SignInRequired:
                     notifications.ShowError(Strings.SharedMediaFolder,
@@ -309,6 +334,59 @@ public sealed partial class EditViewModel : IMediaRepairHost
             _cloningSharedMediaFolders.Remove(name);
             cloningNotice.Cancel();
         }
+    }
+
+    private async Task ChooseDownloadDestinationForFolderAsync(string name, string remote)
+    {
+        if (((IEditorWindowHost)this).FindWindow()?.StorageProvider is not { } storage) return;
+        string? defaultRoot = EditorService.AppServices.GetService<SharedMediaFolderService>()?.Current.DefaultRoot;
+        IStorageFolder? start = null;
+        if (!string.IsNullOrEmpty(defaultRoot) && Directory.Exists(defaultRoot))
+        {
+            try
+            {
+                start = await storage.TryGetFolderFromPathAsync(defaultRoot);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not open the default shared media folder root {Path}.", defaultRoot);
+            }
+        }
+
+        IReadOnlyList<IStorageFolder> folders;
+        try
+        {
+            folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            {
+                Title = string.Format(Strings.SharedMediaFolder_ChooseDownloadParent, name),
+                AllowMultiple = false,
+                SuggestedStartLocation = start,
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not open the folder picker for shared media folder {Name}.", name);
+            return;
+        }
+
+        if (folders.FirstOrDefault()?.TryGetLocalPath() is not { } picked
+            || EditorService.AppServices.GetService<SharedMediaFolderService>() is not { } host)
+        {
+            return;
+        }
+
+        string destination;
+        try
+        {
+            destination = await host.ResolvePickedDestinationAsync(name, remote, picked, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not resolve the download destination for shared media folder {Name}.", name);
+            return;
+        }
+
+        await CloneSharedMediaFolderAsync(name, remote, destination);
     }
 
     // The notice belongs to the project and stays when this scene's tab closes, so this runs on a closed editor too: its

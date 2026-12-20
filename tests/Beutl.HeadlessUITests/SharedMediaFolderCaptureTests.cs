@@ -45,116 +45,378 @@ public sealed class SharedMediaFolderCaptureTests
     public async Task Capture_shared_media_folder_ui()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        await CaptureSettingsSectionAsync();
+        await CaptureSettingsListAndMenuAsync();
+        await CaptureSettingsDownloadingAsync();
+        await CaptureSettingsFailedAsync();
+        await CaptureSettingsMissingCanDownloadAsync();
+        await CaptureSettingsLoadingAsync();
+        await CaptureSettingsListFailedAsync();
         await CaptureFileBrowserMenuAsync();
         await CaptureFolderNoticeAndMissingMediaTabAsync();
         await CaptureRemoteMismatchAsync();
     }
 
-    private static async Task CaptureSettingsSectionAsync()
+    private static string CreateCaptureWork(string label)
     {
-        using var gitEnvironment = new IsolatedGitEnvironment();
-        string gitPath = GitTestSupport.FindGitOrIgnore();
-        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-settings-").FullName;
+        string root = Directory.Exists("/tmp") ? "/tmp" : Path.GetTempPath();
+        string path = Path.Combine(root, $"b-{label}-{Guid.NewGuid().ToString("N")[..6]}");
+        return Directory.CreateDirectory(path).FullName;
+    }
+
+    private static GitInstallationLocator CreateCaptureGitLocator(string gitPath)
+        => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+
+    private static async Task<(EditorSettingsPage Page, Window Window)> OpenCaptureSettingsPageAsync(
+        EditorSettingsPageViewModel viewModel, Func<bool> ready)
+    {
+        var page = new EditorSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 820 };
+        window.Show();
+        await HeadlessTestHelpers.WaitUntilAsync(ready, TimeSpan.FromSeconds(10),
+            "The settings page did not reach the expected state.");
+        HeadlessTestHelpers.Render(3);
+        return (page, window);
+    }
+
+    private static void CaptureSettingsAtEnd(Window window, EditorSettingsPage page, string name)
+    {
+        ScrollViewer scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
+        scroll.ScrollToEnd();
+        HeadlessTestHelpers.Render(5);
+        ThemeCaptureTests.Capture(window, name);
+    }
+
+    private static async Task<(FakeBeutlApi Api, SharedMediaFolderService Service, GlobalConfiguration Configuration,
+        string DefaultRoot, string Footage, string Work)> CreateSettingsCaptureContextAsync(
+        string prefix, bool withRepositories)
+    {
+        string work = CreateCaptureWork(prefix);
+        FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+        string defaultRoot = Directory.CreateDirectory(Path.Combine(work, "media")).FullName;
+        string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip");
+        var configuration = new GlobalConfiguration();
+        if (withRepositories)
+        {
+            using var gitEnvironment = new IsolatedGitEnvironment();
+            string gitPath = GitTestSupport.FindGitOrIgnore();
+            string clips = Directory.CreateDirectory(Path.Combine(work, "clips")).FullName;
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(
+                gitPath, clips, $"https://beutl.example/api/v3/git/{Guid.NewGuid():D}.git");
+            configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            var service = new SharedMediaFolderService(
+                configuration.EditorConfig, CreateCaptureGitLocator(gitPath), defaultRoot);
+            await service.RefreshRemotesAsync(CancellationToken.None);
+            return (api, service, configuration, defaultRoot, footage, work);
+        }
+
+        configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+        return (api, new SharedMediaFolderService(
+            configuration.EditorConfig, installation: null, defaultRoot), configuration, defaultRoot, footage, work);
+    }
+
+    private static async Task CaptureSettingsListAndMenuAsync()
+    {
+        (FakeBeutlApi api, SharedMediaFolderService service, GlobalConfiguration configuration,
+            string defaultRoot, string footage, string work) = await CreateSettingsCaptureContextAsync(
+                "sl", withRepositories: true);
         try
         {
-            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
-            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
-            string archive = Path.Combine(work, "archive");
-            string clips = Directory.CreateDirectory(Path.Combine(work, "clips")).FullName;
-            await GitTestSupport.RunGitAsync(gitPath, clips, "init", "-b", "main");
-            await GitTestSupport.RunGitAsync(
-                gitPath,
-                clips,
-                "remote",
-                "add",
-                "origin",
-                "https://beutl.example/api/v3/git/1234.git");
-            var configuration = new GlobalConfiguration();
-            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
-            configuration.EditorConfig.SharedMediaFolders["archive"] = archive;
-            configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
-            using var service = new SharedMediaFolderService(
-                configuration.EditorConfig,
-                new GitInstallationLocator(
-                    new VersionControlConfig { GitExecutablePath = { Value = gitPath } }),
-                Path.Combine(work, "media"));
-            await service.RefreshRemotesAsync(CancellationToken.None);
+            using var serviceScope = service;
             using var viewModel = new EditorSettingsPageViewModel(
-                configuration,
-                service,
-                api.Application,
-                requestIdentity: null,
-                notifications: null);
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
             GitRepositorySummary bRoll = CaptureRepository("b-roll");
             GitRepositorySummary interviews = CaptureRepository("interviews");
+            int listCalls = 0;
             viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
-                Task.FromResult<IReadOnlyList<GitRepositorySummary>>([bRoll, interviews]);
-            var page = new EditorSettingsPage { DataContext = viewModel };
-            var window = new Window { Content = page, Width = 900, Height = 820 };
+            {
+                Interlocked.Increment(ref listCalls);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([bRoll, interviews]);
+            };
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => Volatile.Read(ref listCalls) == 1
+                    && viewModel.HostedListState.Value is HostedListState.Idle
+                    && viewModel.HostedMediaFolderRows.Count == 2);
             try
             {
-                window.Show();
-                HeadlessTestHelpers.Render(3);
-                ScrollViewer scroll = page.GetVisualDescendants().OfType<ScrollViewer>().First();
-                scroll.ScrollToEnd();
-                HeadlessTestHelpers.Render(5);
-                string repositoryText = string.Format(
-                    SettingsStrings.SharedMediaFolder_Repository,
-                    "https://beutl.example/api/v3/git/1234.git");
-                Assert.That(
-                    page.GetVisualDescendants().OfType<TextBlock>()
-                        .Any(text => text.Text == repositoryText && text.IsEffectivelyVisible),
-                    Is.True,
-                    "The repository line did not show.");
-                ThemeCaptureTests.Capture(window, "shared-media-folders-settings.png");
-
-                OptionsDisplayItem footageRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                    .Single(row => row.DataContext is SharedMediaFolderRowViewModel item && item.Name == "footage");
-                footageRow.BringIntoView();
-                HeadlessTestHelpers.Render(3);
-                Button more = footageRow.ActionButton!.GetVisualDescendants().OfType<Button>()
-                    .Single(button => button.Flyout is FAMenuFlyout);
-                var menu = (FAMenuFlyout)more.Flyout!;
-                Point point = more.TranslatePoint(
-                    new Point(more.Bounds.Width / 2, more.Bounds.Height / 2),
-                    window)!.Value;
-                window.MouseMove(point);
-                window.MouseDown(point, MouseButton.Left);
-                window.MouseUp(point, MouseButton.Left);
-                HeadlessTestHelpers.Render(5);
-                FAMenuFlyoutItem publish = menu.Items.OfType<FAMenuFlyoutItem>()
-                    .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(menu.IsOpen, Is.True, "The settings menu did not open.");
-                    Assert.That(publish.IsVisible, Is.True);
+                    Assert.That(viewModel.SharedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "clips", "footage" }));
+                    Assert.That(viewModel.SharedMediaFolderRows[0].RepositoryText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit));
+                    Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name),
+                        Is.EqualTo(new[] { "b-roll", "interviews" }));
+                });
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-list.png");
+
+                OptionsDisplayItem hostedRow = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                    .Single(row => row.DataContext is HostedMediaFolderRowViewModel item && item.Name == "b-roll");
+                hostedRow.BringIntoView();
+                HeadlessTestHelpers.Render(3);
+                DropDownButton button = hostedRow.ActionButton!.GetVisualDescendants().OfType<DropDownButton>()
+                    .Single(item => item.Flyout is FAMenuFlyout);
+                var menu = (FAMenuFlyout)button.Flyout!;
+                menu.ShowAt(button);
+                HeadlessTestHelpers.Render(5);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(menu.IsOpen, Is.True, "The hosted download menu did not open.");
+                    Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().First().Text,
+                        Is.EqualTo(Strings.SharedMediaFolder_DownloadTo));
+                    Assert.That(menu.Items.OfType<FAMenuFlyoutItem>().Any(
+                        item => item.Tag is string), Is.True);
                 });
                 ThemeCaptureTests.Capture(window, "shared-media-folder-settings-menu.png");
                 menu.Hide();
                 HeadlessTestHelpers.Render(3);
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            await api.DisposeAsync();
+            Directory.Delete(work, recursive: true);
+        }
+    }
 
-                // Room below the new row, so its menu opens downward without covering the buttons above it.
-                page.Margin = new Avalonia.Thickness(0, 0, 0, 150);
+    private static async Task CaptureSettingsDownloadingAsync()
+    {
+        (FakeBeutlApi api, SharedMediaFolderService service, GlobalConfiguration configuration,
+            string defaultRoot, string footage, string work) = await CreateSettingsCaptureContextAsync(
+                "sdl", withRepositories: true);
+        try
+        {
+            using var serviceScope = service;
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            GitRepositorySummary bRoll = CaptureRepository("b-roll");
+            GitRepositorySummary interviews = CaptureRepository("interviews");
+            int listCalls = 0;
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+            {
+                Interlocked.Increment(ref listCalls);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([bRoll, interviews]);
+            };
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => Volatile.Read(ref listCalls) == 1
+                    && viewModel.HostedListState.Value is HostedListState.Idle
+                    && viewModel.HostedMediaFolderRows.Count == 2);
+            try
+            {
+                var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                string destination = Path.Combine(defaultRoot, "b-roll");
+                Task<SharedMediaCloneResult> download = service.CloneWithOverrideAsync(
+                    "b-roll",
+                    bRoll.Url,
+                    destination,
+                    api.Application,
+                    async (_, _, target, progress, _, cancellationToken) =>
+                    {
+                        progress.Report("Receiving objects:  42% (42/100), 12.00 MiB | 2.00 MiB/s");
+                        await gate.Task.WaitAsync(cancellationToken);
+                        Directory.CreateDirectory(target);
+                        return new SharedMediaCloneResult.Cloned(target);
+                    },
+                    CancellationToken.None);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.HostedMediaFolderRows.Any(row =>
+                        row.Name == "b-roll" && row.IsDownloading && row.Percentage == 42),
+                    TimeSpan.FromSeconds(10),
+                    "The hosted row did not show 42% progress.");
+                Assert.That(viewModel.HostedMediaFolderRows.Single(row => row.Name == "b-roll").ProgressText,
+                    Does.StartWith("Receiving objects"));
+                // The bar animates its value in real time, which frame ticks alone do not advance.
+                await Task.Delay(TimeSpan.FromSeconds(1));
                 HeadlessTestHelpers.Render(3);
-                scroll.ScrollToEnd();
-                HeadlessTestHelpers.Render(3);
-                Button cloneButton = page.GetVisualDescendants().OfType<Button>()
-                    .Single(button => button.Name == "CloneSharedMediaFolderButton");
-                cloneButton.BringIntoView();
-                HeadlessTestHelpers.Render(3);
-                var cloneMenu = (FAMenuFlyout)cloneButton.Flyout!;
-                HeadlessTestHelpers.Click(cloneButton, move: true, ticks: 5);
-                await HeadlessTestHelpers.WaitUntilAsync(() =>
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-downloading.png");
+                gate.SetResult();
+                await download.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            await api.DisposeAsync();
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureSettingsFailedAsync()
+    {
+        (FakeBeutlApi api, SharedMediaFolderService service, GlobalConfiguration configuration,
+            string defaultRoot, string footage, string work) = await CreateSettingsCaptureContextAsync(
+                "sf", withRepositories: true);
+        try
+        {
+            using var serviceScope = service;
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            GitRepositorySummary bRoll = CaptureRepository("b-roll");
+            GitRepositorySummary interviews = CaptureRepository("interviews");
+            int listCalls = 0;
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+            {
+                Interlocked.Increment(ref listCalls);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>([bRoll, interviews]);
+            };
+            viewModel.CloneHostedMediaFolderForTesting = (_, _, _, _, _) =>
+                Task.FromResult<SharedMediaCloneResult>(
+                    new SharedMediaCloneResult.Failed("The remote repository could not be reached."));
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => Volatile.Read(ref listCalls) == 1
+                    && viewModel.HostedListState.Value is HostedListState.Idle
+                    && viewModel.HostedMediaFolderRows.Count == 2);
+            try
+            {
+                await viewModel.DownloadAsync(
+                    viewModel.HostedMediaFolderRows.Single(row => row.Name == "b-roll"),
+                    Path.Combine(defaultRoot, "b-roll"));
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.HostedMediaFolderRows.Any(row => row.Name == "b-roll" && row.FailureText is not null),
+                    TimeSpan.FromSeconds(10),
+                    "The hosted row did not show the failure.");
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-failed.png");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            await api.DisposeAsync();
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureSettingsMissingCanDownloadAsync()
+    {
+        await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+        string work = CreateCaptureWork("sm");
+        try
+        {
+            string defaultRoot = Directory.CreateDirectory(Path.Combine(work, "media")).FullName;
+            string missingFootage = Path.Combine(work, "missing", "footage");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = missingFootage;
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            int listCalls = 0;
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+            {
+                Interlocked.Increment(ref listCalls);
+                return Task.FromResult<IReadOnlyList<GitRepositorySummary>>(
+                    [CaptureRepository("footage")]);
+            };
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => Volatile.Read(ref listCalls) == 1
+                    && viewModel.HostedListState.Value is HostedListState.Idle
+                    && viewModel.SharedMediaFolderRows.Any(row => row.Name == "footage" && row.CanDownload));
+            try
+            {
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-missing-can-download.png");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureSettingsLoadingAsync()
+    {
+        await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+        string work = CreateCaptureWork("slo");
+        try
+        {
+            string defaultRoot = Directory.CreateDirectory(Path.Combine(work, "media")).FullName;
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            var gate = new TaskCompletionSource<IReadOnlyList<GitRepositorySummary>>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            viewModel.ListHostedMediaFoldersForTesting = async (cancellationToken, _) =>
+                await gate.Task.WaitAsync(cancellationToken);
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => viewModel.IsHostedListLoadingRowVisible.Value);
+            try
+            {
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-loading.png");
+                gate.SetResult([CaptureRepository("b-roll")]);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => viewModel.HostedListState.Value is HostedListState.Idle
+                        && viewModel.HostedMediaFolderRows.Count == 1,
+                    TimeSpan.FromSeconds(10),
+                    "The hosted list did not finish loading.");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task CaptureSettingsListFailedAsync()
+    {
+        await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+        string work = CreateCaptureWork("slf");
+        try
+        {
+            string defaultRoot = Directory.CreateDirectory(Path.Combine(work, "media")).FullName;
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(
+                configuration.EditorConfig, installation: null, defaultRoot);
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications: null);
+            int listCalls = 0;
+            viewModel.ListHostedMediaFoldersForTesting = (_, _) =>
+            {
+                Interlocked.Increment(ref listCalls);
+                throw new InvalidOperationException("offline");
+            };
+            (EditorSettingsPage page, Window window) = await OpenCaptureSettingsPageAsync(
+                viewModel,
+                () => Volatile.Read(ref listCalls) == 1 && viewModel.IsHostedListFailed.Value);
+            try
+            {
+                Assert.Multiple(() =>
                 {
-                    HeadlessTestHelpers.Render(2);
-                    return cloneMenu.IsOpen
-                        && cloneMenu.Items.OfType<FAMenuFlyoutItem>().Select(item => item.Text)
-                            .SequenceEqual(new[] { "b-roll", "interviews" });
-                }, message: "The clone menu did not open with the candidates.");
-                HeadlessTestHelpers.Render(5);
-                ThemeCaptureTests.Capture(window, "shared-media-folder-clone-menu.png");
-                cloneMenu.Hide();
+                    Assert.That(viewModel.HostedListFailureMessage.Value,
+                        Is.EqualTo(Strings.HostedGit_RequestFailed));
+                    Assert.That(viewModel.HostedListState.Value, Is.TypeOf<HostedListState.Failed>());
+                });
+                CaptureSettingsAtEnd(window, page, "shared-media-folder-settings-list-failed.png");
             }
             finally
             {
@@ -170,7 +432,7 @@ public sealed class SharedMediaFolderCaptureTests
     private static async Task CaptureFileBrowserMenuAsync()
     {
         await TestReset.ResetShellAsync();
-        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-browser-").FullName;
+        string work = CreateCaptureWork("br");
         var config = new EditorConfig();
         using var host = new SharedMediaFolderService(config);
         try
@@ -217,7 +479,7 @@ public sealed class SharedMediaFolderCaptureTests
         await TestReset.ResetShellAsync();
         using var gitEnvironment = new IsolatedGitEnvironment();
         string gitPath = GitTestSupport.FindGitOrIgnore();
-        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-notice-").FullName;
+        string work = CreateCaptureWork("no");
         try
         {
             const string remote = "https://beutl.example/api/v3/git/1234.git";
@@ -256,11 +518,28 @@ public sealed class SharedMediaFolderCaptureTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(notice.ActionButton, Is.InstanceOf<Panel>());
-                    Button[] actions = ((Panel)notice.ActionButton!).Children.OfType<Button>().ToArray();
-                    Assert.That(actions.Any(button => Equals(button.Content, MissingMediaStrings.CloneFolder)), Is.True);
-                    Assert.That(actions.Any(button => Equals(button.Content, MissingMediaStrings.ChooseFolder)), Is.True);
+                    Control[] actions = ((Panel)notice.ActionButton!).Children.OfType<Control>().ToArray();
+                    Assert.That(actions.Any(control => Equals(
+                        (control as ContentControl)?.Content, MissingMediaStrings.CloneFolder)), Is.True);
+                    Assert.That(actions.Any(control => Equals(
+                        (control as ContentControl)?.Content, MissingMediaStrings.ChooseFolder)), Is.True);
                 });
                 ThemeCaptureTests.Capture(window, "shared-media-folder-notice.png");
+
+                DropDownButton downloadButton = ((Panel)notice.ActionButton!).Children.OfType<DropDownButton>()
+                    .Single(button => Equals(button.Content, MissingMediaStrings.CloneFolder));
+                var noticeMenu = (FAMenuFlyout)downloadButton.Flyout!;
+                noticeMenu.ShowAt(downloadButton);
+                HeadlessTestHelpers.Render(5);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(noticeMenu.IsOpen, Is.True, "The notice download menu did not open.");
+                    Assert.That(noticeMenu.Items.OfType<FAMenuFlyoutItem>().Any(
+                        item => item.Tag is string || item.Text == Strings.SharedMediaFolder_DownloadElsewhere), Is.True);
+                });
+                ThemeCaptureTests.Capture(window, "shared-media-folder-notice-menu.png");
+                noticeMenu.Hide();
+                HeadlessTestHelpers.Render(3);
 
                 using var missing = new MissingMediaViewModel(fixture.Editor);
                 var missingView = new MissingMediaView { DataContext = missing };
@@ -269,10 +548,25 @@ public sealed class SharedMediaFolderCaptureTests
                 HeadlessTestHelpers.Render(5);
                 Border folderRow = missingView.GetVisualDescendants().OfType<Border>()
                     .Single(border => border.Name == "MissingMediaFolderRow");
-                Button cloneButton = folderRow.GetVisualDescendants().OfType<Button>()
+                DropDownButton cloneButton = folderRow.GetVisualDescendants().OfType<DropDownButton>()
                     .Single(button => button.Name == "CloneFolderButton");
                 Assert.That(cloneButton.IsEffectivelyVisible, Is.True, "The Clone action did not show.");
                 ThemeCaptureTests.Capture(missingWindow, "shared-media-folder-missing-media-tab.png");
+
+                // Room for the destination paths, which are longer than the tab's default width.
+                missingWindow.Width = 640;
+                HeadlessTestHelpers.Render(3);
+                var missingMenu = (FAMenuFlyout)cloneButton.Flyout!;
+                missingMenu.ShowAt(cloneButton);
+                HeadlessTestHelpers.Render(5);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(missingMenu.IsOpen, Is.True, "The Missing Media download menu did not open.");
+                    Assert.That(missingMenu.Items.OfType<FAMenuFlyoutItem>().Any(item => item.Tag is string), Is.True);
+                });
+                ThemeCaptureTests.Capture(missingWindow, "shared-media-folder-missing-media-menu.png");
+                missingMenu.Hide();
+                HeadlessTestHelpers.Render(3);
             }
             finally
             {
@@ -294,7 +588,7 @@ public sealed class SharedMediaFolderCaptureTests
             autoCommitOnSave: false,
             autoCommitOnClose: false,
             useLfsWhenAvailable: false);
-        string work = Directory.CreateTempSubdirectory("beutl-shared-capture-mismatch-").FullName;
+        string work = CreateCaptureWork("mm");
         try
         {
             const string listed = "https://beutl.example/api/v3/git/1234.git";

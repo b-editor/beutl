@@ -1284,23 +1284,8 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>제거</value>
   </data>
-  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Beutl Hosted Git에서 다운로드</value>
-  </data>
-  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
-    <value>리포지토리 선택</value>
-  </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
     <value>공유 미디어 폴더를 다운로드하려면 Beutl에 로그인하세요.</value>
-  </data>
-  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>다운로드할 공유 미디어 폴더가 없습니다.</value>
-  </data>
-  <data name="SharedMediaFolder_Loading" xml:space="preserve">
-    <value>불러오는 중…</value>
-  </data>
-  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>{0} 다운로드 중…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
     <value>{0}이(가) 이 컴퓨터에 다운로드되었습니다: {1}</value>
@@ -1310,6 +1295,42 @@
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>리포지토리: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_OnHostedGit" xml:space="preserve">
+    <value>Beutl Hosted Git에 있음(이 컴퓨터에는 아직 없음)</value>
+  </data>
+  <data name="SharedMediaFolder_Download" xml:space="preserve">
+    <value>다운로드</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadNamed" xml:space="preserve">
+    <value>{0} 다운로드</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadingTo" xml:space="preserve">
+    <value>{0}에 다운로드 중</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadPreparing" xml:space="preserve">
+    <value>다운로드를 준비하는 중…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadCanceling" xml:space="preserve">
+    <value>취소하는 중…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadFailedOnRow" xml:space="preserve">
+    <value>다운로드할 수 없음: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_FoundExisting" xml:space="preserve">
+    <value>{1}에 이미 있는 {0}을(를) 사용합니다</value>
+  </data>
+  <data name="SharedMediaFolder_MissingCanDownload" xml:space="preserve">
+    <value>이 컴퓨터에 없음(Beutl Hosted Git에서 다운로드할 수 있음)</value>
+  </data>
+  <data name="SharedMediaFolder_CheckingHostedGit" xml:space="preserve">
+    <value>Beutl Hosted Git을 확인하는 중…</value>
+  </data>
+  <data name="SharedMediaFolder_HostedListFailed" xml:space="preserve">
+    <value>Beutl Hosted Git 폴더를 불러올 수 없습니다</value>
+  </data>
+  <data name="SharedMediaFolder_SyncedWithHostedGit" xml:space="preserve">
+    <value>Beutl Hosted Git과 동기화됨</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
     <value>Beutl Hosted Git에 업로드</value>

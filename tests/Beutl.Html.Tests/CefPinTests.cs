@@ -23,8 +23,11 @@ public class CefPinTests
 
     // The native helper of Linux (native/cef-host) selects the API version of libcef before it runs a process, and has no way
     // to ask the worker which: a move to another CEF build has to change both.
-    [Test]
-    public void The_Linux_helper_is_built_for_the_pinned_api_version()
+    // The native programs that run CEF's own entry point select the API version themselves: the Linux helper and the Windows host
+    // DLL (native/cef-host). A version that differs from the one the worker is built for fails at the first call.
+    [TestCase("linux/beutl-cef-helper.c")]
+    [TestCase("windows/beutl-cef-host.cpp")]
+    public void The_native_hosts_of_the_sandbox_are_built_for_the_pinned_api_version(string source)
     {
         string? directory = AppContext.BaseDirectory;
         while (directory is not null && !File.Exists(Path.Combine(directory, "Beutl.slnx")))
@@ -37,11 +40,11 @@ public class CefPinTests
             Assert.Ignore("The repository's sources are not next to the tests.");
         }
 
-        string source = File.ReadAllText(Path.Combine(directory!, "native", "cef-host", "linux", "beutl-cef-helper.c"));
+        string text = File.ReadAllText(Path.Combine(directory!, "native", "cef-host", source));
         System.Text.RegularExpressions.Match match =
-            System.Text.RegularExpressions.Regex.Match(source, @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
+            System.Text.RegularExpressions.Regex.Match(text, @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
 
-        Assert.That(match.Success, Is.True, "the helper names the CEF API version it selects");
+        Assert.That(match.Success, Is.True, $"{source} names the CEF API version it selects");
         Assert.That(int.Parse(match.Groups[1].Value), Is.EqualTo(CefPin.ApiVersion));
     }
 

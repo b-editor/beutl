@@ -737,6 +737,18 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>공유 미디어 폴더</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0}에 이미 파일이 있습니다. 다른 위치를 선택하세요.</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>다운로드 위치</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>다른 위치 선택…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>{0}을(를) 넣을 폴더 선택</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>공유 미디어 폴더로 사용</value>
   </data>

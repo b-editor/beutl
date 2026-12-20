@@ -737,6 +737,18 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>共享媒体文件夹</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} 中已有文件。请选择其他位置。</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>下载到</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>选择其他位置…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>选择用于存放 {0} 的文件夹</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>用作共享媒体文件夹</value>
   </data>

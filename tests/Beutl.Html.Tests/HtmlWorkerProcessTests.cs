@@ -154,6 +154,172 @@ public class HtmlWorkerProcessTests
         }
     }
 
+    // ---- Windows: the bootstrap that the worker is started through. The deploy is file work, so it runs anywhere. ----
+
+    private static string MakeCefWithBootstrap()
+    {
+        string cef = MakeFolder();
+        Directory.CreateDirectory(Path.Combine(cef, "Release"));
+        File.WriteAllText(Path.Combine(cef, "Release", "bootstrapc.exe"), "bootstrap");
+        return cef;
+    }
+
+    private static string MakeHostLibrary(string folder, string content)
+    {
+        string path = Path.Combine(folder, "Beutl.CefWorker.Host.dll");
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    [Test]
+    public void The_bootstrap_and_the_hosts_dll_are_copied_into_the_cef_folder_under_one_name_without_a_dot()
+    {
+        string cef = MakeCefWithBootstrap();
+        string app = MakeFolder();
+        try
+        {
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "host dll"), out string host), Is.True);
+
+            string release = Path.Combine(cef, "Release");
+            string stem = Path.GetFileNameWithoutExtension(host);
+            Assert.That(Path.GetDirectoryName(host), Is.EqualTo(release), "next to chrome_elf.dll");
+            Assert.That(stem, Does.Match("^BeutlCefHost-[0-9a-f]{12}$"), "no dot, which the bootstrap cuts the module's name at");
+            Assert.That(File.ReadAllText(host), Is.EqualTo("bootstrap"));
+            Assert.That(File.ReadAllText(Path.Combine(release, stem + ".dll")), Is.EqualTo("host dll"), "the DLL has the executable's name");
+            Assert.That(Directory.GetFiles(release, "*.tmp"), Is.Empty, "what was written beside the file was moved or removed");
+        }
+        finally
+        {
+            Directory.Delete(cef, recursive: true);
+            Directory.Delete(app, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_deployed_bootstrap_is_used_again_and_another_version_of_the_dll_gets_a_name_of_its_own()
+    {
+        string cef = MakeCefWithBootstrap();
+        string app = MakeFolder();
+        try
+        {
+            string library = MakeHostLibrary(app, "version 1");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string first), Is.True);
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string again), Is.True);
+            Assert.That(again, Is.EqualTo(first), "the same DLL gets the same copy");
+
+            MakeHostLibrary(app, "version 2");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string second), Is.True);
+
+            Assert.That(second, Is.Not.EqualTo(first), "a new version took over the old one's name");
+            Assert.That(File.Exists(first), Is.True, "a copy that was wanted a moment ago was taken away");
+            Assert.That(File.ReadAllText(Path.ChangeExtension(first, ".dll")), Is.EqualTo("version 1"));
+            Assert.That(File.ReadAllText(Path.ChangeExtension(second, ".dll")), Is.EqualTo("version 2"));
+        }
+        finally
+        {
+            Directory.Delete(cef, recursive: true);
+            Directory.Delete(app, recursive: true);
+        }
+    }
+
+    [Test]
+    public void Copies_that_nothing_has_asked_for_in_a_while_are_removed_and_the_other_files_are_left()
+    {
+        string cef = MakeCefWithBootstrap();
+        string app = MakeFolder();
+        try
+        {
+            string release = Path.Combine(cef, "Release");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 1"), out string old), Is.True);
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 2"), out string recent), Is.True);
+            string unrelated = Path.Combine(release, "BeutlCefHost-notes.txt");
+            File.WriteAllText(unrelated, "not a copy");
+            foreach (string path in new[] { old, Path.ChangeExtension(old, ".dll"), unrelated })
+            {
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddHours(-1));
+            }
+
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, MakeHostLibrary(app, "version 3"), out string current), Is.True);
+
+            Assert.That(File.Exists(old), Is.False, "an old copy was left");
+            Assert.That(File.Exists(Path.ChangeExtension(old, ".dll")), Is.False);
+            Assert.That(File.Exists(recent), Is.True, "a copy that was wanted a moment ago was taken away");
+            Assert.That(File.Exists(current), Is.True);
+            Assert.That(File.ReadAllText(unrelated), Is.EqualTo("not a copy"), "a file that is not a copy was touched");
+            Assert.That(File.Exists(Path.Combine(release, "bootstrapc.exe")), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(cef, recursive: true);
+            Directory.Delete(app, recursive: true);
+        }
+    }
+
+    [Test]
+    public void Nothing_is_deployed_without_the_bootstrap_or_without_the_dll()
+    {
+        string cef = MakeFolder();
+        string app = MakeFolder();
+        try
+        {
+            string library = MakeHostLibrary(app, "host dll");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out _), Is.False, "there is no bootstrap in the CEF folder");
+
+            string withBootstrap = MakeCefWithBootstrap();
+            try
+            {
+                Assert.That(HtmlWorkerProcess.TryDeployBootstrap(withBootstrap, Path.Combine(app, "missing.dll"), out _), Is.False);
+                Assert.That(Directory.GetFiles(Path.Combine(withBootstrap, "Release")), Has.Length.EqualTo(1), "something was left behind");
+            }
+            finally
+            {
+                Directory.Delete(withBootstrap, recursive: true);
+            }
+        }
+        finally
+        {
+            Directory.Delete(cef, recursive: true);
+            Directory.Delete(app, recursive: true);
+        }
+    }
+
+    [Test]
+    public void A_copy_that_a_running_worker_holds_is_no_obstacle_to_the_next_one()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("Only Windows keeps a running executable from being replaced.");
+        }
+
+        string cef = MakeCefWithBootstrap();
+        string app = MakeFolder();
+        try
+        {
+            string library = MakeHostLibrary(app, "host dll");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string host), Is.True);
+
+            // A process that runs a file holds it open for reading, with sharing that lets nothing write or delete it.
+            using var executable = new FileStream(host, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var dll = new FileStream(Path.ChangeExtension(host, ".dll"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string again), Is.True, "a second editor could not start its worker");
+            Assert.That(again, Is.EqualTo(host));
+
+            // A copy of another version that is old and in use is left, and does not fail the deploy of this one.
+            File.SetLastWriteTimeUtc(host, DateTime.UtcNow.AddHours(-1));
+            File.SetLastWriteTimeUtc(Path.ChangeExtension(host, ".dll"), DateTime.UtcNow.AddHours(-1));
+            MakeHostLibrary(app, "another version");
+            Assert.That(HtmlWorkerProcess.TryDeployBootstrap(cef, library, out string other), Is.True);
+            Assert.That(other, Is.Not.EqualTo(host));
+            Assert.That(File.Exists(host), Is.True, "a copy that is running was removed");
+        }
+        finally
+        {
+            Directory.Delete(cef, recursive: true);
+            Directory.Delete(app, recursive: true);
+        }
+    }
+
     private static (NamedPipeServerStream Host, NamedPipeClientStream Worker) ConnectPair()
     {
         string name = "bt-html-test-" + Guid.NewGuid().ToString("N")[..8];

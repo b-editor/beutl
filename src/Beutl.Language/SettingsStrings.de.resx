@@ -1205,23 +1205,8 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Entfernen</value>
   </data>
-  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Von Beutl Hosted Git herunterladen</value>
-  </data>
-  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
-    <value>Repository auswählen</value>
-  </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
     <value>Melde dich bei Beutl an, um geteilte Medienordner herunterzuladen.</value>
-  </data>
-  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>Keine geteilten Medienordner zum Herunterladen vorhanden.</value>
-  </data>
-  <data name="SharedMediaFolder_Loading" xml:space="preserve">
-    <value>Wird geladen…</value>
-  </data>
-  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>{0} wird heruntergeladen…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
     <value>{0} wurde auf diesen Computer heruntergeladen: {1}</value>
@@ -1231,6 +1216,42 @@
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>Repository: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_OnHostedGit" xml:space="preserve">
+    <value>Auf Beutl Hosted Git, noch nicht auf diesem Computer</value>
+  </data>
+  <data name="SharedMediaFolder_Download" xml:space="preserve">
+    <value>Herunterladen</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadNamed" xml:space="preserve">
+    <value>{0} herunterladen</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadingTo" xml:space="preserve">
+    <value>Wird heruntergeladen nach {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadPreparing" xml:space="preserve">
+    <value>Download wird vorbereitet…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadCanceling" xml:space="preserve">
+    <value>Wird abgebrochen…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadFailedOnRow" xml:space="preserve">
+    <value>Download fehlgeschlagen: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_FoundExisting" xml:space="preserve">
+    <value>Die {0} unter {1} wird verwendet</value>
+  </data>
+  <data name="SharedMediaFolder_MissingCanDownload" xml:space="preserve">
+    <value>Nicht auf diesem Computer (Sie können sie von Beutl Hosted Git herunterladen)</value>
+  </data>
+  <data name="SharedMediaFolder_CheckingHostedGit" xml:space="preserve">
+    <value>Beutl Hosted Git wird geprüft…</value>
+  </data>
+  <data name="SharedMediaFolder_HostedListFailed" xml:space="preserve">
+    <value>Ihre Ordner in Beutl Hosted Git konnten nicht geladen werden</value>
+  </data>
+  <data name="SharedMediaFolder_SyncedWithHostedGit" xml:space="preserve">
+    <value>Mit Beutl Hosted Git synchronisiert</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
     <value>In Beutl Hosted Git hochladen</value>

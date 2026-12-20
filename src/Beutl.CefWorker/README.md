@@ -202,7 +202,18 @@ permissions, downloads or context menus, and, where the operating system lets th
 - macOS: the sandbox is on. Chromium lets its processes read only the folder of the main bundle, so the host starts the worker
   through a link inside the CEF folder (`Beutl.CefWorker.<hash>`, one per deployed worker), and that folder holds CEF's
   framework and the helper apps it needs.
-- Windows: CEF's sandbox needs the executable to link its sandbox library, which a managed program cannot, so it is off.
+- Windows: on, where the worker is started through CEF's bootstrap. Since M138 the sandbox is set up by `bootstrapc.exe`, which
+  CEF ships in its `Release` folder: it loads a client DLL and calls it with the sandbox info, and a managed program cannot link
+  the sandbox library itself. `Beutl.CefWorker.Host.dll` (`native/cef-host`) is that DLL. In the browser process it starts this
+  assembly inside the bootstrap's process, as the application host does (`hostfxr_main_startupinfo`, found with nethost, so a
+  self-contained and a framework-dependent worker both work), and hands over the sandbox info in `BEUTL_SANDBOX_INFO`, which the
+  worker passes to `cef_initialize`. In every process CEF starts for a page it runs CEF's process entry point itself, so no .NET
+  runtime starts there. Renderers get a restricted token of the Untrusted integrity level in a job, the GPU process a Low one.
+  `HtmlWorkerProcess` starts the worker through a copy of the bootstrap that it makes in CEF's `Release` folder, because the
+  bootstrap needs `chrome_elf.dll` next to it and loads the DLL of its own name (`BeutlCefHost-<hash>.exe` and `.dll`, the hash
+  of the DLL; no dot, which the bootstrap cuts the name at). Where that start does not work, the worker is started from its own
+  executable without the sandbox, as before, and not through the bootstrap again by that host process. The bootstrap wants the
+  signatures of its executable, `chrome_elf.dll` and the DLL to agree: they are all unsigned (`docs/development/native-dependencies.md`).
 - Linux: on where the system lets a program without privileges make user namespaces. Chromium builds its sandbox in a zygote
   process that forks, and a .NET process cannot be forked, so a native helper (`Beutl.CefWorker.Helper`, `native/cef-host`) is the
   program CEF starts for the zygote and for every other process of a page: no .NET runtime runs in them. The worker asks the helper
@@ -227,7 +238,7 @@ it, as a .NET program on Unix has no way to change the one it starts children wi
 | --- | --- |
 | `Program.cs`, `WorkerHost.cs` | The browser process and the other roles of the same executable; the IPC handlers |
 | `Hosting/CefHost.cs` | CEF's settings, command line and the sandbox decision |
-| `Hosting/LinuxSandbox.cs`, `native/cef-host` | The helper that starts the sandbox's zygote on Linux, and the decision to use it |
+| `Hosting/LinuxSandbox.cs`, `Hosting/WindowsSandbox.cs`, `native/cef-host` | The helper that starts the sandbox's zygote on Linux and the DLL that CEF's bootstrap loads on Windows, and the decision to use them |
 | `Hosting/CefMainThread.cs` | The main thread, CEF's external message pump, and a `SynchronizationContext` for it |
 | `Hosting/PageSession.cs` | One page: open, wait for the contract, seek, paint barrier, variables |
 | `Hosting/PageHandlers.cs`, `PageFiles.cs` | The handlers CEF calls for a page, the request policy, and the page's files |
@@ -255,5 +266,5 @@ takes `w=;h=;scale=;times=;out=`. Environment variables for diagnosis:
 | `BEUTL_CEF_DIR` | Use this CEF folder instead of the installed one |
 | `BEUTL_CEF_LOG` | Write Chromium's log to this file |
 | `BEUTL_CEF_TRACE=1` | Log the timing of each step of a frame |
-| `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS and Linux |
+| `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS, Linux and Windows |
 | `BEUTL_HTML_SHARED_TEXTURE=0` | Read every frame into memory (read by the host, `CefHtmlPageProvider`) |

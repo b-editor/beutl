@@ -1205,23 +1205,8 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Xóa</value>
   </data>
-  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Tải xuống từ Beutl Hosted Git</value>
-  </data>
-  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
-    <value>Chọn kho lưu trữ</value>
-  </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
     <value>Đăng nhập vào Beutl để tải xuống các thư mục phương tiện chia sẻ.</value>
-  </data>
-  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>Không có thư mục phương tiện chia sẻ nào để tải xuống.</value>
-  </data>
-  <data name="SharedMediaFolder_Loading" xml:space="preserve">
-    <value>Đang tải…</value>
-  </data>
-  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>Đang tải xuống {0}…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
     <value>{0} đã được tải xuống máy tính này: {1}</value>
@@ -1231,6 +1216,42 @@
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>Kho lưu trữ: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_OnHostedGit" xml:space="preserve">
+    <value>Trên Beutl Hosted Git, chưa có trên máy tính này</value>
+  </data>
+  <data name="SharedMediaFolder_Download" xml:space="preserve">
+    <value>Tải xuống</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadNamed" xml:space="preserve">
+    <value>Tải xuống {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadingTo" xml:space="preserve">
+    <value>Đang tải xuống vào {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadPreparing" xml:space="preserve">
+    <value>Đang chuẩn bị tải xuống…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadCanceling" xml:space="preserve">
+    <value>Đang hủy…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadFailedOnRow" xml:space="preserve">
+    <value>Không thể tải xuống: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_FoundExisting" xml:space="preserve">
+    <value>Đang dùng {0} đã có tại {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MissingCanDownload" xml:space="preserve">
+    <value>Không có trên máy tính này (bạn có thể tải từ Beutl Hosted Git)</value>
+  </data>
+  <data name="SharedMediaFolder_CheckingHostedGit" xml:space="preserve">
+    <value>Đang kiểm tra Beutl Hosted Git…</value>
+  </data>
+  <data name="SharedMediaFolder_HostedListFailed" xml:space="preserve">
+    <value>Không thể tải các thư mục Beutl Hosted Git của bạn</value>
+  </data>
+  <data name="SharedMediaFolder_SyncedWithHostedGit" xml:space="preserve">
+    <value>Đã đồng bộ với Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
     <value>Tải lên Beutl Hosted Git</value>
