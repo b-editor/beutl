@@ -315,8 +315,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
         if (desired.TryGetPropertyValue("Groups", out JsonNode? groupsNode))
         {
-            scene.Groups.Clear();
             HashSet<Guid> elementIds = scene.Children.Select(element => element.Id.Value).ToHashSet();
+            var groups = new List<ImmutableHashSet<Guid>>();
             foreach (string group in groupsNode?.Deserialize<string[]>() ?? [])
             {
                 HashSet<Guid> ids = group
@@ -326,9 +326,11 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                     .ToHashSet();
                 if (ids.Count >= 2)
                 {
-                    scene.Groups.Add(ids.ToImmutableHashSet());
+                    groups.Add(ids.ToImmutableHashSet());
                 }
             }
+
+            ApplyGroups(scene.Groups, groups);
         }
         else
         {
@@ -337,6 +339,71 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             scene.Groups.Clear();
         }
     }
+
+    // Brings the groups to the document's, changing only what differs: a group the document still holds stays the same
+    // object and in its place, so a document that holds every group as it is records nothing, and an edit of one group
+    // records that group alone. The list ends in the document's order.
+    private static void ApplyGroups(IListProperty<ImmutableHashSet<Guid>> groups, IReadOnlyList<ImmutableHashSet<Guid>> desired)
+    {
+        // How many groups of each member set the document holds, to keep that many of the groups there now.
+        var wanted = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (ImmutableHashSet<Guid> group in desired)
+        {
+            string key = GroupKey(group);
+            wanted[key] = wanted.GetValueOrDefault(key) + 1;
+        }
+
+        var keep = new bool[groups.Count];
+        for (int index = 0; index < groups.Count; index++)
+        {
+            string key = GroupKey(groups[index]);
+            if (wanted.GetValueOrDefault(key) > 0)
+            {
+                wanted[key]--;
+                keep[index] = true;
+            }
+        }
+
+        for (int index = groups.Count - 1; index >= 0; index--)
+        {
+            if (!keep[index])
+            {
+                groups.RemoveAt(index);
+            }
+        }
+
+        // Every group left is one the document holds. In the document's order, a group that is not in its place is moved
+        // there, and one the scene lacks is inserted.
+        for (int index = 0; index < desired.Count; index++)
+        {
+            if (index < groups.Count && groups[index].SetEquals(desired[index]))
+            {
+                continue;
+            }
+
+            int found = -1;
+            for (int later = index + 1; later < groups.Count; later++)
+            {
+                if (groups[later].SetEquals(desired[index]))
+                {
+                    found = later;
+                    break;
+                }
+            }
+
+            if (found >= 0)
+            {
+                Move((IList)groups, found, index);
+            }
+            else
+            {
+                groups.Insert(index, desired[index]);
+            }
+        }
+    }
+
+    // The members of a group in a fixed order, which tells equal groups apart from the others.
+    private static string GroupKey(ImmutableHashSet<Guid> group) => string.Join(':', group.Order());
 
     private void ApplyElement(Element element, JsonObject desired, bool isNew)
     {
@@ -574,7 +641,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     }
 
     // The populate would replace these values with new objects. A value saved as text is left out when unchanged, so no
-    // edit is recorded; a changed value of the same type and Id is taken out to apply in place and keep unknown members.
+    // edit is recorded, whatever its type: a class of an extension that has no value equality would otherwise be replaced
+    // by a new, equal object each time. A changed value of the same type and Id is taken out to apply in place and keep
+    // unknown members.
     private List<(CoreObject Value, JsonObject Desired)> TakeChangedValuesOfTheSameObject(
         CoreObject target, JsonObject payload)
     {
@@ -582,7 +651,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         JsonObject? current = null;
         foreach (IProperty property in target.Properties)
         {
-            if (!CoreObject.IsAutoSerialized(property) || property.Value is not CoreObject value)
+            // A string and a value type equal the value read from the same text, so the populate keeps them as they are.
+            if (!CoreObject.IsAutoSerialized(property) || property.Value is not { } held || held is string or ValueType)
             {
                 continue;
             }
@@ -598,7 +668,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
                     break;
                 // A member its type reads itself may be set even when left out of the payload, so the populate reads it.
-                case JsonObject json when value is not (IFallback or IEnumerable)
+                case JsonObject json when held is CoreObject value
+                                          && value is not (IFallback or IEnumerable)
                                           && CoreSerializer.ResolveActualType(json, property.ValueType) == value.GetType()
                                           && IdentityMatches(value, json)
                                           && !JsonNode.DeepEquals(SerializeCurrent(value), json):
