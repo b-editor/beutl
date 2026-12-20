@@ -116,18 +116,18 @@
     <value>{0} fichiers</value>
   </data>
   <data name="CloneFolder" xml:space="preserve">
-    <value>Cloner</value>
+    <value>Télécharger</value>
   </data>
   <data name="CloningFolder" xml:space="preserve">
-    <value>Clonage de {0}…</value>
+    <value>Téléchargement de {0}…</value>
   </data>
   <data name="CloneSignInRequired" xml:space="preserve">
-    <value>Connectez-vous à Beutl pour cloner {0}.</value>
+    <value>Connectez-vous à Beutl pour télécharger {0}.</value>
   </data>
   <data name="CloneFailed" xml:space="preserve">
-    <value>Impossible de cloner {0} : {1}</value>
+    <value>Impossible de télécharger {0} : {1}</value>
   </data>
   <data name="RemoteMismatch" xml:space="preserve">
-    <value>{0} sur cet ordinateur provient de {1}, mais ce projet indique {2}. Beutl utilise le dossier de cet ordinateur et enregistre son dépôt distant à l'enregistrement suivant.</value>
+    <value>{0} sur cet ordinateur provient de {1}, mais ce projet indique {2}. Beutl utilise le dossier de cet ordinateur et mettra à jour le lien enregistré lors du prochain enregistrement.</value>
   </data>
 </root>

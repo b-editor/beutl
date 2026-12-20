@@ -116,18 +116,18 @@
     <value>{0} tệp</value>
   </data>
   <data name="CloneFolder" xml:space="preserve">
-    <value>Clone</value>
+    <value>Tải xuống</value>
   </data>
   <data name="CloningFolder" xml:space="preserve">
-    <value>Đang clone {0}…</value>
+    <value>Đang tải xuống {0}…</value>
   </data>
   <data name="CloneSignInRequired" xml:space="preserve">
-    <value>Hãy đăng nhập Beutl để clone {0}.</value>
+    <value>Đăng nhập vào Beutl để tải xuống {0}.</value>
   </data>
   <data name="CloneFailed" xml:space="preserve">
-    <value>Không thể clone {0}: {1}</value>
+    <value>Không thể tải xuống {0}: {1}</value>
   </data>
   <data name="RemoteMismatch" xml:space="preserve">
-    <value>{0} trên máy tính này đến từ {1}, nhưng dự án này ghi {2}. Beutl dùng thư mục trên máy tính này và ghi lại kho từ xa của nó trong lần lưu tiếp theo.</value>
+    <value>{0} trên máy tính này đến từ {1}, nhưng dự án này ghi {2}. Beutl sẽ dùng thư mục trên máy tính này và cập nhật liên kết đã lưu ở lần lưu tiếp theo.</value>
   </data>
 </root>

@@ -834,7 +834,7 @@
     <value>Pasta de mídia compartilhada "{0}" adicionada.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Não foi possível fazer push de {0} para o seu remoto. O projeto usa estes arquivos da pasta: {1}</value>
+    <value>Não foi possível enviar {0} para o remoto. O projeto usa estes arquivos dessa pasta: {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>mais {0}</value>
@@ -3035,7 +3035,7 @@ Exemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Não há nada de novo para registrar.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Commit</value>
+    <value>Registrar</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>A versão foi registrada.</value>
@@ -3141,13 +3141,13 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Somente remoto</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} à frente, {1} atrás</value>
+    <value>{0} para enviar, {1} para baixar</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} arquivo(s) alterado(s)</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Árvore de trabalho limpa</value>
+    <value>Nenhuma alteração não registrada</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Carregar mais</value>
@@ -3207,7 +3207,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Este projeto compartilha um repositório com outros arquivos. Alternar branches faz checkout do repositório inteiro, então arquivos fora do projeto também mudam.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>O projeto será fechado e reaberto após o pull de atualizações fast-forward, e o histórico atual de desfazer será limpo. As alterações não salvas são salvas primeiro, guardadas em um stash do Git durante o pull e restauradas depois. Continuar?</value>
+    <value>O projeto será fechado e reaberto após baixar as alterações mais recentes, limpando o histórico de desfazer atual. Alterações não salvas são salvas primeiro, guardadas temporariamente durante a atualização e restauradas em seguida. Continuar?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>As operações de branch e de remoto se aplicam ao repositório que contém o projeto: {0}</value>
@@ -3228,7 +3228,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Atualizado</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Publicar branch…</value>
+    <value>Enviar branch…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Pull ↓{0}</value>
@@ -3255,7 +3255,7 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
     <value>Aplicando as alterações do remoto…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Criando commit…</value>
+    <value>Registrando versão…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Restaurando versão…</value>
@@ -4939,25 +4939,25 @@ quando o registro do histórico está ativado.</value>
     <value>Conectar</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Conectar e publicar</value>
+    <value>Conectar e enviar</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Criar e conectar</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Criar e publicar</value>
+    <value>Criar e enviar</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Isto substituirá o origin atual.</value>
+    <value>Isso substituirá o remoto atual.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>O origin atual mudou. Reabra a caixa de diálogo para revisá-lo antes de conectar.</value>
+    <value>O remoto atual mudou. Reabra a caixa de diálogo para revisá-lo antes de conectar.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>O origin já está configurado. Use Push para publicar nele.</value>
+    <value>Um remoto já está configurado. Use Push para enviar para ele.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>O Git enviaria para um repositório diferente. Verifique as URLs de push do origin antes de conectar.</value>
+    <value>O Git enviaria para um repositório diferente. Verifique as URLs de envio do remoto antes de conectar.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Entrar no Beutl</value>
@@ -5134,10 +5134,10 @@ quando o registro do histórico está ativado.</value>
     <value>Limpar cache local do Git LFS…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Remover cópias antigas em cache somente depois de verificar que o origin as tem? Isso não altera arquivos do projeto, histórico nem o armazenamento remoto. Abrir snapshots mais antigos pode exigir um download.</value>
+    <value>Remover cópias antigas em cache somente após confirmar que o remoto as possui? Isso não altera os arquivos do projeto, o histórico nem o espaço remoto. Abrir instantâneos antigos pode exigir um novo download.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Verificando o cache local do LFS em relação ao origin…</value>
+    <value>Verificando o cache local de LFS em relação ao remoto…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>A limpeza do cache local do Git LFS foi concluída. O armazenamento remoto não foi alterado.</value>

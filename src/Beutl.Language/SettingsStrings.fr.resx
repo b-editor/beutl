@@ -1233,21 +1233,21 @@
     <value>Dépôt : {0}</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
-    <value>Publier sur Beutl Hosted Git</value>
+    <value>Téléverser sur Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_Publishing" xml:space="preserve">
-    <value>Publication de {0}…</value>
+    <value>Téléversement de {0}…</value>
   </data>
   <data name="SharedMediaFolder_Published" xml:space="preserve">
-    <value>{0} est sur Beutl Hosted Git : {1}</value>
+    <value>{0} a été téléversé sur Beutl Hosted Git : {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishSignIn" xml:space="preserve">
-    <value>Connectez-vous à Beutl pour publier {0}.</value>
+    <value>Connectez-vous à Beutl pour téléverser {0}.</value>
   </data>
   <data name="SharedMediaFolder_PublishInsideRepository" xml:space="preserve">
-    <value>{0} se trouve dans un autre dépôt Git, donc Beutl ne le publie pas séparément.</value>
+    <value>{0} se trouve dans un autre dépôt Git, donc Beutl ne le téléverse pas séparément.</value>
   </data>
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
-    <value>Impossible de publier {0} : {1}</value>
+    <value>Impossible de téléverser {0} : {1}</value>
   </data>
 </root>

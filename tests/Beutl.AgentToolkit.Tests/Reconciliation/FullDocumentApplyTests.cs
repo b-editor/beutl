@@ -184,8 +184,7 @@ public sealed class FullDocumentApplyTests
         Assert.That(scene.Groups, Is.Empty);
     }
 
-    // Applying a document rebuilds Scene.Groups: it clears the list, then adds each desired group.
-    // Scene.Groups is a plain CoreList, so the Clear is notified as a Reset.
+    // Applying a document removes the groups of Scene.Groups that it no longer holds and adds the new ones.
     [Test]
     public void Undoing_an_agent_edit_restores_the_scene_groups_it_replaced()
     {

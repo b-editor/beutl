@@ -834,7 +834,7 @@
     <value>Dossier de médias partagé « {0} » ajouté.</value>
   </data>
   <data name="SharedMediaFolder_PushFailed" xml:space="preserve">
-    <value>Impossible d'envoyer {0} vers son distant. Le projet utilise ces fichiers de ce dossier : {1}</value>
+    <value>Impossible de téléverser {0} vers le dépôt distant. Le projet utilise ces fichiers qui s'y trouvent : {1}</value>
   </data>
   <data name="SharedMediaFolder_MoreFiles" xml:space="preserve">
     <value>{0} de plus</value>
@@ -2912,7 +2912,7 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Suivre l'historique avec Git</value>
   </data>
   <data name="VersionControl_Commit" xml:space="preserve">
-    <value>Valider une version…</value>
+    <value>Enregistrer une version…</value>
   </data>
   <data name="VersionControl_Push" xml:space="preserve">
     <value>Envoyer</value>
@@ -3035,7 +3035,7 @@ Exemple : GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
     <value>Il n'y a rien de nouveau à enregistrer.</value>
   </data>
   <data name="VersionControl_CommitNow" xml:space="preserve">
-    <value>Valider</value>
+    <value>Enregistrer</value>
   </data>
   <data name="VersionControl_CommitCreated" xml:space="preserve">
     <value>La version a été enregistrée.</value>
@@ -3141,13 +3141,13 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Distante uniquement</value>
   </data>
   <data name="VersionControl_AheadBehindFormat" xml:space="preserve">
-    <value>{0} en avance, {1} en retard</value>
+    <value>{0} à envoyer, {1} à récupérer</value>
   </data>
   <data name="VersionControl_DirtySummaryFormat" xml:space="preserve">
     <value>{0} fichier(s) modifié(s)</value>
   </data>
   <data name="VersionControl_WorktreeClean" xml:space="preserve">
-    <value>Arbre de travail propre</value>
+    <value>Aucune modification non versionnée</value>
   </data>
   <data name="VersionControl_LoadMore" xml:space="preserve">
     <value>Charger plus</value>
@@ -3207,7 +3207,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Ce projet partage un dépôt avec d'autres fichiers. Changer de branche extrait l'ensemble du dépôt, donc les fichiers extérieurs au projet changent aussi.</value>
   </data>
   <data name="VersionControl_PullConfirmation" xml:space="preserve">
-    <value>Le projet sera fermé puis rouvert après la récupération des mises à jour en avance rapide, et l'historique d'annulation actuel sera effacé. Les modifications non enregistrées sont d'abord enregistrées, mises de côté dans un stash Git pendant la récupération, puis restaurées ensuite. Continuer ?</value>
+    <value>Le projet sera fermé puis rouvert après la récupération des dernières modifications, ce qui effacera l'historique d'annulation actuel. Les modifications non enregistrées sont d'abord enregistrées, mises de côté temporairement pendant la récupération, puis restaurées. Continuer ?</value>
   </data>
   <data name="VersionControl_EnclosingRepositoryScopeFormat" xml:space="preserve">
     <value>Les opérations de branche et de dépôt distant s'appliquent au dépôt englobant : {0}</value>
@@ -3228,7 +3228,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>À jour</value>
   </data>
   <data name="VersionControl_PublishBranch" xml:space="preserve">
-    <value>Publier la branche…</value>
+    <value>Téléverser la branche…</value>
   </data>
   <data name="VersionControl_PullCountFormat" xml:space="preserve">
     <value>Récupérer ↓{0}</value>
@@ -3255,7 +3255,7 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
     <value>Application des modifications distantes…</value>
   </data>
   <data name="VersionControl_Committing" xml:space="preserve">
-    <value>Création du commit…</value>
+    <value>Enregistrement de la version…</value>
   </data>
   <data name="VersionControl_Restoring" xml:space="preserve">
     <value>Restauration de la version…</value>
@@ -4939,25 +4939,25 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Connecter</value>
   </data>
   <data name="HostedGit_ConnectAndPublish" xml:space="preserve">
-    <value>Connecter et publier</value>
+    <value>Connecter et téléverser</value>
   </data>
   <data name="HostedGit_CreateAndConnect" xml:space="preserve">
     <value>Créer et connecter</value>
   </data>
   <data name="HostedGit_CreateAndPublish" xml:space="preserve">
-    <value>Créer et publier</value>
+    <value>Créer et téléverser</value>
   </data>
   <data name="HostedGit_ReplaceOrigin" xml:space="preserve">
-    <value>Cela remplacera l'origin actuel.</value>
+    <value>Cela remplacera le dépôt distant actuel.</value>
   </data>
   <data name="HostedGit_OriginChanged" xml:space="preserve">
-    <value>L'origin actuel a changé. Rouvrez la boîte de dialogue pour le vérifier avant de vous connecter.</value>
+    <value>Le dépôt distant actuel a changé. Rouvrez la boîte de dialogue pour le vérifier avant de vous connecter.</value>
   </data>
   <data name="HostedGit_OriginAlreadyConfigured" xml:space="preserve">
-    <value>L'origin est déjà configuré. Utilisez Envoyer pour y publier.</value>
+    <value>Un dépôt distant est déjà configuré. Utilisez Envoyer pour y téléverser.</value>
   </data>
   <data name="HostedGit_PushDestinationMismatch" xml:space="preserve">
-    <value>Git enverrait vers un autre dépôt. Vérifiez les URL d'envoi de l'origin avant de vous connecter.</value>
+    <value>Git enverrait vers un autre dépôt. Vérifiez les URL d'envoi du dépôt distant avant de vous connecter.</value>
   </data>
   <data name="HostedGit_SignIn" xml:space="preserve">
     <value>Connectez-vous à Beutl</value>
@@ -5134,10 +5134,10 @@ lorsque l'enregistrement de l'historique est activé.</value>
     <value>Nettoyer le cache Git LFS local…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsConfirm" xml:space="preserve">
-    <value>Supprimer les anciennes copies en cache uniquement après avoir vérifié que l'origin les possède ? Cela ne modifie ni les fichiers du projet, ni l'historique, ni le stockage distant. L'ouverture d'anciens instantanés peut nécessiter un téléchargement.</value>
+    <value>Supprimer les anciennes copies en cache uniquement après avoir vérifié qu'elles sont présentes sur le dépôt distant ? Les fichiers du projet, l'historique et l'espace distant restent inchangés. L'ouverture d'anciens instantanés peut nécessiter un téléchargement.</value>
   </data>
   <data name="VersionControl_PruneLocalLfsChecking" xml:space="preserve">
-    <value>Vérification du cache LFS local par rapport à l'origin…</value>
+    <value>Vérification du cache LFS local par rapport au dépôt distant…</value>
   </data>
   <data name="VersionControl_PruneLocalLfsDone" xml:space="preserve">
     <value>Le nettoyage du cache Git LFS local est terminé. Le stockage distant n'a pas été modifié.</value>
