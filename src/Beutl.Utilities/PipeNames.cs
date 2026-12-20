@@ -23,6 +23,11 @@ namespace Beutl.Utilities;
 /// alone, and in a shared one such as <c>/tmp</c> another user could take a predictable name (the link broker's is a hash) before
 /// the application does.
 /// </para>
+/// <para>
+/// A program that Beutl starts can make sockets of its own in its temporary folder, and be stopped by the same limit: Chromium
+/// makes one for the lock on its profile and ends the browser process where the path of it is too long.
+/// <see cref="ShortTemporaryFolderFor(string)"/> gives such a program the same short folder as its temporary folder.
+/// </para>
 /// </remarks>
 internal static partial class PipeNames
 {
@@ -72,20 +77,63 @@ internal static partial class PipeNames
             return name;
         }
 
+        string problem = $"The pipe '{name}' would be the socket '{defaultPath}', which is longer than a socket's path can be";
+        return Path.Combine(EnsureShortFolder(shortParent, problem), name);
+    }
+
+    /// <summary>
+    /// The temporary folder to start a program with, so that the socket it makes at <paramref name="socketPath"/>, a path inside
+    /// that folder, can be made: null where the temporary folder of this process is not too long for it, and otherwise the private
+    /// short folder that a pipe is moved to.
+    /// </summary>
+    /// <exception cref="IOException">The socket would not fit in the temporary folder, and the short folder cannot be used.</exception>
+    internal static string? ShortTemporaryFolderFor(string socketPath)
+        => ShortTemporaryFolderFor(socketPath, Path.GetTempPath(), ShortParent);
+
+    /// <summary>
+    /// <see cref="ShortTemporaryFolderFor(string)"/> for a temporary folder that is not this process's, and a folder other than
+    /// <c>/tmp</c> to hold the short one in. For tests.
+    /// </summary>
+    internal static string? ShortTemporaryFolderFor(string socketPath, string temporaryFolder, string shortParent)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(socketPath);
+        ArgumentNullException.ThrowIfNull(temporaryFolder);
+        ArgumentException.ThrowIfNullOrEmpty(shortParent);
+
+        if (OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        string defaultPath = Path.Combine(temporaryFolder, socketPath);
+        if (FitsInSocketAddress(defaultPath))
+        {
+            return null;
+        }
+
+        return EnsureShortFolder(shortParent, $"The socket '{defaultPath}' would be longer than a socket's path can be");
+    }
+
+    /// <summary>The private short folder of the user, in <paramref name="shortParent"/>.</summary>
+    /// <param name="shortParent">Where the folder is kept.</param>
+    /// <param name="problem">What made the folder necessary, for the message of the exception if it cannot be used.</param>
+    /// <exception cref="IOException">The folder cannot be used.</exception>
+    [UnsupportedOSPlatform("windows")]
+    private static string EnsureShortFolder(string shortParent, string problem)
+    {
         string folder = "beutl-?";
         try
         {
             uint userId = GetEffectiveUserId();
             folder = "beutl-" + userId.ToString(CultureInfo.InvariantCulture);
-            return Path.Combine(EnsurePrivateFolder(shortParent, folder, userId), name);
+            return EnsurePrivateFolder(shortParent, folder, userId);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException
                                        or EntryPointNotFoundException or DllNotFoundException)
         {
             throw new IOException(
-                $"The pipe '{name}' would be the socket '{defaultPath}', which is longer than a socket's path can be, and the folder "
-                + $"'{Path.Combine(shortParent, folder)}' that Beutl keeps such sockets in cannot be used: {ex.Message} "
-                + "Shorten the TMPDIR of the process, or remove what is in the way.",
+                $"{problem}, and the folder '{Path.Combine(shortParent, folder)}' that Beutl keeps such sockets in cannot be used: "
+                + $"{ex.Message} Shorten the TMPDIR of the process, or remove what is in the way.",
                 ex);
         }
     }
