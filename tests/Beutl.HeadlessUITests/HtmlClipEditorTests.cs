@@ -15,20 +15,15 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics;
-using Beutl.Html;
-using Beutl.Language;
 using Beutl.Media.Source;
 using Beutl.PropertyAdapters;
-using Beutl.Services;
 using Beutl.Testing.Headless;
-using Beutl.ViewModels.Dialogs;
-using Beutl.Views.Dialogs;
 using Reactive.Bindings;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 
 namespace Beutl.HeadlessUITests;
 
-/// <summary>The editor of an HTML clip: picking a page, the variables that come with it, and the install dialog.</summary>
+/// <summary>The editor of an HTML clip: picking a page and the variables that come with it.</summary>
 [TestFixture]
 public sealed class HtmlClipEditorTests
 {
@@ -194,126 +189,5 @@ public sealed class HtmlClipEditorTests
         await Task.Delay(350);
         HeadlessTestHelpers.Render(3);
         HeadlessCapture.SaveIfRequested(window, "HtmlClip", "properties");
-    }
-
-    [AvaloniaTest]
-    public async Task An_installation_that_was_cancelled_or_failed_says_so_to_be_offered_again()
-    {
-        int notInstalled = 0;
-        using var cancelled = new HtmlRendererInstallDialogViewModel(
-            static (progress, cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken), () => notInstalled++);
-        cancelled.Start();
-        cancelled.Cancel();
-        await cancelled.Installation!;
-        Assert.That(notInstalled, Is.EqualTo(1), "a cancelled installation");
-
-        using var failed = new HtmlRendererInstallDialogViewModel(
-            static (progress, cancellationToken) => throw new IOException("There is no room left."), () => notInstalled++);
-        failed.Start();
-        await failed.Installation!;
-        Assert.That(notInstalled, Is.EqualTo(2), "a failed installation");
-
-        using var installed = new HtmlRendererInstallDialogViewModel(static (progress, cancellationToken) => Task.CompletedTask, () => notInstalled++);
-        installed.Start();
-        await installed.Installation!;
-        Assert.That(notInstalled, Is.EqualTo(2), "an installation that succeeded is not offered again");
-    }
-
-    [AvaloniaTest]
-    public void The_install_notification_comes_again_after_an_installation_that_ended_without_the_browser()
-    {
-        if (!CefInstaller.IsSupported)
-        {
-            Assert.Ignore("CEF is not offered for this operating system and processor.");
-        }
-
-        using var notifications = new NotificationCapture();
-        var policy = new HtmlRendererInstallPolicy(notifications);
-        string? previous = Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable);
-        // A folder that holds no CEF, so that none is installed.
-        Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, _directory);
-        try
-        {
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
-            Assert.That(notifications.All, Has.Count.EqualTo(1), "One notification, however many frames ask.");
-
-            policy.OfferAgain();
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
-            Assert.That(notifications.All, Has.Count.EqualTo(2), "After an installation that did not finish, the next page asks again.");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, previous);
-        }
-    }
-
-    [AvaloniaTest]
-    public void The_install_notification_comes_again_when_no_window_could_show_it()
-    {
-        if (!CefInstaller.IsSupported)
-        {
-            Assert.Ignore("CEF is not offered for this operating system and processor.");
-        }
-
-        var notifications = new HostlessNotifications();
-        var policy = new HtmlRendererInstallPolicy(notifications);
-        string? previous = Environment.GetEnvironmentVariable(CefInstallation.OverrideVariable);
-        // A folder that holds no CEF, so that none is installed.
-        Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, _directory);
-        try
-        {
-            // The first page asks, but nothing can show the question, which the service reports to the notification.
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
-            Assert.That(policy.TryEnsureInstalled(CancellationToken.None, out _), Is.False);
-
-            Assert.That(notifications.Shown, Is.EqualTo(2), "Nobody was asked by the first, so the next page asks again.");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(CefInstallation.OverrideVariable, previous);
-        }
-    }
-
-    // The real notification service with nothing behind it: it cannot show a notification, and says so to the notification.
-    private sealed class HostlessNotifications : INotificationService
-    {
-        private readonly NotificationService _service = new();
-
-        public int Shown { get; private set; }
-
-        public void Show(Notification notification)
-        {
-            Shown++;
-            _service.Show(notification);
-        }
-    }
-
-    [AvaloniaTest]
-    public void The_install_dialog_shows_the_progress_of_a_download()
-    {
-        ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
-        var window = new Window { Width = 640, Height = 360 };
-        using var host = new ControlHost(window);
-        // The dialog disposes the model when it closes.
-        var viewModel = new HtmlRendererInstallDialogViewModel();
-        viewModel.IsIndeterminate.Value = false;
-        viewModel.ProgressMax.Value = 312_500_000;
-        viewModel.ProgressValue.Value = 112_400_000;
-        viewModel.ProgressText.Value = string.Format(Strings.HtmlRendererDownloading, "107.2", "298");
-        var dialog = new HtmlRendererInstallDialog { DataContext = viewModel };
-
-        _ = dialog.ShowAsync(window);
-        HeadlessTestHelpers.Settle();
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(dialog.Title, Is.EqualTo(Strings.HtmlRendererInstallTitle));
-            Assert.That(dialog.CloseButtonText, Is.EqualTo(Strings.Cancel));
-        }
-
-        HeadlessCapture.SaveIfRequested(window, "HtmlClip", "install-dialog");
-        dialog.Hide();
-        HeadlessTestHelpers.Settle();
     }
 }

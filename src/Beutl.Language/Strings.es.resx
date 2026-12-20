@@ -533,15 +533,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>Renderizador HTML</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>Las páginas HTML se dibujan con Chromium, que aún no está instalado.</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>Instalar</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>Instalar el renderizador HTML</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>Las páginas HTML se dibujan con Chromium (CEF). Se descarga una sola vez del servidor de compilaciones de CEF, se comprueba con su suma de verificación y se conserva para usos posteriores.</value>
   </data>
@@ -556,9 +547,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>Extrayendo...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>El renderizador HTML está instalado.</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>No se pudo instalar el renderizador HTML: {0}</value>

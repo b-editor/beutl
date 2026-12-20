@@ -39,11 +39,13 @@ public sealed partial class TitleBarActivityIndicator : Control
     [
         TitleBarActivities.Output,
         TitleBarActivities.Update,
+        TitleBarActivities.HtmlRenderer,
         TitleBarActivities.AiJob,
         TitleBarActivities.Startup,
     ];
 
     private static readonly Geometry s_downloadArrow = CreateDownloadArrow();
+    private static readonly Geometry s_browserWindow = CreateBrowserWindow();
     private static readonly Geometry s_gear = CreateGear();
 
     private readonly FluentIcon _pulse;
@@ -58,6 +60,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     private double _shownSince;
     private double? _outputProgress;
     private double? _updateProgress;
+    private double? _rendererProgress;
     private bool _isUpdateInstalling;
     private Pen? _ringPen;
     private Pen? _trackPen;
@@ -99,6 +102,10 @@ public sealed partial class TitleBarActivityIndicator : Control
 
     [GeneratedStyledProperty]
     public partial bool IsUpdateInstalling { get; set; }
+
+    // From 0 to 1 while the browser that draws HTML clips downloads, and null otherwise.
+    [GeneratedStyledProperty]
+    public partial double? RendererProgress { get; set; }
 
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
     public partial IBrush? Foreground { get; set; }
@@ -144,6 +151,10 @@ public sealed partial class TitleBarActivityIndicator : Control
             _isUpdateInstalling = IsUpdateInstalling;
         }
 
+        // The download of the HTML renderer keeps its ring while it fades out, as the update's does.
+        if (Activities.HasFlag(TitleBarActivities.HtmlRenderer))
+            _rendererProgress = RendererProgress;
+
         TitleBarActivities next = ChooseShown(time);
         if (next != _shown)
         {
@@ -179,7 +190,8 @@ public sealed partial class TitleBarActivityIndicator : Control
         if (change.Property == ActivitiesProperty
             || change.Property == OutputProgressProperty
             || change.Property == UpdateProgressProperty
-            || change.Property == IsUpdateInstallingProperty)
+            || change.Property == IsUpdateInstallingProperty
+            || change.Property == RendererProgressProperty)
         {
             // The hand-over happens on the next frame, which knows the time.
             RequestFrame();
@@ -339,7 +351,10 @@ public sealed partial class TitleBarActivityIndicator : Control
                     DrawDotWave(context, _time, accent);
                     break;
                 case TitleBarActivities.Update:
-                    DrawUpdate(context, foreground, accent);
+                    DrawDownload(context, foreground, accent, _updateProgress, _isUpdateInstalling, s_downloadArrow);
+                    break;
+                case TitleBarActivities.HtmlRenderer:
+                    DrawDownload(context, foreground, accent, _rendererProgress, installing: false, s_browserWindow);
                     break;
             }
         }
@@ -413,9 +428,11 @@ public sealed partial class TitleBarActivityIndicator : Control
         return new Point((DotPitch / 2) + (column * DotPitch), (DotPitch / 2) + (row * DotPitch));
     }
 
-    // A ring around a download arrow: it fills with the download's progress where that is known and spins
-    // where it is not, and the arrow turns into a spinning gear while the update installs.
-    private void DrawUpdate(DrawingContext context, IBrush foreground, IBrush accent)
+    // A ring around a glyph: it fills with the download's progress where that is known and spins where it is not,
+    // and the glyph turns into a spinning gear while the update installs. The update's glyph is a download arrow, and
+    // the HTML renderer's, which is the browser that draws HTML clips, is a window.
+    private void DrawDownload(
+        DrawingContext context, IBrush foreground, IBrush accent, double? downloadProgress, bool installing, Geometry glyph)
     {
         const double radius = 7.8;
         var center = new Point(9, 9);
@@ -423,7 +440,7 @@ public sealed partial class TitleBarActivityIndicator : Control
         _trackPen ??= new Pen(foreground, 1.6);
         _glyphPen ??= new Pen(foreground, 1.35, null, PenLineCap.Round, PenLineJoin.Round);
 
-        if (_isUpdateInstalling)
+        if (installing)
         {
             DrawSpinningArc(context, center, radius, _time, _ringPen);
             Matrix spin = Matrix.CreateRotation(_time * 2 * Math.PI / 3) * Matrix.CreateTranslation(center.X, center.Y);
@@ -432,7 +449,7 @@ public sealed partial class TitleBarActivityIndicator : Control
             return;
         }
 
-        if (_updateProgress is { } progress)
+        if (downloadProgress is { } progress)
         {
             using (context.PushOpacity(TrackOpacity))
                 context.DrawEllipse(null, _trackPen, center, radius, radius);
@@ -444,7 +461,7 @@ public sealed partial class TitleBarActivityIndicator : Control
             DrawSpinningArc(context, center, radius, _time, _ringPen);
         }
 
-        context.DrawGeometry(null, _glyphPen, s_downloadArrow);
+        context.DrawGeometry(null, _glyphPen, glyph);
     }
 
     // The progress ring's spin: the head runs ahead, then the tail catches up, while the whole arc turns.
@@ -516,6 +533,26 @@ public sealed partial class TitleBarActivityIndicator : Control
 
             ctx.BeginFigure(new Point(5.6, 13.4), false);
             ctx.LineTo(new Point(12.4, 13.4));
+            ctx.EndFigure(false);
+        }
+
+        return geometry;
+    }
+
+    // A small browser window: its frame and the bar along its top.
+    private static Geometry CreateBrowserWindow()
+    {
+        var geometry = new StreamGeometry();
+        using (StreamGeometryContext ctx = geometry.Open())
+        {
+            ctx.BeginFigure(new Point(5.4, 5.6), false);
+            ctx.LineTo(new Point(12.6, 5.6));
+            ctx.LineTo(new Point(12.6, 12.4));
+            ctx.LineTo(new Point(5.4, 12.4));
+            ctx.EndFigure(true);
+
+            ctx.BeginFigure(new Point(5.4, 8), false);
+            ctx.LineTo(new Point(12.6, 8));
             ctx.EndFigure(false);
         }
 

@@ -533,15 +533,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>HTML 渲染器</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>HTML 页面由 Chromium 绘制，但尚未安装。</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>安装</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>安装 HTML 渲染器</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>HTML 页面由 Chromium（CEF）绘制。它只会从 CEF 构建服务器下载一次，经校验和验证后保留供之后使用。</value>
   </data>
@@ -556,9 +547,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>正在解压...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>已安装 HTML 渲染器。</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>无法安装 HTML 渲染器：{0}</value>

@@ -102,15 +102,6 @@
   <data name="HtmlRendererTitle" xml:space="preserve">
     <value>HTMLレンダラー</value>
   </data>
-  <data name="HtmlRendererMissing" xml:space="preserve">
-    <value>HTMLページの描画にはChromiumが必要ですが、まだインストールされていません。</value>
-  </data>
-  <data name="HtmlRendererInstall" xml:space="preserve">
-    <value>インストール</value>
-  </data>
-  <data name="HtmlRendererInstallTitle" xml:space="preserve">
-    <value>HTMLレンダラーをインストール</value>
-  </data>
   <data name="HtmlRendererInstallDescription" xml:space="preserve">
     <value>HTMLページはChromium（CEF）で描画します。CEFのビルドサーバーから一度だけダウンロードし、チェックサムを検証して、以後も使い回します。</value>
   </data>
@@ -125,9 +116,6 @@
   </data>
   <data name="HtmlRendererExtracting" xml:space="preserve">
     <value>展開しています...</value>
-  </data>
-  <data name="HtmlRendererInstalled" xml:space="preserve">
-    <value>HTMLレンダラーをインストールしました。</value>
   </data>
   <data name="HtmlRendererInstallFailed" xml:space="preserve">
     <value>HTMLレンダラーをインストールできませんでした: {0}</value>

@@ -1,4 +1,5 @@
-﻿using Beutl.Extensibility;
+﻿using Beutl.Editor;
+using Beutl.Extensibility;
 using Beutl.IO;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -56,6 +57,14 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
         // Write only what the format holds: an audio-only file (.mp3, .wav) renders no frames.
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
+        if (videoEnabled)
+        {
+            // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
+            // and not on the first frame, which would hold up the preview that draws there.
+            await HtmlOutputPreparation.PrepareAsync(
+                Scene, new TimeRange(Scene.Start.Value, Scene.Duration.Value), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
+        }
+
         using var providers = ExportMediaProviders.Create(
             Scene,
             fonts,

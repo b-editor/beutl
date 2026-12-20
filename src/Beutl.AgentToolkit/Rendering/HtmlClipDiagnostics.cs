@@ -7,7 +7,7 @@ namespace Beutl.AgentToolkit.Rendering;
 
 internal static class HtmlClipDiagnostics
 {
-    // That the headless host downloaded CEF while this render waited for it, said once; null when it did not.
+    // That CEF was downloaded while this render waited for it (by the page it drew in the headless host, or before it drew in the editor), said once; null when it was not.
     public static string? TakeInstallNote(DecoderRegistry? decoders)
         => decoders?.HtmlPages is CefHtmlPageProvider { InstallPolicy: { } policy }
             ? policy.TakeInstallSummary()

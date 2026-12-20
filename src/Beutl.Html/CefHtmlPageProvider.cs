@@ -45,6 +45,22 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
     /// </summary>
     public bool UseSharedTextures { get; init; } = Environment.GetEnvironmentVariable(SharedTexturesVariable) != "0";
 
+    /// <summary>Whether CEF is not installed and a policy would install it, which an output render waits for before it draws pages.</summary>
+    public bool NeedsPreparationForOutput => _installPolicy is not null && !_client.Process.IsRuntimeInstalled;
+
+    /// <summary>
+    /// Has CEF installed before a render that writes its output draws, if it is not: the policy downloads it, or joins the download that
+    /// is under way, and this completes when that ends, off the thread that draws, so that the pages are not left empty. It does not
+    /// fail for a download that did not work; the pages then say why they could not be drawn.
+    /// </summary>
+    public async ValueTask PrepareForOutputAsync(CancellationToken cancellationToken)
+    {
+        if (NeedsPreparationForOutput)
+        {
+            await _installPolicy!.WaitForInstallAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -82,9 +98,15 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 }
 
                 asked = true;
-                if (!_installPolicy.TryEnsureInstalled(cancellationToken, out string? failure))
+                CefInstallResult result = _installPolicy.Ensure(cancellationToken);
+                if (!result.Installed)
                 {
-                    throw new HtmlPageException(failure ?? ex.Message, HtmlPageFailure.RendererMissing, ex);
+                    // A browser that is being downloaded is told apart from one that cannot be had: the page is drawn when it is
+                    // installed, and the engine does not report that as a failure.
+                    throw new HtmlPageException(
+                        result.Failure ?? ex.Message,
+                        result.Installing ? HtmlPageFailure.RendererInstalling : HtmlPageFailure.RendererMissing,
+                        ex);
                 }
             }
             catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
