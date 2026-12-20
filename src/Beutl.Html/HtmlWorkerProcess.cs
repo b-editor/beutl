@@ -225,6 +225,9 @@ public sealed class HtmlWorkerProcess : IDisposable
             }
             else
             {
+                // What kept the copies from being made, or from loading, will still be there at the next start: this process does
+                // not set them up again, as it does not start the bootstrap again after one that did not start.
+                _bootstrapDisabled = true;
                 sandbox = false;
             }
         }

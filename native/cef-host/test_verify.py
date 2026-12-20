@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import shutil
 import tempfile
@@ -19,13 +20,16 @@ class VerifyTests(unittest.TestCase):
         self.assertEqual(verify.verify(), [])
 
     def test_a_source_has_the_same_hash_with_crlf_line_ends(self):
-        # A checkout on Windows (core.autocrlf) has them, and the manifest was made from a checkout with LF.
-        source = verify.ROOT / 'linux' / 'beutl-cef-helper.c'
-        crlf = self.directory / 'beutl-cef-helper.c'
-        crlf.write_bytes(source.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
+        # A checkout on Windows (core.autocrlf) has CRLF, and the manifest was made from LF. The two files are written here from the
+        # same text, whichever line ends the checkout's own copy has.
+        text = (verify.ROOT / 'linux' / 'beutl-cef-helper.c').read_bytes().replace(b'\r\n', b'\n')
+        lf = self.directory / 'lf.c'
+        crlf = self.directory / 'crlf.c'
+        lf.write_bytes(text)
+        crlf.write_bytes(text.replace(b'\n', b'\r\n'))
 
-        self.assertNotEqual(verify.sha256(crlf), verify.sha256(source))
-        self.assertEqual(verify.source_sha256(crlf), verify.source_sha256(source))
+        self.assertNotEqual(verify.sha256(crlf), verify.sha256(lf))
+        self.assertEqual(verify.source_sha256(crlf), verify.source_sha256(lf))
 
     def test_a_binary_that_is_not_the_one_the_manifest_hashes_is_reported(self):
         binary = self.runtimes / 'linux-x64' / 'native' / 'Beutl.CefWorker.Helper'
@@ -85,6 +89,31 @@ class VerifyTests(unittest.TestCase):
         problems = verify.verify(self.runtimes)
 
         self.assertTrue(any('win-arm64' in p and 'nethost.json pins' in p for p in problems), problems)
+
+    def test_a_dll_built_with_nethost_files_from_the_command_line_is_reported(self):
+        manifest_path = self.runtimes / 'win-x64' / 'native' / 'manifest.json'
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        manifest['nethost'] = {'override': True, 'libnethost.lib': '0' * 64}
+        manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+
+        problems = verify.verify(self.runtimes)
+
+        self.assertTrue(any('win-x64' in p and 'override' in p and 'nethost.json pins' in p for p in problems), problems)
+
+    def test_the_manifest_names_the_nethost_files_that_a_build_was_given(self):
+        spec = importlib.util.spec_from_file_location('cef_host_build', verify.ROOT / 'build.py')
+        build = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(build)
+        folder = self.directory / 'nethost'
+        folder.mkdir()
+        (folder / 'libnethost.lib').write_bytes(b'not the pinned one')
+
+        given = build.nethost_record('win-x64', folder)
+        pinned = build.nethost_record('win-x64', None)
+
+        self.assertEqual(given, {'override': True, 'libnethost.lib': verify.sha256(folder / 'libnethost.lib')})
+        self.assertEqual(pinned['package'], 'microsoft.netcore.app.host.win-x64')
+        self.assertNotIn('override', pinned)
 
     def test_a_dll_of_the_other_architecture_is_reported(self):
         arm = self.runtimes / 'win-arm64' / 'native'

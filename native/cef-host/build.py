@@ -77,6 +77,17 @@ def fetch_nethost(rid):
     return folder
 
 
+def nethost_record(rid, override):
+    """What a manifest says about the nethost files its DLL was linked against: the pinned package, or, for files that the command
+    line supplied, that they were and the hash of the library. verify.py accepts only the pinned package, so a DLL built with
+    other files cannot be checked in unnoticed."""
+    if override:
+        return {'override': True, 'libnethost.lib': sha256(Path(override) / 'libnethost.lib')}
+
+    pin = json.loads((ROOT / 'windows' / 'nethost.json').read_text(encoding='utf-8'))
+    return {'package': pin['packages'][rid]['id'], 'version': pin['version']}
+
+
 def build_linux(rid, architecture, machines, output):
     if platform.system() != 'Linux' or platform.machine().lower() not in machines:
         raise SystemExit(f'{rid} has to be built on a Linux {architecture} machine, not {platform.system()} {platform.machine()}.')
@@ -126,8 +137,7 @@ def build_windows(rid, architecture, output, nethost):
         ], check=True)
 
     banner = subprocess.run(['cl'], capture_output=True, encoding='utf-8', errors='replace').stderr.splitlines()[0]
-    pin = json.loads((ROOT / 'windows' / 'nethost.json').read_text(encoding='utf-8'))
-    return {'compiler': banner, 'nethost': {'package': pin['packages'][rid]['id'], 'version': pin['version']}}
+    return {'compiler': banner, 'nethost': nethost_record(rid, nethost)}
 
 
 def main():

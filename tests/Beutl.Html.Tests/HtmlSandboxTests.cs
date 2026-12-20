@@ -257,6 +257,14 @@ public class HtmlSandboxTests
         {
             using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory, broken);
             await AssertDrawsFromTheWorkersOwnExecutable(process);
+
+            // The next start of this host process does not make the copies again: what kept the DLL from loading is still there.
+            RemoveDeployedCopies(broken);
+            process.Kill();
+            var client = new HtmlWorkerClient(process);
+            await using HtmlPage again = await OpenPage(client);
+            Assert.That(DeployedCopies(broken).Where(File.Exists), Is.Empty, "the bootstrap was set up again for the next start");
+            Assert.That(Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image), Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase);
         }
         finally
         {
@@ -294,13 +302,20 @@ public class HtmlSandboxTests
         Assert.That(Path.GetFileName(WindowsProcess.Read(process.ProcessId).Image), Is.EqualTo("Beutl.CefWorker.exe").IgnoreCase, "the worker runs from its own executable");
     }
 
-    // What a start left in the CEF folder: the copy of the bootstrap and of the library, named after the library's hash.
-    private static void RemoveDeployedCopies(string library)
+    // What a start leaves in the CEF folder: the copy of the bootstrap and of the library, named after the library's hash.
+    private static string[] DeployedCopies(string library)
     {
         string release = Path.Combine(CefTestEnvironment.Root!, "Release");
         string stem = "BeutlCefHost-" + Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(library)).AsSpan(0, 6));
-        TryDelete(Path.Combine(release, stem + ".exe"));
-        TryDelete(Path.Combine(release, stem + ".dll"));
+        return [Path.Combine(release, stem + ".exe"), Path.Combine(release, stem + ".dll")];
+    }
+
+    private static void RemoveDeployedCopies(string library)
+    {
+        foreach (string path in DeployedCopies(library))
+        {
+            TryDelete(path);
+        }
     }
 
     private static void TryDelete(string path)
