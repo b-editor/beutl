@@ -49,6 +49,12 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def source_sha256(path):
+    """The hash of a source file with its line ends as LF. A checkout on Windows may have CRLF (core.autocrlf), and the manifest has
+    to name the same hash on every machine."""
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+
+
 def fetch_nethost(rid):
     """The folder with the nethost files of the pinned apphost pack for the RID, downloaded once and checked against its hash."""
     pin = json.loads((ROOT / 'windows' / 'nethost.json').read_text(encoding='utf-8'))
@@ -147,7 +153,7 @@ def main():
     manifest = {
         'sha256': sha256(output),
         'architectures': [architecture],
-        'source': {'file': source, 'sha256': sha256(ROOT / source)},
+        'source': {'file': source, 'sha256': source_sha256(ROOT / source)},
         **extra,
     }
     (folder / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
