@@ -137,11 +137,53 @@ internal static unsafe class CefHost
     /// Makes the folder that holds what CEF writes while it runs, which only this user can read: where the temporary folder is
     /// shared (Linux), a name that others can see is not enough.
     /// </summary>
+    /// <remarks>
+    /// Chromium makes its databases and caches in it as a page is opened, with many writes that wait for the disk (fsync). Where
+    /// <c>TMPDIR</c> is on another volume, such as an external disk, the speed of that volume becomes the page's: with the volume
+    /// busy a page took seconds to open instead of a tenth of one (#5823). On macOS the folder is therefore made in the system's own
+    /// folder for the user's temporary files first, and in <c>TMPDIR</c> only where that fails.
+    /// </remarks>
+    /// <exception cref="IOException">The folder could not be made anywhere, and the message says where it tried and why.</exception>
     internal static string CreateProfileDirectory()
+        => CreateProfileDirectory(ProfileRoots(Path.GetTempPath(), DarwinPaths.GetUserTemporaryDirectory()));
+
+    /// <summary>Makes the profile folder in the first of <paramref name="roots"/> that can hold it.</summary>
+    /// <exception cref="IOException">The folder could not be made in any of them, and the message says where it tried and why.</exception>
+    internal static string CreateProfileDirectory(IReadOnlyList<string> roots)
+    {
+        List<string>? failures = null;
+        foreach (string root in roots)
+        {
+            try
+            {
+                return CreateProfileDirectoryIn(root);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                (failures ??= []).Add($"'{root}': {ex.Message}");
+            }
+        }
+
+        throw new IOException("CEF has nowhere to keep its files while it runs. " + string.Join(" ", failures!));
+    }
+
+    /// <summary>
+    /// Where the profile folder may be made, in the order to try: the system's folder for the user's temporary files, where
+    /// there is one, then the temporary folder of the process.
+    /// </summary>
+    internal static string[] ProfileRoots(string temporaryFolder, string? systemTemporaryFolder)
+        => systemTemporaryFolder is null || SameFolder(systemTemporaryFolder, temporaryFolder)
+            ? [temporaryFolder]
+            : [systemTemporaryFolder, temporaryFolder];
+
+    private static bool SameFolder(string a, string b)
+        => string.Equals(Path.TrimEndingDirectorySeparator(a), Path.TrimEndingDirectorySeparator(b), StringComparison.Ordinal);
+
+    private static string CreateProfileDirectoryIn(string root)
     {
         while (true)
         {
-            string path = Path.Combine(Path.GetTempPath(), "bc-" + Guid.NewGuid().ToString("N"));
+            string path = Path.Combine(root, "bc-" + Guid.NewGuid().ToString("N"));
             if (Directory.Exists(path) || File.Exists(path))
             {
                 continue;
