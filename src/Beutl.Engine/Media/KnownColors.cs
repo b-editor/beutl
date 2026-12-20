@@ -30,7 +30,7 @@ internal static class KnownColors
             }
         }
 
-        s_knownColorNames = knownColorNames.ToFrozenDictionary();
+        s_knownColorNames = knownColorNames.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
         s_knownColors = knownColors.ToFrozenDictionary();
     }
 
