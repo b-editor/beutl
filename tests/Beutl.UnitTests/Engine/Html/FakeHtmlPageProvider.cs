@@ -1,4 +1,5 @@
-﻿using Beutl.Media;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Media;
 using Beutl.Media.Html;
 
 namespace Beutl.UnitTests.Engine.Html;
@@ -12,6 +13,8 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
     private readonly Lock _lock = new();
     private int _disposedPages;
     private int _paintOrderQueries;
+    private int _active;
+    private int _mostActive;
 
     public List<HtmlPageRequest> Opened { get; } = [];
 
@@ -58,6 +61,45 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
     public int DisposedPages => Volatile.Read(ref _disposedPages);
 
+    /// <summary>Whether the pages say that they are as they were when they drew a frame (<see cref="AsItWas"/>), as the browser's do.</summary>
+    public bool SupportsReuse { get; set; }
+
+    /// <summary>
+    /// Whether the page is as it was when it drew a frame at the first time, now that it is at the second; null says that it is not. The
+    /// pages are asked only about a frame that they drew themselves.
+    /// </summary>
+    public Func<double, double, bool>? AsItWas { get; set; }
+
+    /// <summary>The time of the frame that a page was asked about and the time it was asked to draw, in the sequence they were asked.</summary>
+    public List<(double Drawn, double Seconds)> ReuseQuestions { get; } = [];
+
+    /// <summary>How long a draw takes, which lets draws on several pages overlap.</summary>
+    public TimeSpan RenderDelay { get; set; }
+
+    /// <summary>How long a draw of some parts takes, in place of <see cref="RenderDelay"/> where it is set.</summary>
+    public Func<HtmlClipSet?, TimeSpan>? RenderDelayOf { get; set; }
+
+    /// <summary>The most draws that were under way at once, on any pages.</summary>
+    public int MostDrawsAtOnce => Volatile.Read(ref _mostActive);
+
+    /// <summary>The page, in the order the pages were opened from 0, of every draw: the time and the parts as in <see cref="RenderedParts"/>.</summary>
+    public List<(double Seconds, HtmlClipSet? Parts, int Page)> RenderedOn { get; } = [];
+
+    /// <summary>The frames that the pages drew, in the sequence they were drawn; a frame that was let go of is disposed.</summary>
+    public List<HtmlFrame> DrawnFrames { get; } = [];
+
+    /// <summary>How many of the frames that the pages drew are still in memory: held by the cache or by a clip that has not released it.</summary>
+    public int FramesInMemory
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return DrawnFrames.Count(f => !f.IsDisposed);
+            }
+        }
+    }
+
     public double? Duration { get; set; } = 2;
 
     public bool HasFrameContract { get; set; } = true;
@@ -87,8 +129,10 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
     public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
     {
+        int index;
         lock (_lock)
         {
+            index = Opened.Count;
             Opened.Add(request);
         }
 
@@ -97,7 +141,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             throw failure;
         }
 
-        return new Page(this, request);
+        return new Page(this, request, index);
     }
 
     /// <summary>The red channel a frame at <paramref name="seconds"/> is drawn with.</summary>
@@ -121,9 +165,53 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
         return bitmap;
     }
 
-    private sealed class Page(FakeHtmlPageProvider owner, HtmlPageRequest request) : IHtmlPage
+    private sealed class Page(FakeHtmlPageProvider owner, HtmlPageRequest request, int index) : IHtmlPage
     {
+        private readonly ConditionalWeakTable<HtmlFrame, StrongBox<double>> _drawnAt = new();
         private int _disposed;
+
+        public bool SupportsReuse => owner.SupportsReuse;
+
+        // The frames that this page drew are known by their time, which is what the page was at when it drew them.
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, CancellationToken cancellationToken)
+            => Drawn(HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken)), seconds);
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
+            => Drawn(clipId is null ? HtmlFrame.FromBitmap(Render(seconds, variablesJson, cancellationToken)) : HtmlFrame.FromBitmap(Render(seconds, variablesJson, clipId, cancellationToken)), seconds);
+
+        public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
+            => Drawn(HtmlFrame.FromBitmap(Render(seconds, variablesJson, clips, cancellationToken)), seconds);
+
+        public HtmlFrame? RenderFrameIfChanged(
+            double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            if (_drawnAt.TryGetValue(previous, out StrongBox<double>? drawn))
+            {
+                lock (owner._lock)
+                {
+                    owner.ReuseQuestions.Add((drawn.Value, seconds));
+                }
+
+                if (owner.AsItWas?.Invoke(drawn.Value, seconds) ?? false)
+                {
+                    return null;
+                }
+            }
+
+            return clips is null ? RenderFrame(seconds, variablesJson, cancellationToken) : RenderFrame(seconds, variablesJson, clips, cancellationToken);
+        }
+
+        private HtmlFrame Drawn(HtmlFrame frame, double seconds)
+        {
+            _drawnAt.AddOrUpdate(frame, new StrongBox<double>(seconds));
+            lock (owner._lock)
+            {
+                owner.DrawnFrames.Add(frame);
+            }
+
+            return frame;
+        }
 
         public bool HasFrameContract => owner.HasFrameContract;
 
@@ -142,6 +230,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
                 owner.Renders.Add((seconds, variablesJson));
                 owner.RenderedClips.Add((seconds, clipId));
                 owner.RenderedParts.Add((seconds, parts));
+                owner.RenderedOn.Add((seconds, parts, index));
             }
 
             return Draw(seconds, variablesJson, parts);
@@ -164,6 +253,7 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
             {
                 owner.Renders.Add((seconds, variablesJson));
                 owner.RenderedParts.Add((seconds, clips));
+                owner.RenderedOn.Add((seconds, clips, index));
             }
 
             return Draw(seconds, variablesJson, clips);
@@ -259,14 +349,33 @@ internal sealed class FakeHtmlPageProvider : IHtmlPageProvider
 
         private Bitmap Draw(double seconds, string? variablesJson, HtmlClipSet? parts)
         {
-            if (owner.RenderFailure?.Invoke(seconds, variablesJson) is { } failure)
+            int active = Interlocked.Increment(ref owner._active);
+            try
             {
-                throw failure;
-            }
+                int most;
+                while (active > (most = Volatile.Read(ref owner._mostActive)) && Interlocked.CompareExchange(ref owner._mostActive, active, most) != most)
+                {
+                }
 
-            return owner.DrawParts?.Invoke(request, seconds, parts)
-                ?? owner.Draw?.Invoke(request, seconds, variablesJson)
-                ?? DrawDefault(request, seconds);
+                TimeSpan delay = owner.RenderDelayOf?.Invoke(parts) ?? owner.RenderDelay;
+                if (delay > TimeSpan.Zero)
+                {
+                    Thread.Sleep(delay);
+                }
+
+                if (owner.RenderFailure?.Invoke(seconds, variablesJson) is { } failure)
+                {
+                    throw failure;
+                }
+
+                return owner.DrawParts?.Invoke(request, seconds, parts)
+                    ?? owner.Draw?.Invoke(request, seconds, variablesJson)
+                    ?? DrawDefault(request, seconds);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref owner._active);
+            }
         }
 
         public void Dispose()

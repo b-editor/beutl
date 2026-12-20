@@ -97,6 +97,61 @@ split. A backdrop filter's blur reads past the border of the box, where the brow
 backdrop filter has its backdrop filtered and then the clip blended. The last resort brings what is under the page to 8 bits of sRGB, so a
 value above 1 of an HDR scene is clamped in the page's area.
 
+### A page that is as it was
+
+A page that does not change from one frame to the next has no need to be drawn for each of them, and drawing it is slower than it
+looks: the browser is sent begin frames at 60 per second, and a page that has nothing new to paint and is asked again within about
+10 ms of its last paint takes two of them, 37 ms, however simple it is. So the worker tells, after the seek, whether the page is as it
+was when it drew the frame that the host holds, and draws nothing where it is.
+
+Every frame the worker draws has a `stamp`, and a request may carry the stamp of the frame of the same parts (`since`); the answer is
+the frame, or `unchanged`, which says that the frame of `since` is the frame of this time. What is compared is the state of the page,
+and a watch that the worker installs in every document before its scripts run keeps it. The state is a count that goes up whenever
+anything that can change a pixel is seen to have changed since the question before:
+
+- a write of the page's own scripts to the document (a `MutationObserver` of the whole document, with the old values, so that a write that
+  puts back what was there, and a text that is replaced by an equal one, are not a change);
+- a style sheet that is not what it was, or an animation that is not where it was (its phase, progress and iteration, which the seek sets);
+- a script that scrolled something, a form control that holds another value, a font that was added;
+- a style sheet that a script turned off or gave other media; the target and the composite mode of an animation, and the keyframes and
+  timing of an animation that a script made (`element.animate()`, `new Animation()`), which a script can replace while no rule, no node
+  and no progress changes. The keyframes of a CSS animation or transition are those of the style sheet, and are watched as part of it:
+  an `@keyframes` rule that is edited is a change, and `setKeyframes()` on one of these animations is not seen.
+
+The worker's own writes (the isolation style, the picture behind the clips) are left out. Whatever moves without a write, or is not seen,
+makes the page one that cannot be told, and its frames carry no stamp, so they are drawn every time as they were: a canvas, a video, an
+audio, a frame, a picture that can move (a GIF, APNG, WebP or AVIF, by its name or its type, in a `src`, a `srcset`, a `picture`, an SVG
+`image`, or a `url()` of a style sheet, of one that it imports, or of a `style` attribute; nothing says that a file of these kinds is
+still without decoding it), an animation that runs on its own, a callback of an animation frame that is pending (a loop that copies
+what the seek stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page
+would do it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
+`IntersectionObserver`), a style sheet of more than 4000 rules, more than 64 animations that a script made. The cases the watch does not
+see are a seek that defers its writes to a timer, state that is not written (focus, a selection, a popover), and `setKeyframes()` on a
+CSS animation or transition. The watch cannot see these, so a page that does one of them still has its frames stamped, and may be given
+the frame of an earlier time; `BEUTL_HTML_REUSE=0` in the environment of the worker (and of the engine) turns the question off for all
+pages. With `BEUTL_CEF_TRACE=1` the warnings of each frame say what the watch found.
+
+A page that shows an animated GIF or WebP in an `<img>` (of any size, and with no script) and is painted again after it has been left
+alone for a while (150 ms is enough) does not run its next animation frame, so that the frame times out after the frame timeout, 30 s (#5826).
+It is so on a worker that has no watch, and the watch does not change it. A picture that is hidden (`display: none`,
+`visibility: hidden`) or outside the viewport, a CSS `background-image`, and a still picture do not do it.
+
+The state is of the whole page: a page where one clip moves is drawn for every part of it that the scene asks for, and a page that holds
+still is drawn for none. A render over a picture of what is behind the clips is never taken for another.
+
+### Several renders at once
+
+The worker takes the requests of different pages side by side, and a page is one tab: two renders of one page wait for each other. A
+scene frame that asks for several renders (the groups that a Beutl element between two clips makes, each clip that a Beutl change draws
+alone) has them started together, and the engine opens a page a second time, in a lane of its own, when two renders of it are asked
+for at once, as many as `BEUTL_HTML_LANES` says (2 where the machine has the processors for it; `BEUTL_HTML_PARALLEL=0` is one, and
+nothing started together). The second tab is opened in the background and the frames that are asked for before it is open are drawn by
+the first, so that no frame waits for a browser to start. A lane is a browser tab that holds the memory of the page, so it is closed
+after 30 seconds without a frame (a timer closes it, so it is closed also where no frame is asked for any more), and no more than three of
+them are open in all, whatever pages they are of, besides the first tab of each page. The frames of the lanes are the same frames: a frame is kept by what it draws and when, and not by the tab that drew it. A part that is drawn over a picture of what
+is behind it is drawn when that picture is known, by the first tab. On Windows a texture of the GPU is opened by the render thread
+only, so the frames of the other lanes come as pixels.
+
 ## Frames as textures of the GPU
 
 Reading every frame back into memory (`OnPaint`) and uploading it again costs time, most where the GPU and the CPU do not share memory.

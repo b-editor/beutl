@@ -1,4 +1,5 @@
-﻿using Beutl.FFmpegIpc.Protocol.Messages;
+﻿using System.Runtime.CompilerServices;
+using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Html;
@@ -109,6 +110,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         private readonly HtmlSharedTextureKind? _kind;
 
+        // What the worker called each frame it drew, for the question whether the page is as it was when it drew it. A frame that is gone
+        // is not asked about.
+        private readonly ConditionalWeakTable<HtmlFrame, StampBox> _stamps = new();
+
         // Whether the frames are asked for as textures. A texture that this process could not open turns it off for the page.
         private bool _textures;
 
@@ -138,6 +143,23 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
 
         public bool SupportsBackdrop => true;
 
+        public bool SupportsReuse => true;
+
+        public HtmlFrame? RenderFrameIfChanged(
+            double seconds, string? variablesJson, HtmlClipSet? clips, HtmlFrame previous, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(previous);
+            long since = _stamps.TryGetValue(previous, out StampBox? known) ? known.Value : 0;
+            // A frame that is asked for again, because the texture of the first could not be opened, is not asked about.
+            bool asked = false;
+            return RenderFrameOrUnchanged(requirePixels =>
+            {
+                long compared = asked ? 0 : since;
+                asked = true;
+                return Draw(() => _page.RenderIfChangedAsync(seconds, variablesJson, clips, requirePixels, compared, cancellationToken), cancellationToken);
+            });
+        }
+
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
@@ -158,23 +180,33 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         }
 
         private HtmlFrame RenderFrame(Func<bool, HtmlPageFrame> render)
+            => RenderFrameOrUnchanged(requirePixels => render(requirePixels))
+               ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+
+        // Null where the page says that it is as it was at the frame that the render was asked to compare with.
+        private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPageFrame?> render)
         {
             // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
             if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
             {
-                HtmlPageFrame textured = render(false);
+                HtmlPageFrame? textured = render(false);
+                if (textured is null)
+                {
+                    return null;
+                }
+
                 using (textured)
                 {
                     Report(textured.Warnings);
                     if (textured.TakeSharedTexture() is not { } texture)
                     {
                         // The worker could not make a texture of this frame, and wrote the pixels.
-                        return HtmlFrame.FromBitmap(ToBitmap(textured));
+                        return Stamped(HtmlFrame.FromBitmap(ToBitmap(textured)), textured);
                     }
 
                     if (HtmlFrame.FromSharedTexture(texture) is { } opened)
                     {
-                        return opened;
+                        return Stamped(opened, textured);
                     }
                 }
 
@@ -183,7 +215,30 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
             }
 
-            return HtmlFrame.FromBitmap(ReadPixels(render(true)));
+            HtmlPageFrame? pixels = render(true);
+            if (pixels is null)
+            {
+                return null;
+            }
+
+            HtmlFrame frame = HtmlFrame.FromBitmap(ReadPixels(pixels));
+            return Stamped(frame, pixels);
+        }
+
+        // The stamp is what the worker answers to a question whether the page is as it was when it drew the frame.
+        private HtmlFrame Stamped(HtmlFrame frame, HtmlPageFrame drawn)
+        {
+            if (drawn.Stamp != 0)
+            {
+                _stamps.AddOrUpdate(frame, new StampBox(drawn.Stamp));
+            }
+
+            return frame;
+        }
+
+        private sealed class StampBox(long value)
+        {
+            public long Value { get; } = value;
         }
 
         public Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)

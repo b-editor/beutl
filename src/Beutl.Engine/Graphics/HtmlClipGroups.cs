@@ -137,7 +137,43 @@ internal sealed class HtmlGroupRegistry
             clip.AssignGroup(assignments is not null && assignments.TryGetValue(clip, out HtmlGroupAssignment? assignment) ? assignment : null);
         }
 
+        Prefetch(frame, clips);
         clips.Clear();
+    }
+
+    // The frames that the clips of this frame will ask for are drawn together, in the order the clips are drawn in, so that each of them
+    // costs the time of the longest and not the time of all. A frame that asks for one render has nothing to start together with.
+    private static void Prefetch(ReadOnlySpan<EngineObject.Resource> frame, HashSet<HtmlClip.Resource> clips)
+    {
+        Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>? jobs = null;
+        foreach (EngineObject.Resource resource in frame)
+        {
+            if (resource is HtmlClip.Resource html
+                && clips.Contains(html)
+                && html.TryGetFrameJob(out IHtmlPageProvider? provider, out HtmlFrameService.FrameJob job))
+            {
+                jobs ??= new Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>(ReferenceEqualityComparer.Instance);
+                if (!jobs.TryGetValue(provider, out List<HtmlFrameService.FrameJob>? list))
+                {
+                    jobs[provider] = list = [];
+                }
+
+                list.Add(job);
+            }
+        }
+
+        if (jobs is null)
+        {
+            return;
+        }
+
+        foreach ((IHtmlPageProvider provider, List<HtmlFrameService.FrameJob> list) in jobs)
+        {
+            if (list.Count >= 2)
+            {
+                HtmlFrameService.For(provider).Prefetch(list);
+            }
+        }
     }
 
     // A clip of a composition that Beutl changes, or that is drawn for itself for another reason, with something drawn behind it.

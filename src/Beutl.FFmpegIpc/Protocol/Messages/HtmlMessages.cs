@@ -120,6 +120,12 @@ public sealed class HtmlRenderFrameRequest
     public int BackdropWidth { get; set; }
 
     public int BackdropHeight { get; set; }
+
+    /// <summary>
+    /// The stamp of a frame of this page that the host still holds, which it draws again if the page changed and does not if it did not:
+    /// the render of the same parts of the page with the same variables, at a time when the page is as it was, is that frame. 0 draws.
+    /// </summary>
+    public long Since { get; set; }
 }
 
 /// <summary>A frame that the worker left in a texture of the GPU, which the host opens by its handle.</summary>
@@ -159,6 +165,18 @@ public sealed class HtmlRenderFrameResponse
     /// on the path that every system has.
     /// </summary>
     public HtmlSharedTextureDescription? SharedTexture { get; set; }
+
+    /// <summary>
+    /// What names this frame in a later <see cref="HtmlRenderFrameRequest.Since"/>; 0 when the page cannot tell, at this time, whether it
+    /// has changed since: it has a canvas, a video, an animation that runs on its own, or anything else that moves without the page's seek.
+    /// </summary>
+    public long Stamp { get; set; }
+
+    /// <summary>
+    /// The page is as it was when it drew the frame of <see cref="HtmlRenderFrameRequest.Since"/>, so nothing was drawn, and that frame is the
+    /// frame of this request.
+    /// </summary>
+    public bool Unchanged { get; set; }
 }
 
 /// <summary>Asks where the browser lays out some clips of a composition at one time, without drawing anything.</summary>

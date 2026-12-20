@@ -215,7 +215,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 frame = await mainThread.InvokeAsync(
                     () => entry.Session.RenderAsync(
                         request.Time, request.VariablesJson, selection, pointer + (nint)offset, checked((int)entry.FrameBytes),
-                        request.RequirePixels, backdrop, ct));
+                        request.RequirePixels, backdrop, request.Since, ct));
             }
             finally
             {
@@ -232,6 +232,8 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PaintMilliseconds = frame.PaintMilliseconds,
                 TotalMilliseconds = watch.Elapsed.TotalMilliseconds,
                 Warnings = [.. frame.Warnings],
+                Stamp = frame.Stamp,
+                Unchanged = frame.Unchanged,
                 SharedTexture = frame.SharedTexture is { } texture
                     ? new HtmlSharedTextureDescription { Handle = texture.Handle, Width = texture.Width, Height = texture.Height, RowBytes = texture.RowBytes }
                     : null,

@@ -578,6 +578,83 @@ public sealed class HtmlClipGroupTests
         });
     }
 
+    [Test]
+    public void The_groups_of_a_frame_are_drawn_together_by_the_tabs_of_the_page()
+    {
+        FakeHtmlPageProvider provider = CreateProvider();
+        provider.RenderDelay = TimeSpan.FromMilliseconds(80);
+        HtmlFrameService.For(provider).MaxLanes = 2;
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddClips(scene, ("", 0), ("a", 1));
+            AddElement(scene, new RectShape
+            {
+                Width = { Value = 30 },
+                Height = { Value = 30 },
+                AlignmentX = { Value = AlignmentX.Left },
+                AlignmentY = { Value = AlignmentY.Top },
+                Fill = { Value = new SolidColorBrush(Color.FromRgb(128, 128, 128)) },
+            }, 2);
+            AddClips(scene, ("b", 3), ("c", 4));
+
+            // The second tab is opened in the background by the first frame that asks for two renders, and draws from the next one on.
+            int frames = 0;
+            Bitmap? last = null;
+            try
+            {
+                for (int frame = 15; frame < 110 && provider.MostDrawsAtOnce < 2; frame++)
+                {
+                    last?.Dispose();
+                    last = RenderFrame(renderer, frame / 30.0);
+                    frames++;
+                    Thread.Sleep(20);
+                }
+
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(2), "the two groups were drawn at once");
+                    Assert.That(provider.Opened, Has.Count.EqualTo(2));
+                    Assert.That(provider.RenderedParts, Has.Count.EqualTo(2 * frames), "each group once for each frame");
+                    Assert.That(
+                        provider.RenderedParts.Select(r => r.Parts?.ToString()).Distinct(),
+                        Is.EquivalentTo(new[] { "page+a", "b+c" }));
+                    // What is shown is what it is when the groups are drawn one after the other.
+                    AssertNear(Pixel(last!, 10, 10), Color.FromRgb(128, 128, 128));
+                    AssertNear(Pixel(last!, 25, 25), Green);
+                    AssertNear(Pixel(last!, 55, 5), White);
+                    AssertNear(Pixel(last!, 5, 44), Blue);
+                }
+            }
+            finally
+            {
+                last?.Dispose();
+            }
+        });
+    }
+
+    [Test]
+    public void A_frame_with_one_group_asks_for_one_render_and_opens_one_tab()
+    {
+        FakeHtmlPageProvider provider = CreateProvider();
+        HtmlFrameService.For(provider).MaxLanes = 3;
+
+        WithScene(provider, (scene, renderer) =>
+        {
+            AddClips(scene, ("", 0), ("a", 1), ("b", 2), ("c", 3));
+            for (int frame = 15; frame < 20; frame++)
+            {
+                using Bitmap _ = RenderFrame(renderer, frame / 30.0);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(provider.RenderedParts, Has.Count.EqualTo(5), "one render for each of the five frames");
+                Assert.That(provider.Opened, Has.Count.EqualTo(1));
+            }
+        });
+    }
+
     private FakeHtmlPageProvider CreateProvider() => new()
     {
         Duration = 10,
