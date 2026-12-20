@@ -7,6 +7,7 @@ using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
@@ -612,7 +613,14 @@ public sealed class SharedMediaFolderServiceTests
     }
 
     [AvaloniaTest]
-    public async Task PublishAsync_creates_the_hosted_repository_as_media()
+    public Task PublishAsync_creates_the_hosted_repository_as_media()
+        => PublishAndReadKindAsync(holdsProject: false, expectedKind: "media");
+
+    [AvaloniaTest]
+    public Task PublishAsync_creates_a_folder_that_holds_a_project_as_a_project()
+        => PublishAndReadKindAsync(holdsProject: true, expectedKind: "project");
+
+    private static async Task PublishAndReadKindAsync(bool holdsProject, string expectedKind)
     {
         using var gitEnvironment = new IsolatedGitEnvironment();
         string gitPath = GitTestSupport.FindGitOrIgnore();
@@ -629,6 +637,11 @@ public sealed class SharedMediaFolderServiceTests
             AiTestSupport.SetAuthenticatedUser(clients, "owner");
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            if (holdsProject)
+            {
+                string sub = Directory.CreateDirectory(Path.Combine(footage, "Sub")).FullName;
+                await File.WriteAllTextAsync(Path.Combine(sub, $"Project.{EditorConstants.ProjectFileExtension}"), "{}");
+            }
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
@@ -646,7 +659,7 @@ public sealed class SharedMediaFolderServiceTests
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
-                Assert.That(body.RootElement.GetProperty("kind").GetString(), Is.EqualTo("media"));
+                Assert.That(body.RootElement.GetProperty("kind").GetString(), Is.EqualTo(expectedKind));
             });
         }
         finally

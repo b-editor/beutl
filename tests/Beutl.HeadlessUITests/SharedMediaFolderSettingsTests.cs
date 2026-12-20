@@ -637,15 +637,24 @@ public sealed class SharedMediaFolderSettingsTests
             await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
             string defaultRoot = Path.Combine(work, "media");
             Directory.CreateDirectory(Path.Combine(defaultRoot, "stock"));
+            File.WriteAllText(Path.Combine(defaultRoot, "stock", "clip.png"), "clip");
+            Directory.CreateDirectory(Path.Combine(defaultRoot, "empty"));
             string clips = Path.Combine(work, "clips");
             string linkedId = Guid.NewGuid().ToString("D");
             string linkedRemote = $"https://beutl.example/api/v3/git/{linkedId}.git";
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, clips, linkedRemote);
+            string gone = Path.Combine(work, "gone");
+            string goneId = Guid.NewGuid().ToString("D");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(
+                gitPath, gone, $"https://beutl.example/api/v3/git/{goneId}.git");
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
+            configuration.EditorConfig.SharedMediaFolders["gone"] = gone;
             using var service = new SharedMediaFolderService(
                 configuration.EditorConfig, CreateLocator(gitPath), defaultRoot);
             await service.RefreshRemotesAsync(CancellationToken.None);
+            // Deleted after its remote was learned: the remote outlives the folder until the next refresh.
+            Directory.Delete(gone, recursive: true);
             using var viewModel = new EditorSettingsPageViewModel(
                 configuration, service, api.Application, requestIdentity: null, notifications: null);
             int listCalls = 0;
@@ -662,6 +671,8 @@ public sealed class SharedMediaFolderSettingsTests
                     Repository(Guid.NewGuid().ToString("D"), "bad/name"),
                     Repository(Guid.NewGuid().ToString("D"), "Zebra"),
                     Repository(Guid.NewGuid().ToString("D"), "alpha"),
+                    Repository(Guid.NewGuid().ToString("D"), "empty"),
+                    Repository(goneId, "gone"),
                 ]);
             };
 
@@ -672,10 +683,11 @@ public sealed class SharedMediaFolderSettingsTests
             Assert.Multiple(() =>
             {
                 Assert.That(service.Current.GetRemote("clips"), Is.EqualTo(linkedRemote));
+                Assert.That(service.Current.GetRemote("gone"), Is.Not.Null);
                 Assert.That(Directory.Exists(service.Current.GetLocation("stock")), Is.True);
                 Assert.That(listCalls, Is.EqualTo(1));
                 Assert.That(loaded.Candidates.Select(repository => repository.Name),
-                    Is.EqualTo(new[] { "alpha", "footage", "Zebra" }));
+                    Is.EqualTo(new[] { "alpha", "empty", "footage", "gone", "Zebra" }));
             });
         }
         finally

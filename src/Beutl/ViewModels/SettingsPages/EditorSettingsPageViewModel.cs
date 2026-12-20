@@ -111,10 +111,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
 
     // Test seams: replace listing hosted repositories and cloning a folder, so settings tests need no server and no Git.
     internal Func<CancellationToken, AuthenticatedUser, Task<IReadOnlyList<GitRepositorySummary>>>?
-        ListHostedMediaFoldersForTesting { get; set; }
+        ListHostedMediaFoldersForTesting
+    { get; set; }
 
     internal Func<string, string, BeutlApiApplication?, CancellationToken, Task<SharedMediaCloneResult>>?
-        CloneHostedMediaFolderForTesting { get; set; }
+        CloneHostedMediaFolderForTesting
+    { get; set; }
 
     public ReactiveProperty<bool> AutoAdjustSceneDuration { get; }
 
@@ -175,10 +177,12 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         }
 
         SharedMediaFolders folders = _sharedMediaFolderService?.Current ?? _config.CreateSharedMediaFolders();
+        // Only a folder still on disk holds its repository: the remotes are learned in the background and can outlive a
+        // folder deleted since.
         var remoteIds = new HashSet<Guid>();
-        foreach (string remote in folders.Remotes.Values)
+        foreach ((string name, string remote) in folders.Remotes)
         {
-            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
+            if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id) && Directory.Exists(folders.GetLocation(name)))
                 remoteIds.Add(id);
         }
 
@@ -189,7 +193,7 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                 || !SharedMediaFolders.IsValidName(repository.Name)
                 || (Guid.TryParseExact(repository.Id, "D", out Guid repositoryId)
                     && remoteIds.Contains(repositoryId))
-                || Directory.Exists(folders.GetLocation(repository.Name)))
+                || IsOccupied(folders.GetLocation(repository.Name)))
             {
                 continue;
             }
@@ -200,6 +204,20 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         candidates.Sort(static (left, right) =>
             StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
         return new HostedMediaFolderListResult.Loaded(candidates);
+    }
+
+    // An empty folder can still take a download, as the cloner fills it; anything else at the location cannot.
+    private static bool IsOccupied(string location)
+    {
+        try
+        {
+            return File.Exists(location)
+                || (Directory.Exists(location) && Directory.EnumerateFileSystemEntries(location).Any());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     public async Task CloneHostedMediaFolderAsync(GitRepositorySummary repository)
