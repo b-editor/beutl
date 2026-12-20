@@ -1,6 +1,5 @@
 ﻿using System.Collections;
 using System.Collections.Immutable;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
@@ -684,11 +683,18 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
 
     private void ApplyRegisteredProperties(CoreObject target, JsonObject desired, IReadOnlySet<string> excluded)
     {
-        // Base fields are applied as the CoreProperty fields they replace were, a list item by item.
         foreach (IProperty field in SavedBaseFields(target))
         {
             if (excluded.Contains(field.Name) || !desired.TryGetPropertyValue(field.Name, out JsonNode? fieldNode))
             {
+                continue;
+            }
+
+            // A list, like Scene.Layers, is applied by Id as the lists of an element are: an entry whose Id the list holds updates
+            // that item in place, and a value it leaves out keeps what it was.
+            if (field is IListProperty listField)
+            {
+                ApplyIdentityList(listField, listField.ElementType, field.Name, RequireArrayMember(fieldNode, field.Name), target);
                 continue;
             }
 
@@ -697,19 +703,9 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 continue;
             }
 
-            // A list property, like Scene.Layers, is read as an array of its items.
-            Type fieldType = field is IListProperty listField ? listField.ElementType.MakeArrayType() : field.ValueType;
-            object? fieldValue = fieldNode is null
+            field.Value = fieldNode is null
                 ? null
-                : EnumJsonValueNormalizer.Deserialize(fieldNode, fieldType, CreateOptions(target));
-            if (field.Value is ICoreList list && fieldValue is IList items)
-            {
-                ReplaceItems(list, items);
-            }
-            else
-            {
-                field.Value = fieldValue;
-            }
+                : EnumJsonValueNormalizer.Deserialize(fieldNode, field.ValueType, CreateOptions(target));
         }
     }
 
@@ -732,20 +728,6 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
     // The base fields saved with target.
     private static IEnumerable<IProperty> SavedBaseFields(CoreObject target)
         => target.Properties.Where(property => target.IsBaseField(property) && CoreObject.IsAutoSerialized(property));
-
-    // Replaces the items of a list a base field holds, as its CoreProperty accessor did with ICoreList<T>.Replace.
-    private static void ReplaceItems(ICoreList list, IList items)
-    {
-        Type itemType = list.GetType().GetInterfaces()
-            .First(type => type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ICoreList<>))
-            .GenericTypeArguments[0];
-        typeof(DeclarativeDocumentApplier)
-            .GetMethod(nameof(ReplaceItemsOf), BindingFlags.NonPublic | BindingFlags.Static)!
-            .MakeGenericMethod(itemType)
-            .Invoke(null, [list, items]);
-    }
-
-    private static void ReplaceItemsOf<T>(ICoreList<T> list, IList items) => list.Replace([.. items.Cast<T>()]);
 
     private static void NormalizePropertyValue(JsonObject payload, string propertyName, Type valueType)
     {
