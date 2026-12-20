@@ -32,13 +32,13 @@ internal static unsafe class CefHost
     public static SandboxDecision DecideSandbox()
     {
         string? requested = Environment.GetEnvironmentVariable("BEUTL_CEF_SANDBOX");
-        if (SandboxDisabledByHost)
-        {
-            return new SandboxDecision(false, "The renderer could not be linked into the CEF folder, which the macOS sandbox needs.");
-        }
-
         if (OperatingSystem.IsMacOS())
         {
+            if (SandboxDisabledByHost)
+            {
+                return new SandboxDecision(false, "The renderer could not be linked into the CEF folder, which the macOS sandbox needs.");
+            }
+
             if (requested == "0")
             {
                 return new SandboxDecision(false, "BEUTL_CEF_SANDBOX=0");
@@ -57,18 +57,18 @@ internal static unsafe class CefHost
                 "and pass its sandbox info to cef_initialize. The worker is a managed program, so page processes run without it.");
         }
 
-        // Chromium's sandbox on Linux is built by a zygote process, which forks the processes that draw pages without starting
-        // a program again. A .NET process cannot be forked: the copy has the one thread that forked, and the runtime in it is
-        // not usable. Without the zygote there is no sandbox (and it needs a setuid helper or user namespaces besides).
-        return new SandboxDecision(
-            false,
-            "Chromium's sandbox on Linux needs a zygote process that forks, which a .NET program cannot be; page processes run without it.");
+        // Chromium builds its sandbox on Linux in a zygote, which forks. A .NET process cannot be forked: the copy has the one
+        // thread that forked, and the runtime in it is not usable. A native helper is the program CEF starts for the zygote,
+        // where the system lets a program make the namespaces the sandbox is built from, and not for the root user.
+        return LinuxSandbox.Decide(
+            LinuxSandbox.HelperPath, LinuxSandbox.RunProbe, requested == "0", SandboxDisabledByHost, Environment.IsPrivilegedProcess);
     }
 
     /// <summary>Starts CEF. Call it on the thread that runs <see cref="CefMainThread"/>.</summary>
-    public static AppHandler Initialize(string distributionRoot, string[] processArguments, string[] switches)
+    public static AppHandler Initialize(string distributionRoot, string[] processArguments)
     {
         Sandbox = DecideSandbox();
+        string[] switches = GetSwitches(Sandbox.Enabled);
         var settings = default(cef_settings_t);
         settings.size = (nuint)sizeof(cef_settings_t);
         settings.no_sandbox = Sandbox.Enabled ? 0 : 1;
@@ -90,7 +90,10 @@ internal static unsafe class CefHost
             }
             else
             {
-                CefObjects.Set(&settings.browser_subprocess_path, Environment.ProcessPath);
+                // This program is started again for each process, except on Linux with the sandbox on, where the helper is.
+                CefObjects.Set(
+                    &settings.browser_subprocess_path,
+                    OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath);
                 CefObjects.Set(&settings.resources_dir_path, CefLayout.ResourcesDirectory(distributionRoot));
                 CefObjects.Set(&settings.locales_dir_path, Path.Combine(CefLayout.ResourcesDirectory(distributionRoot), "locales"));
             }
@@ -219,8 +222,12 @@ internal static unsafe class CefHost
         }
     }
 
+    /// <summary>The switches every page process gets, for a worker that runs without Chromium's sandbox.</summary>
+    public static string[] GetSwitches() => GetSwitches(sandbox: false);
+
     /// <summary>The switches every page process gets: no network, no sound, nothing that waits for a person.</summary>
-    public static string[] GetSwitches()
+    /// <param name="sandbox">Whether Chromium's sandbox runs, which on Linux means its zygote does.</param>
+    public static string[] GetSwitches(bool sandbox)
     {
         var list = new List<string>
         {
@@ -263,8 +270,12 @@ internal static unsafe class CefHost
             // container, over ssh. Nothing here is shown in a window, so it takes the platform that has no display at all,
             // which also keeps the page's processes away from the user's X server.
             list.Add("ozone-platform=headless");
-            // Its processes are started from the executable, one by one, and not forked from a zygote (see DecideSandbox).
-            list.Add("no-zygote");
+            if (!sandbox)
+            {
+                // Its processes are started from the executable, one by one, and not forked from a zygote (see DecideSandbox).
+                list.Add("no-zygote");
+            }
+
             // The headless platform has no display to draw on, so the GPU process cannot start its graphics there; the page
             // is drawn into memory by the software compositor, which this says at once instead of after several tries.
             list.Add("disable-gpu");

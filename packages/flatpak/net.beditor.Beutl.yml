@@ -43,6 +43,7 @@ modules:
       - chmod +x /app/lib/beutl/Beutl.PackageTools.UI
       - chmod +x /app/lib/beutl/Beutl.FFmpegWorker
       - chmod +x /app/lib/beutl/Beutl.CefWorker
+      - chmod +x /app/lib/beutl/Beutl.CefWorker.Helper
       - install -Dm755 beutl-launcher.sh /app/bin/beutl
       - install -Dm644 net.beditor.Beutl.desktop /app/share/applications/net.beditor.Beutl.desktop
       - install -Dm644 net.beditor.Beutl.metainfo.xml /app/share/metainfo/net.beditor.Beutl.metainfo.xml
