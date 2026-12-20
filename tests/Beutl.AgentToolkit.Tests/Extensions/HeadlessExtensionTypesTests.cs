@@ -207,6 +207,25 @@ public sealed class HeadlessExtensionTypesTests
             """, BeutlReferences());
     }
 
+    // The profile lists a package whose folder is gone: the warning names it and says so.
+    [Test]
+    public async Task A_package_whose_folder_is_gone_is_named_with_why()
+    {
+        TestExtensionPackages.RegisterOnly(_profile, "Test.Gone");
+        (string projectPath, _) = CreateProject("[Test.Gone]Test.Gone:Thing");
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opened.RecoveryIncidents, Has.Count.EqualTo(1));
+            Assert.That(opened.Warnings, Has.Count.EqualTo(1));
+            Assert.That(opened.Warnings[0], Does.Contain("Test.Gone 1.0.0 (1 object(s); its files are not in the profile's packages folder)")
+                .And.Not.Contain("not installed"));
+        });
+    }
+
     // Every incident is of a package that did not load, but a newer Beutl saved the project and may have left members this
     // one does not know, which make no incident: the warning that says so stays, beside the one that names the package.
     [Test]

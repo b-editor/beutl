@@ -76,7 +76,16 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             try
             {
                 if (PackageManager.ReadInstalledPackage(identity, resolver) is { } package)
+                {
                     LoadPackage(package);
+                }
+                else
+                {
+                    // The profile lists it, and its folder is gone: its types are named by the package's own id.
+                    _logger.LogWarning("Skipping package {PackageId}: its folder is not in the profile's packages folder.", identity.Id);
+                    RecordStatus(new PackageStatus(
+                        identity.Id, identity.Version.ToString(), [], "its files are not in the profile's packages folder"));
+                }
             }
             catch (Exception ex)
             {

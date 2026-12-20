@@ -67,15 +67,19 @@ internal static class InstalledExtensionPackageNotes
             return null;
 
         string assembly = typeName[1..end];
+        // The package that brings the assembly holds the type, whichever package's id the assembly's name looks like.
         foreach (InstalledExtensionPackage package in packages)
         {
-            // A package that could not even be read has no assemblies listed, and is named by its id, which an extension's
-            // assembly is named after as a rule.
-            if (string.Equals(package.Name, assembly, StringComparison.OrdinalIgnoreCase)
-                || package.Assemblies.Contains(assembly, StringComparer.OrdinalIgnoreCase))
-            {
+            if (package.Assemblies.Contains(assembly, StringComparer.OrdinalIgnoreCase))
                 return package;
-            }
+        }
+
+        // A package that could not even be read has no assemblies listed, and is named by its id, which an extension's
+        // assembly is named after as a rule.
+        foreach (InstalledExtensionPackage package in packages)
+        {
+            if (package.Assemblies.Count == 0 && string.Equals(package.Name, assembly, StringComparison.OrdinalIgnoreCase))
+                return package;
         }
 
         return null;

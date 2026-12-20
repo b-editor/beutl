@@ -31,6 +31,20 @@ public sealed class InstalledExtensionPackageNotesTests
     }
 
     [Test]
+    public void Find_prefers_the_package_that_brings_the_assembly_to_one_whose_id_it_looks_like()
+    {
+        var alpha = new InstalledExtensionPackage("Alpha", "1.0.0", ["Other"], null);
+        var zeta = new InstalledExtensionPackage("Zeta", "1.0.0", ["Alpha"], null);
+        // A package whose assemblies are not known, because it could not be read, is still named by its id.
+        var unread = new InstalledExtensionPackage("Unread", "1.0.0", [], "it could not be read");
+        string?[] names = ["[Alpha]Alpha:Thing", "[Unread]Unread:Thing"];
+
+        var found = InstalledExtensionPackageNotes.Find([alpha, zeta, unread], names);
+
+        Assert.That(found, Is.EqualTo(new[] { (zeta, 1), (unread, 1) }));
+    }
+
+    [Test]
     public void FindUnresolved_puts_down_to_a_package_only_the_types_that_did_not_resolve()
     {
         RecoveryIncident[] incidents =
