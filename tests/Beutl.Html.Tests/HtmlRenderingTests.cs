@@ -414,8 +414,9 @@ public class HtmlRenderingTests
         {
             Assert.That(info.SandboxEnabled, Is.True, info.SandboxNote);
         }
-        else
+        else if (!OperatingSystem.IsLinux())
         {
+            // Linux is on where the system lets a program without privileges make user namespaces, which HtmlSandboxTests checks.
             Assert.That(info.SandboxEnabled, Is.False);
             Assert.That(info.SandboxNote, Is.Not.Empty, "a missing sandbox is explained");
         }

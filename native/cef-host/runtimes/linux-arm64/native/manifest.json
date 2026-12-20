@@ -1,0 +1,11 @@
+{
+  "sha256": "c7e73d66801b39cbcdaea28a5e0b20cd4cfe4cf0eec7b8501dbaaab435d71794",
+  "architectures": [
+    "arm64"
+  ],
+  "source": {
+    "file": "linux/beutl-cef-helper.c",
+    "sha256": "a55b8c416a40b74073d911edfc11338a19a2099215ba428d7bac0b0ab11fbb0a"
+  },
+  "compiler": "gcc (Ubuntu 11.4.0-1ubuntu1~22.04.4) 11.4.0"
+}

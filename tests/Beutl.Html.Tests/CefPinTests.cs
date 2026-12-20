@@ -21,6 +21,30 @@ public class CefPinTests
         Assert.That(distribution.Size, Is.InRange(50_000_000, 600_000_000));
     }
 
+    // The native helper of Linux (native/cef-host) selects the API version of libcef before it runs a process, and has no way
+    // to ask the worker which: a move to another CEF build has to change both.
+    [Test]
+    public void The_Linux_helper_is_built_for_the_pinned_api_version()
+    {
+        string? directory = AppContext.BaseDirectory;
+        while (directory is not null && !File.Exists(Path.Combine(directory, "Beutl.slnx")))
+        {
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        if (directory is null)
+        {
+            Assert.Ignore("The repository's sources are not next to the tests.");
+        }
+
+        string source = File.ReadAllText(Path.Combine(directory!, "native", "cef-host", "linux", "beutl-cef-helper.c"));
+        System.Text.RegularExpressions.Match match =
+            System.Text.RegularExpressions.Regex.Match(source, @"^#define BEUTL_CEF_API_VERSION (\d+)\r?$", System.Text.RegularExpressions.RegexOptions.Multiline);
+
+        Assert.That(match.Success, Is.True, "the helper names the CEF API version it selects");
+        Assert.That(int.Parse(match.Groups[1].Value), Is.EqualTo(CefPin.ApiVersion));
+    }
+
     [Test]
     public void The_macOS_download_is_the_client_build_that_carries_the_helper_apps()
     {

@@ -197,9 +197,13 @@ permissions, downloads or context menus, and, where the operating system lets th
   through a link inside the CEF folder (`Beutl.CefWorker.<hash>`, one per deployed worker), and that folder holds CEF's
   framework and the helper apps it needs.
 - Windows: CEF's sandbox needs the executable to link its sandbox library, which a managed program cannot, so it is off.
-- Linux: off. Chromium builds its sandbox in a zygote process that forks, and a .NET process cannot be forked, so the worker
-  starts every process of CEF from its executable (`no-zygote`) and has no display server to depend on
-  (`ozone-platform=headless`).
+- Linux: on where the system lets a program without privileges make user namespaces. Chromium builds its sandbox in a zygote
+  process that forks, and a .NET process cannot be forked, so a native helper (`Beutl.CefWorker.Helper`, `native/cef-host`) is the
+  program CEF starts for the zygote and for every other process of a page: no .NET runtime runs in them. The worker asks the helper
+  first (`--probe-userns`); where the system refuses (Ubuntu 24.04 and later, a container with Docker's default seccomp profile,
+  Flatpak), and for the root user, whose sandbox Chromium refuses to start, it starts every process of CEF from its own executable
+  with `no-zygote` and the sandbox off, as before, and the worker's log and `QueryHtmlWorker` say why. The Flatpak build runs
+  without the sandbox. Either way there is no display server to depend on (`ozone-platform=headless`).
 
 ## The CEF folder
 
@@ -217,6 +221,7 @@ it, as a .NET program on Unix has no way to change the one it starts children wi
 | --- | --- |
 | `Program.cs`, `WorkerHost.cs` | The browser process and the other roles of the same executable; the IPC handlers |
 | `Hosting/CefHost.cs` | CEF's settings, command line and the sandbox decision |
+| `Hosting/LinuxSandbox.cs`, `native/cef-host` | The helper that starts the sandbox's zygote on Linux, and the decision to use it |
 | `Hosting/CefMainThread.cs` | The main thread, CEF's external message pump, and a `SynchronizationContext` for it |
 | `Hosting/PageSession.cs` | One page: open, wait for the contract, seek, paint barrier, variables |
 | `Hosting/PageHandlers.cs`, `PageFiles.cs` | The handlers CEF calls for a page, the request policy, and the page's files |
@@ -244,5 +249,5 @@ takes `w=;h=;scale=;times=;out=`. Environment variables for diagnosis:
 | `BEUTL_CEF_DIR` | Use this CEF folder instead of the installed one |
 | `BEUTL_CEF_LOG` | Write Chromium's log to this file |
 | `BEUTL_CEF_TRACE=1` | Log the timing of each step of a frame |
-| `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS |
+| `BEUTL_CEF_SANDBOX=0` | Turn the sandbox off on macOS and Linux |
 | `BEUTL_HTML_SHARED_TEXTURE=0` | Read every frame into memory (read by the host, `CefHtmlPageProvider`) |

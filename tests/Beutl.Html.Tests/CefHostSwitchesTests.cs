@@ -40,6 +40,21 @@ public class CefHostSwitchesTests
     }
 
     [Test]
+    public void On_Linux_with_the_sandbox_the_zygote_is_kept_and_nothing_else_changes()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Ignore("These switches are only given on Linux.");
+        }
+
+        string[] switches = CefHost.GetSwitches(sandbox: true);
+
+        // Chromium builds its sandbox in the zygote, which the helper starts; everything else stays as without the sandbox.
+        Assert.That(switches, Does.Not.Contain("no-zygote"));
+        Assert.That(switches, Is.EquivalentTo(CefHost.GetSwitches().Where(s => s != "no-zygote")));
+    }
+
+    [Test]
     public void The_profile_folder_is_new_every_time_and_only_the_user_can_enter_it()
     {
         string first = CefHost.CreateProfileDirectory();

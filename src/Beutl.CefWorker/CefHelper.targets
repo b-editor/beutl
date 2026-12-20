@@ -1,0 +1,17 @@
+<Project>
+  <!-- Beutl.CefWorker.Helper, the native program CEF starts for its zygote and its other child processes on Linux, so that
+       Chromium's sandbox runs under this .NET program. Normal builds compile no native code: the binaries are checked in
+       (native/cef-host/README.md). The name starts with Beutl.CefWorker, so the Nuke publish carries it with the worker. -->
+  <PropertyGroup>
+    <_CefHelperRid>$(RuntimeIdentifier)</_CefHelperRid>
+    <_CefHelperRid Condition="'$(_CefHelperRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_CefHelperRid>
+    <_CefHelperRoot>$(MSBuildThisFileDirectory)../../native/cef-host/runtimes/$(_CefHelperRid)/native/</_CefHelperRoot>
+  </PropertyGroup>
+  <ItemGroup Condition="$(_CefHelperRid.StartsWith('linux-'))">
+    <Content Include="$(_CefHelperRoot)Beutl.CefWorker.Helper" Link="Beutl.CefWorker.Helper"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireCefHelper" BeforeTargets="Build;Publish" Condition="$(_CefHelperRid.StartsWith('linux-'))">
+    <Error Condition="!Exists('$(_CefHelperRoot)manifest.json')" Text="Missing the CEF helper for $(_CefHelperRid). See native/cef-host/README.md." />
+  </Target>
+</Project>
