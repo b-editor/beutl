@@ -490,10 +490,12 @@ internal sealed class PageSession : IPageEvents
     // seek sets, and the browser paints what that state is: so the state is what is watched, and a frame that was drawn for a state stands for
     // every time the state is the same. It is a count that goes up whenever anything that can change a pixel is seen to have changed since the
     // question before: a write that the page's own scripts made to the document (what a MutationObserver sees, leaving out a write that
-    // put back what was there), a style sheet that is not what it was, an animation that is not where it was, a scroll that a script made,
-    // a form control that holds another value. Whatever moves without a write, or that is not seen, makes the page one that cannot be told:
-    // a canvas, a video, a frame, an animated picture, an animation that runs on its own, a font or a picture that is still loading, a
-    // shadow tree, a style sheet too big to read each time. The answer is then not stable, and the frame is drawn every time, as it was before.
+    // put back what was there), a style sheet that is not what it was or is turned off or has other media, an animation that is not where it
+    // was or has other keyframes or another target, a scroll that a script made, a form control that holds another value. Whatever moves
+    // without a write, or that is not seen, makes the page one that cannot be told: a canvas, a video, a frame, a picture that can move
+    // (a GIF, APNG, WebP or AVIF, named in a source, a srcset, a picture, an SVG image or a CSS url), an animation that runs on its own,
+    // a callback of an animation frame that is pending, a font or a picture that is still loading, a shadow tree, a style sheet too big to
+    // read each time. The answer is then not stable, and the frame is drawn every time, as it was before.
     // The worker's own writes (the isolation style, the picture behind the clips) are left out by bracketing them in begin and end.
     private const string ChangeWatchScript = """
         (function () {
@@ -539,23 +541,31 @@ internal sealed class PageSession : IPageEvents
           if (typeof attach === 'function') {
             Element.prototype.attachShadow = function () { opaque = 'shadow tree'; return attach.apply(this, arguments); };
           }
-          // What a page sets in motion for the next frame is drawn in the frame that the worker draws, and is not there when it is asked
-          // whether the page changed: a seek that leaves its writes to an animation frame, a box that is measured and then laid out again.
-          // A frame that the page asks for from outside the frame of another (a seek, an event) is such a thing; one asked for from inside is
-          // a page that keeps drawing by itself, and what it writes is seen as writes. A box that is observed is laid out again after a seek
-          // in a callback that runs in the frame, so a page that observes boxes cannot be told.
+          // What a page leaves for the next animation frame is done in the frame that the worker draws, and is not there when it is asked
+          // whether the page changed: a seek that stores the time and a loop of frames that puts it in the document, or a seek that leaves its
+          // writes to a frame. The question is asked before any frame of the new time, so a page that has a callback of a frame pending cannot
+          // be told, whatever it will do with it. The worker's own frames are not the page's: they are asked for without being counted.
           var nativeFrame = window.requestAnimationFrame;
-          var inFrame = 0;
-          var scheduled = 0;
+          var nativeCancel = window.cancelAnimationFrame;
+          var pendingFrames = new Set();
           if (typeof nativeFrame === 'function') {
             window.requestAnimationFrame = function (callback) {
-              if (inFrame === 0) scheduled++;
-              return nativeFrame.call(window, function (time) {
-                inFrame++;
-                try { return callback(time); } finally { inFrame--; }
+              var handle = nativeFrame.call(window, function (time) {
+                pendingFrames.delete(handle);
+                return callback(time);
               });
+              pendingFrames.add(handle);
+              return handle;
             };
           }
+          if (typeof nativeCancel === 'function') {
+            window.cancelAnimationFrame = function (handle) {
+              pendingFrames.delete(handle);
+              return nativeCancel.call(window, handle);
+            };
+          }
+          // A box that is observed is laid out again after a seek in a callback that runs in the frame, so a page that observes boxes cannot
+          // be told either.
           ['ResizeObserver', 'IntersectionObserver'].forEach(function (key) {
             var Native = window[key];
             if (typeof Native !== 'function') return;
@@ -615,16 +625,35 @@ internal sealed class PageSession : IPageEvents
           };
 
           var dynamic = 'canvas,video,audio,iframe,frame,object,embed,marquee,animate,animateTransform,animateMotion,set,'
-            + 'img[src*=".gif" i],img[src*=".apng" i],img[src^="data:image/gif" i],[style*=".gif" i],[style*=".apng" i],[style*="image/gif" i]';
-          var animatedPicture = /\.gif\b|\.apng\b|image\/gif/i;
+            + '[style*=".gif" i],[style*=".apng" i],[style*=".webp" i],[style*=".avif" i],'
+            + '[style*="image/gif" i],[style*="image/apng" i],[style*="image/webp" i],[style*="image/avif" i]';
+          // A picture that can move, by its name or by its type: nothing says that a file of these kinds does not, and a still one is not told
+          // from an animated one without decoding it, so a page that has any of them cannot be told.
+          var animatedPicture = /\.(gif|apng|webp|avif)\b|image\/(gif|apng|webp|avif)/i;
+          var urlOf = function (url) {
+            var text = String(url);
+            return text.slice(0, 5) === 'data:' ? text.slice(0, 64) : text;
+          };
+          var cssAnimation = typeof CSSAnimation === 'function' ? CSSAnimation : null;
+          var cssTransition = typeof CSSTransition === 'function' ? CSSTransition : null;
+          var importRule = typeof CSSImportRule === 'function' ? CSSImportRule : null;
+          // A number for each element an animation has, so that a target that moves is a change.
+          var targets = new WeakMap();
+          var targetCount = 0;
+          var idOf = function (node) {
+            if (!node) return 0;
+            var id = targets.get(node);
+            if (!id) { id = ++targetCount; targets.set(node, id); }
+            return id;
+          };
 
           var hash = function (h, text) {
             for (var i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
             return h;
           };
 
-          // Why the page cannot be told, or an empty string; and what the state is that is read: where the animations are, what the style
-          // sheets say, what the form controls hold.
+          // Why the page cannot be told, or an empty string; and what the state is that is read: where the animations are and what they do
+          // there, what the style sheets say and whether they are on, what the form controls hold.
           var look = function () {
             if (opaque) return { why: opaque };
             if (!shadowsLooked) {
@@ -632,37 +661,79 @@ internal sealed class PageSession : IPageEvents
               var all = document.getElementsByTagName('*');
               for (var a = 0; a < all.length; a++) if (all[a].shadowRoot) { opaque = 'shadow tree'; return { why: opaque }; }
             }
+            if (pendingFrames.size > 0) return { why: 'an animation frame of the page is pending' };
             if (document.fonts && document.fonts.status !== 'loaded') return { why: 'fonts' };
             var images = document.images;
-            for (var i = 0; i < images.length; i++) if (!images[i].complete) return { why: 'picture' };
+            for (var i = 0; i < images.length; i++) {
+              if (!images[i].complete) return { why: 'picture' };
+              // What srcset and picture chose is the current source.
+              if (animatedPicture.test(urlOf(images[i].currentSrc || images[i].src))) return { why: 'animated picture' };
+            }
+            // The pictures of an SVG are not in document.images.
+            var drawn = document.getElementsByTagName('image');
+            for (var v = 0; v < drawn.length; v++) {
+              if (animatedPicture.test(urlOf(drawn[v].getAttribute('href') || drawn[v].getAttribute('xlink:href') || ''))) return { why: 'animated picture' };
+            }
             if (document.querySelector(dynamic)) return { why: 'dynamic element' };
             var h = 2166136261;
             var animations = document.getAnimations ? document.getAnimations() : [];
+            var scripted = 0;
             for (var n = 0; n < animations.length; n++) {
               var animation = animations[n];
               if (animation.playState === 'running' || animation.playState === 'pending') return { why: 'animation' };
+              var effect = animation.effect;
               var timing = null;
-              try { timing = animation.effect && animation.effect.getComputedTiming ? animation.effect.getComputedTiming() : null; } catch (e) { }
+              try { timing = effect && effect.getComputedTiming ? effect.getComputedTiming() : null; } catch (e) { }
               h = hash(h, timing ? timing.phase + ':' + timing.progress + ':' + timing.currentIteration : 'time:' + animation.currentTime);
+              if (effect) {
+                // Where an animation is does not say what it does there: its target and its keyframes are state too, and a script can replace
+                // either while the progress stays.
+                h = hash(h, idOf(effect.target) + '|' + (effect.pseudoElement || '') + '|' + effect.composite + '|' + effect.iterationComposite);
+                var ofStyle = (cssAnimation && animation instanceof cssAnimation) || (cssTransition && animation instanceof cssTransition);
+                if (!ofStyle) {
+                  // The keyframes of a style sheet are read with the sheet; those of a script are read here, and a page with many is not told.
+                  if (++scripted > 64) return { why: 'animations' };
+                  try { h = hash(h, JSON.stringify(effect.getKeyframes()) + JSON.stringify(effect.getTiming())); } catch (e) { return { why: 'animation' }; }
+                }
+              }
             }
             var sheets = [];
             for (var s = 0; s < document.styleSheets.length; s++) sheets.push(document.styleSheets[s]);
             var adopted = document.adoptedStyleSheets || [];
             for (var d = 0; d < adopted.length; d++) sheets.push(adopted[d]);
             var count = 0;
+            var untold = '';
+            var onOf = function (sheet) { return (sheet.disabled ? 'off' : 'on') + '|' + (sheet.media ? sheet.media.mediaText : ''); };
+            var scan = function (rules, depth) {
+              for (var u = 0; u < rules.length; u++) {
+                var rule = rules[u];
+                var text = rule.cssText;
+                if (animatedPicture.test(text)) { untold = 'animated picture'; return; }
+                h = hash(h, text);
+                if (++count > 4000) { untold = 'style sheet'; return; }
+                // A sheet that a rule imports is not one of the document's, and what it says is part of the page; one that is not there
+                // yet, or cannot be, is not read.
+                if (importRule && rule instanceof importRule) {
+                  var inner = rule.styleSheet;
+                  if (!inner || depth >= 4) { untold = 'style sheet'; return; }
+                  h = hash(h, onOf(inner));
+                  var innerRules = null;
+                  try { innerRules = inner.cssRules; } catch (e) { continue; }
+                  if (innerRules) { scan(innerRules, depth + 1); if (untold) return; }
+                }
+              }
+            };
             for (var t = 0; t < sheets.length; t++) {
               // The style that hides the clips that are not drawn is the worker's, and says what is drawn, which the question is about
               // for each part of the page apart: it is not the state of the page.
               if (sheets[t].ownerNode && sheets[t].ownerNode.id === 'hf-clip-isolation') continue;
+              // A sheet that a script turns off, or whose media it changes, has the same rules and the same nodes.
+              h = hash(h, onOf(sheets[t]));
               var rules = null;
               try { rules = sheets[t].cssRules; } catch (e) { continue; }
               if (!rules) continue;
-              for (var u = 0; u < rules.length; u++) {
-                var text = rules[u].cssText;
-                if (animatedPicture.test(text)) return { why: 'animated picture' };
-                h = hash(h, text);
-                if (++count > 4000) return { why: 'style sheet' };
-              }
+              scan(rules, 0);
+              if (untold) return { why: untold };
             }
             h = hash(h, String(document.fonts ? document.fonts.size : 0));
             var controls = document.querySelectorAll('input,textarea,select');
@@ -685,14 +756,12 @@ internal sealed class PageSession : IPageEvents
               queue = [];
               var seen = look();
               var cause = touched ? 'a script scrolled'
-                : scheduled > 0 ? 'an animation frame was asked for'
                 : previous === null ? 'first question'
                 : written(records) ? 'a write to the document'
                 : seen.why !== '' ? 'cannot be told'
                 : seen.state !== previous ? 'a style sheet, an animation, a control or the fonts'
                 : '';
               touched = false;
-              scheduled = 0;
               previous = seen.why === '' ? seen.state : null;
               if (cause !== '') epoch++;
               return { doc: nonce, epoch: epoch, stable: seen.why === '', why: seen.why, cause: cause };

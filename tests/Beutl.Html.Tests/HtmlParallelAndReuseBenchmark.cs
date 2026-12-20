@@ -79,6 +79,8 @@ public sealed class HtmlParallelAndReuseBenchmark
             new("A page that holds still, one frame after another", "a page that moves in every frame, now", Page.Moving, 0, false, 1, Pace.BackToBack),
             new("A page that holds still, one frame after another", "a page that never moves, before", Page.Still, 0, true, 1, Pace.BackToBack),
             new("A page that holds still, one frame after another", "a page that never moves, now", Page.Still, 0, false, 1, Pace.BackToBack),
+            new("A page that holds still, one frame after another", "a page that never moves, split into four renders by an element, before", Page.Still, 1, true, 1, Pace.BackToBack),
+            new("A page that holds still, one frame after another", "a page that never moves, split into four renders by an element, now, 2 tabs", Page.Still, 1, false, 2, Pace.BackToBack),
             new("A page that holds still, one frame after another", "moves for a second and holds, before", Page.Holds, 0, true, 1, Pace.BackToBack),
             new("A page that holds still, one frame after another", "moves for a second and holds, now", Page.Holds, 0, false, 1, Pace.BackToBack),
             new("A page that holds still, a frame every 33 ms", "a page that moves in every frame, before", Page.Moving, 0, true, 1, Pace.Playback),

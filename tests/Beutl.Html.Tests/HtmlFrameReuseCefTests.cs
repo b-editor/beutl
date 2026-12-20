@@ -32,12 +32,17 @@ public sealed class HtmlFrameReuseCefTests
           #field { position: absolute; left: 10px; top: 70px; width: 60px; border: 0; background: #888; font: 12px sans-serif; }
           #canvas { position: absolute; left: 50px; top: 60px; }
           #sway { left: var(--x, 0px); }
+          #box2 { position: absolute; left: 0; top: 70px; width: 20px; height: 20px; background: #0f0; }
+          /* Where the pictures that may move are named but not drawn: a page that draws one that moves is not what these cases are about. */
+          #ghost { display: none; }
           @keyframes slide { from { left: 0; } to { left: 100px; } }
         </style>
         </head>
         <body>
         <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="200" data-height="100">
           <div id="box" data-start="0" data-duration="10"></div>
+          <div id="box2"></div>
+          <div id="ghost"></div>
           <div id="txt" data-start="0" data-duration="10">x</div>
           <div id="scroller"><div></div></div>
           <svg id="svg" width="40" height="30"><rect id="rect" x="0" y="0" width="10" height="10" fill="#0f0"/></svg>
@@ -102,6 +107,48 @@ public sealed class HtmlFrameReuseCefTests
             if (mode === 'observer') {
               new ResizeObserver(function () { }).observe(box);
             }
+            // A picture that may move by its own clock, whichever way the page names it. It is named and not drawn: a page that draws one
+            // is held by the browser, which does not run an animation frame for a picture that moves after the page has been left alone.
+            var ghost = document.getElementById('ghost');
+            var picture = function (html) { ghost.insertAdjacentHTML('beforeend', html); };
+            var sheetOf = function (css, media) {
+              var style = document.createElement('style');
+              if (media) style.media = media;
+              style.textContent = css;
+              document.head.appendChild(style);
+              return style;
+            };
+            if (mode === 'webp') picture('<img src="anim.webp" width="40" height="40">');
+            if (mode === 'avif') picture('<img src="still.avif" width="40" height="40">');
+            if (mode === 'srcset') picture('<img srcset="anim.webp 1x" width="40" height="40">');
+            if (mode === 'picture') picture('<picture><source srcset="anim.webp" type="image/webp"><img src="still.png" width="40" height="40"></picture>');
+            if (mode === 'svgimage') document.getElementById('svg').insertAdjacentHTML('beforeend', '<image href="anim.webp" x="10" y="10" width="20" height="20" display="none"/>');
+            if (mode === 'cssurl') sheetOf('#ghost { background-image: url(anim.webp); }');
+            if (mode === 'inlineurl') ghost.style.backgroundImage = 'url(anim.webp)';
+            if (mode === 'importurl') sheetOf('@import url("nested.css");');
+            // A style sheet that a script turns on and off changes no rule and no node.
+            var toggled = null;
+            if (mode === 'disabled') { toggled = sheetOf('#box { background: #00f !important; }'); toggled.sheet.disabled = true; }
+            if (mode === 'media') toggled = sheetOf('#box { background: #00f !important; }', 'not all');
+            // An animation whose keyframes or whose target change keeps its progress.
+            var moving = null;
+            var box2 = document.getElementById('box2');
+            if (mode === 'keyframes' || mode === 'target') {
+              moving = box.animate([{ left: '0px' }, { left: '100px' }], { duration: 1000, fill: 'both' });
+              moving.pause();
+              moving.currentTime = 500;
+            }
+            // Many animations that a script made: their keyframes are read for each, and a page with more than a few is not told.
+            if (mode === 'many') {
+              for (var q = 0; q < 70; q++) {
+                var one = box2.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 1000, fill: 'both' });
+                one.pause();
+                one.currentTime = 100;
+              }
+            }
+            // A page whose seek stores the time and whose loop of animation frames puts it in the document.
+            var stored = 0;
+            if (mode === 'loop') (function loop() { box.style.left = stored + 'px'; requestAnimationFrame(loop); })();
             window.__hf = {
               duration: 10,
               seek: function (t) {
@@ -119,6 +166,11 @@ public sealed class HtmlFrameReuseCefTests
                   case 'svg': rect.setAttribute('x', String(t * 20)); break;
                   case 'input': field.value = 'v' + Math.floor(t * 10); break;
                   case 'deferred': requestAnimationFrame(function () { box.style.left = (Math.min(t, 1) * 100) + 'px'; }); break;
+                  case 'disabled': toggled.sheet.disabled = !(t >= 0.25); break;
+                  case 'media': toggled.sheet.media.mediaText = t >= 0.25 ? 'all' : 'not all'; break;
+                  case 'keyframes': if (t >= 0.15) moving.effect.setKeyframes([{ left: '0px' }, { left: '20px' }]); break;
+                  case 'target': if (t >= 0.15) moving.effect.target = box2; break;
+                  case 'loop': stored = t < 1.3 ? Math.min(t, 1) * 100 : (t - 0.3) * 100; break;
                   case 'shadowlate':
                     if (t > 0.1 && late === null) {
                       late = document.createElement('div');
@@ -139,7 +191,10 @@ public sealed class HtmlFrameReuseCefTests
     /// <param name="Mode">What the page's seek does.</param>
     /// <param name="Times">The times the page is drawn at, in turn.</param>
     /// <param name="Unchanged">How many of the frames after the first are the frame before, as the page puts it.</param>
-    /// <param name="OwnClock">The page changes by itself, so no two draws of it are the same picture and there is nothing to compare with.</param>
+    /// <param name="OwnClock">
+    /// The page changes by itself, or may, so no two draws of it are the same picture and there is nothing to compare with; every frame of it
+    /// must be drawn.
+    /// </param>
     /// <param name="Selected">What is drawn is the box alone, which the worker does by hiding the rest with a style of its own.</param>
     public sealed record Case(string Mode, double[] Times, int Unchanged, bool OwnClock = false, bool Selected = false)
     {
@@ -175,6 +230,21 @@ public sealed class HtmlFrameReuseCefTests
         yield return new Case("shadowlate", [0, 0.2, 0.4, 0.6], 0);
         yield return new Case("observer", [0, 0.2, 0.4], 0);
         // A page with a clock of its own.
+        // A style sheet that is turned off, a media query that is changed, keyframes that are replaced, a target that is moved: the state
+        // that a rule or a node or a progress does not hold.
+        yield return new Case("disabled", [0, 0.1, 0.2, 0.3, 0.4], 3);
+        yield return new Case("media", [0, 0.1, 0.2, 0.3, 0.4], 3);
+        yield return new Case("keyframes", [0, 0.1, 0.2, 0.3, 0.4], 3);
+        yield return new Case("target", [0, 0.1, 0.2, 0.3], 2);
+        // A loop of animation frames that puts the time that the seek stored into the document: moving, holding, moving again.
+        yield return new Case("loop", [0, 0.5, 1, 1.1, 1.2, 1.4, 1.6], 0);
+        // A picture that may be animated, named in every way a page can name one: its frames are drawn every time.
+        foreach (string mode in new[] { "webp", "avif", "srcset", "picture", "svgimage", "cssurl", "inlineurl", "importurl" })
+        {
+            yield return new Case(mode, [0, 0.2, 0.4], 0, OwnClock: true);
+        }
+
+        yield return new Case("many", [0, 0.2, 0.4], 0, OwnClock: true);
         yield return new Case("running", [0, 0.2, 0.4], 0, OwnClock: true);
         // An animation that has not begun yet looks the same at every frame, until the clock of the page reaches it, and the clock of the
         // page runs only while it is drawn: a page that is not drawn for that would never get there.
@@ -195,7 +265,18 @@ public sealed class HtmlFrameReuseCefTests
         _folder = Path.Combine(Path.GetTempPath(), "bhr-" + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(_folder);
         File.WriteAllText(Path.Combine(_folder, "index.html"), Page);
+        // Two frames of 50 ms, red and blue, that go on for ever; a still picture of each of two kinds; a sheet that is imported.
+        File.WriteAllBytes(Path.Combine(_folder, "anim.webp"), Convert.FromBase64String(AnimatedWebp));
+        File.WriteAllBytes(Path.Combine(_folder, "still.avif"), Convert.FromBase64String(StillAvif));
+        File.WriteAllBytes(Path.Combine(_folder, "still.png"), Convert.FromBase64String(StillPng));
+        File.WriteAllText(Path.Combine(_folder, "nested.css"), "#ghost { background-image: url(anim.webp); }");
     }
+
+    private const string AnimatedWebp = "UklGRoQAAABXRUJQVlA4WAoAAAACAAAAJwAAJwAAQU5JTQYAAAAAAAAAAABBTk1GKAAAAAAAAAAAACcAACcAADIAAAJWUDhMDwAAAC8nwAkABxD9j/4HIqL/AQBBTk1GKAAAAAAAAAAAACcAACcAADIAAABWUDhMDwAAAC8nwAkABxDR//4HIqL/AQA=";
+
+    private const string StillAvif = "AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAAD5bWV0YQAAAAAAAAAvaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAFBpY3R1cmVIYW5kbGVyAAAAAA5waXRtAAAAAAABAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAASEAAAAlAAAAKGlpbmYAAAAAAAEAAAAaaW5mZQIAAAAAAQAAYXYwMUNvbG9yAAAAAGppcHJwAAAAS2lwY28AAAAUaXNwZQAAAAAAAABAAAAAQAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAATY29scm5jbHgAAgACAAIAAAAAF2lwbWEAAAAAAAAAAQABBAECgwQAAAAtbWRhdAoLAgAABVV//Gr5gEAyFhAAugIIIEEBAAAIAJXR4n6sTNigKMA=";
+
+    private const string StillPng = "iVBORw0KGgoAAAANSUhEUgAAACgAAAAoCAIAAAADnC86AAAAL0lEQVR4nO3NAQ0AAAgDoGv/EEY1hpuDAlQmJ/qmFYvFYrFYLBaLxWKxWCwW/4wX17oA8HNPdUcAAAAASUVORK5CYII=";
 
     [TearDown]
     public void TearDown()

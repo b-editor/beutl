@@ -238,7 +238,7 @@ public sealed class HtmlFrameLaneTests
     }
 
     [Test]
-    public void A_tab_that_is_not_used_for_a_while_is_closed_and_the_others_stay()
+    public void A_tab_that_is_not_used_for_a_while_is_closed_by_a_timer_though_no_frame_is_asked_for_any_more()
     {
         FakeHtmlPageProvider provider = Provider();
         HtmlFrameService service = HtmlFrameService.For(provider);
@@ -246,16 +246,60 @@ public sealed class HtmlFrameLaneTests
         Frame(service, 0, s_a).Release();
         Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0));
 
-        // The tab was drawn with a moment ago, and is not drawn with again.
+        // The tab was drawn with a moment ago. Nothing asks the service for a frame from here on, as when playback stops or when every
+        // frame is in the cache, and the tab goes when it has been unused for as long as a tab may be.
         service.ExtraLaneIdle = TimeSpan.FromMilliseconds(150);
-        Thread.Sleep(400);
-        // Any frame of a page that is not kept looks at the tabs.
-        Frame(service, 500, s_a).Release();
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(provider.DisposedPages, Is.EqualTo(1));
+            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(5)), Is.True, "the tab was closed");
+            Assert.That(service.OpenPageCount, Is.EqualTo(1), "the first tab stays");
+        }
+    }
+
+    [Test]
+    public void A_tab_is_closed_by_the_timer_that_it_sets_when_it_is_opened()
+    {
+        FakeHtmlPageProvider provider = Provider();
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+        // Set before there is a tab: the tab that is opened sets the timer itself.
+        service.ExtraLaneIdle = TimeSpan.FromMilliseconds(700);
+        Frame(service, 0, s_a).Release();
+        Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(SpinWait.SpinUntil(() => provider.DisposedPages == 1, TimeSpan.FromSeconds(10)), Is.True, "the tab was closed");
             Assert.That(service.OpenPageCount, Is.EqualTo(1));
+        }
+    }
+
+    [Test]
+    public void A_tab_that_is_used_is_not_closed_when_the_timer_wakes()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 10);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+        Frame(service, 0, s_a).Release();
+        Assert.That(DrawRoundsUntilTheyOverlap(service, provider, 1), Is.GreaterThanOrEqualTo(0));
+        int opened = provider.Opened.Count;
+        service.ExtraLaneIdle = TimeSpan.FromMilliseconds(400);
+
+        // A frame every 100 ms for more than twice as long as a tab may go unused.
+        for (int round = 0; round < 12; round++)
+        {
+            double seconds = 100 + round;
+            service.Prefetch([Job(seconds, s_a), Job(seconds, s_b)]);
+            Frame(service, seconds, s_a).Release();
+            Frame(service, seconds, s_b).Release();
+            Thread.Sleep(100);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.DisposedPages, Is.Zero, "a tab that draws is not unused");
+            Assert.That(provider.Opened, Has.Count.EqualTo(opened), "and it was not opened again");
         }
     }
 
@@ -271,6 +315,142 @@ public sealed class HtmlFrameLaneTests
         service.Clear();
 
         Assert.That(provider.DisposedPages, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void A_page_that_is_as_it_was_is_asked_once_for_a_frame_that_is_drawn_ahead_and_not_again_by_the_clip_that_waits_for_it()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        provider.SupportsReuse = true;
+        provider.AsItWas = static (_, _) => true;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 1;
+        // What the tab drew last of each part.
+        Counter<HtmlFrame> a1 = Frame(service, 1, s_a);
+        Counter<HtmlFrame> b1 = Frame(service, 1, s_b);
+
+        service.Prefetch([Job(2, s_a), Job(2, s_b)]);
+        Counter<HtmlFrame> a2 = Frame(service, 2, s_a);
+        Counter<HtmlFrame> b2 = Frame(service, 2, s_b);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.ReuseQuestions, Has.Count.EqualTo(2), "each part was asked about once, by the draw ahead, and not again by its clip");
+            Assert.That(provider.RenderCount, Is.EqualTo(2));
+            Assert.That(a2.Value, Is.SameAs(a1.Value));
+            Assert.That(b2.Value, Is.SameAs(b1.Value));
+        }
+
+        a1.Release();
+        b1.Release();
+        a2.Release();
+        b2.Release();
+    }
+
+    [Test]
+    public void Frames_that_stand_for_the_frames_of_other_times_weigh_nothing_and_leave_the_frame_that_was_drawn_where_it_is()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        provider.SupportsReuse = true;
+        provider.AsItWas = static (_, _) => true;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        // Room for one frame of 8 by 8 pixels, which is 256 bytes, and not for two.
+        service.FrameBudgetBytes = 300;
+        Frame(service, 1, s_a).Release();
+        for (int second = 2; second <= 20; second++)
+        {
+            Frame(service, second, s_a).Release();
+        }
+
+        // The frame that was drawn is still the one that the next time is compared with, and is kept as it was.
+        Frame(service, 1, s_a).Release();
+        Frame(service, 21, s_a).Release();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.RenderCount, Is.EqualTo(1));
+            Assert.That(provider.ReuseQuestions, Has.Count.EqualTo(20), "one for each time, and none for the time that was kept");
+        }
+    }
+
+    [Test]
+    public void The_frames_that_stand_for_others_are_limited_in_number()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        provider.SupportsReuse = true;
+        provider.AsItWas = static (_, _) => true;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxFrameEntries = 5;
+
+        for (int second = 1; second <= 30; second++)
+        {
+            Frame(service, second, s_a).Release();
+        }
+
+        Assert.That(service.CachedFrameCount, Is.LessThanOrEqualTo(5));
+    }
+
+    [Test]
+    public void A_second_tab_whose_entry_was_closed_before_it_was_opened_is_not_opened()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+        Frame(service, 0, s_a).Release();
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        service.BeforeOpening = lane =>
+        {
+            if (lane == 1)
+            {
+                reached.Set();
+                release.Wait();
+            }
+        };
+
+        // The second tab is opened by a thread of its own, which has its entry and not yet the gate of it.
+        service.Prefetch([Job(1, s_a), Job(1, s_b)]);
+        Assert.That(reached.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        Thread.Sleep(100);
+        service.Clear();
+        release.Set();
+        Thread.Sleep(300);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.Opened, Has.Count.EqualTo(1), "no page was opened for a tab that had been closed");
+            Assert.That(provider.DisposedPages, Is.EqualTo(provider.Opened.Count));
+        }
+    }
+
+    [Test]
+    public void A_first_tab_whose_entry_was_evicted_before_it_was_opened_is_not_opened()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 0);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxOpenPages = 1;
+        using var reached = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        int held = 0;
+        service.BeforeOpening = _ =>
+        {
+            if (Interlocked.Exchange(ref held, 1) == 0)
+            {
+                reached.Set();
+                release.Wait();
+            }
+        };
+
+        // A frame of one page has made its entry, which is not open, and waits for the gate of it.
+        Task first = Task.Run(() => Frame(service, 1, s_a, Request(8)).Release());
+        Assert.That(reached.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        // A frame of another page needs the room, and the entry that is not open is the oldest.
+        Frame(service, 1, s_a, Request(9)).Release();
+        release.Set();
+        Assert.That(first.Wait(TimeSpan.FromSeconds(5)), Is.True);
+        service.Clear();
+
+        Assert.That(provider.DisposedPages, Is.EqualTo(provider.Opened.Count), "every page that was opened was closed");
     }
 
     [Test]

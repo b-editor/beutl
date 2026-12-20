@@ -51,6 +51,8 @@ internal sealed class HtmlFrameService
     private readonly LinkedList<FrameKey> _recent = new();
     private long _frameBytes;
     private long _clock;
+    private TimeSpan _extraLaneIdle = TimeSpan.FromSeconds(30);
+    private Timer? _idleTimer;
 
     private HtmlFrameService(IHtmlPageProvider provider) => _provider = provider;
 
@@ -78,8 +80,34 @@ internal sealed class HtmlFrameService
     /// <summary>The most lanes besides the first ones that a provider keeps open, whatever pages they are of.</summary>
     internal int MaxExtraLanes { get; set; } = 3;
 
-    /// <summary>How long a lane besides the first goes unused before it is closed to give its memory back.</summary>
-    internal TimeSpan ExtraLaneIdle { get; set; } = TimeSpan.FromSeconds(30);
+    /// <summary>
+    /// How long a lane besides the first goes unused before it is closed to give its memory back. A timer closes it when the time has
+    /// passed, so it is closed too where no frame is asked for any more, as after playback stops.
+    /// </summary>
+    internal TimeSpan ExtraLaneIdle
+    {
+        get => _extraLaneIdle;
+        set
+        {
+            _extraLaneIdle = value;
+            lock (_lock)
+            {
+                ArmIdleTimer();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The most frames that are kept, whatever they weigh. A frame that stands for the frames of other times (<see cref="KeepAlias"/>) weighs
+    /// nothing, so the bytes alone would never push out the entries of a page that holds still for a long time.
+    /// </summary>
+    internal int MaxFrameEntries { get; set; } = 16384;
+
+    /// <summary>
+    /// Called with the lane of a tab that is about to be opened, before the thread has the gate of its entry; a test holds the thread here
+    /// to close the entry first.
+    /// </summary>
+    internal Action<int>? BeforeOpening { get; set; }
 
     /// <summary>
     /// Whether a page that says it is as it was when it drew a frame is taken at its word. <c>BEUTL_HTML_REUSE=0</c> turns it off, for the
@@ -366,7 +394,10 @@ internal sealed class HtmlFrameService
                         frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
                         if (frame is null)
                         {
-                            // The page is as it was: the earlier frame is this one, and its reference is the caller's.
+                            // The page is as it was: the earlier frame is this one, and its reference is the caller's. It is kept as the
+                            // frame of this time too, for the clip that waits for a frame drawn ahead; the frame that this tab drew last
+                            // is still the earlier one.
+                            KeepAlias(key, previous);
                             return previous;
                         }
 
@@ -733,8 +764,16 @@ internal sealed class HtmlFrameService
 
     private void OpenExtra(PageEntry entry, HtmlPageRequest request)
     {
+        BeforeOpening?.Invoke(entry.Key.Lane);
         lock (entry.Gate)
         {
+            // The tab was closed to make room, or with the others, before this had the gate: nothing is left that it could be opened for, and
+            // a page that was opened for it now would stay open, since nobody closes an entry that was closed.
+            if (entry.IsClosed)
+            {
+                return;
+            }
+
             try
             {
                 Open(entry, request, CancellationToken.None);
@@ -742,11 +781,20 @@ internal sealed class HtmlFrameService
             catch (Exception ex)
             {
                 Logger.LogDebug(ex, "A second tab of an HTML page could not be opened; the frames are drawn by the first");
+                return;
             }
+        }
+
+        // It is open, and unused until a frame asks for it: it is closed if none does for as long as a lane may go unused.
+        lock (_lock)
+        {
+            entry.LastTick = Environment.TickCount64;
+            ArmIdleTimer();
         }
     }
 
-    // Closes the lanes besides the first that have not drawn for a while: each is a browser tab that holds the memory of a page.
+    // Closes the lanes besides the first that have not drawn for ExtraLaneIdle: each is a browser tab that holds the memory of a page. A timer
+    // calls it, when the first of them is due, and it sets the timer again for the next.
     private void CloseIdleLanes()
     {
         List<PageEntry>? idle = null;
@@ -755,7 +803,7 @@ internal sealed class HtmlFrameService
         {
             foreach ((InstanceKey key, PageEntry entry) in _pages)
             {
-                if (key.Lane > 0 && entry.IsOpen && now - entry.LastTick > ExtraLaneIdle.TotalMilliseconds)
+                if (key.Lane > 0 && entry.IsOpen && now - entry.LastTick >= _extraLaneIdle.TotalMilliseconds)
                 {
                     (idle ??= []).Add(entry);
                 }
@@ -768,6 +816,8 @@ internal sealed class HtmlFrameService
                     _pages.Remove(entry.Key);
                 }
             }
+
+            ArmIdleTimer();
         }
 
         if (idle is not null)
@@ -779,10 +829,32 @@ internal sealed class HtmlFrameService
         }
     }
 
+    // Under _lock. Wakes the service when the first of the lanes besides the first is due to be closed, which is ExtraLaneIdle after it was
+    // last used; one that is used meanwhile is found not to be due then, and the timer is set for the next.
+    private void ArmIdleTimer()
+    {
+        long due = long.MaxValue;
+        foreach ((InstanceKey key, PageEntry entry) in _pages)
+        {
+            if (key.Lane > 0 && entry.IsOpen)
+            {
+                due = Math.Min(due, entry.LastTick + (long)_extraLaneIdle.TotalMilliseconds);
+            }
+        }
+
+        if (due == long.MaxValue)
+        {
+            _idleTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            return;
+        }
+
+        _idleTimer ??= new Timer(static state => ((HtmlFrameService)state!).CloseIdleLanes(), this, Timeout.Infinite, Timeout.Infinite);
+        _idleTimer.Change(Math.Max(1, due - Environment.TickCount64), Timeout.Infinite);
+    }
+
     private PageEntry GetOrOpenPage(PageKey page, HtmlPageRequest request, CancellationToken cancellationToken)
     {
         var key = new InstanceKey(page, 0);
-        CloseIdleLanes();
         while (true)
         {
             List<PageEntry>? evicted = null;
@@ -832,12 +904,24 @@ internal sealed class HtmlFrameService
                 }
             }
 
+            if (!entry.IsOpen)
+            {
+                BeforeOpening?.Invoke(0);
+            }
+
             // Several clips can ask for one page at once: the first opens it, and the others wait here for it.
             lock (entry.Gate)
             {
                 if (entry.IsOpen)
                 {
                     return entry;
+                }
+
+                // The page was evicted to make room, or closed with the others, before it was opened (frames of several pages drawn at once
+                // evict an entry that is not open yet): a page that was opened for it now would stay open. Another entry is made.
+                if (entry.IsClosed)
+                {
+                    continue;
                 }
 
                 if (entry.Failed)
@@ -980,6 +1064,26 @@ internal sealed class HtmlFrameService
         }
     }
 
+    // The frame of an earlier time stands for the frame of this time, as the page says it is as it was: kept under this time as well, with a
+    // reference of its own and no weight, since the pixels are the same.
+    private void KeepAlias(FrameKey key, Counter<HtmlFrame> counter)
+    {
+        counter.AddRef();
+        try
+        {
+            Keep(key, counter, 0);
+        }
+        catch
+        {
+            if (!IsKept(key, counter))
+            {
+                counter.Release();
+            }
+
+            throw;
+        }
+    }
+
     private void Keep(FrameKey key, Counter<HtmlFrame> counter, long bytes)
     {
         List<Counter<HtmlFrame>>? released = null;
@@ -996,7 +1100,7 @@ internal sealed class HtmlFrameService
             _recent.AddFirst(node);
             _frames[key] = new FrameEntry(counter, bytes, node);
             _frameBytes += bytes;
-            while (_frameBytes > FrameBudgetBytes && _recent.Count > 1)
+            while ((_frameBytes > FrameBudgetBytes || _frames.Count > MaxFrameEntries) && _recent.Count > 1)
             {
                 LinkedListNode<FrameKey> last = _recent.Last!;
                 _recent.RemoveLast();
