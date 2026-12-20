@@ -301,45 +301,62 @@ public sealed class ExtractMediaStoryboardOutputTests
         });
     }
 
-    // The preview is drawn from the frames kept in memory: each of its cells shows its frame, and it is no larger than the
-    // preview limit. The reference video has one flat color for each shot.
-    [Test]
-    public async Task The_image_content_is_the_sheet_drawn_from_the_frames_within_the_preview_limit()
+    // The preview is the whole sheet, its labels, gaps and padding with it, scaled down to the preview limit, so that its frames stay
+    // visible however many there are. With 48 frames the captions, gaps and padding alone take 784 px, more than the limit, so a
+    // sheet that shrank only its pictures to fit would leave nothing of them. The reference video makes a new shot at every frame,
+    // each of one flat color out of four in turn, so the pixel at the middle of a cell tells which frame it holds.
+    [TestCase(3)]
+    [TestCase(48)]
+    public async Task The_image_content_is_the_whole_sheet_scaled_down_to_the_preview_limit(int sampleCount)
     {
         string workspace = TestWorkspace.CreateDirectory();
         string video = Path.Combine(workspace, "reference.testmedia");
         File.WriteAllBytes(video, []);
-        var decoder = new ReferenceMediaDecoderInfo { FrameSize = s_fullHd, ShotStarts = [30, 60] };
+        var decoder = new ReferenceMediaDecoderInfo
+        {
+            FrameSize = new PixelSize(1280, 720),
+            ShotStarts = [.. Enumerable.Range(1, 89)],
+        };
         RenderTools tools = CreateTools(decoder);
 
         CallToolResult call = await tools.ExtractMediaStoryboard(
             video,
             Path.Combine(workspace, "storyboard"),
-            sampleCount: 3,
+            sampleCount: sampleCount,
             basename: "preview",
             returnImageContent: true,
             cancellationToken: CancellationToken.None);
 
         ToolResult<MediaStoryboardResponse> result = ToolResultReader.Read<MediaStoryboardResponse>(call);
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        MediaStoryboardResponse response = result.Value!;
+        Assert.That(response.Frames, Has.Count.EqualTo(sampleCount));
         ImageContentBlock image = call.Content.OfType<ImageContentBlock>().Single();
         using SKBitmap preview = SKBitmap.Decode(image.DecodedData.ToArray());
-        StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(
-            3, 960, 540, ImagePreviewEncoder.DefaultMaxLongEdge);
-        // The colors of the first three shots of the reference video.
-        (byte Red, byte Green, byte Blue)[] shotColors = [(200, 80, 40), (40, 180, 90), (50, 90, 200)];
+        StoryboardContactSheetLayout layout = StoryboardRenderer.CalculateLayout(sampleCount, 960, 540);
+        using SKCodec sheet = SKCodec.Create(response.ContactSheetPath);
+        double scaleX = preview.Width / (double)layout.Width;
+        double scaleY = preview.Height / (double)layout.Height;
+        // The colors of the first four shots of the reference video; the next shots repeat them.
+        (byte Red, byte Green, byte Blue)[] shotColors = [(200, 80, 40), (40, 180, 90), (50, 90, 200), (220, 210, 200)];
         Assert.Multiple(() =>
         {
-            Assert.That(preview.Info.Size, Is.EqualTo(new SKSizeI(layout.Width, layout.Height)));
-            Assert.That(Math.Max(preview.Width, preview.Height), Is.LessThanOrEqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
-            for (int i = 0; i < shotColors.Length; i++)
+            Assert.That(sheet.Info.Size, Is.EqualTo(new SKSizeI(layout.Width, layout.Height)));
+            Assert.That(Math.Max(preview.Width, preview.Height), Is.EqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+            // A frame of the preview is tens of pixels high, not one.
+            Assert.That(layout.ImageHeight * scaleY, Is.GreaterThan(30));
+            for (int i = 0; i < response.Frames.Count; i++)
             {
-                SKColor cell = preview.GetPixel(
-                    StoryboardRenderer.Padding + i * (layout.CellWidth + StoryboardRenderer.CellGap) + layout.CellWidth / 2,
-                    StoryboardRenderer.Padding + layout.ImageHeight / 2);
-                Assert.That(cell.Red, Is.EqualTo(shotColors[i].Red).Within(4), $"Red of cell {i}.");
-                Assert.That(cell.Green, Is.EqualTo(shotColors[i].Green).Within(4), $"Green of cell {i}.");
-                Assert.That(cell.Blue, Is.EqualTo(shotColors[i].Blue).Within(4), $"Blue of cell {i}.");
+                (byte red, byte green, byte blue) = shotColors[(int)(response.Frames[i].FrameIndex % 4)];
+                int x = (int)((StoryboardRenderer.Padding
+                    + (i % layout.ColumnCount) * (layout.CellWidth + StoryboardRenderer.CellGap) + layout.CellWidth / 2) * scaleX);
+                int y = (int)((StoryboardRenderer.Padding
+                    + (i / layout.ColumnCount) * (layout.ImageHeight + StoryboardRenderer.LabelHeight + StoryboardRenderer.CellGap)
+                    + layout.ImageHeight / 2) * scaleY);
+                SKColor cell = preview.GetPixel(x, y);
+                Assert.That(cell.Red, Is.EqualTo(red).Within(6), $"Red of cell {i}.");
+                Assert.That(cell.Green, Is.EqualTo(green).Within(6), $"Green of cell {i}.");
+                Assert.That(cell.Blue, Is.EqualTo(blue).Within(6), $"Blue of cell {i}.");
             }
         });
     }
