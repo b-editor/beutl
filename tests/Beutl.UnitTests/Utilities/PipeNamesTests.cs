@@ -15,6 +15,9 @@ public class PipeNamesTests
     private const UnixFileMode PermissionBits = (UnixFileMode)0x1FF;
     private const string RuntimePrefix = "CoreFxPipe_";
 
+    // Where Chromium makes the socket of its lock on a profile, inside the temporary folder: the path that stops the HTML worker.
+    private const string ProgramSocket = "org.chromium.Chromium.XXXXXX/SingletonSocket";
+
     // The names the three users of PipeNames make: the HTML worker's, the FFmpeg worker's and the link broker's.
     private static readonly string[] s_names =
     [
@@ -192,6 +195,58 @@ public class PipeNamesTests
 
         Assert.That(error!.Message, Does.Contain(name));
         Assert.That(error.Message, Does.Contain(Folder(70)));
+    }
+
+    [Test]
+    public void A_program_keeps_the_temporary_folder_where_its_socket_fits()
+    {
+        // The temporary folder macOS gives a user is 49 characters: /var/folders/xx/<30 characters>/T/
+        string macTemp = "/var/folders/zz/" + new string('x', 30) + "/T/";
+
+        Assert.That(PipeNames.ShortTemporaryFolderFor(ProgramSocket, macTemp, _parent), Is.Null);
+        Assert.That(PipeNames.ShortTemporaryFolderFor(ProgramSocket, "/tmp/", _parent), Is.Null);
+        Assert.That(Directory.GetFileSystemEntries(_parent), Is.Empty, "a folder was made though nothing was moved");
+    }
+
+    [Test]
+    public void The_socket_of_a_program_at_the_limit_is_kept_and_one_character_more_gets_the_short_folder()
+    {
+        int limit = SocketPathLimit();
+        int folderLength = limit - ProgramSocket.Length;
+        string atLimit = Folder(folderLength);
+        string over = Folder(folderLength + 1);
+        Assert.That((atLimit + ProgramSocket).Length, Is.EqualTo(limit));
+
+        Assert.That(PipeNames.ShortTemporaryFolderFor(ProgramSocket, atLimit, _parent), Is.Null);
+        Assert.That(
+            PipeNames.ShortTemporaryFolderFor(ProgramSocket, over, _parent),
+            Is.EqualTo(Path.Combine(_parent, "beutl-" + UserId)));
+    }
+
+    [Test]
+    public void The_short_folder_of_a_program_is_the_private_one_of_the_pipes_and_its_socket_fits_in_it()
+    {
+        string? folder = PipeNames.ShortTemporaryFolderFor(ProgramSocket, Folder(70), _parent);
+
+        Assert.That(folder, Is.EqualTo(Path.GetDirectoryName(PipeNames.Resolve(s_names[0], Folder(70), _parent))));
+        Assert.That(PipeNames.Inspect(folder!), Is.EqualTo(new PipeNames.UnixEntry(true, UserId, PrivateMode)));
+
+        // In the real short folder: the one the application uses.
+        string real = PipeNames.ShortTemporaryFolderFor(ProgramSocket, Folder(70), "/tmp")!;
+        Assert.DoesNotThrow(() => new UnixDomainSocketEndPoint(Path.Combine(real, ProgramSocket)));
+    }
+
+    [Test]
+    public void A_program_that_cannot_be_given_the_short_folder_gets_an_error_that_says_why_and_where()
+    {
+        string blocker = Path.Combine(_parent, "blocker");
+        File.WriteAllText(blocker, "a file where the short folder's parent should be");
+
+        IOException? error = Assert.Throws<IOException>(
+            () => PipeNames.ShortTemporaryFolderFor(ProgramSocket, Folder(70), Path.Combine(blocker, "x")));
+
+        Assert.That(error!.Message, Does.Contain(Folder(70) + ProgramSocket));
+        Assert.That(error.Message, Does.Contain(Path.Combine(blocker, "x", "beutl-" + UserId)));
     }
 
     [Test]

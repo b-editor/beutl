@@ -28,6 +28,11 @@ public class HtmlWorkerException(string message, Exception? inner = null) : Exce
 /// </remarks>
 public sealed class HtmlWorkerProcess : IDisposable
 {
+    // The socket that Chromium makes for the lock on its profile, in a folder it names after itself in the temporary folder
+    // (process_singleton_posix.cc). Where its path is longer than a socket's, Chromium logs a fatal error, and the browser process
+    // neither ends nor answers. The six letters are random; the length is what matters.
+    private const string ChromiumLockSocket = "org.chromium.Chromium.XXXXXX/SingletonSocket";
+
     private static readonly ILogger s_logger = Log.CreateLogger("CefWorker");
     private static readonly TimeSpan s_startupTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan s_startupCooldown = TimeSpan.FromSeconds(10);
@@ -204,6 +209,12 @@ public sealed class HtmlWorkerProcess : IDisposable
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
         // (#5822). The worker is given the result, a name or a path, and connects with it as it is.
         string pipeName = PipeNames.Resolve($"beutl-cef-{Guid.NewGuid():N}");
+
+        // Chromium makes a socket of its own in the temporary folder, and on Linux the browser cannot start where the path of it is
+        // too long, so the worker is given a short folder instead (#5822). It and what it starts make everything of theirs there,
+        // the profile folder included. On macOS Chromium makes that socket in the system's folder for the user's temporary files,
+        // whatever TMPDIR is, and Windows has no such socket.
+        string? workerTemporaryFolder = OperatingSystem.IsLinux() ? PipeNames.ShortTemporaryFolderFor(ChromiumLockSocket) : null;
         var server = new NamedPipeServerStream(
             pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         var logPump = new HtmlWorkerLogPump();
@@ -218,6 +229,11 @@ public sealed class HtmlWorkerProcess : IDisposable
                 RedirectStandardOutput = true,
                 WorkingDirectory = Path.GetDirectoryName(worker)!,
             };
+            if (workerTemporaryFolder is not null)
+            {
+                info.Environment["TMPDIR"] = workerTemporaryFolder;
+            }
+
             info.ArgumentList.Add("--pipe");
             info.ArgumentList.Add(pipeName);
             info.ArgumentList.Add("--parent");
