@@ -13,6 +13,7 @@ using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Services;
+using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
 
@@ -668,8 +669,564 @@ public sealed class SharedMediaFolderServiceTests
         }
     }
 
+    [AvaloniaTest]
+    public void GetDownloadDestinations_lists_registered_location_default_root_and_up_to_two_existing_parents()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-destinations-").FullName;
+        try
+        {
+            string defaultRoot = Path.Combine(work, "media");
+            Directory.CreateDirectory(defaultRoot);
+            string registered = Directory.CreateDirectory(Path.Combine(work, "a", "footage")).FullName;
+            string clips = Directory.CreateDirectory(Path.Combine(work, "b", "clips")).FullName;
+            string music = Directory.CreateDirectory(Path.Combine(work, "c", "music")).FullName;
+            string docs = Directory.CreateDirectory(Path.Combine(work, "d", "docs")).FullName;
+            string missingParent = Path.Combine(work, "gone", "vanished");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = registered;
+            config.SharedMediaFolders["clips"] = clips;
+            config.SharedMediaFolders["music"] = music;
+            config.SharedMediaFolders["docs"] = docs;
+            config.SharedMediaFolders["vanished"] = missingParent;
+            using var service = new SharedMediaFolderService(config, installation: null, defaultRoot);
+
+            IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
+
+            Assert.That(destinations, Is.EqualTo(new[]
+            {
+                Path.TrimEndingDirectorySeparator(registered),
+                Path.Combine(defaultRoot, "footage"),
+                Path.Combine(work, "b", "footage"),
+                Path.Combine(work, "c", "footage"),
+            }));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void GetDownloadDestinations_lists_the_default_root_first_when_the_name_is_not_registered()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-destinations-default-").FullName;
+        try
+        {
+            string defaultRoot = Path.Combine(work, "media");
+            string clips = Directory.CreateDirectory(Path.Combine(work, "c", "clips")).FullName;
+            var config = new EditorConfig();
+            config.SharedMediaFolders["clips"] = clips;
+            using var service = new SharedMediaFolderService(config, installation: null, defaultRoot);
+
+            IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
+
+            Assert.That(destinations, Is.EqualTo(new[]
+            {
+                Path.Combine(defaultRoot, "footage"),
+                Path.Combine(work, "c", "footage"),
+            }));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public void GetDownloadDestinations_removes_duplicates_for_a_folder_in_the_default_root()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-destinations-duplicates-").FullName;
+        try
+        {
+            string defaultRoot = Path.Combine(work, "media");
+            string footage = Directory.CreateDirectory(Path.Combine(defaultRoot, "footage")).FullName;
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, installation: null, defaultRoot);
+
+            IReadOnlyList<string> destinations = service.GetDownloadDestinations("footage");
+
+            Assert.That(destinations, Is.EqualTo(new[]
+            {
+                Path.TrimEndingDirectorySeparator(footage),
+            }));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ResolvePickedDestinationAsync_returns_the_picked_folder_for_the_same_repository()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-picked-same-").FullName;
+        try
+        {
+            string localOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "local.git"));
+            string local = Path.Combine(work, "local");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, local, localOrigin);
+            string hostedId = Guid.NewGuid().ToString("D");
+            string hostedOrigin = $"https://beutl.example/api/v3/git/{hostedId}.git";
+            string hosted = Path.Combine(work, "hosted");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, hosted, hostedOrigin);
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+
+            string localResult = await service.ResolvePickedDestinationAsync(
+                "footage", localOrigin, local, CancellationToken.None);
+            string hostedResult = await service.ResolvePickedDestinationAsync(
+                "footage",
+                $"https://other.example/api/v3/git/{hostedId}.git",
+                hosted,
+                CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(localResult, Is.EqualTo(Path.TrimEndingDirectorySeparator(local)));
+                Assert.That(hostedResult, Is.EqualTo(Path.TrimEndingDirectorySeparator(hosted)));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ResolvePickedDestinationAsync_keeps_an_empty_folder_named_after_the_folder()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-picked-named-").FullName;
+        try
+        {
+            string picked = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+
+            string result = await service.ResolvePickedDestinationAsync(
+                "footage", Path.Combine(work, "missing.git"), picked, CancellationToken.None);
+
+            Assert.That(result, Is.EqualTo(Path.TrimEndingDirectorySeparator(picked)));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ResolvePickedDestinationAsync_puts_the_folder_inside_another_folder()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-picked-inside-").FullName;
+        try
+        {
+            string emptyOther = Directory.CreateDirectory(Path.Combine(work, "archive")).FullName;
+            string unrelated = Directory.CreateDirectory(Path.Combine(work, "unrelated")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(unrelated, "clip.png"), "clip\n");
+            string otherOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "other.git"));
+            string otherRepository = Path.Combine(work, "other-repository");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, otherRepository, otherOrigin);
+            await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, otherRepository, "clip.png", "clip\n", "initial");
+            string expectedOrigin = Path.Combine(work, "expected.git");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+
+            string emptyResult = await service.ResolvePickedDestinationAsync(
+                "footage", expectedOrigin, emptyOther, CancellationToken.None);
+            string unrelatedResult = await service.ResolvePickedDestinationAsync(
+                "footage", expectedOrigin, unrelated, CancellationToken.None);
+            string differentRepositoryResult = await service.ResolvePickedDestinationAsync(
+                "footage", expectedOrigin, otherRepository, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(emptyResult, Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(emptyOther), "footage")));
+                Assert.That(unrelatedResult, Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(unrelated), "footage")));
+                Assert.That(differentRepositoryResult,
+                    Is.EqualTo(Path.Combine(Path.TrimEndingDirectorySeparator(otherRepository), "footage")));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task CloneAsync_to_a_custom_destination_registers_it_raises_FolderArrived_and_clears_the_failure()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-destination-").FullName;
+        try
+        {
+            string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
+            string defaultRoot = Path.Combine(work, "media");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), defaultRoot);
+            var arrived = new List<SharedMediaFolderArrivedEventArgs>();
+            var downloadEvents = new List<EventArgs>();
+            service.FolderArrived += (_, e) => arrived.Add(e);
+            service.DownloadsChanged += (_, e) => downloadEvents.Add(e);
+            string destination = Path.Combine(work, "chosen", "footage");
+
+            SharedMediaCloneResult result = await service.CloneAsync(
+                "footage", origin, destination, api: null, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.Cloned(destination)));
+                Assert.That(File.ReadAllText(Path.Combine(destination, "clip.png")), Is.EqualTo("clip\n"));
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(destination));
+                Assert.That(arrived, Has.Count.EqualTo(1));
+                Assert.That(arrived[0].Name, Is.EqualTo("footage"));
+                Assert.That(arrived[0].Location, Is.EqualTo(destination));
+                Assert.That(downloadEvents, Has.Count.EqualTo(2));
+                Assert.That(service.Downloads, Is.Empty);
+                Assert.That(service.FindDownload("footage"), Is.Null);
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+                Assert.That(service.Current.GetRemote("footage"), Is.EqualTo(origin));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task CloneAsync_fails_when_the_destination_is_not_empty_and_leaves_it_unchanged()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-occupied-").FullName;
+        try
+        {
+            string registered = Directory.CreateDirectory(Path.Combine(work, "old")).FullName;
+            string destination = Directory.CreateDirectory(Path.Combine(work, "occupied", "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(destination, "keep.txt"), "user data");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = registered;
+            using var service = new SharedMediaFolderService(config, installation: null, Path.Combine(work, "media"));
+
+            SharedMediaCloneResult directoryResult = await service.CloneAsync(
+                "footage", Path.Combine(work, "missing.git"), destination, api: null, CancellationToken.None);
+            string failure = string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, destination);
+            string fileDestination = Path.Combine(work, "a-file");
+            await File.WriteAllTextAsync(fileDestination, "user data");
+            SharedMediaCloneResult fileResult = await service.CloneAsync(
+                "footage", Path.Combine(work, "missing.git"), fileDestination, api: null, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(directoryResult, Is.EqualTo(new SharedMediaCloneResult.Failed(failure)));
+                Assert.That(fileResult, Is.EqualTo(new SharedMediaCloneResult.Failed(
+                    string.Format(Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination))));
+                Assert.That(File.ReadAllText(Path.Combine(destination, "keep.txt")), Is.EqualTo("user data"));
+                Assert.That(Directory.GetFileSystemEntries(destination).Select(Path.GetFileName),
+                    Is.EqualTo(new[] { "keep.txt" }));
+                Assert.That(File.ReadAllText(fileDestination), Is.EqualTo("user data"));
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(registered)));
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.EqualTo(string.Format(
+                    Strings.SharedMediaFolder_DestinationNotEmpty, fileDestination)));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task CloneAsync_finds_and_registers_a_destination_that_already_holds_the_repository_without_cloning()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-existing-").FullName;
+        try
+        {
+            string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "origin.git"));
+            string destination = Path.Combine(work, "already", "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, destination, origin);
+            await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, destination, "clip.png", "clip\n", "initial");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), new TaskCompletionSource(), new TaskCompletionSource());
+            service.CloneRunnerForTesting = _ => runner;
+            var arrived = new List<SharedMediaFolderArrivedEventArgs>();
+            service.FolderArrived += (_, e) => arrived.Add(e);
+
+            SharedMediaCloneResult result = await service.CloneAsync(
+                "footage", origin, destination, api: null, CancellationToken.None);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.FoundExisting(destination)));
+                Assert.That(runner.CloneCalls, Is.Zero);
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(destination));
+                Assert.That(arrived, Has.Count.EqualTo(1));
+                Assert.That(arrived[0].Location, Is.EqualTo(destination));
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task CloneAsync_returns_the_running_download_for_a_second_request_and_uses_its_destination()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-second-").FullName;
+        try
+        {
+            string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
+            string defaultRoot = Path.Combine(work, "media");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), defaultRoot);
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
+            service.CloneRunnerForTesting = _ => runner;
+            string firstDestination = Path.Combine(work, "first", "footage");
+            string secondDestination = Path.Combine(work, "second", "footage");
+
+            Task<SharedMediaCloneResult> first = service.CloneAsync(
+                "footage", origin, firstDestination, api: null, CancellationToken.None);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.That(service.FindDownload("footage"), Is.Not.Null);
+            Assert.That(service.Downloads.Select(download => download.Name), Is.EqualTo(new[] { "footage" }));
+            Task<SharedMediaCloneResult> second = service.CloneAsync(
+                "footage", origin, secondDestination, api: null, CancellationToken.None);
+            Assert.Multiple(() =>
+            {
+                Assert.That(second.IsCompleted, Is.False);
+                Assert.That(runner.CloneCalls, Is.EqualTo(1));
+                Assert.That(service.Downloads, Has.Count.EqualTo(1));
+            });
+
+            release.SetResult();
+            SharedMediaCloneResult[] results = await Task.WhenAll(first, second);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(results[0], Is.SameAs(results[1]));
+                Assert.That(results[0], Is.EqualTo(new SharedMediaCloneResult.Cloned(firstDestination)));
+                Assert.That(runner.CloneCalls, Is.EqualTo(1));
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(firstDestination));
+                Assert.That(Directory.Exists(secondDestination), Is.False);
+                Assert.That(File.Exists(Path.Combine(firstDestination, "clip.png")), Is.True);
+                Assert.That(service.Downloads, Is.Empty);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Canceling_a_download_returns_Canceled_and_leaves_nothing_behind()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-cancel-").FullName;
+        try
+        {
+            string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
+            string registered = Directory.CreateDirectory(Path.Combine(work, "old")).FullName;
+            string parent = Directory.CreateDirectory(Path.Combine(work, "output")).FullName;
+            string destination = Directory.CreateDirectory(Path.Combine(parent, "footage")).FullName;
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = registered;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
+            service.CloneRunnerForTesting = _ => runner;
+            var changed = 0;
+            var arrived = 0;
+            service.FolderArrived += (_, _) => arrived++;
+
+            Task<SharedMediaCloneResult> downloadTask = service.CloneAsync(
+                "footage", origin, destination, api: null, CancellationToken.None);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            SharedMediaDownload download = service.FindDownload("footage")!;
+            download.Changed += (_, _) => Interlocked.Increment(ref changed);
+            download.Cancel();
+            SharedMediaCloneResult result = await downloadTask;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.Canceled()));
+                Assert.That(download.IsCanceling, Is.True);
+                Assert.That(Volatile.Read(ref changed), Is.GreaterThan(0));
+                Assert.That(Directory.Exists(destination), Is.True);
+                Assert.That(Directory.GetFileSystemEntries(destination), Is.Empty);
+                Assert.That(Directory.EnumerateDirectories(parent, ".beutl-clone-*").Any(), Is.False);
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(Path.TrimEndingDirectorySeparator(registered)));
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+                Assert.That(service.FindDownload("footage"), Is.Null);
+                Assert.That(arrived, Is.Zero);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Canceling_the_callers_token_does_not_stop_the_download()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-caller-cancel-").FullName;
+        try
+        {
+            string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
+            service.CloneRunnerForTesting = _ => runner;
+            string destination = Path.Combine(work, "chosen", "footage");
+            var arrived = new TaskCompletionSource<SharedMediaFolderArrivedEventArgs>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            service.FolderArrived += (_, e) => arrived.TrySetResult(e);
+            using var callerCancellation = new CancellationTokenSource();
+
+            Task<SharedMediaCloneResult> caller = service.CloneAsync(
+                "footage", origin, destination, api: null, callerCancellation.Token);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            callerCancellation.Cancel();
+            await Assert.ThatAsync(() => caller, Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(service.FindDownload("footage"), Is.Not.Null);
+
+            release.SetResult();
+            SharedMediaFolderArrivedEventArgs e = await arrived.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => service.FindDownload("footage") is null,
+                TimeSpan.FromSeconds(30),
+                "The download did not finish after the caller stopped waiting.");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(e.Location, Is.EqualTo(destination));
+                Assert.That(File.ReadAllText(Path.Combine(destination, "clip.png")), Is.EqualTo("clip\n"));
+                Assert.That(config.SharedMediaFolders["footage"], Is.EqualTo(destination));
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_failed_download_sets_the_last_failure_and_the_next_start_clears_it()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-failure-").FullName;
+        try
+        {
+            string origin = await CreateOriginWithFileAsync(gitPath, work, "clip.png");
+            var config = new EditorConfig();
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath), Path.Combine(work, "media"));
+            string failedDestination = Path.Combine(work, "failed", "footage");
+
+            SharedMediaCloneResult failed = await service.CloneAsync(
+                "footage", Path.Combine(work, "missing.git"), failedDestination, api: null, CancellationToken.None);
+
+            Assert.That(failed, Is.TypeOf<SharedMediaCloneResult.Failed>());
+            string reason = ((SharedMediaCloneResult.Failed)failed).Reason;
+            Assert.Multiple(() =>
+            {
+                Assert.That(reason, Is.Not.Empty);
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.EqualTo(reason));
+                Assert.That(config.SharedMediaFolders.ContainsKey("footage"), Is.False);
+            });
+
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var runner = new GatedCloneRunner(new GitCliRunner(gitPath), started, release);
+            service.CloneRunnerForTesting = _ => runner;
+            string destination = Path.Combine(work, "chosen", "footage");
+            Task<SharedMediaCloneResult> next = service.CloneAsync(
+                "footage", origin, destination, api: null, CancellationToken.None);
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+
+            release.SetResult();
+            SharedMediaCloneResult result = await next;
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.Cloned(destination)));
+                Assert.That(service.GetLastDownloadFailure("footage"), Is.Null);
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    private static async Task<string> CreateOriginWithFileAsync(string gitPath, string work, string fileName)
+    {
+        string origin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+            gitPath, Path.Combine(work, "origin.git"));
+        string seed = Path.Combine(work, "seed");
+        await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, seed, origin);
+        await SharedMediaRepositoryServiceTests.CommitAndPushAsync(gitPath, seed, fileName, "clip\n", "initial");
+        return origin;
+    }
+
     private static GitInstallationLocator CreateLocator(string gitPath)
         => new(new VersionControlConfig { GitExecutablePath = { Value = gitPath } });
+
+    private sealed class GatedCloneRunner(
+        IGitCliRunner inner,
+        TaskCompletionSource started,
+        TaskCompletionSource release) : IGitCliRunner
+    {
+        public int CloneCalls;
+
+        public async Task<GitCommandResult> RunAsync(
+            RepositoryInfo repository,
+            IReadOnlyList<string> arguments,
+            GitCommandOptions options,
+            CancellationToken cancellationToken,
+            IProgress<string>? stderrProgress = null)
+        {
+            if (arguments.Count > 0 && string.Equals(arguments[0], "clone", StringComparison.Ordinal))
+            {
+                Interlocked.Increment(ref CloneCalls);
+                started.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return await inner.RunAsync(repository, arguments, options, cancellationToken, stderrProgress)
+                .ConfigureAwait(false);
+        }
+
+        public RepositoryLockInfo? GetRecoverableRepositoryLock(RepositoryInfo repository)
+            => inner.GetRecoverableRepositoryLock(repository);
+    }
 
     private sealed class RecordingPostHandler : HttpMessageHandler
     {

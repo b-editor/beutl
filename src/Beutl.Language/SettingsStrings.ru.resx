@@ -1205,23 +1205,8 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>Удалить</value>
   </data>
-  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>Скачать из Beutl Hosted Git</value>
-  </data>
-  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
-    <value>Выбрать репозиторий</value>
-  </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
     <value>Войдите в Beutl, чтобы скачать общие папки медиа.</value>
-  </data>
-  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>Нет общих папок медиа для скачивания.</value>
-  </data>
-  <data name="SharedMediaFolder_Loading" xml:space="preserve">
-    <value>Загрузка…</value>
-  </data>
-  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>Скачивание {0}…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
     <value>{0} скачан на этот компьютер: {1}</value>
@@ -1231,6 +1216,42 @@
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>Репозиторий: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_OnHostedGit" xml:space="preserve">
+    <value>В Beutl Hosted Git, ещё не на этом компьютере</value>
+  </data>
+  <data name="SharedMediaFolder_Download" xml:space="preserve">
+    <value>Скачать</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadNamed" xml:space="preserve">
+    <value>Скачать {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadingTo" xml:space="preserve">
+    <value>Загрузка в {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadPreparing" xml:space="preserve">
+    <value>Подготовка загрузки…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadCanceling" xml:space="preserve">
+    <value>Отмена…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadFailedOnRow" xml:space="preserve">
+    <value>Не удалось скачать: {0}</value>
+  </data>
+  <data name="SharedMediaFolder_FoundExisting" xml:space="preserve">
+    <value>Используется {0}, уже находящаяся в {1}</value>
+  </data>
+  <data name="SharedMediaFolder_MissingCanDownload" xml:space="preserve">
+    <value>Нет на этом компьютере (можно скачать из Beutl Hosted Git)</value>
+  </data>
+  <data name="SharedMediaFolder_CheckingHostedGit" xml:space="preserve">
+    <value>Проверка Beutl Hosted Git…</value>
+  </data>
+  <data name="SharedMediaFolder_HostedListFailed" xml:space="preserve">
+    <value>Не удалось загрузить ваши папки в Beutl Hosted Git</value>
+  </data>
+  <data name="SharedMediaFolder_SyncedWithHostedGit" xml:space="preserve">
+    <value>Синхронизировано с Beutl Hosted Git</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
     <value>Загрузить в Beutl Hosted Git</value>

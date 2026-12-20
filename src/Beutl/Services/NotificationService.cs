@@ -182,6 +182,38 @@ public sealed class NotificationServiceHandler : INotificationServiceHandler
             var actionPanel = new WrapPanel();
             foreach (NotificationAction action in actions)
             {
+                if (action.MenuItems is { } menuItems)
+                {
+                    var dropDown = new DropDownButton
+                    {
+                        Content = action.Text,
+                        Margin = new Thickness(4),
+                    };
+                    var menu = new FAMenuFlyout();
+                    foreach (NotificationAction menuItem in menuItems)
+                    {
+                        var flyoutItem = new FAMenuFlyoutItem
+                        {
+                            Text = menuItem.Text,
+                        };
+                        flyoutItem.Click += (_, _) =>
+                        {
+                            InvokeCallback(menuItem.Callback, notification, "Action");
+
+                            if (menuItem.DismissOnInvoke)
+                            {
+                                Close(infoBar);
+                                dismissed.TrySetResult();
+                            }
+                        };
+                        menu.Items.Add(flyoutItem);
+                    }
+
+                    dropDown.Flyout = menu;
+                    actionPanel.Children.Add(dropDown);
+                    continue;
+                }
+
                 var actionButton = new Button
                 {
                     Content = action.Text,

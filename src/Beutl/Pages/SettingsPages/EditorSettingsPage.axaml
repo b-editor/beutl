@@ -9,6 +9,11 @@
              xmlns:vm="using:Beutl.ViewModels.SettingsPages"
              x:CompileBindings="True"
              x:DataType="vm:EditorSettingsPageViewModel">
+    <UserControl.Styles>
+        <Style Selector="icons|FluentIcon.critical">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+    </UserControl.Styles>
     <Grid Margin="18" RowDefinitions="Auto,*">
         <!--  The title, and at its row's right end where an edit made on this page goes while settings sync is on.  -->
         <Grid ColumnDefinitions="Auto,*">
@@ -164,8 +169,8 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:SharedMediaFolderRowViewModel">
                                     <ctrls:OptionsDisplayItem Header="{Binding Name}"
-                                                              Description="{Binding Location}"
-                                                              DescriptionLine="{Binding RepositoryText}">
+                                                              Description="{Binding Description}"
+                                                              DescriptionLine="{Binding DescriptionLine}">
                                         <ctrls:OptionsDisplayItem.Icon>
                                             <icons:FluentIcon Icon="Folder" />
                                         </ctrls:OptionsDisplayItem.Icon>
@@ -175,11 +180,43 @@
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="SharedMediaFolderState" />
                                                     <ColumnDefinition Width="Auto" SharedSizeGroup="SharedMediaFolderAction" />
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0"
-                                                           VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                                                           IsVisible="{Binding IsMissing}"
-                                                           Text="{x:Static lang:SettingsStrings.SharedMediaFolder_NotOnThisComputer}" />
+                                                <Grid Grid.Column="0" VerticalAlignment="Center">
+                                                    <TextBlock VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                                               IsVisible="{Binding ShowStateLabel}"
+                                                               Text="{x:Static lang:SettingsStrings.SharedMediaFolder_NotOnThisComputer}" />
+                                                    <Grid IsVisible="{Binding ShowsDownloadArea}">
+                                                        <DropDownButton IsVisible="{Binding CanStartDownload}"
+                                                                        VerticalAlignment="Center"
+                                                                        AutomationProperties.Name="{Binding DownloadNamedText}"
+                                                                        Content="{x:Static lang:SettingsStrings.SharedMediaFolder_Download}">
+                                                            <DropDownButton.Flyout>
+                                                                <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight"
+                                                                                 Opening="SharedMediaDownloadFlyout_Opening" />
+                                                            </DropDownButton.Flyout>
+                                                        </DropDownButton>
+                                                        <StackPanel Orientation="Horizontal"
+                                                                    Spacing="8"
+                                                                    VerticalAlignment="Center"
+                                                                    IsVisible="{Binding IsDownloading}">
+                                                            <ProgressBar MinWidth="0"
+                                                                         Width="150"
+                                                                         VerticalAlignment="Center"
+                                                                         Maximum="100"
+                                                                         IsIndeterminate="{Binding IsIndeterminate}"
+                                                                         Value="{Binding ProgressValue}" />
+                                                            <TextBlock Width="40"
+                                                                       TextAlignment="Right"
+                                                                       VerticalAlignment="Center"
+                                                                       FontFeatures="+tnum"
+                                                                       Text="{Binding PercentageText}" />
+                                                            <Button VerticalAlignment="Center"
+                                                                    Content="{x:Static lang:Strings.Cancel}"
+                                                                    IsEnabled="{Binding CanCancel}"
+                                                                    Click="CancelSharedMediaDownload_Click" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Grid>
                                                 <Button Grid.Column="1"
                                                         VerticalAlignment="Center"
                                                         Theme="{StaticResource TransparentButton}"
@@ -211,6 +248,86 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <ItemsControl x:Name="HostedMediaFolderList"
+                                      ItemsSource="{Binding HostedMediaFolderRows}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ctrls:OptionsGroupPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:HostedMediaFolderRowViewModel">
+                                    <ctrls:OptionsDisplayItem Header="{Binding Name}"
+                                                              Description="{Binding Description}"
+                                                              DescriptionLine="{Binding DescriptionLine}">
+                                        <ctrls:OptionsDisplayItem.Icon>
+                                            <icons:FluentIcon Icon="{Binding Icon}"
+                                                              Classes.critical="{Binding HasFailure}" />
+                                        </ctrls:OptionsDisplayItem.Icon>
+                                        <ctrls:OptionsDisplayItem.ActionButton>
+                                            <Grid VerticalAlignment="Center">
+                                                <DropDownButton IsVisible="{Binding CanStartDownload}"
+                                                                VerticalAlignment="Center"
+                                                                AutomationProperties.Name="{Binding DownloadNamedText}"
+                                                                Content="{x:Static lang:SettingsStrings.SharedMediaFolder_Download}">
+                                                    <DropDownButton.Flyout>
+                                                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight"
+                                                                         Opening="SharedMediaDownloadFlyout_Opening" />
+                                                    </DropDownButton.Flyout>
+                                                </DropDownButton>
+                                                <StackPanel Orientation="Horizontal"
+                                                            Spacing="8"
+                                                            VerticalAlignment="Center"
+                                                            IsVisible="{Binding IsDownloading}">
+                                                    <ProgressBar MinWidth="0"
+                                                                 Width="150"
+                                                                 VerticalAlignment="Center"
+                                                                 Maximum="100"
+                                                                 IsIndeterminate="{Binding IsIndeterminate}"
+                                                                 Value="{Binding ProgressValue}" />
+                                                    <TextBlock Width="40"
+                                                               TextAlignment="Right"
+                                                               VerticalAlignment="Center"
+                                                               FontFeatures="+tnum"
+                                                               Text="{Binding PercentageText}" />
+                                                    <Button VerticalAlignment="Center"
+                                                            Content="{x:Static lang:Strings.Cancel}"
+                                                            IsEnabled="{Binding CanCancel}"
+                                                            Click="CancelSharedMediaDownload_Click" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </ctrls:OptionsDisplayItem.ActionButton>
+                                    </ctrls:OptionsDisplayItem>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ctrls:OptionsDisplayItem x:Name="HostedListLoadingRow"
+                                                  IsVisible="{Binding IsHostedListLoadingRowVisible.Value}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="Cloud" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                            </ctrls:OptionsDisplayItem.Icon>
+                            <ctrls:OptionsDisplayItem.Header>
+                                <TextBlock Text="{x:Static lang:SettingsStrings.SharedMediaFolder_CheckingHostedGit}"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </ctrls:OptionsDisplayItem.Header>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ctrls:ProgressRing Width="20" Height="20" IsIndeterminate="True" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+                        <ctrls:OptionsDisplayItem x:Name="HostedListFailedRow"
+                                                  IsVisible="{Binding IsHostedListFailed.Value}"
+                                                  Header="{x:Static lang:SettingsStrings.SharedMediaFolder_HostedListFailed}"
+                                                  Description="{Binding HostedListFailureMessage.Value}">
+                            <ctrls:OptionsDisplayItem.Icon>
+                                <icons:FluentIcon Icon="CloudOff" />
+                            </ctrls:OptionsDisplayItem.Icon>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <Button x:Name="RetryHostedMediaFoldersButton"
+                                        VerticalAlignment="Center"
+                                        Click="RetryHostedMediaFolders_Click"
+                                        Content="{x:Static lang:Strings.SharedMediaFolder_Retry}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                         <ctrls:OptionsDisplayItem x:Name="AddSharedMediaFolder"
                                                   Header="{x:Static lang:SettingsStrings.SharedMediaFolder_Add}">
                             <ctrls:OptionsDisplayItem.Icon>
@@ -221,22 +338,6 @@
                                         VerticalAlignment="Center"
                                         Click="AddSharedMediaFolder_Click"
                                         Content="{x:Static lang:SettingsStrings.SharedMediaFolder_ChooseFolder}" />
-                            </ctrls:OptionsDisplayItem.ActionButton>
-                        </ctrls:OptionsDisplayItem>
-                        <ctrls:OptionsDisplayItem x:Name="CloneSharedMediaFolder"
-                                                  Header="{x:Static lang:SettingsStrings.SharedMediaFolder_CloneFromHostedGit}">
-                            <ctrls:OptionsDisplayItem.Icon>
-                                <icons:FluentIcon Icon="CloudArrowDown" />
-                            </ctrls:OptionsDisplayItem.Icon>
-                            <ctrls:OptionsDisplayItem.ActionButton>
-                                <Button x:Name="CloneSharedMediaFolderButton"
-                                        VerticalAlignment="Center"
-                                        Content="{x:Static lang:SettingsStrings.SharedMediaFolder_ChooseRepository}">
-                                    <Button.Flyout>
-                                        <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight"
-                                                         Opening="CloneSharedMediaFolderFlyout_Opening" />
-                                    </Button.Flyout>
-                                </Button>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
                     </ctrls:OptionsGroupPanel>

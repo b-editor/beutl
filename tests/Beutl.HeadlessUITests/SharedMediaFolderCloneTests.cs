@@ -1,7 +1,9 @@
 ﻿using System.Text;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.MissingMediaTab;
+using Beutl.Graphics;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.Language;
@@ -34,6 +36,17 @@ public sealed class SharedMediaFolderCloneTests
         return await WaitForAsync(
             () => notifications.All.FirstOrDefault(notification => notification.Message == folderMessage),
             "The absent folder notice was not shown.");
+    }
+
+    private static void StartNoticeDownload(Notification notice, string destination)
+    {
+        NotificationAction action = notice.Actions![0];
+        Assert.That(action.MenuItems, Is.Not.Null, "The Download action has no destination menu.");
+        // A label is the shortened path, or the whole one where two short forms would read the same.
+        NotificationAction item = action.MenuItems!.Single(
+            item => item.Text == SharedMediaDownloadMenu.FormatDestination(destination) || item.Text == destination);
+        Assert.That(item.DismissOnInvoke, Is.False);
+        item.Callback();
     }
 
     [AvaloniaTest]
@@ -81,7 +94,7 @@ public sealed class SharedMediaFolderCloneTests
                     Assert.That(folderNotice.Actions[1].DismissOnInvoke, Is.False);
                 });
 
-                folderNotice.Actions![0].Callback();
+                StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => Directory.Exists(fixture.Footage)
                         && File.Exists(Path.Combine(fixture.Footage, "logo.png"))
@@ -164,7 +177,7 @@ public sealed class SharedMediaFolderCloneTests
             {
                 Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
 
-                folderNotice.Actions![0].Callback();
+                StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
                 folderNotice.OnClose?.Invoke();
                 Assert.That(folderNotice.CancellationToken.IsCancellationRequested, Is.True);
                 await HeadlessTestHelpers.WaitUntilAsync(
@@ -180,6 +193,86 @@ public sealed class SharedMediaFolderCloneTests
                 {
                     Assert.That(File.ReadAllBytes(Path.Combine(fixture.Footage, "logo.png")), Is.EqualTo(Png));
                     Assert.That(notifications.All.Any(notification => notification.Type == NotificationType.Error), Is.False);
+                });
+            }
+            finally
+            {
+                Service.FolderArrived -= OnArrived;
+            }
+        }
+        finally
+        {
+            await CleanupAsync(work);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Clone_to_a_chosen_destination_registers_it_and_reloads_the_open_project()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-clone-chosen-").FullName;
+        var arrived = new List<SharedMediaFolderArrivedEventArgs>();
+        void OnArrived(object? sender, SharedMediaFolderArrivedEventArgs e)
+        {
+            lock (arrived)
+                arrived.Add(e);
+        }
+
+        try
+        {
+            string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
+            SharedMediaFolderCloneFixture fixture = await PrepareAsync(
+                git.GitPath,
+                work,
+                "SharedCloneChosen",
+                [("logo.png", Png)],
+                (scene, editor, footage) =>
+                {
+                    using (editor.HistoryManager.SuppressRecording())
+                        AddImageElement(scene, Path.Combine(footage, "logo.png"));
+                },
+                gitOrigin: origin,
+                listedRemote: origin);
+            string destination = Path.Combine(work, "chosen", "footage");
+            SourceImage image = (SourceImage)fixture.Scene.Children.Single().Objects.Single();
+            Service.FolderArrived += OnArrived;
+            try
+            {
+                SharedMediaCloneResult result = await Service.CloneAsync(
+                    "footage", origin, destination, TestShell.Editor.ApiApplication, CancellationToken.None);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        lock (arrived)
+                            return arrived.Count == 1
+                                && image.Source.Value?.Uri.LocalPath == Path.Combine(destination, "logo.png");
+                    },
+                    TimeSpan.FromSeconds(30),
+                    "The open project did not load the media from the chosen destination.");
+                fixture.Editor.NotifyMissingMedia();
+                await fixture.Editor.WaitForMissingMediaAsync();
+                HeadlessTestHelpers.Settle();
+                IReadOnlyList<MissingMedia> missing = await ((IMediaRepairHost)fixture.Editor)
+                    .FindMissingMediaAsync(CancellationToken.None);
+                SharedMediaFolderArrivedEventArgs[] arrival;
+                lock (arrived)
+                    arrival = arrived.ToArray();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(result, Is.EqualTo(new SharedMediaCloneResult.Cloned(destination)));
+                    Assert.That(File.ReadAllBytes(Path.Combine(destination, "logo.png")), Is.EqualTo(Png));
+                    Assert.That(Service.Current.GetRemote("footage"), Is.EqualTo(origin));
+                    Assert.That(TestShell.Configuration.EditorConfig.SharedMediaFolders["footage"],
+                        Is.EqualTo(destination));
+                    Assert.That(arrival, Has.Length.EqualTo(1));
+                    Assert.That(arrival[0].Name, Is.EqualTo("footage"));
+                    Assert.That(arrival[0].Location, Is.EqualTo(destination));
+                    Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(destination, "logo.png")));
+                    Assert.That(missing, Is.Empty);
                 });
             }
             finally
@@ -228,7 +321,7 @@ public sealed class SharedMediaFolderCloneTests
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
             Assert.That(folderNotice.Actions![0].Text, Is.EqualTo(MissingMediaStrings.CloneFolder));
-            folderNotice.Actions[0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
 
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => source.MeshCount == 1 && folderNotice.CancellationToken.IsCancellationRequested,
@@ -280,7 +373,7 @@ public sealed class SharedMediaFolderCloneTests
             Assert.That(TestShell.Editor.ApiApplication?.AuthenticatedUser.Value, Is.Null);
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
-            folderNotice.Actions![0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
             string expected = string.Format(MissingMediaStrings.CloneSignInRequired, "footage");
             Notification error = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification => notification.Message == expected),
@@ -325,7 +418,7 @@ public sealed class SharedMediaFolderCloneTests
             using var notifications = new NotificationCapture(TestShell.Notifications);
 
             Notification folderNotice = await ShowFolderNoticeAsync(fixture, notifications);
-            folderNotice.Actions![0].Callback();
+            StartNoticeDownload(folderNotice, Path.TrimEndingDirectorySeparator(fixture.Footage));
             string prefix = string.Format(MissingMediaStrings.CloneFailed, "footage", string.Empty);
             Notification error = await WaitForAsync(
                 () => notifications.All.FirstOrDefault(notification =>

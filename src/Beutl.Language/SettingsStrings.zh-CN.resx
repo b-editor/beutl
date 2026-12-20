@@ -1284,23 +1284,8 @@
   <data name="SharedMediaFolder_Remove" xml:space="preserve">
     <value>移除</value>
   </data>
-  <data name="SharedMediaFolder_CloneFromHostedGit" xml:space="preserve">
-    <value>从 Beutl Hosted Git 下载</value>
-  </data>
-  <data name="SharedMediaFolder_ChooseRepository" xml:space="preserve">
-    <value>选择仓库</value>
-  </data>
   <data name="SharedMediaFolder_CloneSignIn" xml:space="preserve">
     <value>登录 Beutl 即可下载共享媒体文件夹。</value>
-  </data>
-  <data name="SharedMediaFolder_NoHostedFolders" xml:space="preserve">
-    <value>没有可下载的共享媒体文件夹。</value>
-  </data>
-  <data name="SharedMediaFolder_Loading" xml:space="preserve">
-    <value>正在加载…</value>
-  </data>
-  <data name="SharedMediaFolder_Cloning" xml:space="preserve">
-    <value>正在下载 {0}…</value>
   </data>
   <data name="SharedMediaFolder_Cloned" xml:space="preserve">
     <value>{0} 已下载到此计算机：{1}</value>
@@ -1310,6 +1295,42 @@
   </data>
   <data name="SharedMediaFolder_Repository" xml:space="preserve">
     <value>仓库：{0}</value>
+  </data>
+  <data name="SharedMediaFolder_OnHostedGit" xml:space="preserve">
+    <value>位于 Beutl Hosted Git，尚未保存到此电脑</value>
+  </data>
+  <data name="SharedMediaFolder_Download" xml:space="preserve">
+    <value>下载</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadNamed" xml:space="preserve">
+    <value>下载 {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadingTo" xml:space="preserve">
+    <value>正在下载到 {0}</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadPreparing" xml:space="preserve">
+    <value>正在准备下载…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadCanceling" xml:space="preserve">
+    <value>正在取消…</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadFailedOnRow" xml:space="preserve">
+    <value>无法下载：{0}</value>
+  </data>
+  <data name="SharedMediaFolder_FoundExisting" xml:space="preserve">
+    <value>使用已位于 {1} 的 {0}</value>
+  </data>
+  <data name="SharedMediaFolder_MissingCanDownload" xml:space="preserve">
+    <value>此电脑上没有（可从 Beutl Hosted Git 下载）</value>
+  </data>
+  <data name="SharedMediaFolder_CheckingHostedGit" xml:space="preserve">
+    <value>正在检查 Beutl Hosted Git…</value>
+  </data>
+  <data name="SharedMediaFolder_HostedListFailed" xml:space="preserve">
+    <value>无法加载你的 Beutl Hosted Git 文件夹</value>
+  </data>
+  <data name="SharedMediaFolder_SyncedWithHostedGit" xml:space="preserve">
+    <value>已与 Beutl Hosted Git 同步</value>
   </data>
   <data name="SharedMediaFolder_Publish" xml:space="preserve">
     <value>上传到 Beutl Hosted Git</value>

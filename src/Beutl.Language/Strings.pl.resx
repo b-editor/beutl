@@ -812,6 +812,18 @@
   <data name="SharedMediaFolder" xml:space="preserve">
     <value>Udostępniony folder mediów</value>
   </data>
+  <data name="SharedMediaFolder_DestinationNotEmpty" xml:space="preserve">
+    <value>{0} zawiera już pliki. Wybierz inną lokalizację.</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadTo" xml:space="preserve">
+    <value>Pobierz do</value>
+  </data>
+  <data name="SharedMediaFolder_DownloadElsewhere" xml:space="preserve">
+    <value>Wybierz inną lokalizację…</value>
+  </data>
+  <data name="SharedMediaFolder_ChooseDownloadParent" xml:space="preserve">
+    <value>Wybierz folder, w którym umieścić {0}</value>
+  </data>
   <data name="UseAsSharedMediaFolder" xml:space="preserve">
     <value>Użyj jako udostępnionego folderu mediów</value>
   </data>
