@@ -2,6 +2,7 @@
 using Beutl.Audio;
 using Beutl.Graphics;
 using Beutl.Media.Source;
+using Beutl.Utilities;
 using SkiaSharp;
 
 namespace Beutl.Media.Decoding;
@@ -12,7 +13,8 @@ public class AnimatedImageReader : MediaReader
     private readonly SKCodecFrameInfo[] _frameInfo;
     private readonly int _frameCount;
     private readonly int _repetitionCount;
-    private readonly int _cycleDuration;
+    private readonly long _cycleDuration;
+    private readonly long _interval;
     private Frame? _lastFrame;
 
     public AnimatedImageReader(string file)
@@ -21,20 +23,21 @@ public class AnimatedImageReader : MediaReader
         if (codecResult != SKCodecResult.Success)
             throw new Exception($"Failed to open codec: {codecResult}");
 
-        var duration = new Rational(_codec.FrameInfo.Select(i => i.Duration).Sum(), 1000);
-        VideoInfo = new VideoStreamInfo(
-            _codec.EncodedFormat.ToString(),
-            duration,
-            new PixelSize(_codec.Info.Width, _codec.Info.Height),
-            new Rational(_codec.FrameCount * duration.Denominator, duration.Numerator)
-        );
         _frameCount = _codec.FrameCount;
         _frameInfo = _codec.FrameInfo;
         _repetitionCount = _codec.RepetitionCount;
         for (int i = 0; i < _frameCount; i++)
         {
             _cycleDuration += _frameInfo[i].Duration;
+            // Sample on the coarsest grid that includes every frame boundary, even after a long hold.
+            _interval = MathUtilities.GreatestCommonDivisor(_interval, _frameInfo[i].Duration);
         }
+
+        VideoInfo = new VideoStreamInfo(
+            _codec.EncodedFormat.ToString(),
+            new Rational(_cycleDuration, 1000),
+            new PixelSize(_codec.Info.Width, _codec.Info.Height),
+            _interval > 0 ? new Rational(1000, _interval).Simplify() : Rational.Zero);
     }
 
     public override VideoStreamInfo VideoInfo { get; }
@@ -53,44 +56,30 @@ public class AnimatedImageReader : MediaReader
             return -1;
         }
 
-        long effective = ms;
-
         // Skia counts the repetitions after the first pass, so 0 plays once; a negative count loops forever.
-        if (_repetitionCount >= 0)
-        {
-            long fullDuration = _cycleDuration * (_repetitionCount + 1L);
-            if (effective >= fullDuration)
-            {
-                return -1;
-            }
-        }
+        if (_repetitionCount >= 0 && ms / _cycleDuration > _repetitionCount)
+            return -1;
 
-        // Wrap ms into one cycle so that infinitely looping media still finds a frame.
-        effective %= _cycleDuration;
-
-        int accumulated = 0;
+        long effective = ms % _cycleDuration;
+        long end = 0;
         for (int i = 0; i < _frameCount; i++)
         {
-            if (effective <= accumulated)
-            {
+            end += _frameInfo[i].Duration;
+            if (effective < end)
                 return i;
-            }
-
-            accumulated += _frameInfo[i].Duration;
         }
 
-        // 端数で最終フレームを超えた判定になった場合は最終フレームを返す。
-        return _frameCount - 1;
+        return -1;
     }
 
     public override bool ReadVideo(int frame, [NotNullWhen(true)] out Ref<Bitmap>? image)
     {
         image = null;
-        if (_codec == null)
+        if (_codec == null || frame < 0)
             return false;
 
         // Convert the frame index to milliseconds.
-        long ms = frame * VideoInfo.FrameRate.Denominator * 1000 / VideoInfo.FrameRate.Numerator;
+        long ms = frame * _interval;
 
         int detectedFrame = FindFrameIndex(ms);
         if (detectedFrame == -1)
