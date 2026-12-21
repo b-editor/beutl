@@ -49,7 +49,19 @@ public abstract class Easing
     /// Writes the easing's parameters as JSON properties into <paramref name="target"/>, or returns
     /// false for a stateless easing, which is identified by its type name alone.
     /// </summary>
-    internal virtual bool TrySerializeParameters(JsonObject target) => false;
+    internal virtual bool TrySerializeParameters(JsonObject target)
+    {
+        IReadOnlyList<string> names = ParameterNames;
+        foreach (string name in names)
+        {
+            if (!TryGetParameter(name, out float value) || !float.IsFinite(value) || name == "$type")
+                throw new System.Text.Json.JsonException($"Cannot save easing parameter '{name}' of {GetType()}.");
+
+            target.Add(name, value);
+        }
+
+        return names.Count > 0;
+    }
 
     /// <summary>
     /// Reads the easing's parameters from <paramref name="source"/>. Missing properties keep the
