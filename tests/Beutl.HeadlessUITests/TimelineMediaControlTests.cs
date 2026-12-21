@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Engine;
@@ -182,6 +183,54 @@ public class TimelineMediaControlTests
         finally
         {
             waveformWindow.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void ThumbnailStripControl_UpdatesVisibleRangeOnScrollViewerOffset_AndUnsubscribesOnDetach()
+    {
+        var strip = new ThumbnailStripControl
+        {
+            Width = 800,
+            Height = 40,
+            ThumbnailCount = 40,
+        };
+        var scrollViewer = new ScrollViewer
+        {
+            Width = 200,
+            Height = 40,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content = strip,
+        };
+        Window window = ShowContent(scrollViewer);
+        try
+        {
+            var ranges = new List<(int Start, int End)>();
+            strip.VisibleRangeChanged += (start, end) => ranges.Add((start, end));
+            (int Start, int End) initial = strip.GetVisibleRange();
+
+            scrollViewer.Offset = new Vector(200, 0);
+            HeadlessTestHelpers.Render(2);
+            (int Start, int End) scrolled = strip.GetVisibleRange();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(scrolled.Start, Is.GreaterThan(initial.Start));
+                Assert.That(ranges, Has.Count.GreaterThanOrEqualTo(1));
+                Assert.That(ranges[^1], Is.EqualTo(scrolled));
+            });
+
+            ranges.Clear();
+            scrollViewer.Content = null;
+            HeadlessTestHelpers.Render(2);
+            scrollViewer.Offset = new Vector(400, 0);
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(ranges, Is.Empty, "Detached control must unsubscribe from its former ScrollViewer.");
+        }
+        finally
+        {
+            window.Close();
         }
     }
 

@@ -33,7 +33,7 @@ public static class ProxyPresetDefinitions
     /// when the value is not a defined preset.
     /// </summary>
     public static ProxyPreset FromConfigValue(int value)
-        => Enum.IsDefined(typeof(ProxyPreset), value) ? (ProxyPreset)value : ProxyPreset.Quarter;
+        => Enum.IsDefined((ProxyPreset)value) ? (ProxyPreset)value : ProxyPreset.Quarter;
 
     public static ProxyEncodeParameters Get(ProxyPreset preset)
     {
