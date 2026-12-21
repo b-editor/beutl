@@ -7,6 +7,8 @@ description: Make a video in Beutl from a brief or a shot list, even a one-line 
 
 Beutl provides editing operations and rendered output. The agent decides the visual design and evaluates the result against the user's request. Operation success and numerical measurements do not establish visual quality or completion.
 
+A brief that names a real brand, product, or place is about that real one. Its logo, colors, type, product screens, and words are usually public, on its own site, repository, or press kit, and a similar-looking stand-in is wrong content; `media-asset-sourcing` describes finding and crediting them.
+
 An Element can hold Beutl's own objects, an `HtmlClip` that draws a page written in HTML, CSS and JavaScript (`get_started` describes it), or media that an extension made, and these mix freely on one timeline. The mechanics below (`Start` and `Length`, rows, names, scene inputs, applying patches) apply to every Element, whatever it holds.
 
 ## Reviewing renders

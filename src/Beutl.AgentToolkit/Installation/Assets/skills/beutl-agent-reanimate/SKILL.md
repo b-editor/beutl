@@ -9,9 +9,9 @@ Use this skill when the user gives a video or GIF to follow. The result is an ed
 
 ## 1. Agree on what stays and what changes
 
-Find out which parts the user wants to keep: the cuts and rhythm, the layout, the motion, the look, or everything. Find out what replaces the reference's own content, such as its logo, footage, people, music, and words. Use the user's material for those.
+Find out which parts the user wants to keep: the cuts and rhythm, the layout, the motion, the look, or everything. Find out what replaces the reference's own content, such as its logo, footage, people, music, and words. Use the user's material for those. When the brief names a real brand or product and the user gave no material, its own public material takes their place, such as its logo, product screens, and words.
 
-If nothing was said, keep structure, timing, and motion, use placeholders that are easy to replace, and say which ones they are. The user decides how close the rebuild is and what is replaced.
+If nothing was said, keep structure, timing, and motion. Placeholders that are easy to replace suit what neither the user nor the subject's own public material supplies; say which ones they are. The user decides how close the rebuild is and what is replaced.
 
 The tools need an absolute path to a local file. `probe_media(paths: [...])` reports each file's frame size, frame rate numerator and denominator, duration, and audio stream (null when none). GIFs work with the same tools, but their frame times are whole hundredths of a second, so take the times and cuts from the GIF itself. The reported frame rate is an average: when a GIF's frame delays vary, such as a long hold at the end, the tools can skip short frames and miss cuts. Convert such a GIF to a constant-rate video whose frame time divides every delay (100 fps always does) and use that as the reference, or tell the user that the cut list may be incomplete. GIF dithering can lower `structuralSimilarity` and widen the foreground bounds even when the pictures match, so judge GIFs from the sheet.
 
