@@ -22,6 +22,7 @@ internal sealed class DetachedElementFiles : IDisposable
 
         _project = project;
         project.Items.Attached += OnItemAttached;
+        project.Items.Detached += OnItemDetached;
         foreach (Scene scene in project.Items.OfType<Scene>())
         {
             Watch(scene);
@@ -72,6 +73,7 @@ internal sealed class DetachedElementFiles : IDisposable
 
             _disposed = true;
             _project.Items.Attached -= OnItemAttached;
+            _project.Items.Detached -= OnItemDetached;
             foreach ((Scene scene, Action<Element> handler) in _watched)
             {
                 scene.Children.Detached -= handler;
@@ -87,6 +89,15 @@ internal sealed class DetachedElementFiles : IDisposable
         if (item is Scene scene)
         {
             Watch(scene);
+        }
+    }
+
+    private void OnItemDetached(ProjectItem item)
+    {
+        lock (_sync)
+        {
+            if (item is Scene scene && _watched.Remove(scene, out var handler))
+                scene.Children.Detached -= handler;
         }
     }
 

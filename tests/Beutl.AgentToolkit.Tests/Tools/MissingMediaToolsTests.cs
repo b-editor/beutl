@@ -47,9 +47,12 @@ public sealed class MissingMediaToolsTests
         Element first = AddImage(session.Scene, original, 0);
         Element second = AddImage(session.Scene, original, 1);
         second.IsLocked.Value = true;
-        AddImage(session.Scene, stillMissing, 2);
+        Element untouched = AddImage(session.Scene, stillMissing, 2);
         session.History.Commit("Add clips");
         session.Save(skipConflictCheck: false);
+        string untouchedPath = untouched.Uri!.LocalPath;
+        string originalText = File.ReadAllText(untouchedPath) + "\n  ";
+        File.WriteAllText(untouchedPath, originalText);
         int historyCount = session.History.UndoCount;
         string replacement = WriteImage(directory, "replacement.png", SKColors.Red);
 
@@ -76,6 +79,7 @@ public sealed class MissingMediaToolsTests
         });
 
         Scene reopened = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!).Items.OfType<Scene>().Single();
+        Assert.That(File.ReadAllText(untouchedPath), Is.EqualTo(originalText));
         Assert.That(reopened.Children.Where(element => element.Id.Value == first.Id.Value || element.Id.Value == second.Id.Value)
             .Select(SourcePath), Is.EqualTo(new[] { replacement, replacement }));
     }

@@ -16,6 +16,32 @@ namespace Beutl.AgentToolkit.Tests.Sessions;
 public sealed class FileEditingSessionTests
 {
     [Test]
+    public void Removing_and_reattaching_the_active_scene_resumes_tracking_once()
+    {
+        string project = Path.Combine(TestWorkspace.CreateDirectory(), "reattach.bep");
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        Scene scene = session.Scene;
+        Element element = TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1));
+        session.History.Commit("Add clip");
+        session.Save(true);
+
+        session.Project.Items.Remove(scene);
+        element.Name.Value = "Detached";
+        Assert.That(session.History.HasPendingOperations, Is.False);
+        session.Project.Items.Add(scene);
+        session.Save(true);
+        Assert.That(File.ReadAllText(element.Uri!.LocalPath), Does.Contain("Detached"));
+
+        session.History.ExecuteInTransaction(() => element.Name.Value = "Reattached", "Rename");
+        session.Save(true);
+        Assert.That(File.ReadAllText(element.Uri.LocalPath), Does.Contain("Reattached"));
+        Assert.That(session.History.Undo(), Is.True);
+        Assert.That(element.Name.Value, Is.EqualTo("Detached"));
+    }
+
+    [Test]
     public void Saving_tracks_inactive_scenes_without_adding_their_edits_to_the_active_history()
     {
         string project = Path.Combine(TestWorkspace.CreateDirectory(), "inactive.bep");

@@ -40,6 +40,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         _detachedElements = new DetachedElementFiles(project);
         _hierarchyRoot.Projects.Add(project);
         _projectLastWriteUtc = projectLastWriteUtc;
+        History = new HistoryManager(_sequence);
         // Saving visits every scene, including ones edited without ever making them active.
         foreach (Scene item in project.Items.OfType<Scene>())
         {
@@ -47,7 +48,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             _watched[item].Edits.Clear();
         }
         project.Items.Attached += WatchScene;
-        History = CreateHistory(scene);
+        project.Items.Detached += UnwatchScene;
         StartHtmlCompositions(scene);
     }
 
@@ -60,13 +61,14 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         var observer = new CoreObjectOperationObserver(null, scene, _sequence);
         observer.Operations.Subscribe(edits.Add);
         _watched.Add(scene, (observer, edits));
+        if (ReferenceEquals(scene, Scene)) History.Subscribe(observer);
     }
 
-    private HistoryManager CreateHistory(Scene scene)
+    private void UnwatchScene(ProjectItem item)
     {
-        var history = new HistoryManager(_sequence);
-        history.Subscribe(_watched[scene].Observer);
-        return history;
+        if (item is not Scene scene || !_watched.Remove(scene, out var watch)) return;
+        watch.Observer.Dispose();
+        _dirtyScenes.Remove(scene);
     }
 
     public string SessionId { get; }
@@ -106,7 +108,8 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         // the new scene (each scene carries its own edit history).
         History.Dispose();
         Scene = scene;
-        History = CreateHistory(scene);
+        History = new HistoryManager(_sequence);
+        History.Subscribe(_watched[scene].Observer);
         StartHtmlCompositions(scene);
     }
 
@@ -183,7 +186,11 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
     public void Save(bool skipConflictCheck) => Save(skipConflictCheck, saveAs: false);
 
-    private void Save(bool skipConflictCheck, bool saveAs)
+    // An in-place change outside history belongs to this write only. A failed repair rolls its sources back.
+    internal void SaveWithAdditionalElements(IEnumerable<Element> elements)
+        => Save(skipConflictCheck: false, saveAs: false, elements.ToHashSet<Element>(ReferenceEqualityComparer.Instance));
+
+    private void Save(bool skipConflictCheck, bool saveAs, IReadOnlySet<Element>? additionalElements = null)
     {
         if (Project.Uri is null)
         {
@@ -217,6 +224,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                     {
                         EditedElements edits = _watched[scene].Edits;
                         scene.ShouldSaveElement = element => edits.Contains(element)
+                            || additionalElements?.Contains(element) == true
                             || element.SuppressedStorageSource != null
                             || element.Uri != locations.GetValueOrDefault(element)
                             || element.Uri is not { IsFile: true } file || !File.Exists(file.LocalPath);
@@ -517,6 +525,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             _disposed = true;
             _htmlCompositions?.Dispose();
             Project.Items.Attached -= WatchScene;
+            Project.Items.Detached -= UnwatchScene;
             History.Dispose();
             foreach (var (observer, _) in _watched.Values) observer.Dispose();
             _watched.Clear();
