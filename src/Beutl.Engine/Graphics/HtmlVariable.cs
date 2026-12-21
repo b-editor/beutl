@@ -22,6 +22,8 @@ public abstract partial class HtmlVariable : EngineObject
         ReorderProperties(Name);
     }
 
+    internal abstract IProperty GetValueProperty();
+
     internal override void OnPropertyValueChanged(IProperty property)
     {
         base.OnPropertyValueChanged(property);
@@ -58,6 +60,8 @@ public sealed partial class HtmlTextVariable : HtmlVariable
     [Display(Name = nameof(GraphicsStrings.ScriptParameterValue), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<string> Value { get; } = Property.CreateAnimatable(string.Empty);
 
+    internal override IProperty GetValueProperty() => Value;
+
     public new partial class Resource
     {
         public override void WriteValue(Utf8JsonWriter writer) => writer.WriteStringValue(Value ?? string.Empty);
@@ -72,6 +76,8 @@ public sealed partial class HtmlNumberVariable : HtmlVariable
 
     [Display(Name = nameof(GraphicsStrings.ScriptParameterValue), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<float> Value { get; } = Property.CreateAnimatable<float>();
+
+    internal override IProperty GetValueProperty() => Value;
 
     public new partial class Resource
     {
@@ -88,6 +94,8 @@ public sealed partial class HtmlColorVariable : HtmlVariable
 
     [Display(Name = nameof(GraphicsStrings.ScriptParameterValue), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<Color> Value { get; } = Property.CreateAnimatable(Colors.White);
+
+    internal override IProperty GetValueProperty() => Value;
 
     /// <summary>Writes a color as a CSS hexadecimal color.</summary>
     internal static string ToCssHex(Color color)
@@ -133,6 +141,8 @@ public sealed partial class HtmlBooleanVariable : HtmlVariable
 
     [Display(Name = nameof(GraphicsStrings.ScriptParameterValue), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<bool> Value { get; } = Property.CreateAnimatable(false);
+
+    internal override IProperty GetValueProperty() => Value;
 
     public new partial class Resource
     {

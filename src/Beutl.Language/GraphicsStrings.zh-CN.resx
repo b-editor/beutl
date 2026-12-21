@@ -3251,4 +3251,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>反转深度</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>从 HTML 同步变量</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>添加变量</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>无变量</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>此页面未声明任何变量。</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(未命名)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>页面背景</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>页面警告 ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>已存在同名的变量。</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0 表示使用场景尺寸。</value>
+  </data>
 </root>

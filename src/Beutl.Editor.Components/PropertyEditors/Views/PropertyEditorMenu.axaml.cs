@@ -13,6 +13,7 @@ using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.LutLibrary;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.SceneSettingsTab.ViewModels;
@@ -21,6 +22,7 @@ using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine.Expressions;
+using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
@@ -71,6 +73,9 @@ public sealed partial class PropertyEditorMenu : UserControl
     private FAMenuFlyoutItem? showConnectedPropertiesItem;
     private FAMenuFlyoutItem? renameSceneInputItem;
     private FAMenuFlyoutItem? deleteSceneInputItem;
+    private FAMenuFlyoutSeparator? htmlVariableSeparator;
+    private FAMenuFlyoutItem? renameHtmlVariableItem;
+    private FAMenuFlyoutItem? deleteHtmlVariableItem;
     private FAMenuFlyoutSeparator? markerSeparator;
     private FAMenuFlyoutItem? addMarkerItem;
     private FAMenuFlyoutSeparator? copyPropertyPathSeparator;
@@ -361,6 +366,24 @@ public sealed partial class PropertyEditorMenu : UserControl
         };
         deleteSceneInputItem.Click += DeleteSceneInput_Click;
 
+        htmlVariableSeparator = new FAMenuFlyoutSeparator { Name = nameof(htmlVariableSeparator), IsVisible = false };
+        renameHtmlVariableItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(renameHtmlVariableItem),
+            IsVisible = false,
+            Text = Strings.Rename
+        };
+        renameHtmlVariableItem.Click += RenameHtmlVariable_Click;
+
+        deleteHtmlVariableItem = new FAMenuFlyoutItem
+        {
+            Name = nameof(deleteHtmlVariableItem),
+            IsVisible = false,
+            Text = Strings.Delete,
+            IconSource = new FluentIconSource { Icon = Icon.Delete }
+        };
+        deleteHtmlVariableItem.Click += DeleteHtmlVariable_Click;
+
         markerSeparator = new FAMenuFlyoutSeparator { Name = nameof(markerSeparator), IsVisible = false };
         addMarkerItem = new FAMenuFlyoutItem
         {
@@ -423,6 +446,9 @@ public sealed partial class PropertyEditorMenu : UserControl
         MenuFlyout.Items.Add(showConnectedPropertiesItem);
         MenuFlyout.Items.Add(renameSceneInputItem);
         MenuFlyout.Items.Add(deleteSceneInputItem);
+        MenuFlyout.Items.Add(htmlVariableSeparator);
+        MenuFlyout.Items.Add(renameHtmlVariableItem);
+        MenuFlyout.Items.Add(deleteHtmlVariableItem);
         MenuFlyout.Items.Add(markerSeparator);
         MenuFlyout.Items.Add(addMarkerItem);
         MenuFlyout.Items.Add(copyPropertyPathSeparator);
@@ -830,6 +856,13 @@ public sealed partial class PropertyEditorMenu : UserControl
         renameSceneInputItem!.IsVisible = isSceneInput;
         deleteSceneInputItem!.IsVisible = isSceneInput;
 
+        IHtmlVariableCommands? htmlVarCommands = HtmlVariableCommandsOf(own);
+        bool canRenameHtmlVar = htmlVarCommands?.CanRename == true;
+        bool canDeleteHtmlVar = htmlVarCommands?.CanDelete == true;
+        htmlVariableSeparator!.IsVisible = canRenameHtmlVar || canDeleteHtmlVar;
+        renameHtmlVariableItem!.IsVisible = canRenameHtmlVar;
+        deleteHtmlVariableItem!.IsVisible = canDeleteHtmlVar;
+
         bool asksWhichProperty = own?.EditedProperties.Count > 1 && !separated;
         copyPropertyPathItem!.IsVisible = isEngineProperty;
         copyGetPropertyCodeItem!.IsVisible = isEngineProperty;
@@ -1136,6 +1169,30 @@ public sealed partial class PropertyEditorMenu : UserControl
     }
 
     private void DeleteSceneInput_Click(object? sender, RoutedEventArgs e) => SceneInputCommands?.Delete();
+
+    private static IHtmlVariableCommands? HtmlVariableCommandsOf(PropertyEditorViewModel? own)
+        => own is { IsDisposed: false, EngineProperties: [var first] }
+           && first.GetOwnerObject() is HtmlVariable
+            ? own.GetService<IHtmlVariableCommands>()
+            : null;
+
+    private IHtmlVariableCommands? HtmlVariableCommands
+        => DataContext is PropertyEditorViewModel model ? HtmlVariableCommandsOf(RowEditor(model)) : null;
+
+    private void RenameHtmlVariable_Click(object? sender, RoutedEventArgs e)
+    {
+        if (HtmlVariableCommands is not { CanRename: true } commands) return;
+
+        var flyout = new RenameFlyout { Text = commands.Name };
+        flyout.Confirmed += (_, text) => commands.Rename(text);
+        flyout.ShowAt(menuButton);
+    }
+
+    private void DeleteHtmlVariable_Click(object? sender, RoutedEventArgs e)
+    {
+        if (HtmlVariableCommands is { CanDelete: true } commands)
+            commands.Delete();
+    }
 
     private void RemoveExpression_Click(object? sender, RoutedEventArgs e)
     {

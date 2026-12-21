@@ -77,11 +77,24 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     public IProperty<string?> ClipId { get; } = Property.CreateValue<string?>(null);
 
     /// <summary>
+    /// Raised when <see cref="RenderError"/> or <see cref="RenderWarnings"/> changes.
+    /// May be raised from a render thread.
+    /// </summary>
+    internal event EventHandler? RenderDiagnosticsChanged;
+
+    /// <summary>
     /// Why the clip could not draw its page the last time it was drawn, or null when it drew it. Not saved.
     /// </summary>
     public string? RenderError => Volatile.Read(ref _renderError);
 
-    internal void ReportRenderError(string? error) => Volatile.Write(ref _renderError, error);
+    internal void ReportRenderError(string? error)
+    {
+        string? previous = Interlocked.Exchange(ref _renderError, error);
+        if (!string.Equals(previous, error, StringComparison.Ordinal))
+        {
+            RenderDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     /// <summary>
     /// What the page reported while the browser drew the frame this clip showed the last time it was drawn: a script of the page that
@@ -91,7 +104,37 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
     /// </summary>
     public IReadOnlyList<string> RenderWarnings => Volatile.Read(ref _renderWarnings);
 
-    internal void ReportRenderWarnings(IReadOnlyList<string> warnings) => Volatile.Write(ref _renderWarnings, warnings);
+    internal void ReportRenderWarnings(IReadOnlyList<string> warnings)
+    {
+        IReadOnlyList<string> previous = Interlocked.Exchange(ref _renderWarnings, warnings);
+        if (!WarningsEqual(previous, warnings))
+        {
+            RenderDiagnosticsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static bool WarningsEqual(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        if (ReferenceEquals(left, right))
+        {
+            return true;
+        }
+
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     // The variables, as the page is handed them, of the frame that the clip last got, drawn or served from the cache: what the length of its
     // page is asked for. Null until the clip has got one, and a draw that fails leaves what it was. Not saved.
@@ -143,7 +186,7 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         return changed;
     }
 
-    private static Type VariableTypeFor(HtmlVariableDeclaration declaration) => declaration.Type switch
+    internal static Type VariableTypeFor(HtmlVariableDeclaration declaration) => declaration.Type switch
     {
         "number" => typeof(HtmlNumberVariable),
         "boolean" => typeof(HtmlBooleanVariable),
@@ -151,15 +194,65 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         _ => typeof(HtmlTextVariable),
     };
 
-    private static HtmlVariable CreateVariable(HtmlVariableDeclaration declaration)
+    internal static bool TryGetDefaultValue(HtmlVariableDeclaration declaration, out object? value)
     {
         JsonElement? fallback = declaration.Default;
         switch (declaration.Type)
         {
             case "number":
+                if (fallback is { ValueKind: JsonValueKind.Number } n && n.TryGetSingle(out float num) && float.IsFinite(num))
+                {
+                    value = num;
+                    return true;
+                }
+
+                value = 0f;
+                return false;
+            case "boolean":
+                if (fallback is { ValueKind: JsonValueKind.True or JsonValueKind.False } b)
+                {
+                    value = b.GetBoolean();
+                    return true;
+                }
+
+                value = false;
+                return false;
+            case "color":
+                if (fallback is { ValueKind: JsonValueKind.String } c && HtmlColorVariable.TryParseCss(c.GetString(), out Color parsed))
+                {
+                    value = parsed;
+                    return true;
+                }
+
+                value = Colors.White;
+                return false;
+            default:
+                if (fallback is { ValueKind: JsonValueKind.String } s)
+                {
+                    value = s.GetString() ?? string.Empty;
+                    return true;
+                }
+
+                if (fallback is { ValueKind: JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False } other)
+                {
+                    value = other.GetRawText();
+                    return true;
+                }
+
+                value = string.Empty;
+                return false;
+        }
+    }
+
+    private static HtmlVariable CreateVariable(HtmlVariableDeclaration declaration)
+    {
+        bool hasDefault = TryGetDefaultValue(declaration, out object? fallback);
+        switch (declaration.Type)
+        {
+            case "number":
                 var number = new HtmlNumberVariable();
                 number.Name.Value = declaration.Id;
-                if (fallback is { ValueKind: JsonValueKind.Number } n && n.TryGetSingle(out float value) && float.IsFinite(value))
+                if (hasDefault && fallback is float value)
                 {
                     number.Value.Value = value;
                 }
@@ -168,16 +261,16 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             case "boolean":
                 var boolean = new HtmlBooleanVariable();
                 boolean.Name.Value = declaration.Id;
-                if (fallback is { ValueKind: JsonValueKind.True or JsonValueKind.False } b)
+                if (hasDefault && fallback is bool b)
                 {
-                    boolean.Value.Value = b.GetBoolean();
+                    boolean.Value.Value = b;
                 }
 
                 return boolean;
             case "color":
                 var color = new HtmlColorVariable();
                 color.Name.Value = declaration.Id;
-                if (fallback is { ValueKind: JsonValueKind.String } c && HtmlColorVariable.TryParseCss(c.GetString(), out Color parsed))
+                if (hasDefault && fallback is Color parsed)
                 {
                     color.Value.Value = parsed;
                 }
@@ -186,13 +279,9 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             default:
                 var text = new HtmlTextVariable();
                 text.Name.Value = declaration.Id;
-                if (fallback is { ValueKind: JsonValueKind.String } s)
+                if (hasDefault && fallback is string str)
                 {
-                    text.Value.Value = s.GetString() ?? string.Empty;
-                }
-                else if (fallback is { ValueKind: JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False } other)
-                {
-                    text.Value.Value = other.GetRawText();
+                    text.Value.Value = str;
                 }
 
                 return text;

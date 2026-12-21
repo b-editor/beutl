@@ -3251,4 +3251,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Inverter profundidade</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>Sincronizar variáveis do HTML</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>Adicionar variável</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>Nenhuma variável</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>Nenhuma variável declarada nesta página.</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(Sem nome)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>Fundo da página</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>Avisos da página ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>Já existe uma variável com este nome.</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0 usa o tamanho da cena.</value>
+  </data>
 </root>
