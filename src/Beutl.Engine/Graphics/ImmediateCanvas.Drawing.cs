@@ -108,7 +108,7 @@ public partial class ImmediateCanvas
            && size.Height * MathF.Abs(_currentTransform.M22) == height
            // A source can be rasterized at 1:1 into a working surface that will be reduced
            // on replay. Preserve the first, antialiasing pass unless this is the output grid.
-           && (RenderTargetLeaseSession?.ExternalSurface is not { } output || ReferenceEquals(output, _renderTargetValue.RawValue))
+           && (RenderTargetLeaseSession?.OutputDensity is not { } outputDensity || outputDensity == SurfaceDensity)
             ? s_compositeSampling
             : s_bitmapSampling;
 

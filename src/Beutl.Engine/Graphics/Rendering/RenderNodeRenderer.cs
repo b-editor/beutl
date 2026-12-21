@@ -87,7 +87,7 @@ public sealed class RenderNodeRenderer : IDisposable
 
     internal long RetainedShaderGraphImageBytes => _programCaches.ShaderGraphImages?.RetainedBytes ?? 0;
 
-    /// <returns>The bytes released to Skia, which its purge can reclaim; shader graph images are Vulkan's own.</returns>
+    /// <returns>The bytes held by idle pooled targets. This excludes the separate shader graph image cache.</returns>
     internal long ReleaseRetainedTargets()
     {
         ThrowIfDisposed();
@@ -158,6 +158,7 @@ public sealed class RenderNodeRenderer : IDisposable
         RenderTargetLeaseSession targets = _targetPool.BeginSession(
             effectiveRequest.Intent,
             destination._renderTarget);
+        targets.OutputDensity = destination.Density;
         CompiledRenderRequest? request = null;
         RenderRequestOwner? owner = null;
         RenderNodeCacheLifecycle? cacheLifecycle = null;
