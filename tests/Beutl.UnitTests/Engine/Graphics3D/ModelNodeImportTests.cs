@@ -528,6 +528,30 @@ public sealed class ModelNodeImportTests
             Assert.That(MathF.Abs(vertex.Normal.X), Is.EqualTo(1).Within(1e-4f));
     }
 
+    [TestCase(1)]
+    [TestCase(100)]
+    [TestCase(2.54f)]
+    public void Fbx_units_set_the_initial_scale_and_leave_a_saved_scale_alone(float centimeters)
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\"," + centimeters.ToString(CultureInfo.InvariantCulture)));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(centimeters)));
+
+        model.Scale.Value = new Vector3(100);
+        var saved = new Uri(Path.Combine(_root, "model.json"));
+        CoreSerializer.StoreToUri(model, saved);
+        model = CoreSerializer.RestoreFromUri<Model3D>(saved);
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+        model.Source.Value!.RelinkFrom(source);
+        model.SynchronizeSourceGeometry();
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+    }
+
     // The first node has every rotation, offset and pivot of an FBX node, with a child below them.
     [Test]
     public void Fbx_pivots_keep_every_vertex_in_place_and_leave_no_helper_groups()

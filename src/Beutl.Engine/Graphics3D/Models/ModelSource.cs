@@ -121,6 +121,8 @@ public partial class ModelSource : EngineObject, IFileSource
 
     public bool HasUri => _uri != null;
 
+    internal float? FbxCentimetersPerUnit { get; private set; }
+
     /// <summary>
     /// Gets the number of meshes loaded from the model file.
     /// </summary>
@@ -162,6 +164,7 @@ public partial class ModelSource : EngineObject, IFileSource
         Uri = uri;
         _meshes.Clear();
         RootNode = null;
+        FbxCentimetersPerUnit = null;
         AnimationNames = null;
         _cameras.Clear();
         _lights.Clear();
@@ -187,6 +190,7 @@ public partial class ModelSource : EngineObject, IFileSource
         _meshes.Clear();
         _meshes.AddRange(loaded._meshes);
         RootNode = loaded.RootNode;
+        FbxCentimetersPerUnit = loaded.FbxCentimetersPerUnit;
         AnimationNames = loaded.AnimationNames;
         _cameras.Clear();
         _cameras.AddRange(loaded._cameras);
@@ -252,6 +256,7 @@ public partial class ModelSource : EngineObject, IFileSource
             ProcessMaterials(assimp, scene, isGltf);
 
             var sceneItems = new ModelSceneItemReader(scene, path, isGltf);
+            FbxCentimetersPerUnit = sceneItems.FbxCentimetersPerUnit;
             bool expressible = true;
             NodeSourceInfo root = ReadNode(scene->MRootNode, scene, sceneItems, path, parentPath: null, parentMirrored: false,
                 Matrix4x4.Identity, Matrix4x4.Identity, ref expressible);

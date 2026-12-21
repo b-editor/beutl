@@ -662,7 +662,7 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 : null;
             if (currentModelSourceUri != previousModelSourceUri)
             {
-                modelAfterPopulate.SourceChanged();
+                modelAfterPopulate.SourceChanged(useFileUnits: isNew && !desired.ContainsKey(nameof(Model3D.Scale)));
                 regeneratedModelChildren = true;
             }
         }

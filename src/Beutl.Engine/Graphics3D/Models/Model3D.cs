@@ -25,7 +25,7 @@ public sealed partial class Model3D : Group3D
         ScanProperties<Model3D>();
         // Model files are usually authored in meters; show one meter as 100 px.
         Scale.Value = new System.Numerics.Vector3(100);
-        Source.ValueChanged += (_, _) => SourceChanged();
+        Source.ValueChanged += (_, change) => SourceChanged(useFileUnits: change.OldValue is null);
     }
 
     /// <summary>
@@ -47,7 +47,9 @@ public sealed partial class Model3D : Group3D
         }
     }
 
-    internal void SourceChanged()
+    internal void SourceChanged() => SourceChanged(useFileUnits: false);
+
+    internal void SourceChanged(bool useFileUnits)
     {
         // History restores the recorded children along with Source. Regenerating
         // them here would replay the collection edits twice and lose their IDs.
@@ -57,6 +59,10 @@ public sealed partial class Model3D : Group3D
         Children.Clear();
         if (Source.Value is not { HasUri: true } source)
             return;
+        // One centimeter is one pixel. Scale the whole import, including animated positions
+        // and the world transform used to place cameras and lights. Relinks keep the saved scale.
+        if (useFileUnits && Scale.Value == new Vector3(100) && source.FbxCentimetersPerUnit is { } scale)
+            Scale.Value = new Vector3(scale);
         if (source.RootNode is { } root)
             AddNodeObjects(source, root);
         else

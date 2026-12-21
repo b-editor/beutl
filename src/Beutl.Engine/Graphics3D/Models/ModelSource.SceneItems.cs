@@ -67,6 +67,23 @@ public partial class ModelSource
         private readonly Dictionary<string, int> _lightsByName = new(StringComparer.Ordinal);
         private readonly Dictionary<ulong, int> _lightsByGltfIndex = [];
 
+        // FBX gives centimeters per file unit. Assimp versions differ in the stored numeric type.
+        public float? FbxCentimetersPerUnit
+        {
+            get
+            {
+                if (!_isFbx) return null;
+                float value;
+                if (TryGetMetadata(_scene->MMetaData, "UnitScaleFactor", MetadataType.Float, out MetadataEntry entry))
+                    value = *(float*)entry.MData;
+                else if (TryGetMetadata(_scene->MMetaData, "UnitScaleFactor", MetadataType.Double, out entry))
+                    value = (float)*(double*)entry.MData;
+                else
+                    return null;
+                return float.IsFinite(value) && value > 0 ? value : null;
+            }
+        }
+
         public ModelSceneItemReader(Scene* scene, string path, bool isGltf)
         {
             _scene = scene;
