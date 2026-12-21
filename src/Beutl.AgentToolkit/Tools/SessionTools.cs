@@ -20,7 +20,10 @@ using NuGet.Versioning;
 
 namespace Beutl.AgentToolkit.Tools;
 
-public sealed record SceneSummary(string SceneId, string Name, int Width, int Height, string Start, string Duration, int Elements);
+public sealed record SceneSummary(string SceneId, string Name, int Width, int Height, string Start, string Duration, int Elements)
+{
+    public string? SceneFile { get; init; }
+}
 
 public sealed record SessionSummary(IReadOnlyList<SceneSummary> Scenes);
 
@@ -470,7 +473,10 @@ public sealed class SessionTools(
                 scene.FrameSize.Value.Height,
                 scene.Start.Value.ToTimeSpan().ToString("c", CultureInfo.InvariantCulture),
                 scene.Duration.Value.ToTimeSpan().ToString("c", CultureInfo.InvariantCulture),
-                scene.Children.Count))
+                scene.Children.Count)
+            {
+                SceneFile = scene.Uri is { IsFile: true } uri ? uri.LocalPath : null
+            })
             .ToArray());
     }
 
