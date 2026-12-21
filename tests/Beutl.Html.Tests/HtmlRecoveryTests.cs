@@ -175,7 +175,8 @@ public class HtmlRecoveryTests
         // The seek at 1 s never settles, so the frame waits until it times out; the loop of the worker has nothing to do meanwhile.
         await using HtmlPage page = await Open("slow-seek", TimeSpan.FromSeconds(8));
         Task<HtmlPageFrame> hung = page.RenderAsync(1);
-        await Task.Delay(1000);
+        // Chromium's background threads on Windows can keep working for several seconds after the page opens.
+        await Task.Delay(OperatingSystem.IsWindows() ? 3500 : 1000);
 
         using Process worker = Process.GetProcessById(_process.ProcessId);
         TimeSpan before = worker.TotalProcessorTime;
