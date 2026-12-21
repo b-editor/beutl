@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using Beutl.Animation;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -33,7 +34,9 @@ internal sealed class MultiElementCorrespondence(Element copy)
     public CoreObject? Find(CoreObject obj, Element target)
     {
         if (ReferenceEquals(obj, copy)) return target;
-        if (_found.TryGetValue((obj, target), out CoreObject? found) && IsUnder(found, target))
+        if (_found.TryGetValue((obj, target), out CoreObject? found)
+            && IsUnder(found, target)
+            && SameVariableIdentity(obj, found))
             return found;
 
         found = FindCore(obj, target);
@@ -127,8 +130,8 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         var pairs = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
-        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)));
-        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType());
+        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameVariableIdentity(a, b));
+        PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameVariableIdentity(a, b));
         if (byKind) PairInOrder(source, left, pairs, SameKind);
         foreach (KeyValuePair<object, object> pair in pairs)
         {
@@ -137,6 +140,10 @@ internal sealed class MultiElementCorrespondence(Element copy)
 
         return pairs;
     }
+
+    private static bool SameVariableIdentity(CoreObject a, CoreObject b)
+        => a is not HtmlVariable varA
+           || (b is HtmlVariable varB && string.Equals(varA.Name.Value, varB.Name.Value, StringComparison.Ordinal));
 
     // Pairs each item of source not paired yet with the first item of left that matches it, which then leaves left.
     private static void PairInOrder(

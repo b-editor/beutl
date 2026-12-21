@@ -8,6 +8,7 @@ using Beutl.Editor.Observers;
 using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Graphics;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
 using Beutl.Logging;
@@ -172,6 +173,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
 
         // A keyframe that moved is found where it was.
         bool movesKeyFrame = update.Object is IKeyFrame && name == nameof(IKeyFrame.KeyTime);
+        // An HTML variable being renamed is found by its previous name.
+        bool renamesHtmlVariable = update.Object is HtmlVariable && name == nameof(HtmlVariable.Name);
         // Read at the first other element: while a drag runs, each other element runs the edit itself.
         bool? reachesOthers = null;
         var written = new List<Element>();
@@ -184,7 +187,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
 
             CoreObject? owner = movesKeyFrame
                 ? FindKeyFrame((IKeyFrame)update.Object, target, (MediaTime)update.OldValue!)
-                : Find(update.Object, target);
+                : renamesHtmlVariable
+                    ? FindHtmlVariable((HtmlVariable)update.Object, target, update.OldValue as string)
+                    : Find(update.Object, target);
             if (owner is null || MultiElementCorrespondence.FindProperty(owner, source) is not { } property) continue;
 
             switch (slot)
@@ -208,8 +213,8 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         // The elements that ran the edit themselves took the value too.
         if (slot == PropertyPathSlot.Value) ValueReached?.Invoke([.. written, .. RanThemselves.Except(written)]);
 
-        // A new object, a new chain or a keyframe at another time changes what stands where.
-        if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame)
+        // A new object, a new chain, a moved keyframe, or a renamed HTML variable changes what stands where.
+        if (slot != PropertyPathSlot.Value || update.NewValue is CoreObject || update.OldValue is CoreObject || movesKeyFrame || renamesHtmlVariable)
             OnStructureChanged();
 
         Invalidate(written);
@@ -254,6 +259,21 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         return targetAnimation.Properties.Select(p => p.Value).OfType<IList>()
             .Select(list => MultiElementCorrespondence.FindKeyFrame(list, time))
             .FirstOrDefault(found => found != null) as CoreObject;
+    }
+
+    // The HTML variable of target that stands for the copy's variable when that had oldName.
+    private CoreObject? FindHtmlVariable(HtmlVariable variable, Element target, string? oldName)
+    {
+        if (oldName is null
+            || ((IHierarchical)variable).HierarchicalParent is not HtmlClip clip
+            || Find(clip, target) is not HtmlClip targetClip)
+        {
+            return null;
+        }
+
+        Type type = variable.GetType();
+        return targetClip.Variables.FirstOrDefault(
+            v => v.GetType() == type && string.Equals(v.Name.Value, oldName, StringComparison.Ordinal));
     }
 
     private void ReplicateCollection(ChangeOperation operation, ICollectionChangeOperation collection)

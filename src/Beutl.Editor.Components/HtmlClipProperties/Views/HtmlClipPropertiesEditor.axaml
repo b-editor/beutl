@@ -1,0 +1,136 @@
+<UserControl x:Class="Beutl.Editor.Components.HtmlClipProperties.Views.HtmlClipPropertiesEditor"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:local="using:Beutl.Editor.Components.HtmlClipProperties.Views"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:pe="using:Beutl.Controls.PropertyEditors"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Beutl.Editor.Components.HtmlClipProperties.ViewModels"
+             d:DesignHeight="400"
+             d:DesignWidth="360"
+             x:CompileBindings="True"
+             x:DataType="vm:HtmlClipPropertiesViewModel"
+             mc:Ignorable="d">
+    <StackPanel>
+        <!--  Source file picker  -->
+        <ContentControl x:Name="sourceEditorHost"
+                        Content="{Binding Converter={StaticResource ViewModelToViewConverter}}"
+                        DataContext="{Binding SourceEditor.Value}" />
+
+        <!--  Render error banner  -->
+        <ui:FAInfoBar x:Name="renderErrorBanner"
+                      Margin="8,2,8,4"
+                      IsClosable="False"
+                      IsOpen="{Binding RenderError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      IsVisible="{Binding RenderError.Value, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                      Message="{Binding RenderError.Value}"
+                      Severity="Error" />
+
+        <!--  Render warnings banner  -->
+        <ui:FAInfoBar x:Name="renderWarningsBanner"
+                      Margin="8,2,8,4"
+                      IsClosable="False"
+                      IsOpen="{Binding HasRenderWarnings.Value}"
+                      IsVisible="{Binding HasRenderWarnings.Value}"
+                      Message="{Binding RenderWarningsMessage.Value}"
+                      Severity="Warning"
+                      Title="{Binding RenderWarningsHeader.Value}" />
+
+        <!--  Composition Clip ID (native property row, shown only for composition clips)  -->
+        <Panel x:Name="clipIdRow" IsVisible="{Binding IsCompositionClip.Value}">
+            <ContentControl x:Name="clipIdEditorHost"
+                            Content="{Binding Converter={StaticResource ViewModelToViewConverter}}"
+                            DataContext="{Binding ClipIdEditor.Value}">
+                <ContentControl.Styles>
+                    <Style Selector="pe|StringEditor /template/ TextBox#PART_InnerTextBox">
+                        <Setter Property="Watermark" Value="{x:Static lang:GraphicsStrings.HtmlClip_PageBackground}" />
+                    </Style>
+                </ContentControl.Styles>
+            </ContentControl>
+        </Panel>
+
+        <!--  Size (Width & Height)  -->
+        <ContentControl x:Name="sizeEditorHost"
+                        Content="{Binding Converter={StaticResource ViewModelToViewConverter}}"
+                        DataContext="{Binding SizeEditor.Value}" />
+
+        <!--  Variables section  -->
+        <Separator Height="1" Margin="0,4" />
+
+        <Grid RowDefinitions="Auto,Auto">
+            <ToggleButton x:Name="variablesToggle"
+                          Margin="8,4"
+                          Content="{x:Static lang:GraphicsStrings.HtmlClipVariables}"
+                          IsChecked="{Binding IsVariablesExpanded.Value}"
+                          Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}">
+                <ToggleButton.Tag>
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button x:Name="syncVariablesButton"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.Name="{x:Static lang:GraphicsStrings.HtmlClip_SyncVariables}"
+                                Classes="size-24x24"
+                                Click="SyncVariables_Click"
+                                IsEnabled="{Binding CanEdit.Value}"
+                                IsVisible="{Binding HasLocalFile.Value}"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:GraphicsStrings.HtmlClip_SyncVariables}">
+                            <icons:FluentIcon FontSize="14" Icon="ArrowSync" />
+                        </Button>
+                        <Button x:Name="addVariableButton"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center"
+                                AutomationProperties.Name="{x:Static lang:GraphicsStrings.HtmlClip_AddVariable}"
+                                Classes="size-24x24"
+                                IsEnabled="{Binding CanEdit.Value}"
+                                Theme="{StaticResource TransparentButton}"
+                                ToolTip.Tip="{x:Static lang:GraphicsStrings.HtmlClip_AddVariable}">
+                            <Button.Flyout>
+                                <ui:FAMenuFlyout>
+                                    <ui:FAMenuFlyoutItem x:Name="addTextVariableItem"
+                                                         Click="AddTextVariable_Click"
+                                                         Text="{x:Static lang:GraphicsStrings.TextScriptParameter}" />
+                                    <ui:FAMenuFlyoutItem x:Name="addNumberVariableItem"
+                                                         Click="AddNumberVariable_Click"
+                                                         Text="{x:Static lang:GraphicsStrings.NumberScriptParameter}" />
+                                    <ui:FAMenuFlyoutItem x:Name="addColorVariableItem"
+                                                         Click="AddColorVariable_Click"
+                                                         Text="{x:Static lang:GraphicsStrings.ColorScriptParameter}" />
+                                    <ui:FAMenuFlyoutItem x:Name="addBooleanVariableItem"
+                                                         Click="AddBooleanVariable_Click"
+                                                         Text="{x:Static lang:GraphicsStrings.BooleanScriptParameter}" />
+                                </ui:FAMenuFlyout>
+                            </Button.Flyout>
+                            <icons:FluentIcon FontSize="14" Icon="Add" />
+                        </Button>
+                    </StackPanel>
+                </ToggleButton.Tag>
+            </ToggleButton>
+
+            <StackPanel x:Name="variablesContent" Grid.Row="1">
+                <TextBlock x:Name="emptyVariablesText"
+                           Margin="8,2,8,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding !HasAnyVariables.Value}"
+                           Text="{Binding EmptyVariablesMessage.Value}"
+                           TextWrapping="Wrap" />
+
+                <ItemsControl x:Name="variablesList"
+                              IsVisible="{Binding HasAnyVariables.Value}"
+                              ItemsSource="{Binding Variables}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
+                            <local:HtmlVariableItemView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</UserControl>
