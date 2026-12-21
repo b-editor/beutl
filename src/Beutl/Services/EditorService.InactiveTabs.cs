@@ -58,6 +58,9 @@ public sealed partial class EditorService
             if (editor.IsDisposingOrDisposed)
                 continue;
 
+            if (editor.FrameCacheManager.Value is { IsDisposed: false } cache)
+                editor.EditorService.FrameCacheBudget.SetOnScreen(cache, false);
+
             try
             {
                 await editor.Player.Pause();
