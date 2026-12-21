@@ -26,6 +26,7 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Controls.ItemsRepeater" />
     <PackageReference Include="Avalonia.Controls.WebView" />
+    <PackageReference Include="Markdig" VersionOverride="1.8.0" />
     <PackageReference Include="PanAndZoom" />
     <PackageReference Include="DynamicData" />
     <PackageReference Include="FluentAvaloniaUI" />
