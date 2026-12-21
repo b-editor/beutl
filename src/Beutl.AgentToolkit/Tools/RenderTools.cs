@@ -174,7 +174,7 @@ public sealed partial class RenderTools(
             await using StoryboardRenderOutcome outcome = await RenderStoryboardFramesAsync(plan, RenderJobProgressReporter.Ignored, cancellationToken).ConfigureAwait(false);
             ImageContentBlock? image = returnImageContent
                 ? ImageContentBlock.FromBytes(
-                    storyboardRenderer.RenderContactSheetPng(outcome.Cells, StoryboardRenderer.MaxColumns, ImagePreviewEncoder.DefaultMaxLongEdge),
+                    storyboardRenderer.RenderStoryboardPreview(outcome.Cells),
                     "image/png")
                 : null;
             return (new RenderStoryboardResult("completed", null, outcome.Response), image);
