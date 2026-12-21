@@ -50,7 +50,8 @@ internal sealed class ProxyTools(AgentSessionManager sessions, EditorService edi
         => ExecuteAsync(async () =>
         {
             RequireSelection(elementIds, mediaPaths);
-            ProxyPreset quality = ReadPreset(preset) ?? (ProxyPreset)configuration.ProxyStoreConfig.DefaultPreset.Value;
+            ProxyPreset quality = ReadPreset(preset)
+                ?? ProxyPresetDefinitions.FromConfigValue(configuration.ProxyStoreConfig.DefaultPreset.Value);
             IEditingSession session = sessions.RequireSession();
             var (_, queue) = ReadServices(session);
             Source[] sources = ReadSources(session, elementIds, mediaPaths, includeAll: false);
