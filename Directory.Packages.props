@@ -33,7 +33,7 @@
     <!-- The version Avalonia.FreeDesktop depends on. -->
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1" />
-    <PackageVersion Include="Svg.Skia" Version="5.2.5" />
+    <PackageVersion Include="Svg.Skia" Version="6.0.0" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="Xaml.Behaviors.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Xaml.Behaviors.Interactivity" Version="12.2.0" />
