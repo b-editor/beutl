@@ -11,6 +11,7 @@ public static class RemoteThreadMethods
 {
     public const string Capability = "threads";
     public const string PagingCapability = "threads.paging";
+    public const string RewindCapability = "threads.rewind";
 
     // Request: RemoteThreadListParams; result: RemoteThreadList.
     public const string List = "threads/list";
@@ -22,6 +23,8 @@ public static class RemoteThreadMethods
     public const string Unsubscribe = "threads/unsubscribe";
     // Notification from the host: RemoteThreadEvents.
     public const string Event = "threads/event";
+    // Notification from the host: RemoteThreadRewound (when threads.rewind was negotiated).
+    public const string Rewound = "threads/rewound";
     // Request: RemoteToolOutputParams; result: RemoteToolOutput.
     public const string ToolOutput = "threads/toolOutput";
 }
@@ -83,6 +86,12 @@ public sealed record RemoteThreadEvents(
     [property: Description("The events.")] IReadOnlyList<RemoteTimelineEntry> Events,
     [property: Description("The events start the latest turn so far, as stored when the subscription began: the phone replaces its copy of that turn with them. Only the first threads/event of a subscription sets it; the rest of a turn too large for one message follows without it.")] bool Replace = false,
     [property: Description("With replace, the turn the events belong to; absent when the thread has no turn yet.")] string? TurnId = null);
+
+[Description("The parameters of threads/rewound: the desktop rewound a subscribed thread, removing rewoundTurnId and every later turn. Drop rewoundTurnId and every later turn before applying later events.")]
+public sealed record RemoteThreadRewound(
+    [property: Description("The thread's ID.")] string ThreadId,
+    [property: Description("The turn ID that was rewound; drop this turn and every turn after it.")] string RewoundTurnId,
+    [property: Description("The last turn ID that remains in the transcript, or absent when no turn remains.")] string? ThroughTurnId = null);
 
 [Description("The parameters of threads/toolOutput.")]
 public sealed record RemoteToolOutputParams(

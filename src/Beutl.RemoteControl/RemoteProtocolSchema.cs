@@ -77,6 +77,7 @@ public static class RemoteProtocolSchema
         typeof(RemoteThreadHistory),
         typeof(RemoteThreadSubscribed),
         typeof(RemoteThreadEvents),
+        typeof(RemoteThreadRewound),
         typeof(RemoteToolOutputParams),
         typeof(RemoteToolOutput),
         typeof(RemoteToolOutputPart),

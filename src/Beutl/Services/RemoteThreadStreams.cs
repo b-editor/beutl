@@ -14,7 +14,7 @@ internal interface IRemoteThreadSource
     Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(string projectFile, Guid threadId, CancellationToken cancellationToken);
 
     Task<AgentThreadObservation> ObserveThreadAsync(string projectFile, Guid threadId, Action<AgentTimelineEvent> observer,
-        CancellationToken cancellationToken);
+        Action<AgentThreadRewound>? onRewound, CancellationToken cancellationToken);
 }
 
 // The thread methods (#5527): a project's threads, their stored events a page of turns at a time, and live events of
@@ -106,7 +106,8 @@ internal sealed class RemoteThreadStreams
         AgentThreadObservation observation;
         try
         {
-            observation = await _threads.ObserveThreadAsync(file, threadId, subscription.OnEvent, cancellationToken).ConfigureAwait(false);
+            observation = await _threads.ObserveThreadAsync(file, threadId, subscription.OnEvent, subscription.OnRewound,
+                cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -416,10 +417,12 @@ internal sealed class RemoteThreadStreams
     private sealed class Subscription(RemoteSession session, Guid threadId, TimeSpan batchDelay) : IDisposable
     {
         private readonly object _gate = new();
-        private List<AgentTimelineEvent> _pending = [];
+        private List<PendingItem> _pending = [];
         private bool _started;
         private bool _scheduled;
         private bool _disposed;
+
+        private readonly record struct PendingItem(AgentTimelineEvent? Event, AgentThreadRewound? Rewound);
 
         private AgentThreadObservation? _observation;
 
@@ -446,10 +449,10 @@ internal sealed class RemoteThreadStreams
             {
                 if (_disposed)
                     return;
-                if (_pending.Count > 0 && Join(_pending[^1], entry) is { } joined)
-                    _pending[^1] = joined;
+                if (_pending.Count > 0 && _pending[^1].Event is { } last && Join(last, entry) is { } joined)
+                    _pending[^1] = new PendingItem(joined, null);
                 else
-                    _pending.Add(entry);
+                    _pending.Add(new PendingItem(entry, null));
 
                 bool delta = entry is AgentAssistantTextDelta or AgentReasoningDelta;
                 now = _started && !delta;
@@ -458,6 +461,20 @@ internal sealed class RemoteThreadStreams
                     _scheduled = true;
                     _ = FlushLaterAsync();
                 }
+            }
+            if (now)
+                Flush();
+        }
+
+        public void OnRewound(AgentThreadRewound rewound)
+        {
+            bool now;
+            lock (_gate)
+            {
+                if (_disposed)
+                    return;
+                _pending.Add(new PendingItem(null, rewound));
+                now = _started;
             }
             if (now)
                 Flush();
@@ -524,13 +541,40 @@ internal sealed class RemoteThreadStreams
                 _scheduled = false;
                 if (_disposed || !_started || _pending.Count == 0)
                     return;
-                List<AgentTimelineEvent> events = _pending;
+                List<PendingItem> items = _pending;
                 _pending = [];
 
-                // As many messages as the cap needs, in order.
-                foreach (var chunk in Chunks(events.Select(Entry)))
-                    Send(new RemoteThreadEvents(threadId.ToString("D"), chunk));
+                var batch = new List<AgentTimelineEvent>();
+                foreach (PendingItem item in items)
+                {
+                    if (item.Event is { } entry)
+                    {
+                        batch.Add(entry);
+                        continue;
+                    }
+                    if (item.Rewound is not { } rewound)
+                        continue;
+                    FlushBatch(batch);
+                    if (session.Supports(RemoteThreadMethods.RewindCapability))
+                    {
+                        session.NotifyAs(RemoteThreadMethods.Rewound, new RemoteThreadRewound(
+                            threadId.ToString("D"),
+                            rewound.RewoundTurnId.ToString("D"),
+                            rewound.ThroughTurnId?.ToString("D")));
+                    }
+                }
+                FlushBatch(batch);
             }
+        }
+
+        // As many messages as the cap needs, in order.
+        private void FlushBatch(List<AgentTimelineEvent> batch)
+        {
+            if (batch.Count == 0)
+                return;
+            foreach (var chunk in Chunks(batch.Select(Entry)))
+                Send(new RemoteThreadEvents(threadId.ToString("D"), chunk));
+            batch.Clear();
         }
 
         private void Send(RemoteThreadEvents events) => session.NotifyAs(RemoteThreadMethods.Event, events);

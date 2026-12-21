@@ -124,6 +124,7 @@ internal sealed class RemoteControlService : IAsyncDisposable
                 Methods.Add<RemoteThreadListParams, RemoteThreadList>(capability, RemoteThreadMethods.List, Threads.ListAsync);
                 Methods.Add<RemoteThreadHistoryParams, RemoteThreadHistory>(capability, RemoteThreadMethods.History, Threads.HistoryAsync);
                 Methods.AddCapability(RemoteThreadMethods.PagingCapability);
+                Methods.AddCapability(RemoteThreadMethods.RewindCapability);
                 Methods.Add<RemoteThreadParams, RemoteThreadSubscribed>(capability, RemoteThreadMethods.Subscribe,
                     (session, parameters, cancellationToken) => Threads.SubscribeAsync(session, parameters, cancellationToken));
                 Methods.Add<RemoteThreadParams, object?>(capability, RemoteThreadMethods.Unsubscribe,

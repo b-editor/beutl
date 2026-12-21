@@ -453,8 +453,8 @@ public sealed class RemoteThreadActionTests
             => workspace.Runtime.LoadTimelineAsync(file, threadId, cancellationToken);
 
         public Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
-            CancellationToken cancellationToken)
-            => workspace.Runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+            Action<AgentThreadRewound>? onRewound, CancellationToken cancellationToken)
+            => workspace.Runtime.ObserveThreadAsync(file, threadId, observer, onRewound, cancellationToken);
 
         public Task<T> RunWithAgentHostAsync<T>(string? projectFile, bool requireLoaded,
             Func<IAgentWorkspaceHost, IEditorContext?, Task<T>> action, CancellationToken cancellationToken)

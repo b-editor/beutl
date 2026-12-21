@@ -116,6 +116,154 @@ public sealed class RemoteThreadStreamTests
     }
 
     [AvaloniaTest]
+    public async Task Rewinding_a_turn_notifies_a_subscribed_phone_before_the_retry_turn()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var first = await harness.RunTurnAsync(thread.Id, "First");
+        var second = await harness.RunTurnAsync(thread.Id, "Second");
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var snapshot = await harness.NextNotificationAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            Assert.That(snapshot.Events!.Replace, Is.True);
+            Assert.That(snapshot.Events.TurnId, Is.EqualTo(second.TurnId.ToString("D")));
+        });
+
+        await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, second.TurnId);
+        var retry = await harness.RunTurnAsync(thread.Id, "Retry");
+
+        var rewound = await harness.NextNotificationAsync();
+        var retryEvents = new List<RemoteTimelineEntry>();
+        while (retryEvents.Count == 0 || Type(retryEvents[^1]) != "turnCompleted")
+        {
+            var notification = await harness.NextNotificationAsync();
+            Assert.That(notification.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            retryEvents.AddRange(notification.Events!.Events);
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(rewound.Method, Is.EqualTo(RemoteThreadMethods.Rewound));
+            Assert.That(rewound.Rewound, Is.EqualTo(new RemoteThreadRewound(
+                thread.Id.ToString("D"), second.TurnId.ToString("D"), first.TurnId.ToString("D"))));
+            Assert.That(Types(retryEvents), Is.EqualTo(new[] { "turnStarted", "userMessage", "turnCompleted" }));
+            Assert.That(Messages(retryEvents), Is.EqualTo(new[] { "Retry" }));
+            Assert.That(retryEvents.All(entry => entry.Event.GetProperty("turnId").GetString() == retry.TurnId.ToString("D")),
+                Is.True, "only the retry turn follows the rewind");
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task Rewinding_the_only_turn_leaves_no_turn_to_keep()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var first = await harness.RunTurnAsync(thread.Id, "First");
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var snapshot = await harness.NextNotificationAsync();
+        Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
+
+        await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, first.TurnId);
+        var rewound = await harness.NextNotificationAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(rewound.Method, Is.EqualTo(RemoteThreadMethods.Rewound));
+            Assert.That(rewound.Rewound, Is.EqualTo(new RemoteThreadRewound(
+                thread.Id.ToString("D"), first.TurnId.ToString("D"), null)));
+            Assert.That(rewound.Rewound!.ThroughTurnId, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_phone_without_the_rewind_capability_is_not_told_of_a_rewind()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        await harness.ReconnectAsync(rewind: false);
+        var thread = await harness.CreateThreadAsync();
+        var first = await harness.RunTurnAsync(thread.Id, "First");
+        var second = await harness.RunTurnAsync(thread.Id, "Second");
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var snapshot = await harness.NextNotificationAsync();
+        Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
+
+        await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, second.TurnId);
+        var retry = await harness.RunTurnAsync(thread.Id, "Retry");
+
+        var retryEvents = new List<RemoteTimelineEntry>();
+        while (retryEvents.Count == 0 || Type(retryEvents[^1]) != "turnCompleted")
+        {
+            var notification = await harness.NextNotificationAsync();
+            Assert.That(notification.Method, Is.EqualTo(RemoteThreadMethods.Event), "no rewind notification");
+            retryEvents.AddRange(notification.Events!.Events);
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Types(retryEvents), Is.EqualTo(new[] { "turnStarted", "userMessage", "turnCompleted" }));
+            Assert.That(Messages(retryEvents), Is.EqualTo(new[] { "Retry" }));
+            Assert.That(retryEvents.All(entry => entry.Event.GetProperty("turnId").GetString() == retry.TurnId.ToString("D")),
+                Is.True);
+            Assert.That(harness.PendingEvents, Is.Zero);
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_rewind_while_a_subscribe_reads_the_thread_follows_the_initial_snapshot()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        var first = await harness.RunTurnAsync(thread.Id, "First");
+        var second = await harness.RunTurnAsync(thread.Id, "Second");
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        bool rewound = false;
+        harness.Sources.AfterObserve = async _ =>
+        {
+            if (rewound)
+                return;
+            rewound = true;
+            await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, second.TurnId);
+        };
+
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+
+        var snapshot = await harness.NextNotificationAsync();
+        var rewind = await harness.NextNotificationAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            Assert.That(snapshot.Events!.Replace, Is.True);
+            Assert.That(snapshot.Events.TurnId, Is.EqualTo(second.TurnId.ToString("D")));
+            Assert.That(Messages(snapshot.Events.Events), Is.EqualTo(new[] { "Second" }),
+                "the snapshot was read before the rewind");
+            Assert.That(rewind.Method, Is.EqualTo(RemoteThreadMethods.Rewound));
+            Assert.That(rewind.Rewound, Is.EqualTo(new RemoteThreadRewound(
+                thread.Id.ToString("D"), second.TurnId.ToString("D"), first.TurnId.ToString("D"))));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_rewind_after_unsubscribe_sends_nothing()
+    {
+        await using var harness = await Harness.StartAsync(_directory);
+        var thread = await harness.CreateThreadAsync();
+        await harness.RunTurnAsync(thread.Id, "First");
+        var second = await harness.RunTurnAsync(thread.Id, "Second");
+        var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
+        await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
+        var snapshot = await harness.NextNotificationAsync();
+        Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
+
+        await harness.RequestAsync<JsonElement>(RemoteThreadMethods.Unsubscribe, reference);
+        await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, second.TurnId);
+        await harness.RunTurnAsync(thread.Id, "Retry");
+        await Task.Delay(300);
+        Assert.That(harness.PendingEvents, Is.Zero);
+    }
+
+    [AvaloniaTest]
     public async Task Joined_Japanese_deltas_arrive_whole()
     {
         await using var harness = await Harness.StartAsync(_directory);
@@ -610,7 +758,8 @@ public sealed class RemoteThreadStreamTests
     private sealed class Harness : IAsyncDisposable
     {
         private readonly List<IAsyncDisposable> _owned = [];
-        private readonly Channel<RemoteThreadEvents> _events = Channel.CreateUnbounded<RemoteThreadEvents>();
+        private readonly Channel<(string Method, RemoteThreadEvents? Events, RemoteThreadRewound? Rewound)> _notifications =
+            Channel.CreateUnbounded<(string Method, RemoteThreadEvents? Events, RemoteThreadRewound? Rewound)>();
         private RemoteControlService _service = null!;
         private RemoteIdentity _phone = null!;
         private RemoteConnection _connection;
@@ -625,7 +774,7 @@ public sealed class RemoteThreadStreamTests
 
         public string ProjectId { get; private set; } = null!;
 
-        public int PendingEvents => _events.Reader.Count;
+        public int PendingEvents => _notifications.Reader.Count;
 
         public RuntimeSources Sources { get; private set; } = null!;
 
@@ -657,26 +806,48 @@ public sealed class RemoteThreadStreamTests
         public Task<AgentThreadMetadata> CreateThreadAsync()
             => Runtime.CreateThreadAsync(ProjectFile, Provider, "Thread", AgentPermissionMode.Supervised);
 
+        public Task<AgentTurnSummary> RunTurnAsync(Guid threadId, string text)
+        {
+            var callbacks = new AgentTurnCallbacks(_ => { },
+                (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce),
+                (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+            return Runtime.RunTurnAsync(ProjectFile, Provider,
+                new AgentTurnRequest(threadId, Guid.NewGuid(), text), [], callbacks).WaitAsync(s_timeout);
+        }
+
         // A new client, and with it a new session, as after a reconnect that could not resume. The old session ends,
         // and its subscriptions with it.
-        public async Task ReconnectAsync(bool paging = true)
+        public async Task ReconnectAsync(bool paging = true, bool rewind = true)
         {
             if (_connection.Session is { } previous)
                 await previous.CloseAsync();
             List<string> capabilities = [RemoteProjectMethods.Capability, RemoteThreadMethods.Capability];
             if (paging) capabilities.Add(RemoteThreadMethods.PagingCapability);
+            if (rewind) capabilities.Add(RemoteThreadMethods.RewindCapability);
             var client = RemoteTestPhone.CreateClient(_service, _phone, capabilities,
                 (_, method, parameters) =>
                 {
                     if (method == RemoteThreadMethods.Event)
-                        _events.Writer.TryWrite(parameters!.Value.Deserialize<RemoteThreadEvents>(RemoteJson.Options)!);
+                        _notifications.Writer.TryWrite((method,
+                            parameters!.Value.Deserialize<RemoteThreadEvents>(RemoteJson.Options)!, null));
+                    else if (method == RemoteThreadMethods.Rewound)
+                        _notifications.Writer.TryWrite((method, null,
+                            parameters!.Value.Deserialize<RemoteThreadRewound>(RemoteJson.Options)!));
                 });
             _owned.Insert(0, client);
             _connection = await RemoteTestPhone.ConnectAsync(_service, client);
             await RequestAsync<RemoteProjectList>(RemoteProjectMethods.List, null);
         }
 
-        public async Task<RemoteThreadEvents> NextEventsAsync() => await _events.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
+        public async Task<RemoteThreadEvents> NextEventsAsync()
+        {
+            var notification = await NextNotificationAsync();
+            Assert.That(notification.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            return notification.Events!;
+        }
+
+        public async Task<(string Method, RemoteThreadEvents? Events, RemoteThreadRewound? Rewound)> NextNotificationAsync()
+            => await _notifications.Reader.ReadAsync().AsTask().WaitAsync(s_timeout);
 
         public async Task<T> RequestAsync<T>(string method, object? parameters, CancellationToken cancellationToken = default)
         {
@@ -727,11 +898,11 @@ public sealed class RemoteThreadStreamTests
             => runtime.LoadTimelineAsync(file, threadId, cancellationToken);
 
         public async Task<AgentThreadObservation> ObserveThreadAsync(string file, Guid threadId, Action<AgentTimelineEvent> observer,
-            CancellationToken cancellationToken)
+            Action<AgentThreadRewound>? onRewound, CancellationToken cancellationToken)
         {
             if (BeforeObserve is { } before)
                 await before();
-            var observation = await runtime.ObserveThreadAsync(file, threadId, observer, cancellationToken);
+            var observation = await runtime.ObserveThreadAsync(file, threadId, observer, onRewound, cancellationToken);
             if (AfterObserve is { } after)
                 await after(cancellationToken);
             return observation;

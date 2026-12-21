@@ -286,6 +286,173 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnObserverSeesARewindAndTheRetryTurnsEventsInOrder()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-observe-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            var second = await RunTurnAsync(manager, project, thread.Id, descriptor, "Second", []);
+
+            var seen = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id,
+                entry => seen.Enqueue($"event:{entry.TurnId}:{entry.GetType().Name}"),
+                rewound =>
+                {
+                    rewinds.Enqueue(rewound);
+                    seen.Enqueue($"rewound:{rewound.ThreadId}:{rewound.RewoundTurnId}:{rewound.ThroughTurnId}");
+                });
+            await manager.RewindTurnAsync(project, thread.Id, second.TurnId);
+            var retry = await RunTurnAsync(manager, project, thread.Id, descriptor, "Retry", []);
+
+            var ordered = seen.ToArray();
+            int rewindAt = Array.IndexOf(ordered, $"rewound:{thread.Id}:{second.TurnId}:{first.TurnId}");
+            int retryAt = Array.IndexOf(ordered, $"event:{retry.TurnId}:AgentTurnStarted");
+            Assert.Multiple(() =>
+            {
+                Assert.That(rewinds.ToArray(), Is.EqualTo(new[]
+                {
+                    new AgentThreadRewound(thread.Id, second.TurnId, first.TurnId)
+                }));
+                Assert.That(rewindAt, Is.Zero, "the rewind arrives before the retry turn's events");
+                Assert.That(retryAt, Is.GreaterThan(rewindAt));
+                Assert.That(ordered.Skip(retryAt).All(item => item.StartsWith($"event:{retry.TurnId}:", StringComparison.Ordinal)),
+                    Is.True);
+                Assert.That(ordered[^1], Is.EqualTo($"event:{retry.TurnId}:AgentTurnCompleted"));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ARewindOfTheFirstTurnLeavesNoTurnToKeep()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-first-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+
+            var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id, _ => { }, rewinds.Enqueue);
+            await manager.RewindTurnAsync(project, thread.Id, first.TurnId);
+
+            Assert.That(rewinds.ToArray(), Is.EqualTo(new[]
+            {
+                new AgentThreadRewound(thread.Id, first.TurnId, null)
+            }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AFailedRewindNotifiesNoObserver()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-failed-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+
+            var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id, _ => { }, rewinds.Enqueue);
+            await Assert.ThatAsync(() => manager.RewindTurnAsync(project, thread.Id, Guid.NewGuid()),
+                Throws.TypeOf<KeyNotFoundException>());
+
+            Assert.That(rewinds, Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ADisposedObserverReceivesNoRewind()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-disposed-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+
+            var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
+            var observation = await manager.ObserveThreadAsync(project, thread.Id, _ => { }, rewinds.Enqueue);
+            observation.Dispose();
+            await manager.RewindTurnAsync(project, thread.Id, first.TurnId);
+
+            Assert.That(rewinds, Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task AnObserverRegisteredAfterARewindSeesOnlyTheRemainingStoredEvents()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-rewind-late-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var manager = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var descriptor = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await manager.CreateThreadAsync(project, descriptor, "Thread", AgentPermissionMode.Supervised);
+            var first = await RunTurnAsync(manager, project, thread.Id, descriptor, "First", []);
+            var second = await RunTurnAsync(manager, project, thread.Id, descriptor, "Second", []);
+            var rewound = await manager.RewindTurnAsync(project, thread.Id, second.TurnId);
+
+            var live = new System.Collections.Concurrent.ConcurrentQueue<AgentTimelineEvent>();
+            var rewinds = new System.Collections.Concurrent.ConcurrentQueue<AgentThreadRewound>();
+            using var observation = await manager.ObserveThreadAsync(project, thread.Id, live.Enqueue, rewinds.Enqueue);
+            var retry = await RunTurnAsync(manager, project, thread.Id, descriptor, "Retry", []);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(observation.Stored.Select(entry => entry.GetType()),
+                    Is.EqualTo(rewound.Timeline.Select(entry => entry.GetType())));
+                Assert.That(observation.Stored.OfType<AgentUserMessage>().Select(entry => entry.Text),
+                    Is.EqualTo(new[] { "First" }));
+                Assert.That(observation.Stored.Select(entry => entry.TurnId).OfType<Guid>().Distinct(),
+                    Is.EqualTo(new[] { first.TurnId }));
+                Assert.That(rewinds, Is.Empty, "the rewind happened before the observation began");
+                Assert.That(live, Is.Not.Empty);
+                Assert.That(live.All(entry => entry.TurnId is null || entry.TurnId == retry.TurnId), Is.True);
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task AnObserverStartingAsACompactionIsSavedGetsItsEndOnce()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-observe-compaction-");

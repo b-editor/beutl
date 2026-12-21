@@ -85,6 +85,24 @@ public sealed class RemoteProtocolSchemaTests
         Assert.That(mode["anyOf"]?.ToJsonString(), Is.EqualTo("""[{"$ref":"#/$defs/RemotePermissionMode"},{"type":"null"}]"""));
     }
 
+    [Test]
+    public void AThreadRewindNotificationNamesTheRewoundAndKeptTurns()
+    {
+        var definitions = JsonNode.Parse(RemoteProtocolSchema.Generate())!["$defs"]!.AsObject();
+        var definition = definitions["RemoteThreadRewound"]!.AsObject();
+        var properties = definition["properties"]!.AsObject();
+        var required = definition["required"]!.AsArray().Select(node => node!.GetValue<string>()).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(required, Does.Contain("threadId"));
+            Assert.That(required, Does.Contain("rewoundTurnId"));
+            Assert.That(required, Does.Not.Contain("throughTurnId"));
+            Assert.That(properties.ContainsKey("throughTurnId"), Is.True);
+            Assert.That(properties["throughTurnId"]!["type"]!.AsArray().Select(node => node!.GetValue<string>()),
+                Is.EqualTo(new[] { "string", "null" }));
+        });
+    }
+
     private static string FindRepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
