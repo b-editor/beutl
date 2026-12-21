@@ -529,12 +529,9 @@ public class GraphEditorInteractionTests
     }
 
     [AvaloniaTest]
-    [Platform("MacOSX")]
     public async Task Plot_scroll_tracks_native_gestures_momentum_and_mouse_wheel_changes()
     {
-        nint nativeEvent = 0;
-        using var graph = await GraphScope.CreateAsync(selectAll: false,
-            scrollDetector: _ => NativeScrollInput.MacOS.IsGestureScrollEvent(nativeEvent, 5000));
+        using var graph = await GraphScope.CreateAsync(selectAll: false);
         var config = TestShell.Configuration.EditorConfig;
         bool previous = config.SwapTimelineScrollDirection.Value;
         try
@@ -546,23 +543,53 @@ public class GraphEditorInteractionTests
             var scroll = graph.View.FindControl<ScrollViewer>("scroll")!;
             Point pointer = scroll.TranslatePoint(new Point(180, 160), graph.Window)!.Value;
             graph.HitTest(pointer);
-            (long Phase, long Momentum, bool Gesture)[] samples = [(2, 0, true), (0, 2, true), (0, 0, false), (1, 0, true)];
-            foreach (var sample in samples)
+            IInputElement source = graph.Window.InputHitTest(pointer)!;
+            using var devicePointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+            ulong timestamp = 1;
+
+            void ScrollAndAssert(bool expectedGesture, bool isInertial = false)
             {
-                NativeScrollInputTests.WithMacScrollEvent(0, sample.Phase, sample.Momentum, currentEvent =>
+                graph.Model.ScrollOffset.Value = new Vector(75, 80);
+                HeadlessTestHelpers.Render();
+                source.RaiseEvent(new PointerWheelEventArgs(
+                    source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7))
                 {
-                    nativeEvent = currentEvent;
-                    graph.Model.ScrollOffset.Value = new Vector(75, 80);
-                    HeadlessTestHelpers.Render();
-                    graph.Window.MouseWheel(pointer, new Vector(-0.4, -0.7));
-                    HeadlessTestHelpers.Render();
-                    Assert.Multiple(() =>
-                    {
-                        Assert.That(scroll.Offset.X, Is.EqualTo(sample.Gesture ? 95 : 110).Within(0.01));
-                        Assert.That(scroll.Offset.Y, Is.EqualTo(sample.Gesture ? 115 : 100).Within(0.01));
-                    });
+                    IsInertial = isInertial
+                });
+                HeadlessTestHelpers.Render();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(scroll.Offset.X, Is.EqualTo(expectedGesture ? 95 : 110).Within(0.01));
+                    Assert.That(scroll.Offset.Y, Is.EqualTo(expectedGesture ? 115 : 100).Within(0.01));
                 });
             }
+
+            // Active gesture
+            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            ScrollAndAssert(expectedGesture: true);
+            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None));
+
+            // Momentum (inertial) gesture
+            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: true));
+            ScrollAndAssert(expectedGesture: true, isInertial: true);
+            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None)
+            {
+                IsInertial = true
+            });
+
+            // Regular mouse wheel (no gesture active)
+            ScrollAndAssert(expectedGesture: false);
+
+            // Next active gesture
+            source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            ScrollAndAssert(expectedGesture: true);
+            source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                source, devicePointer, graph.Window, pointer, timestamp++, PointerPointProperties.None, KeyModifiers.None));
         }
         finally { config.SwapTimelineScrollDirection.Value = previous; }
     }

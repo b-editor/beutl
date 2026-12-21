@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -87,26 +88,93 @@ public class TimelineScrollTests
     }
 
     [AvaloniaTest]
-    [Platform("MacOSX")]
     [TestCase(false, false)]
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
     public async Task Precise_mouse_wheel_respects_axis_setting_in_content_and_ruler(bool swap, bool ruler)
     {
-        nint nativeEvent = 0;
-        using TimelineSession session = await TimelineSession.CreateAsync(
-            _ => NativeScrollInput.MacOS.IsGestureScrollEvent(nativeEvent, 5000), swap);
-        NativeScrollInputTests.WithMacScrollEvent(0, 0, 0, currentEvent =>
+        using TimelineSession session = await TimelineSession.CreateAsync(null, swap);
+        session.ScrollWithPlatformInfo(new Vector(0, -0.2), ruler,
+            new PointerWheelPlatformDeltaInfo(KnownPointerWheelPlatformDeltaFormats.MacOS, new Vector(0, -2), PointerWheelPlatformDeltaUnit.Pixels));
+        Assert.Multiple(() =>
         {
-            nativeEvent = currentEvent;
-            session.Scroll(new Vector(0, -0.2), ruler);
-            Assert.Multiple(() =>
-            {
-                Assert.That(session.Content.Offset.X, Is.EqualTo(swap ? 300 : 310).Within(0.001));
-                Assert.That(session.Content.Offset.Y, Is.EqualTo(swap ? 210 : 200).Within(0.001));
-                Assert.That(session.Pane.Offset.Y, Is.EqualTo(session.Content.Offset.Y).Within(0.001));
-            });
+            Assert.That(session.Content.Offset.X, Is.EqualTo(swap ? 300 : 310).Within(0.001));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(swap ? 210 : 200).Within(0.001));
+            Assert.That(session.Pane.Offset.Y, Is.EqualTo(session.Content.Offset.Y).Within(0.001));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Wheel_gesture_events_and_inertia_drive_timeline_axes_with_production_detector(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, swap: false);
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        (IInputElement source, Point point) = session.HitTarget(ruler);
+
+        source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+            source, pointer, session.Window, point, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+        source.RaiseEvent(new PointerWheelEventArgs(
+            source, pointer, session.Window, point, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7)));
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.Offset.X, Is.EqualTo(320).Within(0.001));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(235).Within(0.001));
+        });
+
+        source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+            source, pointer, session.Window, point, 3, PointerPointProperties.None, KeyModifiers.None));
+
+        session.ResetOffset();
+        source.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+            source, pointer, session.Window, point, 4, PointerPointProperties.None, KeyModifiers.None, isInertial: true));
+        source.RaiseEvent(new PointerWheelEventArgs(
+            source, pointer, session.Window, point, 5, PointerPointProperties.None, KeyModifiers.None, new Vector(-0.4, -0.7))
+        {
+            IsInertial = true
+        });
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.Offset.X, Is.EqualTo(320).Within(0.001));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(235).Within(0.001));
+        });
+        source.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+            source, pointer, session.Window, point, 6, PointerPointProperties.None, KeyModifiers.None)
+        {
+            IsInertial = true
+        });
+
+        // After the gesture ends, a regular wheel event follows the timeline's horizontal-scroll default.
+        session.ResetOffset();
+        source.RaiseEvent(new PointerWheelEventArgs(
+            source, pointer, session.Window, point, 7, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -0.5)));
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.Offset.X, Is.EqualTo(325).Within(0.001));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(200).Within(0.001));
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.DeviceUnits, true)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.Detents, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Pixels, true)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Value120, false)]
+    public async Task Linux_continuous_scroll_preserves_axes_while_discrete_wheel_follows_setting(
+        string format, PointerWheelPlatformDeltaUnit unit, bool expectedGesture)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, swap: false);
+        session.ScrollWithPlatformInfo(new Vector(-0.4, -0.7), ruler: false,
+            new PointerWheelPlatformDeltaInfo(format, new Vector(-4, -7), unit));
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.Offset.X, Is.EqualTo(expectedGesture ? 320 : 335).Within(0.001));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(expectedGesture ? 235 : 220).Within(0.001));
         });
     }
 
@@ -226,6 +294,7 @@ public class TimelineScrollTests
             ResetOffset();
         }
 
+        public Window Window => _host.Window;
         public TimelineTabViewModel Model => _host.Model;
         public ScrollViewer Content => _host.Content;
         public ScrollViewer Pane { get; }
@@ -242,6 +311,26 @@ public class TimelineScrollTests
             Model.Options.Value = Model.Options.Value with { Scale = 1, Offset = new Vector2(300, 200) };
             HeadlessTestHelpers.Render();
             Assert.That(Content.Offset, Is.EqualTo(new Vector(300, 200)));
+        }
+
+        public (IInputElement Source, Point Point) HitTarget(bool ruler)
+        {
+            Control target = ruler ? _host.RulerBar : Content;
+            Point point = target.TranslatePoint(new Point(100, ruler ? 4 : 80), _host.Window)!.Value;
+            TimelineTestHost.WaitForHitTest(_host.Window, target, point);
+            return (_host.Window.InputHitTest(point)!, point);
+        }
+
+        public void ScrollWithPlatformInfo(Vector delta, bool ruler, PointerWheelPlatformDeltaInfo platformDeltaInfo)
+        {
+            (IInputElement source, Point point) = HitTarget(ruler);
+            using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+            source.RaiseEvent(new PointerWheelEventArgs(
+                source, pointer, _host.Window, point, 1, PointerPointProperties.None, KeyModifiers.None, delta)
+            {
+                PlatformDeltaInfo = platformDeltaInfo
+            });
+            HeadlessTestHelpers.Render();
         }
 
         public void Scroll(Vector delta, bool ruler, RawInputModifiers modifiers = RawInputModifiers.None)
