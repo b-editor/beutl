@@ -61,12 +61,17 @@ public sealed class StoryboardRenderer
         return RenderContactSheetPng(BuildCells(frames), MaxColumns, maxLongEdge);
     }
 
+    // Scale the entire sheet, including captions and spacing, directly onto a preview-sized surface.
+    internal byte[] RenderStoryboardPreview(IReadOnlyList<ContactSheetCell> cells)
+        => RenderContactSheetPng(cells, MaxColumns, scaleSheet: true);
+
     // pngOptions null keeps Skia's default PNG encoding.
     internal byte[] RenderContactSheetPng(
         IReadOnlyList<ContactSheetCell> cells,
         int columns,
         int? maxLongEdge = null,
-        SKPngEncoderOptions? pngOptions = null)
+        SKPngEncoderOptions? pngOptions = null,
+        bool scaleSheet = false)
     {
         ArgumentNullException.ThrowIfNull(cells);
         if (cells.Count == 0)
@@ -90,8 +95,14 @@ public sealed class StoryboardRenderer
             cells[0].Close(first);
         }
 
-        using var surface = SKSurface.Create(new SKImageInfo(layout.Width, layout.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        double scale = scaleSheet
+            ? Math.Min(1, ImagePreviewEncoder.DefaultMaxLongEdge / (double)Math.Max(layout.Width, layout.Height))
+            : 1;
+        int width = Math.Max(1, (int)Math.Round(layout.Width * scale));
+        int height = Math.Max(1, (int)Math.Round(layout.Height * scale));
+        using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
         SKCanvas canvas = surface.Canvas;
+        canvas.Scale((float)scale);
         canvas.Clear(SKColors.White);
 
         using var textPaint = new SKPaint
@@ -125,7 +136,9 @@ public sealed class StoryboardRenderer
             {
                 SKRect cellImageRect = new(x, y, x + layout.CellWidth, y + layout.ImageHeight);
                 SKRect imageRect = FitInto(bitmap.Width, bitmap.Height, cellImageRect);
-                canvas.DrawBitmap(bitmap, imageRect, SKSamplingOptions.Default);
+                canvas.DrawBitmap(bitmap, imageRect, scale < 1
+                    ? new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear)
+                    : SKSamplingOptions.Default);
             }
             finally
             {
