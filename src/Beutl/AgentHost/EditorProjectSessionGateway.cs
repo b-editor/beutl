@@ -187,9 +187,9 @@ public sealed class EditorProjectSessionGateway(
         {
             Scene scene = FindScene(sceneId, requestProject);
             Project project = scene.FindHierarchicalParent<Project>() ?? throw new SessionUnavailableException();
-            string? file = scene.Uri is { IsFile: true } uri ? uri.LocalPath : null;
+            Uri? uri = scene.Uri;
             var result = await editorService.RemoveSceneFromProjectAsync(projectService, project, scene, cancellationToken);
-            return new SceneRemoval(result, file);
+            return SceneRemoval.FromResult(result, uri);
         });
     }
 

@@ -29,7 +29,14 @@ public interface IProjectSessionGateway
     ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default);
 }
 
-internal readonly record struct SceneRemoval(SceneRemovalResult Result, string? RetainedSceneFile);
+internal readonly record struct SceneRemoval(SceneRemovalResult Result, string? RetainedSceneFile)
+{
+    // add_scene reserves a URI before the first save creates a file.
+    public static SceneRemoval FromResult(SceneRemovalResult result, Uri? uri)
+        => new(result, result == SceneRemovalResult.Removed && uri is { IsFile: true } && File.Exists(uri.LocalPath)
+            ? uri.LocalPath
+            : null);
+}
 
 internal interface IProjectSceneRemovalGateway
 {
@@ -152,7 +159,7 @@ public sealed class FileProjectSessionGateway(
                 if (ReferenceEquals(session.Scene, scene))
                     session.SetActiveScene(session.Project.Items.OfType<Scene>().First());
             }
-            return new SceneRemoval(result, scene.Uri is { IsFile: true } uri ? uri.LocalPath : null);
+            return SceneRemoval.FromResult(result, scene.Uri);
         }, cancellationToken));
     }
 }
