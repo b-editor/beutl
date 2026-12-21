@@ -2,6 +2,8 @@
 using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Tests.Helpers;
+using Beutl.Audio;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
@@ -272,6 +274,249 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Video_muted_layer_excludes_graphics_fallbacks_but_keeps_audio_fallbacks_for_export()
+    {
+        Scene scene = CreateScene(out Element element);
+        element.ZIndex.Value = 1;
+        element.AddObject(CreateFallback("[Missing.Video]Video:Thing"));
+        element.AddObject(CreateFallbackSound("[Missing.Audio]Audio:Thing"));
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Video", "Missing.Video"),
+            Package("Test.Audio", "Missing.Audio"),
+        ];
+
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(scene, [MediaTime.FromSeconds(0.5)], packages);
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(still, Is.Empty);
+            Assert.That(board, Is.Empty);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Audio 1.0.0 (1 object(s);"));
+            Assert.That(export[0], Does.Not.Contain("Test.Video"));
+        });
+    }
+
+    [Test]
+    public void Audio_muted_layer_keeps_graphics_fallbacks_and_excludes_audio_fallbacks()
+    {
+        Scene scene = CreateScene(out Element element);
+        element.ZIndex.Value = 2;
+        element.AddObject(CreateFallback("[Missing.Video]Video:Thing"));
+        element.AddObject(CreateFallbackSound("[Missing.Audio]Audio:Thing"));
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsAudioMuted = { Value = true } });
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Video", "Missing.Video"),
+            Package("Test.Audio", "Missing.Audio"),
+        ];
+
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(scene, [MediaTime.FromSeconds(0.5)], packages);
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(still, Has.Count.EqualTo(1));
+            Assert.That(still[0], Does.Contain("Test.Video 1.0.0 (1 object(s);"));
+            Assert.That(still[0], Does.Not.Contain("Test.Audio"));
+            Assert.That(board, Has.Count.EqualTo(1));
+            Assert.That(board[0], Does.Contain("Test.Video 1.0.0 (1 object(s);"));
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Video 1.0.0 (1 object(s);"));
+            Assert.That(export[0], Does.Not.Contain("Test.Audio"));
+        });
+    }
+
+    [Test]
+    public void Solo_layer_excludes_non_solo_and_unlayered_elements_and_honors_video_mute()
+    {
+        Scene scene = CreateScene(out Element soloElement);
+        soloElement.ZIndex.Value = 1;
+        soloElement.AddObject(CreateFallback("[Missing.Solo]Solo:Thing"));
+        Element otherElement = AddElement(scene, 0, 1);
+        otherElement.ZIndex.Value = 2;
+        otherElement.AddObject(CreateFallback("[Missing.Other]Other:Thing"));
+        Element unlayeredElement = AddElement(scene, 0, 1);
+        unlayeredElement.ZIndex.Value = 3;
+        unlayeredElement.AddObject(CreateFallback("[Missing.Unlayered]Unlayered:Thing"));
+
+        TimelineLayer soloLayer = new() { ZIndex = { Value = 1 }, IsSolo = { Value = true } };
+        scene.Layers.Add(soloLayer);
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 } });
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Solo", "Missing.Solo"),
+            Package("Test.Other", "Missing.Other"),
+            Package("Test.Unlayered", "Missing.Unlayered"),
+        ];
+
+        IReadOnlyList<string> soloActive = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+        soloLayer.IsVideoMuted.Value = true;
+        IReadOnlyList<string> soloMuted = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(soloActive, Has.Count.EqualTo(1));
+            Assert.That(soloActive[0], Does.Contain("Test.Solo 1.0.0 (1 object(s);"));
+            Assert.That(soloActive[0], Does.Not.Contain("Test.Other").And.Not.Contain("Test.Unlayered"));
+            Assert.That(soloMuted, Is.Empty);
+        });
+    }
+
+    [TestCase(false, TestName = "Embedded_scene_drawable_reports_unloaded_objects_via_direct_value")]
+    [TestCase(true, TestName = "Embedded_scene_drawable_reports_unloaded_objects_via_reference_expression")]
+    public void Embedded_scene_drawable_reports_unloaded_objects_with_offsets_and_inner_mute(bool useReference)
+    {
+        var project = new Project();
+        var outer = new Scene(160, 90, "outer")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "Outer.scene")),
+            Duration = { Value = MediaTime.FromSeconds(6) },
+        };
+        var inner = new Scene(160, 90, "inner")
+        {
+            Uri = new Uri(Path.Combine(Path.GetDirectoryName(outer.Uri.LocalPath)!, "Inner.scene")),
+            Start = { Value = MediaTime.FromSeconds(10) },
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        project.Items.Add(outer);
+        project.Items.Add(inner);
+
+        Element innerActive = AddElement(inner, 12, 1);
+        innerActive.ZIndex.Value = 0;
+        innerActive.AddObject(CreateFallback("[Missing.Inner]Inner:Thing"));
+        Element innerMuted = AddElement(inner, 12, 1);
+        innerMuted.ZIndex.Value = 1;
+        innerMuted.AddObject(CreateFallback("[Missing.InnerMuted]InnerMuted:Thing"));
+        inner.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
+
+        var embed = new SceneDrawable { OffsetPosition = { Value = MediaTime.FromSeconds(1.5) } };
+        if (useReference)
+        {
+            embed.ReferencedScene.Expression = new ReferenceExpression<Scene?>(inner.Id.Value);
+        }
+        else
+        {
+            embed.ReferencedScene.Value = inner;
+        }
+
+        Element outerElement = AddElement(outer, 1, 3);
+        outerElement.AddObject(embed);
+
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Inner", "Missing.Inner"),
+            Package("Test.InnerMuted", "Missing.InnerMuted"),
+        ];
+
+        // outer t=2.0 -> local 1.0 + offset 1.5 = 2.5 -> inner 10 + 2.5 = 12.5 (inside innerActive [12, 13))
+        IReadOnlyList<string> hit = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(2.0), packages);
+        // outer t=1.2 -> local 0.2 + offset 1.5 = 1.7 -> inner 11.7 (before innerActive)
+        IReadOnlyList<string> miss = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(1.2), packages);
+        IReadOnlyList<string> board = UnloadedObjectDiagnostics.CollectForTimes(
+            outer, [MediaTime.FromSeconds(1.2), MediaTime.FromSeconds(2.0), MediaTime.FromSeconds(2.2)], packages);
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+
+        embed.IsEnabled.Value = false;
+        IReadOnlyList<string> disabled = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(2.0), packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hit, Has.Count.EqualTo(1));
+            Assert.That(hit[0], Does.Contain("Test.Inner 1.0.0 (1 object(s);"));
+            Assert.That(hit[0], Does.Not.Contain("Test.InnerMuted"));
+            Assert.That(miss, Is.Empty);
+            Assert.That(board, Has.Count.EqualTo(1));
+            Assert.That(board[0], Does.Contain("Test.Inner 1.0.0 (1 object(s);"));
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Inner 1.0.0 (1 object(s);"));
+            Assert.That(disabled, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Embedded_scene_sound_reports_audio_fallbacks_for_export_with_offset_and_speed()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var outer = new Scene(160, 90, "outer")
+        {
+            Uri = new Uri(Path.Combine(dir, "Outer.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var inner = new Scene(160, 90, "inner")
+        {
+            Uri = new Uri(Path.Combine(dir, "Inner.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element innerSoundElement = AddElement(inner, 3, 1);
+        innerSoundElement.AddObject(CreateFallbackSound("[Missing.InnerAudio]InnerAudio:Thing"));
+
+        var embed = new SceneSound
+        {
+            ReferencedScene = { Value = inner },
+            OffsetPosition = { Value = MediaTime.FromSeconds(0.5) },
+            Speed = { Value = 200f },
+        };
+        Element outerElement = AddElement(outer, 0, 2);
+        outerElement.AddObject(embed);
+        InstalledExtensionPackage[] packages = [Package("Test.InnerAudio", "Missing.InnerAudio")];
+
+        // outer [0, 2) at 200% speed + 0.5s offset -> inner [0.5, 4.5) clamped to [0, 4), hits [3, 4).
+        IReadOnlyList<string> still = UnloadedObjectDiagnostics.CollectForTime(outer, MediaTime.FromSeconds(1.5), packages);
+        IReadOnlyList<string> exportHit = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+
+        embed.Speed.Value = 100f;
+        // outer [0, 2) at 100% speed + 0.5s offset -> inner [0.5, 2.5), misses [3, 4).
+        IReadOnlyList<string> exportMiss = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(still, Is.Empty);
+            Assert.That(exportHit, Has.Count.EqualTo(1));
+            Assert.That(exportHit[0], Does.Contain("Test.InnerAudio 1.0.0 (1 object(s);"));
+            Assert.That(exportMiss, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Cyclic_embedded_scenes_terminate_and_report_unloaded_objects_once()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var sceneA = new Scene(160, 90, "A")
+        {
+            Uri = new Uri(Path.Combine(dir, "A.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var sceneB = new Scene(160, 90, "B")
+        {
+            Uri = new Uri(Path.Combine(dir, "B.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element selfEmbed = AddElement(sceneA, 0, 4);
+        selfEmbed.AddObject(new SceneDrawable { ReferencedScene = { Value = sceneA } });
+        Element toB = AddElement(sceneA, 0, 4);
+        toB.AddObject(new SceneDrawable { ReferencedScene = { Value = sceneB } });
+        Element backToA = AddElement(sceneB, 0, 4);
+        backToA.AddObject(new SceneDrawable { ReferencedScene = { Value = sceneA } });
+        backToA.AddObject(CreateFallback("[Missing.CycleB]CycleB:Thing"));
+        InstalledExtensionPackage[] packages = [Package("Test.CycleB", "Missing.CycleB")];
+
+        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForTime(sceneA, MediaTime.FromSeconds(1), packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.StartWith("The render left out 1 object(s) Beutl could not load:"));
+            Assert.That(warnings[0], Does.Contain("Test.CycleB 1.0.0 (1 object(s);"));
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
@@ -304,6 +549,19 @@ public sealed class UnloadedObjectDiagnosticsTests
         string? message = null)
     {
         return new FallbackDrawable
+        {
+            Json = new JsonObject { ["$type"] = typeName },
+            Reason = reason,
+            ErrorMessage = message,
+        };
+    }
+
+    private static FallbackSound CreateFallbackSound(
+        string typeName,
+        FallbackReason reason = FallbackReason.TypeNotFound,
+        string? message = null)
+    {
+        return new FallbackSound
         {
             Json = new JsonObject { ["$type"] = typeName },
             Reason = reason,

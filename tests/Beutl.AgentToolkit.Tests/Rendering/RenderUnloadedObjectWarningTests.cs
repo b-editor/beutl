@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -177,6 +178,110 @@ public sealed class RenderUnloadedObjectWarningTests
             Assert.That(
                 warnings[0],
                 Does.Contain("1 object(s) with type not found (TypeNotFound: a newer version of Beutl or an extension that is not installed)"));
+        });
+    }
+
+    [Test]
+    public async Task Render_still_and_render_storyboard_ignore_video_muted_and_non_solo_layers()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        Scene scene = CreateScene(dir, PsdType, startSeconds: 0, lengthSeconds: 2);
+        scene.Children[0].ZIndex.Value = 1;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
+        using var session = new AgentToolkitTestSession(scene);
+        RenderTools tools = TestRenderTools.Create(
+            session.CreateManager(),
+            extensionPackages: new FixedPackages(s_psd));
+
+        ToolResult<RenderStillResponse> mutedStill = ToolResultReader.Read<RenderStillResponse>(
+            await tools.RenderStill(Path.Combine(dir, "muted.png"), timeSeconds: 0.5));
+        ToolResult<RenderStoryboardResult> mutedBoard = ToolResultReader.Read<RenderStoryboardResult>(
+            await tools.RenderStoryboard(
+                Path.Combine(dir, "muted-board"),
+                timeSeconds: [0.5],
+                basename: "muted"));
+
+        scene.Layers[0].IsVideoMuted.Value = false;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsSolo = { Value = true } });
+
+        ToolResult<RenderStillResponse> soloExcludedStill = ToolResultReader.Read<RenderStillResponse>(
+            await tools.RenderStill(Path.Combine(dir, "solo-excluded.png"), timeSeconds: 0.5));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mutedStill.IsSuccess, Is.True, mutedStill.Error?.Message);
+            Assert.That(mutedBoard.IsSuccess, Is.True, mutedBoard.Error?.Message);
+            Assert.That(soloExcludedStill.IsSuccess, Is.True, soloExcludedStill.Error?.Message);
+            Assert.That(mutedStill.Value!.Warnings.Where(w => w.StartsWith("The render left out")), Is.Empty);
+            Assert.That(mutedBoard.Value!.Result!.Warnings.Where(w => w.StartsWith("The render left out")), Is.Empty);
+            Assert.That(soloExcludedStill.Value!.Warnings.Where(w => w.StartsWith("The render left out")), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task Render_still_reports_unloaded_objects_inside_an_embedded_scene_drawable()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var project = new Project();
+        var outer = new Scene(160, 90, "outer")
+        {
+            Uri = new Uri(Path.Combine(dir, "Outer.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var inner = new Scene(160, 90, "inner")
+        {
+            Uri = new Uri(Path.Combine(dir, "Inner.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        project.Items.Add(outer);
+        project.Items.Add(inner);
+
+        var innerElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(2) },
+            Length = { Value = MediaTime.FromSeconds(1) },
+            Uri = new Uri(Path.Combine(dir, "inner.belm")),
+        };
+        innerElement.AddObject(new FallbackDrawable
+        {
+            Json = new System.Text.Json.Nodes.JsonObject { ["$type"] = PsdType },
+            Reason = FallbackReason.TypeNotFound,
+        });
+        inner.Children.Add(innerElement);
+
+        var outerElement = new Element
+        {
+            Start = { Value = MediaTime.FromSeconds(0.5) },
+            Length = { Value = MediaTime.FromSeconds(2) },
+            Uri = new Uri(Path.Combine(dir, "outer.belm")),
+        };
+        outerElement.AddObject(new SceneDrawable
+        {
+            ReferencedScene = { Expression = new ReferenceExpression<Scene?>(inner.Id.Value) },
+            OffsetPosition = { Value = MediaTime.FromSeconds(1.0) },
+        });
+        outer.Children.Add(outerElement);
+
+        using var session = new AgentToolkitTestSession(outer);
+        RenderTools tools = TestRenderTools.Create(
+            session.CreateManager(),
+            extensionPackages: new FixedPackages(s_psd));
+
+        // outer t=1.8 -> local 1.3 + offset 1.0 = 2.3 (hits innerElement [2, 3))
+        ToolResult<RenderStillResponse> hit = ToolResultReader.Read<RenderStillResponse>(
+            await tools.RenderStill(Path.Combine(dir, "hit.png"), timeSeconds: 1.8));
+        // outer t=1.0 -> local 0.5 + offset 1.0 = 1.5 (misses innerElement [2, 3))
+        ToolResult<RenderStillResponse> miss = ToolResultReader.Read<RenderStillResponse>(
+            await tools.RenderStill(Path.Combine(dir, "miss.png"), timeSeconds: 1.0));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(hit.IsSuccess, Is.True, hit.Error?.Message);
+            Assert.That(miss.IsSuccess, Is.True, miss.Error?.Message);
+            string[] hitWarnings = [.. hit.Value!.Warnings.Where(w => w.StartsWith("The render left out"))];
+            Assert.That(hitWarnings, Has.Length.EqualTo(1));
+            Assert.That(hitWarnings[0], Does.Contain("Beutl.Extensions.PsdTachie 0.1.15 (1 object(s); it uses APIs this Beutl lacks)"));
+            Assert.That(miss.Value!.Warnings.Where(w => w.StartsWith("The render left out")), Is.Empty);
         });
     }
 
