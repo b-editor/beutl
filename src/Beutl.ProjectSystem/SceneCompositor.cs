@@ -162,7 +162,7 @@ public sealed partial class SceneCompositor : ICompositor
                 Decoders = compositor.Decoders,
                 PreferProxy = !compositor.ForceOriginalSource
                     && (compositor.Services.EditorConfig?.PreviewSourceMode.Value ?? PreviewSourceMode.PreferProxy) == PreviewSourceMode.PreferProxy,
-                PreferredProxyPreset = ToPreset(compositor.Services.ProxyConfig?.DefaultPreset.Value ?? ProxyStoreConfig.DefaultPresetValue),
+                PreferredProxyPreset = ProxyPresetDefinitions.FromConfigValue(compositor.Services.ProxyConfig?.DefaultPreset.Value ?? ProxyStoreConfig.DefaultPresetValue),
                 TargetDomain = new Rect(default, compositor.Scene.FrameSize.Value.ToSize(1)),
                 OutputScale = compositor.OutputScale,
                 FrameRate = compositor.Scene.GetFrameRate(),
@@ -222,13 +222,6 @@ public sealed partial class SceneCompositor : ICompositor
                 ? _compositor.GetMatteSource(z, this) : _compositor._emptyMatteSource;
             ContainsScene3D |= GraphicsState.ContainsScene3D;
             return source;
-        }
-
-        private static ProxyPreset ToPreset(int value)
-        {
-            return Enum.IsDefined(typeof(ProxyPreset), value)
-                ? (ProxyPreset)value
-                : ProxyPreset.Quarter;
         }
 
         public void EvaluateElementIntoFlow(Element element)

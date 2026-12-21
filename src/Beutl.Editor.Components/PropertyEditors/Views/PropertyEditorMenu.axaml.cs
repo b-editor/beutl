@@ -644,8 +644,7 @@ public sealed partial class PropertyEditorMenu : UserControl
 
         var config = ExtensionGuard.FindService<GlobalConfiguration>(model);
         bool preferProxy = config?.EditorConfig.PreviewSourceMode.Value == PreviewSourceMode.PreferProxy;
-        var preset = (ProxyPreset)(config?.ProxyStoreConfig.DefaultPreset.Value ?? (int)ProxyPreset.Quarter);
-        if (!Enum.IsDefined(preset)) preset = ProxyPreset.Quarter;
+        var preset = ProxyPresetDefinitions.FromConfigValue(config?.ProxyStoreConfig.DefaultPreset.Value ?? (int)ProxyPreset.Quarter);
 
         var info = await model.ProbeDeinterlaceStatusAsync(decoders, preferProxy, preset);
         if (probeVersion != _deinterlaceProbeVersion || !flyout.IsOpen || info == null)

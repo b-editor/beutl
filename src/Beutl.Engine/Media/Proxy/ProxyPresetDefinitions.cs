@@ -28,6 +28,13 @@ public static class ProxyPresetDefinitions
     private static readonly ConcurrentDictionary<ProxyPreset, ProxyEncodeParameters> s_active =
         new(s_builtIn.ToDictionary(kv => kv.Key, kv => kv.Value));
 
+    /// <summary>
+    /// Converts a persisted <see cref="ProxyPreset"/> integer value, falling back to <see cref="ProxyPreset.Quarter"/>
+    /// when the value is not a defined preset.
+    /// </summary>
+    public static ProxyPreset FromConfigValue(int value)
+        => Enum.IsDefined(typeof(ProxyPreset), value) ? (ProxyPreset)value : ProxyPreset.Quarter;
+
     public static ProxyEncodeParameters Get(ProxyPreset preset)
     {
         if (s_active.TryGetValue(preset, out ProxyEncodeParameters parameters))

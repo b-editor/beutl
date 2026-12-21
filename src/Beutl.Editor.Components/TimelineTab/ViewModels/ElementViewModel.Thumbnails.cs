@@ -538,14 +538,8 @@ public sealed partial class ElementViewModel
 
     private bool PreferProxyForThumbnails => Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value == PreviewSourceMode.PreferProxy;
 
-    private ProxyPreset PreferredProxyPresetForThumbnails => ToProxyPreset(Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.Value);
-
-    private static ProxyPreset ToProxyPreset(int value)
-    {
-        return Enum.IsDefined(typeof(ProxyPreset), value)
-            ? (ProxyPreset)value
-            : ProxyPreset.Quarter;
-    }
+    private ProxyPreset PreferredProxyPresetForThumbnails => ProxyPresetDefinitions.FromConfigValue(
+        Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().ProxyStoreConfig.DefaultPreset.Value);
 
     private void OnProxyStoreChangedForThumbnails(ProxyStoreChangedEventArgs e)
     {

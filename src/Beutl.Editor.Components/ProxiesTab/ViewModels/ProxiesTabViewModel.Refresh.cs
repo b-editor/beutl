@@ -45,8 +45,8 @@ public sealed partial class ProxiesTabViewModel
     // setting the UI now shows; rows the user explicitly set to another preset keep their choice.
     private void ApplyDefaultPresetChange(int oldValue, int newValue)
     {
-        ProxyPreset oldPreset = ToPreset(oldValue);
-        ProxyPreset newPreset = ToPreset(newValue);
+        ProxyPreset oldPreset = ProxyPresetDefinitions.FromConfigValue(oldValue);
+        ProxyPreset newPreset = ProxyPresetDefinitions.FromConfigValue(newValue);
         if (oldPreset == newPreset)
             return;
 
@@ -252,7 +252,7 @@ public sealed partial class ProxiesTabViewModel
     // default; only a row that fell through to the default with no generated proxy does.
     private (ProxyPreset Preset, bool FollowingDefault) ResolveInitialPreset(ProxyFingerprint source, VideoDeinterlaceOptions deinterlace)
     {
-        ProxyPreset defaultPreset = ToPreset(_config.DefaultPreset.Value);
+        ProxyPreset defaultPreset = ProxyPresetDefinitions.FromConfigValue(_config.DefaultPreset.Value);
         if (IsGenerated(FindEntry(source, defaultPreset, deinterlace)))
             return (defaultPreset, false);
 
@@ -291,13 +291,6 @@ public sealed partial class ProxiesTabViewModel
             ScheduleRefresh();
         }
     });
-
-    private static ProxyPreset ToPreset(int value)
-    {
-        return Enum.IsDefined(typeof(ProxyPreset), value)
-            ? (ProxyPreset)value
-            : ProxyPreset.Quarter;
-    }
 
     private static bool IsMatchingJob(ProxyJob job, ProxyClipViewModel clip)
         => job.Preset == clip.Preset.Value && job.Source == clip.Source && job.Deinterlace == clip.Deinterlace;

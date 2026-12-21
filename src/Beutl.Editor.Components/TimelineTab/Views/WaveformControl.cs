@@ -1,24 +1,17 @@
 ﻿using Avalonia;
-using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
-using Avalonia.VisualTree;
 using Beutl.Engine;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
-public sealed partial class WaveformControl : Control
+public sealed partial class WaveformControl : TimelineMediaControl
 {
     private static readonly IImmutableBrush s_highlightBrush = new ImmutableSolidColorBrush(Color.FromArgb(90, 245, 150, 45));
     private readonly TimelineMediaSlots<WaveformChunk> _chunks = new();
-    private ScrollViewer? _scrollViewer;
     private IReadOnlyList<(double Start, double End)> _highlights = [];
-    private int _lastNotifiedStart = -1;
-    private int _lastNotifiedEnd = -1;
     private (int Start, int End, double SlotWidth, double Offset, double Center) _geometryLayout;
     private StreamGeometry? _geometry;
-
-    public event Action<int, int>? VisibleRangeChanged;
 
     public void SetHighlights(IReadOnlyList<(double Start, double End)> ranges)
     {
@@ -40,27 +33,11 @@ public sealed partial class WaveformControl : Control
 
     static WaveformControl()
     {
-        AffectsRender<WaveformControl>(
-            ChunkCountProperty,
-            WaveformBrushProperty,
-            ContentWidthProperty,
-            ContentOffsetXProperty,
-            IsPreviewActiveProperty);
+        AffectsRender<WaveformControl>(ChunkCountProperty, WaveformBrushProperty);
     }
 
     [GeneratedStyledProperty]
     public partial int ChunkCount { get; set; }
-
-    [GeneratedStyledProperty(DefaultValue = double.NaN)]
-    public partial double ContentWidth { get; set; }
-
-    [GeneratedStyledProperty]
-    public partial double ContentOffsetX { get; set; }
-
-    [GeneratedStyledProperty]
-    public partial bool IsPreviewActive { get; set; }
-
-    private bool HasCustomLayout => IsPreviewActive || !double.IsNaN(ContentWidth) || ContentOffsetX != 0;
 
     public IBrush? WaveformBrush
     {
@@ -78,17 +55,17 @@ public sealed partial class WaveformControl : Control
     public void ClearChunks()
     {
         _chunks.Clear();
-        _lastNotifiedStart = -1;
-        _lastNotifiedEnd = -1;
+        ResetLastNotifiedRange();
 
         InvalidateChunks();
     }
 
+    protected override void ClearMediaOnDetach() => ClearChunks();
+
     internal void ClearPreview()
     {
         _chunks.ClearPreview();
-        _lastNotifiedStart = -1;
-        _lastNotifiedEnd = -1;
+        ResetLastNotifiedRange();
         InvalidateChunks();
     }
 
@@ -103,7 +80,7 @@ public sealed partial class WaveformControl : Control
     internal (int Start, int End) GetVisibleRange()
         => TimelineSlotRange.Compute(
             this,
-            _scrollViewer,
+            ScrollHost,
             ChunkCount,
             buffer: 16,
             ContentWidth,
@@ -111,22 +88,13 @@ public sealed partial class WaveformControl : Control
             allowOutOfRange: IsPreviewActive);
 
     internal (int Start, int End) GetVisibleRange(int count, double width)
-        => TimelineSlotRange.Compute(this, _scrollViewer, count, buffer: 16, layoutWidth: width);
+        => TimelineSlotRange.Compute(this, ScrollHost, count, buffer: 16, layoutWidth: width);
+
+    protected override (int Start, int End) ComputeVisibleRangeCore() => GetVisibleRange();
 
     public List<int> GetMissingIndices(int start, int end) => _chunks.GetMissingIndices(start, end);
 
     internal bool TryGetChunk(int index, out WaveformChunk chunk) => _chunks.TryGetValue(index, out chunk);
-
-    private void NotifyVisibleRangeIfChanged()
-    {
-        var (start, end) = GetVisibleRange();
-        if (start != _lastNotifiedStart || end != _lastNotifiedEnd)
-        {
-            _lastNotifiedStart = start;
-            _lastNotifiedEnd = end;
-            VisibleRangeChanged?.Invoke(start, end);
-        }
-    }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
@@ -137,18 +105,12 @@ public sealed partial class WaveformControl : Control
             ClearChunks();
             NotifyVisibleRangeIfChanged();
         }
-        else if (change.Property == IsPreviewActiveProperty)
-        {
-            _lastNotifiedStart = -1;
-            _lastNotifiedEnd = -1;
-            NotifyVisibleRangeIfChanged();
-        }
-        else if (change.Property == ContentOffsetXProperty
-            || change.Property == ContentWidthProperty
-            || change.Property == BoundsProperty)
-        {
-            NotifyVisibleRangeIfChanged();
-        }
+    }
+
+    protected override void OnIsPreviewActiveChanged()
+    {
+        ResetLastNotifiedRange();
+        base.OnIsPreviewActiveChanged();
     }
 
     public override void Render(DrawingContext context)
@@ -189,7 +151,7 @@ public sealed partial class WaveformControl : Control
         bool customLayout = HasCustomLayout;
         var (startIndex, endIndex) = TimelineSlotRange.Compute(
             this,
-            _scrollViewer,
+            ScrollHost,
             count,
             buffer: 1,
             contentWidth,
@@ -244,31 +206,5 @@ public sealed partial class WaveformControl : Control
             }
         }
         context.DrawGeometry(brush, null, _geometry);
-    }
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        _scrollViewer = this.FindAncestorOfType<ScrollViewer>();
-        _scrollViewer?.PropertyChanged += OnScrollViewerPropertyChanged;
-        NotifyVisibleRangeIfChanged();
-    }
-
-    private void OnScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
-    {
-        if (e.Property == ScrollViewer.OffsetProperty ||
-            e.Property == ScrollViewer.ViewportProperty)
-        {
-            InvalidateVisual();
-            NotifyVisibleRangeIfChanged();
-        }
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        ClearChunks();
-        _scrollViewer?.PropertyChanged -= OnScrollViewerPropertyChanged;
-        _scrollViewer = null;
     }
 }
