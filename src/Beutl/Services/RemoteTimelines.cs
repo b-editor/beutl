@@ -21,13 +21,7 @@ internal sealed class RemoteTimelines : IAsyncDisposable
     // The scene a session plays in a project, which the timeline shows unless the phone names another.
     private readonly Func<RemoteSession, string, string?> _playedScene;
     private readonly TimeSpan _settle;
-    private readonly object _gate = new();
-    private readonly Dictionary<(RemoteSession Session, string ProjectId), RemoteTimelineWatch> _watches = [];
-    private readonly HashSet<RemoteSession> _tracked = [];
-    // Counts each session's closes of a project, so a subscription that was still looking up the scene when the phone
-    // left starts nothing.
-    private readonly Dictionary<(RemoteSession Session, string ProjectId), long> _closes = [];
-    private bool _disposed;
+    private readonly RemoteSessionProjects<RemoteTimelineWatch> _projects;
 
     public RemoteTimelines(IRemoteSceneSource scenes, RemoteProjectCatalog catalog, Func<RemoteSession, string, string?> playedScene,
         TimeSpan? settle = null)
@@ -36,13 +30,14 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         _catalog = catalog;
         _playedScene = playedScene;
         _settle = settle ?? TimeSpan.FromMilliseconds(250);
+        _projects = new RemoteSessionProjects<RemoteTimelineWatch>(watch => watch.DisposeAsync());
         _scenes.ProjectUnloaded += OnProjectUnloaded;
     }
 
     // The subscriptions now, for tests.
     internal IReadOnlyList<RemoteTimelineWatch> Active
     {
-        get { lock (_gate) return [.. _watches.Values]; }
+        get => _projects.Active;
     }
 
     public void Register(RemoteMethods methods)
@@ -62,14 +57,7 @@ internal sealed class RemoteTimelines : IAsyncDisposable
 
     private async Task EndAsync(RemoteSession session, string projectId)
     {
-        RemoteTimelineWatch? watch;
-        lock (_gate)
-        {
-            _watches.Remove((session, projectId), out watch);
-            if (!session.IsClosed)
-                _closes[(session, projectId)] = _closes.GetValueOrDefault((session, projectId)) + 1;
-        }
-        Track(session);
+        RemoteTimelineWatch? watch = _projects.Close(session, projectId);
         if (watch is not null) await watch.DisposeAsync().ConfigureAwait(false);
     }
 
@@ -77,11 +65,9 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         CancellationToken cancellationToken)
     {
         string projectId = parameters.ProjectId;
-        long closes;
-        lock (_gate) closes = _closes.GetValueOrDefault((session, projectId));
+        long closes = _projects.CloseCount(session, projectId);
         string file = await _catalog.GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
-        RemoteTimelineWatch? existing;
-        lock (_gate) _watches.TryGetValue((session, projectId), out existing);
+        _projects.TryGet(session, projectId, out RemoteTimelineWatch? existing);
         string? scenePath = parameters.Scene ?? _playedScene(session, projectId);
         var found = await _scenes.FindSceneAsync(file, scenePath, cancellationToken).ConfigureAwait(false);
         if (found is null)
@@ -95,25 +81,16 @@ internal sealed class RemoteTimelines : IAsyncDisposable
             var created = new RemoteTimelineWatch(projectId, found.Scene, found.Path, _settle,
                 overview => session.NotifyAs(RemoteTimelineMethods.Changed, overview));
             await created.StartAsync().ConfigureAwait(false);
-            RemoteTimelineWatch? replaced = null;
-            bool kept;
-            lock (_gate)
-            {
-                kept = !_disposed && !session.IsClosed && _closes.GetValueOrDefault((session, projectId)) == closes;
-                if (kept)
-                {
-                    _watches.Remove((session, projectId), out replaced);
-                    _watches[(session, projectId)] = created;
-                }
-            }
+            RemoteSessionInsertOutcome outcome = _projects.AddOrReplace(session, projectId, closes, created,
+                out RemoteTimelineWatch? replaced);
             if (replaced is not null) await replaced.DisposeAsync().ConfigureAwait(false);
-            if (!kept)
+            if (outcome != RemoteSessionInsertOutcome.Added)
             {
                 await created.DisposeAsync().ConfigureAwait(false);
-                if (session.IsClosed || _disposed) throw new RemoteSessionClosedException("The session ended.");
+                if (session.IsClosed || _projects.IsDisposed) throw new RemoteSessionClosedException("The session ended.");
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The phone closed the project meanwhile.");
             }
-            Track(session);
+            _projects.Track(session);
             try
             {
                 return await created.CurrentAsync(cancellationToken).ConfigureAwait(false);
@@ -122,12 +99,7 @@ internal sealed class RemoteTimelines : IAsyncDisposable
             {
                 // The first overview failed (the phone cancelled, say): drop this watch unless another request has
                 // already replaced it, so no watch stays attached that never sends.
-                bool removed;
-                lock (_gate)
-                {
-                    removed = _watches.TryGetValue((session, projectId), out var current) && ReferenceEquals(current, created);
-                    if (removed) _watches.Remove((session, projectId));
-                }
+                bool removed = _projects.TryRemoveIfSame(session, projectId, created);
                 if (removed) await created.DisposeAsync().ConfigureAwait(false);
                 throw;
             }
@@ -135,55 +107,19 @@ internal sealed class RemoteTimelines : IAsyncDisposable
         return await existing.CurrentAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    private void Track(RemoteSession session)
-    {
-        lock (_gate)
-        {
-            if (!_tracked.Add(session)) return;
-        }
-        session.Closed += (_, _) => _ = EndSessionAsync(session);
-        if (session.IsClosed) _ = EndSessionAsync(session);
-    }
-
-    private async Task EndSessionAsync(RemoteSession session)
-    {
-        RemoteTimelineWatch[] ended;
-        lock (_gate)
-        {
-            var keys = _watches.Keys.Where(key => key.Session == session).ToArray();
-            ended = [.. keys.Select(key => _watches[key])];
-            foreach (var key in keys) _watches.Remove(key);
-            foreach (var key in _closes.Keys.Where(key => key.Session == session).ToArray()) _closes.Remove(key);
-            _tracked.Remove(session);
-        }
-        foreach (var watch in ended) await watch.DisposeAsync().ConfigureAwait(false);
-    }
-
     // The desktop closed the project, so the scenes the phones watch are going away.
     private void OnProjectUnloaded(Project project)
     {
         var scenes = project.Items.OfType<Scene>().ToHashSet();
-        RemoteTimelineWatch[] ended;
-        lock (_gate)
-        {
-            var keys = _watches.Where(entry => scenes.Contains(entry.Value.Scene)).Select(entry => entry.Key).ToArray();
-            ended = [.. keys.Select(key => _watches[key])];
-            foreach (var key in keys) _watches.Remove(key);
-        }
-        foreach (var watch in ended) _ = watch.DisposeAsync().AsTask();
+        foreach (var watch in _projects.RemoveWhere(watch => scenes.Contains(watch.Scene)))
+            _ = watch.DisposeAsync().AsTask();
     }
 
     public async ValueTask DisposeAsync()
     {
         _scenes.ProjectUnloaded -= OnProjectUnloaded;
-        RemoteTimelineWatch[] all;
-        lock (_gate)
-        {
-            _disposed = true;
-            all = [.. _watches.Values];
-            _watches.Clear();
-        }
-        foreach (var watch in all) await watch.DisposeAsync().ConfigureAwait(false);
+        foreach (var watch in _projects.DisposeAll())
+            await watch.DisposeAsync().ConfigureAwait(false);
     }
 }
 
