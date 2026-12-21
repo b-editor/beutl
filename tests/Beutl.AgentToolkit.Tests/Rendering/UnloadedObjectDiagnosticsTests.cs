@@ -951,6 +951,76 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Healthy_scene_with_track_matte_skips_building_matte_graph()
+    {
+        var scene = new Scene(160, 90, "healthy-matte")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "HealthyMatte.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element source = AddElement(scene, 0, 4);
+        source.ZIndex.Value = 0;
+        source.AddObject(new RectShape());
+
+        Element consumer = AddElement(scene, 0, 4);
+        consumer.ZIndex.Value = 1;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Above;
+
+        Assert.That(UnloadedObjectDiagnostics.Capture(scene).MatteGraph, Is.Null);
+    }
+
+    [Test]
+    public void Sequential_clips_with_long_track_matte_resolve_windows_across_many_intervals()
+    {
+        var scene = new Scene(160, 90, "sweep-matte")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "SweepMatte.scene")),
+            Duration = { Value = MediaTime.FromSeconds(2000) },
+        };
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsSolo = { Value = true } });
+
+        for (int i = 0; i < 2000; i++)
+        {
+            if (i == 1000)
+            {
+                continue;
+            }
+
+            Element clip = AddElement(scene, i, 1);
+            clip.ZIndex.Value = 1;
+            clip.AddObject(new RectShape());
+        }
+
+        Element consumer = AddElement(scene, 0, 2000);
+        consumer.ZIndex.Value = 2;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Above;
+
+        Element shadowed = AddElement(scene, 0, 1000);
+        shadowed.ZIndex.Value = 0;
+        shadowed.AddObject(CreateFallback("[Missing.Shadowed]Shadowed:Drawable"));
+
+        Element gap = AddElement(scene, 1000, 1);
+        gap.ZIndex.Value = 0;
+        gap.AddObject(CreateFallback("[Missing.Gap]Gap:Drawable"));
+
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Shadowed", "Missing.Shadowed"),
+            Package("Test.Gap", "Missing.Gap"),
+        ];
+
+        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+        Assert.Multiple(() =>
+        {
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("Test.Gap 1.0.0 (1 object(s);"));
+            Assert.That(warnings[0], Does.Not.Contain("Test.Shadowed"));
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")

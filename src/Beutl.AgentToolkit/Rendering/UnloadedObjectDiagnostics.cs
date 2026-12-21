@@ -48,9 +48,8 @@ internal static class UnloadedObjectDiagnostics
         while (worklist.TryDequeue(out var current))
         {
             SceneLayerSnapshot layers = SceneLayerSnapshot.Build(current.Scene);
-            CapturedMatteGraph? matteGraph = BuildMatteGraph(current.Scene, layers);
-            current.Capture.MatteGraph = matteGraph;
-            bool hasTrackMatte = matteGraph is not null;
+            bool hasTrackMatte = HasAnyTrackMatteConsumer(current.Scene, layers);
+            bool anyMatteSupplier = false;
 
             foreach (Element element in current.Scene.Children)
             {
@@ -95,6 +94,11 @@ internal static class UnloadedObjectDiagnostics
                             out lastFrameTime);
                     }
 
+                    if (canSupplyMatteGraphics)
+                    {
+                        anyMatteSupplier = true;
+                    }
+
                     current.Elements.Add(new UnloadedElement(
                         element.Range,
                         allowedTargets,
@@ -106,6 +110,11 @@ internal static class UnloadedObjectDiagnostics
                         element.ZIndex.Value,
                         canSupplyMatteGraphics));
                 }
+            }
+
+            if (anyMatteSupplier)
+            {
+                current.Capture.MatteGraph = BuildMatteGraph(current.Scene, layers);
             }
 
             foreach (SceneInput input in current.Scene.Inputs)
@@ -147,25 +156,23 @@ internal static class UnloadedObjectDiagnostics
         }
     }
 
-    private static CapturedMatteGraph? BuildMatteGraph(Scene scene, SceneLayerSnapshot layers)
+    private static bool HasAnyTrackMatteConsumer(Scene scene, SceneLayerSnapshot layers)
     {
-        bool anyConsumer = false;
         foreach (Element el in scene.Children)
         {
             if (el.IsEnabled.Value
                 && el.HasTrackMatte
                 && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true))
             {
-                anyConsumer = true;
-                break;
+                return true;
             }
         }
 
-        if (!anyConsumer)
-        {
-            return null;
-        }
+        return false;
+    }
 
+    private static CapturedMatteGraph? BuildMatteGraph(Scene scene, SceneLayerSnapshot layers)
+    {
         var clips = new List<MatteClipInfo>();
         var consumers = new List<MatteConsumerInfo>();
         foreach (Element el in scene.Children)
@@ -1346,6 +1353,12 @@ internal sealed class CapturedMatteGraph(
         return activeLayers.Count > 0 ? activeLayers : null;
     }
 
+    private readonly record struct MatteSweepEvent(
+        MediaTime Time,
+        bool IsStart,
+        int? ClipZIndex,
+        MatteConsumerInfo? Consumer);
+
     public Dictionary<int, List<TimeRange>>? ResolveActiveMatteWindows(MediaTime windowStart, MediaTime windowEnd)
     {
         if (windowEnd <= windowStart)
@@ -1353,40 +1366,166 @@ internal sealed class CapturedMatteGraph(
             return null;
         }
 
-        var points = new List<MediaTime> { windowStart, windowEnd };
+        var events = new List<MatteSweepEvent>((clips.Count + consumers.Count) * 2);
         foreach (MatteClipInfo clip in clips)
         {
-            AddRangeBounds(points, clip.Range, windowStart, windowEnd);
-            AddRangeBounds(points, clip.TransitionStartRegion, windowStart, windowEnd);
-            AddRangeBounds(points, clip.TransitionEndRegion, windowStart, windowEnd);
+            AddClipEvents(events, clip.ZIndex, clip.Range, windowStart, windowEnd);
+            AddClipEvents(events, clip.ZIndex, clip.TransitionStartRegion, windowStart, windowEnd);
+            AddClipEvents(events, clip.ZIndex, clip.TransitionEndRegion, windowStart, windowEnd);
         }
 
         foreach (MatteConsumerInfo consumer in consumers)
         {
-            AddRangeBounds(points, consumer.Range, windowStart, windowEnd);
-            AddRangeBounds(points, consumer.TransitionStartRegion, windowStart, windowEnd);
-            AddRangeBounds(points, consumer.TransitionEndRegion, windowStart, windowEnd);
+            AddConsumerEvents(events, consumer, consumer.Range, windowStart, windowEnd);
+            AddConsumerEvents(events, consumer, consumer.TransitionStartRegion, windowStart, windowEnd);
+            AddConsumerEvents(events, consumer, consumer.TransitionEndRegion, windowStart, windowEnd);
         }
 
-        points.Sort();
-        Dictionary<int, List<TimeRange>>? windows = null;
-        for (int i = 0; i < points.Count - 1; i++)
+        if (events.Count == 0)
         {
-            MediaTime start = points[i];
-            MediaTime end = points[i + 1];
-            if (end <= start)
+            return null;
+        }
+
+        events.Sort(static (a, b) => a.Time.CompareTo(b.Time));
+
+        var layerRefCounts = new Dictionary<int, int>();
+        var activeClipLayers = new SortedSet<int>();
+        var consumerRefCounts = new Dictionary<MatteConsumerInfo, int>(ReferenceEqualityComparer.Instance);
+        var activeRootConsumers = new HashSet<MatteConsumerInfo>(ReferenceEqualityComparer.Instance);
+        var activeConsumersByLayer = new Dictionary<int, HashSet<MatteConsumerInfo>>();
+        var queue = new Queue<MatteConsumerInfo>();
+        var activeMatteLayers = new HashSet<int>();
+        var visitedConsumers = new HashSet<MatteConsumerInfo>(ReferenceEqualityComparer.Instance);
+
+        Dictionary<int, List<TimeRange>>? windows = null;
+        int i = 0;
+        while (i < events.Count)
+        {
+            MediaTime t = events[i].Time;
+            if (t >= windowEnd)
+            {
+                break;
+            }
+
+            while (i < events.Count && events[i].Time == t)
+            {
+                MatteSweepEvent ev = events[i++];
+                if (ev.ClipZIndex is { } clipZ)
+                {
+                    if (ev.IsStart)
+                    {
+                        int count = layerRefCounts.GetValueOrDefault(clipZ) + 1;
+                        layerRefCounts[clipZ] = count;
+                        if (count == 1)
+                        {
+                            activeClipLayers.Add(clipZ);
+                        }
+                    }
+                    else
+                    {
+                        int count = layerRefCounts[clipZ] - 1;
+                        if (count == 0)
+                        {
+                            layerRefCounts.Remove(clipZ);
+                            activeClipLayers.Remove(clipZ);
+                        }
+                        else
+                        {
+                            layerRefCounts[clipZ] = count;
+                        }
+                    }
+                }
+                else if (ev.Consumer is { } consumer)
+                {
+                    if (ev.IsStart)
+                    {
+                        int count = consumerRefCounts.GetValueOrDefault(consumer) + 1;
+                        consumerRefCounts[consumer] = count;
+                        if (count == 1)
+                        {
+                            if (!activeConsumersByLayer.TryGetValue(consumer.ZIndex, out HashSet<MatteConsumerInfo>? byLayer))
+                            {
+                                byLayer = new HashSet<MatteConsumerInfo>(ReferenceEqualityComparer.Instance);
+                                activeConsumersByLayer[consumer.ZIndex] = byLayer;
+                            }
+
+                            byLayer.Add(consumer);
+                            if (consumer.VisibleInOutput && !consumer.SkippedBySolo)
+                            {
+                                activeRootConsumers.Add(consumer);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        int count = consumerRefCounts[consumer] - 1;
+                        if (count == 0)
+                        {
+                            consumerRefCounts.Remove(consumer);
+                            activeRootConsumers.Remove(consumer);
+                            if (activeConsumersByLayer.TryGetValue(consumer.ZIndex, out HashSet<MatteConsumerInfo>? byLayer))
+                            {
+                                byLayer.Remove(consumer);
+                                if (byLayer.Count == 0)
+                                {
+                                    activeConsumersByLayer.Remove(consumer.ZIndex);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            consumerRefCounts[consumer] = count;
+                        }
+                    }
+                }
+            }
+
+            MediaTime nextT = i < events.Count && events[i].Time < windowEnd ? events[i].Time : windowEnd;
+            if (nextT <= t || activeRootConsumers.Count == 0)
             {
                 continue;
             }
 
-            HashSet<int>? layers = ResolveActiveMatteLayersAt(start);
-            if (layers is null)
+            queue.Clear();
+            activeMatteLayers.Clear();
+            visitedConsumers.Clear();
+            foreach (MatteConsumerInfo root in activeRootConsumers)
+            {
+                queue.Enqueue(root);
+            }
+
+            while (queue.TryDequeue(out MatteConsumerInfo? consumer))
+            {
+                if (!visitedConsumers.Add(consumer))
+                {
+                    continue;
+                }
+
+                int? targetZ = consumer.SourceKind switch
+                {
+                    MatteSourceKind.Layer => consumer.SourceZIndex,
+                    MatteSourceKind.Above => FindNearestActiveLayer(activeClipLayers, consumer.ZIndex, above: true),
+                    MatteSourceKind.Below => FindNearestActiveLayer(activeClipLayers, consumer.ZIndex, above: false),
+                    _ => null,
+                };
+                if (targetZ is { } z
+                    && activeMatteLayers.Add(z)
+                    && activeConsumersByLayer.TryGetValue(z, out HashSet<MatteConsumerInfo>? chainedSet))
+                {
+                    foreach (MatteConsumerInfo chained in chainedSet)
+                    {
+                        queue.Enqueue(chained);
+                    }
+                }
+            }
+
+            if (activeMatteLayers.Count == 0)
             {
                 continue;
             }
 
             windows ??= [];
-            foreach (int z in layers)
+            foreach (int z in activeMatteLayers)
             {
                 if (!windows.TryGetValue(z, out List<TimeRange>? list))
                 {
@@ -1394,13 +1533,13 @@ internal sealed class CapturedMatteGraph(
                     windows[z] = list;
                 }
 
-                if (list.Count > 0 && list[^1].End == start)
+                if (list.Count > 0 && list[^1].End == t)
                 {
-                    list[^1] = TimeRange.FromRange(list[^1].Start, end);
+                    list[^1] = TimeRange.FromRange(list[^1].Start, nextT);
                 }
                 else
                 {
-                    list.Add(TimeRange.FromRange(start, end));
+                    list.Add(TimeRange.FromRange(t, nextT));
                 }
             }
         }
@@ -1425,22 +1564,85 @@ internal sealed class CapturedMatteGraph(
         return nearest;
     }
 
-    private static void AddRangeBounds(List<MediaTime> points, TimeRange? range, MediaTime windowStart, MediaTime windowEnd)
+    private static int? FindNearestActiveLayer(SortedSet<int> activeClipLayers, int consumerZ, bool above)
+    {
+        if (activeClipLayers.Count == 0)
+        {
+            return null;
+        }
+
+        if (above)
+        {
+            if (consumerZ == int.MinValue)
+            {
+                return null;
+            }
+
+            foreach (int z in activeClipLayers.GetViewBetween(int.MinValue, consumerZ - 1).Reverse())
+            {
+                return z;
+            }
+
+            return null;
+        }
+
+        if (consumerZ == int.MaxValue)
+        {
+            return null;
+        }
+
+        foreach (int z in activeClipLayers.GetViewBetween(consumerZ + 1, int.MaxValue))
+        {
+            return z;
+        }
+
+        return null;
+    }
+
+    private static void AddClipEvents(
+        List<MatteSweepEvent> events,
+        int zIndex,
+        TimeRange? range,
+        MediaTime windowStart,
+        MediaTime windowEnd)
     {
         if (range is not { } r)
         {
             return;
         }
 
-        if (r.Start > windowStart && r.Start < windowEnd)
+        MediaTime clampedStart = r.Start > windowStart ? r.Start : windowStart;
+        MediaTime clampedEnd = r.End < windowEnd ? r.End : windowEnd;
+        if (clampedEnd <= clampedStart)
         {
-            points.Add(r.Start);
+            return;
         }
 
-        if (r.End > windowStart && r.End < windowEnd)
+        events.Add(new MatteSweepEvent(clampedStart, IsStart: true, zIndex, Consumer: null));
+        events.Add(new MatteSweepEvent(clampedEnd, IsStart: false, zIndex, Consumer: null));
+    }
+
+    private static void AddConsumerEvents(
+        List<MatteSweepEvent> events,
+        MatteConsumerInfo consumer,
+        TimeRange? range,
+        MediaTime windowStart,
+        MediaTime windowEnd)
+    {
+        if (range is not { } r)
         {
-            points.Add(r.End);
+            return;
         }
+
+        MediaTime clampedStart = r.Start > windowStart ? r.Start : windowStart;
+        MediaTime clampedEnd = r.End < windowEnd ? r.End : windowEnd;
+        if (clampedEnd <= clampedStart)
+        {
+            return;
+        }
+
+        events.Add(new MatteSweepEvent(clampedStart, IsStart: true, ClipZIndex: null, consumer));
+        events.Add(new MatteSweepEvent(clampedEnd, IsStart: false, ClipZIndex: null, consumer));
     }
 }
 
