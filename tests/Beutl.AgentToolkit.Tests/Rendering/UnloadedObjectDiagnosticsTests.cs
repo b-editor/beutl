@@ -1021,6 +1021,170 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Track_matte_below_resolves_nearest_active_layer_and_handles_missing_target()
+    {
+        var scene = new Scene(160, 90, "matte-below")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteBelow.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 0 }, IsSolo = { Value = true } });
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 5 }, IsSolo = { Value = true } });
+
+        Element consumer = AddElement(scene, 0, 4);
+        consumer.ZIndex.Value = 0;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Below;
+
+        Element bottomConsumer = AddElement(scene, 0, 4);
+        bottomConsumer.ZIndex.Value = 5;
+        bottomConsumer.MatteMode.Value = MatteMode.Alpha;
+        bottomConsumer.MatteSourceKind.Value = MatteSourceKind.Below;
+
+        Element middle = AddElement(scene, 0, 2);
+        middle.ZIndex.Value = 1;
+        middle.AddObject(new RectShape());
+
+        Element farther = AddElement(scene, 0, 4);
+        farther.ZIndex.Value = 2;
+        farther.AddObject(CreateFallback("[Missing.BelowFar]BelowFar:Drawable"));
+        InstalledExtensionPackage[] packages = [Package("Test.BelowFar", "Missing.BelowFar")];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
+            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3), packages);
+            Assert.That(unshadowed, Has.Count.EqualTo(1));
+            Assert.That(unshadowed[0], Does.Contain("Test.BelowFar 1.0.0 (1 object(s);"));
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.BelowFar 1.0.0 (1 object(s);"));
+        });
+    }
+
+    [Test]
+    public void Chained_and_cyclic_track_mattes_resolve_transitive_hidden_sources_without_looping()
+    {
+        var scene = new Scene(160, 90, "matte-chain")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteChain.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+
+        Element root = AddElement(scene, 0, 4);
+        root.ZIndex.Value = 2;
+        root.MatteMode.Value = MatteMode.Alpha;
+        root.MatteSourceKind.Value = MatteSourceKind.Above;
+
+        Element mid = AddElement(scene, 0, 4);
+        mid.ZIndex.Value = 1;
+        mid.IsVisibleInOutput.Value = false;
+        mid.MatteMode.Value = MatteMode.Alpha;
+        mid.MatteSourceKind.Value = MatteSourceKind.Above;
+        mid.AddObject(CreateFallback("[Missing.ChainMid]ChainMid:Drawable"));
+
+        Element leaf = AddElement(scene, 0, 4);
+        leaf.ZIndex.Value = 0;
+        leaf.IsVisibleInOutput.Value = false;
+        leaf.MatteMode.Value = MatteMode.Alpha;
+        leaf.MatteSourceKind.Value = MatteSourceKind.Layer;
+        leaf.MatteSourceZIndex.Value = 2;
+        leaf.AddObject(CreateFallback("[Missing.ChainLeaf]ChainLeaf:Drawable"));
+
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.ChainMid", "Missing.ChainMid"),
+            Package("Test.ChainLeaf", "Missing.ChainLeaf"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            IReadOnlyList<string> frame = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages);
+            Assert.That(frame, Has.Count.EqualTo(1));
+            Assert.That(frame[0], Does.Contain("Test.ChainMid"));
+            Assert.That(frame[0], Does.Contain("Test.ChainLeaf"));
+
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.ChainMid"));
+            Assert.That(export[0], Does.Contain("Test.ChainLeaf"));
+        });
+    }
+
+    [Test]
+    public void Track_matte_transition_holds_and_overlapping_clips_extend_active_matte_windows()
+    {
+        var endScene = new Scene(160, 90, "matte-end-transition")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteEndTransition.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element outgoing = AddElement(endScene, 0, 2);
+        outgoing.ZIndex.Value = 1;
+        outgoing.MatteMode.Value = MatteMode.Alpha;
+        outgoing.MatteSourceKind.Value = MatteSourceKind.Layer;
+        outgoing.MatteSourceZIndex.Value = 0;
+
+        Element next = AddElement(endScene, 2, 2);
+        next.ZIndex.Value = 1;
+        next.EnterTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+
+        Element other = AddElement(endScene, 0, 4);
+        other.ZIndex.Value = 0;
+        other.IsVisibleInOutput.Value = false;
+        other.AddObject(new RectShape());
+
+        Element heldSource = AddElement(endScene, 2.2, 0.6);
+        heldSource.ZIndex.Value = 0;
+        heldSource.IsVisibleInOutput.Value = false;
+        heldSource.AddObject(CreateFallback("[Missing.EndMatte]EndMatte:Drawable"));
+
+        InstalledExtensionPackage[] endPackages = [Package("Test.EndMatte", "Missing.EndMatte")];
+        Assert.Multiple(() =>
+        {
+            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(endScene, MediaTime.FromSeconds(2.5), endPackages);
+            Assert.That(duringHold, Has.Count.EqualTo(1));
+            Assert.That(duringHold[0], Does.Contain("Test.EndMatte"));
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(endScene, MediaTime.FromSeconds(3.5), endPackages), Is.Empty);
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(endScene, endPackages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.EndMatte"));
+        });
+
+        var startScene = new Scene(160, 90, "matte-start-transition")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteStartTransition.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element prev = AddElement(startScene, 0, 2);
+        prev.ZIndex.Value = 1;
+        prev.ExitTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+
+        Element incoming = AddElement(startScene, 2, 2);
+        incoming.ZIndex.Value = 1;
+        incoming.MatteMode.Value = MatteMode.Alpha;
+        incoming.MatteSourceKind.Value = MatteSourceKind.Layer;
+        incoming.MatteSourceZIndex.Value = 0;
+
+        Element startSource = AddElement(startScene, 1.2, 0.6);
+        startSource.ZIndex.Value = 0;
+        startSource.IsVisibleInOutput.Value = false;
+        startSource.AddObject(CreateFallback("[Missing.StartMatte]StartMatte:Drawable"));
+
+        InstalledExtensionPackage[] startPackages = [Package("Test.StartMatte", "Missing.StartMatte")];
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(startScene, MediaTime.FromSeconds(0.5), startPackages), Is.Empty);
+            IReadOnlyList<string> duringHold = UnloadedObjectDiagnostics.CollectForTime(startScene, MediaTime.FromSeconds(1.5), startPackages);
+            Assert.That(duringHold, Has.Count.EqualTo(1));
+            Assert.That(duringHold[0], Does.Contain("Test.StartMatte"));
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(startScene, startPackages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.StartMatte"));
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
