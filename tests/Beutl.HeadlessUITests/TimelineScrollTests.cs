@@ -281,6 +281,230 @@ public class TimelineScrollTests
         }
     }
 
+    [AvaloniaTest]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    public async Task Touch_pinch_zooms_in_and_out_around_the_fingers(bool ruler, bool zoomIn)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        double initial = zoomIn ? 60 : 100;
+        double final = zoomIn ? 100 : 60;
+        Point firstStart = PinchPoint(ruler, 100 - initial / 2);
+        Point secondStart = PinchPoint(ruler, 100 + initial / 2);
+        Point firstEnd = PinchPoint(ruler, 100 - final / 2);
+        Point secondEnd = PinchPoint(ruler, 100 + final / 2);
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
+            session.BeginTouch(ruler, firstStart, secondStart);
+
+        // The recognizer reports a cumulative scale, so one finger moving already scales by the distance it reached.
+        session.MoveTouch(ruler, first, firstEnd);
+        AssertTimelineZoom(session, Math.Abs(secondStart.X - firstEnd.X) / initial);
+
+        session.MoveTouch(ruler, second, secondEnd);
+        AssertTimelineZoom(session, final / initial);
+
+        session.EndTouch(ruler, first, firstEnd);
+        session.EndTouch(ruler, second, secondEnd);
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Pinch_ended_starts_the_next_touch_gesture_from_scale_one(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
+            session.BeginTouch(ruler, PinchPoint(ruler, 70), PinchPoint(ruler, 130));
+        session.MoveTouch(ruler, first, PinchPoint(ruler, 50));
+        session.MoveTouch(ruler, second, PinchPoint(ruler, 150));
+        AssertTimelineZoom(session, 100d / 60d);
+        session.EndTouch(ruler, first, PinchPoint(ruler, 50));
+        session.EndTouch(ruler, second, PinchPoint(ruler, 150));
+
+        session.ResetOffset();
+        // A new gesture pinching to half the distance scales by 1/2, not by 1/2 of the last cumulative scale.
+        (first, second) = session.BeginTouch(ruler, PinchPoint(ruler, 50), PinchPoint(ruler, 150));
+        session.MoveTouch(ruler, first, PinchPoint(ruler, 75));
+        session.MoveTouch(ruler, second, PinchPoint(ruler, 125));
+        AssertTimelineZoom(session, 0.5);
+
+        session.EndTouch(ruler, first, PinchPoint(ruler, 75));
+        session.EndTouch(ruler, second, PinchPoint(ruler, 125));
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Pinch_clamps_scale_and_ignores_invalid_scale_values(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        Point origin = PinchPoint(ruler, 100);
+
+        foreach (double invalid in new[] { 0d, -1d, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            PinchEventArgs args = session.RaisePinch(ruler, invalid, origin);
+            Assert.Multiple(() =>
+            {
+                Assert.That(args.Handled, Is.True);
+                Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(1));
+                Assert.That(session.Content.Offset, Is.EqualTo(new Vector(300, 200)));
+            });
+        }
+
+        session.RaisePinch(ruler, 1.5, origin);
+        AssertTimelineZoom(session, 1.5);
+        Vector offsetAfterValid = session.Content.Offset;
+        foreach (double invalid in new[] { 0d, -1d, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+        {
+            PinchEventArgs args = session.RaisePinch(ruler, invalid, origin);
+            Assert.Multiple(() =>
+            {
+                Assert.That(args.Handled, Is.True);
+                Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(1.5));
+                Assert.That(session.Content.Offset, Is.EqualTo(offsetAfterValid));
+            });
+        }
+
+        // The invalid events left the cumulative scale at 1.5, so 1.8 scales by 1.8 / 1.5.
+        session.RaisePinch(ruler, 1.8, origin);
+        AssertTimelineZoom(session, 1.8);
+
+        session.RaisePinchEnded(ruler);
+        session.ResetOffset();
+        session.RaisePinch(ruler, 1000, origin);
+        Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(TimelineOptions.MaxScale));
+
+        session.RaisePinchEnded(ruler);
+        session.ResetOffset();
+        session.RaisePinch(ruler, 1e-9, origin);
+        Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(TimelineOptions.MinScale));
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Two_finger_pinch_does_not_scroll_the_content(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        double drift = ruler ? 8 : 40;
+        Point firstStart = PinchPoint(ruler, 70);
+        Point secondStart = PinchPoint(ruler, 130);
+        Point firstEnd = new(firstStart.X - 20, firstStart.Y + drift);
+        Point secondEnd = new(secondStart.X + 20, secondStart.Y + drift);
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
+            session.BeginTouch(ruler, firstStart, secondStart);
+
+        session.MoveTouch(ruler, first, firstEnd);
+        session.MoveTouch(ruler, second, secondEnd);
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(100d / 60d).Within(0.0001));
+            Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                Is.EqualTo(400).Within(0.1));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
+            Assert.That(session.Model.Options.Value.Offset.Y, Is.EqualTo(200));
+            Assert.That(session.Pane.Offset.Y, Is.EqualTo(200));
+        });
+
+        session.EndTouch(ruler, first, firstEnd);
+        session.EndTouch(ruler, second, secondEnd);
+    }
+
+    [AvaloniaTest]
+    public async Task Single_touch_scroll_still_works_before_a_two_finger_pinch()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        Point start = session.Content.TranslatePoint(new Point(160, 100), session.Window)!.Value;
+        Point end = session.Content.TranslatePoint(new Point(100, 100), session.Window)!.Value;
+        TimelineTestHost.WaitForHitTest(session.Window, session.Content, start);
+        IHeadlessTouchPointer touch = session.Window.TouchBegin(start);
+        session.Window.TouchMove(touch, end);
+        HeadlessTestHelpers.Render();
+        session.Window.TouchEnd(touch, end);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.Offset.X, Is.GreaterThan(300));
+            Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(1));
+        });
+
+        session.ResetOffset();
+        (IHeadlessTouchPointer first, IHeadlessTouchPointer second) =
+            session.BeginTouch(false, PinchPoint(false, 70), PinchPoint(false, 130));
+        session.MoveTouch(false, first, PinchPoint(false, 50));
+        session.MoveTouch(false, second, PinchPoint(false, 150));
+        AssertTimelineZoom(session, 100d / 60d);
+        session.EndTouch(false, first, PinchPoint(false, 50));
+        session.EndTouch(false, second, PinchPoint(false, 150));
+    }
+
+    [AvaloniaTest]
+    public async Task Pinch_recognizers_are_attached_to_content_and_ruler()
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Content.GestureRecognizers, Has.Some.InstanceOf<PinchGestureRecognizer>());
+            Assert.That(session.RulerBar.GestureRecognizers, Has.Some.InstanceOf<PinchGestureRecognizer>());
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Pinch_ended_event_resets_cumulative_scale(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        Point origin = PinchPoint(ruler, 100);
+        session.RaisePinch(ruler, 1.5, origin);
+        AssertTimelineZoom(session, 1.5);
+
+        session.RaisePinchEnded(ruler);
+        session.ResetOffset();
+        session.RaisePinch(ruler, 1.5, origin);
+        AssertTimelineZoom(session, 1.5);
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Detaching_resets_cumulative_pinch_scale(bool ruler)
+    {
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        Point origin = PinchPoint(ruler, 100);
+        session.RaisePinch(ruler, 1.5, origin);
+        AssertTimelineZoom(session, 1.5);
+
+        Window window = session.Window;
+        Control content = (Control)window.Content!;
+        window.Content = null;
+        HeadlessTestHelpers.Render();
+        window.Content = content;
+        HeadlessTestHelpers.Render();
+        session.ResetOffset();
+
+        session.RaisePinch(ruler, 1.5, origin);
+        AssertTimelineZoom(session, 1.5);
+    }
+
+    private static Point PinchPoint(bool ruler, double x) => new(x, ruler ? 16 : 80);
+
+    private static void AssertTimelineZoom(TimelineSession session, double scale)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(scale).Within(0.0001));
+            // The panel is arranged to whole pixels, so a fractional offset can move the anchor a fraction of a pixel.
+            Assert.That((session.Content.Offset.X + 100) / session.Model.Options.Value.Scale,
+                Is.EqualTo(400).Within(0.1));
+            Assert.That(session.Content.Offset.Y, Is.EqualTo(200));
+            Assert.That(session.Model.Options.Value.Offset.Y, Is.EqualTo(200));
+            Assert.That(session.Pane.Offset.Y, Is.EqualTo(200));
+        });
+    }
+
     private sealed class TimelineSession : IDisposable
     {
         private readonly bool _originalSwap = TestShell.Configuration.EditorConfig.SwapTimelineScrollDirection.Value;
@@ -297,6 +521,7 @@ public class TimelineScrollTests
         public Window Window => _host.Window;
         public TimelineTabViewModel Model => _host.Model;
         public ScrollViewer Content => _host.Content;
+        public Border RulerBar => _host.RulerBar;
         public ScrollViewer Pane { get; }
 
         public static async Task<TimelineSession> CreateAsync(Func<PointerWheelEventArgs, bool>? detector, bool swap)
@@ -353,6 +578,54 @@ public class TimelineScrollTests
             source.RaiseEvent(args);
             HeadlessTestHelpers.Render();
             return args;
+        }
+
+        private Point ToWindow(bool ruler, Point local)
+        {
+            Control target = ruler ? _host.RulerBar : Content;
+            return target.TranslatePoint(local, _host.Window)!.Value;
+        }
+
+        public (IHeadlessTouchPointer First, IHeadlessTouchPointer Second) BeginTouch(
+            bool ruler, Point first, Point second)
+        {
+            Control target = ruler ? _host.RulerBar : Content;
+            Point firstPoint = ToWindow(ruler, first);
+            Point secondPoint = ToWindow(ruler, second);
+            TimelineTestHost.WaitForHitTest(_host.Window, target, firstPoint);
+            TimelineTestHost.WaitForHitTest(_host.Window, target, secondPoint);
+            IHeadlessTouchPointer firstPointer = _host.Window.TouchBegin(firstPoint);
+            IHeadlessTouchPointer secondPointer = _host.Window.TouchBegin(secondPoint);
+            HeadlessTestHelpers.Render();
+            return (firstPointer, secondPointer);
+        }
+
+        public void MoveTouch(bool ruler, IHeadlessTouchPointer touch, Point local)
+        {
+            _host.Window.TouchMove(touch, ToWindow(ruler, local));
+            HeadlessTestHelpers.Render();
+        }
+
+        public void EndTouch(bool ruler, IHeadlessTouchPointer touch, Point local)
+        {
+            _host.Window.TouchEnd(touch, ToWindow(ruler, local));
+            HeadlessTestHelpers.Render();
+        }
+
+        public PinchEventArgs RaisePinch(bool ruler, double scale, Point origin)
+        {
+            Control target = ruler ? _host.RulerBar : Content;
+            var args = new PinchEventArgs(scale, origin);
+            target.RaiseEvent(args);
+            HeadlessTestHelpers.Render();
+            return args;
+        }
+
+        public void RaisePinchEnded(bool ruler)
+        {
+            Control target = ruler ? _host.RulerBar : Content;
+            target.RaiseEvent(new PinchEndedEventArgs());
+            HeadlessTestHelpers.Render();
         }
 
         // Sends the Ctrl + wheel message that Windows makes from a precision touchpad pinch. The message

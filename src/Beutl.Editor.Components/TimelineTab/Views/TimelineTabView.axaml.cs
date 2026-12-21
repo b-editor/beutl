@@ -78,6 +78,12 @@ public sealed partial class TimelineTabView : UserControl
         ContentScroll.AddHandler(PointerWheelChangedEvent, ContentScroll_PointerWheelChanged, RoutingStrategies.Tunnel);
         RulerBar.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
         ContentScroll.AddHandler(PointerTouchPadGestureMagnifyEvent, OnTimelineMagnify);
+        ContentScroll.GestureRecognizers.Add(new PinchGestureRecognizer());
+        RulerBar.GestureRecognizers.Add(new PinchGestureRecognizer());
+        ContentScroll.AddHandler(PinchEvent, ContentScroll_Pinch);
+        RulerBar.AddHandler(PinchEvent, RulerBar_Pinch);
+        ContentScroll.AddHandler(PinchEndedEvent, OnPinchEnded);
+        RulerBar.AddHandler(PinchEndedEvent, OnPinchEnded);
         ContentScroll.ScrollChanged += ContentScroll_ScrollChanged;
         TimelinePanel.AddHandler(PointerReleasedEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Tunnel, true);
         TimelinePanel.AddHandler(PointerCaptureLostEvent, (_, _) => InvalidateElementViewport(), RoutingStrategies.Bubble, true);
@@ -111,6 +117,7 @@ public sealed partial class TimelineTabView : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         ClearDragReadout();
+        ResetPinchScale();
         base.OnDetachedFromVisualTree(e);
     }
 
