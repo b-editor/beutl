@@ -35,6 +35,7 @@ public class Renderer : IRenderer
     private class Entry(DrawableRenderNode node, RenderNodeRenderer renderer, Dispatcher dispatcher) : IDisposable
     {
         private Rect _bounds;
+        public bool HasUnknownEffectBounds { get; private set; }
 
         ~Entry()
         {
@@ -63,7 +64,9 @@ public class Renderer : IRenderer
 
         public Rect RecalculateBounds()
         {
-            _bounds = Renderer.Measure().QueryBounds;
+            RenderNodeMeasurement measurement = Renderer.Measure();
+            _bounds = measurement.QueryBounds;
+            HasUnknownEffectBounds = measurement.HasUnknownEffectBounds;
             HasValidBounds = true;
             return _bounds;
         }
@@ -671,15 +674,6 @@ public class Renderer : IRenderer
         }
     }
 
-    // The bounds of drawable as an active transition draws it: measured on its own, cut to the clips the
-    // transition draws it within and mapped out through the transforms. Null when no transition draws it.
-    private Rect? GetTransitionedBoundary(Drawable drawable)
-    {
-        if (FindTransitionedNode(drawable) is not { } child) return null;
-
-        return MeasureOutOfDrawable(child.Node, child.Path);
-    }
-
     private static Rect MapOutOfDrawable(Rect bounds, RenderNode[] path, Matrix? initialTransform = null)
     {
         Matrix pending = initialTransform ?? Matrix.Identity;
@@ -719,8 +713,9 @@ public class Renderer : IRenderer
 
     // The bounds of drawable as a group or decorator draws it: measured on its own and mapped out through the
     // transforms above it. Null when no entry draws it inside itself.
-    private Rect? GetNestedBoundary(Drawable drawable)
+    private Rect? GetNestedBoundary(Drawable drawable, out bool unknown)
     {
+        unknown = false;
         if (FindMeasuredNestedNode(drawable) is not { } child) return null;
 
         // Compose the drawable's own affine transform with enclosing group/decorator transforms before computing
@@ -737,6 +732,11 @@ public class Renderer : IRenderer
             {
                 using RenderNodeRenderer contentRenderer = CreateEntryRenderer(content);
                 RenderNodeMeasurement measurement = contentRenderer.Measure();
+                if (measurement.HasUnknownEffectBounds)
+                {
+                    unknown = true;
+                    return null;
+                }
                 if (!measurement.HasFragments) continue;
                 localBounds = hasBounds ? localBounds.Union(measurement.QueryBounds) : measurement.QueryBounds;
                 hasBounds = true;
@@ -748,7 +748,7 @@ public class Renderer : IRenderer
             }
         }
 
-        return MeasureOutOfDrawable(child.Node, child.Path);
+        return MeasureOutOfDrawable(child.Node, child.Path, out unknown);
     }
 
     // FindNestedNode, after the owning entry has measured once when a group's CustomTransformRenderNode lies above:
@@ -765,10 +765,12 @@ public class Renderer : IRenderer
         return (nested.Node, nested.Path);
     }
 
-    private Rect MeasureOutOfDrawable(DrawableRenderNode node, RenderNode[] path)
+    private Rect? MeasureOutOfDrawable(DrawableRenderNode node, RenderNode[] path, out bool unknown)
     {
         using RenderNodeRenderer renderer = CreateEntryRenderer(node);
-        return MapOutOfDrawable(renderer.Measure().QueryBounds, path);
+        RenderNodeMeasurement measurement = renderer.Measure();
+        unknown = measurement.HasUnknownEffectBounds;
+        return unknown ? null : MapOutOfDrawable(measurement.QueryBounds, path);
     }
 
     // Maps a point into the space a drawable is drawn in through the transforms above it, or returns null
@@ -799,14 +801,17 @@ public class Renderer : IRenderer
 
     public Rect[] GetBoundaries(int zIndex) => GetBoundariesCore(zIndex, recalculate: false);
 
-    public Rect? GetBoundary(Drawable drawable)
+    /// <summary>Gets the drawable's bounds, or null when it is absent or an effect needs to draw to determine them.</summary>
+    public Rect? GetBoundary(Drawable drawable) => GetBoundary(drawable, out _);
+
+    internal Rect? GetBoundary(Drawable drawable, out bool unknown)
     {
         _dispatcher.VerifyAccess();
         // A drawable inside an active transition is drawn by the transition's presenter, so it has no entry
         // of its own in this frame.
-        if (GetTransitionedBoundary(drawable) is { } transitioned)
+        if (FindTransitionedNode(drawable) is { } transitioned)
         {
-            return transitioned;
+            return MeasureOutOfDrawable(transitioned.Node, transitioned.Path, out unknown);
         }
 
         bool staleEntry = false;
@@ -814,7 +819,9 @@ public class Renderer : IRenderer
         {
             if (_allCurrentEntries.Contains(entry))
             {
-                return entry.GetBounds();
+                Rect bounds = entry.GetBounds();
+                unknown = entry.HasUnknownEffectBounds;
+                return unknown ? null : bounds;
             }
 
             staleEntry = true;
@@ -822,7 +829,8 @@ public class Renderer : IRenderer
 
         // A group or decorator draws its children inside its own entry. This still resolves a drawable whose
         // cached entry is stale because it moved into a group after it was last drawn on its own.
-        if (GetNestedBoundary(drawable) is { } nested)
+        Rect? nested = GetNestedBoundary(drawable, out unknown);
+        if (unknown || nested.HasValue)
         {
             return nested;
         }
@@ -846,41 +854,6 @@ public class Renderer : IRenderer
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Gets whether the current-frame bounds <see cref="GetBoundary"/> gives a drawable come from the frame rather than
-    /// from what the drawable draws.
-    /// </summary>
-    /// <remarks>
-    /// An effect that cannot tell its output bounds before it draws, such as a <c>TransformEffect</c> applied to its
-    /// targets, is measured as the whole frame, so the drawable's bounds are as large as the frame however little it
-    /// draws. Content sized by the frame answers any frame with that frame: measured against a frame moved off its
-    /// own, it gives other bounds.
-    /// </remarks>
-    /// <returns><see langword="false"/> also when the drawable is not in the current frame.</returns>
-    /// <exception cref="InvalidOperationException">The caller does not have render-thread access.</exception>
-    internal bool IsBoundarySizedByFrame(Drawable drawable)
-    {
-        _dispatcher.VerifyAccess();
-        // The node GetBoundary measures, found in the same order.
-        DrawableRenderNode? node = FindTransitionedNode(drawable)?.Node;
-        if (node is null && _nodeCache.TryGetValue(drawable, out Entry? entry) && _allCurrentEntries.Contains(entry))
-        {
-            node = entry.Node;
-        }
-
-        node ??= FindMeasuredNestedNode(drawable)?.Node;
-        if (node is null) return false;
-
-        Rect frame = new(default, FrameSize.ToSize(1));
-        using RenderNodeRenderer renderer = CreateEntryRenderer(node);
-        Rect bounds = renderer.Measure().QueryBounds;
-        Rect shifted = renderer.Measure(renderer.DefaultRequest with
-        {
-            TargetDomain = frame.Translate(new Vector(frame.Width, frame.Height)),
-        }).QueryBounds;
-        return shifted != bounds;
     }
 
     /// <summary>
