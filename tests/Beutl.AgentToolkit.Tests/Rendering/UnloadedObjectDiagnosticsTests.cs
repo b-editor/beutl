@@ -5,7 +5,9 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Audio;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -559,6 +561,199 @@ public sealed class UnloadedObjectDiagnosticsTests
             Assert.That(export, Has.Count.EqualTo(1));
             Assert.That(export[0], Does.Contain("Test.Deep 1.0.0 (1 object(s);"));
             Assert.That(miss, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Deep_distinct_scene_chain_captures_without_stack_overflow()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var scenes = new Scene[500];
+        for (int i = 0; i < scenes.Length; i++)
+        {
+            scenes[i] = new Scene(160, 90, $"chain-{i}")
+            {
+                Uri = new Uri(Path.Combine(dir, $"Chain{i}.scene")),
+                Duration = { Value = MediaTime.FromSeconds(4) },
+            };
+        }
+
+        for (int i = 0; i < scenes.Length - 1; i++)
+        {
+            Element el = AddElement(scenes[i], 0, 4);
+            el.AddObject(new SceneDrawable { ReferencedScene = { Value = scenes[i + 1] } });
+        }
+
+        Element reachable = AddElement(scenes[10], 0, 4);
+        reachable.AddObject(CreateFallback("[Missing.Reachable]Reachable:Thing"));
+        Element deep = AddElement(scenes[^1], 0, 4);
+        deep.AddObject(CreateFallback("[Missing.TooDeep]TooDeep:Thing"));
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Reachable", "Missing.Reachable"),
+            Package("Test.TooDeep", "Missing.TooDeep"),
+        ];
+
+        UnloadedObjectSceneCapture capture = UnloadedObjectDiagnostics.Capture(scenes[0]);
+        IReadOnlyList<string> atTime = capture.ForTime(MediaTime.FromSeconds(1), packages);
+        IReadOnlyList<string> window = capture.ForWindow(packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(atTime, Has.Count.EqualTo(1));
+            Assert.That(atTime[0], Does.Contain("Test.Reachable 1.0.0 (1 object(s);"));
+            Assert.That(atTime[0], Does.Not.Contain("Test.TooDeep"));
+            Assert.That(window, Has.Count.EqualTo(1));
+            Assert.That(window[0], Does.Contain("Test.Reachable 1.0.0 (1 object(s);"));
+            Assert.That(window[0], Does.Not.Contain("Test.TooDeep"));
+        });
+    }
+
+    [Test]
+    public void Shared_scene_visited_deeply_first_still_reports_nested_fallback_from_shallow_reference()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var root = new Scene(160, 90, "root")
+        {
+            Uri = new Uri(Path.Combine(dir, "Root.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var chain = new Scene[30];
+        for (int i = 0; i < chain.Length; i++)
+        {
+            chain[i] = new Scene(160, 90, $"mid-{i}")
+            {
+                Uri = new Uri(Path.Combine(dir, $"Mid{i}.scene")),
+                Duration = { Value = MediaTime.FromSeconds(4) },
+            };
+        }
+
+        var shared = new Scene(160, 90, "shared")
+        {
+            Uri = new Uri(Path.Combine(dir, "Shared.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var leaf = new Scene(160, 90, "leaf")
+        {
+            Uri = new Uri(Path.Combine(dir, "Leaf.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+
+        Element toChain = AddElement(root, 0, 4);
+        toChain.AddObject(new SceneDrawable { ReferencedScene = { Value = chain[0] } });
+        for (int i = 0; i < chain.Length - 1; i++)
+        {
+            Element step = AddElement(chain[i], 0, 4);
+            step.AddObject(new SceneDrawable { ReferencedScene = { Value = chain[i + 1] } });
+        }
+
+        Element chainToShared = AddElement(chain[^1], 0, 4);
+        chainToShared.AddObject(new SceneDrawable { ReferencedScene = { Value = shared } });
+
+        Element directToShared = AddElement(root, 0, 4);
+        directToShared.AddObject(new SceneDrawable { ReferencedScene = { Value = shared } });
+
+        Element sharedToLeaf = AddElement(shared, 0, 4);
+        sharedToLeaf.AddObject(new SceneDrawable { ReferencedScene = { Value = leaf } });
+
+        Element leafFallback = AddElement(leaf, 0, 4);
+        leafFallback.AddObject(CreateFallback("[Missing.Shallow]Shallow:Thing"));
+        InstalledExtensionPackage[] packages = [Package("Test.Shallow", "Missing.Shallow")];
+
+        UnloadedObjectSceneCapture capture = UnloadedObjectDiagnostics.Capture(root);
+        IReadOnlyList<string> atTime = capture.ForTime(MediaTime.FromSeconds(1), packages);
+        IReadOnlyList<string> atTimes = capture.ForTimes([MediaTime.FromSeconds(1)], packages);
+        IReadOnlyList<string> window = capture.ForWindow(packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(atTime, Has.Count.EqualTo(1));
+            Assert.That(atTime[0], Does.Contain("Test.Shallow 1.0.0 (1 object(s);"));
+            Assert.That(atTimes, Has.Count.EqualTo(1));
+            Assert.That(atTimes[0], Does.Contain("Test.Shallow 1.0.0 (1 object(s);"));
+            Assert.That(window, Has.Count.EqualTo(1));
+            Assert.That(window[0], Does.Contain("Test.Shallow 1.0.0 (1 object(s);"));
+        });
+    }
+
+    [Test]
+    public void Disabled_engine_object_and_its_fallback_children_are_skipped()
+    {
+        Scene scene = CreateScene(out Element element);
+        var disabledShape = new RectShape
+        {
+            IsEnabled = { Value = false },
+            FilterEffect =
+            {
+                Value = new FallbackFilterEffect
+                {
+                    Json = new JsonObject { ["$type"] = "[Missing.Disabled]Disabled:Effect" },
+                    Reason = FallbackReason.TypeNotFound,
+                },
+            },
+        };
+        FallbackDrawable disabledFallback = CreateFallback("[Missing.Disabled]Disabled:Drawable");
+        disabledFallback.IsEnabled.Value = false;
+        element.AddObject(disabledShape);
+        element.AddObject(disabledFallback);
+        InstalledExtensionPackage[] packages = [Package("Test.Disabled", "Missing.Disabled")];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            Assert.That(UnloadedObjectDiagnostics.CollectForWindow(scene, packages), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Transition_held_incoming_and_outgoing_elements_are_included_in_render_scope()
+    {
+        var scene = new Scene(160, 90, "transitions")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "Transitions.scene")),
+            Duration = { Value = MediaTime.FromSeconds(2) },
+        };
+        Element outgoing = AddElement(scene, 0, 2);
+        outgoing.ZIndex.Value = 0;
+        outgoing.ExitTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        Element incoming = AddElement(scene, 2, 2);
+        incoming.ZIndex.Value = 0;
+        incoming.AddObject(CreateFallback("[Missing.Incoming]Incoming:Thing"));
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.Incoming", "Missing.Incoming"),
+            Package("Test.Outgoing", "Missing.Outgoing"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            IReadOnlyList<string> duringExit = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1.5), packages);
+            Assert.That(duringExit, Has.Count.EqualTo(1));
+            Assert.That(duringExit[0], Does.Contain("Test.Incoming 1.0.0 (1 object(s);"));
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Incoming 1.0.0 (1 object(s);"));
+        });
+
+        var enterScene = new Scene(160, 90, "enter-transitions")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "EnterTransitions.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element prev = AddElement(enterScene, 0, 2);
+        prev.ZIndex.Value = 0;
+        prev.AddObject(CreateFallback("[Missing.Outgoing]Outgoing:Thing"));
+        Element next = AddElement(enterScene, 2, 2);
+        next.ZIndex.Value = 0;
+        next.EnterTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+
+        Assert.Multiple(() =>
+        {
+            IReadOnlyList<string> duringEnter = UnloadedObjectDiagnostics.CollectForTime(enterScene, MediaTime.FromSeconds(2.5), packages);
+            Assert.That(duringEnter, Has.Count.EqualTo(1));
+            Assert.That(duringEnter[0], Does.Contain("Test.Outgoing 1.0.0 (1 object(s);"));
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(enterScene, MediaTime.FromSeconds(3.5), packages), Is.Empty);
         });
     }
 
