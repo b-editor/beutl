@@ -1057,10 +1057,15 @@ public sealed class AgentRuntimeManagerTests
             TimelineEventReceived?.Invoke(new AgentTurnStarted(threadId, turnId, DateTimeOffset.UtcNow));
             TimelineEventReceived?.Invoke(new AgentUserMessage(threadId, turnId, DateTimeOffset.UtcNow, text));
             TimelineEventReceived?.Invoke(new AgentSessionStateChanged(threadId, turnId, DateTimeOffset.UtcNow, AgentSessionState.Open, NextSessionId));
-            Decisions.Clear();
+            var turnDecisions = new List<AgentPermissionDecision>(3);
             foreach (var (name, server) in new[] { ("Beutl write", "beutl"), ("External write", "beutl-other"), ("mcp__beutl__lookalike", null) })
             {
-                Decisions.Add(await PermissionHandler!(new AgentPermissionRequest(name, threadId, turnId, name, server), cancellationToken));
+                turnDecisions.Add(await PermissionHandler!(new AgentPermissionRequest(name, threadId, turnId, name, server), cancellationToken));
+            }
+            lock (_sync)
+            {
+                Decisions.Clear();
+                Decisions.AddRange(turnDecisions);
             }
             TimelineEventReceived?.Invoke(new AgentTurnUsageUpdated(threadId, turnId, DateTimeOffset.UtcNow, 200, 50, 125, "test-model"));
             TimelineEventReceived?.Invoke(new AgentTurnCompleted(threadId, turnId, DateTimeOffset.UtcNow));
