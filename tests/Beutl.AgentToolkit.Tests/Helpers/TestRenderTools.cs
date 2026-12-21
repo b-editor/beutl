@@ -1,4 +1,5 @@
 ﻿using Beutl.AgentToolkit.Rendering;
+using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.AgentToolkit.Workspace;
@@ -15,7 +16,8 @@ internal static class TestRenderTools
         EncoderRegistration? encoders = null,
         RenderJobManager? renderJobs = null,
         IOutputOperationLeaseProvider? outputOperations = null, DecoderRegistry? decoders = null,
-        IExportObserver? exports = null)
+        IExportObserver? exports = null,
+        IInstalledExtensionPackages? extensionPackages = null)
     {
         decoders ??= new DecoderRegistry(new());
         var stillRenderer = new StillRenderer(decoders);
@@ -29,6 +31,7 @@ internal static class TestRenderTools
             new VideoExporter(encoders ?? new EncoderRegistration(new ServiceCollection().BuildServiceProvider()), decoders),
             renderJobs ?? new RenderJobManager(),
             outputOperations ?? StandaloneOutputOperationLeaseProvider.Instance,
-            exports ?? UnobservedExports.Instance);
+            exports ?? UnobservedExports.Instance,
+            extensionPackages);
     }
 }
