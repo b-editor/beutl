@@ -211,6 +211,15 @@ public class PageWarningsTests
         string longSource = new string('s', PageWarnings.MaxLength);
         warnings.AddConsoleError("Uncaught Error: tiny budget", longSource, 7);
 
+        string longMessageAndSource = "Uncaught Error: " + new string('y', PageWarnings.MaxLength);
+        int maxSuffixLength = PageWarnings.MaxLength - Prefix.Length - Shortened.Length - 32;
+        int sourceBudget = maxSuffixLength - " (".Length - "...".Length - ":7)".Length;
+        string surrogateSource = new string('s', sourceBudget - 1) + "\U0001F600" + new string('t', PageWarnings.MaxLength);
+        warnings.AddConsoleError(longMessageAndSource, surrogateSource, 7);
+
+        warnings.AddConsoleError("Uncaught Error: script.js", "script.js", 12);
+        warnings.AddConsoleError("Uncaught Error: " + new string('z', PageWarnings.MaxLength) + " script.js:9", "script.js", 9);
+
         string[] entries = warnings.ToArray();
         Assert.Multiple(() =>
         {
@@ -225,7 +234,43 @@ public class PageWarningsTests
             Assert.That(entries[7].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
             Assert.That(entries[7], Does.EndWith("... (shortened) (script.js:42)"));
             Assert.That(entries[7].Any(char.IsHighSurrogate), Is.False);
-            Assert.That(entries[8], Does.EndWith("... (shortened)"));
+            Assert.That(entries[8].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
+            Assert.That(entries[8], Does.EndWith("...:7)"));
+            Assert.That(entries[9].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
+            Assert.That(entries[9], Does.EndWith("...:7)").And.Contain("... (shortened) ("));
+            Assert.That(entries[9].Any(char.IsHighSurrogate), Is.False);
+            Assert.That(entries[10], Is.EqualTo("console: Uncaught Error: script.js (script.js:12)"));
+            Assert.That(entries[11].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
+            Assert.That(entries[11], Does.EndWith("... (shortened) (script.js:9)"));
+        });
+    }
+
+    [Test]
+    public void TakeFrameWarnings_combines_omitted_counts_when_load_and_frame_both_overflow()
+    {
+        var warnings = new PageWarnings();
+        warnings.BeginLoad();
+        for (int i = 0; i < PageWarnings.MaxCount + 3; i++)
+        {
+            warnings.Add("load " + i);
+        }
+
+        string[] load = warnings.CompleteLoad([]);
+        Assert.That(load[^1], Is.EqualTo("3 more warnings were left out."));
+
+        warnings.BeginRender();
+        for (int i = 0; i < PageWarnings.MaxCount + 3; i++)
+        {
+            warnings.Add("frame " + i);
+        }
+
+        string[] firstFrame = warnings.TakeFrameWarnings();
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstFrame, Does.Contain("load 0"));
+            Assert.That(firstFrame, Does.Contain("frame 0"));
+            Assert.That(firstFrame.Count(w => w.EndsWith("more warnings were left out.", StringComparison.Ordinal)), Is.EqualTo(1));
+            Assert.That(firstFrame[^1], Is.EqualTo("6 more warnings were left out."));
         });
     }
 }

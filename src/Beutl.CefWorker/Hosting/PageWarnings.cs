@@ -23,6 +23,7 @@ internal sealed class PageWarnings
     // What the page reported while it last loaded (its load errors, and what its frame contract was missing), kept until the next
     // frame is drawn, which is the first chance a result has to carry it.
     private string[] _pendingLoadWarnings = [];
+    private int _pendingLoadOmitted;
     // Set while the warnings of a load are still to be delivered with the next frame: the first render after it must keep what was
     // collected, while every later render starts from a clean list as before.
     private bool _afterLoad;
@@ -58,6 +59,7 @@ internal sealed class PageWarnings
             _items.Clear();
             _omitted = 0;
             _pendingLoadWarnings = [];
+            _pendingLoadOmitted = 0;
             _afterLoad = false;
         }
     }
@@ -70,11 +72,15 @@ internal sealed class PageWarnings
     {
         lock (_gate)
         {
-            string[] drained = TakeAllLocked();
-            string[] loadWarnings = MergeWarnings(drained, contractWarnings);
-            _pendingLoadWarnings = loadWarnings;
+            int loadOmitted = _omitted;
+            string[] drainedItems = [.. _items];
+            _items.Clear();
+            _omitted = 0;
+            string[] loadItems = MergeWarnings(drainedItems, contractWarnings);
+            _pendingLoadWarnings = loadItems;
+            _pendingLoadOmitted = loadOmitted;
             _afterLoad = true;
-            return loadWarnings;
+            return WithOmissionNote(loadItems, loadOmitted);
         }
     }
 
@@ -121,10 +127,13 @@ internal sealed class PageWarnings
     {
         lock (_gate)
         {
-            string[] load = _pendingLoadWarnings;
+            string[] loadItems = _pendingLoadWarnings;
+            int totalOmitted = _pendingLoadOmitted + _omitted;
             _pendingLoadWarnings = [];
+            _pendingLoadOmitted = 0;
             _afterLoad = false;
-            return MergeWarnings(load, SnapshotLocked());
+            string[] merged = MergeWarnings(loadItems, _items);
+            return WithOmissionNote(merged, totalOmitted);
         }
     }
 
@@ -133,12 +142,14 @@ internal sealed class PageWarnings
     {
         // An uncaught script error comes with the URL of the script and the line it is on, which is where a page's author looks.
         // The worker's own origin in it is taken off where the warnings are handed to the host, as it is for a stack.
-        string text = message.StartsWith("Uncaught ", StringComparison.Ordinal)
+        string raw = "console: " + message;
+        bool needsLocation = message.StartsWith("Uncaught ", StringComparison.Ordinal)
             && !string.IsNullOrEmpty(source)
             && line > 0
-            && !message.Contains(source, StringComparison.Ordinal)
-            ? FormatUncaughtConsoleMessage(message, source, line)
-            : "console: " + message;
+            && !Shorten(raw).Contains($"{source}:{line}", StringComparison.Ordinal);
+        string text = needsLocation
+            ? FormatUncaughtConsoleMessage(message, source!, line)
+            : raw;
         Add(text);
     }
 
@@ -189,24 +200,35 @@ internal sealed class PageWarnings
         return [.. merged];
     }
 
-    // Keeps the script and line at the end even when the error message itself is longer than PageWarnings.MaxLength, so
-    // shortening the entry does not drop where the page threw.
+    // Keeps the script and line at the end even when the error message or source itself exceeds PageWarnings.MaxLength,
+    // so shortening the entry does not drop where the page threw.
     internal static string FormatUncaughtConsoleMessage(string message, string source, int line)
     {
         const string Prefix = "console: ";
         const string Shortened = "... (shortened)";
+        const string SourceEllipsis = "...";
+        const int MinMessageBudget = 32;
         string suffix = $" ({source}:{line})";
+        int maxSuffixLength = MaxLength - Prefix.Length - Shortened.Length - MinMessageBudget;
+        if (suffix.Length > maxSuffixLength)
+        {
+            string linePart = $":{line})";
+            int sourceBudget = Math.Max(0, maxSuffixLength - " (".Length - SourceEllipsis.Length - linePart.Length);
+            int sourceLength = Math.Min(source.Length, sourceBudget);
+            if (sourceLength > 0 && char.IsHighSurrogate(source[sourceLength - 1]))
+            {
+                sourceLength--;
+            }
+
+            suffix = string.Concat(" (", source.AsSpan(0, sourceLength), SourceEllipsis, linePart);
+        }
+
         if (Prefix.Length + message.Length + suffix.Length <= MaxLength)
         {
             return string.Concat(Prefix, message, suffix);
         }
 
         int budget = MaxLength - Prefix.Length - Shortened.Length - suffix.Length;
-        if (budget < 32)
-        {
-            return string.Concat(Prefix, message, suffix);
-        }
-
         int length = Math.Min(message.Length, budget);
         if (length > 0 && char.IsHighSurrogate(message[length - 1]))
         {
@@ -225,9 +247,12 @@ internal sealed class PageWarnings
     }
 
     private string[] SnapshotLocked()
-        => _omitted == 0
-            ? [.. _items]
-            : [.. _items, $"{_omitted} more warnings were left out."];
+        => WithOmissionNote([.. _items], _omitted);
+
+    private static string[] WithOmissionNote(string[] items, int omitted)
+        => omitted == 0
+            ? items
+            : [.. items, $"{omitted} more warnings were left out."];
 
     private static string Shorten(string text)
     {
