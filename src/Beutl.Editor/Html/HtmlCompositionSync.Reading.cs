@@ -150,7 +150,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         placement.LastText = text;
-        if (!changes.IsEmpty || changes.LostAdditions.Count > 0 || changes.Copies.Count > 0)
+        if (!changes.IsEmpty || changes.LostAdditions.Count > 0 || changes.Copies.Count > 0 || changes.Notes.Count > 0)
         {
             lock (_gate)
             {
@@ -259,6 +259,15 @@ internal sealed partial class HtmlCompositionSync
         var removed = new List<string>();
         var updated = new List<string>();
         var lost = new List<HtmlRemovedClip>();
+        var skipped = new HashSet<string>(StringComparer.Ordinal);
+        var protectedElements = new HashSet<Element>(ReferenceEqualityComparer.Instance);
+
+        void Skip(string id, Element? element = null)
+        {
+            skipped.Add(id.Length == 0 ? Path.GetFileNameWithoutExtension(path) : id);
+            if (element is not null) protectedElements.Add(element);
+        }
+
         var copies = new List<HtmlCompositionElements.TiedElement>();
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
         MediaTime reached = MediaTime.Zero;
@@ -286,6 +295,12 @@ internal sealed partial class HtmlCompositionSync
                 HtmlCompositionElements.TiedElement? existing = FindMatch(tied, item, matched);
                 if (existing is null)
                 {
+                    if (_scene.IsLayerLocked(pageLayer + item.Layer))
+                    {
+                        Skip(item.ClipId);
+                        continue;
+                    }
+
                     Element created = HtmlCompositionElements.Create(plan, item);
                     created.ZIndex.Value += pageLayer;
                     if (_host.GetElementUri(created) is { } uri)
@@ -312,14 +327,24 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
+                // Keep the match even when the clip cannot change. A second copy must not take its place.
                 matched.Add(existing.Element);
+                DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
+                if (_scene.IsElementLocked(existing.Element)
+                    || (!pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
+                        && RawChanged(placement, clip, layerOnly: true) && _scene.IsLayerLocked(pageLayer + item.Layer)))
+                {
+                    Skip(item.ClipId, existing.Element);
+                    continue;
+                }
+
                 if (item.Clip is { Kind: HtmlClipKind.Video } && item.Role == HtmlElementRole.Clip)
                 {
                     pictures[item.ClipId] = existing.Element;
                 }
 
                 MediaTime endBefore = existing.Element.Range.End;
-                if (UpdateElement(placement, existing, item, plan, pageLayer, dirty.GetValueOrDefault(item.ClipId)))
+                if (UpdateElement(placement, existing, item, plan, pageLayer, pending))
                 {
                     updated.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
                 }
@@ -352,6 +377,12 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
+                if (_scene.IsElementLocked(gone.Element))
+                {
+                    Skip(gone.ClipId, gone.Element);
+                    continue;
+                }
+
                 string[] additions = DescribeAdditions(gone.Element);
                 if (additions.Length > 0)
                 {
@@ -367,7 +398,8 @@ internal sealed partial class HtmlCompositionSync
             SyncVariables(
                 placement,
                 plan.Variables,
-                [.. HtmlCompositionElements.Find(_scene, path).Where(t => !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
+                [.. HtmlCompositionElements.Find(_scene, path).Where(t =>
+                    !protectedElements.Contains(t.Element) && !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
             RememberRaw(placement, plan);
             lock (_gate)
             {
@@ -403,7 +435,9 @@ internal sealed partial class HtmlCompositionSync
             _host.Report(new HtmlCompositionReport(path, HtmlCompositionReportKind.CopiedElements, [], names));
         }
 
-        return new HtmlCompositionChanges(path, added, removed, updated, lost, plan.Notes) { Copies = told };
+        IReadOnlyList<string> notes = skipped.Count == 0 ? plan.Notes
+            : [.. plan.Notes, $"Skipped clips with protected elements or locked layers: {string.Join(", ", skipped)}. Their file may differ from the timeline."];
+        return new HtmlCompositionChanges(path, added, removed, updated, lost, notes) { Copies = told };
     }
 
     // Which of two elements that stand for the same clip follows the file is not for the order of the scene to say, which is not the same

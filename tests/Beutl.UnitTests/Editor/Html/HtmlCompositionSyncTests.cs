@@ -110,6 +110,33 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void File_edits_respect_element_locks_and_both_the_old_and_new_layer()
+    {
+        HtmlCompositionSync sync = Place();
+        var intro = At("intro");
+        var title = At("title");
+        var next = At("next");
+        int originalLayer = next.ZIndex.Value;
+        intro.IsLocked.Value = true;
+        _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = title.ZIndex.Value }, IsLocked = { Value = true } });
+        string edit = Composition
+            .Replace("""data-start="0"   data-duration="3" """, """data-start="2"   data-duration="3" """)
+            .Replace("""data-track-index="1">Next""", """data-track-index="2">Next""")
+            .Replace("""<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""",
+                // Start after the moved "next" ends at 8.5s so paint order does not raise this clip above the locked layer.
+                """<section id="outro" class="clip" data-start="9" data-duration="1" data-track-index="2">Outro</section>""");
+        File.WriteAllText(_file, edit);
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        Assert.That(At("intro").Start.Value, Is.EqualTo(MediaTime.Zero));
+        Assert.That(At("next").ZIndex.Value, Is.EqualTo(originalLayer));
+        Assert.That(At("title"), Is.SameAs(title), "Removing a clip on a locked layer leaves its element.");
+        Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("outro"));
+        Assert.That(changes.Notes, Has.Some.Contains("locked").And.Contains("intro").And.Contains("outro"));
+        Assert.That(Text, Is.EqualTo(edit));
+    }
+
+    [Test]
     public void Moving_an_element_writes_the_start_of_its_clip_and_changes_nothing_else_of_the_file()
     {
         HtmlCompositionSync sync = Place();
