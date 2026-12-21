@@ -517,6 +517,51 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Deep_branching_embedded_scene_chain_captures_and_queries_without_exponential_growth()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var scenes = new Scene[20];
+        for (int i = 0; i < scenes.Length; i++)
+        {
+            scenes[i] = new Scene(160, 90, $"scene-{i}")
+            {
+                Uri = new Uri(Path.Combine(dir, $"Scene{i}.scene")),
+                Duration = { Value = MediaTime.FromSeconds(4) },
+            };
+        }
+
+        for (int i = 0; i < scenes.Length - 1; i++)
+        {
+            Element first = AddElement(scenes[i], 0, 1);
+            first.AddObject(new SceneDrawable { ReferencedScene = { Value = scenes[i + 1] } });
+            Element second = AddElement(scenes[i], 1, 1);
+            second.AddObject(new SceneDrawable { ReferencedScene = { Value = scenes[i + 1] } });
+        }
+
+        Element leaf = AddElement(scenes[^1], 0, 1);
+        leaf.AddObject(CreateFallback("[Missing.Deep]Deep:Thing"));
+        InstalledExtensionPackage[] packages = [Package("Test.Deep", "Missing.Deep")];
+
+        UnloadedObjectSceneCapture capture = UnloadedObjectDiagnostics.Capture(scenes[0]);
+        IReadOnlyList<string> firstShot = capture.ForTime(MediaTime.FromSeconds(0.5), packages);
+        IReadOnlyList<string> board = capture.ForTimes(
+            [MediaTime.FromSeconds(0.5), MediaTime.FromSeconds(1.5)], packages);
+        IReadOnlyList<string> export = capture.ForWindow(packages);
+        IReadOnlyList<string> miss = capture.ForTime(MediaTime.FromSeconds(2.5), packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstShot, Has.Count.EqualTo(1));
+            Assert.That(firstShot[0], Does.Contain("Test.Deep 1.0.0 (1 object(s);"));
+            Assert.That(board, Has.Count.EqualTo(1));
+            Assert.That(board[0], Does.Contain("Test.Deep 1.0.0 (1 object(s);"));
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Deep 1.0.0 (1 object(s);"));
+            Assert.That(miss, Is.Empty);
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
