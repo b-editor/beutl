@@ -106,6 +106,9 @@ public partial class ImmediateCanvas
         => IsAxisAlignedAffine(_currentTransform)
            && size.Width * MathF.Abs(_currentTransform.M11) == width
            && size.Height * MathF.Abs(_currentTransform.M22) == height
+           // A source can be rasterized at 1:1 into a working surface that will be reduced
+           // on replay. Preserve the first, antialiasing pass unless this is the output grid.
+           && (RenderTargetLeaseSession?.ExternalSurface is not { } output || ReferenceEquals(output, _renderTargetValue.RawValue))
             ? s_compositeSampling
             : s_bitmapSampling;
 
