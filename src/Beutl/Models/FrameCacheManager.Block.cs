@@ -68,12 +68,14 @@ public partial class FrameCacheManager
     public void UpdateBlocks()
     {
         ImmutableArray<CacheBlock> blocks;
+        long version;
         lock (_lock)
         {
             blocks = CalculateBlocksCore(int.MinValue, int.MaxValue);
+            version = ++_blocksVersion;
         }
 
-        BlocksUpdated?.Invoke(blocks);
+        PublishBlocks(blocks, version);
     }
 
     public record CacheBlock(int Start, int Length, bool IsLocked);

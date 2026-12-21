@@ -201,6 +201,34 @@ public sealed class FrameCacheBudgetTests
     }
 
     [Test]
+    public void Accessing_a_frame_refreshes_its_shared_lru_position_and_block_versions_increase()
+    {
+        using var maxSize = new BehaviorSubject<long>(EntryBytes * 4);
+        using var budget = new FrameCacheBudget(maxSize);
+        using FrameCacheManager manager = NewManager(budget);
+        var versions = new List<long>();
+        manager.BlocksUpdatedWithVersion += update => versions.Add(update.Version);
+
+        for (int frame = 0; frame < 4; frame++)
+            Add(manager, frame);
+        manager.UpdateBlocks();
+        Assert.That(Contains(manager, 0), Is.True);
+
+        Add(manager, 4);
+        bool keptAccessed = Contains(manager, 0);
+        bool keptLater = Contains(manager, 1);
+        manager.Clear();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(keptAccessed, Is.True, "Accessing frame 0 refreshed its LRU position.");
+            Assert.That(keptLater, Is.False);
+            Assert.That(versions, Is.Not.Empty);
+            Assert.That(versions, Is.Ordered, "Published block versions must increase.");
+        }
+    }
+
+    [Test]
     public async Task Concurrent_adds_and_evictions_keep_the_limit_without_deadlocking()
     {
         using var budget = new FrameCacheBudget(EntryBytes * 8);

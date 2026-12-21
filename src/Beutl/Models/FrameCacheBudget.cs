@@ -225,30 +225,35 @@ public sealed class FrameCacheBudget : IDisposable
             if (total <= _limit)
                 return;
 
-            var candidates = new List<FrameCacheManager.EvictionCandidate>();
-            foreach (Registration registration in _registrations)
+            while (total > _limit)
             {
-                if (!registration.OnScreen)
-                    continue;
-                registration.Manager.AppendEvictionCandidates(candidates, onScreen: true);
-            }
+                FrameCacheManager? selectedManager = null;
+                FrameCacheManager.EvictionCandidate selected = default;
+                foreach (Registration registration in _registrations)
+                {
+                    if (!registration.OnScreen)
+                        continue;
 
-            if (candidates.Count == 0)
-                return;
+                    if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
+                        continue;
 
-            candidates.Sort(static (left, right) => left.AccessSequence.CompareTo(right.AccessSequence));
-            foreach (FrameCacheManager.EvictionCandidate candidate in candidates)
-            {
-                if (total <= _limit)
-                    break;
+                    if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
+                    {
+                        selected = candidate;
+                        selectedManager = candidate.Manager;
+                    }
+                }
 
-                long removed = candidate.Manager.EvictFrame(candidate.Frame, candidate.AccessSequence);
+                if (selectedManager is null)
+                    return;
+
+                long removed = selectedManager.EvictFrame(selected.Frame, selected.AccessSequence);
                 if (removed <= 0)
-                    continue;
+                    break;
 
                 total -= removed;
                 removedAny = true;
-                changed.Add(candidate.Manager);
+                changed.Add(selectedManager);
             }
 
             if (total <= _limit)
