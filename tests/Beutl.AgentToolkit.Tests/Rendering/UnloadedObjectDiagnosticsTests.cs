@@ -1366,6 +1366,75 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Expression_offset_scans_child_fallbacks_beyond_the_child_duration()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var child = new Scene(160, 90, "child-beyond-duration")
+        {
+            Uri = new Uri(Path.Combine(dir, "ChildBeyondDuration.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element beyond = AddElement(child, 10, 1);
+        beyond.AddObject(CreateFallback("[Missing.BeyondDuration]Beyond:Thing"));
+
+        var outer = new Scene(160, 90, "outer-beyond-duration")
+        {
+            Uri = new Uri(Path.Combine(dir, "OuterBeyondDuration.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var embed = new SceneDrawable { ReferencedScene = { Value = child } };
+        embed.OffsetPosition.Expression = new ConstantOffsetExpression(MediaTime.FromSeconds(10));
+        Element outerElement = AddElement(outer, 0, 4);
+        outerElement.AddObject(embed);
+        InstalledExtensionPackage[] packages = [Package("Test.BeyondDuration", "Missing.BeyondDuration")];
+
+        IReadOnlyList<string> atSample = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(0.5),
+            packages);
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(atSample, Has.Count.EqualTo(1));
+            Assert.That(atSample[0], Does.Contain("Test.BeyondDuration 1.0.0 (1 object(s);"));
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.BeyondDuration 1.0.0 (1 object(s);"));
+        });
+    }
+
+    [Test]
+    public void Expression_speed_that_starts_at_zero_still_reports_child_audio_fallbacks()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var child = new Scene(160, 90, "child-dynamic-speed")
+        {
+            Uri = new Uri(Path.Combine(dir, "ChildDynamicSpeed.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element childAudio = AddElement(child, 1, 2);
+        childAudio.AddObject(CreateFallbackSound("[Missing.DynamicSpeed]DynamicSpeed:Sound"));
+
+        var outer = new Scene(160, 90, "outer-dynamic-speed")
+        {
+            Uri = new Uri(Path.Combine(dir, "OuterDynamicSpeed.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var sound = new SceneSound { ReferencedScene = { Value = child } };
+        sound.Speed.Expression = new StepSpeedExpression();
+        Element outerElement = AddElement(outer, 0, 4);
+        outerElement.AddObject(sound);
+        InstalledExtensionPackage[] packages = [Package("Test.DynamicSpeed", "Missing.DynamicSpeed")];
+
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+        Assert.Multiple(() =>
+        {
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.DynamicSpeed 1.0.0 (1 object(s);"));
+        });
+    }
+
     private sealed class StepOffsetExpression : IExpression<MediaTime>
     {
         public string ExpressionString => "step";
@@ -1378,6 +1447,33 @@ public sealed class UnloadedObjectDiagnosticsTests
 
         public MediaTime Evaluate(ExpressionContext context)
             => context.Time >= MediaTime.FromSeconds(2) ? MediaTime.FromSeconds(1) : MediaTime.Zero;
+    }
+
+    private sealed class ConstantOffsetExpression(MediaTime offset) : IExpression<MediaTime>
+    {
+        public string ExpressionString => "constant offset";
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
+        public MediaTime Evaluate(ExpressionContext context) => offset;
+    }
+
+    private sealed class StepSpeedExpression : IExpression<float>
+    {
+        public string ExpressionString => "step speed";
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
+        public float Evaluate(ExpressionContext context)
+            => context.Time >= MediaTime.FromSeconds(2) ? 100f : 0f;
     }
 
     private static Scene CreateScene(out Element element)

@@ -473,7 +473,8 @@ internal static class UnloadedObjectDiagnostics
         MediaTime ownerStart = owner.TimeRange.Value.Duration > MediaTime.Zero ? owner.Start : elementStart;
         MediaTime offset = ResolveMediaTime(offsetProperty, ownerStart);
         double speedRatio = speedProperty is null ? 1.0 : ResolveSpeedRatio(speedProperty, ownerStart);
-        if (speedRatio <= 0 || !double.IsFinite(speedRatio))
+        bool dynamicSpeed = speedProperty?.Expression is not null;
+        if (!dynamicSpeed && (speedRatio <= 0 || !double.IsFinite(speedRatio)))
         {
             return;
         }
@@ -485,7 +486,7 @@ internal static class UnloadedObjectDiagnostics
             offset,
             speedRatio,
             clampToDuration,
-            offsetProperty.Expression is not null || speedProperty?.Expression is not null,
+            offsetProperty.Expression is not null || dynamicSpeed,
             childCapture));
     }
 
@@ -671,6 +672,59 @@ internal sealed class UnloadedObjectSceneCapture
     internal MediaTime SceneDuration => _sceneDuration;
 
     internal CapturedMatteGraph? MatteGraph { get; set; }
+
+    // The time span of every captured element and its transition regions. Dynamic embedded references
+    // evaluate the child beyond its declared scene duration, so they scan this span instead.
+    internal (MediaTime Start, MediaTime End) CapturedWindow()
+    {
+        bool hasRange = false;
+        MediaTime start = default;
+        MediaTime end = default;
+        foreach (UnloadedElement element in _elements)
+        {
+            Include(element.Range);
+            Include(element.TransitionStartRegion);
+            Include(element.TransitionEndRegion);
+            Include(element.HiddenStartTransitionRegion);
+            Include(element.HiddenEndTransitionRegion);
+        }
+
+        if (hasRange && end > start)
+        {
+            return (start, end);
+        }
+
+        MediaTime fallbackEnd = _sceneDuration > MediaTime.Zero
+            ? _sceneStart + _sceneDuration
+            : _sceneStart + new MediaTime(1);
+        return (_sceneStart, fallbackEnd > _sceneStart ? fallbackEnd : _sceneStart + new MediaTime(1));
+
+        void Include(TimeRange? range)
+        {
+            if (range is not { } value)
+            {
+                return;
+            }
+
+            if (!hasRange)
+            {
+                start = value.Start;
+                end = value.End;
+                hasRange = true;
+                return;
+            }
+
+            if (value.Start < start)
+            {
+                start = value.Start;
+            }
+
+            if (value.End > end)
+            {
+                end = value.End;
+            }
+        }
+    }
 
     internal IReadOnlyList<string> ForTime(
         MediaTime relativeTime,
@@ -923,8 +977,7 @@ internal sealed class UnloadedObjectSceneCapture
 
                         if (embed.DynamicTiming)
                         {
-                            MediaTime childStart = embed.Scene.SceneStart;
-                            MediaTime childEnd = embed.Scene.SceneStart + embed.Scene.SceneDuration;
+                            (MediaTime childStart, MediaTime childEnd) = embed.Scene.CapturedWindow();
                             if (childEnd > childStart)
                             {
                                 EnterEmbeddedWindow(
@@ -1260,8 +1313,7 @@ internal sealed class UnloadedObjectSceneCapture
 
             if (embed.DynamicTiming)
             {
-                MediaTime dynamicStart = embed.Scene.SceneStart;
-                MediaTime dynamicEnd = embed.Scene.SceneStart + embed.Scene.SceneDuration;
+                (MediaTime dynamicStart, MediaTime dynamicEnd) = embed.Scene.CapturedWindow();
                 if (dynamicEnd > dynamicStart)
                 {
                     EnterEmbeddedWindow(
@@ -1317,8 +1369,7 @@ internal sealed class UnloadedObjectSceneCapture
 
             if (embed.DynamicTiming)
             {
-                MediaTime dynamicStart = embed.Scene.SceneStart;
-                MediaTime dynamicEnd = embed.Scene.SceneStart + embed.Scene.SceneDuration;
+                (MediaTime dynamicStart, MediaTime dynamicEnd) = embed.Scene.CapturedWindow();
                 if (dynamicEnd > dynamicStart)
                 {
                     EnterEmbeddedWindow(
