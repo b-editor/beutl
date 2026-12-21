@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Beutl.Language;
+﻿using Beutl.Language;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Agents;
@@ -171,7 +170,7 @@ public sealed partial class AgentRuntimeManager
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
             thread.ExternalSessionId, thread.ReasoningEffort), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;
-        Volatile.Write(ref session.LastUsed, Stopwatch.GetTimestamp());
+        Volatile.Write(ref session.LastUsed, Interlocked.Increment(ref _lastUsedSequence));
         await CloseLeastRecentlyUsedSessionsAsync(cancellationToken, session).ConfigureAwait(false);
         return info;
     }
@@ -202,13 +201,13 @@ public sealed partial class AgentRuntimeManager
         var idle = _sessions.ToArray()
             .Where(pair => pair.Value is { ProviderOpen: true } session
                 && (session.Active is null || ReferenceEquals(session, openingSession)))
-            .OrderByDescending(pair => Volatile.Read(ref pair.Value.LastUsed))
+            .OrderByDescending(pair => ReferenceEquals(pair.Value, openingSession))
+            .ThenByDescending(pair => Volatile.Read(ref pair.Value.LastUsed))
             .Skip(MaxIdleProviderSessions)
             .ToArray();
         foreach (var (threadId, session) in idle)
         {
-            if (cancellationToken.IsCancellationRequested)
-                return;
+            cancellationToken.ThrowIfCancellationRequested();
             TaskCompletionSource? closing = null;
             lock (session.Sync)
             {
@@ -223,11 +222,6 @@ public sealed partial class AgentRuntimeManager
             try
             {
                 await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _lifetime.IsCancellationRequested)
-            {
-                // The manager is shutting down or the caller stopped; do not close more sessions.
-                return;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

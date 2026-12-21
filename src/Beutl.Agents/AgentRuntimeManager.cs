@@ -34,6 +34,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     private readonly Task _timelineReader;
     private readonly object _gate = new();
     private Task? _disposal;
+    private long _lastUsedSequence;
     private int _activeTrims;
     private TaskCompletionSource? _trimsDrained;
 
@@ -152,32 +153,31 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             await CancelTurnAsync(threadId, linked.Token).ConfigureAwait(false);
         if (failIfBusy || otherPath)
         {
-            linked.Token.ThrowIfCancellationRequested();
-            Task? closingIdle = null;
-            lock (session.Sync)
+            while (true)
             {
-                // An automatic close takes the gate and marks ClosingIdle under this lock, so a caller can tell
-                // an idle close from a running turn. A turn arriving during the close waits for it to finish and
-                // then races for the gate; the others immediately see the thread as busy.
-                if (!otherPath && session.ClosingIdle is { } closing)
+                linked.Token.ThrowIfCancellationRequested();
+                Task? closingIdle = null;
+                lock (session.Sync)
                 {
-                    closingIdle = closing.Task;
+                    // An automatic close takes the gate and marks ClosingIdle under this lock, so a caller can tell
+                    // an idle close from a running turn. A turn arriving during the close waits for it to finish and
+                    // then races for the gate; the others immediately see the thread as busy.
+                    if (!otherPath && session.ClosingIdle is { } closing)
+                    {
+                        closingIdle = closing.Task;
+                    }
+                    else if (session.ClosingIdle is null && session.Gate.Wait(0))
+                    {
+                        // The gate is held until the finally block below.
+                        break;
+                    }
+                    else
+                    {
+                        throw new InvalidOperationException("This agent thread is already busy.");
+                    }
                 }
-                else if (session.ClosingIdle is null && session.Gate.Wait(0))
-                {
-                    // The gate is held until the finally block below.
-                }
-                else
-                {
-                    throw new InvalidOperationException("This agent thread is already busy.");
-                }
-            }
 
-            if (closingIdle is not null)
-            {
                 await closingIdle.WaitAsync(linked.Token).ConfigureAwait(false);
-                if (!await session.Gate.WaitAsync(0, linked.Token).ConfigureAwait(false))
-                    throw new InvalidOperationException("This agent thread is already busy.");
             }
         }
         else
@@ -200,7 +200,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             var finished = session.Active;
             session.Active = null;
             if (session.ProviderOpen)
-                Volatile.Write(ref session.LastUsed, Stopwatch.GetTimestamp());
+                Volatile.Write(ref session.LastUsed, Interlocked.Increment(ref _lastUsedSequence));
             session.Gate.Release();
             finished?.Completed.TrySetResult();
             if (finished is not null)
