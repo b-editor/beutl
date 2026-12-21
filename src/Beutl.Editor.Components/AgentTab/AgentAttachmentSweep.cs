@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.RegularExpressions;
 using Beutl.Logging;
 using Microsoft.Extensions.Logging;
