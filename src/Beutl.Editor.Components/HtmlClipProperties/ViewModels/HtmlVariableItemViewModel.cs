@@ -140,7 +140,7 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     // Looks up the declared default from the supplied property's owning HtmlClip so multi-element resets
     // apply each selected clip's own declared default rather than the shown clip's value.
-    private static object? ResolveDeclaredDefault(IProperty property)
+    private object? ResolveDeclaredDefault(IProperty property)
     {
         if (property.GetOwnerObject() is not HtmlVariable variable
             || variable.FindHierarchicalParent<HtmlClip>() is not { } clip)
@@ -148,7 +148,7 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
             return null;
         }
 
-        HtmlVariableDeclaration? decl = HtmlClipPropertiesViewModel.FindDeclarationFor(clip, variable);
+        HtmlVariableDeclaration? decl = _parent.FindDeclarationForClip(clip, variable);
         return decl is not null && HtmlClip.TryGetDefaultValue(decl, out object? defaultValue)
             ? defaultValue
             : null;

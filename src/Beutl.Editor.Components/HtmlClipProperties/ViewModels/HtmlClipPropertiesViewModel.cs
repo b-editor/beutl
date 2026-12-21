@@ -24,8 +24,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     // Retains the last successfully read declarations per file path so Reset still resolves
     // each clip's declared default when its HTML file is temporarily deleted or unreadable.
     private static readonly Lock s_declarationCacheLock = new();
-    private static readonly Dictionary<string, (long Stamp, Dictionary<string, HtmlVariableDeclaration> Map)> s_declarationCache = new(StringComparer.Ordinal);
-    private const int MaxCachedDeclarationFiles = 128;
+    private static readonly Dictionary<string, (long Stamp, Dictionary<string, HtmlVariableDeclaration> Map, long AccessOrder)> s_declarationCache = new(StringComparer.Ordinal);
+    private static long s_declarationCacheAccessOrder;
+    internal const int MaxCachedDeclarationFiles = 128;
 
     // Test hook for simulating transient file read failures (e.g. exclusive file locks).
     internal static Func<string, string> ReadFileText { get; set; } = File.ReadAllText;
@@ -33,6 +34,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<string, Dictionary<string, HtmlVariableDeclaration>> _activeDeclarationsByPath = new(StringComparer.Ordinal);
     private Dictionary<string, HtmlVariableDeclaration> _declarations = new(StringComparer.Ordinal);
     private string? _declarationsPath;
     private long _declarationsStamp;
@@ -124,6 +126,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         _services = services;
         AttachProject();
+        WarmSelectedClipDeclarations();
 
         if (!_editorsCreated)
         {
@@ -402,6 +405,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
                 if (!string.Equals(_declarationsPath, path, StringComparison.Ordinal))
                 {
                     _declarations = GetCachedDeclarationsMap(path)
+                        ?? (_activeDeclarationsByPath.TryGetValue(path, out var activeMap) ? activeMap : null)
                         ?? new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
                     _declarationsPath = path;
                 }
@@ -431,6 +435,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _declarations = map;
         _declarationsPath = path;
         _declarationsStamp = stamp ?? TryGetFileStamp(path);
+        _activeDeclarationsByPath[path] = map;
 
         if (_declarationsStamp != 0)
         {
@@ -444,10 +449,24 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         {
             if (s_declarationCache.Count >= MaxCachedDeclarationFiles && !s_declarationCache.ContainsKey(path))
             {
-                s_declarationCache.Clear();
+                string? oldestKey = null;
+                long oldestOrder = long.MaxValue;
+                foreach (var entry in s_declarationCache)
+                {
+                    if (entry.Value.AccessOrder < oldestOrder)
+                    {
+                        oldestOrder = entry.Value.AccessOrder;
+                        oldestKey = entry.Key;
+                    }
+                }
+
+                if (oldestKey is not null)
+                {
+                    s_declarationCache.Remove(oldestKey);
+                }
             }
 
-            s_declarationCache[path] = (stamp, map);
+            s_declarationCache[path] = (stamp, map, ++s_declarationCacheAccessOrder);
         }
     }
 
@@ -455,7 +474,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     {
         lock (s_declarationCacheLock)
         {
-            return s_declarationCache.TryGetValue(path, out var cached) ? cached.Map : null;
+            if (!s_declarationCache.TryGetValue(path, out var cached))
+            {
+                return null;
+            }
+
+            s_declarationCache[path] = (cached.Stamp, cached.Map, ++s_declarationCacheAccessOrder);
+            return cached.Map;
         }
     }
 
@@ -468,6 +493,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             {
                 if (s_declarationCache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
                 {
+                    s_declarationCache[path] = (cached.Stamp, cached.Map, ++s_declarationCacheAccessOrder);
                     return cached.Map;
                 }
             }
@@ -649,6 +675,47 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             : null;
     }
 
+    private void WarmSelectedClipDeclarations()
+    {
+        if (_services?.GetService<MultiElementEditSession>() is not { } session)
+        {
+            return;
+        }
+
+        foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
+        {
+            if (targetClip.Source.Value is { HasUri: true, Uri.IsFile: true } source
+                && GetDeclarationsMapForPath(source.Uri.LocalPath) is { } map)
+            {
+                _activeDeclarationsByPath[source.Uri.LocalPath] = map;
+            }
+        }
+    }
+
+    internal HtmlVariableDeclaration? FindDeclarationForClip(HtmlClip clip, HtmlVariable variable)
+    {
+        string name = variable.Name.Value;
+        if (string.IsNullOrEmpty(name)) return null;
+        if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
+
+        string path = source.Uri.LocalPath;
+        Dictionary<string, HtmlVariableDeclaration>? map = GetDeclarationsMapForPath(path);
+        if (map is not null)
+        {
+            _activeDeclarationsByPath[path] = map;
+        }
+        else
+        {
+            _activeDeclarationsByPath.TryGetValue(path, out map);
+        }
+
+        return map is not null
+            && map.TryGetValue(name, out HtmlVariableDeclaration? decl)
+            && HtmlClip.VariableTypeFor(decl) == variable.GetType()
+            ? decl
+            : null;
+    }
+
     internal static HtmlVariableDeclaration? FindDeclarationFor(HtmlClip clip, HtmlVariable variable)
     {
         string name = variable.Name.Value;
@@ -678,7 +745,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         foreach (HtmlVariable targetVar in session.FindEditableTargets(variable))
         {
             if (targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
-                && FindDeclarationFor(targetClip, targetVar) is not null)
+                && FindDeclarationForClip(targetClip, targetVar) is not null)
             {
                 return true;
             }
@@ -763,6 +830,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             item.Dispose();
         }
         _itemsByVariable.Clear();
+        _activeDeclarationsByPath.Clear();
         Variables.Clear();
 
         SourceEditor.Value?.Dispose();

@@ -638,6 +638,52 @@ public sealed class HtmlClipPropertiesEditorTests
     }
 
     [AvaloniaTest]
+    public async Task Reset_retains_active_row_declared_defaults_across_declaration_cache_eviction()
+    {
+        await TestReset.ResetShellAsync();
+        string firstPath = WritePage("evict-first", """[{"id":"size","type":"number","default":48}]""");
+        string secondPath = WritePage("evict-second", """[{"id":"size","type":"number","default":72}]""");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPath) } };
+        firstClip.SyncVariables(HtmlVariableDeclaration.ReadFile(firstPath));
+        ((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value = 120f;
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(secondPath) } };
+        secondClip.SyncVariables(HtmlVariableDeclaration.ReadFile(secondPath));
+        ((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value = 160f;
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-evict-reset-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+
+        // Populate more than MaxCachedDeclarationFiles distinct paths to evict both active clips from the shared cache.
+        for (int i = 0; i <= HtmlClipPropertiesViewModel.MaxCachedDeclarationFiles; i++)
+        {
+            string fillerPath = WritePage($"evict-filler-{i}", """[{"id":"size","type":"number","default":99}]""");
+            var fillerClip = new HtmlClip { Source = { Value = HtmlSource.Open(fillerPath) } };
+            var fillerVar = new HtmlNumberVariable { Name = { Value = "size" } };
+            fillerClip.Variables.Add(fillerVar);
+            HtmlClipPropertiesViewModel.FindDeclarationFor(fillerClip, fillerVar);
+        }
+
+        File.Delete(firstPath);
+        File.Delete(secondPath);
+
+        vm.Variables.Single(v => v.Name == "size").Editor!.Reset();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value, Is.EqualTo(48f));
+            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value, Is.EqualTo(72f));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Capture_improved_HtmlClip_property_editor_for_visual_review()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
