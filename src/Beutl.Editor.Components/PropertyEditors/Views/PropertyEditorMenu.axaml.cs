@@ -604,6 +604,7 @@ public sealed partial class PropertyEditorMenu : UserControl
             RefreshMarkerItems(menu);
         RefreshLutFoldersMenu();
         RefreshSceneInputMenu();
+        RefreshHtmlVariableMenu();
         _deinterlaceProbeVersion++;
         if (deinterlaceStatusItem is not null)
             deinterlaceStatusItem.IsVisible = false;
@@ -856,12 +857,7 @@ public sealed partial class PropertyEditorMenu : UserControl
         renameSceneInputItem!.IsVisible = isSceneInput;
         deleteSceneInputItem!.IsVisible = isSceneInput;
 
-        IHtmlVariableCommands? htmlVarCommands = HtmlVariableCommandsOf(own);
-        bool canRenameHtmlVar = htmlVarCommands?.CanRename == true;
-        bool canDeleteHtmlVar = htmlVarCommands?.CanDelete == true;
-        htmlVariableSeparator!.IsVisible = canRenameHtmlVar || canDeleteHtmlVar;
-        renameHtmlVariableItem!.IsVisible = canRenameHtmlVar;
-        deleteHtmlVariableItem!.IsVisible = canDeleteHtmlVar;
+        RefreshHtmlVariableMenu(own);
 
         bool asksWhichProperty = own?.EditedProperties.Count > 1 && !separated;
         copyPropertyPathItem!.IsVisible = isEngineProperty;
@@ -1175,6 +1171,21 @@ public sealed partial class PropertyEditorMenu : UserControl
            && first.GetOwnerObject() is HtmlVariable
             ? own.GetService<IHtmlVariableCommands>()
             : null;
+
+    private void RefreshHtmlVariableMenu()
+        => RefreshHtmlVariableMenu(DataContext is PropertyEditorViewModel model ? RowEditor(model) : null);
+
+    private void RefreshHtmlVariableMenu(PropertyEditorViewModel? own)
+    {
+        if (!_menuInitialized) return;
+
+        IHtmlVariableCommands? htmlVarCommands = HtmlVariableCommandsOf(own);
+        bool canRenameHtmlVar = htmlVarCommands?.CanRename == true;
+        bool canDeleteHtmlVar = htmlVarCommands?.CanDelete == true;
+        htmlVariableSeparator!.IsVisible = canRenameHtmlVar || canDeleteHtmlVar;
+        renameHtmlVariableItem!.IsVisible = canRenameHtmlVar;
+        deleteHtmlVariableItem!.IsVisible = canDeleteHtmlVar;
+    }
 
     private IHtmlVariableCommands? HtmlVariableCommands
         => DataContext is PropertyEditorViewModel model ? HtmlVariableCommandsOf(RowEditor(model)) : null;

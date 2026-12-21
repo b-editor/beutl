@@ -1,10 +1,12 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics;
 using Beutl.Media.Html;
+using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
@@ -79,6 +81,18 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
         Editor?.Accept(new ChildVisitor(this));
     }
 
+    internal void RefreshForScope()
+    {
+        if (_disposed) return;
+
+        bool shouldShow = PropertyEditorScope.Shows(
+            PropertyAdapterFactory.CreateAdapter(Variable.GetValueProperty(), Variable));
+        if ((Editor is not null) != shouldShow)
+        {
+            RebuildEditor();
+        }
+    }
+
     public object? GetService(Type serviceType)
     {
         if (serviceType == typeof(IHtmlVariableCommands))
@@ -91,10 +105,11 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
     {
         if (_disposed) return;
 
-        _onNameChanged(this);
+        _declaration = _parent.FindMatchingDeclaration(Variable);
+        RebuildEditor();
         if (!_disposed)
         {
-            RebuildEditor();
+            _onNameChanged(this);
         }
     }
 
@@ -117,14 +132,26 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
         editor.RowName = DisplayHeader;
         editor.Description.Value = BuildDescription();
-
-        if (_declaration is { } decl && HtmlClip.TryGetDefaultValue(decl, out object? defaultValue))
-        {
-            editor.DefaultValueOverride = _ => defaultValue;
-        }
+        editor.DefaultValueOverride = ResolveDeclaredDefault;
 
         editor.Accept(new ChildVisitor(this));
         return editor;
+    }
+
+    // Looks up the declared default from the supplied property's owning HtmlClip so multi-element resets
+    // apply each selected clip's own declared default rather than the shown clip's value.
+    private static object? ResolveDeclaredDefault(IProperty property)
+    {
+        if (property.GetOwnerObject() is not HtmlVariable variable
+            || variable.FindHierarchicalParent<HtmlClip>() is not { } clip)
+        {
+            return null;
+        }
+
+        HtmlVariableDeclaration? decl = HtmlClipPropertiesViewModel.FindDeclarationFor(clip, variable);
+        return decl is not null && HtmlClip.TryGetDefaultValue(decl, out object? defaultValue)
+            ? defaultValue
+            : null;
     }
 
     private string? BuildDescription()

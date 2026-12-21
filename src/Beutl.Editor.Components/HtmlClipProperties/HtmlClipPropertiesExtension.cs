@@ -1,4 +1,4 @@
-using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
+﻿using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.HtmlClipProperties.Views;
 using Beutl.Graphics;
 using Beutl.PropertyAdapters;

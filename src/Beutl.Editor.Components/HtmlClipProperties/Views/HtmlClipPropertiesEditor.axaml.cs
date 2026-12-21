@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;

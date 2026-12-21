@@ -1,4 +1,4 @@
-using System.Text.Json.Nodes;
+﻿using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -404,6 +404,103 @@ public sealed class HtmlClipPropertiesEditorTests
             Assert.That(widthFound, Is.SameAs(sourceFound));
             Assert.That(varFound, Is.SameAs(sourceFound));
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_reset_uses_each_clips_own_declared_default()
+    {
+        await TestReset.ResetShellAsync();
+        string firstPath = Path.Combine(_directory, "sample", "index.html");
+        string secondPath = WritePage(
+            "second",
+            """[{"id":"size","type":"number","label":"Font Size","default":72}]""");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPath) } };
+        firstClip.SyncVariables(HtmlVariableDeclaration.ReadFile(firstPath));
+        ((HtmlNumberVariable)firstClip.Variables.Single(v => v.Name.Value == "size")).Value.Value = 120f;
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(secondPath) } };
+        secondClip.SyncVariables(HtmlVariableDeclaration.ReadFile(secondPath));
+        ((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value = 120f;
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-reset-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlVariableItemViewModel sizeItem = vm.Variables.Single(v => v.Name == "size");
+        sizeItem.Editor!.Reset();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((HtmlNumberVariable)firstClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(48f));
+            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(72f));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_hides_unshared_variables_and_shows_empty_state()
+    {
+        await TestReset.ResetShellAsync();
+        string firstPath = Path.Combine(_directory, "sample", "index.html");
+        string secondPath = WritePage("empty", "[]");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPath) } };
+        firstClip.SyncVariables(HtmlVariableDeclaration.ReadFile(firstPath));
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(secondPath) } };
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-empty-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Variables, Is.Empty);
+            Assert.That(vm.HasAnyVariables.Value, Is.False);
+            Assert.That(vm.EmptyVariablesMessage.Value, Is.EqualTo(GraphicsStrings.HtmlClip_NoVariables));
+        }
+    }
+
+    [AvaloniaTest]
+    public void Empty_variables_message_distinguishes_undeclared_page_from_unsynced_page()
+    {
+        string declaredPath = Path.Combine(_directory, "sample", "index.html");
+        var unsyncedClip = new HtmlClip { Source = { Value = HtmlSource.Open(declaredPath) } };
+        using (var host = new EditorHost(unsyncedClip))
+        {
+            Assert.That(host.ViewModel.EmptyVariablesMessage.Value, Is.EqualTo(GraphicsStrings.HtmlClip_NoVariables));
+        }
+
+        string emptyPath = WritePage("no-decls", "[]");
+        var emptyClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        using (var host = new EditorHost(emptyClip))
+        {
+            Assert.That(host.ViewModel.EmptyVariablesMessage.Value, Is.EqualTo(GraphicsStrings.HtmlClip_NoDeclaredVariables));
+        }
+    }
+
+    private static ElementPropertyTabViewModel OpenMultiSelectionTab(EditViewModel editor, Element[] elements)
+    {
+        var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
+        selection.Select(elements[0]);
+        foreach (Element element in elements.Skip(1))
+        {
+            selection.SelectedElements.Add(element);
+        }
+
+        var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = elements[0];
+        HeadlessTestHelpers.Settle();
+        Assert.That(tab.MultipleElements.Value?.Elements, Is.EqualTo(elements));
+        return tab;
     }
 
     [AvaloniaTest]

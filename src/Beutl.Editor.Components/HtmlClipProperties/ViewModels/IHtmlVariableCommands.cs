@@ -1,4 +1,4 @@
-namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
+﻿namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 
 // Commands exposed to PropertyEditorMenu for an HtmlVariable row (rename / delete for custom variables).
 internal interface IHtmlVariableCommands
