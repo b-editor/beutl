@@ -287,6 +287,49 @@ public sealed class PuppetPinLinkRowTests
         });
     }
 
+    [AvaloniaTest]
+    public void Non_PropertyEditor_linked_host_forwards_reorder_handle_and_delete_request()
+    {
+        var host = new ListItemEditorHost();
+        var pinRow = new PuppetPinItemEditor();
+        var window = new Window
+        {
+            Content = pinRow,
+            Width = 400,
+            Height = 200,
+            RequestedThemeVariant = ThemeVariant.Light
+        };
+        try
+        {
+            window.Show();
+            pinRow.Content = host;
+            HeadlessTestHelpers.Render(2);
+
+            int deleteRequests = 0;
+            pinRow.DeleteRequested += (_, _) => deleteRequests++;
+            pinRow.AttachPresented(host, null, null);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(pinRow.ReorderHandle, Is.Not.Null);
+                Assert.That(pinRow.ReorderHandle, Is.SameAs(host.ReorderHandle));
+            });
+
+            Button deleteButton = host.GetVisualDescendants().OfType<Button>().Single();
+            deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.That(deleteRequests, Is.EqualTo(1));
+
+            pinRow.AttachPresented(new Border(), null, null);
+            Assert.That(pinRow.ReorderHandle, Is.Null);
+            deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.That(deleteRequests, Is.EqualTo(1));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static async Task UnlinkViaMenuAsync(PropertyEditor editor)
     {
         PropertyEditorMenu menu = MenuOf(editor);
