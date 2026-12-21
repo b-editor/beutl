@@ -54,6 +54,9 @@ public partial class Scene
     private Uri? GetMediaFingerprintFileUri()
         => Uri is { IsFile: true } uri ? UriHelper.CreateFromPath(MediaFingerprintFile.GetPath(uri.LocalPath)) : null;
 
+    // A file session can restrict a project save to changed sidecars. Other saves, including copies, write all.
+    internal Func<Element, bool>? ShouldSaveElement { get; set; }
+
     public override void Serialize(ICoreSerializationContext context)
     {
         base.Serialize(context);
@@ -76,7 +79,8 @@ public partial class Scene
                                  ?? throw new JsonException("Scene has no sidecar directory.");
             foreach (Element item in Children)
             {
-                CoreSerializer.StoreToUri(item, item.Uri!, sidecarRoot);
+                if (ShouldSaveElement?.Invoke(item) != false)
+                    CoreSerializer.StoreToUri(item, item.Uri!, sidecarRoot);
             }
         }
 
