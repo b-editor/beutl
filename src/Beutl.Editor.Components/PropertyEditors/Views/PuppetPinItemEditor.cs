@@ -100,16 +100,22 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     {
         _presentedSubscriptions.Clear();
         ReorderHandle = null;
-        if (presented is not PropertyEditor shown)
+        if (presented is not IListItemEditor itemEditor)
         {
-            if (presented is IListItemEditor host)
-            {
-                ReorderHandle = host.ReorderHandle;
-                host.DeleteRequested += DeletePin;
-                Disposable.Create(() => host.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
-            }
             return;
         }
+
+        if (presented is PropertyEditor editor)
+        {
+            editor.GetObservable(PropertyEditor.ReorderHandleProperty)
+                .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
+        }
+        else
+        {
+            ReorderHandle = itemEditor.ReorderHandle;
+        }
+        itemEditor.DeleteRequested += DeletePin;
+        Disposable.Create(() => itemEditor.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
 
         if (model is null || pin is null)
             return;
@@ -117,12 +123,8 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         var item = model.PropertyAdapter as IListItemAccessor;
         Puppet? effect = pin.FindHierarchicalParent<Puppet>();
         IPreviewPuppetPinEditor? preview = model.EditsSeveralElements ? null : model.GetService<IPreviewPuppetPinEditor>();
-        shown.Classes.Set("numbered-list-item", true);
+        presented.Classes.Set("numbered-list-item", true);
         UpdateNumber();
-        shown.GetObservable(PropertyEditor.ReorderHandleProperty)
-            .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
-        shown.DeleteRequested += DeletePin;
-        Disposable.Create(() => shown.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
 
         if (item?.List is INotifyCollectionChanged list)
         {
@@ -132,29 +134,41 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         }
         if (preview is not null && effect is not null)
         {
-            preview.SelectedPin.Subscribe(selected => shown.Classes.Set("selected", ReferenceEquals(pin, selected)))
+            preview.SelectedPin.Subscribe(selected => presented.Classes.Set("selected", ReferenceEquals(pin, selected)))
                 .DisposeWith(_presentedSubscriptions);
-            shown.AddHandler(PointerPressedEvent, SelectOnPress, RoutingStrategies.Tunnel);
-            Disposable.Create(() => shown.RemoveHandler(PointerPressedEvent, SelectOnPress)).DisposeWith(_presentedSubscriptions);
-            shown.GetObservable(IsKeyboardFocusWithinProperty).Skip(1).Where(focused => focused)
+            presented.AddHandler(PointerPressedEvent, SelectOnPress, RoutingStrategies.Tunnel);
+            Disposable.Create(() => presented.RemoveHandler(PointerPressedEvent, SelectOnPress)).DisposeWith(_presentedSubscriptions);
+            presented.GetObservable(IsKeyboardFocusWithinProperty).Skip(1).Where(focused => focused)
                 .Subscribe(_ => preview.SelectPin(effect, pin)).DisposeWith(_presentedSubscriptions);
         }
         Disposable.Create(() =>
         {
-            shown.Classes.Set("numbered-list-item", false);
-            shown.Classes.Set("selected", false);
+            presented.Classes.Set("numbered-list-item", false);
+            presented.Classes.Set("selected", false);
+            if (presented is ListItemEditorHost host)
+            {
+                host.Header = null;
+            }
         }).DisposeWith(_presentedSubscriptions);
 
         void UpdateNumber()
         {
             int index = item?.Index ?? -1;
-            shown.Header = index < 0 ? GraphicsStrings.Puppet_Pin : (index + 1).ToString(CultureInfo.CurrentCulture);
-            AutomationProperties.SetName(shown, index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}");
+            string header = index < 0 ? GraphicsStrings.Puppet_Pin : (index + 1).ToString(CultureInfo.CurrentCulture);
+            AutomationProperties.SetName(presented, index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}");
+            if (presented is PropertyEditor shownEditor)
+            {
+                shownEditor.Header = header;
+            }
+            else if (presented is ListItemEditorHost shownHost)
+            {
+                shownHost.Header = header;
+            }
         }
 
         void SelectOnPress(object? sender, PointerPressedEventArgs e)
         {
-            if (e.GetCurrentPoint(shown).Properties.IsLeftButtonPressed)
+            if (e.GetCurrentPoint(presented).Properties.IsLeftButtonPressed)
                 preview!.SelectPin(effect!, pin);
         }
     }

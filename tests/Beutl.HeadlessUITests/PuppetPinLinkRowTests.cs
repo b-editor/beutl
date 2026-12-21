@@ -330,6 +330,81 @@ public sealed class PuppetPinLinkRowTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Non_PropertyEditor_linked_host_keeps_pin_number_selection_and_delete()
+    {
+        using PinLinkHost linkHost = await PinLinkHost.OpenAsync("puppet-pin-host-path", pinCount: 2);
+        var (window, editor, _, _, effect, pins, holder, _, view, pinsEditor) = linkHost;
+        PuppetPin pin = pins[0];
+        PropertyLinkRow row = RowWrapperOf(view, pin.Position);
+        var pinRow = row.GetVisualAncestors().OfType<PuppetPinItemEditor>().Single();
+        var model = (PuppetPinItemViewModel)pinRow.DataContext!;
+        var host = new ListItemEditorHost();
+        var child = new TextBox { Name = "PART_Child", Height = 24 };
+        host.SetChild(child);
+        var outside = new Button { Content = "outside", Height = 24 };
+        var panel = new StackPanel { Children = { host, outside } };
+        var hostWindow = new Window
+        {
+            Content = panel,
+            Width = 400,
+            Height = 200,
+            RequestedThemeVariant = ThemeVariant.Light
+        };
+        try
+        {
+            hostWindow.Show();
+            HeadlessTestHelpers.Render(2);
+            pinRow.AttachPresented(host, model, pin);
+            HeadlessTestHelpers.Render(2);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(host.Header, Is.EqualTo("1"));
+                Assert.That(AutomationProperties.GetName(host), Is.EqualTo($"{GraphicsStrings.Puppet_Pin} 1"));
+                Assert.That(host.Classes.Contains("numbered-list-item"), Is.True);
+                Assert.That(pinRow.ReorderHandle, Is.Not.Null);
+                Assert.That(pinRow.ReorderHandle, Is.SameAs(host.ReorderHandle));
+            });
+
+            editor.Player.SelectedPuppetPin.Value = null;
+            HeadlessTestHelpers.Click(child);
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Player.SelectedPuppetPin.Value, Is.SameAs(pin));
+                Assert.That(host.Classes.Contains("selected"), Is.True);
+            });
+
+            outside.Focus();
+            HeadlessTestHelpers.Settle();
+            editor.Player.SelectedPuppetPin.Value = null;
+            HeadlessTestHelpers.Settle();
+            Assert.That(host.Classes.Contains("selected"), Is.False);
+
+            child.Focus();
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Player.SelectedPuppetPin.Value, Is.SameAs(pin));
+                Assert.That(host.Classes.Contains("selected"), Is.True);
+            });
+
+            int deleteRequests = 0;
+            pinRow.DeleteRequested += (_, _) => deleteRequests++;
+            Button deleteButton = host.GetVisualDescendants().OfType<Button>().Single();
+            deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Multiple(() =>
+            {
+                Assert.That(deleteRequests, Is.EqualTo(1));
+            });
+        }
+        finally
+        {
+            hostWindow.Close();
+        }
+    }
+
     private static async Task UnlinkViaMenuAsync(PropertyEditor editor)
     {
         PropertyEditorMenu menu = MenuOf(editor);
