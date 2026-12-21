@@ -8,6 +8,7 @@
 [assembly: InternalsVisibleTo("Beutl.ProjectSystem")]
 [assembly: InternalsVisibleTo("Beutl.AgentToolkit")]
 [assembly: InternalsVisibleTo("Beutl.Html")]
+[assembly: InternalsVisibleTo("Beutl.CefWorker")]
 [assembly: InternalsVisibleTo("Beutl.Extensions.FFmpeg.Core")]
 [assembly: InternalsVisibleTo("Beutl.UnitTests")]
 [assembly: InternalsVisibleTo("Beutl.HeadlessUITests")]

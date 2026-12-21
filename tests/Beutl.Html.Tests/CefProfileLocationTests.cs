@@ -18,6 +18,31 @@ public class CefProfileLocationTests
     private const string External = "/Volumes/Drive/t/";
 
     [Test]
+    public void Only_a_profile_whose_worker_let_go_of_its_marker_is_reaped()
+    {
+        string root = MakeFolder();
+        try
+        {
+            string live = CefHost.CreateProfileDirectory([root]);
+            using FileStream lease = CefHost.ClaimProfile(live);
+            string other = CefHost.CreateProfileDirectory([root]);
+            string stale = CefHost.CreateProfileDirectory([root]);
+            CefHost.ClaimProfile(stale).Dispose();
+            Directory.CreateDirectory(Path.Combine(stale, "Default", "Cache"));
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(stale), Is.False);
+            Assert.That(Directory.Exists(live), Is.True);
+            Assert.That(Directory.Exists(other), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
     public void The_system_folder_for_temporary_files_comes_first_where_there_is_one()
         => Assert.That(CefHost.ProfileRoots(External, SystemTemporary), Is.EqualTo(new[] { SystemTemporary, External }));
 

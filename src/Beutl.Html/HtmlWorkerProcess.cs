@@ -255,7 +255,7 @@ public sealed class HtmlWorkerProcess : IDisposable
     {
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
         // (#5822). The worker is given the result, a name or a path, and connects with it as it is.
-        string pipeName = PipeNames.Resolve($"beutl-cef-{Guid.NewGuid():N}");
+        string pipeName = PipeNames.ForWorker("beutl-cef-");
 
         // Chromium makes a socket of its own in the temporary folder, and on Linux the browser cannot start where the path of it is
         // too long, so the worker is given a short folder instead (#5822). It and what it starts make everything of theirs there,
@@ -325,6 +325,7 @@ public sealed class HtmlWorkerProcess : IDisposable
             }
 
             await connect;
+            PipeNames.UnlinkWorkerSocket(pipeName);
             ObserveFault(exit);
 
             IpcConnection? created = null;
@@ -688,7 +689,7 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    private void Stop()
+    private void Stop(bool shuttingDown = false)
     {
         Process? process;
         IpcConnection? connection;
@@ -699,6 +700,18 @@ public sealed class HtmlWorkerProcess : IDisposable
             _process = null;
             _connection = null;
             _ready = false;
+        }
+
+        if (shuttingDown && process is not null)
+        {
+            try
+            {
+                // Keep both ends of the pipe alive while the worker closes pages, shuts down CEF and removes its profile.
+                process.WaitForExit(2000);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+            }
         }
 
         connection?.Dispose();
@@ -734,6 +747,6 @@ public sealed class HtmlWorkerProcess : IDisposable
             }
         }
 
-        Stop();
+        Stop(shuttingDown: true);
     }
 }

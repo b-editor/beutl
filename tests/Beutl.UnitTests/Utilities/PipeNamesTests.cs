@@ -74,6 +74,59 @@ public class PipeNamesTests
     }
 
     [Test]
+    public async Task The_connected_worker_uses_its_pipe_after_the_name_is_gone()
+    {
+        string path = PipeNames.ForWorker("beutl-test-");
+        const PipeOptions options = PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly;
+        using var server = new NamedPipeServerStream(path, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, options);
+        using var client = new NamedPipeClientStream(".", path, PipeDirection.InOut, options);
+        Assert.That(File.GetUnixFileMode(path) & PermissionBits, Is.EqualTo(UnixFileMode.UserRead | UnixFileMode.UserWrite));
+        await Task.WhenAll(server.WaitForConnectionAsync(), client.ConnectAsync(5000)).WaitAsync(TimeSpan.FromSeconds(10));
+        PipeNames.UnlinkWorkerSocket(path);
+        Assert.That(PipeNames.Inspect(path), Is.Null);
+        client.WriteByte(42);
+        Assert.That(server.ReadByte(), Is.EqualTo(42));
+    }
+
+    [Test]
+    public void Only_the_socket_of_a_dead_host_is_reaped()
+    {
+        const string prefix = "beutl-ff-";
+        // Keep the socket path short even if the framework's temporary folder is long.
+        string folder = PipeNames.EnsurePrivateFolder("/tmp", "bt-" + Guid.NewGuid().ToString("N")[..8], UserId);
+        try
+        {
+            CheckReaping(folder, prefix);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void CheckReaping(string folder, string prefix)
+    {
+        string PathFor(int pid) => Path.Combine(folder, $"{prefix}{pid}-{Guid.NewGuid():N}");
+        string stale = PathFor(int.MaxValue);
+        string live = PathFor(Environment.ProcessId);
+        string file = PathFor(int.MaxValue);
+        string link = PathFor(int.MaxValue);
+        using var first = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        using var second = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        first.Bind(new UnixDomainSocketEndPoint(stale));
+        second.Bind(new UnixDomainSocketEndPoint(live));
+        File.WriteAllText(file, "not a socket");
+        File.CreateSymbolicLink(link, live);
+
+        PipeNames.ReapWorkerSockets(folder, prefix);
+
+        Assert.That(PipeNames.Inspect(stale), Is.Null);
+        Assert.That(PipeNames.Inspect(live)?.IsSocket, Is.True);
+        Assert.That(File.ReadAllText(file), Is.EqualTo("not a socket"));
+        Assert.That(new FileInfo(link).LinkTarget, Is.EqualTo(live));
+    }
+
+    [Test]
     public void The_limits_are_what_this_system_gives_a_socket_path()
     {
         int limit = SocketPathLimit();

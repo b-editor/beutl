@@ -249,14 +249,14 @@ public sealed class FFmpegWorkerProcess : IDisposable
         // On Unix the pipe is a domain socket at <temporary folder>/CoreFxPipe_<name>, and a socket's path holds 103 characters on macOS
         // and 107 on Linux. The name is short, and where the temporary folder is too long for it PipeNames puts the pipe in a short
         // folder of its own (#5822). The worker connects to whatever it gives, a name or a path.
-        _pipeName = PipeNames.Resolve($"beutl-ff-{Guid.NewGuid():N}");
+        _pipeName = PipeNames.ForWorker("beutl-ff-");
 
         var pipeServer = new NamedPipeServerStream(
             _pipeName,
             PipeDirection.InOut,
             1,
             PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous);
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
         Process? process = null;
         FFmpegWorkerLogPump logPump;
 
@@ -281,6 +281,7 @@ public sealed class FFmpegWorkerProcess : IDisposable
             }
 
             await WaitForWorkerConnectionAsync(pipeServer, process, logPump, ct).ConfigureAwait(false);
+            PipeNames.UnlinkWorkerSocket(_pipeName);
         }
         catch (OperationCanceledException)
         {

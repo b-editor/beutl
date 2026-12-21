@@ -42,6 +42,75 @@ internal static partial class PipeNames
     private const UnixFileMode PermissionBits = (UnixFileMode)0x1FF;
     private const int NoSuchEntry = 2;
 
+    // A worker connects just once. Give both ends the absolute socket path even when it fits: Chromium may be
+    // started with a different TMPDIR, and the host can unlink the exact path as soon as it accepts the worker.
+    internal static string ForWorker(string prefix)
+    {
+        string name = $"{prefix}{Environment.ProcessId}-{Guid.NewGuid():N}";
+        if (OperatingSystem.IsWindows())
+        {
+            return name;
+        }
+
+        string resolved = Resolve(name);
+        bool moved = Path.IsPathRooted(resolved);
+        string path = moved ? resolved : Path.Combine(Path.GetTempPath(), RuntimePrefix + name);
+        ReapWorkerSockets(Path.GetDirectoryName(path)!, moved ? prefix : RuntimePrefix + prefix);
+        return path;
+    }
+
+    // If the host was killed before accept, only remove its own user's socket and only after its pid is gone.
+    // Connecting to test liveness would take the real worker's one connection.
+    [UnsupportedOSPlatform("windows")]
+    internal static void ReapWorkerSockets(string directory, string prefix)
+    {
+        try
+        {
+            uint user = GetEffectiveUserId();
+            foreach (string path in Directory.EnumerateFiles(directory, prefix + "*"))
+            {
+                ReadOnlySpan<char> suffix = Path.GetFileName(path).AsSpan(prefix.Length);
+                int dash = suffix.IndexOf('-');
+                if (dash > 0 && int.TryParse(suffix[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out int pid)
+                    && pid > 0 && Guid.TryParseExact(suffix[(dash + 1)..], "N", out _)
+                    && Signal(pid, 0) != 0 && Marshal.GetLastPInvokeError() == 3) // ESRCH
+                {
+                    UnlinkWorkerSocket(path, user);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // Failure to look for old sockets must not prevent a worker from starting.
+        }
+    }
+
+    [LibraryImport("libc", EntryPoint = "kill", SetLastError = true)]
+    private static partial int Signal(int pid, int signal);
+
+    internal static void UnlinkWorkerSocket(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            UnlinkWorkerSocket(path, GetEffectiveUserId());
+        }
+    }
+
+    private static void UnlinkWorkerSocket(string path, uint user)
+    {
+        try
+        {
+            if (Inspect(path) is { IsSocket: true } socket && socket.Owner == user)
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // The server still disposes the socket, and the next host can try again.
+        }
+    }
+
     /// <summary>
     /// The name to open the pipe called <paramref name="name"/> with, here and in the process that connects to it: the name itself
     /// where its socket fits in the temporary folder, and otherwise the path of the pipe in a private short folder.
@@ -201,7 +270,7 @@ internal static partial class PipeNames
     }
 
     /// <summary>What a path is, without following a link at its end.</summary>
-    internal readonly record struct UnixEntry(bool IsDirectory, uint Owner, UnixFileMode Permissions);
+    internal readonly record struct UnixEntry(bool IsDirectory, uint Owner, UnixFileMode Permissions, bool IsSocket = false);
 
     /// <summary>Looks at <paramref name="path"/> as <c>lstat</c> does, or gives null where there is nothing.</summary>
     /// <exception cref="IOException">The path cannot be examined.</exception>
@@ -228,6 +297,7 @@ internal static partial class PipeNames
         const uint AccessMask = 0x00020000; // ATTR_CMN_ACCESSMASK
         const uint NoFollow = 1; // FSOPT_NOFOLLOW
         const uint Directory = 2; // VDIR
+        const uint Socket = 6; // VSOCK
 
         var requested = new MacAttributeList { BitmapCount = 5, CommonAttributes = ObjectType | OwnerId | AccessMask };
         var found = new MacEntryAttributes();
@@ -237,7 +307,7 @@ internal static partial class PipeNames
             return error == NoSuchEntry ? null : throw Failed(path, error);
         }
 
-        return new UnixEntry(found.ObjectType == Directory, found.Owner, (UnixFileMode)found.Mode & PermissionBits);
+        return new UnixEntry(found.ObjectType == Directory, found.Owner, (UnixFileMode)found.Mode & PermissionBits, found.ObjectType == Socket);
     }
 
     private static UnixEntry? InspectOnLinux(string path)
@@ -247,6 +317,7 @@ internal static partial class PipeNames
         const uint Wanted = 0x1 | 0x2 | 0x8; // STATX_TYPE | STATX_MODE | STATX_UID
         const ushort TypeMask = 0xF000;
         const ushort DirectoryType = 0x4000;
+        const ushort SocketType = 0xC000;
 
         try
         {
@@ -261,7 +332,8 @@ internal static partial class PipeNames
                 throw new IOException($"The file system of '{path}' does not tell who owns it.");
             }
 
-            return new UnixEntry((found.Mode & TypeMask) == DirectoryType, found.Owner, (UnixFileMode)found.Mode & PermissionBits);
+            return new UnixEntry((found.Mode & TypeMask) == DirectoryType, found.Owner,
+                (UnixFileMode)found.Mode & PermissionBits, (found.Mode & TypeMask) == SocketType);
         }
         catch (EntryPointNotFoundException ex)
         {
