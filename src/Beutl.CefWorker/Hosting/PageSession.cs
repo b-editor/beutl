@@ -1284,18 +1284,21 @@ internal sealed class PageSession : IPageEvents
     // Two lists of warnings in order, each entry once: the first list first. Both lists are already bounded by PageWarnings.
     private static string[] MergeWarnings(IReadOnlyList<string> first, IReadOnlyList<string> second)
     {
-        if (second.Count == 0)
+        if (first.Count == 0 && second.Count == 0)
         {
-            return [.. first];
+            return [];
         }
 
-        if (first.Count == 0)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var merged = new List<string>(first.Count + second.Count);
+        foreach (string warning in first)
         {
-            return [.. second];
+            if (seen.Add(warning))
+            {
+                merged.Add(warning);
+            }
         }
 
-        var seen = new HashSet<string>(first, StringComparer.Ordinal);
-        var merged = new List<string>(first);
         foreach (string warning in second)
         {
             if (seen.Add(warning))
@@ -2308,10 +2311,37 @@ internal sealed class PageSession : IPageEvents
                 && !string.IsNullOrEmpty(source)
                 && line > 0
                 && !message.Contains(source, StringComparison.Ordinal)
-                ? $"console: {message} ({source}:{line})"
+                ? FormatUncaughtConsoleMessage(message, source, line)
                 : "console: " + message;
             _warnings.Add(text);
         }
+    }
+
+    // Keeps the script and line at the end even when the error message itself is longer than PageWarnings.MaxLength, so
+    // shortening the entry does not drop where the page threw.
+    private static string FormatUncaughtConsoleMessage(string message, string source, int line)
+    {
+        const string Prefix = "console: ";
+        const string Shortened = "... (shortened)";
+        string suffix = $" ({source}:{line})";
+        if (Prefix.Length + message.Length + suffix.Length <= PageWarnings.MaxLength)
+        {
+            return string.Concat(Prefix, message, suffix);
+        }
+
+        int budget = PageWarnings.MaxLength - Prefix.Length - Shortened.Length - suffix.Length;
+        if (budget < 32)
+        {
+            return string.Concat(Prefix, message, suffix);
+        }
+
+        int length = Math.Min(message.Length, budget);
+        if (length > 0 && char.IsHighSurrogate(message[length - 1]))
+        {
+            length--;
+        }
+
+        return string.Concat(Prefix, message.AsSpan(0, length), Shortened, suffix);
     }
 
     void IPageEvents.OnRenderProcessTerminated(int status, int errorCode, string? errorText)

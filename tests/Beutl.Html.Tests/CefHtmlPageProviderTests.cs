@@ -444,6 +444,66 @@ public sealed class CefHtmlPageProviderTests
         }
     }
 
+    // Repeated errors during load are deduplicated in the first frame rather than appearing twice.
+    [Test]
+    public void Repeated_load_warnings_are_reported_once()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <script>
+              console.error('repeated load error');
+              console.error('repeated load error');
+              window.__hf = { duration: 1, seek: function (t) { } };
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+
+        Assert.That(first.Warnings.Count(w => w == "console: repeated load error"), Is.EqualTo(1));
+    }
+
+    // A long uncaught error message is shortened while keeping its script path and line number.
+    [Test]
+    public void A_long_uncaught_load_error_keeps_its_source_and_line_when_shortened()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <script>
+              window.__hf = { duration: 1, seek: function (t) { } };
+              throw new Error('x'.repeat(600));
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+
+        string[] uncaught = [.. first.Warnings.Where(w => w.StartsWith("console: Uncaught Error:", StringComparison.Ordinal))];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(uncaught, Has.Length.EqualTo(1));
+            Assert.That(uncaught[0], Does.Contain("... (shortened)"));
+            Assert.That(uncaught[0], Does.Match(@"\(index\.html:\d+\)$"));
+            Assert.That(uncaught[0].Length, Is.LessThanOrEqualTo(500));
+            Assert.That(uncaught[0], Does.Not.Contain("hc-"));
+            Assert.That(uncaught[0], Does.Not.Contain(".invalid"));
+        }
+    }
+
     // The page throws in its seek after half a second and writes an error to the console in every seek, and neither stops the frame.
     [Test]
     public void A_frame_comes_with_what_the_page_reported_and_with_the_pages_own_paths()

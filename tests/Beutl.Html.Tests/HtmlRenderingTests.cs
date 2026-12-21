@@ -213,6 +213,7 @@ public class HtmlRenderingTests
                 <body>
                 <script>
                   console.error('load failed');
+                  console.error('load failed');
                   window.__hf = {
                     duration: 1,
                     seek: function (t) { if (t > 0.5) console.error('seek failed'); }
@@ -234,8 +235,8 @@ public class HtmlRenderingTests
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(page.Warnings, Has.Some.EqualTo("console: load failed"));
-                Assert.That(atStart.Warnings, Has.Some.EqualTo("console: load failed"));
+                Assert.That(page.Warnings.Count(w => w == "console: load failed"), Is.EqualTo(1));
+                Assert.That(atStart.Warnings.Count(w => w == "console: load failed"), Is.EqualTo(1));
                 Assert.That(later.Warnings, Has.Some.EqualTo("console: seek failed"));
                 Assert.That(later.Warnings, Has.None.EqualTo("console: load failed"));
             }
