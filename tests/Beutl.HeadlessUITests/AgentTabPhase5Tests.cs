@@ -36,6 +36,23 @@ namespace Beutl.HeadlessUITests;
 public sealed class AgentTabPhase5Tests
 {
     [AvaloniaTest]
+    public void Running_tool_keeps_the_language_of_the_timeline_when_the_event_uses_another_culture()
+    {
+        using var ui = new JapaneseDock();
+        var timeline = new AgentThreadTimeline();
+        string expected = string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, "render_storyboard");
+        var thread = Guid.NewGuid();
+        var turn = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        timeline.ApplyEntry(new AgentUserMessage(thread, turn, now, "Render", []));
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        timeline.ApplyEntry(new AgentToolCallStarted(thread, turn, now, "tool1", "render_storyboard", "beutl"));
+
+        Assert.That(timeline.Items.OfType<AgentToolItem>().Single().Heading, Is.EqualTo(expected));
+        Assert.That(timeline.LiveStatus, Is.EqualTo(expected));
+    }
+
+    [AvaloniaTest]
     public async Task ToolDetailsScrollLazilyShimmerUsesAbsoluteCoordinatesAndWideLayoutCentersAt740()
     {
         using var ui = new JapaneseDock();
