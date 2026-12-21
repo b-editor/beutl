@@ -789,6 +789,33 @@ public sealed class AgentTabViewModelTests
     }
 
     [Test]
+    public async Task A_window_opened_during_a_sweep_protects_its_queued_attachments_until_it_closes()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        await workspace.ThreadSessions.DisposeAsync();
+        string path = Path.Combine(workspace.Root, ".agent-attachments.lock");
+        Task<AgentThreadSessionHub> opening;
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            opening = Task.Run(() =>
+            {
+                started.SetResult();
+                return new AgentThreadSessionHub(workspace.Root);
+            });
+            await started.Task;
+            await Task.WhenAny(opening, Task.Delay(100));
+        }
+
+        await using var window = await opening.WaitAsync(TimeSpan.FromSeconds(5));
+        var queued = await workspace.SavePastedTextAsync("Queued", default);
+        AgentAttachmentSweep.Run(path);
+        Assert.That(File.Exists(queued.Path), Is.True);
+        await window.DisposeAsync();
+        Assert.That(File.Exists(queued.Path), Is.False);
+    }
+
+    [Test]
     public async Task The_last_window_sweeps_deleted_threads_and_keeps_forks_other_drafts_and_user_files()
     {
         await using var workspace = new AgentTabTestWorkspace();

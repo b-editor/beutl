@@ -16,10 +16,22 @@ internal static partial class AgentAttachmentSweep
         try
         {
             Directory.CreateDirectory(home);
-            // A read-only handle requests a shared lock even on Unix, where an unrestricted
-            // read/write share can skip locking entirely.
-            return File.Open(Path.Combine(home, ".agent-attachments.lock"), FileMode.OpenOrCreate, FileAccess.Read,
-                FileShare.Read);
+            string path = Path.Combine(home, ".agent-attachments.lock");
+            while (true)
+            {
+                try
+                {
+                    // A read-only handle requests a shared lock even on Unix, where an unrestricted
+                    // read/write share can skip locking entirely.
+                    return File.Open(path, FileMode.OpenOrCreate, FileAccess.Read, FileShare.Read);
+                }
+                catch (IOException ex) when (IsContention(ex))
+                {
+                    // A closing window is sweeping on a background thread. Wait for its exclusive
+                    // lease, or the new window's queued attachments would be exposed to later sweeps.
+                    Thread.Sleep(25);
+                }
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -27,6 +39,11 @@ internal static partial class AgentAttachmentSweep
             return null;
         }
     }
+
+    // .NET reports ERROR_SHARING_VIOLATION on Windows and EWOULDBLOCK on Unix.
+    private static bool IsContention(IOException exception)
+        => exception.HResult == (OperatingSystem.IsWindows() ? unchecked((int)0x80070020)
+            : OperatingSystem.IsMacOS() || OperatingSystem.IsFreeBSD() ? 35 : 11);
 
     internal static void Run(string leasePath)
     {
