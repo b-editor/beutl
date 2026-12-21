@@ -368,6 +368,7 @@ public sealed partial class Reconciler
 
     private void CompareObject(
         ObjectLookup objects,
+        Lazy<Dictionary<Guid, JsonObject>> appliedObjects,
         JsonObject current,
         JsonObject desired,
         string path,
@@ -390,15 +391,15 @@ public sealed partial class Reconciler
 
             if (currentNode is JsonObject currentObject && pair.Value is JsonObject desiredObject)
             {
-                CompareObject(objects, currentObject, desiredObject, childPath, changes, validation);
+                CompareObject(objects, appliedObjects, currentObject, desiredObject, childPath, changes, validation);
             }
             else if (currentNode is JsonArray currentArray && pair.Value is JsonArray desiredArray)
             {
-                CompareArray(objects, currentArray, desiredArray, childPath, changes, validation);
+                CompareArray(objects, appliedObjects, currentArray, desiredArray, childPath, changes, validation);
             }
             else if (currentNode is null && pair.Value is JsonArray addedArray && CollectionReconciler.IsIdentityArray(addedArray))
             {
-                CompareArray(objects, [], addedArray, childPath, changes, validation);
+                CompareArray(objects, appliedObjects, [], addedArray, childPath, changes, validation);
             }
             else if (!JsonEquals(currentNode, pair.Value))
             {
@@ -416,9 +417,19 @@ public sealed partial class Reconciler
         {
             if (!ShouldSkip(pair.Key) && !desired.ContainsKey(pair.Key))
             {
+                // Some missing members clear (lists and nullable targets), while others keep their value.
+                // Consult the result of applying the document only when it actually omits a member.
+                if (Guid.TryParse(targetId, out Guid id)
+                    && appliedObjects.Value.TryGetValue(id, out JsonObject? applied)
+                    && applied.TryGetPropertyValue(pair.Key, out JsonNode? kept)
+                    && JsonEquals(pair.Value, kept))
+                {
+                    continue;
+                }
+
                 if (pair.Value is JsonArray removedArray && CollectionReconciler.IsIdentityArray(removedArray))
                 {
-                    CompareArray(objects, removedArray, [], $"{path}/{pair.Key}", changes, validation);
+                    CompareArray(objects, appliedObjects, removedArray, [], $"{path}/{pair.Key}", changes, validation);
                 }
                 else
                 {
@@ -435,6 +446,7 @@ public sealed partial class Reconciler
 
     private void CompareArray(
         ObjectLookup objects,
+        Lazy<Dictionary<Guid, JsonObject>> appliedObjects,
         JsonArray current,
         JsonArray desired,
         string path,
@@ -459,6 +471,8 @@ public sealed partial class Reconciler
         Dictionary<Guid, (int Index, JsonObject Node)> currentById = IndexById(current);
         Dictionary<Guid, (int Index, JsonObject Node)> desiredById = IndexById(desired);
 
+        // Absolute indices shift on insertion or removal. Only compare the order of surviving siblings.
+        using var survivors = currentById.Keys.Where(desiredById.ContainsKey).GetEnumerator();
         foreach (KeyValuePair<Guid, (int Index, JsonObject Node)> desiredItem in desiredById)
         {
             if (!currentById.TryGetValue(desiredItem.Key, out (int Index, JsonObject Node) currentItem))
@@ -473,7 +487,7 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            if (currentItem.Index != desiredItem.Value.Index)
+            if (survivors.MoveNext() && survivors.Current != desiredItem.Key)
             {
                 changes.Add(new ChangeSetEntry(
                     ChangeOperations.MoveChild,
@@ -484,7 +498,7 @@ public sealed partial class Reconciler
                     desiredItem.Value.Index));
             }
 
-            CompareObject(objects, currentItem.Node, desiredItem.Value.Node, $"{path}[Id={desiredItem.Key}]", changes, validation);
+            CompareObject(objects, appliedObjects, currentItem.Node, desiredItem.Value.Node, $"{path}[Id={desiredItem.Key}]", changes, validation);
         }
 
         foreach (KeyValuePair<Guid, (int Index, JsonObject Node)> currentItem in currentById)

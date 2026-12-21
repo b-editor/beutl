@@ -107,6 +107,7 @@ public sealed class ApplyEditLayersByIdTests
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(scene.Layers, Has.Count.EqualTo(1));
             Assert.That(scene.Layers[0], Is.SameAs(layer));
+            Assert.That(result.Value!.ChangeCount, Is.Zero);
             Assert.That(layer.IsAudioMuted.Value, Is.True);
             Assert.That(layer.IsVideoMuted.Value, Is.True);
             Assert.That(layer.IsSolo.Value, Is.True);
@@ -263,7 +264,8 @@ public sealed class ApplyEditLayersByIdTests
         {
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(scene.Layers, Is.EqualTo(new[] { layers[0], layers[2] }).Using<TimelineLayer>(ReferenceEquals));
-            Assert.That(operations, Does.Contain("RemoveCollectionRangeOperation"));
+            Assert.That(operations, Is.EqualTo(new[] { "RemoveCollectionRangeOperation" }));
+            Assert.That(result.Value!.ChangeCount, Is.EqualTo(1));
             Assert.That(operations, Has.None.EqualTo("InsertCollectionRangeOperation"));
         });
 

@@ -40,18 +40,13 @@ internal sealed partial class DeclarativeDocumentApplier
             return;
         }
 
-        var desiredIds = new HashSet<Guid>();
-        // The items before desiredIndex are the ones already placed, so the next one sits at desiredIndex or after it,
-        // and scanning from there finds what scanning from the start would. Only a repeated Id, which a corrupted
-        // project can hold, moves a placed item back, so from then on every scan starts over.
-        bool repeatedId = false;
-        for (int desiredIndex = 0; desiredIndex < desired.Count; desiredIndex++)
+        // Remove omissions first so the retained suffix slides into place without recording moves.
+        var retained = new HashSet<Guid>();
+        for (int index = 0; index < desired.Count; index++)
         {
-            if (desired[desiredIndex] is not JsonObject itemJson)
+            if (desired[index] is not JsonObject itemJson)
             {
-                // Silently skipping a non-object entry would leave its Id uncollected, so the
-                // removal pass below would then delete other existing children — reject instead.
-                string entryPath = CreateIdentityListItemPath(fieldName, desiredIndex);
+                string entryPath = CreateIdentityListItemPath(fieldName, index);
                 throw new ReconcileException(new ToolError(
                     ErrorCode.ValidationRejected,
                     $"Identity array entry at '{entryPath}' is not an object.",
@@ -59,6 +54,23 @@ internal sealed partial class DeclarativeDocumentApplier
                     "Each identity-array member must be a JSON object with an optional Id; remove null/primitive entries."));
             }
 
+            if (CollectionReconciler.TryGetId(itemJson, out Guid id)) retained.Add(id);
+        }
+
+        for (int index = list.Count - 1; index >= 0; index--)
+        {
+            if (list[index] is CoreObject item && !retained.Contains(item.Id.Value))
+                list.RemoveAt(index);
+        }
+
+        var desiredIds = new HashSet<Guid>();
+        // The items before desiredIndex are the ones already placed, so the next one sits at desiredIndex or after it,
+        // and scanning from there finds what scanning from the start would. Only a repeated Id, which a corrupted
+        // project can hold, moves a placed item back, so from then on every scan starts over.
+        bool repeatedId = false;
+        for (int desiredIndex = 0; desiredIndex < desired.Count; desiredIndex++)
+        {
+            var itemJson = (JsonObject)desired[desiredIndex]!;
             CoreObject item = ApplyOrCreateListItem(
                 list,
                 elementBaseType,
@@ -70,14 +82,6 @@ internal sealed partial class DeclarativeDocumentApplier
                 out int currentIndex);
             repeatedId |= !desiredIds.Add(item.Id.Value);
             PlaceListItem(list, item, currentIndex, desiredIndex);
-        }
-
-        for (int index = list.Count - 1; index >= 0; index--)
-        {
-            if (list[index] is CoreObject item && !desiredIds.Contains(item.Id.Value))
-            {
-                list.RemoveAt(index);
-            }
         }
 
         ValidateFlowOperatorPortalPairing(owner, list);

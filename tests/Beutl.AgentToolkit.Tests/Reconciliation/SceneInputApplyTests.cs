@@ -196,6 +196,26 @@ public sealed class SceneInputApplyTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Removing_an_input_names_only_the_links_left_in_the_result(bool unlink)
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (_, _, _, TextBlock text) = AddLinkedInput(session);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        JsonObject desired = session.Documents.Read(session.Scene);
+        desired.Remove(nameof(Scene.Inputs));
+        if (unlink) desired["Elements"]![0]!["Objects"]![0]!.AsObject().Remove("Expressions");
+
+        var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(session.Scene.Inputs, Is.Empty);
+        Assert.That(result.Value!.Validation!.Any(v => v.Status == ValidationStatus.Warning
+            && v.Message!.Contains($"{text.Id.Value}.Text")), Is.EqualTo(!unlink));
+    }
+
     [Test]
     public void Full_document_omitting_the_inputs_clears_them()
     {

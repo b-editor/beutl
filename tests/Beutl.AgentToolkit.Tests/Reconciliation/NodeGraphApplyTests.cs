@@ -51,6 +51,33 @@ public sealed class NodeGraphApplyTests
         });
     }
 
+    [Test]
+    public void Renaming_a_node_keeps_the_graph_and_both_nodes()
+    {
+        (Scene scene, NodeGraphDrawable drawable) = CreateScene(typeof(TransformNode));
+        GraphModel graph = drawable.Model.Value!;
+        GraphNode first = graph.Nodes.Single();
+        var second = new TextNode();
+        graph.Nodes.Add(second);
+        var output = new OutputNode();
+        graph.Nodes.Add(output);
+        Connection link = graph.Connect(output.InputPort, second.Output);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        FindObject(document, first.Id.Value)["Name"] = "Moved";
+
+        var result = session.CreateEditTools().ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(graph.Nodes[0], Is.SameAs(first));
+        Assert.That(graph.Nodes[1], Is.SameAs(second));
+        Assert.That(graph.AllConnections.Single(), Is.SameAs(link));
+        Assert.That(link.Input.Value.Value, Is.SameAs(output.InputPort));
+        Assert.That(link.Output.Value.Value, Is.SameAs(second.Output));
+        Assert.That(first.Name.Value, Is.EqualTo("Moved"));
+        Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
+    }
+
     // On a port whose value the current document writes, on a new object, and on the port of a new node.
     [TestCase("port")]
     [TestCase("new object")]

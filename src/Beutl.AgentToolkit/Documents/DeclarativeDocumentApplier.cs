@@ -13,6 +13,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
 using Beutl.Media;
+using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -625,6 +626,28 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         payload.Remove("Expressions");
         payload.Remove("Uri");
 
+        // A new or rewired graph needs one deserialization scope to resolve both ends of each link.
+        // With unchanged wiring, keep the live connections and edit the existing nodes in place.
+        bool keepWiring = !isNew && target is GraphModel
+            && JsonNode.DeepEquals(SerializeCurrent(target)[nameof(GraphModel.AllConnections)], desired[nameof(GraphModel.AllConnections)]);
+        if (keepWiring)
+        {
+            payload.Remove(nameof(GraphModel.Nodes));
+            payload.Remove(nameof(GraphModel.AllConnections));
+        }
+
+        if (!isNew && target is GraphNode)
+        {
+            JsonObject current = SerializeCurrent(target);
+            // Nodes populate their own ports and backing objects. Re-reading one can replace
+            // its brushes or drop its resolved port references even when nothing changed.
+            foreach ((string key, JsonNode? value) in current)
+            {
+                if (value is JsonArray or JsonObject && JsonNode.DeepEquals(value, payload[key]))
+                    payload.Remove(key);
+            }
+        }
+
         // A list saved as a base field, like GraphNode.Items, stays in the payload: its owner reads it, as a node its ports by name.
         foreach (IListProperty listProperty in target.Properties.OfType<IListProperty>().Where(list => !target.IsBaseField(list)))
         {
@@ -665,6 +688,12 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 modelAfterPopulate.SourceChanged();
                 regeneratedModelChildren = true;
             }
+        }
+
+        if (keepWiring && target is GraphModel graph)
+        {
+            if (desired.TryGetPropertyValue(nameof(GraphModel.Nodes), out JsonNode? nodes))
+                ApplyIdentityList(graph.Nodes, typeof(GraphNode), graph.Nodes.Name, RequireArrayMember(nodes, graph.Nodes.Name), graph);
         }
 
         ApplyListProperties(target, desired, isNew, skipProperty: regeneratedModelChildren ? nameof(Group3D.Children) : null);
