@@ -586,6 +586,25 @@ public sealed class PackageInstallerDisposeTests
         internal override long DrainDeadlineMilliseconds => 500;
     }
 
+    [Test]
+    public async Task Archive_timeout_survives_both_the_download_and_the_install_proxy()
+    {
+        await using var installer = CreateInstaller(new TimeoutHandler());
+        Task operation = installer.TrackInstallOperationAsync(() => installer.DownloadPackageFile(
+            new PackageInstallContext("Beutl.Package.Timeout", "1.0.0", "https://example.com/package.nupkg"),
+            cancellationToken: CancellationToken.None));
+
+        var error = await Assert.CatchAsync<OperationCanceledException>(() => operation);
+        Assert.That(error!.InnerException, Is.TypeOf<TimeoutException>());
+        Assert.That(operation.IsFaulted, Is.True);
+    }
+
+    private sealed class TimeoutHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => throw new TaskCanceledException("Request timed out.", new TimeoutException());
+    }
+
     private sealed class BlockingHandler : HttpMessageHandler
     {
         private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);

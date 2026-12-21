@@ -335,7 +335,7 @@ public partial class PackageInstaller
                 proxy.TrySetResult();
             }
         }
-        catch (OperationCanceledException ex)
+        catch (OperationCanceledException ex) when (ex.InnerException is not TimeoutException)
         {
             if (_shutdownFallbackPublicationEnabled)
                 shutdownFallback?.Invoke();
@@ -409,7 +409,7 @@ public partial class PackageInstaller
             await operation().ConfigureAwait(false);
             proxy.TrySetResult();
         }
-        catch (OperationCanceledException ex)
+        catch (OperationCanceledException ex) when (ex.InnerException is not TimeoutException)
         {
             proxy.TrySetCanceled(ex.CancellationToken);
         }
@@ -426,7 +426,7 @@ public partial class PackageInstaller
             T result = await operation().ConfigureAwait(false);
             proxy.TrySetResult(result);
         }
-        catch (OperationCanceledException ex)
+        catch (OperationCanceledException ex) when (ex.InnerException is not TimeoutException)
         {
             proxy.TrySetCanceled(ex.CancellationToken);
         }
