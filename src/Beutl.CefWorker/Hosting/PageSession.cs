@@ -571,6 +571,23 @@ internal sealed class PageSession : IPageEvents
               return nativeCancel.call(window, handle);
             };
           }
+          // The next tick may fall between this probe and the paint even if no tick fell between probes.
+          // Browser interval and timeout ids share a pool, so either clear function can cancel an interval.
+          var intervals = new Set();
+          var setIntervalNative = window.setInterval;
+          window.setInterval = function () {
+            var id = setIntervalNative.apply(this, arguments);
+            intervals.add(id);
+            return id;
+          };
+          ['clearInterval', 'clearTimeout'].forEach(function (key) {
+            var clear = window[key];
+            window[key] = function (id) {
+              var result = clear.apply(this, arguments);
+              intervals.delete(id);
+              return result;
+            };
+          });
           // A box that is observed is laid out again after a seek in a callback that runs in the frame, so a page that observes boxes cannot
           // be told either.
           ['ResizeObserver', 'IntersectionObserver'].forEach(function (key) {
@@ -668,6 +685,7 @@ internal sealed class PageSession : IPageEvents
               var all = document.getElementsByTagName('*');
               for (var a = 0; a < all.length; a++) if (all[a].shadowRoot) { opaque = 'shadow tree'; return { why: opaque }; }
             }
+            if (intervals.size > 0) return { why: 'the page has a running interval' };
             if (pendingFrames.size > 0) return { why: 'an animation frame of the page is pending' };
             if (document.fonts && document.fonts.status !== 'loaded') return { why: 'fonts' };
             var images = document.images;
