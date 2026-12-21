@@ -64,18 +64,19 @@ public sealed class FrameProviderRenderTargetRetentionTests
             for (int frame = 0; frame < renderedFrameCount; frame++)
             {
                 renderer.Render(renderer.Compositor.EvaluateGraphics(MediaTime.FromSeconds(frame / 30d)));
+                if ((frame + 1) % RetainedRenderTargetCheckpoint.DefaultReleaseInterval != 0) continue;
+
+                using Bitmap before = renderer.Snapshot();
+                long released = renderer.ReleaseRetainedRenderTargets();
+                using Bitmap after = renderer.Snapshot();
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(released, Is.GreaterThan(0));
+                    Assert.That(renderer.RetainedRenderTargetBytes, Is.Zero);
+                    Assert.That(after.GetPixelSpan().SequenceEqual(before.GetPixelSpan()), Is.True, $"Frame {frame}");
+                });
             }
-
-            using Bitmap before = renderer.Snapshot();
-
-            long released = renderer.ReleaseRetainedRenderTargets();
-            using Bitmap after = renderer.Snapshot();
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(released, Is.GreaterThan(0));
-                Assert.That(after.GetPixelSpan().ToArray(), Is.EqualTo(before.GetPixelSpan().ToArray()));
-            });
         });
     }
 
