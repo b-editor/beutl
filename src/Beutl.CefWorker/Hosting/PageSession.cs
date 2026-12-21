@@ -847,12 +847,6 @@ internal sealed class PageSession : IPageEvents
     private readonly DevToolsObserver _observer;
     private readonly Dictionary<int, TaskCompletionSource<JsonDocument>> _pending = [];
     private readonly PageWarnings _warnings = new();
-    // What the page reported while it last loaded (its load errors, and what its frame contract was missing), kept until the next
-    // frame is drawn, which is the first chance a result has to carry it.
-    private string[] _pendingLoadWarnings = [];
-    // Set while the warnings of a load are still to be delivered with the next frame: the first render after it must keep what was
-    // collected, while every later render starts from a clean list as before.
-    private bool _afterLoad;
     private unsafe cef_browser_t* _browser;
     private unsafe cef_browser_host_t* _host;
     private unsafe cef_registration_t* _registration;
@@ -978,9 +972,7 @@ internal sealed class PageSession : IPageEvents
 
     private async Task<PageInfo> LoadAsync(CancellationToken ct)
     {
-        _warnings.Clear();
-        _pendingLoadWarnings = [];
-        _afterLoad = false;
+        _warnings.BeginLoad();
         _load = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await CallAsync("Page.navigate", $"{{\"url\":{JsonSerializer.Serialize(_files.EntryUrl)}}}", ct);
         bool loaded = await WaitAsync(_load.Task, ct, _options.ReadyTimeout, "the page to load");
@@ -992,10 +984,7 @@ internal sealed class PageSession : IPageEvents
         PageInfo info = await WaitForFrameContractAsync(ct);
         // What the page said while it loaded, and what its frame contract was missing: both are said once with the first frame that
         // draws the page, and in that order, so that the cause is before the symptom.
-        string[] loadWarnings = MergeWarnings(_warnings.TakeAll(), info.Warnings);
-        _pendingLoadWarnings = loadWarnings;
-        _afterLoad = true;
-        return info with { Warnings = loadWarnings };
+        return info with { Warnings = _warnings.CompleteLoad(info.Warnings) };
     }
 
     private async Task<PageInfo> WaitForFrameContractAsync(CancellationToken ct)
@@ -1167,19 +1156,14 @@ internal sealed class PageSession : IPageEvents
             throw new ArgumentOutOfRangeException(nameof(capacity), $"The frame needs {needed} bytes.");
         }
 
-        if (!_afterLoad)
-        {
-            _warnings.Clear();
-        }
-
-        _afterLoad = false;
+        _warnings.BeginRender();
         // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
         _exporter?.ReleaseExported();
         var watch = Stopwatch.StartNew();
         await SeekAsync(seconds, variablesJson, ct);
         // A reload for new variables captured its own load warnings; the renders after this one must not keep what the page
         // reported while this one was drawn.
-        _afterLoad = false;
+        _warnings.ClearAfterLoad();
 
         string selected = SerializeSelection(selection);
         // After the seek, which can build the clips of the page, and before the paint that shows them.
@@ -1200,7 +1184,7 @@ internal sealed class PageSession : IPageEvents
             && string.Equals(record.Doc, stable.Doc, StringComparison.Ordinal))
         {
             return new PageFrameResult(
-                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, TakeFrameWarnings(), Stamp: since, Unchanged: true);
+                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.TakeFrameWarnings(), Stamp: since, Unchanged: true);
         }
 
         if (backdrop is not null)
@@ -1266,47 +1250,7 @@ internal sealed class PageSession : IPageEvents
             _paints[selected] = new PaintRecord(stamp, painted.Doc, painted.Epoch);
         }
 
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, TakeFrameWarnings(), _exported, stamp);
-    }
-
-    // What the page reported while it loaded, and what was reported while this frame was drawn, in that order and without repeating
-    // what both said. The load warnings are handed over only once: the frame that followed the load is the one that shows them.
-    private string[] TakeFrameWarnings()
-    {
-        string[] load = _pendingLoadWarnings;
-        _pendingLoadWarnings = [];
-        _afterLoad = false;
-        string[] frame = _warnings.ToArray();
-        return MergeWarnings(load, frame);
-    }
-
-    // Two lists of warnings in order, each entry once: the first list first. Both lists are already bounded by PageWarnings.
-    private static string[] MergeWarnings(IReadOnlyList<string> first, IReadOnlyList<string> second)
-    {
-        if (first.Count == 0 && second.Count == 0)
-        {
-            return [];
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var merged = new List<string>(first.Count + second.Count);
-        foreach (string warning in first)
-        {
-            if (seen.Add(warning))
-            {
-                merged.Add(warning);
-            }
-        }
-
-        foreach (string warning in second)
-        {
-            if (seen.Add(warning))
-            {
-                merged.Add(warning);
-            }
-        }
-
-        return [.. merged];
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.TakeFrameWarnings(), _exported, stamp);
     }
 
     // The watch of the document says whether it is as it was at the question before. Null where there is no watch, which is a page
@@ -1408,11 +1352,10 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _afterLoad = false;
-        _warnings.Clear();
+        _warnings.BeginAuxiliaryQuery();
         await SeekAsync(seconds, variablesJson, ct);
         // A reload for new variables leaves its own load warnings for the next frame; what the query said is not the frame's.
-        _afterLoad = false;
+        _warnings.ClearAfterLoad();
 
         // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
         if (_isolationApplied)
@@ -1635,13 +1578,12 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _afterLoad = false;
-        _warnings.Clear();
+        _warnings.BeginAuxiliaryQuery();
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {
             await ReloadAsync(variablesJson, ct);
             // A reload for new variables leaves its own load warnings for the next frame; what the measure said is not the frame's.
-            _afterLoad = false;
+            _warnings.ClearAfterLoad();
         }
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
@@ -2304,43 +2246,8 @@ internal sealed class PageSession : IPageEvents
         // CEF's log severities: 3 is a warning, 4 an error.
         if (level >= 4 && message is not null)
         {
-            // An uncaught script error comes with the URL of the script and the line it is on, which is where a page's author looks.
-            // The worker's own origin in it is taken off where the warnings are handed to the host, as it is for a stack.
-            string text = message.StartsWith("Uncaught ", StringComparison.Ordinal)
-                && !string.IsNullOrEmpty(source)
-                && line > 0
-                && !message.Contains(source, StringComparison.Ordinal)
-                ? FormatUncaughtConsoleMessage(message, source, line)
-                : "console: " + message;
-            _warnings.Add(text);
+            _warnings.AddConsoleError(message, source, line);
         }
-    }
-
-    // Keeps the script and line at the end even when the error message itself is longer than PageWarnings.MaxLength, so
-    // shortening the entry does not drop where the page threw.
-    private static string FormatUncaughtConsoleMessage(string message, string source, int line)
-    {
-        const string Prefix = "console: ";
-        const string Shortened = "... (shortened)";
-        string suffix = $" ({source}:{line})";
-        if (Prefix.Length + message.Length + suffix.Length <= PageWarnings.MaxLength)
-        {
-            return string.Concat(Prefix, message, suffix);
-        }
-
-        int budget = PageWarnings.MaxLength - Prefix.Length - Shortened.Length - suffix.Length;
-        if (budget < 32)
-        {
-            return string.Concat(Prefix, message, suffix);
-        }
-
-        int length = Math.Min(message.Length, budget);
-        if (length > 0 && char.IsHighSurrogate(message[length - 1]))
-        {
-            length--;
-        }
-
-        return string.Concat(Prefix, message.AsSpan(0, length), Shortened, suffix);
     }
 
     void IPageEvents.OnRenderProcessTerminated(int status, int errorCode, string? errorText)

@@ -105,4 +105,127 @@ public class PageWarningsTests
         Assert.That(all, Has.Length.EqualTo(PageWarnings.MaxCount + 1));
         Assert.That(all[^1], Is.EqualTo($"{Writers * PerWriter - PageWarnings.MaxCount} more warnings were left out."));
     }
+
+    [Test]
+    public void TakeAll_returns_snapshot_with_omission_note_and_clears_buffer()
+    {
+        var warnings = new PageWarnings();
+        for (int i = 0; i < PageWarnings.MaxCount + 2; i++)
+        {
+            warnings.Add($"entry {i}");
+        }
+
+        string[] drained = warnings.TakeAll();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(drained, Has.Length.EqualTo(PageWarnings.MaxCount + 1));
+            Assert.That(drained[^1], Is.EqualTo("2 more warnings were left out."));
+            Assert.That(warnings.ToArray(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Load_warnings_are_delivered_once_before_frame_warnings_and_deduplicated()
+    {
+        var warnings = new PageWarnings();
+        warnings.Add("stale");
+        warnings.BeginLoad();
+        warnings.Add("console: load failed");
+        warnings.Add("console: load failed");
+        warnings.Add("contract missing");
+
+        string[] load = warnings.CompleteLoad(["contract missing", "contract detail"]);
+        Assert.That(load, Is.EqualTo(new[] { "console: load failed", "contract missing", "contract detail" }));
+
+        warnings.Add("console: post-load");
+        warnings.BeginRender();
+        warnings.Add("console: load failed");
+        warnings.Add("console: frame");
+        warnings.ClearAfterLoad();
+
+        string[] firstFrame = warnings.TakeFrameWarnings();
+        Assert.That(firstFrame, Is.EqualTo(new[]
+        {
+            "console: load failed",
+            "contract missing",
+            "contract detail",
+            "console: post-load",
+            "console: frame",
+        }));
+
+        warnings.BeginRender();
+        Assert.That(warnings.TakeFrameWarnings(), Is.Empty);
+    }
+
+    [Test]
+    public void Auxiliary_query_preserves_pending_load_warnings_for_next_render()
+    {
+        var warnings = new PageWarnings();
+        warnings.BeginLoad();
+        warnings.Add("console: load boom");
+        warnings.CompleteLoad([]);
+
+        warnings.BeginAuxiliaryQuery();
+        warnings.Add("console: query noise");
+        warnings.ClearAfterLoad();
+
+        warnings.BeginRender();
+        Assert.That(warnings.TakeFrameWarnings(), Is.EqualTo(new[] { "console: load boom" }));
+    }
+
+    [Test]
+    public void MergeWarnings_handles_empty_inputs_and_deduplicates_both_lists()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(PageWarnings.MergeWarnings([], []), Is.Empty);
+            Assert.That(
+                PageWarnings.MergeWarnings(["a", "a", "b"], ["b", "c", "c"]),
+                Is.EqualTo(new[] { "a", "b", "c" }));
+        });
+    }
+
+    [Test]
+    public void AddConsoleError_formats_short_and_long_uncaught_errors_preserving_source_location()
+    {
+        var warnings = new PageWarnings();
+        warnings.AddConsoleError("boom", "script.js", 12);
+        warnings.AddConsoleError("Uncaught Error: fail", "script.js", 12);
+        warnings.AddConsoleError("Uncaught Error at script.js:9", "script.js", 9);
+        warnings.AddConsoleError("Uncaught Error: no source", null, 5);
+        warnings.AddConsoleError("Uncaught Error: bad line", "script.js", 0);
+
+        string longMessage = "Uncaught Error: " + new string('x', PageWarnings.MaxLength + 100);
+        warnings.AddConsoleError(longMessage, "script.js", 42);
+
+        const string Prefix = "console: ";
+        const string Shortened = "... (shortened)";
+        const string Suffix = " (script.js:42)";
+        int budget = PageWarnings.MaxLength - Prefix.Length - Shortened.Length - Suffix.Length;
+        string surrogateBoundary = new string('a', budget - 1) + "\U0001F600" + new string('b', 100);
+        warnings.AddConsoleError(surrogateBoundary, "script.js", 42);
+        string uncaughtSurrogate = "Uncaught " + new string('a', budget - 10) + "\U0001F600" + new string('b', 100);
+        warnings.AddConsoleError(uncaughtSurrogate, "script.js", 42);
+
+        string longSource = new string('s', PageWarnings.MaxLength);
+        warnings.AddConsoleError("Uncaught Error: tiny budget", longSource, 7);
+
+        string[] entries = warnings.ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(entries[0], Is.EqualTo("console: boom"));
+            Assert.That(entries[1], Is.EqualTo("console: Uncaught Error: fail (script.js:12)"));
+            Assert.That(entries[2], Is.EqualTo("console: Uncaught Error at script.js:9"));
+            Assert.That(entries[3], Is.EqualTo("console: Uncaught Error: no source"));
+            Assert.That(entries[4], Is.EqualTo("console: Uncaught Error: bad line"));
+            Assert.That(entries[5].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
+            Assert.That(entries[5], Does.EndWith("... (shortened) (script.js:42)"));
+            Assert.That(entries[6], Does.StartWith("console: "));
+            Assert.That(entries[7].Length, Is.LessThanOrEqualTo(PageWarnings.MaxLength));
+            Assert.That(entries[7], Does.EndWith("... (shortened) (script.js:42)"));
+            Assert.That(entries[7].Any(char.IsHighSurrogate), Is.False);
+            Assert.That(entries[8], Does.EndWith("... (shortened)"));
+        });
+    }
 }
