@@ -612,6 +612,32 @@ public sealed class HtmlClipPropertiesEditorTests
     }
 
     [AvaloniaTest]
+    public void Failed_read_is_not_cached_and_reset_retries_once_file_is_readable()
+    {
+        string lockedPath = WritePage("transient-lock", """[{"id":"size","type":"number","label":"Font Size","default":64}]""");
+        var clip = new HtmlClip { Source = { Value = HtmlSource.Open(lockedPath) } };
+        clip.Variables.Add(new HtmlNumberVariable { Name = { Value = "size" }, Value = { Value = 120f } });
+
+        Func<string, string> originalReader = HtmlClipPropertiesViewModel.ReadFileText;
+        try
+        {
+            // Simulate an exclusive file lock while the panel first opens.
+            HtmlClipPropertiesViewModel.ReadFileText = _ => throw new IOException("Locked by another process.");
+            using var host = new EditorHost(clip);
+
+            // Release the lock without modifying the file's timestamp or length; Reset must retry and find 64.
+            HtmlClipPropertiesViewModel.ReadFileText = originalReader;
+            host.ViewModel.Variables.Single(v => v.Name == "size").Editor!.Reset();
+
+            Assert.That(((HtmlNumberVariable)clip.Variables.Single()).Value.Value, Is.EqualTo(64f));
+        }
+        finally
+        {
+            HtmlClipPropertiesViewModel.ReadFileText = originalReader;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Capture_improved_HtmlClip_property_editor_for_visual_review()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);

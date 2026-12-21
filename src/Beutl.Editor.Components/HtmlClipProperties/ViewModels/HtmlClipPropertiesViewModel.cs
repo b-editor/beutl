@@ -27,6 +27,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     private static readonly Dictionary<string, (long Stamp, Dictionary<string, HtmlVariableDeclaration> Map)> s_declarationCache = new(StringComparer.Ordinal);
     private const int MaxCachedDeclarationFiles = 128;
 
+    // Test hook for simulating transient file read failures (e.g. exclusive file locks).
+    internal static Func<string, string> ReadFileText { get; set; } = File.ReadAllText;
+
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(ReferenceEqualityComparer.Instance);
@@ -146,8 +149,14 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         if (_disposed || !CanEdit.Value) return;
         if (LocalFilePath.Value is not { } path) return;
 
-        IReadOnlyList<HtmlVariableDeclaration> list = ReadDeclarationsFromDisk(path);
-        StoreDeclarations(path, list);
+        long stamp = TryGetFileStamp(path);
+        if (!TryReadDeclarationsFromDisk(path, out IReadOnlyList<HtmlVariableDeclaration> list))
+        {
+            _declarationsStamp = 0;
+            return;
+        }
+
+        StoreDeclarations(path, list, stamp);
         UpdateEmptyVariablesMessage();
 
         bool changed = Clip.SyncVariables(list, removeUndeclared: false);
@@ -383,7 +392,22 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             || !string.Equals(_declarationsPath, path, StringComparison.Ordinal)
             || _declarationsStamp != stamp)
         {
-            StoreDeclarations(path, ReadDeclarationsFromDisk(path), stamp);
+            if (TryReadDeclarationsFromDisk(path, out IReadOnlyList<HtmlVariableDeclaration> list))
+            {
+                StoreDeclarations(path, list, stamp);
+            }
+            else
+            {
+                // Do not cache failed reads so later refreshes and resets retry once the file is readable.
+                if (!string.Equals(_declarationsPath, path, StringComparison.Ordinal))
+                {
+                    _declarations = GetCachedDeclarationsMap(path)
+                        ?? new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
+                    _declarationsPath = path;
+                }
+
+                _declarationsStamp = 0;
+            }
         }
 
         UpdateEmptyVariablesMessage();
@@ -391,7 +415,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void UpdateEmptyVariablesMessage()
     {
-        EmptyVariablesMessage.Value = LocalFilePath.Value is not null && _declarations.Count == 0
+        EmptyVariablesMessage.Value = LocalFilePath.Value is not null && _declarationsStamp != 0 && _declarations.Count == 0
             ? GraphicsStrings.HtmlClip_NoDeclaredVariables
             : GraphicsStrings.HtmlClip_NoVariables;
     }
@@ -427,6 +451,14 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
     }
 
+    private static Dictionary<string, HtmlVariableDeclaration>? GetCachedDeclarationsMap(string path)
+    {
+        lock (s_declarationCacheLock)
+        {
+            return s_declarationCache.TryGetValue(path, out var cached) ? cached.Map : null;
+        }
+    }
+
     private static Dictionary<string, HtmlVariableDeclaration>? GetDeclarationsMapForPath(string path)
     {
         long stamp = TryGetFileStamp(path);
@@ -440,26 +472,36 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
                 }
             }
 
-            IReadOnlyList<HtmlVariableDeclaration> list = HtmlVariableDeclaration.ReadFile(path);
-            var map = new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
-            foreach (HtmlVariableDeclaration decl in list)
+            if (TryReadDeclarationsFromDisk(path, out IReadOnlyList<HtmlVariableDeclaration> list))
             {
-                map.TryAdd(decl.Id, decl);
-            }
+                var map = new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
+                foreach (HtmlVariableDeclaration decl in list)
+                {
+                    map.TryAdd(decl.Id, decl);
+                }
 
-            CacheDeclarations(path, stamp, map);
-            return map;
+                CacheDeclarations(path, stamp, map);
+                return map;
+            }
         }
 
         // File is missing or unreadable: fall back to the last successfully read declarations for this file.
-        lock (s_declarationCacheLock)
-        {
-            return s_declarationCache.TryGetValue(path, out var cached) ? cached.Map : null;
-        }
+        return GetCachedDeclarationsMap(path);
     }
 
-    private static IReadOnlyList<HtmlVariableDeclaration> ReadDeclarationsFromDisk(string path)
-        => File.Exists(path) ? HtmlVariableDeclaration.ReadFile(path) : [];
+    private static bool TryReadDeclarationsFromDisk(string path, out IReadOnlyList<HtmlVariableDeclaration> declarations)
+    {
+        try
+        {
+            declarations = HtmlVariableDeclaration.ReadMarkup(ReadFileText(path));
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            declarations = [];
+            return false;
+        }
+    }
 
     private static long TryGetFileStamp(string path)
     {
