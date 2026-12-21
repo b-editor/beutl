@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics;
@@ -76,6 +77,35 @@ public sealed class NodeGraphApplyTests
         Assert.That(link.Output.Value.Value, Is.SameAs(second.Output));
         Assert.That(first.Name.Value, Is.EqualTo("Moved"));
         Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Adding_a_link_resolves_its_ports_and_keeps_the_other_link()
+    {
+        (Scene scene, NodeGraphDrawable drawable) = CreateScene(typeof(TextNode));
+        GraphModel graph = drawable.Model.Value!;
+        var first = (TextNode)graph.Nodes.Single();
+        var output = new OutputNode();
+        var second = new TextNode();
+        var other = new OutputNode();
+        graph.Nodes.Add(output);
+        graph.Nodes.Add(second);
+        graph.Nodes.Add(other);
+        Connection kept = graph.Connect(output.InputPort, first.Output);
+        Connection added = graph.Connect(other.InputPort, second.Output);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        graph.Disconnect(added);
+
+        // The graph tools allocate an Id for a new link so the ports can refer to it in the same edit.
+        new Reconciler(session.Fonts).Apply(session, document, knownNewIds: new HashSet<Guid> { added.Id.Value });
+
+        Assert.That(graph.AllConnections, Has.Count.EqualTo(2));
+        Assert.That(graph.AllConnections[0], Is.SameAs(kept));
+        Assert.That(graph.AllConnections[1].Input.Value.Value, Is.SameAs(other.InputPort));
+        Assert.That(graph.AllConnections[1].Output.Value.Value, Is.SameAs(second.Output));
+        Assert.That(other.InputPort.Connection.Value.Value, Is.SameAs(graph.AllConnections[1]));
+        Assert.That(second.Output.Connections.Single().Value, Is.SameAs(graph.AllConnections[1]));
     }
 
     // On a port whose value the current document writes, on a new object, and on the port of a new node.

@@ -137,6 +137,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (!isNew)
                 {
                     StripUnchangedMediaTimeProperties(target, payload);
+                    if (target is Connection)
+                    {
+                        JsonObject current = SerializeCurrent(target);
+                        foreach (string key in new[] { nameof(Connection.Input), nameof(Connection.Output) })
+                        {
+                            if (JsonNode.DeepEquals(current[key], payload[key])) payload.Remove(key);
+                        }
+                    }
                 }
 
                 NormalizeRegisteredPropertyValues(target, payload);
@@ -626,11 +634,8 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         payload.Remove("Expressions");
         payload.Remove("Uri");
 
-        // A new or rewired graph needs one deserialization scope to resolve both ends of each link.
-        // With unchanged wiring, keep the live connections and edit the existing nodes in place.
-        bool keepWiring = !isNew && target is GraphModel
-            && JsonNode.DeepEquals(SerializeCurrent(target)[nameof(GraphModel.AllConnections)], desired[nameof(GraphModel.AllConnections)]);
-        if (keepWiring)
+        // A new graph deserializes as a unit. Reconcile the two lists of a live graph by Id below.
+        if (!isNew && target is GraphModel)
         {
             payload.Remove(nameof(GraphModel.Nodes));
             payload.Remove(nameof(GraphModel.AllConnections));
@@ -690,10 +695,24 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             }
         }
 
-        if (keepWiring && target is GraphModel graph)
+        if (!isNew && target is GraphModel graph)
         {
-            if (desired.TryGetPropertyValue(nameof(GraphModel.Nodes), out JsonNode? nodes))
-                ApplyIdentityList(graph.Nodes, typeof(GraphNode), graph.Nodes.Name, RequireArrayMember(nodes, graph.Nodes.Name), graph);
+            // Ports and links refer to one another. Resolve them only after both lists are attached.
+            // A port omitted from the populate above is still an endpoint in the live graph.
+            var scope = new JsonSerializationContext(graph.GetType(), options: CreateOptions(graph));
+            using (ThreadLocalSerializationContext.Enter(scope))
+            {
+                if (desired.TryGetPropertyValue(nameof(GraphModel.Nodes), out JsonNode? nodes))
+                    ApplyIdentityList(graph.Nodes, typeof(GraphNode), graph.Nodes.Name, RequireArrayMember(nodes, graph.Nodes.Name), graph);
+                if (desired.TryGetPropertyValue(nameof(GraphModel.AllConnections), out JsonNode? connections))
+                    ApplyIdentityList(graph.AllConnections, typeof(Connection), graph.AllConnections.Name,
+                        RequireArrayMember(connections, graph.AllConnections.Name), graph);
+
+                var members = new JsonSerializationContext(typeof(NodeMember), scope);
+                foreach (NodeMember port in graph.Nodes.SelectMany(node => node.EnumerateMembers()).OfType<NodeMember>())
+                    members.AfterDeserialized(port);
+                scope.AfterDeserialized(graph);
+            }
         }
 
         ApplyListProperties(target, desired, isNew, skipProperty: regeneratedModelChildren ? nameof(Group3D.Children) : null);
