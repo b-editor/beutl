@@ -182,8 +182,12 @@ public sealed partial class ProjectWorkflowToolsTests
 
         Success(await Call<SaveProjectResponse>(server.Client, "save_project"));
         byte[] savedScene = File.ReadAllBytes(active.Uri!.LocalPath);
-        Assert.That(Success(await Call<RemoveSceneResponse>(server.Client, "remove_scene",
-            ("sceneId", second.SceneId))).SceneId, Is.EqualTo(second.SceneId));
+        var removed = Success(await Call<RemoveSceneResponse>(server.Client, "remove_scene",
+            ("sceneId", second.SceneId)));
+        Assert.That(removed.SceneId, Is.EqualTo(second.SceneId));
+        Assert.That(removed.RetainedSceneFile, Is.EqualTo(active.Uri.LocalPath));
+        Assert.That(second.Summary.Scenes.Single(s => s.SceneId == second.SceneId).SceneFile,
+            Is.EqualTo(removed.RetainedSceneFile));
         Assert.That(session.Scene, Is.SameAs(first));
         Success(await Call<SaveProjectResponse>(server.Client, "save_project"));
         Project reloaded = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!);

@@ -179,7 +179,7 @@ public sealed class EditorProjectSessionGateway(
         CoreSerializer.StoreToUri(project, project.Uri!, CoreSerializationMode.Write);
     }
 
-    async ValueTask<SceneRemovalResult> IProjectSceneRemovalGateway.RemoveSceneAsync(
+    async ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(
         Guid sceneId, CancellationToken cancellationToken)
     {
         string? requestProject = RequestProjectFile;
@@ -187,7 +187,9 @@ public sealed class EditorProjectSessionGateway(
         {
             Scene scene = FindScene(sceneId, requestProject);
             Project project = scene.FindHierarchicalParent<Project>() ?? throw new SessionUnavailableException();
-            return await editorService.RemoveSceneFromProjectAsync(projectService, project, scene, cancellationToken);
+            string? file = scene.Uri is { IsFile: true } uri ? uri.LocalPath : null;
+            var result = await editorService.RemoveSceneFromProjectAsync(projectService, project, scene, cancellationToken);
+            return new SceneRemoval(result, file);
         });
     }
 

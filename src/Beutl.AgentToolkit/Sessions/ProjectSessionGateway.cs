@@ -29,9 +29,11 @@ public interface IProjectSessionGateway
     ValueTask<ProjectSceneResult> AddSceneAsync(IEditingSession activeSession, SceneCreateOptions options, CancellationToken cancellationToken = default);
 }
 
+internal readonly record struct SceneRemoval(SceneRemovalResult Result, string? RetainedSceneFile);
+
 internal interface IProjectSceneRemovalGateway
 {
-    ValueTask<SceneRemovalResult> RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken);
+    ValueTask<SceneRemoval> RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken);
 }
 
 internal interface ILiveProjectVersionControlGateway
@@ -133,7 +135,7 @@ public sealed class FileProjectSessionGateway(
         return ValueTask.FromResult(new ProjectSceneResult(scene, session.Project, session));
     }
 
-    ValueTask<SceneRemovalResult> IProjectSceneRemovalGateway.RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken)
+    ValueTask<SceneRemoval> IProjectSceneRemovalGateway.RemoveSceneAsync(Guid sceneId, CancellationToken cancellationToken)
     {
         if (sessions.CurrentSession is not FileEditingSession session)
             throw new SessionUnavailableException();
@@ -150,7 +152,7 @@ public sealed class FileProjectSessionGateway(
                 if (ReferenceEquals(session.Scene, scene))
                     session.SetActiveScene(session.Project.Items.OfType<Scene>().First());
             }
-            return result;
+            return new SceneRemoval(result, scene.Uri is { IsFile: true } uri ? uri.LocalPath : null);
         }, cancellationToken));
     }
 }
