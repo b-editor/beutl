@@ -85,24 +85,21 @@ public class HtmlAnimatedPictureCefTests
         await DrawFramesAsync(page, drawn);
     }
 
-    [Test]
-    public async Task A_page_that_is_busy_with_a_script_is_not_taken_for_one_that_is_stuck()
+    [TestCase(false)]
+    [TestCase(true, IncludePlatform = "Win")]
+    public async Task A_page_that_is_busy_with_a_script_is_not_taken_for_one_that_is_stuck(bool withoutBootstrap)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Ignore("On Windows the renderer of a page whose animation frames run a script for 5 ms or more ends (STATUS_STACK_BUFFER_OVERRUN), with or without a picture.");
-        }
-
         // A frame that takes 600 ms is a slow one: the page is running a script of its own, which does not answer the worker's call, and
         // hiding the browser and showing it again would start the frame again. The picture changes every ten seconds, so that nothing but
         // the page's own slowness is to be told from a frame that is stuck.
         var drawn = new Case("slow.gif", "slow", 150, 5);
-        await using HtmlPage page = await OpenAsync(drawn, stuckAfter: null, trace: true);
+        await using HtmlPage page = await OpenAsync(drawn, stuckAfter: null, trace: true, withoutBootstrap: withoutBootstrap);
         var restarts = new List<int>();
         for (int i = 0; i < drawn.Frames; i++)
         {
             await Task.Delay(drawn.PauseMilliseconds);
             using HtmlPageFrame frame = await page.RenderAsync(i * 0.5);
+            FrameAssert.AssertPixel(frame, i * 20 + 10, 80, 0, 0, 255, 255);
             restarts.Add(frame.Warnings.Count(x => x.Contains("hidden and shown again", StringComparison.Ordinal)));
         }
 
@@ -193,10 +190,10 @@ public class HtmlAnimatedPictureCefTests
         Assert.That(process.Generation, Is.EqualTo(generation), "the worker was started again to draw it");
     }
 
-    private Task<HtmlPage> OpenAsync(Case drawn, string? stuckAfter, bool trace = false)
-        => OpenAsync("animated-picture", $$"""{"picture":"{{drawn.Picture}}","mode":"{{drawn.Mode}}"}""", stuckAfter, trace);
+    private Task<HtmlPage> OpenAsync(Case drawn, string? stuckAfter, bool trace = false, bool withoutBootstrap = false)
+        => OpenAsync("animated-picture", $$"""{"picture":"{{drawn.Picture}}","mode":"{{drawn.Mode}}"}""", stuckAfter, trace, withoutBootstrap);
 
-    private async Task<HtmlPage> OpenAsync(string folder, string? variablesJson, string? stuckAfter, bool trace)
+    private async Task<HtmlPage> OpenAsync(string folder, string? variablesJson, string? stuckAfter, bool trace, bool withoutBootstrap = false)
     {
         // What the runner set is put back by the teardown, whether or not the test is skipped for want of a renderer.
         Remember("BEUTL_CEF_STUCK_MS");
@@ -205,7 +202,8 @@ public class HtmlAnimatedPictureCefTests
         // The worker reads them when it starts.
         Environment.SetEnvironmentVariable("BEUTL_CEF_STUCK_MS", stuckAfter);
         Environment.SetEnvironmentVariable("BEUTL_CEF_TRACE", trace ? "1" : null);
-        _process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
+        // A missing host library makes the worker start its own executable for the renderer on Windows.
+        _process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory, hostLibrary: withoutBootstrap ? "" : null);
         return await new HtmlWorkerClient(_process).OpenPageAsync(new HtmlPageOptions
         {
             RootDirectory = CefTestEnvironment.PageFolder(folder),

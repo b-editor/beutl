@@ -95,6 +95,13 @@ internal static unsafe class CefHost
                 // named here would also turn the sandbox off.
                 if (!(OperatingSystem.IsWindows() && WindowsSandbox.SandboxInfo != 0))
                 {
+                    if (OperatingSystem.IsWindows())
+                    {
+                        // Only the fallback runs the renderer inside a .NET process. With CEF 156 it can fast-fail
+                        // when V8 switches a running JavaScript loop to optimized code (#5878).
+                        switches = [.. switches, "js-flags=--no-use-osr"];
+                    }
+
                     CefObjects.Set(
                         &settings.browser_subprocess_path,
                         OperatingSystem.IsLinux() && Sandbox.Enabled ? LinuxSandbox.HelperPath : Environment.ProcessPath);
