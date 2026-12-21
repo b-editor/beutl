@@ -349,7 +349,7 @@ public sealed partial class BrushEditor : UserControl
         if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
         if (viewModel.FindEditedColor() is not { } color) return;
 
-        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => color.Value = e.NewValue.ToBtlColor());
+        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => viewModel.WriteColor(color, e.NewValue.ToBtlColor()));
         viewModel.InvalidateFrameCache();
     }
 

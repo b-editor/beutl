@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -106,12 +107,45 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
         return CurrentTime.CombineLatest(followedEdits, (time, _) => time);
     }
 
-    // Everything but a gradient looks the same as what it edits.
+    // The swatch previews the interpolation. The picker shows the key an edit will actually change.
+    public ReactivePropertySlim<Avalonia.Media.Brush?> PickerBrush { get; } = new();
+
+    private IDisposable FollowPickerColor(SolidColorBrush solid)
+    {
+        var picker = new Avalonia.Media.SolidColorBrush();
+        return PropertyLinks.ObserveEdited(solid.Color)
+            .Select(edited => edited is IProperty<Color> color
+                ? Observable.FromEventPattern(h => color.Edited += h, h => color.Edited -= h)
+                    .Select(_ => (IProperty<Color>?)color).StartWith(color)
+                : Observable.ReturnThenNever<IProperty<Color>?>(null))
+            .Switch()
+            .CombineLatest(CurrentTime, (color, time) => (color, time))
+            .ObserveOnUIDispatcher()
+            .Subscribe(pair =>
+            {
+                Color? value = pair.color?.GetPropertyAnimation() switch
+                {
+                    IComponentAnimation<Color> components => components.GetEditingValue(pair.time),
+                    KeyFrameAnimation<Color> keys => EditingColorKey(keys, pair.time)?.Value.Value,
+                    _ => null
+                };
+                if (value is { } edited) picker.Color = edited.ToAvaColor();
+                PickerBrush.Value = value.HasValue ? picker : AvaloniaBrush.Value;
+            });
+    }
+
+    private static KeyFrame<Color>? EditingColorKey(KeyFrameAnimation<Color> animation, MediaTime time)
+        => AnimationOperations.FindEditingKeyFrame(animation, time,
+            animation.FindHierarchicalParent<Scene>().GetFrameRate()) as KeyFrame<Color>;
+
     private void ShowInSwatch(Brush? brush)
     {
         _displayStopsRevoker?.Dispose();
         _displayStopsRevoker = null;
         DisplayStops.Value = null;
+        PickerBrush.Value = AvaloniaBrush.Value;
+        if (brush is SolidColorBrush solid)
+            _displayStopsRevoker = FollowPickerColor(solid);
         if (brush is not GradientBrush gradient)
         {
             SwatchBrush.Value = AvaloniaBrush.Value;
@@ -269,8 +303,18 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     {
         if (FindEditedColor() is not { } color) return;
 
-        color.Value = newValue;
+        WriteColor(color, newValue);
         Commit();
+    }
+
+    internal void WriteColor(IProperty<Color> color, Color value)
+    {
+        if (color.GetPropertyAnimation() is IComponentAnimation<Color> components)
+            components.SetValue(value, CurrentTimeValue);
+        else if (color.GetKeyFrameAnimation() is { } keys && EditingColorKey(keys, CurrentTimeValue) is { } key)
+            key.Value.Value = value;
+        else
+            color.Value = value;
     }
 
     // The color the swatch edits: the brush's own, or the one at the end of its links, as the color's own row edits. Null
