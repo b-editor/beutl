@@ -1,4 +1,6 @@
 ﻿using System.Numerics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
@@ -10,6 +12,22 @@ namespace Beutl.UnitTests.Engine.Expressions;
 [TestFixture]
 public class ExpressionTests
 {
+    [Test]
+    public void Reference_reads_a_string_Id_in_memory_just_as_from_text()
+    {
+        Guid id = Guid.NewGuid();
+        var node = new JsonObject { ["ObjectId"] = id.ToString(), ["PropertyPath"] = "Opacity" };
+        foreach (var input in new[] { node, JsonNode.Parse(node.ToJsonString())! })
+        {
+            var reference = (ReferenceExpression<float>)Expression.CreateFromNode<float>(input)!;
+            Assert.That(reference.ObjectId, Is.EqualTo(id));
+            Assert.That(reference.PropertyPath, Is.EqualTo("Opacity"));
+        }
+
+        node["ObjectId"] = "invalid";
+        Assert.Throws<JsonException>(() => Expression.CreateFromNode<float>(node));
+    }
+
     [TestCase("\"abc\"")]
     [TestCase("Time > 1")]
     [TestCase("return \"abc\";")]

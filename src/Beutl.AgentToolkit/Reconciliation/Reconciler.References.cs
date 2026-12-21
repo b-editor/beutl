@@ -74,7 +74,7 @@ public sealed partial class Reconciler
         // Match Expression.CreateFromNode: it only builds a ReferenceExpression when ObjectId is a
         // scalar Guid value. An object form ({ "Id": ... }) would pass a lenient check here but
         // deserialize to no expression at all — a silently dropped reference.
-        if (objectIdNode is not JsonValue objectIdValue || !objectIdValue.TryGetValue(out Guid objectId))
+        if (!Engine.Expressions.Expression.TryReadObjectId(objectIdNode, out Guid objectId))
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.ValidationRejected,
