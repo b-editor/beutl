@@ -164,6 +164,7 @@ public sealed class HtmlPage : IAsyncDisposable
     private readonly TimeSpan _frameTimeout;
     private readonly Lock _durationLock = new();
     private double? _duration;
+    private bool _hasFrameContract;
     private int _disposed;
 
     private HtmlPage(
@@ -175,7 +176,7 @@ public sealed class HtmlPage : IAsyncDisposable
         _pageId = opened.PageId;
         _buffer = buffer;
         _frameTimeout = frameTimeout;
-        HasFrameContract = opened.HasFrameContract;
+        _hasFrameContract = opened.HasFrameContract;
         _duration = opened.Duration;
         DeclarationsJson = opened.DeclarationsJson;
         PixelWidth = opened.PixelWidth;
@@ -195,7 +196,16 @@ public sealed class HtmlPage : IAsyncDisposable
     /// Whether the page defines <c>window.__hf</c> with a <c>seek</c> function and a <c>duration</c> above zero. A page that does not
     /// is drawn as it is, with a warning that says what was missing, and <see cref="Duration"/> is not its length.
     /// </summary>
-    public bool HasFrameContract { get; }
+    public bool HasFrameContract
+    {
+        get
+        {
+            lock (_durationLock)
+            {
+                return _hasFrameContract;
+            }
+        }
+    }
 
     /// <summary>
     /// The page's own length in seconds, when it gives one, as it said it last: when the page was opened, and after every frame that was
@@ -214,11 +224,12 @@ public sealed class HtmlPage : IAsyncDisposable
         }
     }
 
-    private void SayDuration(double? duration)
+    private void SayDuration(double? duration, bool? hasFrameContract)
     {
         lock (_durationLock)
         {
             _duration = duration;
+            _hasFrameContract = hasFrameContract ?? _hasFrameContract;
         }
     }
 
@@ -528,7 +539,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
-            SayDuration(response.Duration);
+            SayDuration(response.Duration, response.HasFrameContract);
             var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
             foreach (HtmlClipFact clip in response.Clips)
             {
@@ -652,7 +663,7 @@ public sealed class HtmlPage : IAsyncDisposable
             }
 
             // A frame that is not drawn was still asked, and the page was put at its time with its variables first.
-            SayDuration(response.Duration);
+            SayDuration(response.Duration, response.HasFrameContract);
             double worker = watch.Elapsed.TotalMilliseconds;
             watch.Restart();
 
@@ -739,7 +750,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 new HtmlMeasureClipsRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipIds = [.. clipIds] },
                 _frameTimeout + TimeSpan.FromSeconds(10),
                 ct);
-            SayDuration(response.Duration);
+            SayDuration(response.Duration, response.HasFrameContract);
             return response;
         }
         finally
