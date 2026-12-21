@@ -34,6 +34,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     private readonly Task _timelineReader;
     private readonly object _gate = new();
     private Task? _disposal;
+    private int _activeTrims;
+    private TaskCompletionSource? _trimsDrained;
 
     public AgentRuntimeManager(
         IAgentRuntimeBridge? bridge = null, AgentThreadStore? store = null, AgentBinaryLocator? locator = null, ILogger? logger = null)
@@ -150,8 +152,33 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             await CancelTurnAsync(threadId, linked.Token).ConfigureAwait(false);
         if (failIfBusy || otherPath)
         {
-            if (!await session.Gate.WaitAsync(0, linked.Token).ConfigureAwait(false))
-                throw new InvalidOperationException("This agent thread is already busy.");
+            linked.Token.ThrowIfCancellationRequested();
+            Task? closingIdle = null;
+            lock (session.Sync)
+            {
+                // An automatic close takes the gate and marks ClosingIdle under this lock, so a caller can tell
+                // an idle close from a running turn. A turn arriving during the close waits for it to finish and
+                // then races for the gate; the others immediately see the thread as busy.
+                if (!otherPath && session.ClosingIdle is { } closing)
+                {
+                    closingIdle = closing.Task;
+                }
+                else if (session.ClosingIdle is null && session.Gate.Wait(0))
+                {
+                    // The gate is held until the finally block below.
+                }
+                else
+                {
+                    throw new InvalidOperationException("This agent thread is already busy.");
+                }
+            }
+
+            if (closingIdle is not null)
+            {
+                await closingIdle.WaitAsync(linked.Token).ConfigureAwait(false);
+                if (!await session.Gate.WaitAsync(0, linked.Token).ConfigureAwait(false))
+                    throw new InvalidOperationException("This agent thread is already busy.");
+            }
         }
         else
         {
@@ -172,10 +199,15 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         {
             var finished = session.Active;
             session.Active = null;
+            if (session.ProviderOpen)
+                Volatile.Write(ref session.LastUsed, Stopwatch.GetTimestamp());
             session.Gate.Release();
             finished?.Completed.TrySetResult();
             if (finished is not null)
+            {
                 RaiseThreadActivityChanged(session.ProjectPath, threadId);
+                await TrimIdleSessionsAsync(threadId).ConfigureAwait(false);
+            }
         }
     }
 
@@ -210,6 +242,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
             await session.Gate.WaitAsync().ConfigureAwait(false);
             session.Gate.Release();
         }
+        await WaitForTrimsAsync().ConfigureAwait(false);
 
         try
         {
@@ -226,14 +259,54 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         }
     }
 
+    private bool TryBeginTrim(out CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            if (_disposal != null || _lifetime.IsCancellationRequested)
+            {
+                cancellationToken = default;
+                return false;
+            }
+            _activeTrims++;
+            cancellationToken = _lifetime.Token;
+            return true;
+        }
+    }
+
+    private void EndTrim()
+    {
+        lock (_gate)
+        {
+            if (--_activeTrims != 0)
+                return;
+            var drained = _trimsDrained;
+            _trimsDrained = null;
+            drained?.TrySetResult();
+        }
+    }
+
+    private Task WaitForTrimsAsync()
+    {
+        lock (_gate)
+        {
+            if (_activeTrims == 0)
+                return Task.CompletedTask;
+            return (_trimsDrained ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        }
+    }
+
     private sealed class Session(string projectPath)
     {
+        public readonly object Sync = new();
         public volatile string ProjectPath = projectPath;
         public SemaphoreSlim Gate { get; } = new(1);
         public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
         public volatile bool ProviderOpen;
         public long LastUsed;
+        // The completion source of the automatic idle close that holds Gate now; null when no close does.
+        public TaskCompletionSource? ClosingIdle;
     }
 
     private sealed class ActiveTurn(Guid id, AgentPermissionMode mode,
