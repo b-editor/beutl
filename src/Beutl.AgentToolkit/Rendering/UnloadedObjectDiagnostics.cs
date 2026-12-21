@@ -48,6 +48,7 @@ internal static class UnloadedObjectDiagnostics
         while (worklist.TryDequeue(out var current))
         {
             SceneLayerSnapshot layers = SceneLayerSnapshot.Build(current.Scene);
+            HashSet<Element>? matteSources = FindMatteSourceElements(current.Scene, layers);
             foreach (Element element in current.Scene.Children)
             {
                 if (!element.IsEnabled.Value)
@@ -55,7 +56,10 @@ internal static class UnloadedObjectDiagnostics
                     continue;
                 }
 
-                bool skipGraphics = layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics);
+                bool usedAsMatte = matteSources?.Contains(element) == true;
+                bool skipGraphics = usedAsMatte
+                    ? layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true)
+                    : (!element.IsVisibleInOutput.Value || layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics));
                 bool skipAudio = layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Audio);
                 UnloadedIncidentTarget allowedTargets =
                     (!skipGraphics ? UnloadedIncidentTarget.Graphics : UnloadedIncidentTarget.None)
@@ -86,11 +90,15 @@ internal static class UnloadedObjectDiagnostics
                         }
 
                         TransitionBoundary? endBoundary = ElementTransitions.GetBoundaryAtEnd(element);
-                        if (endBoundary is { Region: var er } && er.End > element.Range.End)
+                        if (endBoundary is { Region: var er })
                         {
-                            MediaTime trEndStart = er.Start > element.Range.End ? er.Start : element.Range.End;
-                            transitionEndRegion = TimeRange.FromRange(trEndStart, er.End);
-                            lastFrameTime = ElementTransitions.GetLastFrameTime(element);
+                            MediaTime candidateLastFrame = ElementTransitions.GetLastFrameTime(element);
+                            MediaTime holdStart = er.Start > candidateLastFrame ? er.Start : candidateLastFrame;
+                            if (er.End > holdStart)
+                            {
+                                transitionEndRegion = TimeRange.FromRange(holdStart, er.End);
+                                lastFrameTime = candidateLastFrame;
+                            }
                         }
                     }
 
@@ -112,6 +120,61 @@ internal static class UnloadedObjectDiagnostics
         }
 
         return root;
+    }
+
+    private static HashSet<Element>? FindMatteSourceElements(Scene scene, SceneLayerSnapshot layers)
+    {
+        Queue<Element>? queue = null;
+        foreach (Element el in scene.Children)
+        {
+            if (el.IsEnabled.Value
+                && el.HasTrackMatte
+                && el.IsVisibleInOutput.Value
+                && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics))
+            {
+                queue ??= new Queue<Element>();
+                queue.Enqueue(el);
+            }
+        }
+
+        if (queue is null)
+        {
+            return null;
+        }
+
+        var sources = new HashSet<Element>(ReferenceEqualityComparer.Instance);
+        var processedConsumers = new HashSet<Element>(ReferenceEqualityComparer.Instance);
+        while (queue.TryDequeue(out Element? consumer))
+        {
+            if (!processedConsumers.Add(consumer))
+            {
+                continue;
+            }
+
+            foreach (Element candidate in scene.Children)
+            {
+                if (!candidate.IsEnabled.Value
+                    || ReferenceEquals(candidate, consumer)
+                    || layers.ShouldSkip(candidate.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true))
+                {
+                    continue;
+                }
+
+                bool matches = consumer.MatteSourceKind.Value switch
+                {
+                    MatteSourceKind.Layer => consumer.MatteSourceZIndex.Value is { } targetZ && candidate.ZIndex.Value == targetZ,
+                    MatteSourceKind.Above => candidate.ZIndex.Value < consumer.ZIndex.Value,
+                    MatteSourceKind.Below => candidate.ZIndex.Value > consumer.ZIndex.Value,
+                    _ => false,
+                };
+                if (matches && sources.Add(candidate) && candidate.HasTrackMatte)
+                {
+                    queue.Enqueue(candidate);
+                }
+            }
+        }
+
+        return sources.Count > 0 ? sources : null;
     }
 
     private static UnloadedObjectSceneCapture GetOrEnqueueCapture(
@@ -706,7 +769,12 @@ internal sealed class UnloadedObjectSceneCapture
             if (element.Range.Contains(renderTime))
             {
                 effectiveTargets = activeTargets;
-                evalTime = renderTime;
+                evalTime = (activeTargets & UnloadedIncidentTarget.Graphics) != 0
+                    && element.TransitionEndRegion is { } activeEnd
+                    && activeEnd.Contains(renderTime)
+                    && renderTime > element.LastFrameTime
+                    ? element.LastFrameTime
+                    : renderTime;
             }
             else if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0
                 && element.TransitionStartRegion is { } trStart
@@ -736,7 +804,11 @@ internal sealed class UnloadedObjectSceneCapture
                     continue;
                 }
 
-                MediaTime childRelativeTime = evalTime - embed.OwnerStart + embed.OffsetPosition;
+                if (!TryMapRelativeTime(evalTime, embed.OwnerStart, embed.OffsetPosition, out MediaTime childRelativeTime))
+                {
+                    continue;
+                }
+
                 if (!CanEnter(embed.Scene, path, out bool blockedByCycle))
                 {
                     if (blockedByCycle)
@@ -894,41 +966,7 @@ internal sealed class UnloadedObjectSceneCapture
                 continue;
             }
 
-            MediaTime localStart = activeStart - embed.OwnerStart;
-            MediaTime localEnd = activeEnd - embed.OwnerStart;
-            MediaTime childStart;
-            MediaTime childEnd;
-            if (embed.SpeedRatio == 1.0)
-            {
-                childStart = embed.Scene.SceneStart + localStart + embed.OffsetPosition;
-                childEnd = embed.Scene.SceneStart + localEnd + embed.OffsetPosition;
-            }
-            else
-            {
-                childStart = embed.Scene.SceneStart
-                    + MediaTime.FromSeconds(localStart.ToSeconds() * embed.SpeedRatio)
-                    + embed.OffsetPosition;
-                childEnd = embed.Scene.SceneStart
-                    + MediaTime.FromSeconds(localEnd.ToSeconds() * embed.SpeedRatio)
-                    + embed.OffsetPosition;
-            }
-
-            if (embed.ClampToDuration)
-            {
-                MediaTime childSceneStart = embed.Scene.SceneStart;
-                MediaTime childSceneEnd = childSceneStart + embed.Scene.SceneDuration;
-                if (childStart < childSceneStart)
-                {
-                    childStart = childSceneStart;
-                }
-
-                if (childEnd > childSceneEnd)
-                {
-                    childEnd = childSceneEnd;
-                }
-            }
-
-            if (childEnd <= childStart)
+            if (!TryMapWindow(embed, activeStart, activeEnd, out MediaTime childStart, out MediaTime childEnd))
             {
                 continue;
             }
@@ -992,6 +1030,115 @@ internal sealed class UnloadedObjectSceneCapture
 
             ranges.Add(new VisitedWindowEntry(childStart, childEnd, entryDepth, entryBlockedBy));
         }
+    }
+
+    private static bool TryFromSeconds(double seconds, out MediaTime result)
+    {
+        if (!double.IsFinite(seconds))
+        {
+            result = default;
+            return false;
+        }
+
+        double flicks = Math.Round(seconds * MediaTime.FlicksPerSecond, MidpointRounding.AwayFromZero);
+        if (flicks < long.MinValue || flicks >= 9_223_372_036_854_775_808d)
+        {
+            result = default;
+            return false;
+        }
+
+        result = new MediaTime((long)flicks);
+        return true;
+    }
+
+    private static bool TryMapRelativeTime(
+        MediaTime evalTime,
+        MediaTime ownerStart,
+        MediaTime offset,
+        out MediaTime result)
+    {
+        Int128 flicks = (Int128)evalTime.Flicks - ownerStart.Flicks + offset.Flicks;
+        if (flicks < long.MinValue || flicks > long.MaxValue)
+        {
+            result = default;
+            return false;
+        }
+
+        result = new MediaTime((long)flicks);
+        return true;
+    }
+
+    private static bool TryMapWindow(
+        EmbeddedSceneReference embed,
+        MediaTime activeStart,
+        MediaTime activeEnd,
+        out MediaTime childStart,
+        out MediaTime childEnd)
+    {
+        if (embed.SpeedRatio == 1.0)
+        {
+            Int128 sceneStartFlicks = embed.Scene.SceneStart.Flicks;
+            Int128 startFlicks = sceneStartFlicks + ((Int128)activeStart.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
+            Int128 endFlicks = sceneStartFlicks + ((Int128)activeEnd.Flicks - embed.OwnerStart.Flicks) + embed.OffsetPosition.Flicks;
+            if (embed.ClampToDuration)
+            {
+                Int128 sceneEndFlicks = sceneStartFlicks + embed.Scene.SceneDuration.Flicks;
+                if (startFlicks < sceneStartFlicks)
+                {
+                    startFlicks = sceneStartFlicks;
+                }
+
+                if (endFlicks > sceneEndFlicks)
+                {
+                    endFlicks = sceneEndFlicks;
+                }
+            }
+
+            if (endFlicks <= startFlicks || startFlicks < long.MinValue || endFlicks > long.MaxValue)
+            {
+                childStart = default;
+                childEnd = default;
+                return false;
+            }
+
+            childStart = new MediaTime((long)startFlicks);
+            childEnd = new MediaTime((long)endFlicks);
+            return true;
+        }
+
+        double sceneStartSec = embed.Scene.SceneStart.ToSeconds();
+        double localStartSec = ((double)((Int128)activeStart.Flicks - embed.OwnerStart.Flicks)) / MediaTime.FlicksPerSecond;
+        double localEndSec = ((double)((Int128)activeEnd.Flicks - embed.OwnerStart.Flicks)) / MediaTime.FlicksPerSecond;
+        double offsetSec = embed.OffsetPosition.ToSeconds();
+        double childStartSec = sceneStartSec + localStartSec * embed.SpeedRatio + offsetSec;
+        double childEndSec = sceneStartSec + localEndSec * embed.SpeedRatio + offsetSec;
+        if (embed.ClampToDuration)
+        {
+            double sceneEndSec = sceneStartSec + embed.Scene.SceneDuration.ToSeconds();
+            if (childStartSec < sceneStartSec)
+            {
+                childStartSec = sceneStartSec;
+            }
+
+            if (childEndSec > sceneEndSec)
+            {
+                childEndSec = sceneEndSec;
+            }
+        }
+
+        if (!double.IsFinite(childStartSec)
+            || !double.IsFinite(childEndSec)
+            || childEndSec <= childStartSec
+            || !TryFromSeconds(childStartSec, out childStart)
+            || !TryFromSeconds(childEndSec, out childEnd)
+            || childEnd <= childStart)
+        {
+            childStart = default;
+            childEnd = default;
+            return false;
+        }
+
+        return true;
     }
 
     private static void AddMatchingIncidents(

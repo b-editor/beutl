@@ -757,6 +757,115 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Output_hidden_element_skips_graphics_unless_used_as_track_matte_while_keeping_audio()
+    {
+        var scene = new Scene(160, 90, "visibility")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "Visibility.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element hidden = AddElement(scene, 0, 4);
+        hidden.ZIndex.Value = 0;
+        hidden.IsVisibleInOutput.Value = false;
+        hidden.AddObject(CreateFallback("[Missing.HiddenGfx]Hidden:Drawable"));
+        hidden.AddObject(CreateFallbackSound("[Missing.HiddenAud]Hidden:Sound"));
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.HiddenGfx", "Missing.HiddenGfx"),
+            Package("Test.HiddenAud", "Missing.HiddenAud"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.HiddenAud 1.0.0 (1 object(s);"));
+            Assert.That(export[0], Does.Not.Contain("Test.HiddenGfx"));
+        });
+
+        Element consumer = AddElement(scene, 0, 4);
+        consumer.ZIndex.Value = 1;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Layer;
+        consumer.MatteSourceZIndex.Value = 0;
+
+        IReadOnlyList<string> withMatte = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages);
+        Assert.Multiple(() =>
+        {
+            Assert.That(withMatte, Has.Count.EqualTo(1));
+            Assert.That(withMatte[0], Does.Contain("Test.HiddenGfx 1.0.0 (1 object(s);"));
+        });
+    }
+
+    [Test]
+    public void Outgoing_transition_clamps_in_range_tail_to_last_frame_for_embedded_scene()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var child = new Scene(160, 90, "child-hold")
+        {
+            Uri = new Uri(Path.Combine(dir, "ChildHold.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element childEl = AddElement(child, 1.96, 0.01);
+        childEl.AddObject(CreateFallback("[Missing.TailHold]TailHold:Thing"));
+
+        var scene = new Scene(160, 90, "root-hold")
+        {
+            Uri = new Uri(Path.Combine(dir, "RootHold.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element outgoing = AddElement(scene, 0, 2);
+        outgoing.ZIndex.Value = 0;
+        outgoing.ExitTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        outgoing.AddObject(new SceneDrawable { ReferencedScene = { Value = child } });
+        Element incoming = AddElement(scene, 2, 2);
+        incoming.ZIndex.Value = 0;
+        InstalledExtensionPackage[] packages = [Package("Test.TailHold", "Missing.TailHold")];
+
+        Assert.Multiple(() =>
+        {
+            IReadOnlyList<string> held = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1.99), packages);
+            Assert.That(held, Has.Count.EqualTo(1));
+            Assert.That(held[0], Does.Contain("Test.TailHold 1.0.0 (1 object(s);"));
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Extreme_embedded_scene_sound_speed_clamps_without_overflow_in_window_query()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var child = new Scene(160, 90, "child-speed")
+        {
+            Uri = new Uri(Path.Combine(dir, "ChildSpeed.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element childEl = AddElement(child, 0, 4);
+        childEl.AddObject(CreateFallbackSound("[Missing.FastAudio]FastAudio:Sound"));
+
+        var scene = new Scene(160, 90, "root-speed")
+        {
+            Uri = new Uri(Path.Combine(dir, "RootSpeed.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element el = AddElement(scene, 0, 1);
+        el.AddObject(new SceneSound
+        {
+            ReferencedScene = { Value = child },
+            Speed = { Value = 1e13f },
+        });
+        InstalledExtensionPackage[] packages = [Package("Test.FastAudio", "Missing.FastAudio")];
+
+        IReadOnlyList<string> warnings = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+        Assert.Multiple(() =>
+        {
+            Assert.That(warnings, Has.Count.EqualTo(1));
+            Assert.That(warnings[0], Does.Contain("Test.FastAudio 1.0.0 (1 object(s);"));
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
