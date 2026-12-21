@@ -10,9 +10,28 @@ namespace Beutl.Html.Tests;
 public sealed class CefHtmlPageProviderTests
 {
     private HtmlWorkerProcess? _process;
+    private string? _scratch;
 
     [TearDown]
-    public void StopWorker() => _process?.Dispose();
+    public void StopWorker()
+    {
+        _process?.Dispose();
+        if (_scratch is not null && Directory.Exists(_scratch))
+        {
+            Directory.Delete(_scratch, recursive: true);
+        }
+
+        _scratch = null;
+    }
+
+    private string WritePage(string html)
+    {
+        _scratch ??= Path.Combine(Path.GetTempPath(), "beutl-html-provider-" + Guid.NewGuid().ToString("N"));
+        string folder = Path.Combine(_scratch, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "index.html"), html);
+        return folder;
+    }
 
     private CefHtmlPageProvider CreateProvider(Func<string?> root, ICefInstallPolicy? policy = null)
     {
@@ -224,6 +243,204 @@ public sealed class CefHtmlPageProviderTests
             Assert.That(red.GetRow<Bgra8888>(50)[50].R, Is.EqualTo(255));
             Assert.That(blue.GetRow<Bgra8888>(50)[50].B, Is.EqualTo(255));
             Assert.That(blue.GetRow<Bgra8888>(50)[50].R, Is.Zero);
+        }
+    }
+
+    // A syntax error stops the page from defining the contract, and both are said once, with the first frame that draws the page.
+    [Test]
+    public void A_syntax_error_while_the_page_loads_is_reported_with_the_first_frame_and_not_the_second()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <div id="box" style="position:absolute;left:0;top:0;width:20px;height:20px;background:#f00"></div>
+            <script>
+              function broken( {
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+        using HtmlFrame second = page.RenderFrame(0.5, null, CancellationToken.None);
+
+        string[] syntax = [.. first.Warnings.Where(w => w.StartsWith("console: Uncaught SyntaxError", StringComparison.Ordinal))];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(syntax, Has.Length.EqualTo(1));
+            Assert.That(syntax[0], Does.Match(@"\(index\.html:\d+\)$"));
+            Assert.That(syntax[0], Does.Contain("Uncaught SyntaxError"));
+            Assert.That(first.Warnings, Has.Some.Contain("window.__hf"), "the contract that the syntax error kept the page from defining");
+            Assert.That(first.Warnings, Has.None.Contain("hc-"));
+            Assert.That(first.Warnings, Has.None.Contain(".invalid"));
+            Assert.That(second.Warnings, Is.Empty, "the load warnings are said with the first frame only.");
+        }
+    }
+
+    // What the page writes to its console, what the browser refuses, and what a frame could not load are all said with the first frame,
+    // alongside what its seek reported there; the frame at another time says only its own seek.
+    [Test]
+    public void What_the_page_reported_while_it_loaded_is_with_the_first_frame_and_the_seek_is_with_its_own()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head>
+            <meta charset="utf-8">
+            <style>html, body { margin: 0; background: transparent; }</style>
+            <script src="https://example.com/blocked.js"></script>
+            </head>
+            <body>
+            <iframe src="data:text/html,hi"></iframe>
+            <script>
+              console.error('load failed');
+              window.__hf = {
+                duration: 1,
+                seek: function (t) { console.error('seek at ' + t); }
+              };
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+        using HtmlFrame second = page.RenderFrame(0.5, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Warnings, Has.Some.EqualTo("console: load failed"));
+            Assert.That(first.Warnings, Has.Some.Contain("https://example.com/blocked.js"), "the refused script");
+            Assert.That(first.Warnings, Has.Some.StartsWith("blocked request: data:text/html"));
+            Assert.That(first.Warnings, Has.Some.StartsWith("a frame did not load:"));
+            Assert.That(first.Warnings, Has.Some.EqualTo("console: seek at 0"));
+            Assert.That(second.Warnings, Has.Some.EqualTo("console: seek at 0.5"));
+            Assert.That(second.Warnings, Has.None.EqualTo("console: load failed"));
+            Assert.That(second.Warnings, Has.None.StartsWith("blocked request:"));
+            Assert.That(second.Warnings, Has.None.StartsWith("a frame did not load:"));
+            Assert.That(second.Warnings, Has.None.Contain("https://example.com/blocked.js"));
+        }
+    }
+
+    // Asking the page where its clips are, without drawing it, must not take what it reported while it loaded from the first frame.
+    [Test]
+    public void A_query_and_a_measure_before_the_first_frame_keep_the_load_warnings_for_it()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <div id="box" style="position:absolute;left:0;top:0;width:20px;height:20px;background:#f00"></div>
+            <script>
+              console.error('load failed');
+              window.__hf = {
+                duration: 2,
+                seek: function (t) {
+                  if (t === 0) console.error('seek at zero');
+                  if (t === 0.5) console.error('seek at half');
+                }
+              };
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        page.QueryClips(0, null, includeStyles: false, CancellationToken.None);
+        page.MeasureClips(0, null, ["box"], CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+        using HtmlFrame second = page.RenderFrame(0.5, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Warnings, Has.Some.EqualTo("console: load failed"));
+            Assert.That(first.Warnings, Has.Some.EqualTo("console: seek at zero"));
+            Assert.That(second.Warnings, Has.Some.EqualTo("console: seek at half"));
+            Assert.That(second.Warnings, Has.None.EqualTo("console: load failed"));
+        }
+    }
+
+    // A new set of variables loads the page again; what it reports then goes with the next frame only, as the first load's did.
+    [Test]
+    public void A_reload_for_new_variables_reports_its_load_warnings_with_the_next_frame_once()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <script>
+              var values = window.__hyperframes.getVariables();
+              if (values.fail === true) console.error('load failed for true');
+              window.__hf = {
+                duration: 2,
+                seek: function (t) {
+                  if (t === 0.25) console.error('seek at quarter');
+                  if (t === 0.75) console.error('seek at three quarters');
+                }
+              };
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(
+            new HtmlPageRequest(folder, "index.html", 100, 100, VariablesJson: """{"fail":false}"""), CancellationToken.None);
+        using HtmlFrame quiet = page.RenderFrame(0, """{"fail":false}""", CancellationToken.None);
+        using HtmlFrame reloaded = page.RenderFrame(0.25, """{"fail":true}""", CancellationToken.None);
+        using HtmlFrame later = page.RenderFrame(0.75, """{"fail":true}""", CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(quiet.Warnings, Is.Empty);
+            Assert.That(reloaded.Warnings, Has.Some.EqualTo("console: load failed for true"));
+            Assert.That(reloaded.Warnings, Has.Some.EqualTo("console: seek at quarter"));
+            Assert.That(later.Warnings, Has.Some.EqualTo("console: seek at three quarters"));
+            Assert.That(later.Warnings, Has.None.EqualTo("console: load failed for true"));
+        }
+    }
+
+    // A page that writes without end while it loads is still kept short, and says how many warnings were left out.
+    [Test]
+    public void A_console_flood_while_the_page_loads_stays_short_and_says_how_many_were_left_out()
+    {
+        CefTestEnvironment.RequireRenderer();
+        CefHtmlPageProvider provider = CreateProvider(() => CefTestEnvironment.Root);
+        string folder = WritePage("""
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <script>
+              var text = 'x'.repeat(5000);
+              for (var i = 0; i < 200; i++) console.error('load flood ' + i + ' ' + text);
+              window.__hf = { duration: 1, seek: function (t) { } };
+            </script>
+            </body>
+            </html>
+            """);
+
+        using IHtmlPage page = provider.Open(new HtmlPageRequest(folder, "index.html", 100, 100), CancellationToken.None);
+        using HtmlFrame first = page.RenderFrame(0, null, CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Warnings.Count, Is.LessThanOrEqualTo(22));
+            Assert.That(first.Warnings.Max(w => w.Length), Is.LessThan(600));
+            Assert.That(first.Warnings, Has.Some.Contain("more warnings were left out"));
+            Assert.That(first.Warnings, Has.Some.StartsWith("console: load flood 0 "));
         }
     }
 

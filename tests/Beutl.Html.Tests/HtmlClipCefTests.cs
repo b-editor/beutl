@@ -399,6 +399,49 @@ public sealed class HtmlClipCefTests
         });
     }
 
+    // The page's script does not parse, so it never defines the contract. Both what it broke on and what it is missing are said by the
+    // clip that shows the frame of the page, and not by the frame at the next time.
+    [Test]
+    public void A_clip_says_what_the_page_reported_while_it_loaded_with_the_first_frame_and_not_the_next()
+    {
+        string folder = Path.Combine(_scratch, "load-syntax-error");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "index.html"), """
+            <!doctype html>
+            <html>
+            <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+            <body>
+            <div id="box" style="position:absolute;left:0;top:0;width:100px;height:100px;background:#f00"></div>
+            <script>
+              function broken( {
+            </script>
+            </body>
+            </html>
+            """);
+        HtmlClip clip = new() { Source = { Value = HtmlSource.Open(folder) } };
+
+        Render(clip, (renderer, _) =>
+        {
+            using Bitmap first = RenderFrame(renderer, 0);
+            IReadOnlyList<string> drawn = clip.RenderWarnings;
+            using Bitmap second = RenderFrame(renderer, 0.5);
+            IReadOnlyList<string> later = clip.RenderWarnings;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(drawn, Has.Some.StartsWith("console: Uncaught SyntaxError"));
+                Assert.That(drawn, Has.Some.Contain("(index.html:"));
+                Assert.That(drawn, Has.Some.Contain("window.__hf"));
+                Assert.That(drawn, Has.None.Contain("hc-"));
+                Assert.That(drawn, Has.None.Contain(".invalid"));
+                Assert.That(later, Is.Empty, "the load warnings are said with the first frame only");
+                Assert.That(clip.RenderError, Is.Null);
+                Assert.That(IsRed(Pixel(first, 50, 50)), Is.True);
+                Assert.That(IsRed(Pixel(second, 50, 50)), Is.True);
+            }
+        });
+    }
+
     // The picture of the page is the same at every time, so the browser says that it is as it was: the frame before stands for the later
     // times, except where the seek reported something, which only a frame of that time can say, and the frame after that must not say it
     // again at a time when the seek did not throw.

@@ -198,6 +198,54 @@ public class HtmlRenderingTests
         Assert.That(frame.Warnings, Has.Some.StartWith("console: flood 0 "));
     }
 
+    // What the page reported while it loaded is with the page when it opens, and with the first frame that draws it only.
+    [Test]
+    public async Task What_a_page_reports_while_it_loads_is_with_the_opened_page_and_its_first_frame()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "bt-load-warnings-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "index.html"), """
+                <!doctype html>
+                <html>
+                <head><meta charset="utf-8"><style>html, body { margin: 0; background: transparent; }</style></head>
+                <body>
+                <script>
+                  console.error('load failed');
+                  window.__hf = {
+                    duration: 1,
+                    seek: function (t) { if (t > 0.5) console.error('seek failed'); }
+                  };
+                </script>
+                </body>
+                </html>
+                """);
+            await using HtmlPage page = await _client.OpenPageAsync(new HtmlPageOptions
+            {
+                RootDirectory = folder,
+                Width = 320,
+                Height = 180,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            });
+            using HtmlPageFrame atStart = await page.RenderAsync(0);
+            using HtmlPageFrame later = await page.RenderAsync(1);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(page.Warnings, Has.Some.EqualTo("console: load failed"));
+                Assert.That(atStart.Warnings, Has.Some.EqualTo("console: load failed"));
+                Assert.That(later.Warnings, Has.Some.EqualTo("console: seek failed"));
+                Assert.That(later.Warnings, Has.None.EqualTo("console: load failed"));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Test]
     public async Task A_seek_that_returns_a_promise_is_waited_for()
     {
