@@ -15,6 +15,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     internal static readonly StringComparer PathComparer =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
+    private readonly FileStream? _attachmentLease = AgentAttachmentSweep.OpenLease(beutlHome);
     private readonly AgentDraftStore _drafts = new(beutlHome);
     private readonly CancellationTokenSource _lifetime = new();
     private readonly BehaviorSubject<int> _runningCount = new(0);
@@ -98,8 +99,12 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         finally
         {
             // The threads have stopped, or failed to; either way no session waits on them any more.
+            _attachmentLease?.Dispose();
             EndProjectActivities();
         }
+
+        if (_attachmentLease != null && !_projects.Values.Any(project => project.DraftWriteFailed))
+            await Task.Run(() => AgentAttachmentSweep.Run(_attachmentLease.Name));
 
         _projects.Clear();
         _runningCount.OnNext(0);
@@ -438,7 +443,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         await write().ConfigureAwait(false);
     }
 
-    private static async Task ObserveWriteAsync(Task pending)
+    public bool DraftWriteFailed { get; private set; }
+
+    private async Task ObserveWriteAsync(Task pending)
     {
         try
         {
@@ -446,6 +453,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         }
         catch (Exception ex)
         {
+            DraftWriteFailed = true;
             s_logger.LogWarning(ex, "Could not save agent drafts or prompt history.");
         }
     }

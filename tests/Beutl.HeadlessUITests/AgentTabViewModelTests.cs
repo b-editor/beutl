@@ -788,6 +788,52 @@ public sealed class AgentTabViewModelTests
         });
     }
 
+    [Test]
+    public async Task The_last_window_sweeps_deleted_threads_and_keeps_forks_other_drafts_and_user_files()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        await using var other = new AgentThreadSessionHub(workspace.Root);
+        string project = workspace.ProjectPath;
+        var store = new AgentThreadStore(workspace.Root);
+        var thread = await store.CreateAsync(project, "test", "Sent", AgentPermissionMode.Auto);
+        var shared = await workspace.SavePastedTextAsync("Shared", default);
+        var discarded = await workspace.SavePastedTextAsync("Discarded", default);
+        var draft = await workspace.SavePastedTextAsync("Draft", default);
+        string user = Path.Combine(Path.GetDirectoryName(shared.Path)!, "my-notes.txt");
+        await File.WriteAllTextAsync(user, "Keep");
+        async Task Append(AgentAttachedFile file) => await store.AppendAsync(project,
+            new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, "Check",
+                [new AgentUserAttachment(file.Path, "Paste", "text/plain", "", false)]));
+        await Append(shared);
+        await store.ForkThreadAsync(project, thread.Id, null, "Fork");
+        await Append(discarded);
+        await Append(draft);
+        await new AgentDraftStore(workspace.Root).SaveByKeyAsync(project + ".other", "draft", new AgentDraft("Draft", [draft]));
+        await store.DeleteAsync(project, thread.Id);
+        await other.DisposeAsync();
+        Assert.That(File.Exists(discarded.Path), Is.True, "Another window may still hold a queued message.");
+        await workspace.ThreadSessions.DisposeAsync();
+        Assert.That(File.Exists(discarded.Path), Is.False);
+        Assert.That(File.Exists(shared.Path), Is.True);
+        Assert.That(File.Exists(draft.Path), Is.True);
+        Assert.That(File.Exists(user), Is.True);
+    }
+
+    [TestCase("drafts.json")]
+    [TestCase("broken.jsonl")]
+    public async Task A_damaged_record_defers_attachment_cleanup(string fileName)
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var file = await workspace.SavePastedTextAsync("Keep", default);
+        string project = Path.Combine(workspace.Root, "agent-threads", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(project);
+        await File.WriteAllTextAsync(Path.Combine(project, fileName), "{ not json");
+
+        await workspace.ThreadSessions.DisposeAsync();
+
+        Assert.That(File.Exists(file.Path), Is.True);
+    }
+
     // A draft file that cannot be read keeps its files but not the thread.
     [AvaloniaTest]
     public async Task DeletesAThreadWhoseDraftFileCannotBeRead()
