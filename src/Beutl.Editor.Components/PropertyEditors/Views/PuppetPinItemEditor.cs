@@ -100,7 +100,15 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             _presentedSubscriptions.Clear();
             ReorderHandle = null;
             if (presented is not PropertyEditor shown)
+            {
+                if (presented is IListItemEditor host)
+                {
+                    ReorderHandle = host.ReorderHandle;
+                    host.DeleteRequested += DeletePin;
+                    Disposable.Create(() => host.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
+                }
                 return;
+            }
 
             var item = model.PropertyAdapter as IListItemAccessor;
             Puppet? effect = pin.FindHierarchicalParent<Puppet>();
@@ -145,11 +153,11 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
                 if (e.GetCurrentPoint(shown).Properties.IsLeftButtonPressed)
                     preview!.SelectPin(effect!, pin);
             }
+        }
 
-            void DeletePin(object? sender, EventArgs e)
-            {
-                DeleteRequested?.Invoke(this, e);
-            }
+        void DeletePin(object? sender, EventArgs e)
+        {
+            DeleteRequested?.Invoke(this, e);
         }
     }
 }
