@@ -420,8 +420,7 @@ public partial class PlayerViewModel
     {
         try
         {
-            Rect? bounds = renderer.GetBoundary(target);
-            if (!allowLayoutFallback && bounds is not { Width: > 0, Height: > 0 })
+            if (!TryGetOverlayBounds(renderer, target, allowLayoutFallback, out Rect? bounds))
                 return null;
 
             Drawable.Resource? renderedResource = renderer.Time == ctxTime
@@ -449,6 +448,14 @@ public partial class PlayerViewModel
             _logger.LogDebug(ex, "Failed to precompute overlay geometry for {DrawableType}.", target.GetType().Name);
             return null;
         }
+    }
+
+    internal static bool TryGetOverlayBounds(SceneRenderer renderer, Drawable target, bool allowLayoutFallback, out Rect? bounds)
+    {
+        bounds = renderer.GetBoundary(target, out bool unknownEffectBounds);
+        // An effect with draw-time bounds still has a drawable in this frame. GetLocalBoundary
+        // can place its handles using the drawable's layout box and the transform it drew under.
+        return allowLayoutFallback || unknownEffectBounds || bounds is { Width: > 0, Height: > 0 };
     }
 
     // The overlay box of target from its evaluated resource and the renderer's boundary of it. Render thread only.
