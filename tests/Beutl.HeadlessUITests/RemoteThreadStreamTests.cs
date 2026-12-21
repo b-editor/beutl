@@ -216,31 +216,55 @@ public sealed class RemoteThreadStreamTests
         await using var harness = await Harness.StartAsync(_directory);
         var thread = await harness.CreateThreadAsync();
         var first = await harness.RunTurnAsync(thread.Id, "First");
-        var second = await harness.RunTurnAsync(thread.Id, "Second");
         var reference = new RemoteThreadParams(harness.ProjectId, thread.Id.ToString("D"));
-        bool rewound = false;
+        AgentTurnSummary? second = null;
+        AgentTurnSummary? retry = null;
+        bool ran = false;
         harness.Sources.AfterObserve = async _ =>
         {
-            if (rewound)
+            if (ran)
                 return;
-            rewound = true;
+            ran = true;
+            // Queue pre-rewind events, the rewind, and post-rewind retry events in one pending buffer
+            // before Subscription.Start flushes them, exercising both FlushBatch boundaries.
+            second = await harness.RunTurnAsync(thread.Id, "Second");
             await harness.Runtime.RewindTurnAsync(harness.ProjectFile, thread.Id, second.TurnId);
+            retry = await harness.RunTurnAsync(thread.Id, "Retry");
         };
 
         await harness.RequestAsync<RemoteThreadSubscribed>(RemoteThreadMethods.Subscribe, reference);
 
         var snapshot = await harness.NextNotificationAsync();
+        var beforeRewind = await harness.NextNotificationAsync();
         var rewind = await harness.NextNotificationAsync();
+        var afterRewind = await harness.NextNotificationAsync();
         Assert.Multiple(() =>
         {
             Assert.That(snapshot.Method, Is.EqualTo(RemoteThreadMethods.Event));
             Assert.That(snapshot.Events!.Replace, Is.True);
-            Assert.That(snapshot.Events.TurnId, Is.EqualTo(second.TurnId.ToString("D")));
-            Assert.That(Messages(snapshot.Events.Events), Is.EqualTo(new[] { "Second" }),
-                "the snapshot was read before the rewind");
+            Assert.That(snapshot.Events.TurnId, Is.EqualTo(first.TurnId.ToString("D")));
+            Assert.That(Messages(snapshot.Events.Events), Is.EqualTo(new[] { "First" }),
+                "the snapshot was read before the queued turns and rewind");
+
+            Assert.That(beforeRewind.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            Assert.That(beforeRewind.Events!.Replace, Is.False);
+            Assert.That(Types(beforeRewind.Events.Events), Is.EqualTo(new[] { "turnStarted", "userMessage", "turnCompleted" }));
+            Assert.That(Messages(beforeRewind.Events.Events), Is.EqualTo(new[] { "Second" }));
+            Assert.That(beforeRewind.Events.Events.All(entry => entry.Event.GetProperty("turnId").GetString() == second!.TurnId.ToString("D")),
+                Is.True, "pre-rewind events flush before the rewind notification");
+
             Assert.That(rewind.Method, Is.EqualTo(RemoteThreadMethods.Rewound));
             Assert.That(rewind.Rewound, Is.EqualTo(new RemoteThreadRewound(
-                thread.Id.ToString("D"), second.TurnId.ToString("D"), first.TurnId.ToString("D"))));
+                thread.Id.ToString("D"), second!.TurnId.ToString("D"), first.TurnId.ToString("D"))));
+
+            Assert.That(afterRewind.Method, Is.EqualTo(RemoteThreadMethods.Event));
+            Assert.That(afterRewind.Events!.Replace, Is.False);
+            Assert.That(Types(afterRewind.Events.Events), Is.EqualTo(new[] { "turnStarted", "userMessage", "turnCompleted" }));
+            Assert.That(Messages(afterRewind.Events.Events), Is.EqualTo(new[] { "Retry" }));
+            Assert.That(afterRewind.Events.Events.All(entry => entry.Event.GetProperty("turnId").GetString() == retry!.TurnId.ToString("D")),
+                Is.True, "post-rewind retry events flush after the rewind notification");
+
+            Assert.That(harness.PendingEvents, Is.Zero);
         });
     }
 
