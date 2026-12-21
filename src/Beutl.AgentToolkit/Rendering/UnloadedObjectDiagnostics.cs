@@ -42,13 +42,16 @@ internal static class UnloadedObjectDiagnostics
         ArgumentNullException.ThrowIfNull(scene);
 
         var capturedByScene = new Dictionary<Scene, UnloadedObjectSceneCapture>(ReferenceEqualityComparer.Instance);
-        var worklist = new Queue<(Scene Scene, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)>();
+        var worklist = new Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)>();
         UnloadedObjectSceneCapture root = GetOrEnqueueCapture(scene, capturedByScene, worklist);
 
         while (worklist.TryDequeue(out var current))
         {
             SceneLayerSnapshot layers = SceneLayerSnapshot.Build(current.Scene);
-            HashSet<Element>? matteSources = FindMatteSourceElements(current.Scene, layers);
+            CapturedMatteGraph? matteGraph = BuildMatteGraph(current.Scene, layers);
+            current.Capture.MatteGraph = matteGraph;
+            bool hasTrackMatte = matteGraph is not null;
+
             foreach (Element element in current.Scene.Children)
             {
                 if (!element.IsEnabled.Value)
@@ -56,15 +59,16 @@ internal static class UnloadedObjectDiagnostics
                     continue;
                 }
 
-                bool usedAsMatte = matteSources?.Contains(element) == true;
-                bool skipGraphics = usedAsMatte
-                    ? layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true)
-                    : (!element.IsVisibleInOutput.Value || layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics));
+                bool normalGraphics = element.IsVisibleInOutput.Value
+                    && !layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics);
+                bool canSupplyMatteGraphics = !normalGraphics
+                    && hasTrackMatte
+                    && !layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true);
                 bool skipAudio = layers.ShouldSkip(element.ZIndex.Value, CompositionTarget.Audio);
                 UnloadedIncidentTarget allowedTargets =
-                    (!skipGraphics ? UnloadedIncidentTarget.Graphics : UnloadedIncidentTarget.None)
+                    (normalGraphics ? UnloadedIncidentTarget.Graphics : UnloadedIncidentTarget.None)
                     | (!skipAudio ? UnloadedIncidentTarget.Audio : UnloadedIncidentTarget.None);
-                if (allowedTargets == UnloadedIncidentTarget.None)
+                if (allowedTargets == UnloadedIncidentTarget.None && !canSupplyMatteGraphics)
                 {
                     continue;
                 }
@@ -72,34 +76,23 @@ internal static class UnloadedObjectDiagnostics
                 var incidents = new List<UnloadedIncident>();
                 CollectElementIncidents(current.Scene, element, incidents);
 
+                UnloadedIncidentTarget captureTargets = allowedTargets
+                    | (canSupplyMatteGraphics ? UnloadedIncidentTarget.Graphics : UnloadedIncidentTarget.None);
                 var embeddedScenes = new List<EmbeddedSceneReference>();
-                CollectEmbeddedScenes(element, allowedTargets, capturedByScene, worklist, embeddedScenes);
+                CollectEmbeddedScenes(element, captureTargets, capturedByScene, worklist, embeddedScenes);
 
                 if (incidents.Count > 0 || embeddedScenes.Count > 0)
                 {
                     TimeRange? transitionStartRegion = null;
                     TimeRange? transitionEndRegion = null;
                     MediaTime lastFrameTime = default;
-                    if (current.Scene.HasTransitions && !skipGraphics)
+                    if (current.Scene.HasTransitions && (normalGraphics || canSupplyMatteGraphics))
                     {
-                        TransitionBoundary? startBoundary = ElementTransitions.GetBoundaryAtStart(element);
-                        if (startBoundary is { Region: var sr } && sr.Start < element.Range.Start)
-                        {
-                            MediaTime trStartEnd = sr.End < element.Range.Start ? sr.End : element.Range.Start;
-                            transitionStartRegion = TimeRange.FromRange(sr.Start, trStartEnd);
-                        }
-
-                        TransitionBoundary? endBoundary = ElementTransitions.GetBoundaryAtEnd(element);
-                        if (endBoundary is { Region: var er })
-                        {
-                            MediaTime candidateLastFrame = ElementTransitions.GetLastFrameTime(element);
-                            MediaTime holdStart = er.Start > candidateLastFrame ? er.Start : candidateLastFrame;
-                            if (er.End > holdStart)
-                            {
-                                transitionEndRegion = TimeRange.FromRange(holdStart, er.End);
-                                lastFrameTime = candidateLastFrame;
-                            }
-                        }
+                        CaptureTransitionRegions(
+                            element,
+                            out transitionStartRegion,
+                            out transitionEndRegion,
+                            out lastFrameTime);
                     }
 
                     current.Elements.Add(new UnloadedElement(
@@ -109,7 +102,9 @@ internal static class UnloadedObjectDiagnostics
                         embeddedScenes.ToArray(),
                         transitionStartRegion,
                         transitionEndRegion,
-                        lastFrameTime));
+                        lastFrameTime,
+                        element.ZIndex.Value,
+                        canSupplyMatteGraphics));
                 }
             }
 
@@ -122,65 +117,95 @@ internal static class UnloadedObjectDiagnostics
         return root;
     }
 
-    private static HashSet<Element>? FindMatteSourceElements(Scene scene, SceneLayerSnapshot layers)
+    private static void CaptureTransitionRegions(
+        Element element,
+        out TimeRange? transitionStartRegion,
+        out TimeRange? transitionEndRegion,
+        out MediaTime lastFrameTime)
     {
-        Queue<Element>? queue = null;
+        transitionStartRegion = null;
+        transitionEndRegion = null;
+        lastFrameTime = default;
+
+        TransitionBoundary? startBoundary = ElementTransitions.GetBoundaryAtStart(element);
+        if (startBoundary is { Region: var sr } && sr.Start < element.Range.Start)
+        {
+            MediaTime trStartEnd = sr.End < element.Range.Start ? sr.End : element.Range.Start;
+            transitionStartRegion = TimeRange.FromRange(sr.Start, trStartEnd);
+        }
+
+        TransitionBoundary? endBoundary = ElementTransitions.GetBoundaryAtEnd(element);
+        if (endBoundary is { Region: var er })
+        {
+            MediaTime candidateLastFrame = ElementTransitions.GetLastFrameTime(element);
+            MediaTime holdStart = er.Start > candidateLastFrame ? er.Start : candidateLastFrame;
+            if (er.End > holdStart)
+            {
+                transitionEndRegion = TimeRange.FromRange(holdStart, er.End);
+                lastFrameTime = candidateLastFrame;
+            }
+        }
+    }
+
+    private static CapturedMatteGraph? BuildMatteGraph(Scene scene, SceneLayerSnapshot layers)
+    {
+        bool anyConsumer = false;
         foreach (Element el in scene.Children)
         {
             if (el.IsEnabled.Value
                 && el.HasTrackMatte
-                && el.IsVisibleInOutput.Value
-                && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics))
+                && !layers.ShouldSkip(el.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true))
             {
-                queue ??= new Queue<Element>();
-                queue.Enqueue(el);
+                anyConsumer = true;
+                break;
             }
         }
 
-        if (queue is null)
+        if (!anyConsumer)
         {
             return null;
         }
 
-        var sources = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        var processedConsumers = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-        while (queue.TryDequeue(out Element? consumer))
+        var clips = new List<MatteClipInfo>();
+        var consumers = new List<MatteConsumerInfo>();
+        foreach (Element el in scene.Children)
         {
-            if (!processedConsumers.Add(consumer))
+            int z = el.ZIndex.Value;
+            TimeRange? trStart = null;
+            TimeRange? trEnd = null;
+            if (scene.HasTransitions && el.IsEnabled.Value)
+            {
+                CaptureTransitionRegions(el, out trStart, out trEnd, out _);
+            }
+
+            clips.Add(new MatteClipInfo(z, el.Range, trStart, trEnd));
+
+            if (!el.IsEnabled.Value)
             {
                 continue;
             }
 
-            foreach (Element candidate in scene.Children)
+            if (el.HasTrackMatte && !layers.ShouldSkip(z, CompositionTarget.Graphics, ignoreSolo: true))
             {
-                if (!candidate.IsEnabled.Value
-                    || ReferenceEquals(candidate, consumer)
-                    || layers.ShouldSkip(candidate.ZIndex.Value, CompositionTarget.Graphics, ignoreSolo: true))
-                {
-                    continue;
-                }
-
-                bool matches = consumer.MatteSourceKind.Value switch
-                {
-                    MatteSourceKind.Layer => consumer.MatteSourceZIndex.Value is { } targetZ && candidate.ZIndex.Value == targetZ,
-                    MatteSourceKind.Above => candidate.ZIndex.Value < consumer.ZIndex.Value,
-                    MatteSourceKind.Below => candidate.ZIndex.Value > consumer.ZIndex.Value,
-                    _ => false,
-                };
-                if (matches && sources.Add(candidate) && candidate.HasTrackMatte)
-                {
-                    queue.Enqueue(candidate);
-                }
+                consumers.Add(new MatteConsumerInfo(
+                    z,
+                    el.Range,
+                    trStart,
+                    trEnd,
+                    el.IsVisibleInOutput.Value,
+                    layers.ShouldSkip(z, CompositionTarget.Graphics),
+                    el.MatteSourceKind.Value,
+                    el.MatteSourceZIndex.Value));
             }
         }
 
-        return sources.Count > 0 ? sources : null;
+        return consumers.Count > 0 ? new CapturedMatteGraph(clips, consumers) : null;
     }
 
     private static UnloadedObjectSceneCapture GetOrEnqueueCapture(
         Scene scene,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist)
+        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist)
     {
         if (capturedByScene.TryGetValue(scene, out UnloadedObjectSceneCapture? existing))
         {
@@ -195,7 +220,7 @@ internal static class UnloadedObjectDiagnostics
             elements,
             sceneIncidents);
         capturedByScene[scene] = capture;
-        worklist.Enqueue((scene, elements, sceneIncidents));
+        worklist.Enqueue((scene, capture, elements, sceneIncidents));
         return capture;
     }
 
@@ -316,7 +341,7 @@ internal static class UnloadedObjectDiagnostics
         Element element,
         UnloadedIncidentTarget allowedTargets,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
+        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
         List<EmbeddedSceneReference> embeddedScenes)
     {
         var visited = new HashSet<IHierarchical>(ReferenceEqualityComparer.Instance);
@@ -385,7 +410,7 @@ internal static class UnloadedObjectDiagnostics
         UnloadedIncidentTarget target,
         bool clampToDuration,
         Dictionary<Scene, UnloadedObjectSceneCapture> capturedByScene,
-        Queue<(Scene Scene, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
+        Queue<(Scene Scene, UnloadedObjectSceneCapture Capture, List<UnloadedElement> Elements, List<UnloadedIncident> SceneIncidents)> worklist,
         List<EmbeddedSceneReference> embeddedScenes)
     {
         Scene? referenced = ResolveReferencedScene(owner, referencedProperty, elementStart);
@@ -593,6 +618,8 @@ internal sealed class UnloadedObjectSceneCapture
 
     internal MediaTime SceneDuration => _sceneDuration;
 
+    internal CapturedMatteGraph? MatteGraph { get; set; }
+
     internal IReadOnlyList<string> ForTime(
         MediaTime relativeTime,
         IReadOnlyList<InstalledExtensionPackage> installedPackages)
@@ -755,10 +782,20 @@ internal sealed class UnloadedObjectSceneCapture
         List<UnloadedIncident> sink)
     {
         MediaTime renderTime = relativeTime + _sceneStart;
+        HashSet<int>? activeMatteLayers = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            ? MatteGraph?.ResolveActiveMatteLayersAt(renderTime)
+            : null;
         HashSet<UnloadedObjectSceneCapture>? blockedScenes = null;
         foreach (UnloadedElement element in _elements)
         {
             UnloadedIncidentTarget activeTargets = element.AllowedTargets & requestedTargets;
+            if ((requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+                && element.CanSupplyMatteGraphics
+                && activeMatteLayers?.Contains(element.ZIndex) == true)
+            {
+                activeTargets |= UnloadedIncidentTarget.Graphics;
+            }
+
             if (activeTargets == UnloadedIncidentTarget.None)
             {
                 continue;
@@ -885,23 +922,18 @@ internal sealed class UnloadedObjectSceneCapture
         }
 
         HashSet<UnloadedObjectSceneCapture>? blockedScenes = null;
+        Dictionary<int, List<TimeRange>>? activeMatteWindows = (requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+            ? MatteGraph?.ResolveActiveMatteWindows(windowStart, windowEnd)
+            : null;
         foreach (UnloadedElement element in _elements)
         {
             UnloadedIncidentTarget activeTargets = element.AllowedTargets & requestedTargets;
-            if (activeTargets == UnloadedIncidentTarget.None || element.Range.Duration <= MediaTime.Zero)
+            if (activeTargets != UnloadedIncidentTarget.None)
             {
-                continue;
-            }
-
-            MediaTime activeStart = element.Range.Start > windowStart ? element.Range.Start : windowStart;
-            MediaTime activeEnd = element.Range.End < windowEnd ? element.Range.End : windowEnd;
-            if (activeEnd > activeStart)
-            {
-                AddMatchingIncidents(element.Incidents, activeTargets, sink);
-                CollectEmbeddedWindow(
-                    element.EmbeddedScenes,
-                    activeStart,
-                    activeEnd,
+                CollectElementOverWindow(
+                    element,
+                    windowStart,
+                    windowEnd,
                     activeTargets,
                     path,
                     visitedWindows,
@@ -909,33 +941,16 @@ internal sealed class UnloadedObjectSceneCapture
                     ref blockedScenes);
             }
 
-            if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0)
+            if ((requestedTargets & UnloadedIncidentTarget.Graphics) != 0
+                && element.CanSupplyMatteGraphics
+                && activeMatteWindows?.TryGetValue(element.ZIndex, out List<TimeRange>? layerWindows) == true)
             {
-                if (element.TransitionStartRegion is { } trStart
-                    && trStart.End > windowStart
-                    && trStart.Start < windowEnd)
+                foreach (TimeRange matteWindow in layerWindows)
                 {
-                    AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
-                    CollectEmbeddedWindow(
-                        element.EmbeddedScenes,
-                        element.Range.Start,
-                        element.Range.Start + new MediaTime(1),
-                        UnloadedIncidentTarget.Graphics,
-                        path,
-                        visitedWindows,
-                        sink,
-                        ref blockedScenes);
-                }
-
-                if (element.TransitionEndRegion is { } trEnd
-                    && trEnd.End > windowStart
-                    && trEnd.Start < windowEnd)
-                {
-                    AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
-                    CollectEmbeddedWindow(
-                        element.EmbeddedScenes,
-                        element.LastFrameTime,
-                        element.LastFrameTime + new MediaTime(1),
+                    CollectElementOverWindow(
+                        element,
+                        matteWindow.Start,
+                        matteWindow.End,
                         UnloadedIncidentTarget.Graphics,
                         path,
                         visitedWindows,
@@ -947,6 +962,73 @@ internal sealed class UnloadedObjectSceneCapture
 
         sink.AddRange(_sceneIncidents);
         return blockedScenes;
+    }
+
+    private static void CollectElementOverWindow(
+        UnloadedElement element,
+        MediaTime windowStart,
+        MediaTime windowEnd,
+        UnloadedIncidentTarget activeTargets,
+        List<UnloadedObjectSceneCapture> path,
+        Dictionary<(UnloadedObjectSceneCapture Scene, UnloadedIncidentTarget Target), List<VisitedWindowEntry>> visitedWindows,
+        List<UnloadedIncident> sink,
+        ref HashSet<UnloadedObjectSceneCapture>? blockedScenes)
+    {
+        if (element.Range.Duration <= MediaTime.Zero)
+        {
+            return;
+        }
+
+        MediaTime activeStart = element.Range.Start > windowStart ? element.Range.Start : windowStart;
+        MediaTime activeEnd = element.Range.End < windowEnd ? element.Range.End : windowEnd;
+        if (activeEnd > activeStart)
+        {
+            AddMatchingIncidents(element.Incidents, activeTargets, sink);
+            CollectEmbeddedWindow(
+                element.EmbeddedScenes,
+                activeStart,
+                activeEnd,
+                activeTargets,
+                path,
+                visitedWindows,
+                sink,
+                ref blockedScenes);
+        }
+
+        if ((activeTargets & UnloadedIncidentTarget.Graphics) != 0)
+        {
+            if (element.TransitionStartRegion is { } trStart
+                && trStart.End > windowStart
+                && trStart.Start < windowEnd)
+            {
+                AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
+                CollectEmbeddedWindow(
+                    element.EmbeddedScenes,
+                    element.Range.Start,
+                    element.Range.Start + new MediaTime(1),
+                    UnloadedIncidentTarget.Graphics,
+                    path,
+                    visitedWindows,
+                    sink,
+                    ref blockedScenes);
+            }
+
+            if (element.TransitionEndRegion is { } trEnd
+                && trEnd.End > windowStart
+                && trEnd.Start < windowEnd)
+            {
+                AddMatchingIncidents(element.Incidents, UnloadedIncidentTarget.Graphics, sink);
+                CollectEmbeddedWindow(
+                    element.EmbeddedScenes,
+                    element.LastFrameTime,
+                    element.LastFrameTime + new MediaTime(1),
+                    UnloadedIncidentTarget.Graphics,
+                    path,
+                    visitedWindows,
+                    sink,
+                    ref blockedScenes);
+            }
+        }
     }
 
     private static void CollectEmbeddedWindow(
@@ -1184,6 +1266,184 @@ internal sealed record EmbeddedSceneReference(
     bool ClampToDuration,
     UnloadedObjectSceneCapture Scene);
 
+internal sealed record MatteClipInfo(
+    int ZIndex,
+    TimeRange Range,
+    TimeRange? TransitionStartRegion,
+    TimeRange? TransitionEndRegion)
+{
+    public bool CoversTime(MediaTime time)
+        => Range.Contains(time)
+            || TransitionStartRegion?.Contains(time) == true
+            || TransitionEndRegion?.Contains(time) == true;
+}
+
+internal sealed record MatteConsumerInfo(
+    int ZIndex,
+    TimeRange Range,
+    TimeRange? TransitionStartRegion,
+    TimeRange? TransitionEndRegion,
+    bool VisibleInOutput,
+    bool SkippedBySolo,
+    MatteSourceKind SourceKind,
+    int? SourceZIndex)
+{
+    public bool IsActiveAt(MediaTime time)
+        => Range.Contains(time)
+            || TransitionStartRegion?.Contains(time) == true
+            || TransitionEndRegion?.Contains(time) == true;
+}
+
+internal sealed class CapturedMatteGraph(
+    IReadOnlyList<MatteClipInfo> clips,
+    IReadOnlyList<MatteConsumerInfo> consumers)
+{
+    public HashSet<int>? ResolveActiveMatteLayersAt(MediaTime time)
+    {
+        Queue<MatteConsumerInfo>? queue = null;
+        foreach (MatteConsumerInfo consumer in consumers)
+        {
+            if (consumer.VisibleInOutput && !consumer.SkippedBySolo && consumer.IsActiveAt(time))
+            {
+                queue ??= new Queue<MatteConsumerInfo>();
+                queue.Enqueue(consumer);
+            }
+        }
+
+        if (queue is null)
+        {
+            return null;
+        }
+
+        var activeLayers = new HashSet<int>();
+        var visitedConsumers = new HashSet<MatteConsumerInfo>(ReferenceEqualityComparer.Instance);
+        while (queue.TryDequeue(out MatteConsumerInfo? consumer))
+        {
+            if (!visitedConsumers.Add(consumer))
+            {
+                continue;
+            }
+
+            int? targetZ = consumer.SourceKind switch
+            {
+                MatteSourceKind.Layer => consumer.SourceZIndex,
+                MatteSourceKind.Above => FindNearestLayer(consumer.ZIndex, time, above: true),
+                MatteSourceKind.Below => FindNearestLayer(consumer.ZIndex, time, above: false),
+                _ => null,
+            };
+            if (targetZ is { } z && activeLayers.Add(z))
+            {
+                foreach (MatteConsumerInfo chained in consumers)
+                {
+                    if (chained.ZIndex == z && chained.IsActiveAt(time))
+                    {
+                        queue.Enqueue(chained);
+                    }
+                }
+            }
+        }
+
+        return activeLayers.Count > 0 ? activeLayers : null;
+    }
+
+    public Dictionary<int, List<TimeRange>>? ResolveActiveMatteWindows(MediaTime windowStart, MediaTime windowEnd)
+    {
+        if (windowEnd <= windowStart)
+        {
+            return null;
+        }
+
+        var points = new List<MediaTime> { windowStart, windowEnd };
+        foreach (MatteClipInfo clip in clips)
+        {
+            AddRangeBounds(points, clip.Range, windowStart, windowEnd);
+            AddRangeBounds(points, clip.TransitionStartRegion, windowStart, windowEnd);
+            AddRangeBounds(points, clip.TransitionEndRegion, windowStart, windowEnd);
+        }
+
+        foreach (MatteConsumerInfo consumer in consumers)
+        {
+            AddRangeBounds(points, consumer.Range, windowStart, windowEnd);
+            AddRangeBounds(points, consumer.TransitionStartRegion, windowStart, windowEnd);
+            AddRangeBounds(points, consumer.TransitionEndRegion, windowStart, windowEnd);
+        }
+
+        points.Sort();
+        Dictionary<int, List<TimeRange>>? windows = null;
+        for (int i = 0; i < points.Count - 1; i++)
+        {
+            MediaTime start = points[i];
+            MediaTime end = points[i + 1];
+            if (end <= start)
+            {
+                continue;
+            }
+
+            HashSet<int>? layers = ResolveActiveMatteLayersAt(start);
+            if (layers is null)
+            {
+                continue;
+            }
+
+            windows ??= [];
+            foreach (int z in layers)
+            {
+                if (!windows.TryGetValue(z, out List<TimeRange>? list))
+                {
+                    list = [];
+                    windows[z] = list;
+                }
+
+                if (list.Count > 0 && list[^1].End == start)
+                {
+                    list[^1] = TimeRange.FromRange(list[^1].Start, end);
+                }
+                else
+                {
+                    list.Add(TimeRange.FromRange(start, end));
+                }
+            }
+        }
+
+        return windows;
+    }
+
+    private int? FindNearestLayer(int consumerZ, MediaTime time, bool above)
+    {
+        int? nearest = null;
+        foreach (MatteClipInfo clip in clips)
+        {
+            bool closer = above
+                ? clip.ZIndex < consumerZ && (nearest is null || clip.ZIndex > nearest)
+                : clip.ZIndex > consumerZ && (nearest is null || clip.ZIndex < nearest);
+            if (closer && clip.CoversTime(time))
+            {
+                nearest = clip.ZIndex;
+            }
+        }
+
+        return nearest;
+    }
+
+    private static void AddRangeBounds(List<MediaTime> points, TimeRange? range, MediaTime windowStart, MediaTime windowEnd)
+    {
+        if (range is not { } r)
+        {
+            return;
+        }
+
+        if (r.Start > windowStart && r.Start < windowEnd)
+        {
+            points.Add(r.Start);
+        }
+
+        if (r.End > windowStart && r.End < windowEnd)
+        {
+            points.Add(r.End);
+        }
+    }
+}
+
 internal sealed record UnloadedElement(
     TimeRange Range,
     UnloadedIncidentTarget AllowedTargets,
@@ -1191,4 +1451,6 @@ internal sealed record UnloadedElement(
     EmbeddedSceneReference[] EmbeddedScenes,
     TimeRange? TransitionStartRegion = null,
     TimeRange? TransitionEndRegion = null,
-    MediaTime LastFrameTime = default);
+    MediaTime LastFrameTime = default,
+    int ZIndex = 0,
+    bool CanSupplyMatteGraphics = false);

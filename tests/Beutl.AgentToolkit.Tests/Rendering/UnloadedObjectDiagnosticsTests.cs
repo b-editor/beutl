@@ -866,6 +866,91 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Track_matte_above_resolves_only_nearest_active_layer_and_does_not_bypass_solo_on_farther_layers()
+    {
+        var scene = new Scene(160, 90, "matte-nearest")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteNearest.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 2 }, IsSolo = { Value = true } });
+
+        Element consumer = AddElement(scene, 0, 4);
+        consumer.ZIndex.Value = 2;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Above;
+
+        Element middle = AddElement(scene, 0, 4);
+        middle.ZIndex.Value = 1;
+        middle.AddObject(new RectShape());
+
+        Element farther = AddElement(scene, 0, 4);
+        farther.ZIndex.Value = 0;
+        farther.AddObject(CreateFallback("[Missing.Farther]Farther:Drawable"));
+        InstalledExtensionPackage[] packages = [Package("Test.Farther", "Missing.Farther")];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
+            Assert.That(UnloadedObjectDiagnostics.CollectForWindow(scene, packages), Is.Empty);
+        });
+
+        middle.Length.Value = MediaTime.FromSeconds(2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(1), packages), Is.Empty);
+            IReadOnlyList<string> unshadowed = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3), packages);
+            Assert.That(unshadowed, Has.Count.EqualTo(1));
+            Assert.That(unshadowed[0], Does.Contain("Test.Farther 1.0.0 (1 object(s);"));
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.Farther 1.0.0 (1 object(s);"));
+        });
+    }
+
+    [Test]
+    public void Hidden_track_matte_source_only_reports_graphics_when_consumer_is_active_at_that_time()
+    {
+        var scene = new Scene(160, 90, "matte-timing")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "MatteTiming.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+
+        Element hiddenSource = AddElement(scene, 0, 1);
+        hiddenSource.ZIndex.Value = 0;
+        hiddenSource.IsVisibleInOutput.Value = false;
+        hiddenSource.AddObject(CreateFallback("[Missing.TimedMatte]TimedMatte:Drawable"));
+
+        Element consumer = AddElement(scene, 2, 1);
+        consumer.ZIndex.Value = 1;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Layer;
+        consumer.MatteSourceZIndex.Value = 0;
+        InstalledExtensionPackage[] packages = [Package("Test.TimedMatte", "Missing.TimedMatte")];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(2.5), packages), Is.Empty);
+            Assert.That(UnloadedObjectDiagnostics.CollectForWindow(scene, packages), Is.Empty);
+        });
+
+        consumer.Start.Value = MediaTime.FromSeconds(0.5);
+        consumer.Length.Value = MediaTime.FromSeconds(2.5);
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.25), packages), Is.Empty);
+            IReadOnlyList<string> overlap = UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.75), packages);
+            Assert.That(overlap, Has.Count.EqualTo(1));
+            Assert.That(overlap[0], Does.Contain("Test.TimedMatte 1.0.0 (1 object(s);"));
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.TimedMatte 1.0.0 (1 object(s);"));
+        });
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
