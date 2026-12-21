@@ -1185,6 +1185,201 @@ public sealed class UnloadedObjectDiagnosticsTests
         });
     }
 
+    [Test]
+    public void Hidden_element_own_transition_warning_follows_a_boundary_with_a_visible_side()
+    {
+        var scene = new Scene(160, 90, "hidden-enter-transition")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "HiddenEnterTransition.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element visible = AddElement(scene, 0, 2);
+        visible.ZIndex.Value = 0;
+        Element hidden = AddElement(scene, 2, 2);
+        hidden.ZIndex.Value = 0;
+        hidden.IsVisibleInOutput.Value = false;
+        hidden.AddObject(CreateFallback("[Missing.HiddenGfx]Hidden:Drawable"));
+        var enter = new FallbackClipTransition
+        {
+            Json = new JsonObject { ["$type"] = "[Missing.EnterTransition]Missing:Transition" },
+        };
+        enter.Duration.Value = MediaTime.FromSeconds(1);
+        hidden.EnterTransition.Value = enter;
+        InstalledExtensionPackage[] packages =
+        [
+            Package("Test.EnterTransition", "Missing.EnterTransition"),
+            Package("Test.HiddenGfx", "Missing.HiddenGfx"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(0.5), packages), Is.Empty);
+            IReadOnlyList<string> during = UnloadedObjectDiagnostics.CollectForTime(
+                scene,
+                MediaTime.FromSeconds(2.5),
+                packages);
+            Assert.That(during, Has.Count.EqualTo(1));
+            Assert.That(during[0], Does.Contain("Test.EnterTransition 1.0.0 (1 object(s);"));
+            Assert.That(during[0], Does.Not.Contain("Test.HiddenGfx"));
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(scene, MediaTime.FromSeconds(3.5), packages), Is.Empty);
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.EnterTransition 1.0.0 (1 object(s);"));
+            Assert.That(export[0], Does.Not.Contain("Test.HiddenGfx"));
+        });
+
+        var exitScene = new Scene(160, 90, "hidden-exit-transition")
+        {
+            Uri = new Uri(Path.Combine(TestWorkspace.CreateDirectory(), "HiddenExitTransition.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element hiddenOutgoing = AddElement(exitScene, 0, 2);
+        hiddenOutgoing.ZIndex.Value = 0;
+        hiddenOutgoing.IsVisibleInOutput.Value = false;
+        hiddenOutgoing.AddObject(CreateFallback("[Missing.HiddenOutGfx]HiddenOut:Drawable"));
+        var exit = new FallbackClipTransition
+        {
+            Json = new JsonObject { ["$type"] = "[Missing.ExitTransition]Missing:Transition" },
+        };
+        exit.Duration.Value = MediaTime.FromSeconds(1);
+        hiddenOutgoing.ExitTransition.Value = exit;
+        Element visibleIncoming = AddElement(exitScene, 2, 2);
+        visibleIncoming.ZIndex.Value = 0;
+        InstalledExtensionPackage[] exitPackages =
+        [
+            Package("Test.ExitTransition", "Missing.ExitTransition"),
+            Package("Test.HiddenOutGfx", "Missing.HiddenOutGfx"),
+        ];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(0.5), exitPackages), Is.Empty);
+            IReadOnlyList<string> during = UnloadedObjectDiagnostics.CollectForTime(
+                exitScene,
+                MediaTime.FromSeconds(1.5),
+                exitPackages);
+            Assert.That(during, Has.Count.EqualTo(1));
+            Assert.That(during[0], Does.Contain("Test.ExitTransition 1.0.0 (1 object(s);"));
+            Assert.That(during[0], Does.Not.Contain("Test.HiddenOutGfx"));
+            Assert.That(UnloadedObjectDiagnostics.CollectForTime(exitScene, MediaTime.FromSeconds(2.5), exitPackages), Is.Empty);
+            IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(exitScene, exitPackages);
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.ExitTransition 1.0.0 (1 object(s);"));
+            Assert.That(export[0], Does.Not.Contain("Test.HiddenOutGfx"));
+        });
+    }
+
+    [Test]
+    public void Expression_driven_offset_includes_embedded_child_fallbacks_over_the_full_range()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var inner = new Scene(160, 90, "inner-expr-offset")
+        {
+            Uri = new Uri(Path.Combine(dir, "InnerExprOffset.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element innerFallback = AddElement(inner, 3, 1);
+        innerFallback.AddObject(CreateFallback("[Missing.StepInner]StepInner:Thing"));
+
+        var outer = new Scene(160, 90, "outer-expr-offset")
+        {
+            Uri = new Uri(Path.Combine(dir, "OuterExprOffset.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        var embed = new SceneDrawable { ReferencedScene = { Value = inner } };
+        embed.OffsetPosition.Expression = new StepOffsetExpression();
+        Element outerElement = AddElement(outer, 0, 4);
+        outerElement.AddObject(embed);
+        InstalledExtensionPackage[] packages = [Package("Test.StepInner", "Missing.StepInner")];
+
+        IReadOnlyList<string> firstSample = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(1),
+            packages);
+        IReadOnlyList<string> secondSample = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(2),
+            packages);
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(outer, packages);
+
+        embed.OffsetPosition.Expression = null;
+        embed.OffsetPosition.Value = MediaTime.Zero;
+        IReadOnlyList<string> constantOffset = UnloadedObjectDiagnostics.CollectForTime(
+            outer,
+            MediaTime.FromSeconds(2),
+            packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstSample, Has.Count.EqualTo(1));
+            Assert.That(firstSample[0], Does.Contain("Test.StepInner 1.0.0 (1 object(s);"));
+            Assert.That(secondSample, Has.Count.EqualTo(1));
+            Assert.That(secondSample[0], Does.Contain("Test.StepInner 1.0.0 (1 object(s);"));
+            Assert.That(export, Has.Count.EqualTo(1));
+            Assert.That(export[0], Does.Contain("Test.StepInner 1.0.0 (1 object(s);"));
+            Assert.That(constantOffset, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void Export_window_evaluates_a_held_matte_source_at_last_frame_not_over_child_range()
+    {
+        string dir = TestWorkspace.CreateDirectory();
+        var child = new Scene(160, 90, "hold-tail-child")
+        {
+            Uri = new Uri(Path.Combine(dir, "HoldTailChild.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element childLate = AddElement(child, 1.98, 0.02);
+        childLate.AddObject(CreateFallback("[Missing.HoldTail]HoldTail:Thing"));
+
+        var scene = new Scene(160, 90, "hold-tail-root")
+        {
+            Uri = new Uri(Path.Combine(dir, "HoldTailRoot.scene")),
+            Duration = { Value = MediaTime.FromSeconds(4) },
+        };
+        Element hiddenSource = AddElement(scene, 0, 2);
+        hiddenSource.ZIndex.Value = 0;
+        hiddenSource.IsVisibleInOutput.Value = false;
+        hiddenSource.ExitTransition.Value = new FadeTransition { Duration = { Value = MediaTime.FromSeconds(1) } };
+        hiddenSource.AddObject(new SceneDrawable { ReferencedScene = { Value = child } });
+        Element following = AddElement(scene, 2, 2);
+        following.ZIndex.Value = 0;
+        Element consumer = AddElement(scene, 1.98, 0.02);
+        consumer.ZIndex.Value = 1;
+        consumer.MatteMode.Value = MatteMode.Alpha;
+        consumer.MatteSourceKind.Value = MatteSourceKind.Layer;
+        consumer.MatteSourceZIndex.Value = 0;
+        scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsSolo = { Value = true } });
+        InstalledExtensionPackage[] packages = [Package("Test.HoldTail", "Missing.HoldTail")];
+
+        IReadOnlyList<string> export = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+        childLate.Start.Value = MediaTime.FromSeconds(1.96);
+        childLate.Length.Value = MediaTime.FromSeconds(0.01);
+        IReadOnlyList<string> atHold = UnloadedObjectDiagnostics.CollectForWindow(scene, packages);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(export, Is.Empty);
+            Assert.That(atHold, Has.Count.EqualTo(1));
+            Assert.That(atHold[0], Does.Contain("Test.HoldTail 1.0.0 (1 object(s);"));
+        });
+    }
+
+    private sealed class StepOffsetExpression : IExpression<MediaTime>
+    {
+        public string ExpressionString => "step";
+
+        public bool Validate(out string? error)
+        {
+            error = null;
+            return true;
+        }
+
+        public MediaTime Evaluate(ExpressionContext context)
+            => context.Time >= MediaTime.FromSeconds(2) ? MediaTime.FromSeconds(1) : MediaTime.Zero;
+    }
+
     private static Scene CreateScene(out Element element)
     {
         var scene = new Scene(160, 90, "unloaded")
