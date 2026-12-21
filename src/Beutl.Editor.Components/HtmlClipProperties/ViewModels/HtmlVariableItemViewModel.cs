@@ -49,21 +49,21 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
             ? GraphicsStrings.HtmlClip_UnnamedVariable
             : Variable.Name.Value;
 
-    public bool CanRename => !_disposed && !IsDeclared && _parent.CanEdit.Value;
+    public bool CanRename => !_disposed && _parent.CanRenameVariable(Variable);
 
-    public bool CanDelete => !_disposed && !IsDeclared && _parent.CanEdit.Value;
+    public bool CanDelete => !_disposed && _parent.CanDeleteVariable(Variable);
 
     public PropertyEditorViewModel? Editor { get; private set; }
 
     public void Rename(string? name)
     {
-        if (_disposed || IsDeclared) return;
+        if (_disposed) return;
         _parent.RenameVariable(Variable, name);
     }
 
     public void Delete()
     {
-        if (_disposed || IsDeclared) return;
+        if (_disposed) return;
         _parent.DeleteVariable(Variable);
     }
 

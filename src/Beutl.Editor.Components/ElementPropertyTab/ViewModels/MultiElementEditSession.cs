@@ -75,6 +75,22 @@ public sealed class MultiElementEditSession : IDisposable
 
     internal IPropertyEditorMirror Mirror => _current.Mirror;
 
+    // The corresponding objects on every editable selected element for an object inside Copy.
+    internal IReadOnlyList<T> FindEditableTargets<T>(T copyObject)
+        where T : CoreObject
+    {
+        var targets = new List<T>(Elements.Count);
+        foreach (Element element in Elements)
+        {
+            if (IsEditable(element) && _current.Correspondence.Find(copyObject, element) is T target)
+            {
+                targets.Add(target);
+            }
+        }
+
+        return targets;
+    }
+
     // After an edit, an undo or a lock: copies the shown element again when it changed in another way than through the
     // copy, when another element is to be shown because a lock now keeps the shown one as it is, or when the elements
     // no longer have in common what the copy shows.
@@ -204,6 +220,8 @@ public sealed class MultiElementEditSession : IDisposable
         public Element Element { get; }
 
         public MultiElementMirror Mirror { get; }
+
+        public MultiElementCorrespondence Correspondence => _correspondence;
 
         public IReadOnlyList<Element> Compared { get; }
 

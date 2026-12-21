@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Api.Services;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -20,6 +21,12 @@ namespace Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 
 public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServiceProvider
 {
+    // Retains the last successfully read declarations per file path so Reset still resolves
+    // each clip's declared default when its HTML file is temporarily deleted or unreadable.
+    private static readonly Lock s_declarationCacheLock = new();
+    private static readonly Dictionary<string, (long Stamp, Dictionary<string, HtmlVariableDeclaration> Map)> s_declarationCache = new(StringComparer.Ordinal);
+    private const int MaxCachedDeclarationFiles = 128;
+
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly Dictionary<HtmlVariable, HtmlVariableItemViewModel> _itemsByVariable = new(ReferenceEqualityComparer.Instance);
@@ -168,9 +175,23 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         return variable;
     }
 
+    public bool CanRenameVariable(HtmlVariable variable)
+        => !_disposed && CanEdit.Value && !IsDeclaredInAnyEditableClip(variable);
+
+    public bool CanDeleteVariable(HtmlVariable variable)
+    {
+        if (_disposed) return false;
+        if (_element is { IsRecoveryProtected: true })
+        {
+            return ElementEditability.CanRepair(_element, variable, _scene);
+        }
+
+        return CanEdit.Value && !IsDeclaredInAnyEditableClip(variable);
+    }
+
     public bool RenameVariable(HtmlVariable variable, string? newName)
     {
-        if (_disposed || !CanEdit.Value) return false;
+        if (!CanRenameVariable(variable)) return false;
 
         string? trimmed = newName?.Trim();
         if (string.IsNullOrEmpty(trimmed) || string.Equals(trimmed, variable.Name.Value, StringComparison.Ordinal))
@@ -178,8 +199,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             return false;
         }
 
-        if (Clip.Variables.Any(v => !ReferenceEquals(v, variable)
-            && string.Equals(v.Name.Value, trimmed, StringComparison.Ordinal)))
+        if (HasNameCollision(variable, trimmed))
         {
             _services?.GetService<INotificationService>()?.ShowWarning(
                 GraphicsStrings.HtmlClipVariables,
@@ -194,8 +214,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public bool DeleteVariable(HtmlVariable variable)
     {
-        if (_disposed || !CanEdit.Value) return false;
+        if (!CanDeleteVariable(variable)) return false;
         if (!Clip.Variables.Remove(variable)) return false;
+
+        if (_element is not null && _services?.GetService<HistoryManager>() is { } history)
+        {
+            ElementRecoveryService.TryCompleteRepair(_element, history);
+        }
 
         Commit();
         return true;
@@ -382,6 +407,55 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _declarations = map;
         _declarationsPath = path;
         _declarationsStamp = stamp ?? TryGetFileStamp(path);
+
+        if (_declarationsStamp != 0)
+        {
+            CacheDeclarations(path, _declarationsStamp, map);
+        }
+    }
+
+    private static void CacheDeclarations(string path, long stamp, Dictionary<string, HtmlVariableDeclaration> map)
+    {
+        lock (s_declarationCacheLock)
+        {
+            if (s_declarationCache.Count >= MaxCachedDeclarationFiles && !s_declarationCache.ContainsKey(path))
+            {
+                s_declarationCache.Clear();
+            }
+
+            s_declarationCache[path] = (stamp, map);
+        }
+    }
+
+    private static Dictionary<string, HtmlVariableDeclaration>? GetDeclarationsMapForPath(string path)
+    {
+        long stamp = TryGetFileStamp(path);
+        if (stamp != 0)
+        {
+            lock (s_declarationCacheLock)
+            {
+                if (s_declarationCache.TryGetValue(path, out var cached) && cached.Stamp == stamp)
+                {
+                    return cached.Map;
+                }
+            }
+
+            IReadOnlyList<HtmlVariableDeclaration> list = HtmlVariableDeclaration.ReadFile(path);
+            var map = new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
+            foreach (HtmlVariableDeclaration decl in list)
+            {
+                map.TryAdd(decl.Id, decl);
+            }
+
+            CacheDeclarations(path, stamp, map);
+            return map;
+        }
+
+        // File is missing or unreadable: fall back to the last successfully read declarations for this file.
+        lock (s_declarationCacheLock)
+        {
+            return s_declarationCache.TryGetValue(path, out var cached) ? cached.Map : null;
+        }
     }
 
     private static IReadOnlyList<HtmlVariableDeclaration> ReadDeclarationsFromDisk(string path)
@@ -539,23 +613,78 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         if (string.IsNullOrEmpty(name)) return null;
         if (clip.Source.Value is not { HasUri: true, Uri.IsFile: true } source) return null;
 
-        string path = source.Uri.LocalPath;
-        if (!File.Exists(path)) return null;
+        Dictionary<string, HtmlVariableDeclaration>? map = GetDeclarationsMapForPath(source.Uri.LocalPath);
+        return map is not null
+            && map.TryGetValue(name, out HtmlVariableDeclaration? decl)
+            && HtmlClip.VariableTypeFor(decl) == variable.GetType()
+            ? decl
+            : null;
+    }
 
-        foreach (HtmlVariableDeclaration decl in HtmlVariableDeclaration.ReadFile(path))
+    private bool IsDeclaredInAnyEditableClip(HtmlVariable variable)
+    {
+        if (FindMatchingDeclaration(variable) is not null)
         {
-            if (string.Equals(decl.Id, name, StringComparison.Ordinal))
+            return true;
+        }
+
+        if (_services?.GetService<MultiElementEditSession>() is not { } session)
+        {
+            return false;
+        }
+
+        foreach (HtmlVariable targetVar in session.FindEditableTargets(variable))
+        {
+            if (targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
+                && FindDeclarationFor(targetClip, targetVar) is not null)
             {
-                return HtmlClip.VariableTypeFor(decl) == variable.GetType() ? decl : null;
+                return true;
             }
         }
 
-        return null;
+        return false;
+    }
+
+    private bool HasNameCollision(HtmlVariable variable, string candidateName)
+    {
+        if (Clip.Variables.Any(v => !ReferenceEquals(v, variable)
+            && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        if (_services?.GetService<MultiElementEditSession>() is not { } session)
+        {
+            return false;
+        }
+
+        foreach (HtmlVariable targetVar in session.FindEditableTargets(variable))
+        {
+            if (targetVar.FindHierarchicalParent<HtmlClip>() is { } targetClip
+                && targetClip.Variables.Any(v => !ReferenceEquals(v, targetVar)
+                    && string.Equals(v.Name.Value, candidateName, StringComparison.Ordinal)))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private string SuggestVariableName()
     {
         var existing = new HashSet<string>(Clip.Variables.Select(v => v.Name.Value), StringComparer.Ordinal);
+        if (_services?.GetService<MultiElementEditSession>() is { } session)
+        {
+            foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
+            {
+                foreach (HtmlVariable v in targetClip.Variables)
+                {
+                    existing.Add(v.Name.Value);
+                }
+            }
+        }
+
         for (int i = 1; ; i++)
         {
             string candidate = $"variable{i}";

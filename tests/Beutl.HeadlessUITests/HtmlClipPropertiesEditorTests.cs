@@ -504,6 +504,114 @@ public sealed class HtmlClipPropertiesEditorTests
     }
 
     [AvaloniaTest]
+    public async Task Multi_element_does_not_pair_differently_named_variables_of_the_same_type()
+    {
+        await TestReset.ResetShellAsync();
+        string firstPath = WritePage("page-a", """[{"id":"title","type":"string","default":"A"}]""");
+        string secondPath = WritePage("page-b", """[{"id":"subtitle","type":"string","default":"B"}]""");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPath) } };
+        firstClip.SyncVariables(HtmlVariableDeclaration.ReadFile(firstPath));
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(secondPath) } };
+        secondClip.SyncVariables(HtmlVariableDeclaration.ReadFile(secondPath));
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-names-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(vm.Variables, Is.Empty, "Variables with different names must not pair across clips.");
+            Assert.That(vm.HasAnyVariables.Value, Is.False);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_rename_rejects_name_already_used_by_another_selected_clip()
+    {
+        await TestReset.ResetShellAsync();
+        string emptyPath = WritePage("rename-multi", "[]");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        firstClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 1f } });
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        secondClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 2f } });
+        secondClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "taken" }, Value = { Value = 3f } });
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-rename-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlVariable speedVar = vm.Variables.Single(v => v.Name == "speed").Variable;
+
+        Assert.That(vm.RenameVariable(speedVar, "taken"), Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstClip.Variables.Single().Name.Value, Is.EqualTo("speed"));
+            Assert.That(secondClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "speed", "taken" }));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_protects_variable_declared_in_another_selected_clip()
+    {
+        await TestReset.ResetShellAsync();
+        string customPath = WritePage("custom-only", "[]");
+        string declaredPath = WritePage("declared-speed", """[{"id":"speed","type":"number","default":2}]""");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(customPath) } };
+        firstClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 1f } });
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(declaredPath) } };
+        secondClip.SyncVariables(HtmlVariableDeclaration.ReadFile(declaredPath));
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-protect-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlVariableItemViewModel speedItem = vm.Variables.Single(v => v.Name == "speed");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(speedItem.CanRename, Is.False);
+            Assert.That(speedItem.CanDelete, Is.False);
+            Assert.That(vm.RenameVariable(speedItem.Variable, "rate"), Is.False);
+            Assert.That(vm.DeleteVariable(speedItem.Variable), Is.False);
+        }
+    }
+
+    [AvaloniaTest]
+    public void Reset_preserves_last_known_declared_default_when_source_file_is_deleted()
+    {
+        string tempPath = WritePage("ephemeral", """[{"id":"size","type":"number","label":"Font Size","default":48}]""");
+        var clip = new HtmlClip { Source = { Value = HtmlSource.Open(tempPath) } };
+        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(tempPath));
+
+        using var host = new EditorHost(clip);
+        var sizeVar = (HtmlNumberVariable)clip.Variables.Single(v => v.Name.Value == "size");
+        sizeVar.Value.Value = 120f;
+
+        // Delete the HTML file on disk; Reset should still use the last known declared default (48), not 0.
+        File.Delete(tempPath);
+        host.ViewModel.Variables.Single(v => v.Name == "size").Editor!.Reset();
+
+        Assert.That(sizeVar.Value.Value, Is.EqualTo(48f));
+    }
+
+    [AvaloniaTest]
     public async Task Capture_improved_HtmlClip_property_editor_for_visual_review()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);
