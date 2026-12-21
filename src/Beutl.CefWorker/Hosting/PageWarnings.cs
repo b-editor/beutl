@@ -49,11 +49,26 @@ internal sealed class PageWarnings
     {
         lock (_gate)
         {
-            return _omitted == 0
-                ? [.. _items]
-                : [.. _items, $"{_omitted} more warnings were left out."];
+            return SnapshotLocked();
         }
     }
+
+    /// <summary>Returns the entries as <see cref="ToArray"/> does and empties the list under one lock.</summary>
+    public string[] TakeAll()
+    {
+        lock (_gate)
+        {
+            string[] result = SnapshotLocked();
+            _items.Clear();
+            _omitted = 0;
+            return result;
+        }
+    }
+
+    private string[] SnapshotLocked()
+        => _omitted == 0
+            ? [.. _items]
+            : [.. _items, $"{_omitted} more warnings were left out."];
 
     private static string Shorten(string text)
     {

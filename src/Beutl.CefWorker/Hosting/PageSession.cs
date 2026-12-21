@@ -992,8 +992,7 @@ internal sealed class PageSession : IPageEvents
         PageInfo info = await WaitForFrameContractAsync(ct);
         // What the page said while it loaded, and what its frame contract was missing: both are said once with the first frame that
         // draws the page, and in that order, so that the cause is before the symptom.
-        string[] loadWarnings = MergeWarnings(_warnings.ToArray(), info.Warnings);
-        _warnings.Clear();
+        string[] loadWarnings = MergeWarnings(_warnings.TakeAll(), info.Warnings);
         _pendingLoadWarnings = loadWarnings;
         _afterLoad = true;
         return info with { Warnings = loadWarnings };
