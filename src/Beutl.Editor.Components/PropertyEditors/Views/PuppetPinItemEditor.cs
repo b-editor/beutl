@@ -89,10 +89,10 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             position,
             position.GetService<IPropertyLinkSelection>(),
             PropertyEditorSurface.ListItem);
-        Content = row;
         EventHandler presentedChanged = (_, _) => AttachPresented(row.PresentedControl);
         row.PresentedControlChanged += presentedChanged;
         Disposable.Create(() => row.PresentedControlChanged -= presentedChanged).DisposeWith(_rowSubscriptions);
+        Content = row;
         AttachPresented(row.PresentedControl);
 
         void AttachPresented(Control presented)
