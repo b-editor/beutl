@@ -319,7 +319,13 @@ public sealed class AgentHostStoreToolsTests
             if (error is not null and not "unknown")
                 Assert.That(result.Error?.Message, Is.EqualTo("Refused here."));
             if (code == "store_request_failed")
-                Assert.That(result.Error?.Message, Does.Contain(((int)status).ToString()));
+            {
+                string expected = error == "unknown"
+                    ? $"The Beutl Store answered with an error ({(int)status}): Refused here."
+                    : $"The Beutl Store answered with an error ({(int)status}).";
+                Assert.That(result.Error?.Message, Is.EqualTo(expected));
+                Assert.That(result.Error?.Hint, Is.EqualTo("Try again later."));
+            }
             // Nothing was saved, so nothing tells the agent to look again.
             Assert.That(result.Error?.Hint ?? "", Does.Not.Contain("read_store_project shows"));
             Assert.That(store.Changes, Has.Count.EqualTo(1));
@@ -697,6 +703,19 @@ public sealed class AgentHostStoreToolsTests
             Assert.That(store.Find(PackageId)!.Published, Is.False);
             Assert.That(notifications.Single().Message,
                 Is.EqualTo(string.Format(ExtensionsStrings.StoreProject_ListingUpdated, PackageId)));
+        });
+    }
+
+    [Test]
+    public void A_statusless_store_project_failure_keeps_its_message()
+    {
+        ToolError error = AgentHostStoreTools.ToError(
+            new StoreProjectException(StoreProjectFailure.Failed, "Custom Store refusal."));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(error.Code, Is.EqualTo("store_request_failed"));
+            Assert.That(error.Message, Is.EqualTo("Custom Store refusal."));
         });
     }
 
