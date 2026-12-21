@@ -2,6 +2,7 @@
 using Avalonia.Animation;
 using Avalonia.Controls;
 using Beutl.Api.Services;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.NodeGraph;
@@ -20,6 +21,7 @@ internal sealed class PropertyLinkRow : Panel
 
     private readonly PropertyEditorViewModel _viewModel;
     private readonly IPropertyLinkSelection? _selection;
+    private readonly PropertyEditorSurface _surface;
     private PropertyLinkSelectionOverlay? _overlay;
     private IDisposable? _overlaySubscription;
     private IDisposable? _linkSubscription;
@@ -27,11 +29,16 @@ internal sealed class PropertyLinkRow : Panel
     private Control? _linkedControl;
     private IReadOnlyList<IProperty?>? _shownProperties;
 
-    public PropertyLinkRow(Control editor, PropertyEditorViewModel viewModel, IPropertyLinkSelection? selection)
+    public PropertyLinkRow(
+        Control editor,
+        PropertyEditorViewModel viewModel,
+        IPropertyLinkSelection? selection,
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
     {
         Editor = editor;
         _viewModel = viewModel;
         _selection = selection;
+        _surface = surface;
         Children.Add(editor);
         if (selection is not null && selection.IsSelectingLinkTarget.Value)
         {
@@ -42,6 +49,11 @@ internal sealed class PropertyLinkRow : Panel
 
     // The editor of the row's own property, hidden while another takes its place.
     public Control Editor { get; }
+
+    // The editor currently shown: the own one, or the one of the property the links end at.
+    public Control PresentedControl => _linkedControl ?? Editor;
+
+    public event EventHandler? PresentedControlChanged;
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -104,18 +116,25 @@ internal sealed class PropertyLinkRow : Panel
     {
         linked.LinkedFrom = _viewModel;
         linked.Accept(new LinkedEditorServices(_viewModel, owner));
-        if (!PropertyEditorHost.TryCreateControl(linked, PropertyEditorSurface.Panel, out Control? control))
+        if (!PropertyEditorHost.TryCreateControl(linked, _surface, out Control? control))
         {
             linked.Dispose();
             return;
         }
 
         control.DataContext = linked;
+        if (_surface == PropertyEditorSurface.ListItem
+            && control is PropertyEditor editor
+            && editor.MenuContent is null)
+        {
+            editor.MenuContent = new PropertyEditorMenu { DataContext = linked, EditComponentsInFlyout = true };
+        }
         _linkedEditor = linked;
         _linkedControl = control;
         Children.Insert(1, control);
         Editor.IsVisible = false;
         UpdateFade();
+        PresentedControlChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void CloseLinkedEditor()
@@ -125,10 +144,18 @@ internal sealed class PropertyLinkRow : Panel
         _linkedEditor = null;
         _linkedControl = null;
         if (control is not null)
+        {
             Children.Remove(control);
+            Editor.IsVisible = true;
+            UpdateFade();
+            PresentedControlChanged?.Invoke(this, EventArgs.Empty);
+        }
+        else
+        {
+            Editor.IsVisible = true;
+            UpdateFade();
+        }
         linked?.Dispose();
-        Editor.IsVisible = true;
-        UpdateFade();
     }
 
     private void EnsureOverlay()

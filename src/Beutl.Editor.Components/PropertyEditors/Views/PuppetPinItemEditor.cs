@@ -17,11 +17,13 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.PropertyEditors.Views;
 
-// The shared list's drag behavior uses the Vector2Editor's reorder handle.
+// The row of a Puppet pin: its number, drag handle, delete button and selection follow the editor shown, whether it is
+// the pin's own Position editor or the one of the property its link ends at.
 internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 {
     private readonly CompositeDisposable _subscriptions = [];
     private readonly CompositeDisposable _rowSubscriptions = [];
+    private readonly CompositeDisposable _presentedSubscriptions = [];
 
     public static readonly DirectProperty<PuppetPinItemEditor, Control?> ReorderHandleProperty =
         AvaloniaProperty.RegisterDirect<PuppetPinItemEditor, Control?>(nameof(ReorderHandle), editor => editor.ReorderHandle);
@@ -63,6 +65,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     {
         _subscriptions.Clear();
         _rowSubscriptions.Clear();
+        _presentedSubscriptions.Clear();
         ReorderHandle = null;
         Content = null;
     }
@@ -70,6 +73,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
     private void SetPositionEditor(PuppetPinItemViewModel model, PropertyEditorViewModel? position)
     {
         _rowSubscriptions.Clear();
+        _presentedSubscriptions.Clear();
         ReorderHandle = null;
         Content = null;
         if (position?.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not PuppetPin pin
@@ -77,51 +81,75 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             || control is not PropertyEditor editor)
             return;
 
-        var item = model.PropertyAdapter as IListItemAccessor;
-        Puppet? effect = pin.FindHierarchicalParent<Puppet>();
-        IPreviewPuppetPinEditor? preview = model.EditsSeveralElements ? null : model.GetService<IPreviewPuppetPinEditor>();
         editor.DataContext = position;
         editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
-        editor.Classes.Add("numbered-list-item");
-        UpdateNumber();
-        editor.GetObservable(PropertyEditor.ReorderHandleProperty)
-            .Subscribe(handle => ReorderHandle = handle).DisposeWith(_rowSubscriptions);
-        editor.DeleteRequested += DeletePin;
-        Disposable.Create(() => editor.DeleteRequested -= DeletePin).DisposeWith(_rowSubscriptions);
 
-        if (item?.List is INotifyCollectionChanged list)
-        {
-            NotifyCollectionChangedEventHandler changed = (_, _) => UpdateNumber();
-            list.CollectionChanged += changed;
-            Disposable.Create(() => list.CollectionChanged -= changed).DisposeWith(_rowSubscriptions);
-        }
-        if (preview is not null && effect is not null)
-        {
-            preview.SelectedPin.Subscribe(selected => editor.Classes.Set("selected", ReferenceEquals(pin, selected)))
-                .DisposeWith(_rowSubscriptions);
-            editor.AddHandler(PointerPressedEvent, SelectOnPress, RoutingStrategies.Tunnel);
-            Disposable.Create(() => editor.RemoveHandler(PointerPressedEvent, SelectOnPress)).DisposeWith(_rowSubscriptions);
-            editor.GetObservable(IsKeyboardFocusWithinProperty).Skip(1).Where(focused => focused)
-                .Subscribe(_ => preview.SelectPin(effect, pin)).DisposeWith(_rowSubscriptions);
-        }
-        Content = editor;
+        var row = new PropertyLinkRow(
+            editor,
+            position,
+            position.GetService<IPropertyLinkSelection>(),
+            PropertyEditorSurface.ListItem);
+        Content = row;
+        EventHandler presentedChanged = (_, _) => AttachPresented(row.PresentedControl);
+        row.PresentedControlChanged += presentedChanged;
+        Disposable.Create(() => row.PresentedControlChanged -= presentedChanged).DisposeWith(_rowSubscriptions);
+        AttachPresented(row.PresentedControl);
 
-        void UpdateNumber()
+        void AttachPresented(Control presented)
         {
-            int index = item?.Index ?? -1;
-            editor.Header = index < 0 ? GraphicsStrings.Puppet_Pin : (index + 1).ToString(CultureInfo.CurrentCulture);
-            AutomationProperties.SetName(editor, index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}");
-        }
+            _presentedSubscriptions.Clear();
+            ReorderHandle = null;
+            if (presented is not PropertyEditor shown)
+                return;
 
-        void SelectOnPress(object? sender, PointerPressedEventArgs e)
-        {
-            if (e.GetCurrentPoint(editor).Properties.IsLeftButtonPressed)
-                preview!.SelectPin(effect!, pin);
-        }
+            var item = model.PropertyAdapter as IListItemAccessor;
+            Puppet? effect = pin.FindHierarchicalParent<Puppet>();
+            IPreviewPuppetPinEditor? preview = model.EditsSeveralElements ? null : model.GetService<IPreviewPuppetPinEditor>();
+            shown.Classes.Set("numbered-list-item", true);
+            UpdateNumber();
+            shown.GetObservable(PropertyEditor.ReorderHandleProperty)
+                .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
+            shown.DeleteRequested += DeletePin;
+            Disposable.Create(() => shown.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
 
-        void DeletePin(object? sender, EventArgs e)
-        {
-            DeleteRequested?.Invoke(this, e);
+            if (item?.List is INotifyCollectionChanged list)
+            {
+                NotifyCollectionChangedEventHandler changed = (_, _) => UpdateNumber();
+                list.CollectionChanged += changed;
+                Disposable.Create(() => list.CollectionChanged -= changed).DisposeWith(_presentedSubscriptions);
+            }
+            if (preview is not null && effect is not null)
+            {
+                preview.SelectedPin.Subscribe(selected => shown.Classes.Set("selected", ReferenceEquals(pin, selected)))
+                    .DisposeWith(_presentedSubscriptions);
+                shown.AddHandler(PointerPressedEvent, SelectOnPress, RoutingStrategies.Tunnel);
+                Disposable.Create(() => shown.RemoveHandler(PointerPressedEvent, SelectOnPress)).DisposeWith(_presentedSubscriptions);
+                shown.GetObservable(IsKeyboardFocusWithinProperty).Skip(1).Where(focused => focused)
+                    .Subscribe(_ => preview.SelectPin(effect, pin)).DisposeWith(_presentedSubscriptions);
+            }
+            Disposable.Create(() =>
+            {
+                shown.Classes.Set("numbered-list-item", false);
+                shown.Classes.Set("selected", false);
+            }).DisposeWith(_presentedSubscriptions);
+
+            void UpdateNumber()
+            {
+                int index = item?.Index ?? -1;
+                shown.Header = index < 0 ? GraphicsStrings.Puppet_Pin : (index + 1).ToString(CultureInfo.CurrentCulture);
+                AutomationProperties.SetName(shown, index < 0 ? GraphicsStrings.Puppet_Pin : $"{GraphicsStrings.Puppet_Pin} {index + 1}");
+            }
+
+            void SelectOnPress(object? sender, PointerPressedEventArgs e)
+            {
+                if (e.GetCurrentPoint(shown).Properties.IsLeftButtonPressed)
+                    preview!.SelectPin(effect!, pin);
+            }
+
+            void DeletePin(object? sender, EventArgs e)
+            {
+                DeleteRequested?.Invoke(this, e);
+            }
         }
     }
 }
