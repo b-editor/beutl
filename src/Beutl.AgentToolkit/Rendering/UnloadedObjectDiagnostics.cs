@@ -204,7 +204,6 @@ internal static class UnloadedObjectDiagnostics
             }
         }
     }
-
 }
 
 // A lightweight snapshot of the unloaded objects of a live scene: the element ranges and enabled state plus the recovery

@@ -1,5 +1,5 @@
-﻿using Beutl.AgentToolkit.Rendering;
-using Beutl.AgentToolkit.Extensions;
+﻿using Beutl.AgentToolkit.Extensions;
+using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.AgentToolkit.Workspace;
