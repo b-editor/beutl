@@ -91,9 +91,10 @@ public class RendererLocalBoundaryTests
         transform.Children.Add(new TranslateTransform(50, 30));
         transform.Children.Add(new RotationTransform(rotation));
 
-        (Rect Bounds, Matrix Transform)? local =
-            QueryFrame(Width, Height, renderer => renderer.GetLocalBoundary(rect), rect);
+        (Rect? boundary, (Rect Bounds, Matrix Transform)? local) = QueryFrame(
+            Width, Height, renderer => (renderer.GetBoundary(rect), renderer.GetLocalBoundary(rect)), rect);
 
+        Assert.That(boundary, Is.Null, "The effect has not reported its bounds.");
         Assert.That(local, Is.Not.Null);
         Point center = local!.Value.Transform.Transform(local.Value.Bounds.Center);
         Assert.Multiple(() =>

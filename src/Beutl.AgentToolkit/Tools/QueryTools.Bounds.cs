@@ -570,7 +570,12 @@ public sealed partial class QueryTools
             {
                 Rect geometryBounds = geometryResource.Bounds;
                 geometryBoundsOrigin = new ObjectBoundsPoint(geometryBounds.X, geometryBounds.Y);
-                if (Math.Abs(geometryBounds.X) > 0.5f || Math.Abs(geometryBounds.Y) > 0.5f)
+                float inset = shapeResource.Pen is { } pen ? PenHelper.GetRealThickness(pen.StrokeAlignment, pen.Thickness) : 0;
+                if (inset != 0)
+                {
+                    note += $" Before transforms, the pen moves the path by ({inset:0.##}, {inset:0.##}) inside the alignment box. With left/top alignment subtract this inset from authored path coordinates to place the stroke centerline.";
+                }
+                else if (Math.Abs(geometryBounds.X) > 0.5f || Math.Abs(geometryBounds.Y) > 0.5f)
                 {
                     note += $" Geometry path bounds start at ({geometryBounds.X:0.##}, {geometryBounds.Y:0.##}) instead of (0, 0), so the drawn path is offset from the alignment-resolved box by exactly that amount. Author path coordinates with the artwork's top-left at (0, 0), or add TranslateTransform({-geometryBounds.X:0.##}, {-geometryBounds.Y:0.##}).";
                 }
@@ -636,6 +641,14 @@ public sealed partial class QueryTools
     {
         using var resource = (Drawable.Resource)drawable.ToResource(context);
         RenderNodeMeasurement measurement = MeasureRenderNode(resource, canvasSize);
+
+        if (measurement.HasUnknownEffectBounds)
+        {
+            return new RenderNodeBounds(
+                Rect.Empty,
+                "unmeasured-effect-bounds",
+                "An effect determines its bounds only when drawn. Ignore the empty bounds and center and check render_still.");
+        }
 
         if (measurement.HasFragments)
         {

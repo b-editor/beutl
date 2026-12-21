@@ -8,6 +8,7 @@ using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Composition;
 using Beutl.Editor;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -116,6 +117,67 @@ public sealed class ReadDocumentTests
             Assert.That(measured.TransformedBounds.Left, Is.EqualTo(600).Within(0.5));
             Assert.That(measured.TransformedBounds.Top, Is.EqualTo(400).Within(0.5));
         });
+    }
+
+    [Test]
+    public void Measure_object_bounds_marks_effects_that_need_to_draw_as_unmeasured()
+    {
+        var shape = new RectShape
+        {
+            Width = { Value = 50 },
+            Height = { Value = 20 },
+            FilterEffect = { Value = new TransformEffect { Transform = { Value = new TranslateTransform(4, 0) } } },
+        };
+
+        ObjectBoundsMeasurement measured = MeasureShape(shape);
+
+        Assert.That(measured.MeasurementKind, Is.EqualTo("unmeasured-effect-bounds"));
+        Assert.That(measured.TransformedBounds.Width, Is.Zero);
+        Assert.That(measured.Note, Does.Contain("render_still"));
+    }
+
+    [Test]
+    public void Measure_object_bounds_counts_the_caps_of_an_open_stroke_once()
+    {
+        var figure = new PathFigure { StartPoint = { Value = new Point(300, 150) }, IsClosed = { Value = false } };
+        figure.Segments.Add(new LineSegment(new Point(500, 250)));
+        var shape = new GeometryShape
+        {
+            Data = { Value = new PathGeometry { Figures = { figure } } },
+            AlignmentX = { Value = AlignmentX.Left },
+            AlignmentY = { Value = AlignmentY.Top },
+            Fill = { Value = null },
+            Pen = { Value = new Pen
+            {
+                Brush = { Value = Brushes.White },
+                Thickness = { Value = 46 },
+                StrokeCap = { Value = StrokeCap.Round },
+            } },
+        };
+
+        ObjectBoundsMeasurement measured = MeasureShape(shape);
+
+        Assert.Multiple(() =>
+        {
+            // The centerline starts at (323, 173) and ends at (523, 273), with caps of radius 23.
+            Assert.That(measured.TransformedBounds.Left, Is.EqualTo(300).Within(0.1));
+            Assert.That(measured.TransformedBounds.Top, Is.EqualTo(150).Within(0.1));
+            Assert.That(measured.TransformedBounds.Right, Is.EqualTo(546).Within(0.1));
+            Assert.That(measured.TransformedBounds.Bottom, Is.EqualTo(296).Within(0.1));
+            Assert.That(measured.Note, Does.Contain("(23, 23)"));
+        });
+    }
+
+    private ObjectBoundsMeasurement MeasureShape(Shape shape)
+    {
+        Scene scene = TestWorkspace.CreateScene();
+        TestWorkspace.AddElement(scene, MediaTime.Zero, MediaTime.FromSeconds(1)).AddObject(shape);
+        using var session = new AgentToolkitTestSession(scene);
+        var tools = new QueryTools(session.CreateManager(), new SchemaGenerator(_library), TestFonts.Manager);
+        var result = tools.MeasureObjectBounds(objectId: shape.Id.Value.ToString(), timeSeconds: 0);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        return result.Value!.Objects.Single();
     }
 
     // #4012's case: a transform on its own, switched off, moves nothing, as no transform at all does.
@@ -910,7 +972,7 @@ public sealed class ReadDocumentTests
     }
 
     [Test]
-    public void Measure_object_bounds_measures_a_node_graph_whose_measure_node_needs_a_target_domain()
+    public void Measure_object_bounds_resolves_the_graph_target_domain_without_reporting_it_as_the_effect_bounds()
     {
         var scene = new Scene(320, 180, "graph-measure-node")
         {
@@ -937,16 +999,17 @@ public sealed class ReadDocumentTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         ObjectBoundsMeasurement measured = result.Value!.Objects.Single();
+        // MeasureNode still needs the full frame to evaluate the symbolic effect extent.
+        // This is the rendering domain, not a measurement of the pixels painted by ShakeEffect.
+        var frame = new Rect(0, 0, 320, 180);
+        using var resource = drawable.ToResource(new CompositionContext(MediaTime.Zero) { TargetDomain = frame });
+        var measurement = QueryTools.MeasureRenderNode(resource, frame.Size);
         Assert.Multiple(() =>
         {
-            Assert.That(measured.MeasurementKind, Is.EqualTo("render-node-query-bounds"));
-
-            // The effect extent is symbolic, so it resolves to the owning target domain (the whole frame);
-            // that is the correct result, not a fallback.
-            Assert.That(measured.TransformedBounds.Left, Is.EqualTo(0).Within(0.5));
-            Assert.That(measured.TransformedBounds.Top, Is.EqualTo(0).Within(0.5));
-            Assert.That(measured.TransformedBounds.Width, Is.EqualTo(320).Within(0.5));
-            Assert.That(measured.TransformedBounds.Height, Is.EqualTo(180).Within(0.5));
+            Assert.That(measurement.QueryBounds, Is.EqualTo(frame));
+            Assert.That(measured.MeasurementKind, Is.EqualTo("unmeasured-effect-bounds"));
+            Assert.That(measured.TransformedBounds.Width, Is.Zero);
+            Assert.That(measured.TransformedBounds.Height, Is.Zero);
         });
     }
 

@@ -311,8 +311,7 @@ public sealed partial class StillRenderer(DecoderRegistry decoders)
         if (obj is TextBlock textBlock && textBlock.IsEnabled.Value
             && renderer.GetBoundary(textBlock) is { } bounds
             && bounds.Width > 0
-            && bounds.Height > 0
-            && !renderer.IsBoundarySizedByFrame(textBlock))
+            && bounds.Height > 0)
         {
             // Attribute the bound to the TextBlock's own owning element, not the outer loop element:
             // a grouped/portaled child can originate from a different element, and downstream
