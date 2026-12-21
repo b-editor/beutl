@@ -15,6 +15,84 @@ namespace Beutl.AgentToolkit.Tests.Sessions;
 
 public sealed class FileEditingSessionTests
 {
+    [Test]
+    public void Saving_tracks_inactive_scenes_without_adding_their_edits_to_the_active_history()
+    {
+        string project = Path.Combine(TestWorkspace.CreateDirectory(), "inactive.bep");
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        Scene second = ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
+            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other"));
+        Element element = TestWorkspace.AddElement(second, MediaTime.Zero, MediaTime.FromSeconds(1));
+        session.Save(true);
+
+        element.Name.Value = "Inactive edit";
+        session.Save(true);
+        Assert.That(File.ReadAllText(element.Uri!.LocalPath), Does.Contain("Inactive edit"));
+        Assert.That(session.History.HasPendingOperations, Is.False);
+
+        session = source.OpenProject(project);
+        Scene inactive = session.Project.Items.OfType<Scene>().Single(s => s != session.Scene);
+        Element reopened = inactive.Children.Single();
+        reopened.Name.Value = "After reopen";
+        session.Save(true);
+        Assert.That(File.ReadAllText(reopened.Uri!.LocalPath), Does.Contain("After reopen"));
+    }
+
+    [Test]
+    public void Saving_after_undo_redo_and_scene_switch_writes_the_replayed_element()
+    {
+        string project = Path.Combine(TestWorkspace.CreateDirectory(), "replay.bep");
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        Element element = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1));
+        element.Name.Value = "Before";
+        session.Save(true);
+        string path = element.Uri!.LocalPath;
+        session.History.ExecuteInTransaction(() => element.Name.Value = "After", "Rename");
+        session.Save(true);
+        Assert.That(File.ReadAllText(path), Does.Contain("After"));
+        Assert.That(session.History.Undo(), Is.True);
+        session.Save(true);
+        Assert.That(File.ReadAllText(path), Does.Contain("Before"));
+
+        Assert.That(session.History.Redo(), Is.True);
+        session.SetActiveScene(ProjectOperations.AddScene(session.Project, new SceneCreateOptions(
+            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(3), Name: "Other")));
+        session.Save(true);
+        Assert.That(File.ReadAllText(path), Does.Contain("After"));
+    }
+
+    [Test]
+    public void Saving_an_edit_keeps_an_untouched_older_element_file_byte_for_byte()
+    {
+        string project = Path.Combine(TestWorkspace.CreateDirectory(), "older.bep");
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = TestWorkspace.CreateFileSession(source, new ProjectCreateOptions(
+            project, 640, 360, new Rational(30), TimeSpan.FromSeconds(3)));
+        var first = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1), "first.belm");
+        var second = TestWorkspace.AddElement(session.Scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), "second.belm");
+        session.Save(true);
+        string path = second.Uri!.LocalPath;
+        var older = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        older.Remove("minAppVersion");
+        string original = older.ToJsonString();
+        File.WriteAllText(path, original);
+
+        session = source.OpenProject(project);
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        JsonObject desired = session.Documents.Read(session.Scene);
+        desired["Elements"]!.AsArray().Single(e => e!["Id"]!.ToString() == first.Id.Value.ToString())!["Name"] = "Changed";
+        var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        session.Save(true);
+        Assert.That(File.ReadAllText(path), Is.EqualTo(original));
+        Assert.That(File.ReadAllText(first.Uri!.LocalPath), Does.Contain("Changed"));
+    }
+
     public sealed record KeyFrameWrapper(ICoreSerializable Frame);
 
     [SuppressResourceClassGeneration]

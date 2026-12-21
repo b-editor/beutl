@@ -2,6 +2,7 @@
 using Beutl.AgentToolkit.Documents;
 using Beutl.Editor;
 using Beutl.Editor.Html;
+using Beutl.Editor.Observers;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -13,7 +14,7 @@ namespace Beutl.AgentToolkit.Sessions;
 public sealed class FileEditingSession : IEditingSession, IDisposable
 {
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(FileEditingSession));
-    private RecordingPipeline _recording;
+    private readonly OperationSequenceGenerator _sequence = new();
     // Attach-driven engine invariants (TimeRange/ZIndex mirroring, animation parent
     // capture) require an IHierarchicalRoot, which headless sessions otherwise lack.
     private readonly BeutlApplication _hierarchyRoot = new();
@@ -21,6 +22,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
     private readonly HashSet<Scene> _dirtyScenes = new(ReferenceEqualityComparer.Instance);
     // The elements that left a scene since the last save, whose files the next one deletes as the editor's auto-save does.
     private readonly DetachedElementFiles _detachedElements;
+    private readonly Dictionary<Scene, (CoreObjectOperationObserver Observer, EditedElements Edits)> _watched = new(ReferenceEqualityComparer.Instance);
     private DateTime _projectLastWriteUtc;
     private HtmlCompositionSync? _htmlCompositions;
     private bool _disposed;
@@ -38,8 +40,33 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
         _detachedElements = new DetachedElementFiles(project);
         _hierarchyRoot.Projects.Add(project);
         _projectLastWriteUtc = projectLastWriteUtc;
-        _recording = RecordingPipeline.Create(scene);
+        // Saving visits every scene, including ones edited without ever making them active.
+        foreach (Scene item in project.Items.OfType<Scene>())
+        {
+            WatchScene(item);
+            _watched[item].Edits.Clear();
+        }
+        project.Items.Attached += WatchScene;
+        History = CreateHistory(scene);
         StartHtmlCompositions(scene);
+    }
+
+    private void WatchScene(ProjectItem item)
+    {
+        if (item is not Scene scene || _watched.ContainsKey(scene)) return;
+
+        // A newly attached scene may already contain elements that need their first write.
+        var edits = new EditedElements(scene);
+        var observer = new CoreObjectOperationObserver(null, scene, _sequence);
+        observer.Operations.Subscribe(edits.Add);
+        _watched.Add(scene, (observer, edits));
+    }
+
+    private HistoryManager CreateHistory(Scene scene)
+    {
+        var history = new HistoryManager(_sequence);
+        history.Subscribe(_watched[scene].Observer);
+        return history;
     }
 
     public string SessionId { get; }
@@ -52,7 +79,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
     public CoreObject Root => Scene;
 
-    public HistoryManager History => _recording.History;
+    public HistoryManager History { get; private set; }
 
     public DocumentAdapter Documents { get; }
 
@@ -77,9 +104,9 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
         // A session's undo/redo pipeline is bound to one scene, so switching scenes rebuilds it for
         // the new scene (each scene carries its own edit history).
-        _recording.Dispose();
+        History.Dispose();
         Scene = scene;
-        _recording = RecordingPipeline.Create(scene);
+        History = CreateHistory(scene);
         StartHtmlCompositions(scene);
     }
 
@@ -154,7 +181,9 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             => s_logger.LogWarning("HTML composition {Path}: {Kind} {Message}", report.Path, report.Kind, report.Message);
     }
 
-    public void Save(bool skipConflictCheck)
+    public void Save(bool skipConflictCheck) => Save(skipConflictCheck, saveAs: false);
+
+    private void Save(bool skipConflictCheck, bool saveAs)
     {
         if (Project.Uri is null)
         {
@@ -179,6 +208,21 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             UriState original = CaptureUriState();
             try
             {
+                // A rehomed, new or missing sidecar needs a write even without a recorded edit.
+                if (!saveAs)
+                {
+                    var locations = new Dictionary<Element, Uri?>(ReferenceEqualityComparer.Instance);
+                    foreach (var (element, uri) in original.Uris.Elements) locations[element] = uri;
+                    foreach (Scene scene in Project.Items.OfType<Scene>())
+                    {
+                        EditedElements edits = _watched[scene].Edits;
+                        scene.ShouldSaveElement = element => edits.Contains(element)
+                            || element.SuppressedStorageSource != null
+                            || element.Uri != locations.GetValueOrDefault(element)
+                            || element.Uri is not { IsFile: true } file || !File.Exists(file.LocalPath);
+                    }
+                }
+
                 ProjectOperations.Save(Project, _detachedElements);
             }
             catch
@@ -188,6 +232,18 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
                 RestoreUriState(original);
                 throw;
             }
+            finally
+            {
+                foreach (Scene scene in Project.Items.OfType<Scene>()) scene.ShouldSaveElement = null;
+            }
+
+            void AcceptEdits()
+            {
+                foreach (Scene scene in Project.Items.OfType<Scene>()) _watched[scene].Edits.Clear();
+            }
+
+            if (StorageWriteTransaction.Current is { } pending) pending.OnCommit(AcceptEdits);
+            else AcceptEdits();
 
             _projectLastWriteUtc = File.GetLastWriteTimeUtc(projectPath);
             IsDirty = false;
@@ -302,7 +358,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             SetProjectPathCore(projectPath);
             try
             {
-                Save(skipConflictCheck);
+                Save(skipConflictCheck, saveAs: true);
             }
             catch
             {
@@ -460,7 +516,10 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
             _disposed = true;
             _htmlCompositions?.Dispose();
-            _recording.Dispose();
+            Project.Items.Attached -= WatchScene;
+            History.Dispose();
+            foreach (var (observer, _) in _watched.Values) observer.Dispose();
+            _watched.Clear();
             _detachedElements.Dispose();
             _hierarchyRoot.Projects.Remove(Project);
         }
