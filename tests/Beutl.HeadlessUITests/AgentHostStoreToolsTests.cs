@@ -1,10 +1,15 @@
 ﻿using System.Net;
+using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.AgentToolkit.Common;
 using Beutl.Api;
+using Beutl.Api.Clients;
+using Beutl.Api.Objects;
+using Beutl.Api.Services;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -559,6 +564,204 @@ public sealed class AgentHostStoreToolsTests
             Assert.That(others.Error?.Code, Is.EqualTo("store_project_not_owned"));
             Assert.That(store.Changes, Is.Empty);
         });
+    }
+
+    // Refit wraps a failed send in ApiRequestException; the sign-in refresh sends through the raw client, as it does
+    // in the extension tools, so both reach the Store project tools.
+    [AvaloniaTest]
+    [TestCase("wrapped")]
+    [TestCase("raw")]
+    public async Task An_unreachable_store_is_reported_as_store_request_failed(string failure)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore
+        {
+            Intercept = _ => throw new HttpRequestException("No such host is known.",
+                new SocketException((int)SocketError.HostNotFound)),
+        };
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        if (failure == "raw")
+            SignInExpiredWithDeviceKey(app);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.ListStoreProjects().WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("store_request_failed"), result.Error?.Message);
+            Assert.That(result.Error?.Message, Is.EqualTo("The Beutl Store could not be reached."));
+            Assert.That(result.Error?.Hint, Is.EqualTo("Try again later."));
+            Assert.That(result.Error?.Target, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase("task")]
+    [TestCase("operation")]
+    public async Task A_store_timeout_is_reported_as_unreachable(string kind)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore
+        {
+            Intercept = _ =>
+            {
+                if (kind == "task")
+                {
+                    throw new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.",
+                        new TimeoutException());
+                }
+
+                throw new OperationCanceledException("The request timed out.", new TimeoutException());
+            },
+        };
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.ReadStoreProject(PackageId).WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("store_request_failed"), result.Error?.Message);
+            Assert.That(result.Error?.Message, Is.EqualTo("The Beutl Store could not be reached."));
+            Assert.That(result.Error?.Hint, Is.EqualTo("Try again later."));
+            Assert.That(result.Error?.Target, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    [TestCase("store")]
+    [TestCase("transport")]
+    public async Task An_http_error_status_is_reported_with_the_status(string failure)
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore
+        {
+            Intercept = _ =>
+            {
+                if (failure == "store")
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                throw new HttpRequestException("Service unavailable.", null, HttpStatusCode.ServiceUnavailable);
+            },
+        };
+        store.Add(PackageId);
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        if (failure == "transport")
+            SignInExpiredWithDeviceKey(app);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.UpdateStoreProject(PackageId, icon: WriteFile("icon.png", s_png)).WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("store_request_failed"), result.Error?.Message);
+            Assert.That(result.Error?.Message, Is.EqualTo("The Beutl Store answered with an error (503)."));
+            Assert.That(result.Error?.Target, Is.EqualTo("icon"));
+            Assert.That(result.Error?.Hint, Is.EqualTo("Try again later."));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task An_unreachable_store_after_a_change_keeps_the_partial_save_notice()
+    {
+        await TestReset.ResetShellAsync();
+        var store = new FakeDeveloperStore
+        {
+            Intercept = request =>
+            {
+                if (request.Path.EndsWith("/icon", StringComparison.Ordinal))
+                {
+                    throw new HttpRequestException("The network is unreachable.",
+                        new SocketException((int)SocketError.NetworkUnreachable));
+                }
+
+                return null;
+            },
+        };
+        store.Add(PackageId);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
+        var tools = new AgentHostStoreTools(editor);
+
+        var result = await tools.UpdateStoreProject(PackageId, displayName: "Probe effects",
+            icon: WriteFile("icon.png", s_png), @public: true).WaitAsync(s_timeout);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo("store_request_failed"), result.Error?.Message);
+            Assert.That(result.Error?.Message, Is.EqualTo("The Beutl Store could not be reached."));
+            Assert.That(result.Error?.Target, Is.EqualTo("icon"));
+            Assert.That(result.Error?.Hint, Is.EqualTo(
+                "Some changes were saved before this failed; read_store_project shows the project as it is now. Try again later."));
+            Assert.That(store.Changes.Select(change => change.ToString()),
+                Is.EqualTo(new[] { $"PATCH {Root}", $"PUT {Root}/icon" }));
+            Assert.That(store.Find(PackageId)!.Published, Is.False);
+            Assert.That(notifications.Single().Message,
+                Is.EqualTo(string.Format(ExtensionsStrings.StoreProject_ListingUpdated, PackageId)));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_cancelled_call_still_throws_cancellation()
+    {
+        await TestReset.ResetShellAsync();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var store = new SilentStore(started);
+        await using BeutlApiApplication app = CreateApplication(store, out EditorService editor);
+        var tools = new AgentHostStoreTools(editor);
+        using var cancel = new CancellationTokenSource();
+        Task<ToolResult<AgentHostStoreTools.ProjectListResponse>> call = tools.ListStoreProjects(cancel.Token);
+        await started.Task.WaitAsync(s_timeout);
+        await cancel.CancelAsync();
+
+        await Assert.CatchAsync<OperationCanceledException>(async () => await call.WaitAsync(s_timeout));
+    }
+
+    private static BeutlApiApplication CreateApplication(HttpMessageHandler store, out EditorService editor)
+    {
+        var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        var app = new BeutlApiApplication(new HttpClient(store, disposeHandler: false), provider,
+            TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
+        AiTestSupport.SetAuthenticatedUser(app, FakeDeveloperStore.User);
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices) { ApiApplication = app };
+        return app;
+    }
+
+    // Signs in a user whose token has expired and that holds a device key, so the next request refreshes it with the raw
+    // HTTP client instead of Refit.
+    private static void SignInExpiredWithDeviceKey(BeutlApiApplication app)
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var profile = new Profile(new ProfileResponse
+        {
+            Id = FakeDeveloperStore.User,
+            Name = FakeDeveloperStore.User,
+            DisplayName = FakeDeveloperStore.User,
+            Bio = null,
+            IconId = null,
+            IconUrl = null,
+        }, app);
+        var user = new AuthenticatedUser(profile, new AuthResponse
+        {
+            Token = "token-" + FakeDeveloperStore.User,
+            RefreshToken = "refresh-" + FakeDeveloperStore.User,
+            Expiration = DateTime.UtcNow.AddHours(-1),
+            DpopPrivateKey = Convert.ToBase64String(key.ExportPkcs8PrivateKey()),
+        }, app, DateTime.UtcNow);
+        var state = (global::Reactive.Bindings.ReactivePropertySlim<AuthenticatedUser?>)typeof(BeutlApiApplication)
+            .GetField("_authenticatedUser", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(app)!;
+        state.Value = user;
+    }
+
+    // Never answers: a request ends only when its caller gives up.
+    private sealed class SilentStore(TaskCompletionSource started) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            throw new InvalidOperationException("The request was not cancelled.");
+        }
     }
 
     private string WriteFile(string name, byte[] bytes)

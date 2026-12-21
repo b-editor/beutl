@@ -21,7 +21,7 @@ Extensions can add tools through `McpToolExtension`. The stdio server loads the 
 | `delete_store_release` | Pass `packageId` and `version`. Deletes the release and its file at once; that version cannot be published to the project again. Returns `deleted` or `release_not_found`. |
 | `delete_store_project` | Pass `packageId`. Deletes the project, every release and its listing at once. A package ID that was ever published stays reserved, so it cannot be created again. Returns `deleted`. |
 
-The Store tools act with the signed-in user's session, as the developer dashboard does, and ask the user nothing: each change shows a notification in Beutl instead. Each of them can also return `sign_in_required`, `store_project_not_found`, `store_project_not_owned` and `store_request_failed`, which carries the HTTP status.
+The Store tools act with the signed-in user's session, as the developer dashboard does, and ask the user nothing: each change shows a notification in Beutl instead. Each of them can also return `sign_in_required`, `store_project_not_found`, `store_project_not_owned` and `store_request_failed`, which says the Store could not be reached when there is no connection, a name does not resolve or a request times out, and carries the HTTP status when the Store answered with an error.
 
 `search_extensions`, `list_store_extensions` and `install_extension` with a `packageId` return `store_request_failed` too when the Store cannot be reached (no connection, a name that does not resolve, a timeout) or answers with an error. Its hint says to try again later, or to install the extension from a file.
 

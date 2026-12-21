@@ -22,6 +22,8 @@ namespace Beutl.AgentHost;
 [McpServerToolType]
 internal sealed class AgentHostExtensionTools(EditorService editor, ProjectService projects) : ToolBase
 {
+    private const string StoreRetryHint =
+        "Try again later, or install the extension from a file with install_extension and its path.";
     private static readonly ILogger s_logger = Log.CreateLogger<AgentHostExtensionTools>();
 
     public sealed record SearchItem(string PackageId, string? DisplayName, string Publisher, string? Description, bool Paid, bool Owned);
@@ -446,9 +448,9 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
             return ToolResult<InstallResponse>.Failure("extension_not_found", "The Store package or release was not found.", packageId);
         }
         // Only a package ID goes through the Store; a url or a path that fails is not the Store's doing.
-        catch (Exception ex) when (packageId is not null && IsStoreRequestFailure(ex, cancellationToken))
+        catch (Exception ex) when (packageId is not null && StoreRequestFailure.IsStoreRequestFailure(ex, cancellationToken))
         {
-            return new ToolResult<InstallResponse>(null, StoreRequestFailed(ex, packageId));
+            return new ToolResult<InstallResponse>(null, StoreRequestFailure.ToToolError(ex, packageId, StoreRetryHint));
         }
         catch (Exception ex)
         {
@@ -531,43 +533,10 @@ internal sealed class AgentHostExtensionTools(EditorService editor, ProjectServi
                 return ToResponse(await load(discover, token).ConfigureAwait(false));
             }
         }
-        catch (Exception ex) when (IsStoreRequestFailure(ex, cancellationToken))
+        catch (Exception ex) when (StoreRequestFailure.IsStoreRequestFailure(ex, cancellationToken))
         {
-            throw new ReconcileException(StoreRequestFailed(ex));
+            throw new ReconcileException(StoreRequestFailure.ToToolError(ex, target: null, StoreRetryHint));
         }
-    }
-
-    // The Store did not answer, or answered with an error: the connection failed, a name did not resolve, the request
-    // timed out, or the status was not a success. That is not a fault of Beutl, so it is not an internal_error.
-    private static bool IsStoreRequestFailure(Exception exception, CancellationToken cancellationToken)
-    {
-        // What a cancelled call throws is the cancellation's doing, not the Store's.
-        if (cancellationToken.IsCancellationRequested)
-            return false;
-
-        // Refit wraps what the transport threw. The sign-in refresh and the archive download do not go through Refit.
-        Exception cause = exception is ApiRequestException { InnerException: { } inner } ? inner : exception;
-        return cause is ApiException or HttpRequestException or OperationCanceledException { InnerException: TimeoutException };
-    }
-
-    private static ToolError StoreRequestFailed(Exception exception, string? target = null)
-    {
-        s_logger.LogWarning(exception, "A Beutl Store request failed.");
-        // The sign-in refresh and the archive download check their status themselves, so an error status also comes as an
-        // HttpRequestException that carries it.
-        Exception cause = exception is ApiRequestException { InnerException: { } inner } ? inner : exception;
-        HttpStatusCode? status = cause switch
-        {
-            ApiException api => api.StatusCode,
-            HttpRequestException { StatusCode: { } code } => code,
-            _ => null,
-        };
-        return new ToolError("store_request_failed",
-            status is { } answered
-                ? $"The Beutl Store answered with an error ({(int)answered})."
-                : "The Beutl Store could not be reached.",
-            target,
-            "Try again later, or install the extension from a file with install_extension and its path.");
     }
 
     private static SearchResponse ToResponse(IEnumerable<Package> packages)
