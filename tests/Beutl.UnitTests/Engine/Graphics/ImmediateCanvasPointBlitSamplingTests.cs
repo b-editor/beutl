@@ -27,6 +27,37 @@ public class ImmediateCanvasPointBlitSamplingTests
         Flip,
     }
 
+    [TestCase(0f, false)]
+    [TestCase(2f, false)]
+    [TestCase(2f, true)]
+    [TestCase(2.5f, false)]
+    public void DrawBitmap_preserves_pixel_centers_and_interpolates_a_pan(float x, bool scaled)
+    {
+        using RenderTarget source = CreateCheckerboard();
+        using Bitmap bitmap = source.Snapshot();
+        using Bitmap result = Render(Matrix.CreateTranslation(x, 1), canvas =>
+        {
+            if (scaled)
+                canvas.DrawBitmapScaled(bitmap, new Rect(0, 0, SourceSize, SourceSize), Brushes.Resource.White);
+            else
+                canvas.DrawBitmap(bitmap, Brushes.Resource.White, null);
+        });
+
+        int left = (int)x;
+        int white = result.SKBitmap.GetPixel(left + 2, 3).Red;
+        int black = result.SKBitmap.GetPixel(left + 3, 3).Red;
+        if (x == left)
+        {
+            Assert.That(white, Is.EqualTo(255));
+            Assert.That(black, Is.Zero);
+        }
+        else
+        {
+            Assert.That(white, Is.InRange(1, 254));
+            Assert.That(black, Is.EqualTo(white).Within(1));
+        }
+    }
+
     [TestCase(Transform.Upscale)]
     [TestCase(Transform.Downscale)]
     [TestCase(Transform.Rotation)]
