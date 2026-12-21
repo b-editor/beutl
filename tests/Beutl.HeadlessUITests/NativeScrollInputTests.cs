@@ -3,11 +3,12 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Testing.Headless;
-using static Beutl.HeadlessUITests.MacNative;
 
 namespace Beutl.HeadlessUITests;
 
@@ -52,18 +53,181 @@ public class NativeScrollInputTests
         Assert.That(NativeScrollInput.Windows.LoadTouchpadRegistration(123, (_, _) => 0, (_, _) => 0), Is.Null);
     }
 
-    [Test]
-    [TestCase(12345, 12.345678901, true, 1, 0, true)]
-    [TestCase(12345, 12.345678901, true, 0, 1, true)]
-    [TestCase(12345, 12.345678901, true, 0, 0, false)]
-    [TestCase(12345, 12.345678901, false, 1, 0, false)]
-    [TestCase(12344, 12.345678901, true, 1, 0, false)]
-    [TestCase(12346, 12.345678901, true, 1, 0, false)]
-    public void Gesture_metadata_requires_matching_timestamp_precision_and_a_gesture_phase(
-        int timestamp, double nativeTimestamp, bool precise, int phase, int momentum, bool expected)
+    [AvaloniaTest]
+    public void Wheel_gesture_started_and_ended_events_control_gesture_axes()
     {
-        Assert.That(NativeScrollInput.IsMacGestureScroll((ulong)timestamp, nativeTimestamp, precise, phase, momentum),
-            Is.EqualTo(expected));
+        var target = new Border { Background = Brushes.Transparent };
+        var sibling = new Border { Background = Brushes.Transparent };
+        var panel = new StackPanel { Children = { target, sibling } };
+        var window = new Window { Content = panel, Width = 300, Height = 200 };
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        using var otherPointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        window.Show();
+        try
+        {
+            using IDisposable? attachment = NativeScrollInput.Attach(window);
+            Assert.That(attachment, Is.Not.Null);
+
+            PointerWheelEventArgs WheelOn(Visual source, IPointer p, bool isInertial = false) =>
+                new(source, p, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+                {
+                    IsInertial = isInertial
+                };
+
+            Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            Assert.Multiple(() =>
+            {
+                Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.True);
+                Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(sibling, pointer)), Is.False,
+                    "Events on a different source do not belong to the latched gesture.");
+                Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, otherPointer)), Is.False,
+                    "Events from a different pointer do not belong to the latched gesture.");
+            });
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None));
+            Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                target, pointer, window, default, 3, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.True);
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                target, pointer, window, default, 4, PointerPointProperties.None, KeyModifiers.None)
+            {
+                IsCanceled = true
+            });
+            Assert.That(NativeScrollInput.UsesGestureAxes(WheelOn(target, pointer)), Is.False);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void Wheel_gesture_events_handled_by_descendant_are_still_tracked_by_top_level()
+    {
+        var target = new Border { Background = Brushes.Transparent };
+        target.AddHandler(InputElement.PointerTouchPadWheelGestureStartedEvent, (_, e) => e.Handled = true);
+        target.AddHandler(InputElement.PointerTouchPadWheelGestureEndedEvent, (_, e) => e.Handled = true);
+        var window = new Window { Content = target, Width = 200, Height = 200 };
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        window.Show();
+        try
+        {
+            using IDisposable? _ = NativeScrollInput.Attach(window);
+            var wheel = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1));
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            Assert.That(NativeScrollInput.UsesGestureAxes(wheel), Is.True);
+
+            target.RaiseEvent(new PointerTouchPadWheelGestureEndedEventArgs(
+                target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None));
+            Assert.That(NativeScrollInput.UsesGestureAxes(wheel), Is.False);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void Inertial_wheel_events_use_gesture_axes_and_detaching_or_disposing_clears_active_gesture()
+    {
+        var target = new Border { Background = Brushes.Transparent };
+        var window = new Window { Content = target, Width = 200, Height = 200 };
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        window.Show();
+        try
+        {
+            var inertialWheel = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            {
+                IsInertial = true
+            };
+            var normalWheel = new PointerWheelEventArgs(target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1));
+
+            Assert.That(NativeScrollInput.UsesGestureAxes(inertialWheel), Is.True);
+            Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.False);
+
+            IDisposable? first = NativeScrollInput.Attach(window);
+            IDisposable? second = NativeScrollInput.Attach(window);
+            try
+            {
+                target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                    target, pointer, window, default, 3, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+                Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.True);
+
+                // Detaching the latched visual without an Ended event must clear the gesture even if re-attached.
+                window.Content = null;
+                window.Content = target;
+                Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.False);
+
+                // Releasing one of two owners keeps tracking active until the last owner disposes.
+                first!.Dispose();
+                target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                    target, pointer, window, default, 4, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+                Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.True);
+
+                second!.Dispose();
+                Assert.That(NativeScrollInput.UsesGestureAxes(normalWheel), Is.False);
+            }
+            finally
+            {
+                first?.Dispose();
+                second?.Dispose();
+            }
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.DeviceUnits, true)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.X11, PointerWheelPlatformDeltaUnit.Detents, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Pixels, true)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Detents, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Wayland, PointerWheelPlatformDeltaUnit.Value120, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.MacOS, PointerWheelPlatformDeltaUnit.Pixels, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.MacOS, PointerWheelPlatformDeltaUnit.Lines, false)]
+    [TestCase(KnownPointerWheelPlatformDeltaFormats.Win32, PointerWheelPlatformDeltaUnit.Value120, false)]
+    [TestCase("", PointerWheelPlatformDeltaUnit.None, false)]
+    public void Platform_delta_info_identifies_linux_continuous_scroll_without_misclassifying_other_platforms(
+        string format, PointerWheelPlatformDeltaUnit unit, bool expected)
+    {
+        var target = new Border { Background = Brushes.Transparent };
+        var window = new Window { Content = target, Width = 200, Height = 200 };
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        window.Show();
+        try
+        {
+            using IDisposable? _ = NativeScrollInput.Attach(window);
+            var e = new PointerWheelEventArgs(target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            {
+                PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(format, new Vector(0, -1), unit)
+            };
+            Assert.That(NativeScrollInput.UsesGestureAxes(e), Is.EqualTo(expected));
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaTest]
+    public void MacOS_line_wheel_does_not_use_gesture_axes_even_if_a_gesture_was_started()
+    {
+        var target = new Border { Background = Brushes.Transparent };
+        var window = new Window { Content = target, Width = 200, Height = 200 };
+        using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        window.Show();
+        try
+        {
+            using IDisposable? _ = NativeScrollInput.Attach(window);
+            target.RaiseEvent(new PointerTouchPadWheelGestureStartedEventArgs(
+                target, pointer, window, default, 1, PointerPointProperties.None, KeyModifiers.None, isInertial: false));
+            var lineWheel = new PointerWheelEventArgs(target, pointer, window, default, 2, PointerPointProperties.None, KeyModifiers.None, new Vector(0, -1))
+            {
+                PlatformDeltaInfo = new PointerWheelPlatformDeltaInfo(
+                    KnownPointerWheelPlatformDeltaFormats.MacOS, new Vector(0, -1), PointerWheelPlatformDeltaUnit.Lines)
+            };
+            Assert.That(NativeScrollInput.UsesGestureAxes(lineWheel), Is.False);
+        }
+        finally { window.Close(); }
     }
 
     [AvaloniaTest]
@@ -336,48 +500,5 @@ public class NativeScrollInputTests
         }
 
         Assert.That(window.InputHitTest(point, enabledElementsOnly: false), Is.Not.Null, "The window never rendered a frame.");
-    }
-
-    [AvaloniaTest]
-    [Platform("MacOSX")]
-    [TestCase(0u, 0L, 0L, false)] // A high-resolution mouse wheel is not a touch gesture.
-    [TestCase(0u, 1L, 0L, true)] // Gesture began.
-    [TestCase(0u, 2L, 0L, true)] // Gesture changed.
-    [TestCase(0u, 0L, 2L, true)] // Momentum continues using the gesture axes.
-    [TestCase(1u, 0L, 0L, false)] // Line scrolling (ordinary wheel).
-    public void MacOS_distinguishes_native_gestures_from_precise_mouse_wheels(uint units, long phase, long momentumPhase, bool expected)
-    {
-        WithMacScrollEvent(units, phase, momentumPhase, nativeEvent =>
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(NativeScrollInput.MacOS.IsGestureScrollEvent(nativeEvent, 5000), Is.EqualTo(expected));
-                Assert.That(NativeScrollInput.MacOS.IsGestureScrollEvent(nativeEvent, 5001), Is.False,
-                    "An earlier native event must not classify a later managed event.");
-                Assert.That(NativeScrollInput.MacOS.IsGestureScrollEvent(0, 5000), Is.False);
-            });
-        });
-    }
-
-    internal static void WithMacScrollEvent(uint units, long phase, long momentumPhase, Action<nint> action)
-    {
-        NativeLibrary.Load("/System/Library/Frameworks/AppKit.framework/AppKit");
-        nint pool = Send(GetClass("NSAutoreleasePool"), Selector("new"));
-        nint cgEvent = CGEventCreateScrollWheelEvent2(0, units, 1, -10, 0, 0);
-        try
-        {
-            Assert.That(cgEvent, Is.Not.EqualTo(nint.Zero));
-            CGEventSetTimestamp(cgEvent, 5_000_000_000); // Nanoseconds since boot.
-            CGEventSetIntegerValueField(cgEvent, 99, phase); // kCGScrollWheelEventScrollPhase
-            CGEventSetIntegerValueField(cgEvent, 123, momentumPhase); // kCGScrollWheelEventMomentumPhase
-            nint nativeEvent = Send(GetClass("NSEvent"), Selector("eventWithCGEvent:"), cgEvent);
-            Assert.That(nativeEvent, Is.Not.EqualTo(nint.Zero));
-            action(nativeEvent);
-        }
-        finally
-        {
-            if (cgEvent != 0) CFRelease(cgEvent);
-            Send(pool, Selector("drain"));
-        }
     }
 }
