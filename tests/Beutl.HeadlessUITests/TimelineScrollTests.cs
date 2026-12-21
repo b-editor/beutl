@@ -4,14 +4,19 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
+using Beutl.Editor.Components.TimelineTab.Views;
+using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
+using Microsoft.Extensions.DependencyInjection;
 using Vector2 = System.Numerics.Vector2;
 
 namespace Beutl.HeadlessUITests;
@@ -441,6 +446,65 @@ public class TimelineScrollTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Touch_pinch_over_a_clip_zooms_without_splitting_or_selecting_it(bool razor)
+    {
+        var clip = new ElementDescription(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2), 0,
+            new ElementSource.EngineObject(() => new RectShape()));
+        using TimelineSession session = await TimelineSession.CreateAsync(null, false);
+        var adder = (IElementAdder)session.Model.EditorContext.GetRequiredService(typeof(IElementAdder));
+        Assert.That((await adder.AddAsync([clip], default)).IsSuccess, Is.True);
+        HeadlessTestHelpers.Settle();
+        session.Model.IsRazorMode.Value = razor;
+        Element element = session.Model.Scene.Children.Single();
+        MediaTime start = element.Start.Value;
+        MediaTime length = element.Length.Value;
+        HistoryManager history = session.Model.EditorContext.GetRequiredService<HistoryManager>();
+        int undoCount = history.UndoCount;
+        session.Model.Options.Value = session.Model.Options.Value with
+        {
+            Scale = 1,
+            Offset = new Vector2(300, 0),
+        };
+        HeadlessTestHelpers.Render(3);
+        ElementView clipView = session.Window.GetVisualDescendants().OfType<ElementView>().Single(
+            view => view.DataContext is ElementViewModel item && ReferenceEquals(item.Model, element));
+        Border clipBorder = clipView.FindControl<Border>("border")!;
+        Point center = clipBorder.TranslatePoint(
+            new Point(clipBorder.Bounds.Width / 2, clipBorder.Bounds.Height / 2),
+            session.Window)!.Value;
+        Point firstStart = new(center.X - 30, center.Y);
+        Point secondStart = new(center.X + 30, center.Y);
+        Point firstEnd = new(center.X - 50, center.Y);
+        Point secondEnd = new(center.X + 50, center.Y);
+
+        TimelineTestHost.WaitForHitTest(session.Window, clipBorder, firstStart);
+        TimelineTestHost.WaitForHitTest(session.Window, clipBorder, secondStart);
+        IHeadlessTouchPointer first = session.Window.TouchBegin(firstStart);
+        IHeadlessTouchPointer second = session.Window.TouchBegin(secondStart);
+        HeadlessTestHelpers.Render();
+        session.Window.TouchMove(first, firstEnd);
+        session.Window.TouchMove(second, secondEnd);
+        HeadlessTestHelpers.Render();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(session.Model.Options.Value.Scale, Is.EqualTo(100d / 60d).Within(0.0001));
+            Assert.That(session.Model.Scene.Children, Has.Count.EqualTo(1));
+            Assert.That(element.Start.Value, Is.EqualTo(start));
+            Assert.That(element.Length.Value, Is.EqualTo(length));
+            Assert.That(history.UndoCount, Is.EqualTo(undoCount));
+            Assert.That(history.IsEditing, Is.False);
+            Assert.That(session.MouseFlag, Is.EqualTo(TimelineHelper.MouseFlags.Free));
+        });
+
+        session.Window.TouchEnd(first, firstEnd);
+        session.Window.TouchEnd(second, secondEnd);
+        HeadlessTestHelpers.Render();
+    }
+
+    [AvaloniaTest]
     public async Task Pinch_recognizers_are_attached_to_content_and_ruler()
     {
         using TimelineSession session = await TimelineSession.CreateAsync(null, false);
@@ -520,14 +584,20 @@ public class TimelineScrollTests
 
         public Window Window => _host.Window;
         public TimelineTabViewModel Model => _host.Model;
+        public Scene Scene => _host.Scene;
+        public Panel Timeline => _host.Timeline;
         public ScrollViewer Content => _host.Content;
         public Border RulerBar => _host.RulerBar;
         public ScrollViewer Pane { get; }
+        public TimelineHelper.MouseFlags MouseFlag => _host.View._mouseFlag;
 
-        public static async Task<TimelineSession> CreateAsync(Func<PointerWheelEventArgs, bool>? detector, bool swap)
+        public static async Task<TimelineSession> CreateAsync(
+            Func<PointerWheelEventArgs, bool>? detector,
+            bool swap,
+            IReadOnlyList<ElementDescription>? clips = null)
         {
             TimelineTestHost host = await TimelineTestHost.CreateAsync(
-                "timeline-scroll", MediaTime.FromSeconds(30), scrollDetector: detector);
+                "timeline-scroll", MediaTime.FromSeconds(30), clips, scrollDetector: detector);
             return new TimelineSession(host, swap);
         }
 

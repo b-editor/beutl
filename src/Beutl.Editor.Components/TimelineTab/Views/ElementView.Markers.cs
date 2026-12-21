@@ -43,6 +43,7 @@ public sealed partial class ElementView
     {
         if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
             || viewModel.Timeline.IsRazorMode.Value
+            || TimelineHelper.IsTouchOrPen(e)
             || !e.GetCurrentPoint(markerStrip).Properties.IsLeftButtonPressed
             || markerStrip.HitTestMarker(e.GetPosition(markerStrip)) is not { } marker)
         {

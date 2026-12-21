@@ -268,6 +268,7 @@ public sealed partial class ElementView : UserControl
         ElementEdge edge = ReferenceEquals(sender, enterTransitionHandle) ? ElementEdge.Start : ElementEdge.End;
         if (DataContext is not ElementViewModel { IsEditable.Value: true } viewModel
             || viewModel.Timeline.IsRazorMode.Value
+            || TimelineHelper.IsTouchOrPen(e)
             || viewModel.GetOwnTransitionDuration(edge) is not { } duration
             || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
