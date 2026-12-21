@@ -68,6 +68,29 @@ public class AnimatedImageReaderTests
     }
 
     [Test]
+    public void WebP_frame_boundaries_use_milliseconds()
+    {
+        // Two lossless 1 × 1 images with 75 ms and 125 ms delays, looping indefinitely.
+        string path = Path.Combine(_directory, "variable.webp");
+        File.WriteAllBytes(path,
+        [
+            .. "RIFF"u8, 132, 0, 0, 0, .. "WEBPVP8X"u8, 10, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            .. "ANIM"u8, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+            .. "ANMF"u8, 38, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 75, 0, 0, 2,
+            .. "VP8L"u8, 14, 0, 0, 0, 0x2f, 0, 0, 0, 0, 7, 0x10, 0x11, 0xfd, 0x0f, 0x44, 0x44, 0xff, 3,
+            .. "ANMF"u8, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 125, 0, 0, 2,
+            .. "VP8L"u8, 17, 0, 0, 0, 0x2f, 0, 0, 0, 0, 7, 0xd0, 0xff, 0xfe, 0xf7, 0xbf, 0xff, 0x81, 0x88, 0xe8, 0x7f, 0, 0,
+        ]);
+        using var reader = new AnimatedImageReader(path);
+        Assert.That(reader.VideoInfo.FrameRate, Is.EqualTo(new Rational(40)));
+        Assert.That(reader.VideoInfo.NumFrames, Is.EqualTo(8));
+        Assert.That(ReadPixel(reader, 2), Is.EqualTo(SKColors.Black));
+        Assert.That(ReadPixel(reader, 3), Is.EqualTo(SKColors.White));
+        Assert.That(ReadPixel(reader, 7), Is.EqualTo(SKColors.White));
+        Assert.That(ReadPixel(reader, 8), Is.EqualTo(SKColors.Black));
+    }
+
+    [Test]
     public void A_long_last_hold_does_not_hide_the_middle_frame()
     {
         using var reader = Open(CreateGif(loopCount: null, finalHold: 80));
