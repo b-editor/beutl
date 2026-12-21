@@ -150,6 +150,13 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     public void SyncVariables()
     {
         if (_disposed || !CanEdit.Value) return;
+
+        if (_services?.GetService<MultiElementEditSession>() is { } session)
+        {
+            SyncMultiSelectedClips(session);
+            return;
+        }
+
         if (LocalFilePath.Value is not { } path) return;
 
         long stamp = TryGetFileStamp(path);
@@ -169,6 +176,97 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
 
         if (_editorsCreated)
+        {
+            ReclassifyVariables();
+        }
+    }
+
+    private void SyncMultiSelectedClips(MultiElementEditSession session)
+    {
+        bool anyChanged = false;
+        var invalidator = _services?.GetService<IFrameCacheInvalidator>();
+        string? shownPath = LocalFilePath.Value;
+        bool updatedShownPath = false;
+        var readByPath = new Dictionary<string, (long Stamp, IReadOnlyList<HtmlVariableDeclaration> List)?>(StringComparer.Ordinal);
+
+        foreach (HtmlClip targetClip in session.FindEditableTargets(Clip))
+        {
+            if (targetClip.Source.Value is not { HasUri: true, Uri.IsFile: true } source)
+            {
+                continue;
+            }
+
+            string path = source.Uri.LocalPath;
+            if (!readByPath.TryGetValue(path, out (long Stamp, IReadOnlyList<HtmlVariableDeclaration> List)? loaded))
+            {
+                long stamp = TryGetFileStamp(path);
+                if (TryReadDeclarationsFromDisk(path, out IReadOnlyList<HtmlVariableDeclaration> parsed))
+                {
+                    loaded = (stamp, parsed);
+                    if (string.Equals(path, shownPath, StringComparison.Ordinal))
+                    {
+                        StoreDeclarations(path, parsed, stamp);
+                        updatedShownPath = true;
+                    }
+                    else
+                    {
+                        var map = new Dictionary<string, HtmlVariableDeclaration>(StringComparer.Ordinal);
+                        foreach (HtmlVariableDeclaration decl in parsed)
+                        {
+                            map.TryAdd(decl.Id, decl);
+                        }
+
+                        _activeDeclarationsByPath[path] = map;
+                        if (stamp != 0)
+                        {
+                            CacheDeclarations(path, stamp, map);
+                        }
+                    }
+                }
+                else
+                {
+                    loaded = null;
+                    if (string.Equals(path, shownPath, StringComparison.Ordinal))
+                    {
+                        _declarationsStamp = 0;
+                        updatedShownPath = true;
+                    }
+                }
+
+                readByPath[path] = loaded;
+            }
+
+            if (loaded is not { } result)
+            {
+                continue;
+            }
+
+            if (targetClip.SyncVariables(result.List, removeUndeclared: false))
+            {
+                anyChanged = true;
+                if (targetClip.FindHierarchicalParent<Element>() is { } element)
+                {
+                    invalidator?.Invalidate(element.Range);
+                }
+            }
+        }
+
+        if (!updatedShownPath && shownPath is not null)
+        {
+            RefreshSourceState(forceReadDeclarations: true);
+        }
+        else
+        {
+            UpdateEmptyVariablesMessage();
+        }
+
+        if (anyChanged)
+        {
+            Commit();
+            session.Refresh();
+        }
+
+        if (!_disposed && _editorsCreated)
         {
             ReclassifyVariables();
         }

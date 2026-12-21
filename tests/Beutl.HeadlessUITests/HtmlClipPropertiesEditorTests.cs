@@ -684,6 +684,121 @@ public sealed class HtmlClipPropertiesEditorTests
     }
 
     [AvaloniaTest]
+    public async Task Multi_element_drops_retained_variable_pair_after_external_rename()
+    {
+        await TestReset.ResetShellAsync();
+        string emptyPath = WritePage("ext-rename-empty", "[]");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        firstClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 1f } });
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        secondClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 2f } });
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-ext-rename-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlVariableItemViewModel speedItem = vm.Variables.Single(v => v.Name == "speed");
+
+        // Rename secondClip's variable directly outside the multi-selection copy while the session stays open.
+        secondClip.Variables.Single().Name.Value = "other";
+
+        // Editing the copy's "speed" must not write to secondClip's renamed "other" variable.
+        ((HtmlNumberVariable)speedItem.Variable).Value.Value = 10f;
+        Assert.That(((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value, Is.EqualTo(10f));
+        Assert.That(((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value, Is.EqualTo(2f));
+
+        // Refreshing the session must not retain the stale pair either.
+        tab.MultipleElements.Value!.Refresh();
+        HtmlClipPropertiesViewModel refreshedVm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        Assert.That(refreshedVm.Variables, Is.Empty);
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_rename_replicates_to_all_editable_selected_clips()
+    {
+        await TestReset.ResetShellAsync();
+        string emptyPath = WritePage("multi-rename-ok", "[]");
+
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        firstClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 1f } });
+
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(emptyPath) } };
+        secondClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "speed" }, Value = { Value = 2f } });
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-rename-ok-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        HtmlVariable speedVar = vm.Variables.Single(v => v.Name == "speed").Variable;
+
+        Assert.That(vm.RenameVariable(speedVar, "rate"), Is.True);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstClip.Variables.Single().Name.Value, Is.EqualTo("rate"));
+            Assert.That(secondClip.Variables.Single().Name.Value, Is.EqualTo("rate"));
+        }
+
+        // Subsequent value edit on the renamed variable must still reach both clips.
+        ((HtmlNumberVariable)speedVar).Value.Value = 5f;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value, Is.EqualTo(5f));
+            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value, Is.EqualTo(5f));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Multi_element_sync_syncs_each_clip_without_duplicating_existing_variables()
+    {
+        await TestReset.ResetShellAsync();
+        string firstPage = WritePage("multi-sync-a", """[{"id":"size","type":"number","default":48}]""");
+        string secondPage = WritePage("multi-sync-b", """[{"id":"size","type":"number","default":72},{"id":"title","type":"text","default":"Hi"}]""");
+
+        // Clip A lacks "size"; Clip B already has "size" with a customized value (123) and lacks "title".
+        var firstClip = new HtmlClip { Source = { Value = HtmlSource.Open(firstPage) } };
+        var secondClip = new HtmlClip { Source = { Value = HtmlSource.Open(secondPage) } };
+        secondClip.Variables.Add(new HtmlNumberVariable { Name = { Value = "size" }, Value = { Value = 123f } });
+
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-multi-sync-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => firstClip, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => secondClip, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+
+        Element[] elements = [.. editor.Scene.Children];
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        vm.SyncVariables();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size" }));
+            Assert.That(((HtmlNumberVariable)firstClip.Variables.Single()).Value.Value, Is.EqualTo(48f));
+            Assert.That(secondClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size", "title" }));
+            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single(v => v.Name.Value == "size")).Value.Value, Is.EqualTo(123f));
+            Assert.That(((HtmlTextVariable)secondClip.Variables.Single(v => v.Name.Value == "title")).Value.Value, Is.EqualTo("Hi"));
+        }
+
+        // Single undo reverts all clips' synced variables together.
+        editor.HistoryManager.Undo();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(firstClip.Variables, Is.Empty);
+            Assert.That(secondClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size" }));
+            Assert.That(((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value, Is.EqualTo(123f));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Capture_improved_HtmlClip_property_editor_for_visual_review()
     {
         ThemeCaptureTests.UseCaptureTheme(ThemeVariant.Dark, BeutlDarkBorderTheme.AccentColor);

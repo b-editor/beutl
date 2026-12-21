@@ -34,7 +34,9 @@ internal sealed class MultiElementCorrespondence(Element copy)
     public CoreObject? Find(CoreObject obj, Element target)
     {
         if (ReferenceEquals(obj, copy)) return target;
-        if (_found.TryGetValue((obj, target), out CoreObject? found) && IsUnder(found, target))
+        if (_found.TryGetValue((obj, target), out CoreObject? found)
+            && IsUnder(found, target)
+            && SameVariableIdentity(obj, found))
             return found;
 
         found = FindCore(obj, target);
@@ -128,7 +130,7 @@ internal sealed class MultiElementCorrespondence(Element copy)
     {
         var pairs = new Dictionary<object, object>(ReferenceEqualityComparer.Instance);
         List<CoreObject> left = [.. target.OfType<CoreObject>().Where(item => item is not IKeyFrame)];
-        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)));
+        PairInOrder(source, left, pairs, (a, b) => _paired.Contains((a, b)) && SameVariableIdentity(a, b));
         PairInOrder(source, left, pairs, (a, b) => a.GetType() == b.GetType() && SameVariableIdentity(a, b));
         if (byKind) PairInOrder(source, left, pairs, SameKind);
         foreach (KeyValuePair<object, object> pair in pairs)
