@@ -1,4 +1,6 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Common;
+using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Reconciliation;
 
@@ -22,6 +24,8 @@ internal sealed record NameIdMatches(IReadOnlyList<KeptEntityId> Kept, IReadOnly
 // Name, has a Name no sibling has, or carries an Id is left to the reconciler as before. Position never decides a match.
 internal sealed class NameIdMatcher
 {
+    private static readonly string s_timelineLayerType = IdentityHelper.WriteDiscriminator(typeof(TimelineLayer));
+
     // The Ids the document names itself, and those it takes as the walk goes: no sibling is matched twice.
     private readonly HashSet<Guid> _named;
     private readonly List<KeptEntityId> _kept = [];
@@ -102,6 +106,7 @@ internal sealed class NameIdMatcher
             return;
         }
 
+        string? defaultType = DefaultTypeFor(path);
         var currentById = new Dictionary<Guid, JsonObject>();
         // The siblings that no Id of the document names, by type and Name, in the order of the scene.
         var candidates = new Dictionary<EntryKey, List<(Guid Id, JsonObject Item)>>();
@@ -114,7 +119,7 @@ internal sealed class NameIdMatcher
 
             if (!_named.Contains(id) && ReadName(item) is { } name)
             {
-                EntryKey key = new(ReadType(item), name);
+                EntryKey key = new(ReadType(item) ?? defaultType, name);
                 if (!candidates.TryGetValue(key, out List<(Guid Id, JsonObject Item)>? siblings))
                 {
                     candidates[key] = siblings = [];
@@ -145,7 +150,7 @@ internal sealed class NameIdMatcher
                 continue;
             }
 
-            var entryKey = new EntryKey(ReadType(entry), name);
+            var entryKey = new EntryKey(ReadType(entry) ?? defaultType, name);
             if (wanted.TryAdd(entryKey, 1))
             {
                 wantedInOrder.Add(entryKey);
@@ -183,6 +188,10 @@ internal sealed class NameIdMatcher
             }
         }
     }
+
+    // Scene.Layers holds TimelineLayer, so an entry that omits $type stands for TimelineLayer even though read_document writes $type.
+    private static string? DefaultTypeFor(string path)
+        => string.Equals(path, "$/Layers", StringComparison.Ordinal) ? s_timelineLayerType : null;
 
     private static ValidationOutcome CreateWarning(string path, EntryKey key, int inDocument, int inScene)
     {
