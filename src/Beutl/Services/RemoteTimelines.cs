@@ -87,7 +87,7 @@ internal sealed class RemoteTimelines : IAsyncDisposable
             if (outcome != RemoteSessionInsertOutcome.Added)
             {
                 await created.DisposeAsync().ConfigureAwait(false);
-                if (session.IsClosed || _projects.IsDisposed) throw new RemoteSessionClosedException("The session ended.");
+                if (outcome == RemoteSessionInsertOutcome.ClosedOrDisposed) throw new RemoteSessionClosedException("The session ended.");
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The phone closed the project meanwhile.");
             }
             _projects.Track(session);

@@ -45,11 +45,6 @@ internal sealed class RemoteSessionProjects<T> where T : class
         get { lock (_gate) return [.. _entries.Values]; }
     }
 
-    internal IReadOnlyList<T> Values
-    {
-        get { lock (_gate) return [.. _entries.Values]; }
-    }
-
     internal bool IsDisposed
     {
         get { lock (_gate) return _disposed; }
@@ -243,6 +238,11 @@ internal sealed class RemoteSessionProjects<T> where T : class
 
     internal void Track(RemoteSession session)
     {
+        if (session.IsClosed)
+        {
+            _ = EndSessionAsync(session);
+            return;
+        }
         lock (_gate)
         {
             if (!_tracked.Add(session)) return;
