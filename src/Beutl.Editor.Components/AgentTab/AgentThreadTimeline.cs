@@ -449,7 +449,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         if (tool is null)
         {
             tool = new AgentToolItem(description ?? new AgentToolCallStarted(
-                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool))
+                entry.ThreadId, entry.TurnId, entry.Timestamp, toolCallId, AgentStrings.Tool), _runningToolFormat)
             {
                 ProjectDirectory = _projectDirectory
             };

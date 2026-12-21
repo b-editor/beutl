@@ -18,8 +18,11 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
     private bool _hasImageOutput;
     private bool _stopping;
 
-    public AgentToolItem(AgentToolCallStarted entry) : base(entry.TurnId)
+    private readonly string _runningToolFormat;
+
+    public AgentToolItem(AgentToolCallStarted entry, string? runningToolFormat = null) : base(entry.TurnId)
     {
+        _runningToolFormat = runningToolFormat ?? AgentStrings.RunningTool;
         ToolCallId = entry.ToolCallId;
         Describe(entry);
         Children.CollectionChanged += (_, _) => NotifyHierarchy();
@@ -80,7 +83,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
 
     // What the row of the call says: that the tool runs, while it does, as the live status said before it, and then its name.
     public string Heading => IsInProgress
-        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, ToolName)
+        ? string.Format(CultureInfo.CurrentCulture, _runningToolFormat, ToolName)
         : ToolName;
 
     public string? ServerName

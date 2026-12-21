@@ -12,6 +12,8 @@ internal sealed partial class AgentThreadTimeline
     private DateTimeOffset _phaseSince;
     private AgentTurnPhase _phase;
     private string? _phaseTool;
+    // Tool events and bindings can run under the provider's execution context. Keep the timeline's UI language.
+    private readonly string _runningToolFormat = AgentStrings.RunningTool;
     public bool IsCompacting => _phase == AgentTurnPhase.Compacting;
 
     // What LiveStatus is about, as against how long it has gone on.
@@ -39,7 +41,7 @@ internal sealed partial class AgentThreadTimeline
     {
         AgentTurnPhase.Responding => AgentStrings.Working,
         AgentTurnPhase.RunningTool when _phaseTool is not null =>
-            string.Format(CultureInfo.CurrentCulture, AgentStrings.RunningTool, _phaseTool),
+            string.Format(CultureInfo.CurrentCulture, _runningToolFormat, _phaseTool),
         AgentTurnPhase.Compacting => AgentStrings.CompactingContext,
         AgentTurnPhase.Retrying => AgentStrings.RetryingTurn,
         _ when _activityTurn.HasValue => AgentReasoningItem.ThinkingFor(DateTimeOffset.UtcNow - _phaseSince),
