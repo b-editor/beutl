@@ -1318,12 +1318,11 @@ public class Renderer : IRenderer
 
         if (released > 0 && GraphicsContextFactory.SharedContext is { } context)
         {
-            // Disposing an SKSurface only unlocks its backing allocation; Ganesh may retain that allocation
-            // in the shared resource cache. Submit completed work before purging the released scratch bytes
-            // so Metal/Vulkan can actually return them instead of growing once per delivery frame.
+            // Pool slots wrap textures Beutl owns. Finish queued work before destroying them.
+            // The released byte count says nothing about the scratch resources in Skia's shared
+            // cache, so let Skia manage that cache within its own budget.
             context.SkiaContext.Flush(submit: true, synchronous: true);
             GpuResourceReclaimQueue.DrainAfterContextSync();
-            context.SkiaContext.PurgeUnlockedResources(released, preferScratchResources: true);
         }
 
         return released;
