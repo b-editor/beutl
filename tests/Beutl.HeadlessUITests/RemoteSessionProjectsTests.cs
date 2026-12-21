@@ -120,15 +120,72 @@ public sealed class RemoteSessionProjectsTests
     }
 
     [Test]
+    public async Task TryAddOrJoin_and_TryRelease_keep_shared_entries_until_last_release_and_ignore_replacements()
+    {
+        await using var pair = await SessionPair.ConnectAsync();
+        RemoteSession session = pair.Session;
+        var projects = new RemoteSessionProjects<Entry>();
+        var first = new Entry("same");
+        var second = new Entry("same");
+        var replacement = new Entry("newer");
+
+        Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), first,
+            _ => true, out Entry? kept), Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(kept, Is.SameAs(first));
+
+        Assert.That(projects.TryAddOrJoin(session, "p", null, projects.CloseCountsSnapshot(session), second,
+            existing =>
+            {
+                existing.OpenCount++;
+                return true;
+            }, out kept), Is.EqualTo(RemoteSessionInsertOutcome.Existing));
+        Assert.Multiple(() =>
+        {
+            Assert.That(kept, Is.SameAs(first));
+            Assert.That(first.OpenCount, Is.EqualTo(2));
+            Assert.That(projects.Active, Is.EqualTo(new[] { first }));
+        });
+
+        Assert.That(projects.TryRelease(session, "p", first, existing => --existing.OpenCount == 0), Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.OpenCount, Is.EqualTo(1));
+            Assert.That(projects.Active, Is.EqualTo(new[] { first }));
+        });
+
+        Assert.That(projects.TryRelease(session, "p", first, existing => --existing.OpenCount == 0), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.OpenCount, Is.Zero);
+            Assert.That(projects.Active, Is.Empty);
+        });
+
+        Assert.That(projects.TryAdd(session, "p", projects.CloseCount(session, "p"), replacement, out _),
+            Is.EqualTo(RemoteSessionInsertOutcome.Added));
+        Assert.That(projects.TryRelease(session, "p", first, _ => true), Is.False);
+        Assert.That(projects.Active, Is.EqualTo(new[] { replacement }));
+    }
+
+    [Test]
     public async Task Session_end_cleans_entries_and_closes_and_disposes_them_outside_the_lock()
     {
         await using var pair = await SessionPair.ConnectAsync();
         RemoteSession session = pair.Session;
         var cleaned = new ConcurrentQueue<Entry>();
-        var projects = new RemoteSessionProjects<Entry>(entry =>
+        var cleanupEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var readDuringCleanupDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allCleaned = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int entered = 0;
+        var projects = new RemoteSessionProjects<Entry>(async entry =>
         {
+            if (Interlocked.Exchange(ref entered, 1) == 0)
+            {
+                cleanupEntered.TrySetResult();
+                await readDuringCleanupDone.Task.WaitAsync(Timeout);
+            }
             cleaned.Enqueue(entry);
-            return ValueTask.CompletedTask;
+            if (cleaned.Count == 2)
+                allCleaned.TrySetResult();
         });
         var held = new Entry("held");
         var comment = new Entry("comment");
@@ -143,7 +200,17 @@ public sealed class RemoteSessionProjectsTests
         Assert.That(projects.Close(session, "gone"), Is.Null);
         Assert.That(projects.CloseCount(session, "gone"), Is.EqualTo(1));
 
+        Task readDuringCleanup = Task.Run(async () =>
+        {
+            await cleanupEntered.Task.WaitAsync(Timeout);
+            _ = projects.Active;
+            _ = projects.CloseCount(session, "gone");
+            readDuringCleanupDone.TrySetResult();
+        });
+
         await session.CloseAsync();
+        await readDuringCleanup.WaitAsync(Timeout);
+        await allCleaned.Task.WaitAsync(Timeout);
 
         Assert.Multiple(() =>
         {
@@ -277,6 +344,8 @@ public sealed class RemoteSessionProjectsTests
         public string Id { get; } = id;
 
         public bool Selected { get; } = selected;
+
+        public int OpenCount { get; set; } = 1;
     }
 
     // A host and a client over an in-memory transport, for sessions that really open and close.
