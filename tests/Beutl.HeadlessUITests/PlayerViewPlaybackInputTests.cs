@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Rendering;
@@ -16,6 +17,7 @@ using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -477,6 +479,49 @@ public partial class PlayerViewPlaybackInputTests
                 Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index + 1));
                 Assert.That(editor.HistoryManager.PeekUndo()!.Name, Is.EqualTo("CommandNames.MoveElement"));
                 Assert.That(editor.HistoryManager.HasPendingOperations, Is.False);
+            });
+        }
+        finally
+        {
+            window.MouseUp(point, MouseButton.Left);
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Undo_during_a_move_reverts_only_the_move()
+    {
+        EditViewModel editor = await OpenEditor();
+        var shape = new RectShape();
+        await editor.GetRequiredService<IElementAdder>().AddAsync([new ElementDescription(
+            MediaTime.FromSeconds(1), MediaTime.FromSeconds(4), 0, new ElementSource.EngineObject(() => shape))], CancellationToken.None);
+        Element element = editor.Scene.Children.Single();
+        editor.GetRequiredService<IEditorSelection>().Select(element);
+        editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(2));
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        Point point = default;
+        try
+        {
+            await PreparePreview(view, window);
+            int index = editor.HistoryManager.CurrentIndex;
+            HistoryTransaction previous = editor.HistoryManager.PeekUndo()!;
+            string placed = CoreSerializer.SerializeToJsonString(shape);
+            point = PreviewCenter(view, window);
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseMove(point + new Vector(20, 10), RawInputModifiers.LeftMouseButton);
+            Assert.That(editor.HistoryManager.HasPendingOperations, Is.True);
+            Assert.That(CoreSerializer.SerializeToJsonString(shape), Is.Not.EqualTo(placed), "The move must have changed the shape.");
+
+            Assert.That(await editor.UndoAsync(), Is.True);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.HistoryManager.HasPendingOperations, Is.False);
+                Assert.That(editor.HistoryManager.CurrentIndex, Is.EqualTo(index));
+                Assert.That(editor.HistoryManager.PeekUndo(), Is.SameAs(previous));
+                Assert.That(editor.Scene.Children, Is.EqualTo(new[] { element }));
+                Assert.That(CoreSerializer.SerializeToJsonString(shape), Is.EqualTo(placed));
             });
         }
         finally
