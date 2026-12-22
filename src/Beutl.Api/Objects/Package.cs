@@ -40,7 +40,7 @@ public class Package
     }
 
     // A list entry has no description, website or screenshots until RefreshAsync loads the package.
-    public Package(Profile profile, SimplePackageResponse response, BeutlApiApplication clients)
+    internal Package(Profile profile, SimplePackageResponse response, BeutlApiApplication clients)
         : this(profile, new PackageResponse
         {
             Id = response.Id,

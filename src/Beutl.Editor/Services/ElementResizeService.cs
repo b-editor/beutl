@@ -12,8 +12,6 @@ internal sealed partial class ElementResizeService : IElementResizeService
     private readonly DecoderRegistry _decoders;
     private readonly EditorConfig _configuration;
 
-    DecoderRegistry? IElementResizeService.Decoders => _decoders;
-
     public ElementResizeService(HistoryManager historyManager, EditorConfig configuration, DecoderRegistry decoders)
     {
         _configuration = configuration;
@@ -32,16 +30,23 @@ internal sealed partial class ElementResizeService : IElementResizeService
         }
     }
 
+    public bool ResizeToOriginalDuration(Scene scene, Element element, bool ripple = false)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(element);
+        return ResizeToOriginalDuration(scene, [element], ripple);
+    }
+
     public bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
     {
-        Element[] ordered = IElementResizeService.OrderForOriginalDuration(scene, elements);
+        Element[] ordered = OrderForOriginalDuration(scene, elements);
 
         // Each request is made just before it is applied, so it starts where an earlier ripple left the
         // clip, and one commit records every element, as Resize does for its requests.
         bool resized = false;
         foreach (Element element in ordered)
         {
-            if (IElementResizeService.CreateOriginalDurationRequest(scene, element, ripple, _decoders) is { } request)
+            if (CreateOriginalDurationRequest(scene, element, ripple) is { } request)
             {
                 resized |= ApplyResize(scene, [request], ripple);
             }
@@ -53,6 +58,41 @@ internal sealed partial class ElementResizeService : IElementResizeService
         }
 
         return resized;
+    }
+
+    // Latest first: growing a clip never moves the selected clips before it, and with ripple an earlier
+    // clip's growth then shifts the later ones, which already have their new length.
+    private static Element[] OrderForOriginalDuration(Scene scene, IReadOnlyList<Element> elements)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(elements);
+        foreach (Element element in elements)
+        {
+            ArgumentNullException.ThrowIfNull(element, nameof(elements));
+        }
+
+        return [.. elements.Distinct().OrderByDescending(element => element.Start.Value)];
+    }
+
+    private ElementResizeRequest? CreateOriginalDurationRequest(Scene scene, Element element, bool ripple)
+    {
+        if (scene.IsElementLocked(element)
+            || SlippableMedia.GetOriginalDuration(element, _decoders) is not { } originalDuration)
+        {
+            return null;
+        }
+
+        MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+        if (!ripple && element.GetAfter(element.ZIndex.Value, element.Range.End) is { } after)
+        {
+            MediaTime delta = after.Start.Value - element.Start.Value;
+            if (delta < duration)
+            {
+                duration = delta;
+            }
+        }
+
+        return new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
     }
 
     private bool ApplyResize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple)
@@ -148,7 +188,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
                 var peers = peerGroups.FirstOrDefault(group => group.Elements.Contains(req.Element))?.Elements;
                 var constraints = cachedConstraints != null && peers?.SetEquals(cachedConstraints.Keys) == true
                     ? cachedConstraints[req.Element]
-                    : SlippableMedia.CreateResizeConstraints(req.Element, peers, decoders: _decoders);
+                    : SlippableMedia.CreateResizeConstraints(req.Element, _decoders, peers);
                 mediaConstraints[req.Element] = constraints;
                 return ClampMedia(req, constraints, minLength);
             }

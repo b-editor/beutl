@@ -20,9 +20,5 @@
                 </StackPanel>
             </DataTemplate>
         </Setter>
-
-        <Style Selector="^ /template/ ToggleButton#ShowAllButton">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
     </ControlTheme>
 </ResourceDictionary>

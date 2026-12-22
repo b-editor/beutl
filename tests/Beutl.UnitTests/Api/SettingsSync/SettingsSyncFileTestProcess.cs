@@ -11,6 +11,7 @@ using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Extensibility;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.UnitTests.Api.SettingsSync;
@@ -38,7 +39,7 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
         Packages = new PackageManager(
             new InstalledPackageRepository(),
             Extensions,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json"))),
+            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(home, "extension-keymap.json")), new NotificationService()),
             apiApplication: null!,
             services: new ServiceCollection().BuildServiceProvider(),
             updateConfig: new UpdateConfig(),

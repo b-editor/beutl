@@ -43,7 +43,7 @@ public sealed class PublicApiCancellationTests
             .Where(method => method.Name == "CheckUpdate")
             .ToArray();
 
-        Assert.That(methods, Has.Length.EqualTo(2));
+        Assert.That(methods, Has.Length.EqualTo(1));
 
         foreach (MethodInfo method in methods)
         {
@@ -72,8 +72,6 @@ public sealed class PublicApiCancellationTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () =>
             await manager.CheckUpdate(cancellationTokenSource.Token));
-        await Assert.ThrowsAsync<OperationCanceledException>(async () =>
-            await manager.CheckUpdate("package-name", cancellationTokenSource.Token));
     }
 
     [TestCaseSource(nameof(s_discoverOperations))]

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.GraphEditorTab;
 using Beutl.Editor.Components.PathEditorTab;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 
 namespace Beutl.HeadlessUITests;
@@ -26,7 +27,7 @@ public sealed class ContextCommandIdTests
               }
             }
             """)!.AsObject();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(json, persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(json, persist: false), new NotificationService());
         manager.Register(TimelineTabExtension.Instance);
         manager.Register(GraphEditorTabExtension.Instance);
         manager.Register(PathEditorTabExtension.Instance);

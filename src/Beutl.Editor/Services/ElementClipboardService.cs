@@ -203,9 +203,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
 
         if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
 
-        DuplicateOutcome outcome = groups is null
-            ? _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer)
-            : _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
+        DuplicateOutcome outcome =
+            _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
 
         if (!outcome.Success)
         {

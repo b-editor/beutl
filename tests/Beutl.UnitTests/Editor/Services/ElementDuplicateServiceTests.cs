@@ -83,7 +83,7 @@ public class ElementDuplicateServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [element], MediaTime.FromSeconds(15), 0);
+            _scene, [element], MediaTime.FromSeconds(15), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -99,7 +99,7 @@ public class ElementDuplicateServiceTests
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [element], element.Start.Value, 0);
+            _scene, [element], element.Start.Value, 0, null);
 
         Assert.Multiple(() =>
         {
@@ -117,7 +117,7 @@ public class ElementDuplicateServiceTests
         Element incoming = AddElement(MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [outgoing, incoming], MediaTime.FromSeconds(20), 0);
+            _scene, [outgoing, incoming], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -136,7 +136,7 @@ public class ElementDuplicateServiceTests
     public void DuplicateAtClickedPosition_EmptySources_ReturnsFailed()
     {
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [], MediaTime.FromSeconds(5), 0);
+            _scene, [], MediaTime.FromSeconds(5), 0, null);
 
         Assert.That(outcome.Success, Is.False);
     }
@@ -150,7 +150,7 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [locked, free], MediaTime.FromSeconds(20), 0);
+            _scene, [locked, free], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -166,7 +166,7 @@ public class ElementDuplicateServiceTests
         _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 3 }, IsLocked = { Value = true } });
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source], MediaTime.FromSeconds(20), 3);
+            _scene, [source], MediaTime.FromSeconds(20), 3, null);
 
         Assert.Multiple(() =>
         {
@@ -187,7 +187,7 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [bottom, top], MediaTime.FromSeconds(20), 0);
+            _scene, [bottom, top], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -209,7 +209,7 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [bottom, top], MediaTime.FromSeconds(20), 0);
+            _scene, [bottom, top], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -236,7 +236,7 @@ public class ElementDuplicateServiceTests
         int childrenBefore = _scene.Children.Count;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [clipboardElement], MediaTime.FromSeconds(20), 0);
+            _scene, [clipboardElement], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -254,7 +254,7 @@ public class ElementDuplicateServiceTests
         int before = _history.UndoCount;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [locked], MediaTime.FromSeconds(20), 0);
+            _scene, [locked], MediaTime.FromSeconds(20), 0, null);
 
         Assert.Multiple(() =>
         {
@@ -273,7 +273,7 @@ public class ElementDuplicateServiceTests
         int before = _history.UndoCount;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source], MediaTime.Zero, 0);
+            _scene, [source], MediaTime.Zero, 0, null);
 
         Assert.Multiple(() =>
         {
@@ -295,7 +295,7 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [source, target], MediaTime.FromSeconds(1), 10);
+            _scene, [source, target], MediaTime.FromSeconds(1), 10, null);
 
         Element[] copies = Copies(source, target);
         Assert.Multiple(() =>
@@ -347,7 +347,7 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [target], MediaTime.FromSeconds(1), 10);
+            _scene, [target], MediaTime.FromSeconds(1), 10, null);
 
         Element[] copies = Copies(other, target);
         Assert.Multiple(() =>
@@ -368,7 +368,7 @@ public class ElementDuplicateServiceTests
         target.MatteSourceZIndex.Value = 3;
 
         DuplicateOutcome outcome = _service.DuplicateAtClickedPosition(
-            _scene, [laterOnThatLayer, target], MediaTime.FromSeconds(1), 10);
+            _scene, [laterOnThatLayer, target], MediaTime.FromSeconds(1), 10, null);
 
         Element targetCopy = Copies(source, laterOnThatLayer, target)
             .Single(copy => copy.MatteSourceKind.Value == MatteSourceKind.Layer);

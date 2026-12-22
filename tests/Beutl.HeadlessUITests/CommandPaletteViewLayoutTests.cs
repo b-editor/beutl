@@ -95,7 +95,7 @@ public class CommandPaletteViewLayoutTests
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         provider.AddExtensions(-45009, [extension]);
         var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var handler = new Handler(async execution =>
             await execution.Interaction!.ShowInputAsync(new ContextCommandInputOptions { Prompt = "Prompt message" }));

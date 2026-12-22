@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Avalonia.Input;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
+using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using Moq;
 
@@ -29,7 +30,7 @@ public class ContextCommandManagerTests
 
     private static ContextCommandManager CreateManager(JsonObject json)
     {
-        return new ContextCommandManager(new ContextCommandSettingsStore(json, persist: false));
+        return new ContextCommandManager(new ContextCommandSettingsStore(json, persist: false), new NotificationService());
     }
 
     private static KeyGesture?[] GesturesFor(ContextCommandEntry entry, OSPlatform platform)

@@ -14,7 +14,6 @@ using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
 
@@ -326,7 +325,7 @@ public sealed partial class ElementView
         private void PrepareSlipPreview(ElementViewModel viewModel, Element[] targets)
         {
             Scene scene = viewModel.Scene;
-            DecoderRegistry? decoders = ExtensionGuard.FindService<DecoderRegistry>(viewModel.Timeline.EditorContext);
+            DecoderRegistry decoders = viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>();
             var seen = new HashSet<Element>();
             var mediaTargets = new List<SlippableMedia.Target>();
             var previewElements = new List<SlipPreviewEntry>();
@@ -336,7 +335,7 @@ public sealed partial class ElementView
                 if (!scene.Children.Contains(element)) continue;
                 if (scene.IsElementLocked(element)) continue;
 
-                List<SlippableMedia.Target> collected = SlippableMedia.Collect(element, decoders: decoders);
+                List<SlippableMedia.Target> collected = SlippableMedia.Collect(element, decoders);
                 if (collected.Count == 0) continue;
 
                 mediaTargets.AddRange(collected);

@@ -9,6 +9,7 @@ using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Pages;
 using Beutl.Pages.ExtensionsPages.DiscoverPages;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -79,7 +80,7 @@ public sealed class ExtensionsWindowShortcutTests
         await HeadlessTestHelpers.WaitUntilAsync(() => searchRefreshes == 2 && search.Refresh.CanExecute());
         Assert.That(discoverRefreshes, Is.EqualTo(1));
 
-        var restoredManager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var restoredManager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         restoredManager.Register(extension);
         var entry = restoredManager.GetDefinitions<ExtensionsToolWindowExtension>().Single();
         Assert.That(ContextCommandManager.CurrentGestures(entry),

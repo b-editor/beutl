@@ -17,7 +17,7 @@ public interface IToolWindowContext : IDisposable
     string Header { get; }
 }
 
-public abstract class ToolWindowExtension : Extension
+public abstract class ToolWindowExtension : Extension, IContextCommandSource
 {
     public virtual ToolWindowMode Mode => ToolWindowMode.Dialog;
 

@@ -28,7 +28,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
@@ -738,7 +737,7 @@ public sealed partial class ElementViewModel : IDisposable
 
     public bool HasOriginalDuration()
     {
-        return SlippableMedia.HasOriginalDuration(Model, decoders: ExtensionGuard.FindService<DecoderRegistry>(Timeline.EditorContext));
+        return SlippableMedia.HasOriginalDuration(Model, Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
     }
 
     public record struct PrepareAnimationContext(

@@ -19,14 +19,17 @@ public record ContextCommandEntry(
 
 public record ContextCommandParsedKeyGesture(KeyGesture? KeyGesture, OSPlatform Platform);
 
-public class ContextCommandManager(ContextCommandSettingsStore settingsStore, INotificationService notifications)
-    : IBeutlApiResource
+public class ContextCommandManager : IBeutlApiResource
 {
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandManager>();
     private readonly Dictionary<Type, ContextCommandEntry[]> _entries = new();
+    private readonly ContextCommandSettingsStore _settingsStore;
+    private readonly INotificationService _notifications;
 
-    public ContextCommandManager(ContextCommandSettingsStore settingsStore) : this(settingsStore, new NotificationService())
+    internal ContextCommandManager(ContextCommandSettingsStore settingsStore, INotificationService notifications)
     {
+        _settingsStore = settingsStore;
+        _notifications = notifications;
     }
 
     /// <summary>
@@ -35,23 +38,10 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
     /// </summary>
     internal event EventHandler? GesturesChanged;
 
-    public void Register(ViewExtension extension)
-        => Register(extension.GetType(), extension.ContextCommands);
-
-    public void Register(ToolWindowExtension extension)
-        => Register(extension.GetType(), extension.ContextCommands);
-
-    internal void RegisterExtension(Extension extension)
+    public void Register(Extension extension)
     {
-        switch (extension)
-        {
-            case ViewExtension view:
-                Register(view);
-                break;
-            case ToolWindowExtension toolWindow:
-                Register(toolWindow);
-                break;
-        }
+        if (extension is IContextCommandSource source)
+            Register(extension.GetType(), source.ContextCommands);
     }
 
     private void Register(Type extensionType, IEnumerable<ContextCommandDefinition> commands)
@@ -94,13 +84,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         }
     }
 
-    public void Unregister(ViewExtension extension)
-        => UnregisterExtension(extension);
-
-    public void Unregister(ToolWindowExtension extension)
-        => UnregisterExtension(extension);
-
-    internal void UnregisterExtension(Extension extension)
+    public void Unregister(Extension extension)
     {
         if (_entries.Remove(extension.GetType()))
             GesturesChanged?.Invoke(this, EventArgs.Empty);
@@ -162,7 +146,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
 
         // Persist the whole per-platform list: with multiple gestures per platform a single
         // (name, platform) → gesture record cannot round-trip the untouched slots.
-        settingsStore.Save(
+        _settingsStore.Save(
             entry.Definition.Id,
             entry.KeyGestures.Where(g => g.Platform == platform).Select(g => g.KeyGesture).ToArray(),
             platform);
@@ -170,11 +154,11 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
     }
 
     internal bool HasCustomKeyGestures(ContextCommandEntry entry, OSPlatform platform)
-        => settingsStore.Contains(entry.Definition.Id, platform);
+        => _settingsStore.Contains(entry.Definition.Id, platform);
 
     internal void ResetKeyGestures(ContextCommandEntry entry, OSPlatform platform)
     {
-        if (!settingsStore.Clear(entry.Definition.Id, platform)) return;
+        if (!_settingsStore.Clear(entry.Definition.Id, platform)) return;
 
         entry.KeyGestures.RemoveAll(entry.KeyGestures.Where(gesture => gesture.Platform == platform).ToArray());
         if (entry.Definition.KeyGestures is { } defaults)
@@ -184,7 +168,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    internal ContextCommandSettingsStore SettingsStore => settingsStore;
+    internal ContextCommandSettingsStore SettingsStore => _settingsStore;
 
     /// <summary>
     /// Applies the saved gestures again to every registered command, after settings sync replaced the saved gestures
@@ -219,7 +203,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
 
     private void ApplySaved(IList<ContextCommandParsedKeyGesture> slots, string id)
     {
-        foreach ((OSPlatform platform, IReadOnlyList<KeyGesture?> gestures) in settingsStore.Restore(id))
+        foreach ((OSPlatform platform, IReadOnlyList<KeyGesture?> gestures) in _settingsStore.Restore(id))
         {
             // Overwrite the default gestures slot-by-slot with the persisted list; slots
             // beyond a shorter persisted list keep their defaults.
@@ -271,7 +255,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
     internal void HandleKeyDown(Extension extension, object context, KeyEventArgs args)
     {
         if (_entries.TryGetValue(extension.GetType(), out var entries))
-            _ = HandleKeyDownAsync(extension, context, args, entries, _logger, notifications);
+            _ = HandleKeyDownAsync(extension, context, args, entries, _logger, _notifications);
     }
 
     private static Task HandleKeyDownAsync(
@@ -339,7 +323,7 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
         => CurrentGestures(entry).Any(gesture => gesture?.Matches(args) == true);
 }
 
-public sealed class ContextCommandSettingsStore : IBeutlApiResource
+internal sealed class ContextCommandSettingsStore : IBeutlApiResource
 {
     private const string KeymapFileName = "keymap.json";
 

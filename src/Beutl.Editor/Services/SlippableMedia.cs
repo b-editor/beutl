@@ -135,9 +135,9 @@ internal static partial class SlippableMedia
                 ?? new MediaTimeMapping.Interval(MediaTime.Zero, MediaTime.Zero);
     }
 
-    public static List<Target> Collect(Element element, IReadOnlySet<Element>? timingPeers = null, bool ignoreLoops = false,
-        IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null, DecoderRegistry? decoders = null)
-        => new TargetCollector(element, timingPeers, ignoreLoops, timingRoles, batch: batch, decoders: decoders).Collect();
+    public static List<Target> Collect(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null,
+        bool ignoreLoops = false, IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles = null, SplitBatch? batch = null)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, timingRoles, batch: batch).Collect();
 
     public static MediaTime ClampSharedDelta(IReadOnlyList<Target> targets, MediaTime delta)
     {
@@ -191,12 +191,12 @@ internal static partial class SlippableMedia
         return delta;
     }
 
-    public static ResizeConstraints CreateResizeConstraints(Element element, IReadOnlySet<Element>? timingPeers = null, DecoderRegistry? decoders = null)
-        => new(element.Start.Value, element.Length.Value, CollectResizeTargets(element, timingPeers, decoders: decoders), GetProviderDuration(element, decoders),
+    public static ResizeConstraints CreateResizeConstraints(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null)
+        => new(element.Start.Value, element.Length.Value, CollectResizeTargets(element, decoders, timingPeers), GetProviderDuration(element, decoders),
             sharedClock: element.Objects.OfType<PortalObject>().Any(p => p.IsEnabled.Value));
 
-    private static List<Target> CollectResizeTargets(Element element, IReadOnlySet<Element>? timingPeers = null, bool ignoreLoops = false, DecoderRegistry? decoders = null)
-        => new TargetCollector(element, timingPeers, ignoreLoops, null, forResize: true, decoders: decoders).Collect();
+    private static List<Target> CollectResizeTargets(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers = null, bool ignoreLoops = false)
+        => new TargetCollector(element, decoders, timingPeers, ignoreLoops, null, forResize: true).Collect();
 
     public static MediaTime ClampSharedResizeDelta(IReadOnlyList<ResizeConstraints> constraints, MediaTime delta, bool leftEdge)
     {
@@ -212,20 +212,20 @@ internal static partial class SlippableMedia
         return delta;
     }
 
-    public static bool HasOriginalDuration(Element element, DecoderRegistry? decoders = null)
+    public static bool HasOriginalDuration(Element element, DecoderRegistry decoders)
     {
-        return CollectResizeTargets(element, decoders: decoders).Any(t => t.Total.HasValue) || GetProviderDuration(element, decoders).HasValue;
+        return CollectResizeTargets(element, decoders).Any(t => t.Total.HasValue) || GetProviderDuration(element, decoders).HasValue;
     }
 
-    public static MediaTime? GetOriginalDuration(Element element, DecoderRegistry? decoders = null)
+    public static MediaTime? GetOriginalDuration(Element element, DecoderRegistry decoders)
     {
-        List<Target> mapped = CollectResizeTargets(element, decoders: decoders);
+        List<Target> mapped = CollectResizeTargets(element, decoders);
         MediaTime? maximum = new ResizeConstraints(element.Start.Value, element.Length.Value, mapped,
             GetProviderDuration(element, decoders)).GetMaximumDuration();
         if (maximum.HasValue) return maximum;
         // Repetition can be unbounded while the underlying source still has an
         // original length. Offer one cycle; a frozen source falls back to source time.
-        List<Target> targets = CollectResizeTargets(element, ignoreLoops: true, decoders: decoders);
+        List<Target> targets = CollectResizeTargets(element, decoders, ignoreLoops: true);
         MediaTime? duration = new ResizeConstraints(element.Start.Value, element.Length.Value, targets,
             GetProviderDuration(element, decoders)).GetMaximumDuration();
         if (duration.HasValue) return duration;
@@ -239,13 +239,13 @@ internal static partial class SlippableMedia
         return duration;
     }
 
-    private static MediaTime? GetProviderDuration(Element element, DecoderRegistry? decoders)
+    private static MediaTime? GetProviderDuration(Element element, DecoderRegistry decoders)
     {
         MediaTime? duration = null;
         foreach (EngineObject obj in element.Objects)
         {
             if (obj is ITimeMappedSource || obj is not IOriginalDurationProvider provider) continue;
-            if (provider.HasOriginalDuration() && provider.TryGetOriginalDuration(out MediaTime value, decoders!) && value >= MediaTime.Zero
+            if (provider.HasOriginalDuration() && provider.TryGetOriginalDuration(out MediaTime value, decoders) && value >= MediaTime.Zero
                 && (duration == null || value < duration)) duration = value;
         }
         return duration;

@@ -11,6 +11,7 @@ using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -418,7 +419,7 @@ public sealed class OpenAndCloseWindowsTests
 
     private static ContextCommandManager CreateKeyMap(JsonObject saved)
     {
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore(saved, persist: false));
+        var commands = new ContextCommandManager(new ContextCommandSettingsStore(saved, persist: false), new NotificationService());
         commands.Register(MainViewExtension.Instance);
         return commands;
     }

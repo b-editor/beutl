@@ -8,6 +8,7 @@ using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
+using Beutl.Services;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;
 
@@ -24,7 +25,7 @@ public sealed class EncoderOptionsEditorViewModelTests
     public void PackageDiscoveryLoadsTheSpecializedOptionsEditor()
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore());
+        var commands = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         var manager = new PackageManager(new InstalledPackageRepository(), provider, commands, apiApplication: null!, services: new Beutl.Editor.Services.EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())), updateConfig: new Beutl.Configuration.UpdateConfig());
         var loaded = manager.LoadPackageExtensions([typeof(FFmpegEncoderSpecializedPropertyExtension)]);
         var extension = (PropertyEditorExtension)loaded.Single();

@@ -53,6 +53,19 @@ internal static class SettingBinding
         return reactive;
     }
 
+    // For a combo box that lists an enum's values in an order of its own.
+    public static ReactiveProperty<int> BindIndex<TEnum>(
+        IProperty<TEnum> property, TEnum[] order, CompositeDisposable disposables)
+        where TEnum : struct, Enum
+        => Bind(
+            property.GetObservable().Select(value => Array.IndexOf(order, value)),
+            index =>
+            {
+                if ((uint)index < (uint)order.Length)
+                    property.Value = order[index];
+            },
+            disposables);
+
     // For a combo box that lists an int-backed enum's values in order. An undefined index, such as the -1 of a
     // transient no-selection or a value a newer build wrote, is no choice.
     public static ReactiveProperty<int> BindIndex<TEnum>(IProperty<TEnum> property, CompositeDisposable disposables)

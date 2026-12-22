@@ -277,50 +277,6 @@ public sealed partial class EditorConfig : ConfigurationBase
             PreviewSourceMode.Value = (PreviewSourceMode)index;
     }
 
-    private static readonly TimelineLayerSize[] s_timelineLayerSizeOrder =
-    [
-        Configuration.TimelineLayerSize.Small,
-        Configuration.TimelineLayerSize.Medium,
-        Configuration.TimelineLayerSize.Large
-    ];
-
-    public static int GetTimelineLayerSizeIndex(TimelineLayerSize size)
-    {
-        return Array.IndexOf(s_timelineLayerSizeOrder, size);
-    }
-
-    public void SetTimelineLayerSizeFromIndex(int index)
-    {
-        if ((uint)index < (uint)s_timelineLayerSizeOrder.Length)
-            TimelineLayerSize.Value = s_timelineLayerSizeOrder[index];
-    }
-
-    // The order the settings page lists the tone mapping modes in: Auto first, then the others as they were listed before
-    // Auto existed. It differs from the modes' numbers, which settings files hold.
-    private static readonly UIToneMappingOperator[] s_toneMappingModeOrder =
-    [
-        UIToneMappingOperator.Auto,
-        UIToneMappingOperator.None,
-        UIToneMappingOperator.Reinhard,
-        UIToneMappingOperator.ACES,
-        UIToneMappingOperator.Hable,
-        UIToneMappingOperator.FitToDisplay
-    ];
-
-    /// <summary>The <c>ComboBox.SelectedIndex</c> that shows <paramref name="mode"/>, or -1 for none.</summary>
-    public static int GetToneMappingModeIndex(UIToneMappingOperator mode)
-    {
-        return Array.IndexOf(s_toneMappingModeOrder, mode);
-    }
-
-    /// <summary>Sets <see cref="ToneMappingMode"/> from a <c>ComboBox.SelectedIndex</c>.</summary>
-    /// <remarks>Out-of-range indices, such as the <c>-1</c> of a transient no-selection, are ignored.</remarks>
-    public void SetToneMappingModeFromIndex(int index)
-    {
-        if ((uint)index < (uint)s_toneMappingModeOrder.Length)
-            ToneMappingMode.Value = s_toneMappingModeOrder[index];
-    }
-
     [SyncScope(SettingSyncScope.Shared)]
     public CoreDictionary<string, LibraryTabDisplayMode> LibraryTabDisplayModes { get; } = new()
     {

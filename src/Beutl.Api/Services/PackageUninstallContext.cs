@@ -5,7 +5,7 @@ namespace Beutl.Api.Services;
 
 public class PackageUninstallContext
 {
-    public PackageUninstallContext(PackageIdentity packageIdentity, string installedPath)
+    internal PackageUninstallContext(PackageIdentity packageIdentity, string installedPath)
     {
         Id = packageIdentity;
         PackageId = Id.Id;

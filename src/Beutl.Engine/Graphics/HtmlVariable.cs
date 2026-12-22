@@ -8,7 +8,8 @@ using Beutl.Media;
 namespace Beutl.Graphics;
 
 /// <summary>
-/// A value an <see cref="HtmlClip"/> hands to its page, by name, as <c>window.__hyperframes.getVariables()[Name]</c>.
+/// A value an <see cref="HtmlClip"/> hands to its page, by name: as <c>window.__hyperframes.getVariables()[Name]</c>, and to the
+/// elements that bind it with <c>data-var-text</c>, <c>data-var-src</c> or <c>var(--Name)</c>.
 /// </summary>
 /// <remarks>
 /// A page declares the variables it reads in <c>data-composition-variables</c>; a clip has one of these for each, in

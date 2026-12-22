@@ -540,7 +540,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         try
         {
             DuplicateOutcome outcome = EditorContext.GetRequiredService<IElementDuplicateService>()
-                .DuplicateAtClickedPosition(Scene, sources, ClickedFrame, CalculateClickedLayer());
+                .DuplicateAtClickedPosition(Scene, sources, ClickedFrame, CalculateClickedLayer(), null);
             if (outcome.Success)
             {
                 ScrollTo.Execute((outcome.ScrollToRange, outcome.ScrollToZIndex));
