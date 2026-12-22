@@ -1,4 +1,6 @@
-﻿using Beutl.Configuration;
+﻿using System.Collections.Immutable;
+using System.Collections.Specialized;
+using Beutl.Configuration;
 using Beutl.Editor.Components.AnalysisTab;
 using Beutl.Editor.Services;
 using Beutl.Language;
@@ -14,6 +16,8 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
 {
     private readonly Scene _scene;
     private readonly Element _element;
+    private readonly ImmutableHashSet<Guid>? _group;
+    private readonly Element[] _targets;
     private readonly CutDetectionService _service;
     private readonly IPreviewPlayer? _player;
     private readonly CancellationTokenSource _lifetime = new();
@@ -39,10 +43,16 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
         _player = player;
         ClipRange = element.Range;
         _previewWindow = new AnalysisPreviewWindow(ClipRange.Duration);
+        _group = scene.FindGroup(element.Id.Value);
+        _targets = [element, .. scene.Children.Where(other => other != element && _group?.Contains(other.Id.Value) == true)];
         HasLinkedElements = scene.Groups.Any(group => group.Contains(element.Id.Value) && group.Count > 1);
         Threshold.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
         MinimumMilliseconds.Subscribe(_ => Recalculate()).AddTo(_subscriptions);
-        scene.Edited += OnSceneEdited;
+        // Detection reads only the file, so just what a split of the clip and its links depends on makes a result stale.
+        foreach (Element target in _targets) target.Edited += OnTargetEdited;
+        scene.Children.CollectionChanged += OnChildrenChanged;
+        scene.Groups.CollectionChanged += OnGroupsChanged;
+        scene.FrameRate.ValueChanged += OnFrameRateChanged;
     }
 
     public ReactivePropertySlim<decimal?> Threshold { get; } = new(0.3m);
@@ -243,7 +253,22 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
         }
     }
 
-    private void OnSceneEdited(object? sender, EventArgs e)
+    private void OnTargetEdited(object? sender, EventArgs e) => MarkStale();
+
+    private void OnFrameRateChanged(object? sender, EventArgs e) => MarkStale();
+
+    private void OnChildrenChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (_targets.Any(target => !_scene.Children.Contains(target))) MarkStale();
+    }
+
+    private void OnGroupsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        ImmutableHashSet<Guid>? group = _scene.FindGroup(_element.Id.Value);
+        if (group is null ? _group is not null : _group is null || !group.SetEquals(_group)) MarkStale();
+    }
+
+    private void MarkStale()
     {
         lock (_statusLock)
         {
@@ -260,7 +285,10 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     {
         if (_disposed) return;
         _disposed = true;
-        _scene.Edited -= OnSceneEdited;
+        foreach (Element target in _targets) target.Edited -= OnTargetEdited;
+        _scene.Children.CollectionChanged -= OnChildrenChanged;
+        _scene.Groups.CollectionChanged -= OnGroupsChanged;
+        _scene.FrameRate.ValueChanged -= OnFrameRateChanged;
         _lifetime.Cancel();
         _subscriptions.Dispose();
         // AnalyzeAsync may still be unwinding; its captured token remains usable after disposal.
