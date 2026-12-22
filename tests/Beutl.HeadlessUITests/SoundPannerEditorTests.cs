@@ -293,6 +293,25 @@ public class SoundPannerEditorTests
     }
 
     [AvaloniaTest]
+    public void APlayheadWithinAKeysFrameEditsThatKey()
+    {
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+        {
+            AddKeys(sound.Pan, global: false, -40, 40);
+            AddKeys(sound.SurroundPan, global: false, 20, 80);
+        });
+
+        // A millisecond past the first key, which lies at the element's start, is still its frame.
+        host.Time.Value = MediaTime.FromSeconds(3.001);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(host.ViewModel.Pan.Value, Is.EqualTo(-40));
+        host.Drag(-60, 35);
+        Assert.That(GetKey(host.Sound.Pan, 0).Value.Value, Is.EqualTo(-60).Within(0.01));
+        Assert.That(GetKey(host.Sound.Pan, 1).Value.Value, Is.EqualTo(40));
+    }
+
+    [AvaloniaTest]
     public void KeyFrameCollectionChangesRefreshThePuckWithoutSeeking([Values] bool surround, [Values] bool last)
     {
         using var host = new PannerHost(SpeakerLayout.Surround51, 2,

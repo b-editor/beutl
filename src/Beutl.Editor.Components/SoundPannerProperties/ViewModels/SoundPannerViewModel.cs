@@ -169,12 +169,8 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
 
     private KeyFrame<float>? GetEditingKeyFrame(IExpressionProperty<float> property)
     {
-        if (property.HasExpression || property.GetKeyFrameAnimation() is not { } animation
-            || animation.KeyFrames.Count == 0) return null;
-        var keyFrames = animation.KeyFrames;
-        MediaTime time = animation.ToLocal(CurrentTime.Value);
-        int index = keyFrames.IndexAt(time);
-        return keyFrames[index] as KeyFrame<float>;
+        if (property.HasExpression || property.GetKeyFrameAnimation() is not IKeyFrameAnimation animation) return null;
+        return AnimationOperations.FindEditingKeyFrame(animation, CurrentTime.Value, _scene.GetFrameRate()) as KeyFrame<float>;
     }
 
     private bool SetPropertyValue(IExpressionProperty<float> property, float value)
