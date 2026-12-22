@@ -665,4 +665,7 @@ Se capturaron {1} fotogramas (se descartaron {2}).</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Una exportación, un guardado o una operación de control de versiones sigue usando los archivos del proyecto. Espera a que termine e inténtalo de nuevo.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} necesita una entrada compatible.</value>
+  </data>
 </root>
