@@ -22,7 +22,10 @@ public record ContextCommandParsedKeyGesture(KeyGesture? KeyGesture, OSPlatform 
 public class ContextCommandManager : IBeutlApiResource
 {
     private readonly ILogger _logger = Log.CreateLogger<ContextCommandManager>();
-    private readonly Dictionary<Type, ContextCommandEntry[]> _entries = new();
+    // Replaced whole on each registration and never changed, so a reader on another thread keeps what it started with.
+    // A copy of a Dictionary, unlike an ImmutableDictionary, lists the extensions in the order they registered.
+    private volatile Dictionary<Type, ContextCommandEntry[]> _entries = new();
+    private readonly Lock _registration = new();
     private readonly ContextCommandSettingsStore _settingsStore;
     private readonly INotificationService _notifications;
 
@@ -55,7 +58,11 @@ public class ContextCommandManager : IBeutlApiResource
 
         Restore(definitions);
 
-        _entries[extensionType] = definitions;
+        lock (_registration)
+        {
+            _entries = new Dictionary<Type, ContextCommandEntry[]>(_entries) { [extensionType] = definitions };
+        }
+
         GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -86,8 +93,16 @@ public class ContextCommandManager : IBeutlApiResource
 
     public void Unregister(Extension extension)
     {
-        if (_entries.Remove(extension.GetType()))
-            GesturesChanged?.Invoke(this, EventArgs.Empty);
+        lock (_registration)
+        {
+            var remaining = new Dictionary<Type, ContextCommandEntry[]>(_entries);
+            if (!remaining.Remove(extension.GetType()))
+                return;
+
+            _entries = remaining;
+        }
+
+        GesturesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     public IEnumerable<ContextCommandEntry> GetDefinitions(Type type)
