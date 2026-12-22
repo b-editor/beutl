@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Reactive.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -51,6 +52,22 @@ public class SceneSettingsLayoutTests
         model.ChannelLayout.Value = SpeakerLayout.Mono;
         model.Revert.Execute();
         Assert.That(model.ChannelLayout.Value, Is.EqualTo(SpeakerLayout.Surround51));
+    }
+
+    [AvaloniaTest]
+    public async Task A_frame_size_change_stops_playback_before_the_composer_is_replaced()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("frame-size-composer");
+        SceneComposer previous = editor.Composer.Value;
+        bool? playingAtSwap = null;
+        using var subscription = editor.Composer.Skip(1).Subscribe(_ => playingAtSwap = editor.Player.IsPlaying.Value);
+        editor.Player.IsPlaying.Value = true;
+
+        scene.FrameSize.Value = new Beutl.Media.PixelSize(640, 360);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !ReferenceEquals(editor.Composer.Value, previous));
+
+        Assert.That(playingAtSwap, Is.False, "Playback must stop before the composer is replaced.");
+        Assert.That(previous.IsDisposed, Is.True);
     }
 
     [AvaloniaTest]

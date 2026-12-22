@@ -109,14 +109,14 @@ public sealed partial class EditViewModel
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
-        var audioFormat = new ReactivePropertySlim<(int SampleRate, AudioChannelLayout ChannelLayout)>(
-                (Scene.GetSampleRate(), Scene.GetChannelLayout()))
+        var composerSettings = new ReactivePropertySlim<(PixelSize FrameSize, int SampleRate, AudioChannelLayout ChannelLayout)>(
+                (Scene.FrameSize.Value, Scene.GetSampleRate(), Scene.GetChannelLayout()))
             .DisposeWith(_disposables);
-        Composer = scene.FrameSize.GetObservable().CombineLatest(audioFormat)
+        Composer = composerSettings
             .Select(t => new SceneComposer(Scene, this.GetRequiredService<SceneRenderServices>())
             {
-                SampleRate = t.Second.SampleRate,
-                ChannelLayout = t.Second.ChannelLayout
+                SampleRate = t.SampleRate,
+                ChannelLayout = t.ChannelLayout
             })
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
@@ -160,19 +160,20 @@ public sealed partial class EditViewModel
         }).DisposeWith(_disposables);
 
         Player = new PlayerViewModel(this);
-        Scene.SampleRate.GetObservable()
-            .CombineLatest(Scene.ChannelLayout.GetObservable(), (_, _) => (Scene.GetSampleRate(), Scene.GetChannelLayout()))
+        Scene.FrameSize.GetObservable()
+            .CombineLatest(Scene.SampleRate.GetObservable(), Scene.ChannelLayout.GetObservable(),
+                (frameSize, _, _) => (frameSize, Scene.GetSampleRate(), Scene.GetChannelLayout()))
             .DistinctUntilChanged()
             .Skip(1)
-            .Select(format => Observable.FromAsync(async () =>
+            .Select(settings => Observable.FromAsync(async () =>
             {
                 // Retire the device queue before disposing the composer it is reading.
                 await Player.Pause();
-                return format;
+                return settings;
             }))
             .Switch()
             .ObserveOnUIDispatcher()
-            .Subscribe(format => audioFormat.Value = format, ex => _logger.LogError(ex, "Could not change audio format."))
+            .Subscribe(settings => composerSettings.Value = settings, ex => _logger.LogError(ex, "Could not replace the composer."))
             .DisposeWith(_disposables);
         Scene.FrameRate.GetObservable()
             .Select(_ => Scene.GetFrameRate())
