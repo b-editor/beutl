@@ -24,7 +24,7 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
         Owner = owner;
         ProjectFile = projectFile;
         _projectDirectory = projectFile is not null && Path.GetDirectoryName(projectFile) is { Length: > 0 } directory
-            ? Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(directory))
+            ? CanonicalFolder(directory)
             : null;
         LifecycleActivity = _lifecycleActivity.ToReadOnlyReactivePropertySlim();
         // The last lease on an unloaded project's work can be what kept its workspace.
