@@ -45,7 +45,6 @@ public sealed partial class LayerHeader : UserControl
     private int _newLayer;
     private double _positionY;
     private DragSession? _drag;
-    private SimpleColorPickerFlyout? _colorFlyout;
     private readonly FlyoutBase? _handleMenu;
 
     public LayerHeader()
@@ -135,25 +134,7 @@ public sealed partial class LayerHeader : UserControl
         flyout.ShowAt(border);
     }
 
-    private void ColorMenuItem_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not LayerHeaderViewModel vm) return;
-
-        if (_colorFlyout == null)
-        {
-            _colorFlyout = new SimpleColorPickerFlyout { Placement = PlacementMode.Bottom };
-            _colorFlyout.Confirmed += (sender, _) =>
-            {
-                Color color = sender.ColorPicker.Color;
-                if (DataContext is LayerHeaderViewModel current && color != current.Color.Value)
-                    current.SetColor(color);
-            };
-        }
-
-        _colorFlyout.ColorPicker.IsAlphaEnabled = false;
-        _colorFlyout.ColorPicker.Color = vm.Color.Value;
-        _colorFlyout.ShowAt(border);
-    }
+    private void ColorMenuItem_Click(object? sender, RoutedEventArgs e) => ColorButton.OpenPicker(border);
 
     protected override void OnAttachedToLogicalTree(Avalonia.LogicalTree.LogicalTreeAttachmentEventArgs e)
     {

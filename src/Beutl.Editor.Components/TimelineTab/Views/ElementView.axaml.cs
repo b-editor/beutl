@@ -598,13 +598,7 @@ public sealed partial class ElementView : UserControl
         // picker was open, and the open-time guard alone would let the confirm persist onto locked content.
         if (DataContext is ElementViewModel { IsEditable.Value: true } viewModel)
         {
-            Color color = sender.ColorPicker.Color;
-            if (viewModel.Color.Value != color)
-            {
-                viewModel.Timeline.EditorContext.GetRequiredService<ColorPaletteService>().AddRecentColor(color);
-            }
-
-            viewModel.Color.Value = color;
+            viewModel.Color.Value = sender.ColorPicker.Color;
         }
     }
 
