@@ -9,6 +9,7 @@ using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -966,6 +967,88 @@ public class ShaderNodeRecordingTests
         Assert.That(pass.Error.Value, Does.Contain("binding 0"));
     }
 
+    // Nodes that only hand a picture on, such as a switch or a group's own boundary, are followed back to the pass that
+    // made it.
+    [TestCase("Switch")]
+    [TestCase("GroupPassThrough")]
+    [TestCase("SwitchInGroup")]
+    [TestCase("PictureInGroup")]
+    [TestCase("PictureInLoop")]
+    public void AMistakeInAPictureHandedOnIsShownOnThePassThatMadeIt(string route)
+    {
+        var (graph, output) = NewGraph();
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
+        GraphGroup? body = null;
+        GroupNode? group = null;
+        if (route != "Switch")
+        {
+            group = graph.Add(route == "PictureInLoop" ? new ShaderRepeatNode() : new GroupNode());
+            body = group.Group.Value;
+        }
+
+        GraphModel passGraph = route == "SwitchInGroup" ? body! : graph;
+        var pass = passGraph.Add(new ShaderFullscreenPassNode());
+        var image = passGraph.Add(new ShaderFixedImageNode());
+        image.Kind.Property!.SetValue(ImageKind.Image3D);
+        passGraph.Connect(pass.In("source"), image.Output);
+        IOutputPort made = pass.Out("color");
+
+        if (route != "GroupPassThrough")
+        {
+            var choose = passGraph.Add(new SwitchNode());
+            passGraph.Connect(choose.True, made);
+            choose.Switch.Property!.SetValue(true);
+            made = choose.Output;
+        }
+
+        if (route == "PictureInLoop")
+        {
+            // The picture is made inside, for the node that moves the image before the next pass reads it.
+            var moved = body!.Add(new TransformNode());
+            var reader = body.Add(new ShaderFullscreenPassNode());
+            body.Connect(moved.NamedInput("Input"), (IOutputPort)body.Input.Value!.Items.Single());
+            body.Connect(reader.In("source"), moved.Items.OfType<IOutputPort>().Single());
+            body.Connect((IInputPort)body.Output.Value!.Items.Single(), reader.Out("color"));
+            graph.Connect(group!.Items.OfType<IInputPort>().First(), made);
+            made = group.Items.OfType<IOutputPort>().Single();
+        }
+        else if (group != null)
+        {
+            GroupOutput boundary = body!.Add(new GroupOutput());
+            if (route is "GroupPassThrough" or "PictureInGroup")
+            {
+                // The group takes the image through its own input; the switch is there to give that port a type.
+                var inner = body.Add(new GroupInput());
+                var choose = body.Add(new SwitchNode());
+                Assert.That(inner.AddNodePort(choose.True, out _), Is.True);
+                IOutputPort handedOn = inner.Items.OfType<IOutputPort>().Single();
+                if (route == "PictureInGroup")
+                {
+                    choose.Switch.Property!.SetValue(true);
+                    var moved = body.Add(new TransformNode());
+                    body.Connect(moved.NamedInput("Input"), choose.Output);
+                    handedOn = moved.Items.OfType<IOutputPort>().Single();
+                }
+
+                Assert.That(boundary.AddNodePort(handedOn, out _), Is.True);
+                graph.Connect(group.Items.OfType<IInputPort>().Single(), made);
+            }
+            else
+            {
+                Assert.That(boundary.AddNodePort(made, out _), Is.True);
+            }
+
+            made = group.Items.OfType<IOutputPort>().Single();
+        }
+
+        graph.Connect(output.InputPort, made);
+        using var snapshot = new GraphSnapshot();
+
+        Evaluate(graph, snapshot);
+
+        Assert.That(pass.Error.Value, Does.Contain("binding 0"));
+    }
+
     // A node that no longer makes a picture no longer shows why the picture failed (#4161), on a pass and on a node that
     // shows nothing but what its pictures say, while one that still makes it says so again as it is recorded anew.
     [TestCase(false)]
@@ -1017,6 +1100,25 @@ public class ShaderNodeRecordingTests
 
         reports.WithdrawPicture(newer);
         Assert.That(monitor.Value, Is.Null);
+    }
+
+    // A node that forgets its error monitor fails only once a picture made from it does.
+    [Test]
+    public void EveryNodeThatMakesAPictureHasAnErrorMonitor()
+    {
+        Type[] types = [.. typeof(ShaderImageProducerNode).Assembly.GetTypes().Where(type => !type.IsAbstract
+            && (type.IsAssignableTo(typeof(ShaderImageProducerNode)) || type.IsAssignableTo(typeof(ShaderLoopNode))))];
+
+        Assert.That(types, Is.SupersetOf(new[] { typeof(ShaderImageNode), typeof(ShaderRepeatNode) }));
+        Assert.Multiple(() =>
+        {
+            foreach (Type type in types)
+            {
+                object node = Activator.CreateInstance(type)!;
+                object? error = node is ShaderImageProducerNode image ? image.Error : ((ShaderLoopNode)node).Error;
+                Assert.That(error, Is.Not.Null, type.Name);
+            }
+        });
     }
 
     private static void Rebuild(GraphModel graph, GraphSnapshot snapshot)
