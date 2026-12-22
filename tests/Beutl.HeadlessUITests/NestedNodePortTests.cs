@@ -29,6 +29,7 @@ using Beutl.Serialization;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -430,7 +431,7 @@ public class NestedNodePortTests
             item.IsExpanded.Value = true;
             await FinishTransition();
 
-            Assert.That(item.Properties.Value!.Properties.Single(), Is.TypeOf<CombinedEditorViewModel<float, (float, float)>>());
+            Assert.That(item.Properties.Value!.Properties.Single(), Is.TypeOf<PointRow>());
             Assert.That(view.GetVisualDescendants().OfType<Vector2Editor<float>>().Count(e => e.IsEffectivelyVisible), Is.Zero);
             foreach (IProperty property in new IProperty[] { translate.X, translate.Y })
             {

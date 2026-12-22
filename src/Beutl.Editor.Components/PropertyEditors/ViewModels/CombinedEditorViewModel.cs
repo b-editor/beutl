@@ -13,37 +13,30 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
-// The row of the two or three properties that CombinedEditorAttribute joins, whose values TTuple holds in their order.
-// Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's keyframe
+// The row of the two or three properties that CombinedEditorAttribute joins, shown as the one TValue they make and edited
+// as TEdit. Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's keyframe
 // commands run on all of them. While PropertyPair says they stand apart the row cannot stand for them, so each takes a row
 // of its own.
-public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<TTuple, T, TTuple>
+public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>
     where T : struct, INumber<T>
-    where TTuple : struct
+    where TValue : struct
+    where TEdit : struct
 {
-    protected override TTuple OffsetValue(TTuple value, TTuple from, TTuple to) => _adapter.OffsetValue(value, from, to);
-
-    protected override TTuple ReplaceUnderExpression(TTuple underlying, TTuple shown, TTuple input)
-        => _adapter.ReplaceEditedComponents(underlying, shown, input);
-
-    protected override TTuple ReplaceUnderExpression(TTuple underlying, TTuple shown, TTuple input, int editedComponents)
-        => _adapter.ReplaceEditedComponents(underlying, input, editedComponents);
-
     private const string KeepsSeparatedKey = "KeepsSeparated";
 
-    private readonly CombinedPropertyAdapter<T, TTuple> _adapter;
+    private readonly CombinedPropertyAdapter<T, TValue> _adapter;
     private readonly ReactivePropertySlim<IReadOnlyList<IPropertyAdapter>?> _separatedProperties = new();
     private IServiceProvider? _services;
 
-    // split and compose turn the row's value into the value of each property, in their order, and back.
     internal CombinedEditorViewModel(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties,
-        Func<TTuple, T[]> split, Func<T[], TTuple> compose)
-        : this(new CombinedPropertyAdapter<T, TTuple>(properties, split, compose))
+        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit)
+        : this(new CombinedPropertyAdapter<T, TValue>(properties), toEdit, fromEdit)
     {
     }
 
-    private CombinedEditorViewModel(CombinedPropertyAdapter<T, TTuple> adapter)
-        : base(adapter, value => value, edit => edit, [.. adapter.Properties.Select(ValueHeader)])
+    private CombinedEditorViewModel(
+        CombinedPropertyAdapter<T, TValue> adapter, Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit)
+        : base(adapter, toEdit, fromEdit, [.. adapter.Properties.Select(ValueHeader)])
     {
         _adapter = adapter;
         Disposables.Add(adapter);
@@ -230,31 +223,26 @@ public sealed class CombinedEditorViewModel<T, TTuple> : VectorEditorViewModel<T
 }
 
 // The properties as the one value of the row, which is PropertyPair unless the row is in a node.
-internal sealed class CombinedPropertyAdapter<T, TTuple>
-    : IPropertyAdapter<TTuple>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
+internal sealed class CombinedPropertyAdapter<T, TValue>
+    : IPropertyAdapter<TValue>, IAnimatablePropertyAdapter, IExpressionPropertyAdapter, IJoinedPropertyAdapter, IDisposable
     where T : struct, INumber<T>
-    where TTuple : struct
+    where TValue : struct
 {
     private readonly IAnimatablePropertyAdapter<T> _first;
-    private readonly Func<TTuple, T[]> _split;
-    private readonly Func<T[], TTuple> _compose;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly ReactivePropertySlim<bool> _isSeparated = new();
 
-    public CombinedPropertyAdapter(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties,
-        Func<TTuple, T[]> split, Func<T[], TTuple> compose)
+    public CombinedPropertyAdapter(IReadOnlyList<IAnimatablePropertyAdapter<T>> properties)
     {
         _first = properties[0];
-        _split = split;
-        _compose = compose;
         Properties = properties;
-        Pair = (PropertyPair<T>)PropertyPair.Find(_first)!;
+        Pair = (PropertyPair<T, TValue>)PropertyPair.Find(_first)!;
         Components = [.. properties.Select(property => new NumberEditorViewModel<T>(property))];
         Pair.IsSeparated.Subscribe(_ => Update()).AddTo(_subscriptions);
         IsInNode.Subscribe(_ => Update()).AddTo(_subscriptions);
     }
 
-    public PropertyPair<T> Pair { get; }
+    public PropertyPair<T, TValue> Pair { get; }
 
     public IReadOnlyList<IPropertyAdapter> Properties { get; }
 
@@ -308,58 +296,25 @@ internal sealed class CombinedPropertyAdapter<T, TTuple>
 
     Attribute[] IPropertyAdapter.GetAttributes() => _first.GetAttributes();
 
-    public object? GetDefaultValue() => PropertyPair.DefaultValues<T>(Properties) is { } values ? _compose(values) : null;
+    public object? GetDefaultValue()
+        => PropertyPair.DefaultValues<T>(Properties) is { } values ? PropertyPair<T, TValue>.Compose(values) : null;
 
-    public TTuple GetValue() => _compose([.. Components.Select(component => component.GetEditingValue())]);
+    public TValue GetValue()
+        => PropertyPair<T, TValue>.Compose([.. Components.Select(component => component.GetEditingValue())]);
 
-    public void SetValue(TTuple value)
+    public void SetValue(TValue value)
     {
-        T[] values = _split(value);
         for (int i = 0; i < Components.Count; i++)
         {
-            if (Components[i].GetEditingValue() != values[i])
-                Components[i].SetCurrentValue(values[i]);
+            T component = PropertyPair<T, TValue>.Component(value, i);
+            if (Components[i].GetEditingValue() != component)
+                Components[i].SetCurrentValue(component);
         }
     }
 
-    public IObservable<TTuple> GetObservable()
-        => Components.Select(component => component.EditValue).CombineLatest(values => _compose([.. values]));
-
-    public TTuple OffsetValue(TTuple value, TTuple from, TTuple to)
-    {
-        T[] values = _split(value);
-        T[] start = _split(from);
-        T[] end = _split(to);
-        for (int i = 0; i < values.Length; i++)
-            values[i] = NumericOffset.Add(values[i], start[i], end[i]);
-        return _compose(values);
-    }
-
-    // Takes the fields of input that differ from shown, and keeps value's other fields.
-    public TTuple ReplaceEditedComponents(TTuple value, TTuple shown, TTuple input)
-    {
-        T[] values = _split(value);
-        T[] displayed = _split(shown);
-        T[] typed = _split(input);
-        for (int i = 0; i < values.Length; i++)
-        {
-            if (typed[i] != displayed[i])
-                values[i] = typed[i];
-        }
-        return _compose(values);
-    }
-
-    public TTuple ReplaceEditedComponents(TTuple value, TTuple input, int editedComponents)
-    {
-        T[] values = _split(value);
-        T[] typed = _split(input);
-        for (int i = 0; i < values.Length; i++)
-        {
-            if ((editedComponents & (1 << i)) != 0)
-                values[i] = typed[i];
-        }
-        return _compose(values);
-    }
+    public IObservable<TValue> GetObservable()
+        => Components.Select(component => component.EditValue)
+            .CombineLatest(values => PropertyPair<T, TValue>.Compose([.. values]));
 
     public void EditAll(Action edit)
     {
