@@ -363,6 +363,7 @@ internal sealed class HtmlFrameService
             return;
         }
 
+        var parts = new DrawnKey(current.Clips, current.VariablesJson);
         var pending = new List<(FrameJob Job, FrameKey Key)>(ahead.Count);
         bool currentNeedsLane0;
         int freshDraws;
@@ -375,8 +376,8 @@ internal sealed class HtmlFrameService
                 return;
             }
 
-            // Static or paused pages reuse frames on lane 0 in ~1 ms; do not open extra tabs or prefetch ahead for them.
-            freshDraws = first.FreshDraws;
+            // Static or paused clips reuse frames on lane 0 in ~1 ms; do not open extra tabs or prefetch ahead for them.
+            freshDraws = first.GetFreshDraws(parts);
             if (freshDraws < 2)
             {
                 return;
@@ -409,8 +410,26 @@ internal sealed class HtmlFrameService
                 return;
             }
 
-            currentNeedsLane0 = !_frames.ContainsKey(currentKey)
-                && (!_drawing.TryGetValue(currentKey, out DrawingEntry currentDraw) || currentDraw.Lane == 0);
+            bool pageHasLane0Queued = false;
+            foreach ((FrameKey drawingKey, DrawingEntry drawingEntry) in _drawing)
+            {
+                if (drawingKey.Page != page)
+                {
+                    continue;
+                }
+
+                // A queued job on lane 0—or on an extra lane that is not open yet and may fall back to lane 0—reserves lane 0.
+                if (drawingEntry.Lane == 0
+                    || !_pages.TryGetValue(new InstanceKey(page, drawingEntry.Lane), out PageEntry? assigned)
+                    || !assigned.IsOpen)
+                {
+                    pageHasLane0Queued = true;
+                    break;
+                }
+            }
+
+            currentNeedsLane0 = pageHasLane0Queued
+                || (!_frames.ContainsKey(currentKey) && !_drawing.ContainsKey(currentKey));
         }
 
         // Open extra lanes asynchronously and stagger them (one new tab every 2 fresh frames) so tab startup
@@ -612,7 +631,7 @@ internal sealed class HtmlFrameService
                 length = RecordDuration(entry, variablesJson);
                 if (frame is null)
                 {
-                    RecordDrawOutcome(page, reused: true);
+                    RecordDrawOutcome(page, parts, reused: true);
                     // The page is as it was: the earlier frame is this one, and its reference is the caller's. It is kept as the
                     // frame of this time too, for the clip that waits for a frame drawn ahead; the frame that this tab drew last
                     // is still the earlier one.
@@ -649,7 +668,8 @@ internal sealed class HtmlFrameService
             throw;
         }
 
-        RecordDrawOutcome(page, reused: false);
+        var drawnParts = new DrawnKey(clips, variablesJson);
+        RecordDrawOutcome(page, drawnParts, reused: false);
         // A frame is shared by the clips that draw it, so it is never written again.
         frame.SetImmutable();
         // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
@@ -673,17 +693,17 @@ internal sealed class HtmlFrameService
             throw;
         }
 
-        entry.Remember(new DrawnKey(clips, variablesJson), key);
+        entry.Remember(drawnParts, key);
         return counter;
     }
 
-    private void RecordDrawOutcome(PageKey page, bool reused)
+    private void RecordDrawOutcome(PageKey page, DrawnKey parts, bool reused)
     {
         lock (_lock)
         {
             if (_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first))
             {
-                first.FreshDraws = reused ? 0 : Math.Min(first.FreshDraws + 1, 8);
+                first.RecordFreshDraw(parts, reused);
             }
         }
     }
@@ -1546,8 +1566,26 @@ internal sealed class HtmlFrameService
         /// <summary>Number of in-flight draws currently assigned to this tab; updated via Interlocked.</summary>
         public int ActiveDraws;
 
-        /// <summary>Consecutive newly rendered (non-reused) frames on this page (tracked on lane 0 under <see cref="_lock"/>).</summary>
-        public int FreshDraws { get; set; }
+        /// <summary>Consecutive newly rendered (non-reused) frames per clip set/variables (tracked on lane 0 under <see cref="_lock"/>).</summary>
+        private readonly Dictionary<DrawnKey, int> _freshDraws = [];
+
+        public int GetFreshDraws(DrawnKey parts) => _freshDraws.GetValueOrDefault(parts);
+
+        public void RecordFreshDraw(DrawnKey parts, bool reused)
+        {
+            if (reused)
+            {
+                _freshDraws[parts] = 0;
+                return;
+            }
+
+            if (_freshDraws.Count >= MaxDrawn && !_freshDraws.ContainsKey(parts))
+            {
+                _freshDraws.Clear();
+            }
+
+            _freshDraws[parts] = Math.Min(_freshDraws.GetValueOrDefault(parts) + 1, 8);
+        }
 
         public bool Failed { get; set; }
 

@@ -340,13 +340,13 @@ internal sealed class PageSession : IPageEvents
           var api = {
             seek: seek,
             isolate: isolate,
-            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe, expectedDoc, expectedEpoch) {
+            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe, expectedDoc, expectedEpoch, expectedTimeoutTicks) {
               var w = window.__beutlChangeWatch;
               var reused = false;
               var preProbe = null;
-              if (!doSeek && w && typeof expectedDoc === 'string' && typeof expectedEpoch === 'number') {
+              if (!doSeek && w && typeof expectedDoc === 'string' && typeof expectedEpoch === 'number' && typeof expectedTimeoutTicks === 'number') {
                 preProbe = w.probe();
-                if (preProbe && preProbe.stable && preProbe.doc === expectedDoc && preProbe.epoch === expectedEpoch) {
+                if (preProbe && preProbe.stable && preProbe.doc === expectedDoc && preProbe.epoch === expectedEpoch && w.timeoutTicks() === expectedTimeoutTicks) {
                   reused = true;
                 } else {
                   doSeek = true;
@@ -367,7 +367,8 @@ internal sealed class PageSession : IPageEvents
               var st = includeStyles && ids.length ? styles(ids) : null;
               var w = window.__beutlChangeWatch;
               var probe = doProbe && w ? w.probe() : null;
-              return { failure: s.failure, duration: s.duration, ids: ids, styles: st, probe: probe };
+              var timeoutTicks = doProbe && w ? w.timeoutTicks() : -1;
+              return { failure: s.failure, duration: s.duration, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
             },
             barrier: function () {
               return new Promise(function (resolve) {
@@ -790,6 +791,25 @@ internal sealed class PageSession : IPageEvents
             intervals.add(id);
             return id;
           };
+          var setTimeoutNative = window.setTimeout;
+          var timeoutTicks = 0;
+          window.setTimeout = function (cb) {
+            if (typeof cb === 'function') {
+              var args = Array.prototype.slice.call(arguments, 2);
+              return setTimeoutNative.call(window, function () {
+                timeoutTicks++;
+                return cb.apply(this, args);
+              }, arguments[1]);
+            }
+            if (typeof cb === 'string') {
+              var code = cb;
+              return setTimeoutNative.call(window, function () {
+                timeoutTicks++;
+                return (0, eval)(code);
+              }, arguments[1]);
+            }
+            return setTimeoutNative.apply(this, arguments);
+          };
           ['clearInterval', 'clearTimeout'].forEach(function (key) {
             var clear = window[key];
             window[key] = function (id) {
@@ -985,6 +1005,8 @@ internal sealed class PageSession : IPageEvents
           var api = {
             // The animation frame of the worker, which is not the page's: it is not told to the page.
             frame: function (callback) { return nativeFrame.call(window, callback); },
+            // Count of page timeout callbacks that have executed, so query-seek reuse invalidates even if a timeout only mutates JS state.
+            timeoutTicks: function () { return timeoutTicks; },
             // The writes of the page that are waiting are the page's, and are kept; what the worker writes next is not.
             begin: function () { if (observer) absorb(observer.takeRecords()); },
             end: function () { if (observer) observer.takeRecords(); },
@@ -1124,7 +1146,7 @@ internal sealed class PageSession : IPageEvents
 
     private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
 
-    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings, WatchState Watch);
+    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings, WatchState Watch, long TimeoutTicks);
 
     public PageSession(PageOptions options)
     {
@@ -1522,8 +1544,8 @@ internal sealed class PageSession : IPageEvents
     {
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         string expr = candidateReuse is not null
-            ? $"window.__beutl?window.__beutl.prepareFrame({t},false,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch}):null"
-            : $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},null,null):null";
+            ? $"window.__beutl?window.__beutl.prepareFrame({t},false,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch},{candidateReuse.TimeoutTicks}):null"
+            : $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},null,null,null):null";
         JsonElement result = await EvaluateAsync(expr, awaitPromise: true, ct);
         if (result.ValueKind == JsonValueKind.Object)
         {
@@ -1691,9 +1713,12 @@ internal sealed class PageSession : IPageEvents
 
             if (s_watchChanges
                 && prepared.TryGetProperty("probe", out JsonElement queryProbe)
-                && ReadProbe(queryProbe) is { Stable: true } stableQuery)
+                && ReadProbe(queryProbe) is { Stable: true } stableQuery
+                && prepared.TryGetProperty("timeoutTicks", out JsonElement ticksProp)
+                && ticksProp.TryGetInt64(out long timeoutTicks)
+                && timeoutTicks >= 0)
             {
-                _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray(), stableQuery);
+                _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray(), stableQuery, timeoutTicks);
             }
 
             if (!prepared.TryGetProperty("ids", out JsonElement foundIds) || foundIds.ValueKind != JsonValueKind.Array || foundIds.GetArrayLength() == 0)

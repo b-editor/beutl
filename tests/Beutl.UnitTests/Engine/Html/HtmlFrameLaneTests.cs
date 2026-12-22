@@ -567,11 +567,17 @@ public sealed class HtmlFrameLaneTests
             double seconds = i / 30.0;
             var current = Job(seconds, null);
             service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
+            if (i > 0)
+            {
+                Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested for a static page");
+            }
+
             Frame(service, seconds, null).Release();
         }
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(service.OpenPageCount, Is.EqualTo(1));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "a static page keeps a single tab");
             Assert.That(provider.RenderCount, Is.EqualTo(1), "subsequent frames were reused without extra renders");
         }
@@ -593,10 +599,10 @@ public sealed class HtmlFrameLaneTests
 
         var current = Job(3 / 30.0, null);
         service.PrefetchAhead(in current, [Job(4 / 30.0, null), Job(5 / 30.0, null)]);
-        Thread.Sleep(100);
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested past the page duration");
             Assert.That(provider.RenderCount, Is.EqualTo(rendersAtEnd));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "no extra tab was opened past the page duration");
         }
@@ -615,11 +621,17 @@ public sealed class HtmlFrameLaneTests
             double seconds = i / 30.0;
             var current = Job(seconds, null);
             service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
+            if (i > 0)
+            {
+                Assert.That(service.OpenPageCount, Is.EqualTo(1), "no pending extra tab was requested without the frame contract");
+            }
+
             Frame(service, seconds, null).Release();
         }
 
         using (Assert.EnterMultipleScope())
         {
+            Assert.That(service.OpenPageCount, Is.EqualTo(1));
             Assert.That(provider.Opened, Has.Count.EqualTo(1), "a non-seeking page stays on one tab");
             Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(1));
         }
