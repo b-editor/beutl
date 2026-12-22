@@ -187,7 +187,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        UpdateRaw(placement, HtmlCompositionReader.Read(result, mediaLength), dirty.Keys);
+        UpdateRaw(placement, HtmlCompositionReader.Read(result, mediaLength), dirty);
         if (!string.Equals(result, text, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well.

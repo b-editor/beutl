@@ -841,6 +841,124 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // The file that the clip names now is of another size, as in the issue: 200 by 200 where the first was 40 by 20.
+    private void RenamePhoto(string from, string to)
+    {
+        File.WriteAllBytes(Path.Combine(_folder, to), []);
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace($"src=\"{from}\"", $"src=\"{to}\""));
+    }
+
+    private HtmlCompositionSync AskTheBrowserAboutTheScene()
+    {
+        var pages = new FakePages((_, id) => id == "photo" || id == "logo" ? Placed(id) : null);
+        _host.Services = new HtmlCompositionServices(
+            MediaSize: (path, _) => path.EndsWith("b.png", StringComparison.Ordinal) || path.EndsWith("logo2.png", StringComparison.Ordinal)
+                ? (200, 200)
+                : (40, 20),
+            Pages: pages);
+        return _sync!;
+    }
+
+    [Test]
+    public void An_image_of_the_scene_whose_file_the_clip_names_another_of_is_laid_out_as_the_page_lays_the_new_picture_out()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        AskTheBrowserAboutTheScene();
+        RenamePhoto("photo.png", "b.png");
+
+        sync.PrepareAll();
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        SourceImage image = At("photo").Objects.OfType<SourceImage>().Single();
+        HtmlMediaLayout expected = HtmlMediaLayout.Compute(Placed("photo"), 200, 200, 1280, 720, out _)!;
+        var transforms = ((TransformGroup)image.Transform.Value!).Children.ToArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(changes.Updated, Does.Contain("photo"));
+            Assert.That(transforms, Has.Length.EqualTo(2), "the transform that was worked out for the old picture is not kept");
+            Assert.That(((ScaleTransform)transforms[1]).ScaleX.Value, Is.EqualTo((float)(expected.M11 * 100)).Within(0.01));
+            Assert.That(((ScaleTransform)transforms[1]).ScaleY.Value, Is.EqualTo((float)(expected.M22 * 100)).Within(0.01));
+            Assert.That(((TranslateTransform)transforms[0]).X.Value, Is.EqualTo((float)expected.M31).Within(0.01));
+            Assert.That(((TranslateTransform)transforms[0]).Y.Value, Is.EqualTo((float)expected.M32).Within(0.01));
+        }
+    }
+
+    [Test]
+    public void An_image_whose_transform_a_person_has_changed_keeps_what_they_did_when_its_file_changes()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        AskTheBrowserAboutTheScene();
+        SourceImage image = At("photo").Objects.OfType<SourceImage>().Single();
+        image.Transform.Value = new TransformGroup { Children = { new ScaleTransform(123f, 123f) } };
+        RenamePhoto("photo.png", "b.png");
+
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+
+        var transforms = ((TransformGroup)image.Transform.Value!).Children.ToArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(transforms, Has.Length.EqualTo(1), "the person's transform is the only one");
+            Assert.That(((ScaleTransform)transforms[0]).ScaleX.Value, Is.EqualTo(123f).Within(0.01));
+        }
+    }
+
+    [Test]
+    public void An_image_the_file_gained_keeps_its_new_layout_when_its_file_changes_again()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        AskTheBrowserAboutTheScene();
+        File.WriteAllText(_file, File.ReadAllText(_file).Replace("</div>", GainedImage + "</div>"));
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+        HtmlMediaLayout first = HtmlMediaLayout.Compute(Placed("logo"), 40, 20, 1280, 720, out _)!;
+        var laid = ((TransformGroup)At("logo").Objects.OfType<SourceImage>().Single().Transform.Value!).Children.ToArray();
+        Assert.That(((ScaleTransform)laid[1]).ScaleX.Value, Is.EqualTo((float)(first.M11 * 100)).Within(0.01));
+
+        RenamePhoto("logo.png", "logo2.png");
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+
+        SourceImage image = At("logo").Objects.OfType<SourceImage>().Single();
+        HtmlMediaLayout expected = HtmlMediaLayout.Compute(Placed("logo"), 200, 200, 1280, 720, out _)!;
+        var transforms = ((TransformGroup)image.Transform.Value!).Children.ToArray();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(image.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "logo2.png")));
+            Assert.That(((ScaleTransform)transforms[1]).ScaleX.Value, Is.EqualTo((float)(expected.M11 * 100)).Within(0.01), "the layout of the old picture is not kept");
+            Assert.That(((TranslateTransform)transforms[0]).X.Value, Is.EqualTo((float)expected.M31).Within(0.01));
+        }
+    }
+
+    [Test]
+    public void A_variable_that_names_the_file_and_the_time_of_a_clip_changed_in_one_write_still_gives_the_element_the_new_file()
+    {
+        WriteMediaFiles();
+        string file = Path.Combine(_folder, "bound.html");
+        File.WriteAllText(file, """
+            <html data-composition-variables='[{"id":"picture","type":"image","default":"a.png"}]'>
+            <body>
+            <div data-composition-id="main" data-duration="10">
+              <img id="logo" data-var-src="picture" src="a.png" data-start="0" data-duration="4" data-track-index="2">
+            </div>
+            </body>
+            </html>
+            """);
+        HtmlCompositionSync sync = Place(file: file);
+        var picture = (HtmlTextVariable)PageOf(At("bound")).Variables.Single(v => v.Name.Value == "picture");
+
+        // What an agent does in one apply_edit: the variable that names the file and the time of the same Element.
+        picture.Value.Value = "b.png";
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        Assert.That(
+            At("logo").Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath,
+            Is.EqualTo(Path.Combine(_folder, "b.png")));
+    }
+
     [Test]
     public void A_variable_that_names_the_file_of_a_clip_gives_its_element_the_new_file_and_undo_takes_it_back()
     {

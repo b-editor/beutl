@@ -149,4 +149,62 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
                && Math.Abs(M21 - other.M21) < Tolerance / 10 && Math.Abs(M22 - other.M22) < Tolerance / 10
                && Math.Abs(M31 - other.M31) < Tolerance * 5 && Math.Abs(M32 - other.M32) < Tolerance * 5;
     }
+
+    /// <summary>
+    /// Whether the drawable still carries just what <see cref="ApplyTo"/> put on it, which is how a person who has transformed it
+    /// since is told from one who has not: what the sync applied is replaced when the picture changes, and what a person did is kept.
+    /// </summary>
+    public bool IsAppliedTo(Drawable drawable)
+    {
+        ArgumentNullException.ThrowIfNull(drawable);
+        if (Opacity < 1 - Tolerance / 100
+            && Math.Abs(drawable.Opacity.Value - (float)(Math.Clamp(Opacity, 0, 1) * 100)) > Tolerance)
+        {
+            return false;
+        }
+
+        if (drawable.Transform.Value is not TransformGroup group)
+        {
+            return false;
+        }
+
+        if (Math.Abs(M12) >= Tolerance / 100 || Math.Abs(M21) >= Tolerance / 100)
+        {
+            return group.Children.Count == 1
+                   && group.Children[0] is MatrixTransform matrix
+                   && Same(matrix.Matrix.Value.M11, (float)M11) && Same(matrix.Matrix.Value.M12, (float)M12)
+                   && Same(matrix.Matrix.Value.M21, (float)M21) && Same(matrix.Matrix.Value.M22, (float)M22)
+                   && Same(matrix.Matrix.Value.M31, (float)M31) && Same(matrix.Matrix.Value.M32, (float)M32);
+        }
+
+        int at = 0;
+        if (Math.Abs(M31) >= Tolerance || Math.Abs(M32) >= Tolerance)
+        {
+            if (group.Children.Count <= at
+                || group.Children[at] is not TranslateTransform translate
+                || !Same(translate.X.Value, (float)M31) || !Same(translate.Y.Value, (float)M32))
+            {
+                return false;
+            }
+
+            at++;
+        }
+
+        if (Math.Abs(M11 - 1) >= Tolerance / 100 || Math.Abs(M22 - 1) >= Tolerance / 100)
+        {
+            if (group.Children.Count <= at
+                || group.Children[at] is not ScaleTransform scale
+                || !Same(scale.ScaleX.Value, (float)(M11 * 100)) || !Same(scale.ScaleY.Value, (float)(M22 * 100)))
+            {
+                return false;
+            }
+
+            at++;
+        }
+
+        return group.Children.Count == at;
+    }
+
+    // The values were put there as floats of these doubles, so what a person changed differs by more than anyone can see.
+    private static bool Same(float a, float b) => Math.Abs(a - b) < Tolerance;
 }

@@ -306,6 +306,12 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
+        /// <summary>
+        /// What the sync last put where the element of a clip draws, by the id of the clip: an element that still carries it is one
+        /// that a person has not transformed since, and is given the layout of a new picture in place of it.
+        /// </summary>
+        public Dictionary<string, HtmlMediaLayout> LaidOut { get; } = new(StringComparer.Ordinal);
+
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
 

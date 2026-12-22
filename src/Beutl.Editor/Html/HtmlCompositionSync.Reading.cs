@@ -14,6 +14,10 @@ namespace Beutl.Editor.Html;
 // Reading what was done to the files into the elements.
 internal sealed partial class HtmlCompositionSync
 {
+    // What an element that the sync has never laid out is compared with: what carries no transform of its own takes a layout, and
+    // what a person has transformed keeps what they did.
+    private static readonly HtmlMediaLayout s_neverLaidOut = new(1, 1, 0, 0, 1, 0, 0);
+
     private void ScheduleReload(string path)
     {
         if (_disposed)
@@ -220,12 +224,12 @@ internal sealed partial class HtmlCompositionSync
             }
 
             HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
-            if (!plan.Elements.Any(item => IsNewMedia(item, known)))
+            if (!plan.Elements.Any(item => NeedsLayout(item, placement, known)))
             {
                 return;
             }
 
-            HtmlCompositionPlan laid = HtmlMediaLayouts.Apply(plan, services, include: item => IsNewMedia(item, known));
+            HtmlCompositionPlan laid = HtmlMediaLayouts.Apply(plan, services, include: item => NeedsLayout(item, placement, known));
             lock (_gate)
             {
                 placement.Prepared = (text, laid);
@@ -240,6 +244,14 @@ internal sealed partial class HtmlCompositionSync
 
     private static bool IsNewMedia(HtmlPlannedElement item, HashSet<string> known)
         => item.Role == HtmlElementRole.Clip && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video } && !known.Contains(item.ClipId);
+
+    // What the scene has is laid out when it is new, and when the file names another file for it: the element keeps the transform
+    // that was worked out for the size of the old picture, and the new one is asked of the browser (issue #5957).
+    private static bool NeedsLayout(HtmlPlannedElement item, Placement placement, HashSet<string> known)
+        => IsNewMedia(item, known)
+           || (item.Role == HtmlElementRole.Clip
+               && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video }
+               && (!placement.Raw.TryGetValue(item.ClipId, out ClipRaw raw) || raw.Source != item.Clip.Source));
 
     private HtmlCompositionChanges ApplyText(Placement placement, string text)
     {
@@ -341,6 +353,13 @@ internal sealed partial class HtmlCompositionSync
                     }
 
                     Element created = HtmlCompositionElements.Create(plan, item);
+                    if (item.Layout is { } laid && item.ClipId is { Length: > 0 } laidId)
+                    {
+                        // What was put where the element draws when it was made, so that a change of its file knows whether a
+                        // person has transformed it since.
+                        placement.LaidOut[laidId] = laid;
+                    }
+
                     created.ZIndex.Value += pageLayer;
                     if (_host.GetElementUri(created) is { } uri)
                     {
@@ -698,13 +717,13 @@ internal sealed partial class HtmlCompositionSync
 
         if (!dirty.HasFlag(DirtyKinds.Media) && item.Clip is { } media && RawChanged(placement, element, media, layerOnly: false))
         {
-            changed |= UpdateMedia(element, item, media, plan);
+            changed |= UpdateMedia(placement, element, item, media, plan);
         }
 
         return changed;
     }
 
-    private static bool UpdateMedia(Element element, HtmlPlannedElement item, HtmlClipInfo clip, HtmlCompositionPlan plan)
+    private bool UpdateMedia(Placement placement, Element element, HtmlPlannedElement item, HtmlClipInfo clip, HtmlCompositionPlan plan)
     {
         bool changed = false;
         // The file that the clip names now, which an element that Beutl draws it with is given in place of the one it had. A source that
@@ -712,22 +731,34 @@ internal sealed partial class HtmlCompositionSync
         string? media = clip.Source is { } src
             ? HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(plan.Path) ?? string.Empty, src)
             : null;
+        bool sourceChanged = false;
         foreach (EngineObject obj in element.Objects)
         {
             switch (obj)
             {
                 case SourceImage image:
-                    changed |= SetSource(image.Source, media, file => ImageSource.Open(file));
+                    if (SetSource(image.Source, media, file => ImageSource.Open(file)))
+                    {
+                        sourceChanged = true;
+                        changed = true;
+                    }
+
                     break;
                 case SourceVideo video when item.Role == HtmlElementRole.Clip:
-                    changed |= SetSource(video.Source, media, file => VideoSource.Open(file));
+                    if (SetSource(video.Source, media, file => VideoSource.Open(file)))
+                    {
+                        sourceChanged = true;
+                        changed = true;
+                    }
+
                     changed |= SetIfDifferent(video.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
                     changed |= SetIfDifferent(video.Speed, (float)((clip.PlaybackRate is > 0 ? clip.PlaybackRate.Value : 1) * 100));
                     break;
                 case Sound sound:
-                    if (sound is SourceSound source)
+                    if (sound is SourceSound source && SetSource(source.Source, media, file => SoundSource.Open(file)))
                     {
-                        changed |= SetSource(source.Source, media, file => SoundSource.Open(file));
+                        sourceChanged = true;
+                        changed = true;
                     }
 
                     changed |= SetIfDifferent(sound.OffsetPosition, MediaTime.FromSeconds(clip.MediaStart ?? 0));
@@ -735,6 +766,22 @@ internal sealed partial class HtmlCompositionSync
                     // No data-volume is a volume of 1, for the sound of a video as for an audio clip.
                     changed |= SetIfDifferent(sound.Gain, (float)((clip.Volume ?? 1) * 100));
                     break;
+            }
+        }
+
+        // The transform was worked out for the size of the old picture, and the new one is where the browser puts it: what the sync
+        // last put there is taken in its place, and what a person has made of it since is kept (issue #5957).
+        if (sourceChanged && item.Layout is { } layout && item.ClipId is { Length: > 0 } id)
+        {
+            HtmlMediaLayout placed = placement.LaidOut.TryGetValue(id, out HtmlMediaLayout? last) ? last : s_neverLaidOut;
+            foreach (EngineObject obj in element.Objects)
+            {
+                if (obj is Drawable drawable && placed.IsAppliedTo(drawable))
+                {
+                    layout.ApplyTo(drawable);
+                    placement.LaidOut[id] = layout;
+                    changed = true;
+                }
             }
         }
 
@@ -801,13 +848,26 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    private static void UpdateRaw(Placement placement, HtmlComposition composition, IEnumerable<string> ids)
+    // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
+    // Only what the write has written is recorded: the file that a clip names is the file's to say, which the scene never writes, and
+    // a change of it that the write did not carry (one of its variables, say) is left for reading to give the element (issue #5957).
+    private static void UpdateRaw(Placement placement, HtmlComposition composition, IReadOnlyDictionary<string, DirtyKinds> written)
     {
-        foreach (string id in ids)
+        foreach ((string id, DirtyKinds kinds) in written)
         {
             if (composition.Clips.FirstOrDefault(c => c.Id == id) is { } clip)
             {
-                placement.Raw[id] = ToRaw(clip);
+                ClipRaw now = ToRaw(clip);
+                ClipRaw previous = placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : default;
+                bool layer = kinds.HasFlag(DirtyKinds.Layer);
+                bool media = kinds.HasFlag(DirtyKinds.Media);
+                placement.Raw[id] = new ClipRaw(
+                    layer ? now.TrackIndex : previous.TrackIndex,
+                    layer ? now.ZIndex : previous.ZIndex,
+                    previous.Source,
+                    media ? now.MediaStart : previous.MediaStart,
+                    media ? now.PlaybackRate : previous.PlaybackRate,
+                    media ? now.Volume : previous.Volume);
             }
         }
     }
