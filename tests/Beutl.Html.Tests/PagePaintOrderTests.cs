@@ -11,7 +11,7 @@ public class PagePaintOrderTests
     private static IReadOnlyList<PageClipFact> Read(string snapshot, params string[] ids)
     {
         using JsonDocument document = JsonDocument.Parse(snapshot);
-        return PageSession.ReadPaintOrder(document.RootElement, ids);
+        return PageSessionSupport.ReadPaintOrder(document.RootElement, ids);
     }
 
     [Test]

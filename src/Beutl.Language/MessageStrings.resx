@@ -664,4 +664,7 @@ Do you want to restart the application?</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>An export, a save or a version control operation is still using project files. Wait for it to finish, then try again.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} needs a compatible input.</value>
+  </data>
 </root>

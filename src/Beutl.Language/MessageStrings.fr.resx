@@ -666,4 +666,7 @@ Vous pourrez toujours ouvrir les copies locales.</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Une exportation, un enregistrement ou une opération de gestion de versions utilise encore des fichiers du projet. Attendez la fin de l'opération, puis réessayez.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} a besoin d'une entrée compatible.</value>
+  </data>
 </root>

@@ -125,7 +125,11 @@ public sealed class ProjectPackageService
             // URIs, including internal assets, instead of the original machine's paths.
             var fingerprintService = new MissingMediaService(fonts, decoders);
             foreach (Scene scene in ExternalResourceCollector.EnumerateObjects(tempProject).OfType<Scene>())
+            {
                 await fingerprintService.UpdateFingerprintsAsync(scene, cancellationToken);
+                // A file that is not in the package is one of this machine, which the package does not name.
+                scene.SourceParts.KeepOnlyBelow(tempProjectDir);
+            }
             foreach (CoreObject obj in ExternalResourceCollector.EnumerateObjects(tempProject))
             {
                 if (obj.Uri is { IsFile: true } uri

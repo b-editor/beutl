@@ -1142,15 +1142,14 @@ public partial class MissingMediaTests
         string path = Path.Combine(NewDirectory(), "restored.png");
         using (editor.HistoryManager.SuppressRecording()) AddImage(editor.Scene, path);
         var compositor = editor.Renderer.Value.Compositor;
-        var resource = (SourceImage.Resource)compositor.EvaluateGraphics(MediaTime.Zero).Objects.Single();
-        Assert.That(resource.Source!.IsOffline, Is.True);
+        bool IsOffline() => ((SourceImage.Resource)compositor.EvaluateGraphics(MediaTime.Zero).Objects.Single()).Source!.IsOffline;
+        Assert.That(await RenderThread.Dispatcher.InvokeAsync(IsOffline), Is.True);
         File.WriteAllBytes(path, s_png);
         var owner = new Window(); owner.Show();
         try
         {
             await editor.OpenMissingMediaAsync(refresh: true);
-            var refreshed = (SourceImage.Resource)compositor.EvaluateGraphics(MediaTime.Zero).Objects.Single();
-            Assert.That(refreshed.Source!.IsOffline, Is.False);
+            Assert.That(await RenderThread.Dispatcher.InvokeAsync(IsOffline), Is.False);
         }
         finally { owner.Close(); await TestReset.ResetShellAsync(); }
     }

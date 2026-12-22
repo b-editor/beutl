@@ -900,6 +900,158 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void New_model3d_from_a_document_keeps_explicit_scale_and_applies_file_units_otherwise(bool explicitScale)
+    {
+        Scene scene = TestWorkspace.CreateScene("new-model3d-scale");
+        using var session = new AgentToolkitTestSession(scene);
+        string objModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "triangle.obj");
+        File.WriteAllText(objModelPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        var modelJson = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
+            ["Source"] = objModelPath,
+        };
+        if (explicitScale)
+        {
+            modelJson[nameof(Model3D.Scale)] = "50,50,50";
+        }
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray { modelJson },
+            },
+        };
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var model = (Model3D)scene.Children.Single().Objects.Single();
+        Assert.That(model.Scale.Value, Is.EqualTo(explicitScale ? new Vector3(50) : new Vector3(100)));
+    }
+
+    [Test]
+    public void New_fbx_model_with_supplied_children_still_applies_file_units_without_clearing_them()
+    {
+        Scene scene = TestWorkspace.CreateScene("new-fbx-model-children");
+        using var session = new AgentToolkitTestSession(scene);
+        string fbxPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "part.fbx");
+        File.WriteAllText(fbxPath, """
+            ; FBX 7.4.0 project file
+            FBXHeaderExtension:  {
+                FBXHeaderVersion: 1003
+                FBXVersion: 7400
+            }
+            GlobalSettings:  {
+                Version: 1000
+                Properties70:  {
+                    P: "UnitScaleFactor", "double", "Number", "",1
+                }
+            }
+            Objects:  {
+                Geometry: 1000, "Geometry::Part", "Mesh" {
+                    Vertices: *9 { a: 0,0,0,1,0,0,0,1,0 }
+                    PolygonVertexIndex: *3 { a: 0,1,-3 }
+                    GeometryVersion: 124
+                }
+                Model: 2000, "Model::Part", "Mesh" { Version: 232 }
+            }
+            Connections:  {
+                C: "OO",2000,0
+                C: "OO",1000,2000
+            }
+            """);
+        Guid suppliedId = Guid.NewGuid();
+        var modelJson = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
+            ["Source"] = fbxPath,
+            ["Children"] = new JsonArray(new JsonObject
+            {
+                [nameof(CoreObject.Id)] = suppliedId.ToString(),
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
+                [nameof(CoreObject.Name)] = "Supplied",
+            }),
+        };
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray { modelJson },
+            },
+        };
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var model = (Model3D)scene.Children.Single().Objects.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Scale.Value, Is.EqualTo(Vector3.One));
+            Assert.That(model.Children.Single().Id.Value, Is.EqualTo(suppliedId));
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void New_model3d_with_supplied_children_keeps_default_scale_without_fbx_units(bool withSource)
+    {
+        Scene scene = TestWorkspace.CreateScene("new-model-children-default-scale");
+        using var session = new AgentToolkitTestSession(scene);
+        string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
+        string? source = null;
+        if (withSource)
+        {
+            string objPath = Path.Combine(directory, "triangle.obj");
+            File.WriteAllText(objPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+            source = objPath;
+        }
+
+        var modelJson = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
+            ["Children"] = new JsonArray(new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
+                [nameof(CoreObject.Name)] = "Supplied",
+            }),
+        };
+        if (source is not null)
+        {
+            modelJson["Source"] = source;
+        }
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray { modelJson },
+            },
+        };
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var model = (Model3D)scene.Children.Single().Objects.Single();
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+        Assert.That(model.Children.Single().Name.Value, Is.EqualTo("Supplied"));
+    }
+
     [Test]
     public void New_model3d_with_non_array_children_is_rejected_even_when_source_is_valid()
     {

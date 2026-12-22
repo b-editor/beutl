@@ -240,6 +240,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 Unchanged = frame.Unchanged,
                 // What the page says now, which the seek of this request left it saying: the request and nothing else is under way on it.
                 Duration = entry.Session.Duration,
+                HasFrameContract = entry.Session.HasFrameContract,
                 SharedTexture = frame.SharedTexture is { } texture
                     ? new HtmlSharedTextureDescription { Handle = texture.Handle, Width = texture.Width, Height = texture.Height, RowBytes = texture.RowBytes }
                     : null,
@@ -289,6 +290,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 ],
                 Warnings = [.. result.Warnings],
                 Duration = entry.Session.Duration,
+                HasFrameContract = entry.Session.HasFrameContract,
             });
         }
         finally
@@ -337,6 +339,7 @@ internal sealed class WorkerHost(IpcConnection connection, CefMainThread mainThr
                 PageId = request.PageId,
                 Clips = [.. facts.Select(static fact => ToMessage(fact))],
                 Duration = entry.Session.Duration,
+                HasFrameContract = entry.Session.HasFrameContract,
             });
         }
         finally

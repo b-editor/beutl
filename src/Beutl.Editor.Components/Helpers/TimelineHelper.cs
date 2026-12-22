@@ -19,6 +19,10 @@ public static class TimelineHelper
     internal static bool IsBeyondDragThreshold(Point press, Point current)
         => Math.Abs(current.X - press.X) >= DragThreshold || Math.Abs(current.Y - press.Y) >= DragThreshold;
 
+    // Touch and pen contacts drive the scroll and pinch recognizers; clip and ruler editing stay on the mouse.
+    internal static bool IsTouchOrPen(PointerEventArgs e)
+        => e.Pointer.Type is PointerType.Touch or PointerType.Pen;
+
     internal static Vector GetScrollOffsetDelta(PointerWheelEventArgs e, bool gestureAxes, EditorConfig configuration)
     {
         Vector delta = e.Delta;

@@ -158,11 +158,13 @@ public class BrowserReviewLifecycleTests
         if (!OperatingSystem.IsLinux()) Assert.Ignore("The GTK policy decision is Linux-only.");
         Assert.Multiple(() =>
         {
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true), Is.True);
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, false, true), Is.False);
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, true, true), Is.False);
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, false), Is.False);
-            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, true, false), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true, true), Is.True);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, false, true, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, true, true, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, false, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(true, true, false, true), Is.False);
+            Assert.That(LinuxBrowserDownloadHandler.IsAdoptionAvailable(false, false, true, false), Is.False,
+                "Downloads need the response hook to stop a blob document before it replaces the tab.");
         });
     }
 

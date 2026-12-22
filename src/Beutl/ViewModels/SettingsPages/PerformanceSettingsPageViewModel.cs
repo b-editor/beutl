@@ -44,7 +44,7 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
 
         ProxyDefaultPreset = SettingBinding.Bind(
             proxyStore.DefaultPreset,
-            static value => Enum.IsDefined(typeof(ProxyPreset), value) ? (ProxyPreset)value : ProxyPreset.Quarter,
+            static value => ProxyPresetDefinitions.FromConfigValue(value),
             static preset => (int)preset,
             _disposables);
 

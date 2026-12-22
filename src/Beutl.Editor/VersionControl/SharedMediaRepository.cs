@@ -131,11 +131,20 @@ internal sealed class SharedMediaRepository : IDisposable
 
     public async Task<string?> GetRemoteAsync(CancellationToken cancellationToken)
     {
+        string? remote = await GetRawRemoteAsync(cancellationToken).ConfigureAwait(false);
+        return remote is null ? null : WithoutCredentials(remote);
+    }
+
+    public async Task<string?> GetRawRemoteAsync(CancellationToken cancellationToken)
+    {
         // The service lists origin alone.
         IReadOnlyList<RemoteInfo> remotes = await _service.GetRemotesAsync(cancellationToken)
             .ConfigureAwait(false);
-        return remotes.Count == 0 ? null : WithoutCredentials(remotes[0].Url);
+        return remotes.Count == 0 ? null : remotes[0].Url;
     }
+
+    public Task<bool> HasConfiguredUpstreamAsync(CancellationToken cancellationToken)
+        => _service.HasConfiguredUpstreamAsync(cancellationToken);
 
     // The URL another computer can clone: an http(s) URL loses the password or token it carries, and an SSH URL keeps the
     // user name it needs. A URL GitRemoteUrl refuses, such as one with a query, keeps nothing that looks like a secret.
@@ -300,11 +309,15 @@ internal sealed class SharedMediaRepository : IDisposable
     public async Task SetRemoteAsync(GitRemoteUrl remote, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(remote);
-        IReadOnlyList<RemoteInfo> remotes = await _service.GetRemotesAsync(cancellationToken)
-            .ConfigureAwait(false);
-        string? expectedOrigin = remotes.Count == 0 ? null : remotes[0].Url;
-        await _service.SetRemoteAsync(remote, expectedOrigin, cancellationToken)
-            .ConfigureAwait(false);
+        string? expectedOrigin = await GetRawRemoteAsync(cancellationToken).ConfigureAwait(false);
+        await SetRemoteAsync(remote, expectedOrigin, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal Task SetRemoteAsync(
+        GitRemoteUrl remote, string? expectedOrigin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(remote);
+        return _service.SetRemoteAsync(remote, expectedOrigin, cancellationToken);
     }
 
     public Task<GitIdentity?> GetIdentityAsync(CancellationToken cancellationToken)

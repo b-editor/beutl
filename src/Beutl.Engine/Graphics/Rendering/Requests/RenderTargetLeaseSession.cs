@@ -65,6 +65,8 @@ internal sealed class RenderTargetLeaseSession : IDisposable
 
     internal SKSurface? ExternalSurface { get; private set; }
 
+    internal float? OutputDensity { get; set; }
+
     internal RenderCacheDeviceContextIdentity CacheDeviceContextIdentity => _cacheDeviceContextIdentity;
 
     internal RenderCacheDeviceContextIdentity ProgramCacheDeviceContextIdentity => _pool.ResolveProgramCacheContext(this);

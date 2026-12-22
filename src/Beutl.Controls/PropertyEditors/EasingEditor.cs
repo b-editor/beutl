@@ -13,19 +13,36 @@ namespace Beutl.Controls.PropertyEditors;
 
 public sealed class EasingItem
 {
+    private readonly Func<Easing>? _createInstance;
+
     // The preview defaults to a new instance; a type whose default is uninformative
     // (a spline starts out linear) can pass a representative curve instead.
     public EasingItem(string? displayName, string? description, Type type, Easing? preview = null)
+        : this(displayName, description, type, preview, null)
+    {
+    }
+
+    public EasingItem(
+        string? displayName,
+        string? description,
+        Type type,
+        Easing? preview,
+        Func<Easing>? createInstance)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!type.IsAssignableTo(typeof(Easing)) || type.IsAbstract || type.GetConstructor(Type.EmptyTypes) == null)
+        if (!type.IsAssignableTo(typeof(Easing))
+            || type.IsAbstract
+            || (createInstance == null && type.GetConstructor(Type.EmptyTypes) == null))
         {
-            throw new ArgumentException("The type must be a concrete Easing with a public parameterless constructor.", nameof(type));
+            throw new ArgumentException(
+                "The type must be a concrete Easing with a public parameterless constructor, or provide an instance factory.",
+                nameof(type));
         }
 
         DisplayName = displayName ?? type.Name;
         Description = description;
         Type = type;
+        _createInstance = createInstance;
         Preview = preview ?? CreateInstance();
     }
 
@@ -37,7 +54,7 @@ public sealed class EasingItem
 
     public Easing Preview { get; }
 
-    public Easing CreateInstance() => (Easing)Activator.CreateInstance(Type)!;
+    public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
 }
 
 public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
@@ -54,6 +71,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private SpringEasing? _springEditOrigin;
     // The copy written by a panel preview, so Value changes from that copy keep _springEditOrigin.
     private SpringEasing? _springPreview;
+    private EasingItem? _selectedItem;
+    private Easing? _selectedValue;
     private bool _syncingSelection;
 
     [GeneratedStyledProperty(DefaultBindingMode = BindingMode.TwoWay)]
@@ -313,12 +332,34 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             {
                 for (int i = 0; i < items.Count; i++)
                 {
-                    if (items[i].Type == type)
+                    if (ReferenceEquals(items[i], _selectedItem)
+                        && ReferenceEquals(Value, _selectedValue)
+                        && items[i].Type == type)
                     {
                         index = i;
                         break;
                     }
                 }
+
+                if (index < 0)
+                {
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (items[i].Type == type)
+                        {
+                            index = i;
+                            break;
+                        }
+                    }
+
+                    _selectedItem = index >= 0 ? items[index] : null;
+                    _selectedValue = index >= 0 ? Value : null;
+                }
+            }
+            else
+            {
+                _selectedItem = null;
+                _selectedValue = null;
             }
 
             _comboBox.SelectedIndex = index;
@@ -336,9 +377,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (_syncingSelection || _comboBox?.SelectedItem is not EasingItem item) return;
 
         Easing? oldValue = Value;
-        if (oldValue?.GetType() == item.Type) return;
+        if (ReferenceEquals(item, _selectedItem) && ReferenceEquals(oldValue, _selectedValue)) return;
 
         Easing newValue = item.CreateInstance();
+        _selectedItem = item;
+        _selectedValue = newValue;
         Value = newValue;
         RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(newValue, oldValue, ValueConfirmedEvent));
     }

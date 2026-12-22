@@ -249,7 +249,7 @@ public sealed partial class TimelineTabView
 
     private void TimelinePanel_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (ViewModel == null) return;
+        if (ViewModel == null || TimelineHelper.IsTouchOrPen(e)) return;
         TimelineTabViewModel viewModel = ViewModel;
         PointerPoint pointerPt = e.GetCurrentPoint(TimelinePanel);
         SetClickedPosition(viewModel, pointerPt.Position);

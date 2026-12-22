@@ -230,8 +230,12 @@
                                                                                  Text="{x:Static lang:SettingsStrings.SharedMediaFolder_ChangeLocation}" />
                                                             <ui:FAMenuFlyoutItem Tag="{Binding}"
                                                                                  Click="PublishSharedMediaFolder_Click"
-                                                                                 IsVisible="{Binding CanPublish}"
+                                                                                 IsVisible="{Binding CanStartPublish}"
                                                                                  Text="{x:Static lang:SettingsStrings.SharedMediaFolder_Publish}" />
+                                                            <ui:FAMenuFlyoutItem Tag="{Binding}"
+                                                                                 Click="PublishSharedMediaFolder_Click"
+                                                                                 IsVisible="{Binding CanFinishPublishing}"
+                                                                                 Text="{x:Static lang:SettingsStrings.SharedMediaFolder_FinishPublishing}" />
                                                             <ui:FAMenuFlyoutItem Tag="{Binding}"
                                                                                  Click="OpenSharedMediaFolderInFileManager_Click"
                                                                                  Text="{x:Static lang:Strings.OpenInFileManager}" />

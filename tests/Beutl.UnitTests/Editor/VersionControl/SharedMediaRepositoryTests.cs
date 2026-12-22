@@ -357,6 +357,45 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
         }
     }
 
+    [TestCase("media")]
+    [TestCase("media.LOCK")]
+    public async Task Pull_fetches_the_configured_origin_branch_when_its_tracking_ref_is_missing(string branchName)
+    {
+        (SharedMediaRepository repository, string folder) = await CreateSharedRepositoryAsync();
+        using (repository)
+        {
+            string bare = await CreateBareRemoteAsync();
+            await PublishAsync(repository, bare);
+            string peer = await ClonePeerAsync(bare);
+
+            await RunGitInAsync(peer, "switch", "-c", branchName);
+            await RunGitInAsync(peer, "push", "--set-upstream", "origin", branchName);
+            await CommitInAsync(peer, $"{branchName} 素材.png", $"from {branchName}\n", $"{branchName} branch update");
+
+            await RunGitInAsync(peer, "switch", "main");
+            await CommitInAsync(peer, "main 素材.png", "from main\n", "main branch update");
+            await RunGitInAsync(peer, "push", "origin", "main");
+
+            await RunGitInAsync(folder, "config", "--local", "--remove-section", "branch.main");
+            await File.WriteAllTextAsync(
+                Path.Combine(folder, ".git", "branch-upstream-config"),
+                $"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/{branchName}\n\tmerge = refs/heads/not-followed\n");
+            await RunGitInAsync(folder, "config", "--local", "include.path", "branch-upstream-config");
+            await RunGitInAsync(folder, "config", "--local", "--unset-all", "remote.origin.fetch");
+
+            RemoteOpResult result = await repository.PullAsync(progress: null, CancellationToken.None);
+
+            await Assert.MultipleAsync(async () =>
+            {
+                Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+                Assert.That(
+                    await File.ReadAllTextAsync(Path.Combine(folder, $"{branchName} 素材.png")),
+                    Is.EqualTo($"from {branchName}\n"));
+                Assert.That(File.Exists(Path.Combine(folder, "main 素材.png")), Is.False);
+            });
+        }
+    }
+
     [Test]
     public async Task Pull_returns_diverged_and_keeps_local_files_when_histories_fork()
     {

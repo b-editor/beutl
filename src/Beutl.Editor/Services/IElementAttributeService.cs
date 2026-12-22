@@ -37,6 +37,12 @@ public interface IElementAttributeService
     void ApplyTransition(Element element, ElementEdge edge, Type transitionType);
 
     /// <summary>
+    /// Gives the transition at <paramref name="edge"/> of <paramref name="element"/> the type and, when
+    /// <paramref name="libraryItemId"/> names a configured library item, the settings of that item.
+    /// </summary>
+    void ApplyTransition(Element element, ElementEdge edge, Type transitionType, string? libraryItemId);
+
+    /// <summary>
     /// Removes the transition at <paramref name="edge"/> of <paramref name="element"/>, from both elements
     /// when another element meets this edge. The host commits the change as one history entry.
     /// </summary>

@@ -182,6 +182,56 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_saved_project_opens_with_its_clips_on_their_layers_after_the_page_element_was_moved()
+    {
+        EditViewModel editor = await OpenAsync("html-reopen");
+        Dictionary<string, int> Layers(EditViewModel of) => of.Scene.Children.ToDictionary(e => e.Name.Value, e => e.ZIndex.Value);
+        // A move of the page element writes nothing to the file, so the lanes of the clips are the ones from before it.
+        Named(editor, "film").ZIndex.Value++;
+        editor.HistoryManager.Commit();
+        Dictionary<string, int> saved = Layers(editor);
+        Assert.That(await editor.SaveAsync(), Is.True);
+
+        EditViewModel reopened = await TestShell.ReopenAsync(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath);
+        HeadlessTestHelpers.Settle();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layers(reopened), Is.EqualTo(saved));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_clip_deleted_on_the_timeline_stays_deleted_when_the_project_is_opened_again_and_undo_brings_it_back()
+    {
+        EditViewModel editor = await OpenAsync("html-delete");
+        string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
+        string[] Names() => [.. editor.Scene.Children.Select(e => e.Name.Value)];
+
+        editor.Scene.RemoveChild(Named(editor, "title"));
+        editor.HistoryManager.Commit();
+        Assert.That(await editor.SaveAsync(), Is.True);
+        editor.HistoryManager.Undo();
+        Assert.That(await editor.SaveAsync(), Is.True);
+        editor = await TestShell.ReopenAsync(project);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "scene-2", "title" }), "undo after a save brings it back");
+
+        editor.Scene.RemoveChild(Named(editor, "title"));
+        editor.HistoryManager.Commit();
+        Assert.That(await editor.SaveAsync(), Is.True);
+        editor = await TestShell.ReopenAsync(project);
+        HeadlessTestHelpers.Settle();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "scene-2" }));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task What_was_done_a_moment_before_the_editor_is_closed_is_written_to_the_html()
     {
         EditViewModel editor = await OpenAsync("html-close");

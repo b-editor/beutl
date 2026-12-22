@@ -38,7 +38,9 @@ public sealed class LibraryGalleryItemViewModel
         {
             if (!_thumbnailResolved)
             {
-                _thumbnail = _thumbnails?.GetSource(Type);
+                _thumbnail = Item.Data is LibraryItem libraryItem
+                    ? _thumbnails?.GetSource(libraryItem, Type)
+                    : null;
                 _thumbnailResolved = true;
             }
 

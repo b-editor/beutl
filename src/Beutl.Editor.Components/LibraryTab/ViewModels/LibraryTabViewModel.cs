@@ -170,11 +170,26 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
                 : item,
             LibraryItemViewModel.CreateFromGraphNodeRegistryItem,
             item => (item as GraphNodeRegistry.GroupableRegistryItem)?.Items);
+        var retainedItems = new HashSet<LibraryItem>();
+        CollectRetainedItems(LibraryItems, retainedItems);
+        CollectRetainedItems(Nodes, retainedItems);
         AllItems.Replace(CreateAllItems(AllItems.Count));
         UpdateGalleries(registeredItems);
         UpdateEasings();
+        Thumbnails.RetainItems(retainedItems);
         if (_query is { } query)
             _ = SearchCore(query, CancellationToken.None, recordUsage: false);
+    }
+
+    private static void CollectRetainedItems(
+        IEnumerable<LibraryItemViewModel> items, HashSet<LibraryItem> retained)
+    {
+        foreach (LibraryItemViewModel item in items)
+        {
+            if (item.Data is LibraryItem libraryItem)
+                retained.Add(libraryItem);
+            CollectRetainedItems(item.Children, retained);
+        }
     }
 
     private void UpdateEasings()
@@ -189,7 +204,8 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
             if (existingIndex == Easings.Count)
             {
-                var item = EasingItems.TryCreateItem(type, _libraryService.FindItem(type));
+                var item = EasingItems.TryCreateItem(
+                    type, EasingItems.FindTypeBasedItem(type, _libraryService));
                 if (item == null)
                     continue;
 

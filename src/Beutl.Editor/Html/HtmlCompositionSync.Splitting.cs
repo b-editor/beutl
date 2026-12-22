@@ -88,6 +88,8 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
+        // This adds the composition, which gives all of its clips, whatever the scene remembered of an earlier one.
+        _scene.SourceParts.Remove(path);
         // The element holds the clip that ties it to its file now, which follows the file from here on.
         Untrack(element);
         Track(element);

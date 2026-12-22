@@ -32,14 +32,22 @@ public sealed partial class TimelineTabView
         {
             case SingleTypeLibraryItem single when single.Format == KnownLibraryItemFormats.EngineObject:
                 {
-                    var menuItem = new FAMenuFlyoutItem { Text = single.DisplayName, Tag = single.ImplementationType };
+                    var menuItem = new FAMenuFlyoutItem
+                    {
+                        Text = single.DisplayName,
+                        Tag = new LibraryElementItem(single.Id, single.ImplementationType),
+                    };
                     menuItem.Click += AddElementWithTypeClick;
                     return menuItem;
                 }
 
             case MultipleTypeLibraryItem multiple when multiple.Types.TryGetValue(KnownLibraryItemFormats.EngineObject, out Type? type):
                 {
-                    var menuItem = new FAMenuFlyoutItem { Text = multiple.DisplayName, Tag = type };
+                    var menuItem = new FAMenuFlyoutItem
+                    {
+                        Text = multiple.DisplayName,
+                        Tag = new LibraryElementItem(null, type),
+                    };
                     menuItem.Click += AddElementWithTypeClick;
                     return menuItem;
                 }
@@ -75,14 +83,20 @@ public sealed partial class TimelineTabView
     private void AddElementWithTypeClick(object? sender, RoutedEventArgs e)
     {
         if (ViewModel == null) return;
-        if (sender is not FAMenuFlyoutItem { Tag: Type operatorType }) return;
+        if (sender is not FAMenuFlyoutItem { Tag: LibraryElementItem item }) return;
 
-        AddEngineObjectAtClick(ViewModel, operatorType);
+        AddEngineObjectAtClick(ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type);
     }
 
-    private static void AddEngineObjectAtClick(TimelineTabViewModel viewModel, Type type)
+    private static void AddEngineObjectAtClick(
+        TimelineTabViewModel viewModel,
+        LibraryService libraryService,
+        string? libraryItemId,
+        Type type)
     {
         viewModel.AddElement.Execute(LibraryElementDescription.Create(
+            libraryService,
+            libraryItemId,
             type,
             viewModel.ClickedFrame,
             s_defaultElementLength,

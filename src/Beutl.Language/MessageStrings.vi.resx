@@ -666,4 +666,7 @@ Bạn vẫn có thể mở các bản sao cục bộ.</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Một lượt xuất, lưu hoặc thao tác quản lý phiên bản vẫn đang dùng các tệp dự án. Hãy đợi nó hoàn tất rồi thử lại.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} cần một đầu vào tương thích.</value>
+  </data>
 </root>

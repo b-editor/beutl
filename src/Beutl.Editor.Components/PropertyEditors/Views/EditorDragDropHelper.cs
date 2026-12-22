@@ -16,7 +16,7 @@ internal static class EditorDragDropHelper
         DataFormat<string> dataFormat,
         Func<string, bool> tryPasteJson,
         Action<TItem> onTemplateInstance,
-        Func<Type, bool> onTypePayload) where TItem : class
+        Func<Type, string?, bool> onTypePayload) where TItem : class
     {
         if (TryLoadDroppedTemplate(templates, e, out ObjectTemplateItem? template)
             && template.CreateInstance() is TItem instance)
@@ -37,7 +37,8 @@ internal static class EditorDragDropHelper
 
         if (TypeFormat.ToType(data) is { } type)
         {
-            return onTypePayload(type);
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
+            return onTypePayload(type, libraryItemId);
         }
 
         return false;
@@ -54,9 +55,9 @@ internal static class EditorDragDropHelper
                 dataFormat,
                 tryPasteJson: viewModel.TryPasteJson,
                 onTemplateInstance: instance => viewModel.AddItem(instance),
-                onTypePayload: type =>
+                onTypePayload: (type, libraryItemId) =>
                 {
-                    viewModel.AddItem(type);
+                    viewModel.AddItem(type, libraryItemId);
                     return true;
                 }))
         {

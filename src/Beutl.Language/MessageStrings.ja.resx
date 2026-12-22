@@ -659,4 +659,7 @@
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>書き出し、保存、またはバージョン管理の操作がプロジェクトファイルを使用しています。完了してからもう一度お試しください。</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>「{0}」には互換性のある入力が必要です。</value>
+  </data>
 </root>

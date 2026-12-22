@@ -39,16 +39,69 @@ public sealed class MultipleTypeLibraryItem(string displayName, string? descript
     }
 }
 
-public sealed class SingleTypeLibraryItem(
-    string format,
-    Type implementationType,
-    string displayName,
-    string? description = null)
-    : LibraryItem(displayName, description)
+public sealed class SingleTypeLibraryItem : LibraryItem
 {
-    public string Format { get; } = format;
+    public SingleTypeLibraryItem(string format, Type implementationType, string displayName, string? description = null)
+        : this(format, implementationType, displayName, description, null, null)
+    {
+    }
 
-    public Type ImplementationType { get; } = implementationType;
+    public SingleTypeLibraryItem(
+        string format,
+        Type implementationType,
+        string displayName,
+        string? description,
+        string? id,
+        Func<object>? instanceFactory)
+        : base(displayName, description)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(format);
+        ArgumentNullException.ThrowIfNull(implementationType);
+        if (instanceFactory != null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(id, "A configured library item needs a stable id.");
+        else if (id != null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        Format = format;
+        ImplementationType = implementationType;
+        Id = id;
+        InstanceFactory = instanceFactory;
+    }
+
+    public string Format { get; }
+
+    public Type ImplementationType { get; }
+
+    /// <summary>The language-independent stable ID of this item, when one was given.</summary>
+    public string? Id { get; }
+
+    /// <summary>
+    /// Creates the item's instance instead of the default parameterless constructor of
+    /// <see cref="ImplementationType"/>, or <see langword="null"/> for a type-based item.
+    /// </summary>
+    public Func<object>? InstanceFactory { get; }
+
+    public bool IsConfigured => InstanceFactory != null;
+
+    /// <summary>Creates the instance this item adds, through its factory or its implementation type.</summary>
+    public object CreateInstance()
+    {
+        if (InstanceFactory is not { } factory)
+        {
+            return Activator.CreateInstance(ImplementationType)
+                ?? throw new InvalidOperationException(
+                    $"Could not create an instance of {ImplementationType} for library item '{DisplayName}'.");
+        }
+
+        object instance = factory();
+        if (!ImplementationType.IsInstanceOfType(instance))
+        {
+            throw new InvalidOperationException(
+                $"The instance factory of library item '{Id}' returned {instance?.GetType().ToString() ?? "null"}, which is not a {ImplementationType}.");
+        }
+
+        return instance;
+    }
 }
 
 public sealed class GroupLibraryItem(string displayName, string? description = null)
@@ -124,6 +177,30 @@ public sealed class GroupLibraryItem(string displayName, string? description = n
         return this;
     }
 
+    /// <summary>Adds an item that creates the configured instance its factory returns.</summary>
+    public GroupLibraryItem AddConfigured(
+        string id,
+        string format,
+        Type implementationType,
+        string displayName,
+        Func<object> instanceFactory,
+        string? description = null)
+    {
+        return AddConfigured(new SingleTypeLibraryItem(
+            format, implementationType, displayName, description, id, instanceFactory));
+    }
+
+    public GroupLibraryItem AddConfigured(SingleTypeLibraryItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        lock (_lock)
+        {
+            _items.Add(item);
+        }
+
+        return this;
+    }
+
     public GroupLibraryItem AddMultiple(string displayName, Action<MultipleTypeLibraryItem> action)
     {
         return AddMultiple(displayName, null, action);
@@ -159,6 +236,19 @@ public sealed class GroupLibraryItem(string displayName, string? description = n
     public GroupLibraryItem AddGroup(string displayName, Action<GroupLibraryItem> action)
     {
         return AddGroup(displayName, null, action);
+    }
+
+    internal void SetIdIfUnset(string? id)
+    {
+        Id ??= id;
+    }
+
+    internal void MutateItems(Action<List<LibraryItem>> action)
+    {
+        lock (_lock)
+        {
+            action(_items);
+        }
     }
 
     protected internal override void SetLibraryService(LibraryService libraryService)
@@ -233,6 +323,7 @@ public sealed class LibraryService : IDisposable
 {
     private readonly List<LibraryItem> _items = [];
     private readonly Dictionary<string, HashSet<Type>> _formatToType = [];
+    private readonly Dictionary<LibraryItem, LibraryItemRegistration> _owners = [];
     private readonly object _lock = new();
 
     public LibraryService()
@@ -270,12 +361,46 @@ public sealed class LibraryService : IDisposable
         }
     }
 
-    private void Register(LibraryItem item)
+    /// <summary>
+    /// The items the library lists for <paramref name="format"/>, including the items inside groups and
+    /// configured items that share a type, in the library's order.
+    /// </summary>
+    public IReadOnlyList<LibraryItem> GetItemsFromFormat(string format)
     {
         lock (_lock)
         {
-            item.SetLibraryService(this);
-            GroupLibraryItem.MergeInto(_items, item);
+            var items = new List<LibraryItem>();
+            Collect(_items, format, items);
+            return items;
+        }
+
+        static void Collect(IReadOnlyList<LibraryItem> source, string format, List<LibraryItem> result)
+        {
+            foreach (LibraryItem item in source)
+            {
+                if (item is SingleTypeLibraryItem single && single.Format == format)
+                {
+                    result.Add(single);
+                }
+                else if (item is MultipleTypeLibraryItem multiple && multiple.Types.ContainsKey(format))
+                {
+                    result.Add(multiple);
+                }
+                else if (item is GroupLibraryItem group)
+                {
+                    Collect(group.Items, format, result);
+                }
+            }
+        }
+    }
+
+    private void Register(LibraryItem item)
+    {
+        var items = new[] { item };
+        lock (_lock)
+        {
+            ValidateIncomingItems(items, null);
+            InsertItemLocked(_items, item, null);
         }
 
         ItemsChanged?.Invoke(this, EventArgs.Empty);
@@ -315,6 +440,395 @@ public sealed class LibraryService : IDisposable
     {
         RegisterGroup(displayName, null, action);
     }
+
+    /// <summary>
+    /// Registers a set of items as one registration. Only this registration's items can be replaced or
+    /// removed through the returned handle; items of other registrations, built-in items and legacy
+    /// registrations stay untouched.
+    /// </summary>
+    public LibraryItemRegistration RegisterItems(IEnumerable<LibraryItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        LibraryItem[] array = items.ToArray();
+        var registration = new LibraryItemRegistration(this);
+        lock (_lock)
+        {
+            ValidateIncomingItems(array, registration);
+            foreach (LibraryItem item in array)
+            {
+                InsertItemLocked(_items, item, registration);
+            }
+        }
+
+        if (array.Length > 0)
+        {
+            ItemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        return registration;
+    }
+
+    internal void ReplaceItems(LibraryItemRegistration registration, IEnumerable<LibraryItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        LibraryItem[] array = items.ToArray();
+        var groupSnapshots = new List<(GroupLibraryItem Group, LibraryItem[] Children)>();
+        bool removed;
+        lock (_lock)
+        {
+            ValidateIncomingItems(array, registration);
+            CaptureGroups(array, groupSnapshots);
+            removed = RemoveOwnedLocked(registration);
+            RestoreGroups(groupSnapshots);
+            foreach (LibraryItem item in array)
+            {
+                InsertItemLocked(_items, item, registration);
+            }
+        }
+
+        if (removed || array.Length > 0)
+        {
+            ItemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static void CaptureGroups(
+        IEnumerable<LibraryItem> items,
+        List<(GroupLibraryItem Group, LibraryItem[] Children)> snapshots)
+    {
+        foreach (LibraryItem item in items)
+        {
+            if (item is GroupLibraryItem group)
+            {
+                LibraryItem[] children = [.. group.Items];
+                snapshots.Add((group, children));
+                CaptureGroups(children, snapshots);
+            }
+        }
+    }
+
+    private static void RestoreGroups(List<(GroupLibraryItem Group, LibraryItem[] Children)> snapshots)
+    {
+        foreach ((GroupLibraryItem group, LibraryItem[] children) in snapshots)
+        {
+            group.MutateItems(list =>
+            {
+                list.Clear();
+                list.AddRange(children);
+            });
+        }
+    }
+
+    internal void RemoveItems(LibraryItemRegistration registration)
+    {
+        bool removed;
+        lock (_lock)
+        {
+            removed = RemoveOwnedLocked(registration);
+        }
+
+        if (removed)
+        {
+            ItemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private void ValidateIncomingItems(IReadOnlyList<LibraryItem> items, LibraryItemRegistration? owner)
+    {
+        var existingIds = new Dictionary<string, SingleTypeLibraryItem>(StringComparer.Ordinal);
+        var existingItems = new HashSet<LibraryItem>();
+        var incomingIds = new HashSet<string>(StringComparer.Ordinal);
+        var incomingItems = new HashSet<LibraryItem>();
+        Collect(_items);
+        CollectIncoming(items);
+
+        void Collect(IReadOnlyList<LibraryItem> source)
+        {
+            foreach (LibraryItem item in source)
+            {
+                if (owner != null && _owners.TryGetValue(item, out LibraryItemRegistration? itemOwner)
+                    && ReferenceEquals(itemOwner, owner))
+                {
+                    if (item is GroupLibraryItem ownedGroup)
+                    {
+                        Collect(ownedGroup.Items);
+                    }
+
+                    continue;
+                }
+
+                existingItems.Add(item);
+                if (item is GroupLibraryItem group)
+                {
+                    Collect(group.Items);
+                }
+                else if (item is SingleTypeLibraryItem { Id: { } id } single)
+                {
+                    existingIds.TryAdd(id, single);
+                }
+            }
+        }
+
+        void CollectIncoming(IReadOnlyList<LibraryItem> source)
+        {
+            foreach (LibraryItem item in source)
+            {
+                if (owner != null)
+                {
+                    if (existingItems.Contains(item))
+                    {
+                        throw new InvalidOperationException(
+                            $"The library item '{item.DisplayName}' is already registered in the library.");
+                    }
+
+                    if (!incomingItems.Add(item))
+                    {
+                        throw new InvalidOperationException(
+                            $"The library item '{item.DisplayName}' is added twice in the same registration.");
+                    }
+                }
+
+                if (item is GroupLibraryItem group)
+                {
+                    CollectIncoming(group.Items);
+                }
+                else if (item is SingleTypeLibraryItem { Id: { } id } single)
+                {
+                    if (!incomingIds.Add(id))
+                    {
+                        throw new InvalidOperationException(
+                            $"The library already has an item, or this registration adds one, with the stable id '{id}'.");
+                    }
+
+                    if (existingIds.TryGetValue(id, out SingleTypeLibraryItem? existing))
+                    {
+                        throw new InvalidOperationException(
+                            $"The library already has an item with the stable id '{id}' ('{existing.DisplayName}').");
+                    }
+                }
+            }
+        }
+    }
+
+    private void InsertItemLocked(List<LibraryItem> target, LibraryItem item, LibraryItemRegistration? owner)
+    {
+        item.SetLibraryService(this);
+        // A retained item already has this library, so SetLibraryService skips Accepts; add its types on every insert.
+        AcceptItemTree(item);
+        if (item is GroupLibraryItem group)
+        {
+            GroupLibraryItem? existing = group.Id == null
+                ? null
+                : target.OfType<GroupLibraryItem>().FirstOrDefault(other => other.Id == group.Id);
+            existing ??= target.OfType<GroupLibraryItem>().FirstOrDefault(other =>
+                (group.Id == null || other.Id == null) && other.DisplayName == group.DisplayName);
+
+            if (existing != null)
+            {
+                if (ReferenceEquals(existing, group))
+                {
+                    if (owner != null)
+                        TrackOwner(group, owner);
+                    return;
+                }
+
+                existing.SetIdIfUnset(group.Id);
+                existing.MutateItems(list =>
+                {
+                    foreach (LibraryItem child in group.Items)
+                    {
+                        InsertItemLocked(list, child, owner);
+                    }
+                });
+                return;
+            }
+
+            target.Add(item);
+            if (owner != null)
+            {
+                TrackOwner(item, owner);
+            }
+
+            return;
+        }
+
+        target.Add(item);
+        if (owner != null)
+        {
+            _owners[item] = owner;
+        }
+    }
+
+    private void AcceptItemTree(LibraryItem item)
+    {
+        if (item is GroupLibraryItem group)
+        {
+            foreach (LibraryItem child in group.Items)
+                AcceptItemTree(child);
+        }
+        else
+        {
+            Accepts(item);
+        }
+    }
+
+    private void TrackOwner(LibraryItem item, LibraryItemRegistration owner)
+    {
+        _owners[item] = owner;
+        if (item is GroupLibraryItem group)
+        {
+            foreach (LibraryItem child in group.Items)
+            {
+                TrackOwner(child, owner);
+            }
+        }
+    }
+
+    private bool RemoveOwnedLocked(LibraryItemRegistration owner)
+    {
+        bool removed = RemoveOwned(_items, owner);
+        if (removed)
+        {
+            PruneOwnerMapLocked();
+            RebuildFormatTypesLocked();
+        }
+
+        return removed;
+    }
+
+    private bool RemoveOwned(List<LibraryItem> items, LibraryItemRegistration owner)
+    {
+        bool removed = false;
+        for (int i = items.Count - 1; i >= 0; i--)
+        {
+            LibraryItem item = items[i];
+            if (item is GroupLibraryItem group)
+            {
+                bool owned = _owners.TryGetValue(group, out LibraryItemRegistration? itemOwner)
+                             && ReferenceEquals(itemOwner, owner);
+                bool changed = false;
+                group.MutateItems(list => changed = RemoveOwned(list, owner));
+                if (owned || changed)
+                {
+                    if (group.Items.Count == 0)
+                    {
+                        items.RemoveAt(i);
+                        _owners.Remove(group);
+                        removed = true;
+                    }
+                    else
+                    {
+                        if (owned)
+                        {
+                            _owners.Remove(group);
+                        }
+
+                        removed |= changed;
+                    }
+                }
+            }
+            else if (_owners.TryGetValue(item, out LibraryItemRegistration? itemOwner)
+                     && ReferenceEquals(itemOwner, owner))
+            {
+                items.RemoveAt(i);
+                _owners.Remove(item);
+                removed = true;
+            }
+        }
+
+        return removed;
+    }
+
+    private void PruneOwnerMapLocked()
+    {
+        var remaining = new HashSet<LibraryItem>();
+        Collect(_items);
+        foreach (LibraryItem item in _owners.Keys.ToArray())
+        {
+            if (!remaining.Contains(item))
+            {
+                _owners.Remove(item);
+            }
+        }
+
+        void Collect(IReadOnlyList<LibraryItem> source)
+        {
+            foreach (LibraryItem item in source)
+            {
+                if (item is GroupLibraryItem group)
+                {
+                    remaining.Add(item);
+                    Collect(group.Items);
+                }
+                else
+                {
+                    remaining.Add(item);
+                }
+            }
+        }
+    }
+
+    private void RebuildFormatTypesLocked()
+    {
+        _formatToType.Clear();
+        Collect(_items);
+
+        void Collect(IReadOnlyList<LibraryItem> source)
+        {
+            foreach (LibraryItem item in source)
+            {
+                if (item is SingleTypeLibraryItem single)
+                {
+                    GetHashSet(single.Format).Add(single.ImplementationType);
+                }
+                else if (item is MultipleTypeLibraryItem multiple)
+                {
+                    foreach ((string format, Type type) in multiple.Types)
+                    {
+                        GetHashSet(format).Add(type);
+                    }
+                }
+                else if (item is GroupLibraryItem group)
+                {
+                    Collect(group.Items);
+                }
+            }
+        }
+    }
+
+    /// <summary>Finds the item with the given stable ID, including inside groups.</summary>
+    public LibraryItem? FindItem(string id)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        lock (_lock)
+        {
+            return FindById(_items, id);
+        }
+
+        static LibraryItem? FindById(IReadOnlyList<LibraryItem> source, string id)
+        {
+            for (int i = 0; i < source.Count; i++)
+            {
+                LibraryItem item = source[i];
+                if (item is SingleTypeLibraryItem { Id: { } itemId }
+                    && string.Equals(itemId, id, StringComparison.Ordinal))
+                {
+                    return item;
+                }
+
+                if (item is GroupLibraryItem group && FindById(group.Items, id) is { } found)
+                {
+                    return found;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Creates the instance of the item with <paramref name="itemId"/>, or of <paramref name="type"/> when none does.</summary>
+    public object CreateInstance(string? itemId, Type type)
+        => LibraryItemFactory.CreateInstance(this, itemId, type);
 
     private HashSet<Type> GetHashSet(string format)
     {
@@ -426,11 +940,42 @@ public sealed class LibraryService : IDisposable
             {
                 removed |= hashSet.RemoveWhere(t => types.Contains(t)) > 0;
             }
+
+            if (removed)
+            {
+                PruneOwnerMapLocked();
+            }
         }
 
         if (removed)
         {
             ItemsChanged?.Invoke(this, EventArgs.Empty);
         }
+    }
+}
+
+public static class LibraryItemFactory
+{
+    /// <summary>
+    /// Creates a library item's configured instance by its stable ID when it is still registered, or a
+    /// default instance of <paramref name="type"/> otherwise.
+    /// </summary>
+    public static object CreateInstance(LibraryService? library, string? itemId, Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        SingleTypeLibraryItem? item = string.IsNullOrWhiteSpace(itemId)
+            ? null
+            : library?.FindItem(itemId) as SingleTypeLibraryItem;
+        return CreateInstance(item, type);
+    }
+
+    internal static object CreateInstance(SingleTypeLibraryItem? item, Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (item is { IsConfigured: true } && type.IsAssignableFrom(item.ImplementationType))
+            return item.CreateInstance();
+
+        return Activator.CreateInstance(type)
+            ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
     }
 }

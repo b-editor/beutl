@@ -10,6 +10,7 @@ using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -252,8 +253,12 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     /// <summary>Adds a node with the middle of its top edge under the pointer, whatever its width.</summary>
     public void AddNodeUnderPointer(Type type, Point pointer)
+        => AddNodeUnderPointer(type, pointer, null);
+
+    public void AddNodeUnderPointer(Type type, Point pointer, string? libraryItemId)
     {
-        var node = (GraphNode)Activator.CreateInstance(type)!;
+        var node = (GraphNode)LibraryItemFactory.CreateInstance(
+            EditorContext.GetService<LibraryService>(), libraryItemId, type);
         AddNode(node, UnderPointer(node, pointer));
     }
 

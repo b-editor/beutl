@@ -1350,4 +1350,16 @@
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
     <value>{0}을(를) 업로드하지 못했습니다: {1}</value>
   </data>
+  <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
+    <value>아직 Beutl Hosted Git에 업로드되지 않음</value>
+  </data>
+  <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
+    <value>업로드 완료</value>
+  </data>
+  <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
+    <value>{0}에는 이미 원격 저장소가 있으므로 Beutl이 업로드하지 않았습니다: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>파일은 업로드되었지만 브랜치 업스트림을 설정하지 못했습니다. 다시 시도하려면 "업로드 완료"를 선택하세요.</value>
+  </data>
 </root>

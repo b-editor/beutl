@@ -104,9 +104,14 @@ internal static class KeyFrameClipboardCommands
 
     // The easing that an easing dragged from the library creates.
     internal static bool TryCreateDroppedEasing(IDataTransfer data, [NotNullWhen(true)] out Easing? easing)
+        => TryCreateDroppedEasing(data, null, out easing);
+
+    internal static bool TryCreateDroppedEasing(
+        IDataTransfer data, LibraryService? library, [NotNullWhen(true)] out Easing? easing)
     {
         easing = data.TryGetValue(BeutlDataFormats.Easing) is { } typeName && TypeFormat.ToType(typeName) is { } type
-            ? Activator.CreateInstance(type) as Easing
+            ? LibraryItemFactory.CreateInstance(
+                library, data.TryGetValue(BeutlDataFormats.LibraryItemId), type) as Easing
             : null;
         return easing != null;
     }

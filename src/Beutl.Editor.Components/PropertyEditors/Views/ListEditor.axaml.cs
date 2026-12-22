@@ -27,6 +27,8 @@ public sealed class ListEditorDragBehavior : GenericDragBehavior
 
     protected override bool CancelsDragOnDetach => false;
 
+    internal void CancelPendingGesture() => CancelPendingDrag();
+
     protected override void OnMoveDraggedItem(ItemsControl? itemsControl, int oldIndex, int newIndex)
     {
         if (itemsControl?.DataContext is IListEditorViewModel viewModel)
@@ -134,9 +136,18 @@ public partial class ListEditor : UserControl
         {
             viewModel.AddItem(itemType);
         }
-        else if (await SelectTypeOrReference(button) is Type selectedType)
+        else
         {
-            viewModel.AddItem(selectedType);
+            object? picked = await SelectTypeOrReference(button);
+            switch (picked)
+            {
+                case Type selectedType:
+                    viewModel.AddItem(selectedType);
+                    break;
+                case SingleTypeLibraryItem item:
+                    viewModel.AddItem(item.ImplementationType, item.Id);
+                    break;
+            }
         }
     }
 }

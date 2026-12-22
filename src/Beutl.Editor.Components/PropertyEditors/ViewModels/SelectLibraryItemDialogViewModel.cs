@@ -81,8 +81,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             SelectedCategoryIndex.Skip(1).Where(_ => !_updatingCategories).Subscribe(_ => RefreshCatalog());
         }
 
-        IReadOnlySet<Type> items = _libraryService.GetTypesFromFormat(_format);
-        if (items.Count == 0)
+        IReadOnlyList<LibraryItem> registered = _libraryService.GetItemsFromFormat(_format);
+        if (registered.Count == 0)
         {
             ShowAll.Value = true;
         }
@@ -92,9 +92,8 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             try
             {
                 IsBusy.Value = true;
-                return items.Select(i => _libraryService.FindItem(i))
-                    .Where(i => i != null)
-                    .Select(i => new PinnableLibraryItem(i!.DisplayName, false, i, i.Description))
+                return _libraryService.GetItemsFromFormat(_format)
+                    .Select(i => new PinnableLibraryItem(i.DisplayName, false, i, i.Description))
                     .ToArray();
             }
             finally
@@ -183,6 +182,21 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
             try
             {
                 IsBusy.Value = true;
+                LibraryItem[] formatItems = _libraryService.GetItemsFromFormat(_format).ToArray();
+                var formatItemsByType = new Dictionary<Type, List<LibraryItem>>();
+                foreach (LibraryItem item in formatItems)
+                {
+                    if (GetImplementationType(item) is { } registeredType)
+                    {
+                        if (!formatItemsByType.TryGetValue(registeredType, out List<LibraryItem>? items))
+                        {
+                            items = [];
+                            formatItemsByType.Add(registeredType, items);
+                        }
+
+                        items.Add(item);
+                    }
+                }
 
                 Type itemType = _baseType;
                 Type[] availableTypes = AppDomain.CurrentDomain.GetAssemblies()
@@ -192,8 +206,20 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
                                 && (x.IsValueType || x.GetConstructor(Type.EmptyTypes) != null))
                     .ToArray();
 
-                return availableTypes
-                    .Select(type =>
+                var result = new List<PinnableLibraryItem>(availableTypes.Length + formatItems.Length);
+                var seenTypes = new HashSet<Type>();
+                foreach (Type type in availableTypes)
+                {
+                    seenTypes.Add(type);
+                    if (formatItemsByType.TryGetValue(type, out List<LibraryItem>? registered))
+                    {
+                        foreach (LibraryItem registeredItem in registered)
+                        {
+                            result.Add(new PinnableLibraryItem(
+                                registeredItem.DisplayName, false, registeredItem, registeredItem.Description));
+                        }
+                    }
+                    else
                     {
                         LibraryItem? item = _libraryService.FindItem(type);
                         // Keep the concrete type when the library entry binds it under a different format.
@@ -202,9 +228,23 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
                             item = new SingleTypeLibraryItem(
                                 _format, type, item?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(type), item?.Description);
                         }
-                        return new PinnableLibraryItem(item.DisplayName, false, item, item.Description);
-                    })
-                    .ToArray();
+
+                        result.Add(new PinnableLibraryItem(item.DisplayName, false, item, item.Description));
+                    }
+                }
+
+                foreach ((Type type, List<LibraryItem> items) in formatItemsByType)
+                {
+                    if (!seenTypes.Add(type))
+                        continue;
+
+                    foreach (LibraryItem item in items)
+                    {
+                        result.Add(new PinnableLibraryItem(item.DisplayName, false, item, item.Description));
+                    }
+                }
+
+                return result.ToArray();
             }
             finally
             {
@@ -227,10 +267,15 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
     {
         var libraryItem = (LibraryItem)item.UserData;
         Type? type = GetImplementationType(libraryItem);
-        return new SearchablePickerEntry<LibraryItem>(
-            libraryItem, item.DisplayName, type == null ? null : TypeFormat.ToString(type), libraryItem, item.Description)
+        string? pinName = libraryItem switch
         {
-            Thumbnail = type == null ? null : Thumbnails?.GetSource(type),
+            SingleTypeLibraryItem { Id: { } id } => id,
+            _ => type == null ? null : TypeFormat.ToString(type),
+        };
+        return new SearchablePickerEntry<LibraryItem>(
+            libraryItem, item.DisplayName, pinName, libraryItem, item.Description)
+        {
+            Thumbnail = type == null ? null : Thumbnails?.GetSource(libraryItem, type),
         };
     }
 

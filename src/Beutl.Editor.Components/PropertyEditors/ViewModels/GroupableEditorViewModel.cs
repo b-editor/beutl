@@ -5,6 +5,8 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
+using Beutl.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -138,14 +140,20 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     }
 
     public void ChangeType(Type type)
+        => ChangeType(type, null);
+
+    public void ChangeType(Type type, string? libraryItemId)
     {
-        if (Activator.CreateInstance(type) is T instance)
+        if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is T instance)
             ChangeValue(instance);
     }
 
     public void AddItem(Type type)
+        => AddItem(type, null);
+
+    public void AddItem(Type type, string? libraryItemId)
     {
-        if (Activator.CreateInstance(type) is T instance)
+        if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is T instance)
             AddItem(instance);
     }
 

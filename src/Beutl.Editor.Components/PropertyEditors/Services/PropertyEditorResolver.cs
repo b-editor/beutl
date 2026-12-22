@@ -97,24 +97,25 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         IReadOnlyList<PropertyEditorExtension> extensions,
         PropertyEditorSurface surface,
         Action<IPropertyEditorContext> add,
-        INotificationService? notifications = null)
+        INotificationService? notifications = null,
+        Func<IPropertyEditorContext, bool>? accept = null)
     {
         // The properties each Match editor made no context for, which go on to the next candidates.
         var resolver = new PropertyEditorResolver(extensions, notifications);
         var declined = new Dictionary<PropertyEditorRegistration, HashSet<IPropertyAdapter>>();
         while (adapters.Count > 0
-               && (resolver.TakeMatched(adapters, surface, declined, add)
-                   || resolver.TakeFirst(adapters, surface, add)))
+               && (resolver.TakeMatched(adapters, surface, declined, add, accept)
+                   || resolver.TakeFirst(adapters, surface, declined, add, accept)))
         {
         }
     }
 
     public static IPropertyEditorContext? CreateContext(
         IPropertyAdapter property, IReadOnlyList<PropertyEditorExtension> extensions, PropertyEditorSurface surface,
-        INotificationService? notifications = null)
+        INotificationService? notifications = null, Func<IPropertyEditorContext, bool>? accept = null)
     {
         IPropertyEditorContext? created = null;
-        CreateContexts([property], extensions, surface, context => created ??= context, notifications);
+        CreateContexts([property], extensions, surface, context => created ??= context, notifications, accept);
         return created;
     }
 
@@ -213,7 +214,8 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         IList<IPropertyAdapter> adapters,
         PropertyEditorSurface surface,
         Dictionary<PropertyEditorRegistration, HashSet<IPropertyAdapter>> declined,
-        Action<IPropertyEditorContext> add)
+        Action<IPropertyEditorContext> add,
+        Func<IPropertyEditorContext, bool>? accept)
     {
         IPropertyAdapter[]? remaining = null;
         for (int i = extensions.Count - 1; i >= 0; i--)
@@ -246,18 +248,16 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
 
             if (best is { } chosen)
             {
-                if (Create(chosen.Registration, chosen.Taken) is { } context)
+                IPropertyEditorContext? context = Create(chosen.Registration, chosen.Taken);
+                if (context is not null && (accept is null || accept(context)))
                 {
                     add(context);
                     Remove(adapters, chosen.Taken);
                 }
-                else if (declined.TryGetValue(chosen.Registration, out HashSet<IPropertyAdapter>? turnedDown))
-                {
-                    turnedDown.UnionWith(chosen.Taken);
-                }
                 else
                 {
-                    declined.Add(chosen.Registration, [.. chosen.Taken]);
+                    context?.Dispose();
+                    Decline(declined, chosen.Registration, chosen.Taken);
                 }
 
                 return true;
@@ -270,18 +270,31 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
     private bool TakeFirst(
         IList<IPropertyAdapter> adapters,
         PropertyEditorSurface surface,
-        Action<IPropertyEditorContext> add)
+        Dictionary<PropertyEditorRegistration, HashSet<IPropertyAdapter>> declined,
+        Action<IPropertyEditorContext> add,
+        Func<IPropertyEditorContext, bool>? accept)
     {
         foreach (IPropertyAdapter adapter in adapters)
         {
             bool found = false;
             foreach (PropertyEditorRegistration registration in Candidates(adapter, surface))
             {
+                if (declined.TryGetValue(registration, out HashSet<IPropertyAdapter>? turnedDown)
+                    && turnedDown.Contains(adapter))
+                {
+                    continue;
+                }
+
                 found = true;
                 if (Create(registration, [adapter]) is { } context)
                 {
-                    add(context);
-                    break;
+                    if (accept is null || accept(context))
+                    {
+                        add(context);
+                        break;
+                    }
+
+                    context.Dispose();
                 }
             }
 
@@ -315,5 +328,16 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
     {
         foreach (IPropertyAdapter adapter in taken)
             adapters.Remove(adapter);
+    }
+
+    private static void Decline(
+        Dictionary<PropertyEditorRegistration, HashSet<IPropertyAdapter>> declined,
+        PropertyEditorRegistration registration,
+        IEnumerable<IPropertyAdapter> taken)
+    {
+        if (declined.TryGetValue(registration, out HashSet<IPropertyAdapter>? turnedDown))
+            turnedDown.UnionWith(taken);
+        else
+            declined.Add(registration, [.. taken]);
     }
 }

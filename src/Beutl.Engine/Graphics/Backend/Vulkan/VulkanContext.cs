@@ -282,6 +282,7 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
             return;
 
         _disposed = true;
+        CloseAndWaitExternalImports();
 
         try
         {
@@ -309,6 +310,7 @@ internal sealed unsafe partial class VulkanContext : IGraphicsContext
                 }
                 finally
                 {
+                    CloseAndWaitExternalReleases();
                     _vulkanDevice.Dispose();
                 }
             }

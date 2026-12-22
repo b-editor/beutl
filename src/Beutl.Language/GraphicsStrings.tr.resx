@@ -3251,4 +3251,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Derinliği ters çevir</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>Değişkenleri HTML'den eşitle</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>Değişken ekle</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>Değişken yok</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>Bu sayfada tanımlı değişken yok.</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(Adsız)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>Sayfa arka planı</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>Sayfa uyarıları ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>Bu adda bir değişken zaten var.</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0 sahne boyutunu kullanır.</value>
+  </data>
 </root>

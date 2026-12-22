@@ -24,5 +24,6 @@ public static class BeutlDataFormats
     public static readonly DataFormat<string> Easing = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.Easing);
     public static readonly DataFormat<string> Geometry = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.Geometry);
     public static readonly DataFormat<string> Pen = DataFormat.CreateStringApplicationFormat(KnownLibraryItemFormats.Pen);
+    public static readonly DataFormat<string> LibraryItemId = DataFormat.CreateStringApplicationFormat("Beutl.LibraryItemId");
     public static readonly DataFormat<string> ObjectTemplate = DataFormat.CreateStringApplicationFormat("Beutl.ObjectTemplate");
 }

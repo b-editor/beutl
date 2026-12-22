@@ -665,4 +665,7 @@
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>导出、保存或版本控制操作仍在使用项目文件。请等待完成后重试。</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0}需要一个兼容的输入。</value>
+  </data>
 </root>

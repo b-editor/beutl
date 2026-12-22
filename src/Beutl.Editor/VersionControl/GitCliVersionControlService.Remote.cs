@@ -118,13 +118,107 @@ internal sealed partial class GitCliVersionControlService
         }
 
         // Let Git apply insteadOf and pushInsteadOf. With no explicit push URLs,
-        // inspect the proposed fetch URL without changing the existing origin.
+        // inspect the proposed fetch URL and the effective origin URLs that survive the local
+        // --replace-all write (for example, ones from included configuration scopes).
         string probe = $"beutl-origin-{Guid.NewGuid():N}";
-        string[] arguments = hasPushUrls
-            ? ["remote", "get-url", "--push", "--all", "origin"]
-            : ["-c", $"remote.{probe}.url={url}", "remote", "--verbose"];
-        GitCommandResult effective = await runner.RunAsync(repository, arguments,
-            GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+        GitCommandResult effective;
+        if (hasPushUrls)
+        {
+            effective = await runner.RunAsync(
+                    repository,
+                    ["remote", "get-url", "--push", "--all", "origin"],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            var arguments = new List<string> { "-c", $"remote.{probe}.url={url}" };
+            string? localConfigPath = null;
+            try
+            {
+                GitCommandResult configPath = await runner.RunAsync(
+                        repository,
+                        ["rev-parse", "--git-path", "config"],
+                        GitCommandOptions.Local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                string path = configPath.Stdout.Trim();
+                if (path.Length > 0)
+                {
+                    localConfigPath = Path.GetFullPath(
+                        Path.IsPathRooted(path) ? path : Path.Combine(repository.RepoRoot, path));
+                }
+            }
+            catch (GitOperationException)
+            {
+                // Without the local config path, keep every origin URL to stay conservative.
+            }
+
+            try
+            {
+                GitCommandResult configured = await runner.RunAsync(
+                        repository,
+                        ["config", "--show-origin", "--null", "--get-all", "remote.origin.url"],
+                        GitCommandOptions.Local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                string[] records = configured.Stdout.Split('\0');
+                int recordCount = records.Length;
+                if (recordCount > 0 && records[^1].Length == 0)
+                    recordCount--;
+                if (recordCount % 2 != 0)
+                {
+                    throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+                }
+
+                for (int i = 0; i < recordCount; i += 2)
+                {
+                    string origin = records[i];
+                    string originUrl = records[i + 1];
+                    if (origin.Length == 0)
+                    {
+                        throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+                    }
+
+                    if (localConfigPath is not null && origin.StartsWith("file:", StringComparison.Ordinal))
+                    {
+                        string file = origin[5..];
+                        string fullPath = Path.GetFullPath(
+                            Path.IsPathRooted(file) ? file : Path.Combine(repository.RepoRoot, file));
+                        StringComparison comparison = OperatingSystem.IsWindows()
+                            ? StringComparison.OrdinalIgnoreCase
+                            : StringComparison.Ordinal;
+                        if (string.Equals(fullPath, localConfigPath, comparison))
+                        {
+                            // The final local --replace-all write removes this entry.
+                            continue;
+                        }
+                    }
+
+                    if (originUrl.Length == 0)
+                    {
+                        throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+                    }
+
+                    if (!string.Equals(originUrl, url, StringComparison.Ordinal))
+                    {
+                        arguments.Add("-c");
+                        arguments.Add($"remote.{probe}.url={originUrl}");
+                    }
+                }
+            }
+            catch (GitOperationException ex) when (ex.ExitCode == 1)
+            {
+                // No existing origin URL; the proposed URL is the only destination.
+            }
+
+            arguments.Add("remote");
+            arguments.Add("--verbose");
+            effective = await runner.RunAsync(repository, arguments, GitCommandOptions.Local, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         string[] destinations = effective.Stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         if (!hasPushUrls)
         {
@@ -188,7 +282,7 @@ internal sealed partial class GitCliVersionControlService
             bool needsUpstream = upstream is null
                 || upstream.RemoteName.Length == 0
                 || (string.Equals(upstream.RemoteName, "origin", StringComparison.Ordinal)
-                    && upstream.RemoteRef.Length == 0);
+                    && (upstream.RemoteRef.Length == 0 || !IsValidLocalBranchRef(upstream.RemoteRef)));
             var arguments = new List<string>(s_lfsUploadAgentOverrides)
             {
                 "push",
@@ -377,39 +471,72 @@ internal sealed partial class GitCliVersionControlService
         string localBranchRef,
         CancellationToken cancellationToken)
     {
-        GitCommandResult result = await runner.RunAsync(
-            repository,
-            [
-                "for-each-ref",
-                "--format=%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)",
-                localBranchRef,
-            ],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
-        foreach (string record in result.Stdout
-                     .Replace("\r\n", "\n", StringComparison.Ordinal)
-                     .Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        // Read both branch configuration values in one Git call so an external config write cannot create a
+        // mixed pair, and keep the NUL-delimited value intact (a trailing space or NBSP is part of the value).
+        string branchName = GetBranchShortName(localBranchRef);
+        string remoteKey = $"branch.{branchName}.remote";
+        string mergeKey = $"branch.{branchName}.merge";
+        GitCommandResult result;
+        try
         {
-            string[] fields = record.Split('\0');
-            if (fields.Length != 3
-                || !string.Equals(fields[0], localBranchRef, StringComparison.Ordinal))
+            result = await runner.RunAsync(
+                repository,
+                ["config", "--null", "--get-regexp", "^branch\\."],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (GitOperationException ex) when (ex.ExitCode == 1)
+        {
+            return null;
+        }
+
+        string? remoteName = null;
+        string? remoteRef = null;
+        foreach (string record in result.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int newline = record.IndexOf('\n');
+            string key = newline < 0 ? record : record[..newline];
+            if (!string.Equals(key, remoteKey, StringComparison.Ordinal)
+                && !string.Equals(key, mergeKey, StringComparison.Ordinal))
             {
                 continue;
             }
 
-            string remoteName = fields[1];
-            string remoteRef = fields[2];
-            if (remoteName.Length == 0 && remoteRef.Length == 0)
+            if (newline < 0)
             {
-                return null;
+                // Git rejects a valueless branch.<name>.remote or .merge key as an invalid upstream.
+                return new BranchUpstreamConfiguration(string.Empty, string.Empty);
             }
 
-            return new BranchUpstreamConfiguration(remoteName, remoteRef);
+            string value = record[(newline + 1)..];
+            if (string.Equals(key, remoteKey, StringComparison.Ordinal))
+                remoteName = value;
+            else if (string.Equals(key, mergeKey, StringComparison.Ordinal) && remoteRef is null)
+                remoteRef = value;
         }
 
-        throw new GitOperationException(
-            128,
-            $"The captured local branch '{localBranchRef}' no longer exists.");
+        if (string.IsNullOrEmpty(remoteName) && string.IsNullOrEmpty(remoteRef))
+            return null;
+
+        return new BranchUpstreamConfiguration(remoteName ?? string.Empty, remoteRef ?? string.Empty);
+    }
+
+    private static async Task<BranchUpstreamConfiguration?> TryGetBranchUpstreamConfigurationAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string localBranchRef,
+        CancellationToken cancellationToken)
+    {
+        BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
+                repository,
+                runner,
+                localBranchRef,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 }
+            && IsValidLocalBranchRef(upstream.RemoteRef)
+            ? upstream
+            : null;
     }
 
     private async Task<PullPreflightResult> PreflightPullCoreAsync(
@@ -741,6 +868,33 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         string branchName = GetBranchShortName(localBranchRef);
         string upstreamRef = $"{OriginRefPrefix}{branchName}";
+        if (configuredUpstream is null)
+        {
+            // A branch configuration written before its remote-tracking ref exists (for example by an
+            // interrupted first push or by a branch --set-upstream-to without fetching) is still the branch
+            // this branch follows. Resolve the same configuration HasConfiguredUpstreamAsync accepts rather than
+            // silently falling back to origin/<local branch>.
+            BranchUpstreamConfiguration? configured = await TryGetBranchUpstreamConfigurationAsync(
+                    repository,
+                    runner,
+                    localBranchRef,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (configured is not null)
+            {
+                if (!string.Equals(configured.RemoteName, "origin", StringComparison.Ordinal))
+                {
+                    return new PullFetchTarget(
+                        [],
+                        upstreamRef,
+                        new RemoteOpResult.Failed(Strings.VersionControl_PullUpstreamOnAnotherRemote));
+                }
+
+                branchName = GetBranchShortName(configured.RemoteRef);
+                upstreamRef = $"{OriginRefPrefix}{branchName}";
+            }
+        }
+
         if (configuredUpstream is not null
             && !configuredUpstream.StartsWith(OriginRefPrefix, StringComparison.Ordinal))
         {

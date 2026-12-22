@@ -47,9 +47,8 @@ public sealed class GeometryRenderNode(Geometry.Resource geometry, Brush.Resourc
         Geometry.Resource geometry = geometrySnapshot.Resource;
         Brush.Resource? fill = Fill?.Resource;
         Pen.Resource? pen = Pen?.Resource;
-        Rect strokeBounds = PenHelper.CalculateBoundsWithStrokeCap(
-            geometry.GetRenderBounds(pen),
-            pen);
+        // This is the tight bounding box of the stroked path, including its end caps.
+        Rect strokeBounds = geometry.GetRenderBounds(pen);
         // DrawGeometry always paints the whole fill path, so a pen whose stroke sits inside the fill
         // (negative Offset, a trimmed or dashed outline) must not shrink the declared output.
         Rect bounds = fill is null ? strokeBounds : strokeBounds.Union(geometry.Bounds);

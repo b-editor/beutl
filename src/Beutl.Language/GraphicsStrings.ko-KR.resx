@@ -3251,4 +3251,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>깊이 반전</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>HTML에서 변수 동기화</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>변수 추가</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>변수 없음</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>이 페이지에 선언된 변수가 없습니다.</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(이름 없음)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>페이지 배경</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>페이지 경고 ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>같은 이름의 변수가 이미 존재합니다.</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0이면 장면 크기를 사용합니다.</value>
+  </data>
 </root>

@@ -429,12 +429,16 @@ internal static partial class NativeBrowserFrameTestHost
             <a id="named" href="/file/1" download="named.wav">Named</a>
             <a id="attachment" href="/attachment">Attachment</a>
             <button id="generated">Generate</button>
+            <button id="document">Open document</button>
             <img id="picture" src="/picture.png">
             <a id="open" href="{{files}}/open.wav">Open</a>
             <a id="same" href="{{files}}/same.wav" referrerpolicy="same-origin">Same origin</a>
             <a id="silent" href="{{files}}/silent.wav" rel="noreferrer">Silent</a>
             <button id="nothing">Nothing</button>
             <script>
+            document.getElementById('document').addEventListener('click', () => {
+                location.href = URL.createObjectURL(new Blob(['<title>Wrong page</title>'], {type: 'text/html'}));
+            });
             document.getElementById('generated').addEventListener('click', () => {
                 const link = document.createElement('a');
                 link.href = URL.createObjectURL(new Blob(['generated'], { type: 'audio/wav' }));
@@ -483,6 +487,16 @@ internal static partial class NativeBrowserFrameTestHost
                     Assert.That(saved.Page.Url, Is.EqualTo(vm.CurrentUri.AbsoluteUri));
                     Assert.That(vm.CurrentUri.AbsolutePath, Is.EqualTo("/"));
                 });
+            }
+
+            if (OperatingSystem.IsLinux())
+            {
+                string document = Value(await tools.BrowserFind(selector: "#document", cancellationToken: token)).Matches.Single().Ref;
+                Assert.That((await tools.BrowserDownload(@ref: document, waitSeconds: 2, cancellationToken: token)).Error?.Code,
+                    Is.EqualTo(ErrorCode.BrowserDownloadFailed));
+                Assert.That(Value(await tools.BrowserFind(selector: "#generated", cancellationToken: token)).Matches, Has.Count.EqualTo(1));
+                Assert.That(vm.CurrentUri.AbsoluteUri, Is.EqualTo(server.Urls.Single() + "/"));
+                Assert.That(vm.ErrorMessage.Value, Is.Null);
             }
 
             // Another site learns only what the page lets it.

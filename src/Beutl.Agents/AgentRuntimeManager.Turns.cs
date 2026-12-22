@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using Beutl.Language;
+﻿using Beutl.Language;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Agents;
@@ -171,23 +170,58 @@ public sealed partial class AgentRuntimeManager
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
             thread.ExternalSessionId, thread.ReasoningEffort), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;
-        session.LastUsed = Stopwatch.GetTimestamp();
-        await CloseLeastRecentlyUsedSessionsAsync(cancellationToken).ConfigureAwait(false);
+        Volatile.Write(ref session.LastUsed, Interlocked.Increment(ref _lastUsedSequence));
+        await CloseLeastRecentlyUsedSessionsAsync(cancellationToken, session).ConfigureAwait(false);
         return info;
     }
 
-    private async Task CloseLeastRecentlyUsedSessionsAsync(CancellationToken cancellationToken)
+    private async Task TrimIdleSessionsAsync(Guid threadId)
     {
-        var idle = _sessions.Where(pair => pair.Value is { ProviderOpen: true, Active: null })
-            .OrderByDescending(pair => pair.Value.LastUsed).Skip(MaxIdleProviderSessions).ToArray();
+        if (!TryBeginTrim(out var cancellationToken))
+            return;
+        try
+        {
+            await CloseLeastRecentlyUsedSessionsAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not trim the idle agent sessions after thread {ThreadId} finished.", threadId);
+        }
+        finally
+        {
+            EndTrim();
+        }
+    }
+
+    private async Task CloseLeastRecentlyUsedSessionsAsync(CancellationToken cancellationToken, Session? openingSession = null)
+    {
+        var idle = _sessions.ToArray()
+            .Where(pair => pair.Value is { ProviderOpen: true } session
+                && (session.Active is null || ReferenceEquals(session, openingSession)))
+            .OrderByDescending(pair => ReferenceEquals(pair.Value, openingSession))
+            .ThenByDescending(pair => Volatile.Read(ref pair.Value.LastUsed))
+            .Skip(MaxIdleProviderSessions)
+            .ToArray();
         foreach (var (threadId, session) in idle)
         {
-            if (!await session.Gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+            cancellationToken.ThrowIfCancellationRequested();
+            TaskCompletionSource? closing = null;
+            lock (session.Sync)
+            {
+                if (session is { ProviderOpen: true, Active: null } && session.ClosingIdle is null && session.Gate.Wait(0))
+                {
+                    closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    session.ClosingIdle = closing;
+                }
+            }
+            if (closing is null)
                 continue;
             try
             {
-                if (session is { ProviderOpen: true, Active: null })
-                    await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
+                await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -195,7 +229,12 @@ public sealed partial class AgentRuntimeManager
             }
             finally
             {
-                session.Gate.Release();
+                lock (session.Sync)
+                {
+                    session.ClosingIdle = null;
+                    session.Gate.Release();
+                    closing.TrySetResult();
+                }
             }
         }
     }

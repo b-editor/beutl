@@ -279,7 +279,7 @@ public sealed class SecondLaunchTests
             {
                 Assert.That(late.Action, Is.EqualTo(PackageLinkLaunchAction.StartApplication));
                 Assert.That(late.Broker, Is.Null);
-                Assert.That(watch.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromSeconds(1)), "It waited.");
+                Assert.That(watch.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950)), "It waited (allow 50 ms for timer resolution).");
             });
 
             // The running process ends while it starts, as when it fails.

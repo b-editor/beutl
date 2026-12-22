@@ -7,7 +7,8 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 
 public static class LibraryItemPickerHelper
 {
-    // The confirmed item as what it adds: an object to refer to, or the type for multipleTypeFormat.
+    // The confirmed item as what it adds: an object to refer to, the type for a type-based item, or the
+    // configured library item itself for one that creates a configured instance.
     public static async Task<object?> ShowAsync(
         Control host,
         SelectLibraryItemDialogViewModel selectVm,
@@ -18,6 +19,7 @@ public static class LibraryItemPickerHelper
         return item?.UserData switch
         {
             TargetObjectInfo target => target.Object,
+            SingleTypeLibraryItem single when single.IsConfigured => single,
             SingleTypeLibraryItem single => single.ImplementationType,
             MultipleTypeLibraryItem multi => multi.Types.GetValueOrDefault(multipleTypeFormat),
             _ => null,

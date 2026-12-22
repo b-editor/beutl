@@ -1350,4 +1350,16 @@
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
     <value>No se pudo subir {0}: {1}</value>
   </data>
+  <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
+    <value>Aún no se ha subido a Beutl Hosted Git</value>
+  </data>
+  <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
+    <value>Terminar de subir</value>
+  </data>
+  <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
+    <value>{0} ya tiene un remoto, por lo que Beutl no lo subió: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>Los archivos se subieron, pero no se pudo configurar el upstream de la rama. Elija «Terminar de subir» para reintentar.</value>
+  </data>
 </root>
