@@ -108,7 +108,7 @@ public class CommandPaletteSearchTests
     private static CommandPaletteViewModel CreatePalette(ViewExtension extension)
     {
         MainViewModel main = TestShell.MainViewModel;
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore());
+        var commands = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         commands.Register(MainViewExtension.Instance);
         commands.Register(extension);
 

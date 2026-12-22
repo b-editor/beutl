@@ -196,12 +196,8 @@ public sealed class CommandPaletteService
         var texts = new Dictionary<(Type, string), PaletteSearchText>();
         foreach (Extension extension in LoadPrimitiveExtensionTask.PrimitiveExtensions)
         {
-            IEnumerable<ContextCommandDefinition> definitions = extension switch
-            {
-                ViewExtension view => view.ContextCommands,
-                ToolWindowExtension toolWindow => toolWindow.ContextCommands,
-                _ => []
-            };
+            IEnumerable<ContextCommandDefinition> definitions =
+                extension is IContextCommandSource source ? source.ContextCommands : [];
 
             foreach (ContextCommandDefinition definition in definitions)
             {

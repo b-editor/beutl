@@ -88,7 +88,7 @@ public sealed class PackageManagementTelemetryTests
         return new PackageManager(
             new InstalledPackageRepository(),
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
-            new ContextCommandManager(new ContextCommandSettingsStore()),
+            new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService()),
             apiApplication: null!, services: new Beutl.Editor.Services.EditorServiceRegistry().AddOwned<Beutl.Services.INotificationService>(() => new Beutl.Services.NotificationService()).Add<Beutl.Media.FontManager>(() => TestFonts.Manager).AddOwned(() => new Beutl.Media.Decoding.DecoderRegistry(new())), updateConfig: new Beutl.Configuration.UpdateConfig());
     }
 }

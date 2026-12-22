@@ -1,0 +1,37 @@
+<!doctype html>
+<html data-composition-variables='[
+  {"id":"text","type":"string","default":"rgb(0, 255, 0)"},
+  {"id":"picture","type":"image","default":"green.png"},
+  {"id":"accent","type":"color","default":"#ff00ff"}
+]'>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  div, img { position: absolute; top: 100px; width: 40px; height: 40px; }
+  h1 { margin: 0; }
+</style>
+</head>
+<body>
+<h1 id="title" data-var-text="text">rgb(255, 0, 0)</h1>
+<img data-var-src="picture" src="red.png" style="left: 100px">
+<div style="left: 200px; background: var(--accent)"></div>
+<div id="check" style="left: 300px"></div>
+<script>
+  // What HyperFrames' runtime does for the bindings, written out by the page itself.
+  var v = window.__hyperframes.getVariables();
+  document.querySelectorAll('[data-var-text]').forEach(function (e) { e.textContent = String(v[e.getAttribute('data-var-text')]); });
+  document.querySelectorAll('[data-var-src]').forEach(function (e) { e.setAttribute('src', v[e.getAttribute('data-var-src')]); });
+  Object.keys(v).forEach(function (id) { document.documentElement.style.setProperty('--' + id, String(v[id])); });
+  var title = document.getElementById('title');
+  title.innerHTML = Array.from(title.textContent, function (c) { return '<b>' + c + '</b>'; }).join('');
+  window.__hf = {
+    duration: 1,
+    seek: function (t) {
+      // Green letters of the title's text, or red where the letters were written over.
+      document.getElementById('check').style.background = title.children.length === v.text.length ? title.textContent : 'rgb(255, 0, 0)';
+    }
+  };
+</script>
+</body>
+</html>

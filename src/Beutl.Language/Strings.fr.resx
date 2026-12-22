@@ -3221,9 +3221,6 @@ Résolvez les conflits avec un outil Git externe avant de modifier. Le projet ri
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Définir le dépôt distant…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Définir le dépôt distant</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>À jour</value>
   </data>
@@ -3923,9 +3920,6 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Cet appareil</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Emplacements de stockage</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Impossible d'ouvrir ce service de stockage. Veuillez réessayer.</value>
@@ -4823,9 +4817,6 @@ lorsque l'enregistrement de l'historique est activé.</value>
   </data>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>L'élément sélectionné n'a aucune source vidéo analysable.</value>
-  </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Un décodeur est nécessaire pour analyser la vidéo.</value>
   </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Aucune image vidéo n'a pu être lue.</value>

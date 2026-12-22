@@ -17,6 +17,7 @@ using Beutl.Editor.Components.PathEditorTab.Views;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -33,7 +34,7 @@ public class SpacePanKeyTests
     [AvaloniaTest]
     public async Task Shift_j_reaches_the_shuttle_binding_only_outside_the_graph()
     {
-        var keymap = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var keymap = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         await using var scope = await Scope.CreateAsync(Surface.GraphEditor, keymap);
         var model = (GraphEditorViewModel)scope.View.DataContext!;
         ContextCommandEntry shuttle = TestShell.MainViewModel.ContextCommandManager.GetDefinitions<SceneEditorExtension>()
@@ -203,7 +204,7 @@ public class SpacePanKeyTests
         {
             [PlatformKey()] = new JsonObject { ["editor.playPause"] = new JsonArray("Shift+Space") }
         };
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(keyMap, persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(keyMap, persist: false), new NotificationService());
         manager.Register(SceneEditorExtension.Instance);
         await using var scope = await Scope.CreateAsync(surface, manager);
         Assert.That(scope.View.Focus(), Is.True);

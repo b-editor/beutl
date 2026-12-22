@@ -188,11 +188,10 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         if (string.IsNullOrWhiteSpace(name) || (!string.IsNullOrEmpty(FolderName.Value) && FolderName.Value != _suggestedFolder))
             return;
 
-        string sanitized = new string(name.Where(c => !char.IsControl(c) && !Path.GetInvalidFileNameChars().Contains(c)
-            && c is not ('<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*')).ToArray()).Trim().TrimEnd('.');
+        string sanitized = PortableFileName.RemoveInvalidCharacters(name).Trim().TrimEnd('.');
         if (sanitized.Length == 0)
             return;
-        _suggestedFolder = IsWindowsDeviceName(sanitized) ? $"_{sanitized}" : sanitized;
+        _suggestedFolder = PortableFileName.IsWindowsReservedName(sanitized) ? $"_{sanitized}" : sanitized;
         FolderName.Value = _suggestedFolder;
     }
 
@@ -220,7 +219,7 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
     {
         if (string.IsNullOrWhiteSpace(parent) || !Path.IsPathFullyQualified(parent) || string.IsNullOrWhiteSpace(folder)
             || folder is "." or ".." || folder.Any(char.IsControl) || folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
-            || (OperatingSystem.IsWindows() && (folder.EndsWith('.') || folder.EndsWith(' ') || IsWindowsDeviceName(folder))))
+            || (OperatingSystem.IsWindows() && (folder.EndsWith('.') || folder.EndsWith(' ') || PortableFileName.IsWindowsReservedName(folder))))
             return null;
 
         try
@@ -231,13 +230,6 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         {
             return null;
         }
-    }
-
-    internal static bool IsWindowsDeviceName(string name)
-    {
-        string stem = name.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
-        return stem is "CON" or "PRN" or "AUX" or "NUL"
-            || (stem.Length == 4 && stem[3] is >= '1' and <= '9' && stem[..3] is ("COM" or "LPT"));
     }
 
     public void Dispose()

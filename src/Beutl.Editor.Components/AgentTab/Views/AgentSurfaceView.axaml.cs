@@ -105,7 +105,7 @@ internal sealed partial class AgentSurfaceView : UserControl
     {
         try
         {
-            if (this.FindAncestorOfType<AgentTimelineView>() is not { DataContext: AgentTabViewModel vm })
+            if (AgentLiveCard.FindOwner(this) is not { } vm)
                 return false;
 
             // Without its own action an option goes back to the agent as the user's selection.
@@ -128,7 +128,7 @@ internal sealed partial class AgentSurfaceView : UserControl
     {
         try
         {
-            if (this.FindAncestorOfType<AgentTimelineView>() is not { DataContext: AgentTabViewModel vm })
+            if (AgentLiveCard.FindOwner(this) is not { } vm)
                 return false;
 
             AgentUiSurfaceChoices choices = CurrentChoices;
@@ -145,7 +145,7 @@ internal sealed partial class AgentSurfaceView : UserControl
     }
 
     private Rational GetFrameRate()
-        => this.FindAncestorOfType<AgentTimelineView>() is { DataContext: AgentTabViewModel vm } ? vm.SurfaceFrameRate : new Rational(30, 1);
+        => AgentLiveCard.FindOwner(this)?.SurfaceFrameRate ?? new Rational(30, 1);
 
     private async void OnActionInvoked(AgentUiAction action, Control source)
     {
@@ -168,7 +168,7 @@ internal sealed partial class AgentSurfaceView : UserControl
                 return;
             }
 
-            if (this.FindAncestorOfType<AgentTimelineView>() is { DataContext: AgentTabViewModel vm })
+            if (AgentLiveCard.FindOwner(this) is { } vm)
             {
                 await vm.ExecuteSurfaceActionAsync(action);
                 if (action is AgentUiPromptAction)

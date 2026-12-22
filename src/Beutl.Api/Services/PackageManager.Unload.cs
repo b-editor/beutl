@@ -161,7 +161,7 @@ public sealed partial class PackageManager
             {
                 // Commands are a discoverability surface too. Retire them before waiting so
                 // no new package-owned callback can start while the package is draining.
-                commandManager.UnregisterExtension(ext);
+                commandManager.Unregister(ext);
             }
             catch (Exception ex)
             {

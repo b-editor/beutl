@@ -42,7 +42,7 @@ public sealed class AppRuntimeShutdownTests
         closed.Dispose();
 
         Scene scene = Harness.OpenEditedScene(left);
-        harness.App.ContextCommandManager.RegisterExtension(SceneEditorExtension.Instance);
+        harness.App.ContextCommandManager.Register(SceneEditorExtension.Instance);
         using (Assert.EnterMultipleScope())
         {
             Assert.That(harness.Log, Is.EqualTo(new[] { newest ? "second drained" : "first drained" }), "No hand-off.");

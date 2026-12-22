@@ -11,6 +11,7 @@ using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Extensibility;
 using Beutl.Language;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
 using Microsoft.Extensions.DependencyInjection;
@@ -96,7 +97,7 @@ public sealed partial class SettingsSyncSectionTests
         var packages = new PackageManager(
             new InstalledPackageRepository(),
             new ExtensionProvider(new ExtensionConfig()),
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(files, "keymap.json"))),
+            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(files, "keymap.json")), new NotificationService()),
             apiApplication: null!,
             services: new ServiceCollection().BuildServiceProvider(),
             updateConfig: new UpdateConfig(),

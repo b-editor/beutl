@@ -3483,9 +3483,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>원격 설정…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>원격 설정</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>최신 상태</value>
   </data>
@@ -3903,9 +3900,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>이 장치</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>저장소 위치</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>이 저장소 서비스를 열지 못했습니다. 다시 시도하세요.</value>
@@ -4821,9 +4815,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>선택한 요소에 분석할 수 있는 비디오 소스가 없습니다.</value>
-  </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>비디오를 분석하려면 디코더가 필요합니다.</value>
   </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>비디오 프레임을 읽을 수 없습니다.</value>

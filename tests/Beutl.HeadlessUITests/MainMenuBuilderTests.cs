@@ -17,6 +17,7 @@ using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -749,7 +750,7 @@ public sealed class MainMenuBuilderTests
         await TestReset.ResetShellAsync();
         MainViewModel viewModel = TestShell.MainViewModel;
         Func<ContextCommandManager?>? previous = AppHelper.GetContextCommandManager;
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var commands = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         AppHelper.GetContextCommandManager = () => commands;
         var view = new MainView { DataContext = viewModel };
         var macWindow = new MacWindow { DataContext = viewModel };

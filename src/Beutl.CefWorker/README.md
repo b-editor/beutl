@@ -21,7 +21,9 @@ there, and for each frame calls `seek(t)`, waits for what the seek leaves pendin
 that are seeking), asks Chromium for begin frames until the page has run two animation frames, and copies the next paint
 into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the page draws nothing the pixels are transparent.
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
-page declares in `data-composition-variables`.
+page declares in `data-composition-variables`. The bindings in the markup are applied as HyperFrames applies them, while the
+page loads, so its scripts find them done: `data-var-text`, `data-var-src` on an image, video, audio or source element, and the
+`--id` custom property of each string, number and boolean on the root element, and on a composition whose own `style` sets it.
 
 Chromium runs with `run-all-compositor-stages-before-draw`, so that one begin frame commits, activates and draws what the page
 changed, instead of drawing the last commit first. Without it the two animation frames can be over while a picture that the seek

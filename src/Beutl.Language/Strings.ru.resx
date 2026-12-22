@@ -3221,9 +3221,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Задать удалённый репозиторий…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Задать удалённый репозиторий</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Актуально</value>
   </data>
@@ -3923,9 +3920,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Это устройство</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Расположения хранилища</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Не удалось открыть этот сервис хранения. Повторите попытку.</value>
@@ -4823,9 +4817,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>У выбранного элемента нет видеоисточника, который можно проанализировать.</value>
-  </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Для анализа видео нужен декодер.</value>
   </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Не удалось прочитать ни одного видеокадра.</value>

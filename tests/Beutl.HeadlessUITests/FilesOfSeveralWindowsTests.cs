@@ -91,9 +91,12 @@ public sealed class FilesOfSeveralWindowsTests
         Assert.That(active.Project.Items, Has.Count.EqualTo(1), "The project has it already.");
         Open(free);
         Assert.That(active.Project.Items, Has.Count.EqualTo(2));
-        // The project in the background keeps its own model, as in a single window.
-        Open(SceneOf(background));
-        Assert.That(active.Project.Items, Has.Count.EqualTo(3));
+        // One of a project in the background is shown in that project, as in a single window.
+        windows.Second.MenuBar.OpenFileCore(SceneOf(background));
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => windows.Second.ProjectService.CurrentTransition is null && ShownFile(windows.Second) == SceneOf(background),
+            message: "The project of the scene was not shown.");
+        Assert.That(active.Project.Items, Has.Count.EqualTo(2), "Nothing was added to the project shown before.");
 
         Assert.That(requests, Is.Empty);
 

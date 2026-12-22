@@ -23,8 +23,12 @@ internal abstract class AgentLiveCard : Border
         Build(FindOwner());
     }
 
-    protected AgentTabViewModel? FindOwner()
-        => this.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
+    protected AgentTabViewModel? FindOwner() => FindOwner(this);
+
+    // By the data context, which every host of a card passes down: the timeline and the background work flyout, which
+    // the overlay layer draws outside the timeline.
+    internal static AgentTabViewModel? FindOwner(Visual card)
+        => card.GetVisualAncestors().OfType<Control>().Select(control => control.DataContext)
             .OfType<AgentTabViewModel>().FirstOrDefault();
 
     // attached watches for the object coming back, otherwise for it leaving.

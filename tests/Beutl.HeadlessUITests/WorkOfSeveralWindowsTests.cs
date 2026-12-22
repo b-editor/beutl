@@ -262,7 +262,7 @@ public sealed class WorkOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(own, TwoMainWindows.WriteProject("own"));
         var asked = new List<ICommandWindow>();
         Func<ContextCommandManager?>? before = AppHelper.GetContextCommandManager;
-        var commands = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var commands = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         commands.Register(new EnableVersionControl(asked));
         AppHelper.GetContextCommandManager = () => commands;
         try

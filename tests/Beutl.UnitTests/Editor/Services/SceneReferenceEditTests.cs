@@ -129,8 +129,8 @@ public sealed class SceneReferenceEditTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(SlippableMedia.HasOriginalDuration(element), Is.True);
-            Assert.That(SlippableMedia.GetOriginalDuration(element), Is.EqualTo(Seconds(4)));
+            Assert.That(SlippableMedia.HasOriginalDuration(element, new DecoderRegistry(new())), Is.True);
+            Assert.That(SlippableMedia.GetOriginalDuration(element, new DecoderRegistry(new())), Is.EqualTo(Seconds(4)));
         });
     }
 
@@ -181,7 +181,7 @@ public sealed class SceneReferenceEditTests
         {
             Assert.That(applied, Is.True);
             Assert.That(((ITimeMappedSource)source).OffsetPosition.Value, Is.EqualTo(Seconds(20)));
-            Assert.That(SlippableMedia.Collect(element).Single().Total, Is.Null);
+            Assert.That(SlippableMedia.Collect(element, new DecoderRegistry(new())).Single().Total, Is.Null);
         });
     }
 

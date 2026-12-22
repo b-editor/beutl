@@ -1,5 +1,7 @@
 ﻿using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using Beutl.Media.Html;
 
 namespace Beutl.Editor.Html;
 
@@ -31,7 +33,10 @@ internal enum HtmlClipKind
 /// <param name="IsDurationDeclared">Whether <c>data-duration</c> gives <see cref="Duration"/>.</param>
 /// <param name="TrackIndex"><c>data-track-index</c>, the lane the clip is shown in.</param>
 /// <param name="ZIndex">The <c>z-index</c> that the markup and the style rules of the page give; null for <c>auto</c>.</param>
-/// <param name="Source">The <c>src</c> of a media clip, or the <c>data-composition-src</c> of a nested composition.</param>
+/// <param name="Source">
+/// The <c>src</c> of a media clip, or the default of the variable that its <c>data-var-src</c> names, or the
+/// <c>data-composition-src</c> of a nested composition.
+/// </param>
 /// <param name="MediaStart">Where in the source a media clip starts, in seconds.</param>
 /// <param name="PlaybackRate">The speed of a media clip, 1 for normal.</param>
 /// <param name="Volume">The <c>data-volume</c> of a media clip, 1 for normal.</param>
@@ -103,6 +108,10 @@ internal static partial class HtmlCompositionReader
         var notes = new List<string>();
         HtmlElement? root = FindRoot(document);
         var styles = new HtmlStyles(document);
+        // Read only for a media clip that binds its file to a variable. The first declaration of a variable is the one that a changed
+        // value is written to (HtmlCompositionWriter.SetVariableDefaults), so it is the one that is read here.
+        var variables = new Lazy<IReadOnlyList<HtmlVariableDeclaration>>(() => HtmlVariableDeclaration.Parse(
+            document.Elements.Where(e => !e.IsInert).Select(e => e.GetValue("data-composition-variables") ?? string.Empty)));
 
         var drafts = new List<Draft>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -126,7 +135,7 @@ internal static partial class HtmlCompositionReader
                 break;
             }
 
-            drafts.Add(ReadDraft(element, id, drafts.Count, styles, mediaLength));
+            drafts.Add(ReadDraft(element, id, drafts.Count, styles, variables, mediaLength));
         }
 
         IReadOnlyList<HtmlClipInfo> clips = Resolve(drafts, notes);
@@ -257,7 +266,18 @@ internal static partial class HtmlCompositionReader
         }
     }
 
-    private static Draft ReadDraft(HtmlElement element, string id, int order, HtmlStyles styles, Func<string, double?>? mediaLength)
+    // The file that a media element or a <source> names: the default of the variable of its data-var-src, which is what the page
+    // gives it, when that is a text that is not empty, and else its src.
+    private static string? ReadSource(HtmlElement element, Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables)
+        => element.GetValue("data-var-src")?.Trim() is { Length: > 0 } variable
+           && variables.Value.FirstOrDefault(v => v.Id == variable)?.Default is { ValueKind: JsonValueKind.String } value
+           && value.GetString() is { Length: > 0 } file
+            ? file
+            : element.GetValue("src");
+
+    private static Draft ReadDraft(
+        HtmlElement element, string id, int order, HtmlStyles styles, Lazy<IReadOnlyList<HtmlVariableDeclaration>> variables,
+        Func<string, double?>? mediaLength)
     {
         HtmlClipKind kind = element.Name switch
         {
@@ -269,7 +289,8 @@ internal static partial class HtmlCompositionReader
 
         string? startText = element.GetValue("data-start");
         string? source = kind is HtmlClipKind.Video or HtmlClipKind.Audio or HtmlClipKind.Image
-            ? element.GetValue("src") ?? element.Children.FirstOrDefault(c => c.Name == "source")?.GetValue("src")
+            ? ReadSource(element, variables)
+              ?? (element.Children.FirstOrDefault(c => c.Name == "source") is { } child ? ReadSource(child, variables) : null)
             : element.GetValue("data-composition-src");
         bool isMedia = kind is HtmlClipKind.Video or HtmlClipKind.Audio;
         double? mediaStart = isMedia

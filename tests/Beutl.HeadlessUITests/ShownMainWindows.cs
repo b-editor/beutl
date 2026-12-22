@@ -47,7 +47,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         Runtime.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         // Before a view attaches the keys, as the app registers the commands while it starts.
         if (withKeys)
-            Runtime.ContextCommandManager.RegisterExtension(MainViewExtension.Instance);
+            Runtime.ContextCommandManager.Register(MainViewExtension.Instance);
         TrackWindows(Lifetime);
         Runtime.RegisterExitHandler(Lifetime);
         Lifetime.ShutdownRequested += OnShutdownRequested;

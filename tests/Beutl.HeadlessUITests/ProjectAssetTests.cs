@@ -3,10 +3,12 @@ using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
 using Beutl.AgentHost;
+using Beutl.Animation;
 using Beutl.Editor;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.Views;
+using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Graphics;
 using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
@@ -484,6 +486,27 @@ public sealed class ProjectAssetTests
             Assert.That(Directory.EnumerateFileSystemEntries(previousParent), Is.Empty);
             Assert.That(ReadColor(destination), Is.EqualTo(SKColors.SeaGreen));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task Deleting_a_key_frame_in_the_graph_editor_keeps_asset_cleanup_available()
+    {
+        (Project project, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("Asset key frame");
+        string unused = MakeImage(Path.Combine(new ProjectAssetPaths(project).Resources, "unused.png"), SKColors.Green);
+        var animation = new KeyFrameAnimation<float>();
+        var first = new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 100 } };
+        animation.KeyFrames.Add(first);
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 500 } });
+        var shape = new Beutl.Graphics.Shapes.RectShape();
+        shape.Width.SetKeyFrameAnimation(animation);
+        await TestShell.AddElementAsync(editor, () => shape, default, MediaTime.FromSeconds(2));
+        using var graph = new GraphEditorViewModel(editor, animation, scene.Children.Single());
+
+        Assert.That(graph.DeleteKeyFrames([first]), Is.True);
+
+        ProjectAssetPreview preview = await Assets.PreviewAsync(project, CancellationToken.None);
+        Assert.That(preview.CleanupIssue, Is.Null);
+        Assert.That(preview.Unused.Single(item => item.Path == unused).CanApply(ProjectAssetAction.Quarantine), Is.True);
     }
 
     [AvaloniaTest]

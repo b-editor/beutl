@@ -23,4 +23,24 @@ internal static class ChangeOperationTargets
                 return (null, []);
         }
     }
+
+    // The values an operation keeps for Undo and Redo, or null when it cannot say.
+    public static IEnumerable<object?>? RetainedValues(ChangeOperation operation)
+    {
+        switch (operation)
+        {
+            case IUpdatePropertyValueOperation update:
+                return [update.OldValue, update.NewValue];
+            case ICollectionChangeOperation collection:
+                return collection.Items;
+            case UpdateNodeMemberOperation member:
+                return [member.OldValue, member.NewValue];
+            case UpdateSplineEasingOperation:
+            case UpdateSpringEasingOperation:
+            case CustomOperation { RetainsNoValues: true }:
+                return [];
+            default:
+                return null;
+        }
+    }
 }

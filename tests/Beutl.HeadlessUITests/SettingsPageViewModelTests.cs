@@ -69,6 +69,18 @@ public sealed class SettingsPageViewModelTests
         Assert.That(autoScroll.SelectedIndex, Is.EqualTo((int)config.TimelineAutoScrollMode.Value));
         autoScroll.SelectedIndex = (int)TimelineAutoScrollMode.AlwaysFollow;
         Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow));
+        autoScroll.SelectedIndex = -1;
+        Assert.That(config.TimelineAutoScrollMode.Value, Is.EqualTo(TimelineAutoScrollMode.AlwaysFollow),
+            "No selection writes nothing.");
+
+        var layerSize = Input<ComboBox>(page, SettingsStrings.TimelineLayerSize);
+        TimelineLayerSize[] sizes = [TimelineLayerSize.Small, TimelineLayerSize.Medium, TimelineLayerSize.Large];
+        Assert.That(layerSize.SelectedIndex, Is.EqualTo(Array.IndexOf(sizes, config.TimelineLayerSize.Value)));
+        for (int index = sizes.Length - 1; index >= 0; index--)
+        {
+            layerSize.SelectedIndex = index;
+            Assert.That(config.TimelineLayerSize.Value, Is.EqualTo(sizes[index]));
+        }
     }
 
     [AvaloniaTest]
@@ -149,9 +161,19 @@ public sealed class SettingsPageViewModelTests
             HeadlessTestHelpers.Render(1);
             Assert.That(comboBox.SelectedIndex, Is.EqualTo(1));
 
-            comboBox.SelectedIndex = 5;
-            Assert.That(config.ToneMappingMode.Value, Is.EqualTo(UIToneMappingOperator.FitToDisplay));
+            UIToneMappingOperator[] listed =
+            [
+                UIToneMappingOperator.Auto, UIToneMappingOperator.None, UIToneMappingOperator.Reinhard,
+                UIToneMappingOperator.ACES, UIToneMappingOperator.Hable, UIToneMappingOperator.FitToDisplay
+            ];
+            for (int index = listed.Length - 1; index >= 0; index--)
+            {
+                comboBox.SelectedIndex = index;
+                Assert.That(config.ToneMappingMode.Value, Is.EqualTo(listed[index]));
+            }
 
+            comboBox.SelectedIndex = -1;
+            Assert.That(config.ToneMappingMode.Value, Is.EqualTo(UIToneMappingOperator.Auto), "No selection writes nothing.");
             comboBox.SelectedIndex = 0;
             Assert.That(config.ToneMappingMode.Value, Is.EqualTo(UIToneMappingOperator.Auto));
             HeadlessTestHelpers.Render(3);
@@ -212,6 +234,8 @@ public sealed class SettingsPageViewModelTests
         Input<TextBox>(page, SettingsStrings.FrameCacheMaxSize).Text = "128";
         Input<ComboBox>(page, SettingsStrings.FrameCacheScale).SelectedIndex = (int)FrameCacheConfigScale.Half;
         Input<ComboBox>(page, SettingsStrings.FrameCacheColorType).SelectedIndex = (int)FrameCacheConfigColorType.YUV;
+        Input<ComboBox>(page, SettingsStrings.FrameCacheScale).SelectedIndex = -1;
+        Input<ComboBox>(page, SettingsStrings.FrameCacheColorType).SelectedIndex = -1;
         Input<NumericUpDown>(page, SettingsStrings.NodeCacheMaxPixels).Value = 500_000;
         Input<NumericUpDown>(page, SettingsStrings.NodeCacheMinPixels).Value = 40;
 

@@ -451,6 +451,14 @@ public abstract record HostedListState
 
 public sealed class EditorSettingsPageViewModel : IDisposable
 {
+    // The order the page lists the layer heights in.
+    private static readonly Beutl.Configuration.TimelineLayerSize[] s_timelineLayerSizeOrder =
+    [
+        Beutl.Configuration.TimelineLayerSize.Small,
+        Beutl.Configuration.TimelineLayerSize.Medium,
+        Beutl.Configuration.TimelineLayerSize.Large
+    ];
+
     private readonly CompositeDisposable _disposables = [];
     private readonly EditorConfig _config;
     private readonly SharedMediaFolderService? _sharedMediaFolderService;
@@ -500,13 +508,9 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         IdleUnloadTimeoutMinutes = SettingBinding.Bind(
             config.IdleUnloadTimeoutMinutes, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
 
-        TimelineLayerSize = SettingBinding.Bind(
-            config.TimelineLayerSize.GetObservable().Select(EditorConfig.GetTimelineLayerSizeIndex),
-            config.SetTimelineLayerSizeFromIndex,
-            _disposables);
+        TimelineLayerSize = SettingBinding.BindIndex(config.TimelineLayerSize, s_timelineLayerSizeOrder, _disposables);
 
-        TimelineAutoScrollMode = SettingBinding.Bind(
-            config.TimelineAutoScrollMode, v => (int)v, index => (TimelineAutoScrollMode)index, _disposables);
+        TimelineAutoScrollMode = SettingBinding.BindIndex(config.TimelineAutoScrollMode, _disposables);
 
         TimeDisplayFormat = SettingBinding.BindIndex(config.TimeDisplayFormat, _disposables);
 

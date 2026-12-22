@@ -3221,9 +3221,6 @@ Lösen Sie die Konflikte mit einem externen Git-Werkzeug, bevor Sie bearbeiten. 
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Remote festlegen…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Remote festlegen</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Auf dem neuesten Stand</value>
   </data>
@@ -3923,9 +3920,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Dieses Gerät</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Speicherorte</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Dieser Speicherdienst konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.</value>
@@ -4823,9 +4817,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   </data>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>Das ausgewählte Element hat keine analysierbare Videoquelle.</value>
-  </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Zum Analysieren von Video ist ein Decoder erforderlich.</value>
   </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Es konnten keine Video-Frames gelesen werden.</value>

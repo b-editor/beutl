@@ -11,6 +11,9 @@ public sealed class CustomOperation : ChangeOperation
         _revert = revert ?? throw new ArgumentNullException(nameof(revert));
     }
 
+    // Set where the callbacks keep no values of their own, so that reading the history's references can skip this.
+    internal bool RetainsNoValues { get; init; }
+
     public override void Apply()
     {
         _apply();

@@ -15,7 +15,7 @@ internal static class CommandPaletteTestHost
     {
         var provider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
         var editor = new EditorService(provider, TestShell.CreateEditorServices());
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(new PromptExtension());
         var service = new CommandPaletteService(
             manager, new FixedHandlerProvider(new Handler(execute)), () => null, editor, provider);

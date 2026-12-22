@@ -86,26 +86,10 @@ internal sealed class ProjectAssetReferences
         var historyValues = new List<object?>();
         foreach (ChangeOperation operation in history)
         {
-            switch (operation)
-            {
-                case IUpdatePropertyValueOperation property:
-                    historyValues.Add(property.OldValue);
-                    historyValues.Add(property.NewValue);
-                    break;
-                case ICollectionChangeOperation collection:
-                    historyValues.AddRange(collection.Items);
-                    break;
-                case UpdateNodeMemberOperation member:
-                    historyValues.Add(member.OldValue);
-                    historyValues.Add(member.NewValue);
-                    break;
-                case UpdateSplineEasingOperation:
-                case UpdateSpringEasingOperation:
-                    break;
-                default:
-                    result.Incomplete = true;
-                    break;
-            }
+            if (ChangeOperationTargets.RetainedValues(operation) is { } values)
+                historyValues.AddRange(values);
+            else
+                result.Incomplete = true;
         }
 
         CoreSerializer.Visit(historyValues, visit =>

@@ -539,19 +539,22 @@ public class ProjectSessionActivationTests
             string sharer = await CreateClosedProjectAsync("shared-sharer");
             await TestShell.Project.OpenProject(owner);
             HeadlessTestHelpers.Settle();
-            Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
-            Uri sceneUri = shared.Uri!;
-            MediaTime original = shared.Duration.Value;
+            Project ownerProject = TestShell.Project.CurrentProject.Value!;
+            Uri sceneUri = ownerProject.Items.OfType<Scene>().Single().Uri!;
+            Assert.That(await TestShell.Project.TryCloseProjectAsync(
+                ownerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
             await TestShell.Project.OpenProject(sharer);
             HeadlessTestHelpers.Settle();
             Project sharerProject = TestShell.Project.CurrentProject.Value!;
-            // File > Open adds the scene to the active project, which reads a copy of its own.
+            // File > Open of a scene no loaded project has adds it to the active project, which reads a copy of its own.
             TestShell.MainViewModel.MenuBar.OpenFileCore(sceneUri.LocalPath);
             HeadlessTestHelpers.Settle();
             Assert.That(sharerProject.Items.OfType<Scene>().Count(), Is.EqualTo(2));
 
             await TestShell.Project.OpenProject(owner);
             HeadlessTestHelpers.Settle();
+            Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
+            MediaTime original = shared.Duration.Value;
             Assert.That(TestShell.Editor.TryGetTabItem(shared, out EditorTabItem? tab), Is.True);
             var editor = (EditViewModel)tab!.Context.Value;
             shared.Duration.Value = original + MediaTime.FromSeconds(17);
@@ -1215,6 +1218,53 @@ public class ProjectSessionActivationTests
             {
                 Assert.That(TestShell.Editor.TabItems, Is.EqualTo(tabs));
                 Assert.That(TestShell.Editor.SelectedTabItem.Value, Is.SameAs(selected));
+            });
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // Added to the active project, the scene would be a second model of its file, and the last save would win.
+    [AvaloniaTest]
+    public async Task Opening_the_file_of_a_scene_in_the_background_shows_it_in_its_own_project()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            string first = await CreateClosedProjectAsync("open-file-owner");
+            string second = await CreateClosedProjectAsync("open-file-other");
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            ProjectSession owner = Registry.ActiveSession.Value!;
+            EditorTabItem tab = TestShell.Editor.SelectedTabItem.Value!;
+            var editor = (EditViewModel)tab.Context.Value;
+            Scene scene = editor.Scene;
+            scene.Duration.Value = MediaTime.FromSeconds(73);
+            editor.HistoryManager.Commit();
+            await TestShell.Project.OpenProject(second);
+            HeadlessTestHelpers.Settle();
+            Project other = TestShell.Project.CurrentProject.Value!;
+            ProjectItem[] otherItems = [.. other.Items];
+            string otherFile = File.ReadAllText(second);
+
+            TestShell.MainViewModel.MenuBar.OpenFileCore(scene.Uri!.LocalPath);
+            HeadlessTestHelpers.Settle();
+            Assert.That(other.Items, Is.EqualTo(otherItems), "Nothing was added to the project shown before.");
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => TestShell.Project.CurrentTransition is null
+                      && ReferenceEquals(TestShell.Editor.SelectedTabItem.Value, tab),
+                message: "The scene was not shown in its own project.");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(Registry.ActiveSession.Value, Is.SameAs(owner));
+                Assert.That(tab.Context.Value, Is.SameAs(editor), "The editor that holds the unsaved edit is shown.");
+                Assert.That(editor.Scene.Duration.Value, Is.EqualTo(MediaTime.FromSeconds(73)));
+                Assert.That(TestShell.Editor.TabItems.Count(item => ReferenceEquals(item.Context.Value?.Object, scene)),
+                    Is.EqualTo(1));
+                Assert.That(File.ReadAllText(second), Is.EqualTo(otherFile));
             });
         }
         finally

@@ -386,7 +386,7 @@ public class VersionControlTabViewTests
         var window = new Window { Width = 900, Height = 700 };
         // The tab runs the main window's EnableVersionControl command, which a recorder stands in for.
         Func<ContextCommandManager?>? previousManager = AppHelper.GetContextCommandManager;
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         manager.Register(new EnableVersionControlExtension());
         AppHelper.GetContextCommandManager = () => manager;
         AppHelper.OverrideTopLevel = window;
@@ -850,7 +850,7 @@ public class VersionControlTabViewTests
         var recorder = new EnableRecorder();
         var window = new Window { Width = 1200, Height = 720, DataContext = recorder };
         Func<ContextCommandManager?>? previousManager = AppHelper.GetContextCommandManager;
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         manager.Register(new EnableVersionControlExtension());
         AppHelper.GetContextCommandManager = () => manager;
         AppHelper.OverrideTopLevel = window;
@@ -928,7 +928,7 @@ public class VersionControlTabViewTests
                     cancellation.Token)
                 : flyout.ShowTextInputAsync(
                     anchor,
-                    Strings.VersionControl_SetRemoteTitle,
+                    "Set remote",
                     Strings.VersionControl_RemoteUrl,
                     "https://example.invalid/old.git",
                     cancellation.Token);

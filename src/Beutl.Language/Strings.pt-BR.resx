@@ -3221,9 +3221,6 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Definir remoto…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Definir remoto</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Atualizado</value>
   </data>
@@ -3923,9 +3920,6 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Este dispositivo</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Locais de armazenamento</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Não foi possível abrir este serviço de armazenamento. Tente novamente.</value>
@@ -4823,9 +4817,6 @@ quando o registro do histórico está ativado.</value>
   </data>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>O elemento selecionado não tem origem de vídeo analisável.</value>
-  </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>É necessário um decodificador para analisar o vídeo.</value>
   </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Não foi possível ler nenhum quadro de vídeo.</value>

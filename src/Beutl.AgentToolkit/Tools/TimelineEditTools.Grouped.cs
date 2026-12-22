@@ -31,7 +31,7 @@ public sealed partial class TimelineEditTools
             MediaTime at = ReadFrameTime(scene, timeSeconds, nameof(timeSeconds));
             HashSet<Element> originals = [.. scene.Children];
             DuplicateOutcome outcome = new ElementDuplicateService(history, configuration.EditorConfig)
-                .DuplicateAtClickedPosition(scene, elements, at, layer);
+                .DuplicateAtClickedPosition(scene, elements, at, layer, null);
             // The editor service reports insertion failures as an unsuccessful outcome. Throw here so any
             // work it did before the failure is rolled back by the session transaction.
             if (!outcome.Success) throw ReconcileException.Rejected(Strings.Duplicate_Failed, nameof(elementIds));

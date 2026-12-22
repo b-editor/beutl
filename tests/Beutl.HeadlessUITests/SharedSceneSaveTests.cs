@@ -117,18 +117,21 @@ public class SharedSceneSaveTests
         string sharer = await CreateClosedProjectAsync($"{name}-sharer");
         await TestShell.Project.OpenProject(owner);
         HeadlessTestHelpers.Settle();
-        Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
-        Uri sceneUri = shared.Uri!;
+        Project ownerProject = TestShell.Project.CurrentProject.Value!;
+        Uri sceneUri = ownerProject.Items.OfType<Scene>().Single().Uri!;
+        Assert.That(await TestShell.Project.TryCloseProjectAsync(
+            ownerProject, ProjectService.ProjectCloseIntent.SaveChanges), Is.True);
         await TestShell.Project.OpenProject(sharer);
         HeadlessTestHelpers.Settle();
         Project sharerProject = TestShell.Project.CurrentProject.Value!;
-        // File > Open adds the scene to the active project, which reads a copy of its own.
+        // File > Open of a scene no loaded project has adds it to the active project, which reads a copy of its own.
         TestShell.MainViewModel.MenuBar.OpenFileCore(sceneUri.LocalPath);
         HeadlessTestHelpers.Settle();
         Assert.That(sharerProject.Items.OfType<Scene>().Count(), Is.EqualTo(2));
 
         await TestShell.Project.OpenProject(owner);
         HeadlessTestHelpers.Settle();
+        Scene shared = TestShell.Project.CurrentProject.Value!.Items.OfType<Scene>().Single();
         Assert.That(TestShell.Editor.TryGetTabItem(shared, out EditorTabItem? tab), Is.True);
         var editor = (EditViewModel)tab!.Context.Value;
         MediaTime saved = shared.Duration.Value + MediaTime.FromSeconds(17);

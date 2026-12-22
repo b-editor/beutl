@@ -394,15 +394,10 @@ internal sealed class AppRemoteProjectSources
 
     private static string RepositoryFolderName(string name)
     {
-        char[] invalid = Path.GetInvalidFileNameChars();
-        string sanitized = new string(name
-            .Where(character => !char.IsControl(character)
-                && character is not ('<' or '>' or ':' or '"' or '/' or '\\' or '|' or '?' or '*')
-                && !invalid.Contains(character))
-            .ToArray()).Trim().TrimEnd('.');
+        string sanitized = PortableFileName.RemoveInvalidCharacters(name).Trim().TrimEnd('.');
         if (sanitized.Length == 0)
             return "Repository";
-        return CloneRepositoryDialogViewModel.IsWindowsDeviceName(sanitized) ? $"_{sanitized}" : sanitized;
+        return PortableFileName.IsWindowsReservedName(sanitized) ? $"_{sanitized}" : sanitized;
     }
 
     private bool TryGetHostedClone(Guid id, out string projectFile)

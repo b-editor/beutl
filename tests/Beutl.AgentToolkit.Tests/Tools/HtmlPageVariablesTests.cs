@@ -615,11 +615,11 @@ public sealed class HtmlPageVariablesTests
             Assert.That(html, Does.Contain("<html data-composition-variables='"), "declared on the root element, as HyperFrames documents");
             Assert.That(declarations.Select(d => d.Type).Distinct(), Is.EquivalentTo(new[] { "string", "number", "color", "boolean" }));
             Assert.That(declarations.Select(d => d.Label), Is.All.Not.Null.And.All.Not.Empty);
-            // The page binds as HyperFrames documents, which Beutl does not apply by itself, so the script of the page does.
+            // The page binds its text and its styles as HyperFrames documents, which Beutl applies, so its script reads only what
+            // the markup cannot say.
             Assert.That(script, Does.Contain("window.__hyperframes.getVariables()")
-                .And.Contain("setProperty(`--${id}`, v[id])")
-                .And.Contain("document.querySelectorAll(\"[data-var-text]\")")
-                .And.Contain("e.textContent = v[e.dataset.varText]"));
+                .And.Not.Contain("setProperty")
+                .And.Not.Contain("data-var-text"));
             foreach (HtmlVariableDeclaration declaration in declarations)
             {
                 bool read = declaration.Type switch

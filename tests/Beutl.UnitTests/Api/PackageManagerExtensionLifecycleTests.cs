@@ -8,6 +8,7 @@ using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 using Beutl.UnitTests.TestInfrastructure;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -759,7 +760,7 @@ public class PackageManagerExtensionLifecycleTests
         out ExtensionProvider extensionProvider,
         IServiceProvider? services = null)
     {
-        commandManager = new ContextCommandManager(new ContextCommandSettingsStore());
+        commandManager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
 
         return new PackageManager(
