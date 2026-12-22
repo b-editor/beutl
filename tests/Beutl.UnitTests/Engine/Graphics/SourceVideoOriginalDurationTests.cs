@@ -1,4 +1,5 @@
-﻿using Beutl.Composition;
+﻿using Beutl.Animation;
+using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -43,6 +44,42 @@ public class SourceVideoOriginalDurationTests
     {
         SourceVideo video = CreateSourceVideo();
         video.OffsetPosition.Value = MediaDuration + MediaTime.FromSeconds(secondsPastEnd);
+
+        Assert.That(video.TryGetOriginalDuration(out MediaTime duration, decoders: _decoders), Is.False);
+        Assert.That(duration, Is.EqualTo(MediaTime.Zero));
+    }
+
+    // The offset is in the source's time and the answer is on the timeline.
+    [TestCase(200f, 1.0, 0.5, false)]
+    [TestCase(50f, 1.0, 2.0, false)]
+    [TestCase(200f, 1.0, 0.5, true)]
+    [TestCase(50f, 1.0, 2.0, true)]
+    public void TryGetOriginalDuration_OffsetAndSpeed_ReturnsTimeLeftOnTheTimeline(
+        float speed, double offset, double expected, bool keyframed)
+    {
+        SourceVideo video = CreateSourceVideo();
+        video.OffsetPosition.Value = MediaTime.FromSeconds(offset);
+        if (keyframed)
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { Value = { Value = speed } });
+            video.Speed.SetKeyFrameAnimation(animation);
+        }
+        else
+        {
+            video.Speed.Value = speed;
+        }
+
+        Assert.That(video.TryGetOriginalDuration(out MediaTime duration, decoders: _decoders), Is.True);
+        Assert.That(duration.ToSeconds(), Is.EqualTo(expected).Within(1.0 / 30));
+    }
+
+    [Test]
+    public void TryGetOriginalDuration_OffsetAtMediaEndAtHalfSpeed_ReturnsFalse()
+    {
+        SourceVideo video = CreateSourceVideo();
+        video.Speed.Value = 50;
+        video.OffsetPosition.Value = MediaDuration;
 
         Assert.That(video.TryGetOriginalDuration(out MediaTime duration, decoders: _decoders), Is.False);
         Assert.That(duration, Is.EqualTo(MediaTime.Zero));
