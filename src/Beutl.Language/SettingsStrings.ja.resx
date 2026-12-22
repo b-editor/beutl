@@ -1436,15 +1436,15 @@
     <value>{0} をアップロードできませんでした: {1}</value>
   </data>
   <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
-    <value>Beutl Hosted Git にまだアップロードされていません</value>
+    <value>Beutl Hosted Git へのアップロードが完了していません</value>
   </data>
   <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
-    <value>アップロードを完了</value>
+    <value>アップロードを完了する</value>
   </data>
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
-    <value>{0} にはすでにリモートがあるため、Beutl はアップロードしませんでした: {1}</value>
+    <value>{0} はすでにリモートに接続されているため、アップロードしませんでした: {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
-    <value>ファイルはアップロードされましたが、ブランチの上流を設定できませんでした。再試行するには「アップロードを完了」を選択してください。</value>
+    <value>ファイルはアップロードされましたが、Beutl がアップロード完了を記録できませんでした。「アップロードを完了する」を選択して再試行してください。</value>
   </data>
 </root>

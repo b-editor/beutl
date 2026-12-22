@@ -1440,15 +1440,15 @@
     <value>Could not upload {0}: {1}</value>
   </data>
   <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
-    <value>Not uploaded to Beutl Hosted Git yet</value>
+    <value>Upload to Beutl Hosted Git not finished</value>
   </data>
   <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
-    <value>Finish publishing</value>
+    <value>Finish upload</value>
   </data>
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
-    <value>{0} already has a remote, so Beutl did not upload it: {1}</value>
+    <value>{0} is already connected to a remote, so Beutl didn't upload it: {1}</value>
   </data>
   <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
-    <value>The files were uploaded, but the branch upstream could not be set. Choose Finish publishing to retry.</value>
+    <value>The files were uploaded, but Beutl couldn't record that the upload was complete. Choose Finish upload to retry.</value>
   </data>
 </root>
