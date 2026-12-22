@@ -66,6 +66,19 @@ public class HtmlPictureTimeCefTests
     }
 
     [Test]
+    public async Task A_src_that_the_page_sets_while_the_old_file_is_read_is_not_written_over()
+    {
+        await using HtmlPage page = await OpenAsync("""{"mode":"late"}""");
+        // The first seek leaves a timer that gives the first picture other.gif, which runs while clip.gif is still being read.
+        using (await page.RenderAsync(0.05))
+        {
+        }
+
+        using HtmlPageFrame frame = await page.RenderAsync(0.15);
+        Assert.That(Shown(frame, 1), Is.EqualTo("W"), string.Join("; ", frame.Warnings));
+    }
+
+    [Test]
     public async Task A_still_picture_is_asked_about_and_not_read_again_and_a_file_that_moves_is_read_once()
     {
         await using HtmlPage page = await OpenAsync(variablesJson: null);

@@ -298,7 +298,8 @@ internal sealed class PageSession : IPageEvents
                 var start = timed ? Number(timed.getAttribute('data-start')) || 0 : 0;
                 var url = await still(found[i], await indexAt(found[i], Math.round((t - start) * 1e6)));
                 var held = shown.get(images[i]);
-                if (url === held.src) continue;
+                // A src that the page set while this waited is left as it is: the next seek reads it.
+                if (url === held.src || images[i].getAttribute('src') !== held.src) continue;
                 held.src = url;
                 images[i].src = url;
                 await images[i].decode();
