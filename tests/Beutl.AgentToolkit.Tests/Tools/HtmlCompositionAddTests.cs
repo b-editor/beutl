@@ -551,10 +551,7 @@ public sealed class HtmlCompositionAddTests
     {
         using Beutl.Services.LibraryService library = TypeRegistration.CreateLibraryService();
         DeclarativeExample example = new SchemaGenerator(library).GenerateExamples(nameFilter: "insert-html-composition").Single();
-        int start = example.Description.IndexOf("<!doctype html>", StringComparison.Ordinal);
-        int end = example.Description.IndexOf("</html>", StringComparison.Ordinal) + "</html>".Length;
-        Assert.That(start, Is.GreaterThan(0), "the description holds the file");
-        string html = example.Description[start..end];
+        string html = HtmlPageVariablesTests.SamplePage(example);
         File.WriteAllText(_file, html);
         var patch = (JsonObject)example.Patch.DeepClone();
         patch["Elements"]![0]!["Objects"]![0]![nameof(HtmlClip.Source)] = _file;
@@ -590,6 +587,22 @@ public sealed class HtmlCompositionAddTests
             }
 
             Assert.That(example.Description, Does.Contain($"on row {pageLayer} "), "and where the page stays");
+
+            foreach (string name in expectedNames)
+            {
+                Assert.That(
+                    PageOf(Named(name)).Variables.Select(variable => (variable.Name.Value, variable.GetType().Name)),
+                    Is.EqualTo(new[]
+                    {
+                        ("title", nameof(HtmlTextVariable)),
+                        ("titleSize", nameof(HtmlNumberVariable)),
+                        ("caption", nameof(HtmlTextVariable)),
+                        ("background", nameof(HtmlColorVariable)),
+                        ("logoColor", nameof(HtmlColorVariable)),
+                        ("showLogo", nameof(HtmlBooleanVariable)),
+                    }),
+                    name);
+            }
         }
     }
 
