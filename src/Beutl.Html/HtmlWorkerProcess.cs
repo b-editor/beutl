@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
@@ -251,6 +252,7 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     private async Task StartWorkerAsync(string worker, string launcher, string? hostedWorker, string root, bool sandbox, CancellationToken ct)
     {
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
@@ -689,6 +691,7 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     private void Stop(bool shuttingDown = false)
     {
         Process? process;
@@ -722,6 +725,7 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public void Dispose()
     {
         if (_disposed.IsCancellationRequested)

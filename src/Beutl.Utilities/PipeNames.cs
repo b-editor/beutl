@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -47,11 +48,12 @@ internal static partial class PipeNames
     internal static string ForWorker(string prefix)
     {
         string name = $"{prefix}{Environment.ProcessId}-{Guid.NewGuid():N}";
-        if (OperatingSystem.IsWindows())
-        {
-            return name;
-        }
+        return OperatingSystem.IsWindows() ? name : ForWorkerOnUnix(name, prefix);
+    }
 
+    [UnsupportedOSPlatform("windows")]
+    private static string ForWorkerOnUnix(string name, string prefix)
+    {
         string resolved = Resolve(name);
         bool moved = Path.IsPathRooted(resolved);
         string path = moved ? resolved : Path.Combine(Path.GetTempPath(), RuntimePrefix + name);
@@ -290,6 +292,7 @@ internal static partial class PipeNames
         throw new PlatformNotSupportedException("Only macOS and Linux can examine a folder's owner.");
     }
 
+    [ExcludeFromCodeCoverage(Justification = "macOS-only file attribute lookup; CI coverage runs on Linux.")]
     private static UnixEntry? InspectOnMac(string path)
     {
         const uint ObjectType = 0x00000008; // ATTR_CMN_OBJTYPE

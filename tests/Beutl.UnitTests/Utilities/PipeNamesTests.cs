@@ -104,6 +104,53 @@ public class PipeNamesTests
         }
     }
 
+    [Test]
+    public void A_worker_name_longer_than_a_socket_path_is_moved_to_the_short_folder()
+    {
+        string prefix = "beutl-" + new string('w', 80) + "-";
+        string path = PipeNames.ForWorker(prefix);
+
+        Assert.That(Path.IsPathRooted(path), Is.True);
+        Assert.That(Path.GetDirectoryName(path), Is.Not.EqualTo(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar)));
+        Assert.That(Path.GetFileName(path), Does.StartWith(prefix));
+    }
+
+    [Test]
+    public void Reaping_leaves_names_that_are_not_sockets_of_a_dead_host()
+    {
+        const string prefix = "beutl-ff-";
+        string folder = PipeNames.EnsurePrivateFolder("/tmp", "bt-" + Guid.NewGuid().ToString("N")[..8], UserId);
+        try
+        {
+            string noDash = Path.Combine(folder, prefix + "missing");
+            string badPid = Path.Combine(folder, prefix + "x-" + Guid.NewGuid().ToString("N"));
+            string zeroPid = Path.Combine(folder, prefix + "0-" + Guid.NewGuid().ToString("N"));
+            string badGuid = Path.Combine(folder, prefix + Environment.ProcessId + "-not-a-guid");
+            foreach (string path in new[] { noDash, badPid, zeroPid, badGuid })
+            {
+                File.WriteAllText(path, "kept");
+            }
+
+            PipeNames.ReapWorkerSockets(folder, prefix);
+            PipeNames.ReapWorkerSockets(noDash, prefix);
+
+            Assert.That(new[] { noDash, badPid, zeroPid, badGuid }.All(File.Exists), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
+    public void Unlinking_a_path_that_cannot_be_examined_does_not_throw()
+    {
+        string path = Path.Combine(Path.GetTempPath(), new string('u', 4096));
+
+        Assert.That(() => PipeNames.UnlinkWorkerSocket(path), Throws.Nothing);
+        Assert.That(() => PipeNames.ReapWorkerSockets(path, "beutl-"), Throws.Nothing);
+    }
+
     private static void CheckReaping(string folder, string prefix)
     {
         string PathFor(int pid) => Path.Combine(folder, $"{prefix}{pid}-{Guid.NewGuid():N}");

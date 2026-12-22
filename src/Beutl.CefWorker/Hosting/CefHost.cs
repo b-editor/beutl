@@ -1,4 +1,5 @@
-﻿using Beutl.CefWorker.Interop;
+﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.CefWorker.Interop;
 using Beutl.Html;
 using Beutl.Utilities;
 
@@ -68,6 +69,7 @@ internal static unsafe class CefHost
     }
 
     /// <summary>Starts CEF. Call it on the thread that runs <see cref="CefMainThread"/>.</summary>
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public static AppHandler Initialize(string distributionRoot, string[] processArguments)
     {
         Sandbox = DecideSandbox();
@@ -219,6 +221,7 @@ internal static unsafe class CefHost
 
     // A unique profile is never reopened. Its marker is held until cef_shutdown returns, or until the OS closes
     // this process's handles on a crash. A worker starting at the same time sees either no marker or a busy one.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     internal static FileStream ClaimProfile(string profile)
     {
         var lease = new FileStream(Path.Combine(profile, ProfileMarker), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
@@ -236,6 +239,7 @@ internal static unsafe class CefHost
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     private static void ReapProfiles(string root)
     {
         try
@@ -277,6 +281,7 @@ internal static unsafe class CefHost
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public static void Shutdown()
     {
         CefLibrary.cef_shutdown();
