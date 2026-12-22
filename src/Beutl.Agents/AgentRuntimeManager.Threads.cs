@@ -99,7 +99,13 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
-            return await _store.RewindTurnAsync(projectPath, threadId, turnId, ct).ConfigureAwait(false);
+            return await InTimelineAsync(async () =>
+            {
+                var rewound = await _store.RewindTurnAsync(projectPath, threadId, turnId, ct).ConfigureAwait(false);
+                Guid? throughTurnId = rewound.Timeline.LastOrDefault(entry => entry.TurnId is not null)?.TurnId;
+                NotifyRewound(new AgentThreadRewound(threadId, turnId, throughTurnId));
+                return rewound;
+            }).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task RecordTurnHistoryAsync(string projectPath, AgentTurnHistoryRecorded entry, CancellationToken cancellationToken = default)
