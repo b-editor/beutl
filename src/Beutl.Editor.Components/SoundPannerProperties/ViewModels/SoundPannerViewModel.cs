@@ -6,6 +6,7 @@ using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
@@ -207,7 +208,7 @@ public sealed class SoundPannerViewModel : IPropertyEditorContext, IServiceProvi
         if (changed) Commit();
     }
 
-    public void Commit() => _services?.GetService<HistoryManager>()?.Commit();
+    public void Commit() => _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
 
     public void ReadFromJson(JsonObject json)
     {

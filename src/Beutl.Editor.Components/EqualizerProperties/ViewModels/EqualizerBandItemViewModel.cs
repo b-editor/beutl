@@ -4,6 +4,7 @@ using Beutl.Composition;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
@@ -74,7 +75,7 @@ public sealed class EqualizerBandItemViewModel : IDisposable
 
     public void Commit()
     {
-        _services?.GetService<HistoryManager>()?.Commit();
+        _services?.GetService<HistoryManager>()?.Commit(CommandNames.EditProperty);
     }
 
     public float GetEffectiveValue(IProperty<float> property, MediaTime globalTime)
