@@ -20,7 +20,7 @@ public class EditorContextDocumentedServicesTests
         using var library = new Beutl.Services.LibraryService();
         using var templates = new Beutl.Editor.Services.ObjectTemplateService(new SceneRenderServices(TestShell.FontManager), Path.Combine(workspace, "templates"));
         var tutorials = new Beutl.Services.Tutorials.TutorialServiceHandler(TestShell.Configuration.TutorialConfig);
-        var palettes = new Beutl.Controls.PropertyEditors.ColorPaletteService(null);
+        var palettes = new Beutl.Controls.PropertyEditors.ColorPaletteService(new ColorPaletteServiceTests.TestPreferences());
         var services = TestShell.CreateEditorServices()
             .Add(() => TestShell.Configuration)
             .Add(() => library)

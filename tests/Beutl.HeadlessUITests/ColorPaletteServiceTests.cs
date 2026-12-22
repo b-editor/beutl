@@ -154,12 +154,12 @@ public sealed class ColorPaletteServiceTests
         });
     }
 
-    // Without preferences the user's palettes last this session only, so what is in the project stays there, while
-    // a palette of this session can still go into the project, which keeps it.
+    // While the preferences are not saved the user's palettes last this session only, so what is in the project stays
+    // there, while a palette of this session can still go into the project, which keeps it.
     [Test]
-    public void Without_preferences_nothing_moves_out_of_the_project()
+    public void Without_saved_preferences_nothing_moves_out_of_the_project()
     {
-        var service = new ColorPaletteService(preferences: null);
+        var service = new ColorPaletteService(new TestPreferences(), canSave: false);
         ColorPalette inProject = new("Project", [new PaletteColor(0xFF00FF00)]);
         var project = new TestProjectHost([inProject]);
         using IDisposable attachment = service.AttachProjectHost(project);

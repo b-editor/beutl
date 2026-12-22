@@ -39,6 +39,35 @@ public sealed class DefaultPreferencesTests
     }
 
     [Test]
+    public void A_file_that_cannot_be_read_is_left_as_it_is()
+    {
+        const string content = "{\"Picker.ShowTiles\":\"False\"}";
+        File.WriteAllText(FilePath, content);
+        DefaultPreferences preferences;
+        // Windows refuses a file another handle holds, the other systems one without read permission.
+        using (OperatingSystem.IsWindows()
+                   ? new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None)
+                   : null)
+        {
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(FilePath, UnixFileMode.None);
+            preferences = new DefaultPreferences(FilePath);
+        }
+
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(FilePath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        preferences.Set("Picker.PinnedItems", "[\"Inter\"]");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(preferences.CanSave, Is.False);
+            Assert.That(preferences.Get("Picker.ShowTiles", true), Is.True);
+            Assert.That(preferences.Get("Picker.PinnedItems", "none"), Is.EqualTo("[\"Inter\"]"));
+            Assert.That(File.ReadAllText(FilePath), Is.EqualTo(content));
+        });
+    }
+
+    [Test]
     public void SetWithoutNotifying_saves_the_value_and_raises_nothing()
     {
         var preferences = new DefaultPreferences(FilePath);

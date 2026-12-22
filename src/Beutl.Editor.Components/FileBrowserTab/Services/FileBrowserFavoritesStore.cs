@@ -17,35 +17,20 @@ internal sealed class FileBrowserFavoritesStore
 {
     private const string PreferenceKey = "FileBrowser.Favorites";
 
-    public static FileBrowserFavoritesStore Instance { get; } = CreateDefault();
+    public static FileBrowserFavoritesStore Instance { get; } = new(Preferences.Default);
 
     private readonly ILogger _logger = Log.CreateLogger<FileBrowserFavoritesStore>();
-    private readonly IPreferences? _preferences;
+    private readonly IPreferences _preferences;
     private readonly ObservableCollection<string> _favorites = [];
     private int _suspendDepth;
     private bool _pending;
 
-    internal FileBrowserFavoritesStore(IPreferences? preferences)
+    internal FileBrowserFavoritesStore(IPreferences preferences)
     {
         _preferences = preferences;
         Load();
         Favorites = new ReadOnlyObservableCollection<string>(_favorites);
         _favorites.CollectionChanged += OnCollectionChanged;
-    }
-
-    // Avoid poisoning the static store when preferences cannot be read.
-    private static FileBrowserFavoritesStore CreateDefault()
-    {
-        try
-        {
-            return new FileBrowserFavoritesStore(Preferences.Default);
-        }
-        catch (Exception ex)
-        {
-            Log.CreateLogger<FileBrowserFavoritesStore>()
-                .LogWarning(ex, "Failed to resolve preferences; favorites will not persist this session");
-            return new FileBrowserFavoritesStore(preferences: null);
-        }
     }
 
     public ReadOnlyObservableCollection<string> Favorites { get; }
@@ -122,9 +107,6 @@ internal sealed class FileBrowserFavoritesStore
 
     private void Load()
     {
-        if (_preferences is null)
-            return;
-
         try
         {
             string json = _preferences.Get(PreferenceKey, "[]");
@@ -149,9 +131,6 @@ internal sealed class FileBrowserFavoritesStore
 
     private void Save()
     {
-        if (_preferences is null)
-            return;
-
         try
         {
             _preferences.Set(PreferenceKey, JsonSerializer.Serialize(_favorites.ToArray()));
