@@ -240,6 +240,7 @@ public class SoundPannerEditorTests
         host.Release();
         Assert.That(host.History.UndoCount, Is.EqualTo(1));
         Assert.That(host.History.HasPendingOperations, Is.False);
+        Assert.That(host.History.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.EditProperty));
         host.History.Undo();
         Assert.That(host.Sound.Pan.Value, Is.Zero);
         Assert.That(host.Sound.SurroundPan.Value, Is.EqualTo(20));
