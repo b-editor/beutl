@@ -211,18 +211,23 @@ internal sealed partial class MacOSContextMenu
 
     private void Track()
     {
-        if (!_isCanceled)
+        try
         {
-            _isTracking = true;
-            if (_atPointer)
-                PopUpContextMenu(GetClass("NSMenu"), Selector("popUpContextMenu:withEvent:forView:"), _menu, CreateContextEvent(), _view);
-            else
-                PopUp(_menu, Selector("popUpMenuPositioningItem:atLocation:inView:"), 0, _location, _view);
-            _isTracking = false;
+            if (!_isCanceled)
+            {
+                _isTracking = true;
+                if (_atPointer)
+                    PopUpContextMenu(GetClass("NSMenu"), Selector("popUpContextMenu:withEvent:forView:"), _menu, CreateContextEvent(), _view);
+                else
+                    PopUp(_menu, Selector("popUpMenuPositioningItem:atLocation:inView:"), 0, _location, _view);
+            }
         }
-
-        // There is no synchronization context here, and the handlers of an item may await.
-        Dispatcher.UIThread.Post(Finish, DispatcherPriority.Send);
+        finally
+        {
+            _isTracking = false;
+            // There is no synchronization context here, and the handlers of an item may await.
+            Dispatcher.UIThread.Post(Finish, DispatcherPriority.Send);
+        }
     }
 
     private nint CreateContextEvent()
@@ -284,7 +289,7 @@ internal sealed partial class MacOSContextMenu
         }
         catch
         {
-            // Exceptions must not escape a native callback. The menu then counts as dismissed.
+            // Exceptions must not escape a native callback. Track has posted Finish, so the menu counts as dismissed.
         }
     }
 
