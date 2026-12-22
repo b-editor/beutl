@@ -4,6 +4,7 @@ using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -38,6 +39,13 @@ public sealed class FrameCacheOfSeveralWindowsTests
         using Bitmap bitmap = new(skBitmap);
         using Ref<Bitmap> source = Ref<Bitmap>.Create(bitmap.Clone());
         manager.Add(frame, source);
+    }
+
+    // A preview render still waiting on the render thread would put a frame back after the export's clear.
+    private static void WaitForPreviewRenders()
+    {
+        HeadlessTestHelpers.Settle();
+        RenderThread.Dispatcher.Invoke(static () => { });
     }
 
     private static bool Contains(FrameCacheManager manager, int frame)
@@ -153,6 +161,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("second"));
         EditViewModel first = TwoMainWindows.EditorOf(windows.First);
         EditViewModel second = TwoMainWindows.EditorOf(windows.Second);
+        WaitForPreviewRenders();
         AddCachedFrame(first, 0);
         AddCachedFrame(second, 0);
 
@@ -175,6 +184,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("second"));
         EditViewModel first = TwoMainWindows.EditorOf(windows.First);
         EditViewModel second = TwoMainWindows.EditorOf(windows.Second);
+        WaitForPreviewRenders();
         AddCachedFrame(first, 0);
         AddCachedFrame(second, 0);
 
