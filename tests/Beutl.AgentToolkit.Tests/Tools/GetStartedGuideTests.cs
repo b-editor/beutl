@@ -384,8 +384,8 @@ public sealed class GetStartedGuideTests
     public void The_html_clip_example_adds_an_element_that_draws_the_page()
     {
         var example = new SchemaGenerator(_library).GenerateExamples(nameFilter: "insert-html-clip").Single();
-        string page = Path.Combine(TestWorkspace.CreateDirectory(), "page.html");
-        File.WriteAllText(page, "<!doctype html><title>page</title>");
+        string page = Path.Combine(TestWorkspace.CreateDirectory(), "card.html");
+        File.WriteAllText(page, HtmlPageVariablesTests.SamplePage(example));
         var patch = (JsonObject)example.Patch.DeepClone();
         patch["Elements"]![0]!["Objects"]![0]![nameof(HtmlClip.Source)] = page;
         var scene = new Scene(1280, 720, "Scene");
@@ -401,6 +401,11 @@ public sealed class GetStartedGuideTests
             Assert.That(clip.Source.Value!.Uri.LocalPath, Is.EqualTo(page));
             Assert.That(clip.ClipId.Value, Is.Null);
             Assert.That(added.Length.Value.ToSeconds(), Is.EqualTo(4));
+            Assert.That(clip.Variables.Select(variable => variable.Name.Value), Is.EqualTo(new[] { "title", "titleSize", "accent", "showBar" }));
+            Assert.That(clip.Variables.OfType<HtmlTextVariable>().Single().Value.Value, Is.EqualTo("Launch day"));
+            Assert.That(clip.Variables.OfType<HtmlNumberVariable>().Single().Value.Value, Is.EqualTo(96f));
+            Assert.That(clip.Variables.OfType<HtmlColorVariable>().Single().Value.Value.ToString(), Is.EqualTo("#ff3f34f0"));
+            Assert.That(clip.Variables.OfType<HtmlBooleanVariable>().Single().Value.Value, Is.True);
             Assert.That(new SchemaGenerator(_library).ListExamples(typeFilter: nameof(HtmlClip)).Select(summary => summary.Name),
                 Does.Contain("insert-html-clip"));
         });

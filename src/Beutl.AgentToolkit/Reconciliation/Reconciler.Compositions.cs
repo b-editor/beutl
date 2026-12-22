@@ -10,9 +10,9 @@ namespace Beutl.AgentToolkit.Reconciliation;
 public sealed partial class Reconciler
 {
     // Set for the edit of an agent: an Element that the edit inserts, and that holds a page with timed clips (a composition) and no ClipId,
-    // gets the Elements that a person gets by adding the file to the timeline, in the same step of history. An edit that the toolkit
-    // builds from what the scene already holds, such as a duplicate, and what is read from the scene's files do not: their Elements
-    // are not new media.
+    // gets the Elements that a person gets by adding the file to the timeline, and an HtmlClip that it adds or gives another page gets the
+    // variables that the page declares (Reconciler.PageVariables), in the same step of history. An edit that the toolkit builds from what
+    // the scene already holds, such as a duplicate, and what is read from the scene's files do not: their Elements are not new media.
     internal bool SplitsCompositions { get; init; }
 
     private readonly record struct CompositionSplits(
