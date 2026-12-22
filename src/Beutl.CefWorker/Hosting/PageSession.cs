@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Beutl.CefWorker.Interop;
@@ -1708,6 +1709,7 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PaintAsync(CancellationToken ct)
     {
         var deadline = Stopwatch.StartNew();
@@ -1756,6 +1758,7 @@ internal sealed class PageSession : IPageEvents
     // A paint from the previous seek can arrive after this seek's barrier. The DevTools reply
     // belongs to one capture id, so a late OnPaint cannot supply or overwrite these pixels.
     // Keep sending external frames while Chromium is waiting for a compositor commit.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task CaptureFrameAsync(CancellationToken ct)
     {
         Task<JsonDocument> shot = CallAsync("Page.captureScreenshot", """{"format":"png","optimizeForSpeed":true}""", ct);
@@ -1791,6 +1794,7 @@ internal sealed class PageSession : IPageEvents
 
     // Animated GIF and WebP pages need a compositor turn between seeks (#5826). Leave enough
     // time for the capture to finish so the browser does not drop this external begin frame.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PrepareNextFrameAsync()
     {
         if (!_movingPicture)
@@ -2157,6 +2161,7 @@ internal sealed class PageSession : IPageEvents
 
     // ---- events from CEF, on the CEF thread ----
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     unsafe void IPageEvents.OnPaint(int type, void* buffer, int width, int height)
     {
         if (s_trace)
