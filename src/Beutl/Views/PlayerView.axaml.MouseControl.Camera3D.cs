@@ -1238,10 +1238,15 @@ public partial class PlayerView
 
         private void CommitEdit()
         {
-            foreach (IProperty follower in _followers)
-                ViewModel.InvalidateFollowerFrames(follower);
-            _followers.Clear();
+            InvalidateFollowers();
             EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+        }
+
+        private void InvalidateFollowers()
+        {
+            foreach (IProperty follower in _followers)
+                ViewModel.InvalidateElementFrames(follower);
+            _followers.Clear();
         }
 
         // Input and timer callbacks can run before the UI-side IsPlaying subscription is delivered.
@@ -1270,6 +1275,9 @@ public partial class PlayerView
                 return;
             }
 
+            // An overriding camera is not the document's, so it has nothing to record.
+            using IDisposable? step = _isCameraOverride ? null : View._cameraWheelEdit.Enter(EditViewModel.HistoryManager);
+
             // Orthographic cameras zoom by scaling their view width rather than dollying along forward.
             if (_camera is OrthographicCamera ortho)
             {
@@ -1289,7 +1297,9 @@ public partial class PlayerView
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
-                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
+                        if (step is not null)
+                            InvalidateUncommittedFrames(editedWidth);
+                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth) && step is null)
                             CommitEdit();
                     }
                 }
@@ -1319,13 +1329,27 @@ public partial class PlayerView
             }
             else
             {
+                if (step is not null)
+                    InvalidateUncommittedFrames(editedPosition, editedTarget);
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
-                if (wrote)
+                if (wrote && step is null)
                     CommitEdit();
             }
 
             e.Handled = true;
+        }
+
+        // Nothing commits until the wheel rests, so the frames go now, before the write queues a render.
+        private void InvalidateUncommittedFrames(params ReadOnlySpan<IProperty?> edited)
+        {
+            foreach (IProperty? property in edited)
+            {
+                if (property is not null)
+                    ViewModel.InvalidateElementFrames(property);
+            }
+
+            InvalidateFollowers();
         }
 
         public void OnKeyDown(KeyEventArgs e)
