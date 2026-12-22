@@ -172,9 +172,29 @@ public abstract partial class GraphNode : EngineObject
         {
             foreach (JsonObject itemJson in itemsArray.OfType<JsonObject>())
             {
-                if (CoreSerializer.DeserializeFromJsonObject(itemJson, typeof(TPort)) is TPort port)
+                if (CoreSerializer.DeserializeFromJsonObject(itemJson, typeof(TPort)) is not TPort port)
+                {
+                    continue;
+                }
+
+                // base.Deserialize already matched a port of the same name. A port renamed on a
+                // retained node keeps its Id and object, so update it in place rather than append
+                // a second port with the same Id.
+                INodeMember incoming = port;
+                INodeMember? existing = Items.OfType<INodeMember>().FirstOrDefault(item =>
+                    item.Id.Value == incoming.Id.Value
+                    && item is TPort
+                    && item.GetType() == incoming.GetType());
+                if (existing is null)
                 {
                     Items.Add(port);
+                }
+                else if (itemJson.TryGetPropertyValue(nameof(INodeMember.Name), out JsonNode? nameNode)
+                    && nameNode is JsonValue nameValue
+                    && nameValue.TryGetValue(out string? savedName)
+                    && !string.Equals(existing.Name.Value, savedName, StringComparison.Ordinal))
+                {
+                    CoreSerializer.PopulateFromJsonObject((ICoreSerializable)existing, itemJson);
                 }
             }
         }

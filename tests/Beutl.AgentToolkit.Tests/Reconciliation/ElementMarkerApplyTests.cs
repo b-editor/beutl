@@ -118,6 +118,26 @@ public sealed class ElementMarkerApplyTests
     }
 
     [Test]
+    public void An_invalid_retained_element_is_rejected_before_removed_siblings_go()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (Element element, _, _) = AddMarkedElement(session);
+        Element sibling = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(2), "sibling.belm");
+        JsonObject desired = session.Documents.Read(session.Scene);
+        JsonArray elements = desired["Elements"]!.AsArray();
+        JsonObject elementJson = elements.OfType<JsonObject>()
+            .Single(item => item[nameof(CoreObject.Id)]?.GetValue<string>() == element.Id.Value.ToString());
+        JsonObject siblingJson = elements.OfType<JsonObject>()
+            .Single(item => item[nameof(CoreObject.Id)]?.GetValue<string>() == sibling.Id.Value.ToString());
+        elements.Remove(siblingJson);
+        elementJson[nameof(Element.Markers)] = JsonNode.Parse("[null]");
+
+        Assert.That(() => session.Documents.Write(session.Scene, desired), Throws.InstanceOf<ReconcileException>());
+        Assert.That(session.Scene.Children, Is.EqualTo(new[] { element, sibling }).Using<Element>(ReferenceEquals));
+    }
+
+    [Test]
     public void Apply_edit_patch_adding_first_marker_mints_id_and_reports_created_ids()
     {
         using var source = new FileSessionSource(TestFonts.Manager);

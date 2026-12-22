@@ -3,7 +3,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -94,7 +96,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ValidateChangedAnimationValues(sandbox, currentDocument, desiredDocument, validation);
 
         var changes = new List<ChangeSetEntry>();
-        CompareObject(new ObjectLookup(session.Root), currentDocument, desiredDocument, "$", changes, validation);
+        var appliedObjects = new Lazy<Dictionary<Guid, JsonObject>>(() => IndexObjectsById(session.Documents.Read(sandbox.Root)));
+        CompareObject(new ObjectLookup(session.Root), appliedObjects, currentDocument, desiredDocument, "$", changes, validation);
         if (honorLocks)
         {
             ThrowIfLockedChanges(session, sandbox.Root, currentDocument);
@@ -108,6 +111,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         ValidateChangedElementTimelines(sandbox, changes, validation);
         ValidateChangedObjectTimelines(sandbox, changes, validation);
         ValidateSceneInvariants(sandbox.Root, validation);
+        WarnAboutRemovedInputs(session.Root, sandbox, validation);
         ValidateMarkers(session.Root, sandbox.Root, currentDocument, desiredDocument, validation);
         AddRelativeKeyFrameRangeWarnings(desiredDocument, validation);
 
@@ -121,6 +125,39 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         }
 
         return new ReconcilePlan(changes, validation) { KeptIds = matches.Kept };
+    }
+
+    private static void WarnAboutRemovedInputs(CoreObject root, ObjectLookup sandbox, List<ValidationOutcome> validation)
+    {
+        if (root is not Scene scene || scene.Inputs.Count == 0) return;
+
+        // Check the final graph so an edit can remove the input and retarget its followers together.
+        HashSet<Guid> removed = scene.Inputs.Select(input => input.Holder.Value)
+            .OfType<EngineObject>().Select(holder => holder.Id.Value)
+            .Where(id => sandbox.Find(id) is null).ToHashSet();
+        if (removed.Count == 0) return;
+
+        foreach (CoreObject owner in ChildObjects.Walk(sandbox.Root).OfType<CoreObject>())
+        {
+            foreach (IExpressionProperty property in owner.Properties.OfType<IExpressionProperty>())
+            {
+                if (property.Expression is not { } expression)
+                {
+                    continue;
+                }
+
+                Guid holderId;
+                bool follows = expression is IReferenceExpression link
+                    ? removed.Contains(holderId = link.ObjectId)
+                    : PropertyPaths.TryParseGetPropertyCode(expression.ExpressionString, property.ValueType, out holderId, out _)
+                      && removed.Contains(holderId);
+                if (!follows) continue;
+
+                validation.Add(ValidationOutcome.Warning(holderId,
+                    $"Property {owner.Id.Value}.{property.Name} still follows removed scene input holder {holderId}.",
+                    options: null, "Remove or replace this property's expression to restore its value."));
+            }
+        }
     }
 
     private static void ThrowIfMalformedTypedObjects(JsonObject desiredDocument, JsonObject currentDocument)

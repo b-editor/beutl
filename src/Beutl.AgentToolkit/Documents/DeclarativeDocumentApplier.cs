@@ -13,6 +13,8 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
 using Beutl.Media;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -136,6 +138,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (!isNew)
                 {
                     StripUnchangedMediaTimeProperties(target, payload);
+                    if (target is Connection)
+                    {
+                        JsonObject current = SerializeCurrent(target);
+                        foreach (string key in new[] { nameof(Connection.Input), nameof(Connection.Output) })
+                        {
+                            if (JsonNode.DeepEquals(current[key], payload[key])) payload.Remove(key);
+                        }
+                    }
                 }
 
                 NormalizeRegisteredPropertyValues(target, payload);
@@ -625,6 +635,33 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         payload.Remove("Expressions");
         payload.Remove("Uri");
 
+        // A new graph deserializes as a unit. Reconcile the two lists of a live graph by Id below.
+        if (!isNew && target is GraphModel)
+        {
+            payload.Remove(nameof(GraphModel.Nodes));
+            payload.Remove(nameof(GraphModel.AllConnections));
+        }
+
+        if (!isNew && target is GraphNode)
+        {
+            JsonObject current = SerializeCurrent(target);
+            // Nodes populate their own ports and backing objects. Re-reading one can replace
+            // its brushes or drop its resolved port references even when nothing changed.
+            foreach ((string key, JsonNode? value) in current)
+            {
+                if (value is JsonArray or JsonObject && JsonNode.DeepEquals(value, payload[key]))
+                    payload.Remove(key);
+            }
+        }
+
+        // GroupNode saves its nested GraphGroup under a custom key. Apply it through the
+        // same identity-aware path as the root graph instead of replacing its nodes.
+        if (!isNew && target is GroupNode group && payload["node-tree"] is JsonObject inner)
+        {
+            payload.Remove("node-tree");
+            ApplyCoreObject(group.Group.Value, inner);
+        }
+
         // A list saved as a base field, like GraphNode.Items, stays in the payload: its owner reads it, as a node its ports by name.
         foreach (IListProperty listProperty in target.Properties.OfType<IListProperty>().Where(list => !target.IsBaseField(list)))
         {
@@ -670,6 +707,26 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
             {
                 // A new model that brings its own children keeps them; only its untouched scale is initialized.
                 modelAfterPopulate.ApplyInitialFileUnits();
+            }
+        }
+
+        if (!isNew && target is GraphModel graph)
+        {
+            // Ports and links refer to one another. Resolve them only after both lists are attached.
+            // A port omitted from the populate above is still an endpoint in the live graph.
+            var scope = new JsonSerializationContext(graph.GetType(), options: CreateOptions(graph));
+            using (ThreadLocalSerializationContext.Enter(scope))
+            {
+                if (desired.TryGetPropertyValue(nameof(GraphModel.Nodes), out JsonNode? nodes))
+                    ApplyIdentityList(graph.Nodes, typeof(GraphNode), graph.Nodes.Name, RequireArrayMember(nodes, graph.Nodes.Name), graph);
+                if (desired.TryGetPropertyValue(nameof(GraphModel.AllConnections), out JsonNode? connections))
+                    ApplyIdentityList(graph.AllConnections, typeof(Connection), graph.AllConnections.Name,
+                        RequireArrayMember(connections, graph.AllConnections.Name), graph);
+
+                var members = new JsonSerializationContext(typeof(NodeMember), scope);
+                foreach (NodeMember port in graph.Nodes.SelectMany(node => node.EnumerateMembers()).OfType<NodeMember>())
+                    members.AfterDeserialized(port);
+                scope.AfterDeserialized(graph);
             }
         }
 
