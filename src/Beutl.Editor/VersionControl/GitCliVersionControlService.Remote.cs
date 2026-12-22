@@ -163,11 +163,24 @@ internal sealed partial class GitCliVersionControlService
                         GitCommandOptions.Local,
                         cancellationToken)
                     .ConfigureAwait(false);
-                string[] records = configured.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries);
-                for (int i = 0; i + 1 < records.Length; i += 2)
+                string[] records = configured.Stdout.Split('\0');
+                int recordCount = records.Length;
+                if (recordCount > 0 && records[^1].Length == 0)
+                    recordCount--;
+                if (recordCount % 2 != 0)
+                {
+                    throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+                }
+
+                for (int i = 0; i < recordCount; i += 2)
                 {
                     string origin = records[i];
                     string originUrl = records[i + 1];
+                    if (origin.Length == 0)
+                    {
+                        throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+                    }
+
                     if (localConfigPath is not null && origin.StartsWith("file:", StringComparison.Ordinal))
                     {
                         string file = origin[5..];
@@ -181,6 +194,11 @@ internal sealed partial class GitCliVersionControlService
                             // The final local --replace-all write removes this entry.
                             continue;
                         }
+                    }
+
+                    if (originUrl.Length == 0)
+                    {
+                        throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
                     }
 
                     if (!string.Equals(originUrl, url, StringComparison.Ordinal))
