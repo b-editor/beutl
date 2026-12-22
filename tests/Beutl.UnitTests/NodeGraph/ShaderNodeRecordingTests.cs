@@ -1079,6 +1079,25 @@ public class ShaderNodeRecordingTests
         Assert.That(monitor.Value, Is.Null);
     }
 
+    // A node that forgets its error monitor fails only once a picture made from it does.
+    [Test]
+    public void EveryNodeThatMakesAPictureHasAnErrorMonitor()
+    {
+        Type[] types = [.. typeof(ShaderImageProducerNode).Assembly.GetTypes().Where(type => !type.IsAbstract
+            && (type.IsAssignableTo(typeof(ShaderImageProducerNode)) || type.IsAssignableTo(typeof(ShaderLoopNode))))];
+
+        Assert.That(types, Is.SupersetOf(new[] { typeof(ShaderImageNode), typeof(ShaderRepeatNode) }));
+        Assert.Multiple(() =>
+        {
+            foreach (Type type in types)
+            {
+                object node = Activator.CreateInstance(type)!;
+                object? error = node is ShaderImageProducerNode image ? image.Error : ((ShaderLoopNode)node).Error;
+                Assert.That(error, Is.Not.Null, type.Name);
+            }
+        });
+    }
+
     private static void Rebuild(GraphModel graph, GraphSnapshot snapshot)
     {
         snapshot.MarkDirty();
