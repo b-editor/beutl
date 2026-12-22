@@ -396,24 +396,6 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         return false;
     }
 
-    public bool TryDisconnect(GraphModel graph, INodePort port1, INodePort port2, Connection? hint = null)
-    {
-        ArgumentNullException.ThrowIfNull(graph);
-        ArgumentNullException.ThrowIfNull(port1);
-        ArgumentNullException.ThrowIfNull(port2);
-        if (!IsEditable(graph)) return false;
-
-        Connection? connection = hint;
-        if (connection is null
-            && SortPortDirection(port1, port2, out IInputPort? input, out IOutputPort? output))
-        {
-            connection = graph.AllConnections.FirstOrDefault(
-                c => c.Input.Value.Id == input.Id.Value && c.Output.Value.Id == output.Id.Value);
-        }
-
-        return connection != null && DisconnectConnectionCore(graph, connection);
-    }
-
     public bool DisconnectAll(GraphModel graph, INodePort port)
     {
         ArgumentNullException.ThrowIfNull(graph);

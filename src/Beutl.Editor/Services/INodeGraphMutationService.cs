@@ -68,11 +68,6 @@ public interface INodeGraphMutationService
         GraphNode node1, INodePort? port1,
         GraphNode node2, INodePort? port2);
 
-    /// <summary>Disconnects a specific connection — <paramref name="hint"/> wins
-    /// when supplied, otherwise it is looked up by matching the two port ids.
-    /// Commits <c>DisconnectPort</c> on success.</summary>
-    bool TryDisconnect(GraphModel graph, INodePort port1, INodePort port2, Connection? hint = null);
-
     /// <summary>Disconnects every connection on the port (output / list / input
     /// variants). Commits <c>DisconnectPort</c> when at least one was severed.</summary>
     bool DisconnectAll(GraphModel graph, INodePort port);
