@@ -54,6 +54,7 @@ public sealed partial class EditViewModel
     private readonly HashSet<string> _pendingProxyInvalidations = new(StringComparer.Ordinal);
     private bool _proxyInvalidationScheduled;
     private volatile bool _disposed;
+    private readonly ReadOnlyReactivePropertySlim<bool> _isOnScreen;
 
     internal bool IsDisposingOrDisposed => _disposed;
 
@@ -122,16 +123,35 @@ public sealed partial class EditViewModel
             .DisposeWith(_disposables)!;
 
         EditorConfig config = this.GetRequiredService<GlobalConfiguration>().EditorConfig;
+        _isOnScreen = editorService.IsSelectedEditor(this)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables)!;
+        FrameCacheBudget frameCacheBudget = editorService.FrameCacheBudget;
 
         // Derived from Renderer so the swap is ordered: cache subscribers see the new Renderer.
         FrameCacheManager = Renderer
-            .Select(r => new FrameCacheManager(r.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize())
+            .Select(r =>
             {
-                IsEnabled = config.IsFrameCacheEnabled.Value
+                var cache = new FrameCacheManager(
+                    r.FrameSize, CreateFrameCacheOptions(), CreateFrameCacheMaxSize(), frameCacheBudget)
+                {
+                    IsEnabled = config.IsFrameCacheEnabled.Value
+                };
+                frameCacheBudget.SetOnScreen(cache, _isOnScreen.Value);
+                return cache;
             })
             .DisposePreviousValue()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables)!;
+        _isOnScreen.Skip(1)
+            .Subscribe(onScreen =>
+            {
+                if (_disposed || FrameCacheManager.Value is not { IsDisposed: false } cache)
+                    return;
+
+                frameCacheBudget.SetOnScreen(cache, onScreen);
+            })
+            .DisposeWith(_disposables);
         // Each renderer brings its own compositor. A replaced one is disposed and reports no more.
         Renderer.Subscribe(renderer =>
         {

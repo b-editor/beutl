@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using System.Text.Json.Nodes;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -131,11 +132,45 @@ public sealed class PropertyEditorResolverTests
         Assert.That(node, Is.TypeOf<StringEditorViewModel>());
     }
 
+    [AvaloniaTest]
+    public void A_declined_context_lets_a_later_editor_take_the_property()
+    {
+        var declinedContexts = new List<TestContext>();
+        var incompatible = new TestEditors(r => r.Register<string?, TestContext>(
+            _ =>
+            {
+                var context = new TestContext();
+                declinedContexts.Add(context);
+                return context;
+            },
+            _ => new Border(),
+            new PropertyEditorOptions { CreateListItemControl = _ => new Border() }));
+        var compatible = new TestEditors(r => r.Register<string?, ValueEditorViewModel<string?>>(
+            p => new(p),
+            _ => new Border(),
+            new PropertyEditorOptions { CreateListItemControl = _ => new Border() }));
+
+        using IPropertyEditorContext? context = Resolve(
+            [PropertyEditorExtension.Instance, compatible, incompatible],
+            PropertyEditorSurface.ListItem,
+            accept: static candidate => candidate is PropertyEditorViewModel);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(context, Is.TypeOf<ValueEditorViewModel<string?>>());
+            Assert.That(declinedContexts, Has.Count.EqualTo(1));
+            Assert.That(declinedContexts[0].Disposed, Is.True);
+        });
+    }
+
     private static IPropertyEditorContext? Resolve(
-        PropertyEditorExtension[] extensions, PropertyEditorSurface surface = PropertyEditorSurface.Panel)
+        PropertyEditorExtension[] extensions,
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel,
+        Func<IPropertyEditorContext, bool>? accept = null)
     {
         var effect = new SKSLScriptEffect();
-        return PropertyEditorResolver.CreateContext(PropertyAdapterFactory.CreateAdapter(effect.Script, effect), extensions, surface);
+        return PropertyEditorResolver.CreateContext(
+            PropertyAdapterFactory.CreateAdapter(effect.Script, effect), extensions, surface, accept: accept);
     }
 
     private sealed class TestEditors(Action<PropertyEditorRegistry> register) : PropertyEditorExtension
@@ -148,5 +183,26 @@ public sealed class PropertyEditorResolverTests
         protected override string ToEdit(string? value) => value ?? string.Empty;
 
         protected override string? FromEdit(string edit) => edit;
+    }
+
+    private sealed class TestContext : IPropertyEditorContext
+    {
+        public PropertyEditorExtension Extension => PropertyEditorExtension.Instance;
+
+        public bool Disposed { get; private set; }
+
+        public void Accept(IPropertyEditorContextVisitor visitor)
+        {
+        }
+
+        public void Dispose() => Disposed = true;
+
+        public void ReadFromJson(JsonObject json)
+        {
+        }
+
+        public void WriteToJson(JsonObject json)
+        {
+        }
     }
 }

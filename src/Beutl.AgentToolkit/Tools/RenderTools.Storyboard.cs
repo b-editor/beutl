@@ -16,7 +16,8 @@ public sealed partial class RenderTools
         IReadOnlyList<ResolvedStoryboardFrame> resolvedShots,
         string normalizedDirectory,
         string safeBasename,
-        bool confirmOverwrite)
+        bool confirmOverwrite,
+        IReadOnlyList<string> unloadedWarnings)
     {
         var plannedShots = new List<(ResolvedStoryboardFrame Shot, string ResolvedPath)>(resolvedShots.Count);
         for (int i = 0; i < resolvedShots.Count; i++)
@@ -33,7 +34,14 @@ public sealed partial class RenderTools
         string contactSheetPath = Path.Combine(normalizedDirectory, $"{safeBasename}-contact-sheet.png");
         string resolvedContactSheetPath = ToolPaths.ResolveForWrite(contactSheetPath, "outputDirectory");
         destructiveGuard.EnsureOverwriteAllowed(resolvedContactSheetPath, confirmOverwrite);
-        return new StoryboardRenderPlan(scene, fonts, renderScale, plannedShots, resolvedContactSheetPath, confirmOverwrite);
+        return new StoryboardRenderPlan(
+            scene,
+            fonts,
+            renderScale,
+            plannedShots,
+            resolvedContactSheetPath,
+            confirmOverwrite,
+            unloadedWarnings);
     }
 
     private async Task<StoryboardRenderOutcome> RenderStoryboardFramesAsync(
@@ -53,6 +61,8 @@ public sealed partial class RenderTools
         var renderedShots = new List<RenderStoryboardShot>(plan.Shots.Count);
         var eyeTraceFrames = new List<StoryboardEyeTraceFrame>(plan.Shots.Count);
         var warnings = new RenderWarningSet();
+        // Said before any frame's warnings so that the cap of a result cannot leave it out.
+        warnings.AddRange(plan.UnloadedWarnings);
 
         // Each still is written on the thread pool while the next frame renders, and leaves a scaled-down copy
         // for the contact sheet, which is then drawn from memory.
@@ -511,5 +521,6 @@ public sealed partial class RenderTools
         float RenderScale,
         IReadOnlyList<(ResolvedStoryboardFrame Shot, string ResolvedPath)> Shots,
         string ContactSheetPath,
-        bool ConfirmOverwrite);
+        bool ConfirmOverwrite,
+        IReadOnlyList<string> UnloadedWarnings);
 }

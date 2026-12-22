@@ -281,6 +281,10 @@ public sealed class HeadlessExtensionTypesTests
 
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         OpenProjectResponse opened = (await CallAsync<OpenProjectResponse>(server, "open_project", new() { ["path"] = projectPath })).Value!;
+        RenderStillResponse rendered = (await CallAsync<RenderStillResponse>(
+            server,
+            "render_still",
+            new() { ["outputPath"] = Path.Combine(Path.GetDirectoryName(projectPath)!, "still.png"), ["timeSeconds"] = 0.5 })).Value!;
 
         Assert.Multiple(() =>
         {
@@ -291,6 +295,11 @@ public sealed class HeadlessExtensionTypesTests
             Assert.That(opened.RecoveryIncidents[0].Reason, Is.EqualTo("TypeNotFound"));
             Assert.That(opened.Warnings, Has.Count.EqualTo(1));
             Assert.That(opened.Warnings[0], Does.Contain("Test.UiBound 1.0.0 (1 object(s);").And.Not.Contain("not installed"));
+            // The render of the active element reports once that it left that object out, naming the package.
+            Assert.That(rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
+                Has.Exactly(1).Contains("Test.UiBound 1.0.0 (1 object(s);"));
+            Assert.That(rendered.Warnings.Where(static warning => warning.StartsWith("The render left out")),
+                Has.None.Contains("not installed"));
         });
     }
 

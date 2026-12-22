@@ -14,6 +14,15 @@ internal sealed unsafe partial class VulkanContext
     private const ImageUsageFlags ImportedImageUsage =
         ImageUsageFlags.SampledBit | ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit;
 
+    // Synchronizes background Win32 external-memory imports/releases with VulkanContext.Dispose() so that
+    // GraphicsContextFactory.Shutdown() never destroys the VkDevice or VkInstance while a background thread
+    // is probing, importing, or freeing an external image.
+    private readonly object _externalImportGate = new();
+    private int _activeExternalImports;
+    private bool _externalImportsClosed;
+    private int _activeExternalReleases;
+    private bool _externalReleasesClosed;
+
     // 0 is not asked yet, 1 yes, 2 no.
     private int _win32TextureImport;
 
@@ -21,6 +30,82 @@ internal sealed unsafe partial class VulkanContext
     private KhrExternalMemoryWin32? _externalMemoryWin32;
     private PhysicalDeviceMemoryProperties _cachedMemoryProperties;
     private bool _hasCachedMemoryProperties;
+
+    private bool TryBeginExternalImport()
+    {
+        lock (_externalImportGate)
+        {
+            if (_disposed || _externalImportsClosed)
+            {
+                return false;
+            }
+
+            _activeExternalImports++;
+            return true;
+        }
+    }
+
+    private void EndExternalImport()
+    {
+        lock (_externalImportGate)
+        {
+            if (--_activeExternalImports == 0 && _externalImportsClosed)
+            {
+                Monitor.PulseAll(_externalImportGate);
+            }
+        }
+    }
+
+    private bool TryBeginExternalRelease()
+    {
+        lock (_externalImportGate)
+        {
+            if (_externalReleasesClosed)
+            {
+                return false;
+            }
+
+            _activeExternalReleases++;
+            return true;
+        }
+    }
+
+    private void EndExternalRelease()
+    {
+        lock (_externalImportGate)
+        {
+            if (--_activeExternalReleases == 0 && _externalReleasesClosed)
+            {
+                Monitor.PulseAll(_externalImportGate);
+            }
+        }
+    }
+
+    /// <summary>Blocks new background external-memory imports and waits for any in-flight imports to finish.</summary>
+    internal void CloseAndWaitExternalImports()
+    {
+        lock (_externalImportGate)
+        {
+            _externalImportsClosed = true;
+            while (_activeExternalImports > 0)
+            {
+                Monitor.Wait(_externalImportGate);
+            }
+        }
+    }
+
+    /// <summary>Blocks further external-image releases and waits for any in-flight releases before destroying the device.</summary>
+    internal void CloseAndWaitExternalReleases()
+    {
+        lock (_externalImportGate)
+        {
+            _externalReleasesClosed = true;
+            while (_activeExternalReleases > 0)
+            {
+                Monitor.Wait(_externalImportGate);
+            }
+        }
+    }
 
     /// <summary>
     /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image that Skia can sample.
@@ -38,8 +123,20 @@ internal sealed unsafe partial class VulkanContext
             int known = Volatile.Read(ref _win32TextureImport);
             if (known == 0)
             {
-                known = ProbeWin32TextureImport() ? 1 : 2;
-                Volatile.Write(ref _win32TextureImport, known);
+                if (!TryBeginExternalImport())
+                {
+                    return false;
+                }
+
+                try
+                {
+                    known = ProbeWin32TextureImport() ? 1 : 2;
+                    Volatile.Write(ref _win32TextureImport, known);
+                }
+                finally
+                {
+                    EndExternalImport();
+                }
             }
 
             return known == 1;
@@ -99,97 +196,110 @@ internal sealed unsafe partial class VulkanContext
     internal bool TryOpenWin32Image(nint handle, int width, int height, out ImportedImage imported, out string? failure)
     {
         imported = default;
-        if (!SupportsWin32TextureImport)
+        if (!TryBeginExternalImport())
         {
-            failure = "This device cannot open Direct3D 11 textures.";
+            failure = "The graphics device is shutting down.";
             return false;
         }
 
-        var external = new ExternalMemoryImageCreateInfo
-        {
-            SType = StructureType.ExternalMemoryImageCreateInfo,
-            HandleTypes = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
-        };
-        Image image;
         try
         {
-            image = CreateTextureImage(
-                TextureFormat.BGRA8Unorm, width, height, arrayLayers: 1, ImportedImageUsage, flags: 0, &external, "imported image");
-        }
-        catch (InvalidOperationException ex)
-        {
-            failure = ex.Message;
-            return false;
-        }
+            if (!SupportsWin32TextureImport)
+            {
+                failure = "This device cannot open Direct3D 11 textures.";
+                return false;
+            }
 
-        MemoryRequirements requirements;
-        Vk.GetImageMemoryRequirements(Device, image, &requirements);
-        // The memory is the texture's, so its type has to be one that the handle allows as well as one that the image does
-        // (VUID-VkMemoryAllocateInfo-memoryTypeIndex-00645): a type that only the image allows can fail the import on some drivers.
-        if (TryGetWin32HandleMemoryTypes(handle, out uint handleMemoryTypes))
-        {
-            requirements.MemoryTypeBits &= handleMemoryTypes;
-        }
+            var external = new ExternalMemoryImageCreateInfo
+            {
+                SType = StructureType.ExternalMemoryImageCreateInfo,
+                HandleTypes = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+            };
+            Image image;
+            try
+            {
+                image = CreateTextureImage(
+                    TextureFormat.BGRA8Unorm, width, height, arrayLayers: 1, ImportedImageUsage, flags: 0, &external, "imported image");
+            }
+            catch (InvalidOperationException ex)
+            {
+                failure = ex.Message;
+                return false;
+            }
 
-        PhysicalDeviceMemoryProperties memoryProperties;
-        if (_hasCachedMemoryProperties)
-        {
-            memoryProperties = _cachedMemoryProperties;
-        }
-        else
-        {
-            Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
-        }
+            MemoryRequirements requirements;
+            Vk.GetImageMemoryRequirements(Device, image, &requirements);
+            // The memory is the texture's, so its type has to be one that the handle allows as well as one that the image does
+            // (VUID-VkMemoryAllocateInfo-memoryTypeIndex-00645): a type that only the image allows can fail the import on some drivers.
+            if (TryGetWin32HandleMemoryTypes(handle, out uint handleMemoryTypes))
+            {
+                requirements.MemoryTypeBits &= handleMemoryTypes;
+            }
 
-        uint memoryType;
-        try
-        {
-            memoryType = VulkanPhysicalDeviceQueries.FindImageMemoryType(in memoryProperties, requirements);
-        }
-        catch (InvalidOperationException ex)
-        {
-            Vk.DestroyImage(Device, image, null);
-            failure = ex.Message;
-            return false;
-        }
+            PhysicalDeviceMemoryProperties memoryProperties;
+            if (_hasCachedMemoryProperties)
+            {
+                memoryProperties = _cachedMemoryProperties;
+            }
+            else
+            {
+                Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
+            }
 
-        // A texture of another API is dedicated to its image.
-        var dedicated = new MemoryDedicatedAllocateInfo { SType = StructureType.MemoryDedicatedAllocateInfo, Image = image };
-        var import = new ImportMemoryWin32HandleInfoKHR
-        {
-            SType = StructureType.ImportMemoryWin32HandleInfoKhr,
-            PNext = &dedicated,
-            HandleType = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
-            Handle = handle,
-        };
-        var allocate = new MemoryAllocateInfo
-        {
-            SType = StructureType.MemoryAllocateInfo,
-            PNext = &import,
-            AllocationSize = requirements.Size,
-            MemoryTypeIndex = memoryType,
-        };
-        DeviceMemory memory;
-        Result result = Vk.AllocateMemory(Device, &allocate, null, &memory);
-        if (result != Result.Success)
-        {
-            Vk.DestroyImage(Device, image, null);
-            failure = $"The texture could not be opened as memory of this device: {result}.";
-            return false;
-        }
+            uint memoryType;
+            try
+            {
+                memoryType = VulkanPhysicalDeviceQueries.FindImageMemoryType(in memoryProperties, requirements);
+            }
+            catch (InvalidOperationException ex)
+            {
+                Vk.DestroyImage(Device, image, null);
+                failure = ex.Message;
+                return false;
+            }
 
-        result = Vk.BindImageMemory(Device, image, memory, 0);
-        if (result != Result.Success)
-        {
-            Vk.DestroyImage(Device, image, null);
-            Vk.FreeMemory(Device, memory, null);
-            failure = $"The opened texture could not be bound to its image: {result}.";
-            return false;
-        }
+            // A texture of another API is dedicated to its image.
+            var dedicated = new MemoryDedicatedAllocateInfo { SType = StructureType.MemoryDedicatedAllocateInfo, Image = image };
+            var import = new ImportMemoryWin32HandleInfoKHR
+            {
+                SType = StructureType.ImportMemoryWin32HandleInfoKhr,
+                PNext = &dedicated,
+                HandleType = ExternalMemoryHandleTypeFlags.D3D11TextureBit,
+                Handle = handle,
+            };
+            var allocate = new MemoryAllocateInfo
+            {
+                SType = StructureType.MemoryAllocateInfo,
+                PNext = &import,
+                AllocationSize = requirements.Size,
+                MemoryTypeIndex = memoryType,
+            };
+            DeviceMemory memory;
+            Result result = Vk.AllocateMemory(Device, &allocate, null, &memory);
+            if (result != Result.Success)
+            {
+                Vk.DestroyImage(Device, image, null);
+                failure = $"The texture could not be opened as memory of this device: {result}.";
+                return false;
+            }
 
-        imported = new ImportedImage(image, memory, requirements.Size);
-        failure = null;
-        return true;
+            result = Vk.BindImageMemory(Device, image, memory, 0);
+            if (result != Result.Success)
+            {
+                Vk.DestroyImage(Device, image, null);
+                Vk.FreeMemory(Device, memory, null);
+                failure = $"The opened texture could not be bound to its image: {result}.";
+                return false;
+            }
+
+            imported = new ImportedImage(image, memory, requirements.Size);
+            failure = null;
+            return true;
+        }
+        finally
+        {
+            EndExternalImport();
+        }
     }
 
     // The memory types that the texture behind the handle can be imported as; false when the device does not say, and then the
@@ -255,11 +365,23 @@ internal sealed unsafe partial class VulkanContext
     /// <summary>Lets go of an image that <see cref="TryOpenWin32Image"/> made, once the work that used it has finished.</summary>
     internal void ReleaseImportedImage(ImportedImage imported)
     {
-        DeferRelease(() =>
+        if (!TryBeginExternalRelease())
         {
-            Vk.DestroyImage(Device, imported.Image, null);
-            Vk.FreeMemory(Device, imported.Memory, null);
-        });
+            return;
+        }
+
+        try
+        {
+            DeferRelease(() =>
+            {
+                Vk.DestroyImage(Device, imported.Image, null);
+                Vk.FreeMemory(Device, imported.Memory, null);
+            });
+        }
+        finally
+        {
+            EndExternalRelease();
+        }
     }
 
     /// <summary>An image of this device that stands on the memory of a texture of another API.</summary>

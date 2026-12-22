@@ -53,7 +53,7 @@ public sealed class AnExtensionSettingsPageViewModel : PageContext, IPropertyEdi
         {
             tempItems.Add(context);
             context.Accept(this);
-        }, forSettings: true);
+        }, PropertyEditorSurface.Settings);
 
         CoreObjectPropertyEditorBuilder.GroupByDisplayGroupName(tempItems);
 
