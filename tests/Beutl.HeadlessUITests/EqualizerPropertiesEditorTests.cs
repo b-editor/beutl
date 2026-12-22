@@ -79,6 +79,17 @@ public class EqualizerPropertiesEditorTests
     }
 
     [AvaloniaTest]
+    public void DraggingAHandleCommitsANamedHistoryEntry()
+    {
+        using var host = new EqualizerHost(400);
+        EqualizerBandItemViewModel band = host.ViewModel.Bands[2];
+
+        host.Drag(host.Curve.GetHandleCenter(band), host.Curve.PlotBounds.TopRight);
+
+        Assert.That(host.History.History.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.EditProperty));
+    }
+
+    [AvaloniaTest]
     public void PlaybackReusesTheCurveUntilTheEffectiveGainChanges()
     {
         using var host = new EqualizerHost(400);
@@ -169,17 +180,6 @@ public class EqualizerPropertiesEditorTests
             ThemePixels.AssertBrushOverWindow(host.Curve, host.Curve.GetHandleCenter(host.ViewModel.Bands[3]),
                 "AccentFillColorDefaultBrush");
         }
-    }
-
-    [AvaloniaTest]
-    public void DraggingAHandleCommitsANamedHistoryEntry()
-    {
-        using var host = new EqualizerHost(400);
-        EqualizerBandItemViewModel band = host.ViewModel.Bands[2];
-
-        host.Drag(host.Curve.GetHandleCenter(band), host.Curve.PlotBounds.TopRight);
-
-        Assert.That(host.History.History.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.EditProperty));
     }
 
     private sealed class EqualizerHost : IDisposable
