@@ -118,7 +118,7 @@ public partial class ListItemEditorHost : UserControl, IListItemEditor, IListIte
         }
 
         object? value = DataContext.GetType().GetProperty("Header")?.GetValue(DataContext);
-        return value as string;
+        return value?.ToString();
     }
 
     private void DeleteClick(object? sender, RoutedEventArgs e)

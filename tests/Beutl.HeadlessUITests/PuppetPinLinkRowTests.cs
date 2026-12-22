@@ -460,6 +460,10 @@ public sealed class PuppetPinLinkRowTests
         host.Header = null;
         Assert.That(host.Header, Is.EqualTo("Updated header"));
 
+        var numericHost = new ListItemEditorHost();
+        numericHost.DataContext = new IntegerHeaderContext { Header = 42 };
+        Assert.That(numericHost.Header, Is.EqualTo("42"));
+
         var menu = new Border();
         host.MenuContent = menu;
         var window = new Window
@@ -524,6 +528,11 @@ public sealed class PuppetPinLinkRowTests
         public event PropertyChangedEventHandler? PropertyChanged;
 
         public void RaiseHeaderChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Header)));
+    }
+
+    private sealed class IntegerHeaderContext
+    {
+        public int Header { get; set; }
     }
 
     private sealed class CustomListItemEditor : Border, IListItemEditor, IListItemEditorHeader
