@@ -10,6 +10,7 @@ using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.Services;
+using Beutl.Editor.Operations;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Logging;
@@ -275,12 +276,13 @@ public sealed partial class GraphEditorViewModel : IDisposable
         HistoryManager.ExecuteInTransaction(() =>
         {
             // Recorded first so Undo restores the selection after reinstating the removed keys.
-            HistoryManager.Record(() => { }, () =>
+            HistoryManager.Record(new CustomOperation(() => { }, () =>
             {
                 if (!owner.TryGetTarget(out var model) || model._disposed) return;
                 foreach (var (name, keys) in selection)
                     model.Views.FirstOrDefault(view => view.Name == name)?.SetSelection(keys);
-            });
+            })
+            { RetainsNoValues = true, SequenceNumber = HistoryManager.GetNextSequenceNumber() });
             foreach (var key in selected.Reverse())
                 AnimationOperations.RemoveKeyFrame(Animation, key, _logger);
             if (Element != null) ElementRecoveryService.TryCompleteRepair(Element, HistoryManager);
