@@ -757,6 +757,101 @@ public sealed class SharedMediaFolderSettingsTests
     }
 
     [AvaloniaTest]
+    public async Task Settings_shows_finish_publishing_when_the_first_publish_push_fails()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-first-failure-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string hostedId = Guid.NewGuid().ToString("D");
+            string hostedRemote = $"https://beutl.example/api/v3/git/{hostedId}.git";
+            string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
+            await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
+            service.ConnectHostedRemoteForTesting = async (_, _, _, media, ct) =>
+            {
+                await media.SetRemoteAsync(GitRemoteUrl.Parse(hostedRemote), ct);
+                await GitTestSupport.RunGitAsync(
+                    gitPath,
+                    footage,
+                    "remote",
+                    "set-url",
+                    "--push",
+                    "origin",
+                    Path.Combine(work, "missing.git"));
+            };
+            using var notifications = new NotificationCapture();
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration,
+                service,
+                api.Application,
+                requestIdentity: _ => Task.FromResult<GitIdentity?>(
+                    new GitIdentity("Shared Media Test", "shared-media@example.invalid")),
+                notifications);
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 700 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                OptionsDisplayItem rowView = Row(page, "footage");
+                Button more = MoreButton(rowView);
+                var menu = (FAMenuFlyout)more.Flyout!;
+                menu.ShowAt(more);
+                HeadlessTestHelpers.Render(3);
+                menu.Items.OfType<FAMenuFlyoutItem>()
+                    .Single(item => item.Text == SettingsStrings.SharedMediaFolder_Publish)
+                    .RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+                menu.Hide();
+                HeadlessTestHelpers.Render(3);
+
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => notifications.All.Any(item => item.Type == NotificationType.Error)
+                        && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: true },
+                    message: "A failed first push did not refresh the folder to the unfinished state.");
+
+                SharedMediaFolderRowViewModel row = viewModel.SharedMediaFolderRows.Single();
+                OptionsDisplayItem refreshedRow = Row(page, "footage");
+                Button refreshedMore = MoreButton(refreshedRow);
+                var refreshedMenu = (FAMenuFlyout)refreshedMore.Flyout!;
+                refreshedMenu.ShowAt(refreshedMore);
+                HeadlessTestHelpers.Render(3);
+                FAMenuFlyoutItem[] items = refreshedMenu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(row.Remote, Is.EqualTo(hostedRemote));
+                    Assert.That(row.NeedsPublish, Is.True);
+                    Assert.That(row.CanPublish, Is.True);
+                    Assert.That(row.CanStartPublish, Is.False);
+                    Assert.That(row.CanFinishPublishing, Is.True);
+                    Assert.That(row.RepositoryText, Is.EqualTo(SettingsStrings.SharedMediaFolder_NotPublished));
+                    Assert.That(service.Current.UnpublishedHostedFolders.Contains("footage"), Is.True);
+                    Assert.That(items.Single(
+                        item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible, Is.False);
+                    Assert.That(items.Single(
+                        item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing).IsVisible, Is.True);
+                    Assert.That(notifications.All.Any(item =>
+                        item.Type == NotificationType.Error
+                        && item.Title == Strings.SharedMediaFolder), Is.True);
+                });
+                refreshedMenu.Hide();
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Hosted_media_folder_candidates_are_filtered_and_sorted()
     {
         using var gitEnvironment = new IsolatedGitEnvironment();

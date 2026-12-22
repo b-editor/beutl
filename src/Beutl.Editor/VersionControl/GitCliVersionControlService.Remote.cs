@@ -412,6 +412,31 @@ internal sealed partial class GitCliVersionControlService
             $"The captured local branch '{localBranchRef}' no longer exists.");
     }
 
+    private static async Task<BranchUpstreamConfiguration?> TryGetBranchUpstreamConfigurationAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string localBranchRef,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
+                    repository,
+                    runner,
+                    localBranchRef,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 }
+                && IsValidLocalBranchRef(upstream.RemoteRef)
+                ? upstream
+                : null;
+        }
+        catch (GitOperationException)
+        {
+            return null;
+        }
+    }
+
     private async Task<PullPreflightResult> PreflightPullCoreAsync(
         CheckedOutBranchTip expectedCurrent,
         CancellationToken cancellationToken,
@@ -741,6 +766,33 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
         string branchName = GetBranchShortName(localBranchRef);
         string upstreamRef = $"{OriginRefPrefix}{branchName}";
+        if (configuredUpstream is null)
+        {
+            // A branch configuration written before its remote-tracking ref exists (for example by an
+            // interrupted first push or by a branch --set-upstream-to without fetching) is still the branch
+            // this branch follows. Resolve the same configuration HasConfiguredUpstreamAsync accepts rather than
+            // silently falling back to origin/<local branch>.
+            BranchUpstreamConfiguration? configured = await TryGetBranchUpstreamConfigurationAsync(
+                    repository,
+                    runner,
+                    localBranchRef,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (configured is not null)
+            {
+                if (!string.Equals(configured.RemoteName, "origin", StringComparison.Ordinal))
+                {
+                    return new PullFetchTarget(
+                        [],
+                        upstreamRef,
+                        new RemoteOpResult.Failed(Strings.VersionControl_PullUpstreamOnAnotherRemote));
+                }
+
+                branchName = GetBranchShortName(configured.RemoteRef);
+                upstreamRef = $"{OriginRefPrefix}{branchName}";
+            }
+        }
+
         if (configuredUpstream is not null
             && !configuredUpstream.StartsWith(OriginRefPrefix, StringComparison.Ordinal))
         {

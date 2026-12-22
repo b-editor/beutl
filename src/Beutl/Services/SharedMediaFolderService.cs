@@ -583,6 +583,9 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             RemoteOpResult push = await media.PushAsync(progress, ct).ConfigureAwait(false);
             if (push is not RemoteOpResult.Success)
             {
+                // Connecting wrote the hosted origin; refresh even when the push fails so Settings can show that
+                // this folder still has an unfinished upload instead of leaving its old publish state.
+                await RefreshRemotesAsync(ct).ConfigureAwait(false);
                 return new SharedMediaPublishResult.Failed(
                     VersionControlTabViewModel.GetRemoteResultMessage(push));
             }

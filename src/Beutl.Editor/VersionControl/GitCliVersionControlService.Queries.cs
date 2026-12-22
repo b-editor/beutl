@@ -317,20 +317,13 @@ internal sealed partial class GitCliVersionControlService
                     return false;
                 }
 
-                try
-                {
-                    BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
-                            repository,
-                            runner,
-                            branchRef,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                    return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 };
-                }
-                catch (GitOperationException)
-                {
-                    return false;
-                }
+                BranchUpstreamConfiguration? upstream = await TryGetBranchUpstreamConfigurationAsync(
+                        repository,
+                        runner,
+                        branchRef,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                return upstream is not null;
             },
             cancellationToken);
     }

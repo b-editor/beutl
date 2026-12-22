@@ -358,6 +358,40 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Pull_fetches_the_configured_origin_branch_when_its_tracking_ref_is_missing()
+    {
+        (SharedMediaRepository repository, string folder) = await CreateSharedRepositoryAsync();
+        using (repository)
+        {
+            string bare = await CreateBareRemoteAsync();
+            await PublishAsync(repository, bare);
+            string peer = await ClonePeerAsync(bare);
+
+            await RunGitInAsync(peer, "switch", "-c", "media");
+            await RunGitInAsync(peer, "push", "--set-upstream", "origin", "media");
+            await CommitInAsync(peer, "media 素材.png", "from media\n", "media branch update");
+
+            await RunGitInAsync(peer, "switch", "main");
+            await CommitInAsync(peer, "main 素材.png", "from main\n", "main branch update");
+            await RunGitInAsync(peer, "push", "origin", "main");
+
+            await RunGitInAsync(folder, "config", "--local", "branch.main.remote", "origin");
+            await RunGitInAsync(folder, "config", "--local", "branch.main.merge", "refs/heads/media");
+
+            RemoteOpResult result = await repository.PullAsync(progress: null, CancellationToken.None);
+
+            await Assert.MultipleAsync(async () =>
+            {
+                Assert.That(result, Is.TypeOf<RemoteOpResult.Success>());
+                Assert.That(
+                    await File.ReadAllTextAsync(Path.Combine(folder, "media 素材.png")),
+                    Is.EqualTo("from media\n"));
+                Assert.That(File.Exists(Path.Combine(folder, "main 素材.png")), Is.False);
+            });
+        }
+    }
+
+    [Test]
     public async Task Pull_returns_diverged_and_keeps_local_files_when_histories_fork()
     {
         (SharedMediaRepository repository, string folder) = await CreateSharedRepositoryAsync();
