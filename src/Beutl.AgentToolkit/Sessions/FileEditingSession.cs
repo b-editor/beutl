@@ -113,8 +113,9 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
             MarkDirty();
         }
 
-        // The elements that are copies of a clip, which stay as they are, are for an agent to be told of when it asks, once.
-        sync.Keep(opened.Where(changes => changes.Copies.Count > 0).Select(changes => HtmlCompositionChanges.None(changes.Path) with { Copies = changes.Copies }));
+        // Copies and skipped locked edits are for an agent to be told of when it asks, once.
+        sync.Keep(opened.Where(changes => changes.Copies.Count > 0 || changes.Notes.Count > 0)
+            .Select(changes => HtmlCompositionChanges.None(changes.Path) with { Copies = changes.Copies, Notes = changes.Notes }));
 
         _htmlCompositions = sync;
     }
