@@ -13,6 +13,7 @@ using Beutl.Audio;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -636,6 +637,11 @@ public sealed class AgentHostAiToolsTests
         var tools = CreateTools(TestShell.Editor, jobs, backend);
         var decoder = new StubVideoDecoder();
         TestShell.Decoders.Register(decoder);
+        backend.VideoDurationReader = path =>
+        {
+            using var reader = MediaReader.Open(path, new MediaOptions(MediaMode.Video), TestShell.Decoders);
+            return reader.VideoInfo.Duration.ToDouble();
+        };
         try
         {
             ToolResult<AgentAiJobSnapshot> broken = await tools.EditVideo(WriteFile("broken.webm"), "rain");
@@ -649,6 +655,8 @@ public sealed class AgentHostAiToolsTests
             Assert.Multiple(() =>
             {
                 Assert.That(broken.Error?.Code, Is.EqualTo(ErrorCode.MediaUnsupported));
+                Assert.That(broken.Error?.Message, Is.EqualTo(Strings.AiVideoInputUnavailable), "the executor's refusal, not a second probe");
+                Assert.That(broken.Error?.Target, Is.EqualTo("sourcePath"));
                 Assert.That(tooLong.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
                 Assert.That(invalidMode.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
                 Assert.That(invalidMode.Error?.Target, Is.EqualTo("mode"));
@@ -1124,6 +1132,8 @@ public sealed class AgentHostAiToolsTests
 
         public Action? BeforeReturningResult { get; set; }
 
+        public Func<string, double> VideoDurationReader { get; set; } = _ => 6;
+
         // The real executor's checks, against this backend's models. The stub clip lasts six seconds.
         public Task<GenerativeRefusal?> ValidateAsync(GenerativeRequest request, CancellationToken cancellationToken)
         {
@@ -1132,7 +1142,7 @@ public sealed class AgentHostAiToolsTests
                 request,
                 Catalog ?? AiModelCatalog.Empty,
                 Models.GetValueOrDefault(request.CatalogOperationId) ?? [],
-                _ => 6));
+                VideoDurationReader));
         }
 
         public Task<bool> RequiresPromptAsync(string imageEditTask, CancellationToken cancellationToken)
