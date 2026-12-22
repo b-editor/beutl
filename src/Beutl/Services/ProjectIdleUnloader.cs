@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Services;
 
 // Saves and closes, through the ordinary close chain, a loaded project the editor does not show once nothing has run
-// for it for the timeout the settings give since its last activity lease ended. It gives up as soon as other work
-// starts for the project, and shows a failed save once for each reason. It records the close snapshot on purpose, as
-// the end of an editing session, and never asks the user anything: a project it cannot save for the snapshot stays
-// loaded.
+// for it for the timeout the settings give since its last activity lease ended and since the editor left it. It gives
+// up as soon as other work starts for the project, and shows a failed save once for each reason. It records the close
+// snapshot on purpose, as the end of an editing session, and never asks the user anything: a project it cannot save for
+// the snapshot stays loaded.
 internal sealed class ProjectIdleUnloader : IDisposable
 {
     // How often the timer looks for projects to unload.
@@ -42,6 +42,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
     private readonly List<Task> _unloads = [];
     // The loaded sessions whose last unload failed to save, used on the UI thread.
     private readonly Dictionary<ProjectSession, SaveFailure> _saveFailures = [];
+    // When the editor left each loaded project it does not show, used on the UI thread.
+    private readonly Dictionary<ProjectSession, long> _leftAt = [];
+    private ProjectSession? _shown;
     private readonly IDisposable _activation;
     private readonly DispatcherTimer? _timer;
     private volatile bool _disposed;
@@ -63,6 +66,9 @@ internal sealed class ProjectIdleUnloader : IDisposable
         // The user has seen a project they activate, so a later failure to unload it is shown again.
         _activation = projects.Sessions.ActiveSession.Subscribe(session =>
         {
+            if (_shown is not null)
+                _leftAt[_shown] = TimeProvider.System.GetTimestamp();
+            _shown = session;
             if (session is not null)
                 _saveFailures.Remove(session);
         });
@@ -91,12 +97,16 @@ internal sealed class ProjectIdleUnloader : IDisposable
     {
         Dispatcher.UIThread.VerifyAccess();
         _unloads.RemoveAll(unload => unload.IsCompleted);
+        ProjectSession[] sessions = _projects.Sessions.Sessions.ToArray();
+        // Forgotten even while unloads are off, so that no closed project is kept alive here.
+        foreach (ProjectSession closed in _leftAt.Keys.Except(sessions).ToArray())
+            _leftAt.Remove(closed);
+
         if (!IsRunning || !_config.AutoUnloadIdleProject.Value || _projects.CurrentTransition is not null)
             return;
 
         TimeSpan timeout = Timeout;
         ProjectSession? active = _projects.Sessions.ActiveSession.Value;
-        ProjectSession[] sessions = _projects.Sessions.Sessions.ToArray();
         foreach (ProjectSession unloaded in _saveFailures.Keys.Except(sessions).ToArray())
             _saveFailures.Remove(unloaded);
 
@@ -110,7 +120,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
             if (activity.HasActiveLeases)
                 continue;
 
-            long idleSince = activity.LastIdleSince;
+            long idleSince = IdleSince(session, activity);
             if (TimeProvider.System.GetElapsedTime(idleSince, nowTicks) < timeout)
                 continue;
 
@@ -129,6 +139,11 @@ internal sealed class ProjectIdleUnloader : IDisposable
                 _unloads.Add(unload);
         }
     }
+
+    // The switch away counts too: the user may leave a project long after its last work, and unloading it loses its
+    // undo history.
+    private long IdleSince(ProjectSession session, SessionActivityTracker activity)
+        => Math.Max(activity.LastIdleSince, _leftAt.GetValueOrDefault(session));
 
     private async Task UnloadAsync(ProjectSession session, EditorWorkspace workspace, long idleSince)
     {
@@ -207,7 +222,7 @@ internal sealed class ProjectIdleUnloader : IDisposable
            && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
            // A lease that began and ended before the unload took its own moved the idle moment on; the unload's lease
            // keeps it in place from then.
-           && activity.LastIdleSince == idleSince
+           && IdleSince(session, activity) == idleSince
            && activity.CountExcept(s_unloadKinds) == 0;
 
     private bool IsRunning => !_disposed && Volatile.Read(ref _suspensions) == 0;
