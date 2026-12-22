@@ -31,11 +31,18 @@ internal sealed class OutputQueueCoordinator : IDisposable
     private readonly ReactivePropertySlim<OutputBatchRun?> _run = new();
     private readonly Subject<Unit> _changed = new();
     private OutputQueueSceneEntry[] _scenes = [];
+    private readonly EventHandler _pinnedProfilesChangedHandler;
     private bool _disposed;
 
     internal OutputQueueCoordinator()
     {
-        OutputPickerOrder.PinnedProfilesChanged += OnPinnedProfilesChanged;
+        WeakReference<OutputQueueCoordinator> weak = new(this);
+        _pinnedProfilesChangedHandler = (_, _) =>
+        {
+            if (weak.TryGetTarget(out OutputQueueCoordinator? owner))
+                owner.NotifyChanged();
+        };
+        OutputPickerOrder.PinnedProfilesChanged += _pinnedProfilesChangedHandler;
     }
 
     // Raised on the UI thread when an open scene, a profile or a check of one changes.
@@ -246,7 +253,7 @@ internal sealed class OutputQueueCoordinator : IDisposable
             return;
 
         _disposed = true;
-        OutputPickerOrder.PinnedProfilesChanged -= OnPinnedProfilesChanged;
+        OutputPickerOrder.PinnedProfilesChanged -= _pinnedProfilesChangedHandler;
         foreach (IDisposable subscription in _serviceSubscriptions.Values)
             subscription.Dispose();
 
@@ -269,8 +276,6 @@ internal sealed class OutputQueueCoordinator : IDisposable
         => scenes
             .Select(static entry => entry.Editor.GetService<INotificationService>())
             .FirstOrDefault(static service => service is not null);
-
-    private void OnPinnedProfilesChanged(object? sender, EventArgs e) => NotifyChanged();
 
     private sealed class SceneWatch : IDisposable
     {
