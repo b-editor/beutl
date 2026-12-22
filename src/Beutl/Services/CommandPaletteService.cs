@@ -87,7 +87,9 @@ public sealed class CommandPaletteService
                 : entry.Definition.DisplayName!;
             string category = ResolveCategoryName(entry.ExtensionType);
             PaletteSearchText englishSearchText = s_englishCommands.Value.GetValueOrDefault((entry.ExtensionType, commandId));
-            KeyGesture? gesture = ContextCommandManager.CurrentGestures(entry).FirstOrDefault();
+            KeyGesture? gesture = entry.Definition.RunsFromKeys
+                ? ContextCommandManager.CurrentGestures(entry).FirstOrDefault()
+                : null;
 
             if (entry.Definition.Scope == ContextCommandScope.Extension)
             {

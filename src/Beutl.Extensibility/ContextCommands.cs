@@ -100,6 +100,13 @@ public class ContextCommandDefinition(
 
     internal virtual Type? KeyboardContextType => null;
 
+    // Set on a command that asks for its argument in the palette, so a key cannot run it.
+    internal bool IsPaletteOnly { get; init; }
+
+    // A key always has a context, and this class itself runs ExecuteAsync only without one.
+    internal bool RunsFromKeys
+        => !IsPaletteOnly && (ExecuteAsync is null || GetType() != typeof(ContextCommandDefinition));
+
     // The palette may open a tool tab for this command when its initial state provides a target.
     internal bool CanOpenToolTab { get; init; }
 

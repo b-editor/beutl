@@ -160,6 +160,7 @@ public class MainViewExtension : ViewExtension
         Func<WindowCommands, IContextCommandInteraction, Task> execute)
         => new(id, displayName, "", [])
         {
+            IsPaletteOnly = true,
             CanExecuteOn = (window, _) => canExecute(window.Commands),
             ExecuteOnAsync = (window, execution) =>
                 execution.Interaction is { } interaction ? execute(window.Commands, interaction) : Task.CompletedTask
