@@ -17,12 +17,16 @@ internal sealed class HeadlessExtensionTools(
 
     public IReadOnlyList<InstalledExtensionPackage> Packages { get; } = packages ?? [];
 
-    public static HeadlessExtensionTools Load(string profileDirectory, GlobalConfiguration configuration, ILoggerFactory? loggers)
+    public static HeadlessExtensionTools Load(
+        string profileDirectory,
+        GlobalConfiguration configuration,
+        Beutl.Services.LibraryService library,
+        ILoggerFactory? loggers)
     {
         var extensions = new ExtensionProvider(configuration.ExtensionConfig);
         var services = new HeadlessExtensionServices(extensions);
         var loader = new HeadlessExtensionLoader(
-            profileDirectory, extensions, services,
+            profileDirectory, extensions, services, library,
             CreateLogger<HeadlessExtensionLoader>(loggers));
         try
         {

@@ -2,7 +2,17 @@
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using Beutl.Animation.Easings;
+using Beutl.Audio;
+using Beutl.Audio.Effects;
+using Beutl.Engine;
 using Beutl.Extensibility;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transformation;
+using Beutl.Graphics.Transitions;
+using Beutl.Media;
+using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
@@ -12,10 +22,12 @@ namespace Beutl.Api.Services;
 /// <summary>
 /// Loads the installed packages of a profile into a process that has no editor, such as the MCP server agents install. The
 /// assemblies of every extension package load, so that the types a project names, such as the drawables an extension adds,
-/// resolve when it is read; and the <see cref="McpToolExtension"/>s of those assemblies are created, which are the tools
-/// the server offers. Nothing else of a package is created: its other extensions are for the editor. A package that
-/// cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension that cannot load here,
-/// for example because it needs the editor's UI types, is skipped and logged, and the rest of its package still loads.
+/// resolve when it is read; the concrete drawables, effects and other engine types of the assemblies are registered in the
+/// host's library so that get_schema describes them; and the <see cref="McpToolExtension"/>s of those assemblies are
+/// created, which are the tools the server offers. Nothing else of a package is created: its other extensions are for the
+/// editor. A package that cannot load here is skipped, logged and listed in <see cref="Packages"/> with why; an extension
+/// that cannot load here, for example because it needs the editor's UI types, is skipped and logged, and the rest of its
+/// package still loads.
 /// </summary>
 internal sealed class HeadlessExtensionLoader : IAsyncDisposable
 {
@@ -26,6 +38,7 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     private readonly ExtensionContext _context;
     private readonly ExtensionSettingsStore _settings;
     private readonly PackageAssemblyLoader _assemblies;
+    private readonly Beutl.Services.LibraryService _library;
     private readonly ILogger _logger;
     private readonly object _gate = new();
     // Every package whose assemblies are loaded, with or without tools. The list keeps each load context alive: a
@@ -35,15 +48,22 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
     private bool _disposed;
 
     // services are what Extension.Load sees as IExtensionContext.Services.
-    public HeadlessExtensionLoader(string profileDirectory, ExtensionProvider provider, IServiceProvider services, ILogger logger)
+    public HeadlessExtensionLoader(
+        string profileDirectory,
+        ExtensionProvider provider,
+        IServiceProvider services,
+        Beutl.Services.LibraryService library,
+        ILogger logger)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(profileDirectory);
         ArgumentNullException.ThrowIfNull(provider);
         ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(library);
         ArgumentNullException.ThrowIfNull(logger);
         _profileDirectory = profileDirectory;
         _provider = provider;
         _context = new ExtensionContext(services);
+        _library = library;
         _logger = logger;
         _settings = new ExtensionSettingsStore(Path.Combine(profileDirectory, "extensionsSettings.json"));
         // The editor's check results name the assemblies of the editor, which this host does not have, so this host keeps
@@ -160,6 +180,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             extensions.Clear();
         }
 
+        RegisterLibraryItems(package, assemblies);
+
         lock (_gate)
         {
             _loaded.Add(new LoadedPackage(package, loadContext, extensions));
@@ -257,6 +279,105 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             if (isExtension)
                 yield return type;
         }
+    }
+
+    // The concrete drawables, effects and other engine types of the package are its library items, as the editor's
+    // LibraryService lists them when its extensions load. The host does not run the extensions' Load, so it registers
+    // these types itself, and get_schema describes them as it does the built-in types.
+    private void RegisterLibraryItems(LocalPackage package, Assembly[] assemblies)
+    {
+        var items = new List<LibraryItem>();
+        foreach (Assembly assembly in assemblies)
+        {
+            foreach (Type type in FindLibraryTypes(assembly, package))
+            {
+                foreach (string format in FindLibraryFormats(type))
+                {
+                    items.Add(new SingleTypeLibraryItem(format, type, type.Name));
+                }
+            }
+        }
+
+        if (items.Count == 0)
+            return;
+
+        try
+        {
+            _library.RegisterItems(items);
+            _logger.LogInformation(
+                "Registered {Count} library item(s) of package {PackageId}.", items.Count, package.Name);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex, "Skipping the library items of package {PackageId}: they could not be registered here.", package.Name);
+        }
+    }
+
+    // A type whose assembly could not load, or that needs what this host lacks, is skipped while the rest of the
+    // assembly is still inspected.
+    private IEnumerable<Type> FindLibraryTypes(Assembly assembly, LocalPackage package)
+    {
+        Type[] types;
+        try
+        {
+            types = assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            types = [.. ex.Types.OfType<Type>()];
+        }
+
+        foreach (Type type in types)
+        {
+            bool isLibraryType;
+            try
+            {
+                isLibraryType = type.IsClass
+                                && !type.IsAbstract
+                                && !type.ContainsGenericParameters
+                                && type.GetConstructor(Type.EmptyTypes) is not null
+                                && FindLibraryFormats(type).Length > 0;
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _logger.LogWarning(
+                    ex, "Skipping type {Type} of package {PackageId}: it could not be inspected as a library item.",
+                    type.FullName, package.Name);
+                continue;
+            }
+
+            if (isLibraryType)
+                yield return type;
+        }
+    }
+
+    // The library formats the editor's LibraryServiceExtensions bind a type of this base to.
+    private static string[] FindLibraryFormats(Type type)
+    {
+        if (typeof(Drawable).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject];
+        if (typeof(Sound).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Sound, KnownLibraryItemFormats.EngineObject];
+        if (typeof(FilterEffect).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.FilterEffect];
+        if (typeof(AudioEffect).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.AudioEffect];
+        if (typeof(Transform).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Transform];
+        if (typeof(Brush).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Brush];
+        if (typeof(Geometry).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Geometry];
+        if (typeof(ClipTransition).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.ClipTransition];
+        if (typeof(Easing).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Easing];
+        if (typeof(Pen).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.Pen];
+        if (typeof(EngineObject).IsAssignableFrom(type))
+            return [KnownLibraryItemFormats.EngineObject];
+        return [];
     }
 
     private McpToolExtension? TryCreate(Type type, LocalPackage package)

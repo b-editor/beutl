@@ -3,12 +3,14 @@ using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Rendering;
+using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using ModelContextProtocol.Client;
@@ -64,6 +66,89 @@ public sealed class HeadlessExtensionTypesTests
             Assert.That(package.Name, Is.EqualTo("Test.Characters"));
             Assert.That(package.LoadFailure, Is.Null);
             Assert.That(package.Assemblies, Is.EqualTo(new[] { assembly }));
+        });
+    }
+
+    [Test]
+    public async Task A_package_without_tools_has_its_library_types_described_by_get_schema_without_running_its_extensions()
+    {
+        // An extension that only adds library types, as extensions without agent tools do. Its Load needs the editor,
+        // which the host does not have, so it must not run there.
+        const string assembly = "TypesTestSchema";
+        string markers = Path.Combine(_profile, "markers.txt");
+        TestExtensionPackages.Install(_profile, "Test.Schema", assembly, $$"""
+            using System.IO;
+            using Beutl;
+            using Beutl.Animation.Easings;
+            using Beutl.Composition;
+            using Beutl.Engine;
+            using Beutl.Extensibility;
+            using Beutl.Graphics.Effects;
+            using Beutl.Graphics.Shapes;
+
+            namespace FakeCharacters;
+
+            public sealed class CharacterDrawable : TextBlock
+            {
+                public CharacterDrawable() => ScanProperties<CharacterDrawable>();
+
+                public IProperty<int> Pose { get; } = Property.CreateValue(0);
+            }
+
+            public sealed class CharacterEffect : FilterEffect
+            {
+                public CharacterEffect() => ScanProperties<CharacterEffect>();
+
+                public override Resource ToResource(CompositionContext context) => new Resource();
+
+                public new sealed class Resource : FilterEffect.Resource
+                {
+                    protected override void ApplyTo(FilterEffectContext context) { }
+                }
+            }
+
+            public sealed class CharacterEasing : Easing
+            {
+                public override float Ease(float progress) => progress;
+            }
+
+            public abstract class HelperDrawable : TextBlock
+            {
+            }
+
+            [Export]
+            public sealed class EditorOnlyExtension : Extension
+            {
+                public override void Load(IExtensionContext context)
+                {
+                    File.AppendAllText({{Literal(markers)}}, "load\n");
+                    throw new System.InvalidOperationException("needs the editor");
+                }
+            }
+            """, BeutlReferences());
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        CapabilitySchema schema = (await CallAsync<CapabilitySchema>(
+            server, "get_schema", new() { ["includeProperties"] = false })).Value!;
+        ListEffectsResponse effects = (await CallAsync<ListEffectsResponse>(
+            server, "list_effects", new() { ["includePropertyNames"] = false })).Value!;
+
+        TypeDescriptor drawable = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterDrawable");
+        TypeDescriptor effect = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEffect");
+        TypeDescriptor easing = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEasing");
+        IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(markers), Is.False, "the extension's Load is for the editor and does not run in the host");
+            Assert.That(packages.Packages.Single().LoadFailure, Is.Null);
+            Assert.That(drawable.Discriminator, Is.EqualTo($"[{assembly}]FakeCharacters:CharacterDrawable"));
+            Assert.That(drawable.Category, Is.EqualTo(KnownLibraryItemFormats.Drawable));
+            Assert.That(effect.Discriminator, Is.EqualTo($"[{assembly}]FakeCharacters:CharacterEffect"));
+            Assert.That(effect.Category, Is.EqualTo(KnownLibraryItemFormats.FilterEffect));
+            Assert.That(easing.Category, Is.EqualTo(KnownLibraryItemFormats.Easing));
+            Assert.That(schema.Types.Select(type => type.Type), Has.None.EqualTo("FakeCharacters.HelperDrawable"));
+            Assert.That(effects.Effects.Select(item => item.Discriminator), Does.Contain(effect.Discriminator));
         });
     }
 
@@ -354,4 +439,6 @@ public sealed class HeadlessExtensionTypesTests
         Assert.That(read.IsSuccess, Is.True, () => $"{tool}: {read.Error?.Message}");
         return read;
     }
+
+    private static string Literal(string value) => System.Text.Json.JsonSerializer.Serialize(value);
 }
