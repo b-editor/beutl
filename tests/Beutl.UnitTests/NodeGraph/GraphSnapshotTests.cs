@@ -136,6 +136,28 @@ public sealed class GraphSnapshotTests
         Assert.That(probe.LastOpacity, Is.EqualTo(80f));
     }
 
+    // The UI thread marks the snapshot dirty while the render thread may be building it.
+    [Test]
+    public void AChangeMadeDuringABuildIsBuiltNextTime()
+    {
+        var model = new GraphModel();
+        var probe = new InitializeProbeNode();
+        model.Nodes.Add(probe);
+        using var snapshot = new GraphSnapshot();
+        probe.Initializing = () =>
+        {
+            probe.Initializing = null;
+            snapshot.MarkDirty();
+        };
+
+        snapshot.Build(model, CompositionContext.Default);
+        snapshot.Build(model, CompositionContext.Default);
+        Assert.That(probe.Initializations, Is.EqualTo(2));
+
+        snapshot.Build(model, CompositionContext.Default);
+        Assert.That(probe.Initializations, Is.EqualTo(2), "Without a change there is nothing to rebuild.");
+    }
+
     [Test]
     public void CycleConnectionsAreMarkedAsErrors()
     {
@@ -288,6 +310,23 @@ internal sealed partial class NestedCycleProbeNode : GraphNode
             node.EvaluationCount++;
             node.LastInput = Input;
             Output = 42f;
+        }
+    }
+}
+
+internal sealed partial class InitializeProbeNode : GraphNode
+{
+    public Action? Initializing { get; set; }
+
+    public int Initializations { get; set; }
+
+    public partial class Resource
+    {
+        public override void Initialize(GraphCompositionContext context)
+        {
+            InitializeProbeNode node = RequireOriginal();
+            node.Initializations++;
+            node.Initializing?.Invoke();
         }
     }
 }
