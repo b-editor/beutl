@@ -26,19 +26,24 @@ public sealed partial class Model3D : Group3D
     public Model3D()
     {
         ScanProperties<Model3D>();
+        // Model files are usually authored in meters; show one meter as 100 px.
+        Scale.Value = new System.Numerics.Vector3(100);
         Source.ValueChanged += (_, _) =>
         {
             bool applyFileUnits = _initialImportPending;
             _initialImportPending = false;
             SourceChanged(useFileUnits: applyFileUnits);
         };
-        Scale.ValueChanged += (_, _) =>
+        if (Scale is AnimatableProperty<Vector3> scaleProperty)
         {
-            if (!_settingScale)
+            scaleProperty.ValueAssigned += (_, _) =>
             {
-                _scaleIsAutomatic = false;
-            }
-        };
+                if (!_settingScale)
+                {
+                    _scaleIsAutomatic = false;
+                }
+            };
+        }
     }
 
     /// <summary>

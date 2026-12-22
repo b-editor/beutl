@@ -1003,6 +1003,55 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void New_model3d_with_supplied_children_keeps_default_scale_without_fbx_units(bool withSource)
+    {
+        Scene scene = TestWorkspace.CreateScene("new-model-children-default-scale");
+        using var session = new AgentToolkitTestSession(scene);
+        string directory = Path.GetDirectoryName(scene.Uri!.LocalPath)!;
+        string? source = null;
+        if (withSource)
+        {
+            string objPath = Path.Combine(directory, "triangle.obj");
+            File.WriteAllText(objPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+            source = objPath;
+        }
+
+        var modelJson = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
+            ["Children"] = new JsonArray(new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Group3D)),
+                [nameof(CoreObject.Name)] = "Supplied",
+            }),
+        };
+        if (source is not null)
+        {
+            modelJson["Source"] = source;
+        }
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray { modelJson },
+            },
+        };
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var model = (Model3D)scene.Children.Single().Objects.Single();
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+        Assert.That(model.Children.Single().Name.Value, Is.EqualTo("Supplied"));
+    }
+
     [Test]
     public void New_model3d_with_non_array_children_is_rejected_even_when_source_is_valid()
     {
