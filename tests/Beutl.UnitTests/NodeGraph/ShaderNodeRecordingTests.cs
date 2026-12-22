@@ -972,6 +972,8 @@ public class ShaderNodeRecordingTests
     [TestCase("Switch")]
     [TestCase("GroupPassThrough")]
     [TestCase("SwitchInGroup")]
+    [TestCase("PictureInGroup")]
+    [TestCase("PictureInLoop")]
     public void AMistakeInAPictureHandedOnIsShownOnThePassThatMadeIt(string route)
     {
         var (graph, output) = NewGraph();
@@ -980,7 +982,7 @@ public class ShaderNodeRecordingTests
         GroupNode? group = null;
         if (route != "Switch")
         {
-            group = graph.Add(new GroupNode());
+            group = graph.Add(route == "PictureInLoop" ? new ShaderRepeatNode() : new GroupNode());
             body = group.Group.Value;
         }
 
@@ -999,15 +1001,36 @@ public class ShaderNodeRecordingTests
             made = choose.Output;
         }
 
-        if (group != null)
+        if (route == "PictureInLoop")
+        {
+            // The picture is made inside, for the node that moves the image before the next pass reads it.
+            var moved = body!.Add(new TransformNode());
+            var reader = body.Add(new ShaderFullscreenPassNode());
+            body.Connect(moved.NamedInput("Input"), (IOutputPort)body.Input.Value!.Items.Single());
+            body.Connect(reader.In("source"), moved.Items.OfType<IOutputPort>().Single());
+            body.Connect((IInputPort)body.Output.Value!.Items.Single(), reader.Out("color"));
+            graph.Connect(group!.Items.OfType<IInputPort>().First(), made);
+            made = group.Items.OfType<IOutputPort>().Single();
+        }
+        else if (group != null)
         {
             GroupOutput boundary = body!.Add(new GroupOutput());
-            if (route == "GroupPassThrough")
+            if (route is "GroupPassThrough" or "PictureInGroup")
             {
-                // The group only hands its own input out again; the switch is there to give that port a type.
+                // The group takes the image through its own input; the switch is there to give that port a type.
                 var inner = body.Add(new GroupInput());
-                Assert.That(inner.AddNodePort(body.Add(new SwitchNode()).True, out _), Is.True);
-                Assert.That(boundary.AddNodePort(inner.Items.OfType<IOutputPort>().Single(), out _), Is.True);
+                var choose = body.Add(new SwitchNode());
+                Assert.That(inner.AddNodePort(choose.True, out _), Is.True);
+                IOutputPort handedOn = inner.Items.OfType<IOutputPort>().Single();
+                if (route == "PictureInGroup")
+                {
+                    choose.Switch.Property!.SetValue(true);
+                    var moved = body.Add(new TransformNode());
+                    body.Connect(moved.NamedInput("Input"), choose.Output);
+                    handedOn = moved.Items.OfType<IOutputPort>().Single();
+                }
+
+                Assert.That(boundary.AddNodePort(handedOn, out _), Is.True);
                 graph.Connect(group.Items.OfType<IInputPort>().Single(), made);
             }
             else

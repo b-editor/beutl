@@ -107,9 +107,6 @@ public partial class GroupNode : GraphNode
         return index >= 0 && index < boundary.Items.Count ? boundary.Items[index] as IOutputPort : null;
     }
 
-    internal IInputPort? FindOuterInput(IOutputPort output)
-        => FindMirror(output, outputSide: false) as IInputPort;
-
     /// <summary>Finds the group's external output that mirrors the given boundary input.</summary>
     internal IOutputPort? FindOuterOutput(IInputPort input)
         => FindMirror(input, outputSide: true) as IOutputPort;

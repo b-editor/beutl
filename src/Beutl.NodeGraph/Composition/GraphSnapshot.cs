@@ -355,7 +355,8 @@ public sealed class GraphSnapshot : IDisposable
             ctx.DisplayTime = context.DisplayTime;
             ctx.DisableResourceShare = context.DisableResourceShare;
             ctx.Conditions = context.Conditions;
-            ctx.LoopStep = (context as GraphCompositionContext)?.LoopStep;
+            ctx.Outer = context as GraphCompositionContext;
+            ctx.LoopStep = ctx.Outer?.LoopStep;
 
             LoadAnimatedValues(ctx.Resource, ctx.Time);
 

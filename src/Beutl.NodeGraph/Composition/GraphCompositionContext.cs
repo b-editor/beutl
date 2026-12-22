@@ -12,6 +12,9 @@ public sealed class GraphCompositionContext : CompositionContext
 
     internal GraphSnapshot Snapshot { get; set; } = null!;
 
+    /// <summary>For a graph inside a group, the context the group itself is evaluated with.</summary>
+    internal GraphCompositionContext? Outer { get; set; }
+
     /// <summary>The iteration of the shader loop being evaluated, including through groups inside it.</summary>
     internal Nodes.Shaders.ShaderLoopStep? LoopStep { get; set; }
 

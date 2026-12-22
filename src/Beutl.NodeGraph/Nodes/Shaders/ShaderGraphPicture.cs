@@ -76,7 +76,7 @@ internal sealed class ShaderGraphPicture : IWirePicture
 
     public void Update(ShaderGraphValue<ShaderImage> image, GraphNode owner, INodeMember output, GraphCompositionContext context)
     {
-        IShaderPictureOwner? explainer = FindExplainer(owner, output, image, context.Snapshot);
+        IShaderPictureOwner? explainer = FindExplainer(owner, output, image, context);
         ShaderGraphDescription? description = null;
         RenderNode? source = null;
         IReadOnlyList<RenderNode> externals = [];
@@ -139,28 +139,30 @@ internal sealed class ShaderGraphPicture : IWirePicture
     }
 
     // The node whose output became the picture, or, behind nodes that only hand it on, the node that made it: a plain
-    // group leads to the node inside, and any other node back along the input that holds the same value.
-    private static IShaderPictureOwner? FindExplainer(GraphNode node, INodeMember output, object wire, GraphSnapshot snapshot)
+    // group leads to the node inside, and any other node back along the input that holds the same value, which for a
+    // group's input is one of the group's own.
+    private static IShaderPictureOwner? FindExplainer(
+        GraphNode node, INodeMember output, object wire, GraphCompositionContext context)
     {
-        var outer = new Stack<(GroupNode Group, GraphSnapshot Snapshot)>();
+        GraphSnapshot snapshot = context.Snapshot;
+        GraphCompositionContext? outer = context.Outer;
         while (node is not IShaderPictureOwner)
         {
             (GraphNode Node, INodeMember Output)? next;
             if (node is GroupNode group && group.FindInnerSource(output) is { } inner)
             {
-                if (snapshot.GetResource(snapshot.FindSlotIndex(group)) is not GroupNode.Resource { InnerSnapshot: { } body })
+                outer = snapshot.GetContext(snapshot.FindSlotIndex(group));
+                if (outer?.Resource is not GroupNode.Resource { InnerSnapshot: { } body })
                     return null;
 
-                outer.Push((group, snapshot));
                 snapshot = body;
                 next = inner;
             }
-            else if (node is GroupInput && outer.TryPop(out var parent))
+            else if (node is GroupInput && outer is not null)
             {
-                snapshot = parent.Snapshot;
-                next = output is IOutputPort port && parent.Group.FindOuterInput(port) is { } external
-                    ? FindSource(external)
-                    : null;
+                snapshot = outer.Snapshot;
+                next = FindHandedOn(outer.Resource.RequireOriginal(), wire, snapshot);
+                outer = outer.Outer;
             }
             else
             {
