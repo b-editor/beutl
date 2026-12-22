@@ -177,8 +177,7 @@ internal sealed class ProxyTools(AgentSessionManager sessions, EditorService edi
     private static Source[] ReadSources(IEditingSession session, string[]? elementIds, string[]? mediaPaths, bool includeAll)
     {
         string[] paths = (mediaPaths ?? []).Select(path => MissingMediaTools.ReadAbsolutePath(path, nameof(mediaPaths))).ToArray();
-        Guid[] ids = (elementIds ?? []).Select(value => Guid.TryParse(value, out Guid id) && id != Guid.Empty
-            ? id : throw ReconcileException.Rejected("Supply element IDs from read_document_summary.", nameof(elementIds))).Distinct().ToArray();
+        Guid[] ids = (elementIds ?? []).Select(ReadElementId).Distinct().ToArray();
         if (ids.Length == 0 && paths.Length == 0 && !includeAll) return [];
 
         var (selected, sceneSources) = session.ReadOnSession(() =>

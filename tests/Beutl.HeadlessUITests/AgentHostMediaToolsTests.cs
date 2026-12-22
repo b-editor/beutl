@@ -184,8 +184,11 @@ public sealed class AgentHostMediaToolsTests
             Assert.That((await ReadProxyAsync(client, byPath))["state"]!.GetValue<string>(), Is.EqualTo("ready"));
 
             var byElement = Target(scene);
-            byElement["elementIds"] = new[] { clip.Id.Value.ToString() };
+            byElement["elementIds"] = new[] { "clip-1" };
             byElement["preset"] = "quarter";
+            Assert.That(Payload(await client.CallToolAsync("generate_proxies", byElement))["error"]?["message"]?.GetValue<string>(),
+                Is.EqualTo("Supply a valid element ID from read_document_summary."));
+            byElement["elementIds"] = new[] { clip.Id.Value.ToString() };
             var queued = Success(await client.CallToolAsync("generate_proxies", byElement).AsTask().WaitAsync(TimeSpan.FromSeconds(10)));
             string jobId = queued["jobs"]!.AsArray().Single()!["jobId"]!.GetValue<string>();
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));

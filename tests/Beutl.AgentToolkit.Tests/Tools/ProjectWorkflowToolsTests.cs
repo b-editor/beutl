@@ -158,6 +158,23 @@ public sealed partial class ProjectWorkflowToolsTests
     }
 
     [Test]
+    public async Task Template_save_reports_an_invalid_element_ID_as_the_timeline_tools_do()
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        await CreateProjectAsync(server);
+
+        ToolResult<ElementTemplateSummary> result = await Call<ElementTemplateSummary>(server.Client, "save_element_template",
+            ("name", "Reusable"), ("elementIds", new[] { "clip-1" }));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error?.Message, Is.EqualTo("Supply a valid element ID from read_document_summary."));
+            Assert.That(result.Error?.Target, Is.EqualTo("clip-1"));
+        });
+    }
+
+    [Test]
     public async Task Removing_a_new_scene_before_the_first_save_reports_no_retained_file()
     {
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());

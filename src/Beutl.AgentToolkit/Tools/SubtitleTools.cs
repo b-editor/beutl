@@ -152,7 +152,7 @@ public sealed class SubtitleTools(
                 IEnumerable<Element> elements;
                 if (elementIds is not null)
                 {
-                    elements = TimelineEditTools.ReadElements(scene, elementIds, includeLinked: false);
+                    elements = ReadElements(scene, elementIds);
                 }
                 else
                 {
