@@ -18,7 +18,6 @@ namespace Beutl.Editor.Components.VersionControlTab.ViewModels;
 internal sealed partial class VersionControlTabViewModel : IToolContext
 {
     internal const int HistoryPageSize = 50;
-    private static readonly Uri s_gitDownloadsUri = new("https://git-scm.com/downloads");
 
     private readonly IEditorContext _editorContext;
     private readonly ILogger _logger = Log.CreateLogger<VersionControlTabViewModel>();
