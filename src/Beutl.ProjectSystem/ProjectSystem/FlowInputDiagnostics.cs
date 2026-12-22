@@ -18,7 +18,8 @@ internal static class FlowInputDiagnostics
         List<EngineObject>? missing = null;
         foreach (EngineObject obj in element.Objects)
         {
-            if (obj is IFlowInputOperator { HasNestedInput: false } && obj.IsEnabled.Value)
+            if (obj is IFlowInputOperator { HasNestedInput: false, RequiredInput: not FlowInputKind.None }
+                && obj.IsEnabled.Value)
                 (missing ??= []).Add(obj);
         }
 

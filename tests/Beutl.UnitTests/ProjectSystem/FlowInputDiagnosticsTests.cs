@@ -3,6 +3,7 @@ using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
@@ -363,6 +364,91 @@ public class FlowInputDiagnosticsTests
         Assert.That(probe.TargetQueries, Is.InRange(1, 128), "Equivalent reads of stacked transitions should reuse the deepest input evaluation.");
     }
 
+    [Test]
+    public void ExtensionOperatorOptInUsesTheSameInputRulesAsBuiltIns()
+    {
+        var scene = new Scene();
+        var extension = new ExtensionFlowOperator
+        {
+            MissingInputMessage = "{0} needs a visual input from the extension."
+        };
+        Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 4);
+        var portal = (PortalObject)receiver.Objects[0];
+        portal.Count.Value = 1;
+
+        Assert.That(receiver.Objects, Has.Member(portal), "an extension flow operator still gets a paired Portal");
+        Assert.That(((IFlowInputOperator)extension).MissingInputMessage,
+            Is.EqualTo("{0} needs a visual input from the extension."));
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
+
+        AddClip(scene, new Cube3D(), layer: 1, start: 0, duration: 4);
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }),
+            "an incompatible input must not clear the warning");
+
+        portal.Count.Value = 2;
+        Element input = AddClip(scene, new RectShape(), layer: 2, start: 1, duration: 1);
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty,
+            "a compatible input during any part of the clip clears the warning");
+
+        input.Start.Value = MediaTime.FromSeconds(4);
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
+    }
+
+    [Test]
+    public void ExtensionOperatorNestedContentSatisfiesItsInput()
+    {
+        var scene = new Scene();
+        var extension = new ExtensionFlowOperator();
+        Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 2);
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
+
+        extension.HasNestedInput = true;
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
+
+        extension.HasNestedInput = false;
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { extension }));
+    }
+
+    [Test]
+    public void ExtensionOperatorConsumedInputsHideMatchingFlowFromOperatorsAfterIt()
+    {
+        var scene = new Scene();
+        Element receiver = AddClip(scene, new Cube3D(), layer: 0, start: 0, duration: 2);
+        receiver.AddObject(new RectShape());
+        var extension = new ExtensionFlowOperator
+        {
+            RequiredInput = FlowInputKind.Drawable,
+            ConsumedInputs = FlowInputKind.Drawable | FlowInputKind.Object3D
+        };
+        var scene3D = new Scene3D();
+        receiver.AddObject(extension);
+        receiver.AddObject(scene3D);
+
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.EqualTo(new[] { scene3D }),
+            "the extension operator consumes both the cube and the rectangle, leaving only its own Drawable output");
+    }
+
+    [Test]
+    public void LegacyFlowOperatorKeepsWorkflowWithoutOptingIn()
+    {
+        var scene = new Scene();
+        var legacy = new LegacyFlowOperator();
+        Element receiver = AddClip(scene, legacy, layer: 0, start: 0, duration: 2);
+
+        Assert.That(receiver.Objects.OfType<PortalObject>().Single(), Is.TypeOf<PortalObject>());
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
+    }
+
+    [Test]
+    public void ExtensionOperatorWithNoRequiredInputIsNotWarned()
+    {
+        var scene = new Scene();
+        var extension = new ExtensionFlowOperator { RequiredInput = FlowInputKind.None };
+        Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 2);
+
+        Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty);
+    }
+
     [SuppressResourceClassGeneration]
     private sealed class CountingGraphicsObject : EngineObject
     {
@@ -386,5 +472,37 @@ public class FlowInputDiagnosticsTests
         element.AddObject(obj);
         scene.Children.Add(element);
         return element;
+    }
+}
+
+internal sealed partial class ExtensionFlowOperator : Drawable, IFlowInputOperator
+{
+    public FlowInputKind RequiredInput { get; set; } = FlowInputKind.Drawable;
+
+    public FlowInputKind ConsumedInputs { get; set; } = FlowInputKind.Drawable;
+
+    public bool HasNestedInput { get; set; }
+
+    public string MissingInputMessage { get; set; } = "{0} needs a visual input from the extension.";
+
+    public new partial class Resource : Drawable.Resource
+    {
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
+
+        protected override void OnDraw(GraphicsContext2D context)
+        {
+        }
+    }
+}
+
+internal sealed partial class LegacyFlowOperator : Drawable, IFlowOperator
+{
+    public new partial class Resource : Drawable.Resource
+    {
+        protected override Size MeasureCore(Size availableSize) => Size.Empty;
+
+        protected override void OnDraw(GraphicsContext2D context)
+        {
+        }
     }
 }
