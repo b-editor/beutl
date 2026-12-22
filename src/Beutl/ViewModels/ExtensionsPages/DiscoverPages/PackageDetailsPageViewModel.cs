@@ -260,6 +260,8 @@ public sealed class PackageDetailsPageViewModel : BasePageViewModel, ISupportRef
                     activity?.AddEvent(new("Entered_AsyncLock"));
                     await AcquirePackageAsync(_lifetimeCts.Token);
                     var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+                    if (!await _handler.EnsureProjectStillClosed(projectsHeld))
+                        return;
 
                     await _handler.UpdateOrQueueAsync(
                         Package.Name,

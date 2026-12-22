@@ -273,6 +273,36 @@ public sealed class PackageChangesOfSeveralWindowsTests
         }
     }
 
+    // The only window is left free to open a project while a change waits, so the change asks again. The shell shows no
+    // window, so the question ends unanswered, which keeps the project open.
+    [AvaloniaTest]
+    public async Task A_project_opened_while_an_update_waits_is_asked_about_before_the_package_is_unloaded(
+        [Values(Change.UpdateOnItsPage, Change.UpdateInTheLibrary, Change.UpdateOfALocalOne)] Change change)
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            MainViewModel shell = TestShell.MainViewModel;
+            await using var package = new InstalledPackage(_cleanup);
+            using PackageView view = await package.ShowAsync(change, shell);
+            Task running;
+            using (await package.App.Lock.LockAsync())
+            {
+                running = await view.StartAsync();
+                await TwoMainWindows.OpenProjectAsync(shell, TwoMainWindows.WriteProject("opened-meanwhile"));
+            }
+
+            await running.WaitAsync(s_timeout);
+
+            Assert.That(package.HasChanged, Is.False);
+            Assert.That(shell.ProjectService.CurrentProject.Value, Is.Not.Null);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     // The extensions page is modal to the only window, as it always was.
     [AvaloniaTest]
     public async Task A_window_is_left_alone_as_long_as_it_is_the_only_one()
