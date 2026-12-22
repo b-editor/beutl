@@ -58,6 +58,29 @@ public partial class GenericDragBehavior : Behavior<Control>
         base.OnDetaching();
     }
 
+    // Clears an armed drag without committing it, for a handle or row replacement that interrupts the gesture.
+    protected void CancelPendingDrag()
+    {
+        if (_activePointer is { } pointer && ReferenceEquals(pointer.Captured, _subscribedDragControl))
+            pointer.Capture(null);
+
+        if (_enableDrag)
+        {
+            ResetTransforms(_itemsControl);
+            SetRealizedContainersDragging(_itemsControl, false);
+            if (_draggedContainer is { } container)
+                SetDraggingPseudoClasses(container, false);
+        }
+
+        _enableDrag = false;
+        _dragStarted = false;
+        _draggedIndex = -1;
+        _targetIndex = -1;
+        _itemsControl = null;
+        _draggedContainer = null;
+        _activePointer = null;
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

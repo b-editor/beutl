@@ -31,7 +31,7 @@ internal static class CoreObjectPropertyEditorBuilder
         IList<IPropertyAdapter> adapters,
         ExtensionProvider extensionProvider,
         Action<IPropertyEditorContext> add,
-        bool forSettings = false)
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
 
@@ -40,20 +40,23 @@ internal static class CoreObjectPropertyEditorBuilder
         PropertyEditorResolver.CreateContexts(
             adapters,
             extensionProvider.GetExtensions<PropertyEditorExtension>(),
-            forSettings ? PropertyEditorSurface.Settings : PropertyEditorSurface.Panel,
+            surface,
             add, extensionProvider.Notifications);
     }
 
     // The one editor that takes all of these properties of owner, or null when none does.
     public static PropertyEditorViewModel? CreateRow(
-        IEnumerable<IProperty> properties, CoreObject owner, ExtensionProvider? extensionProvider)
+        IEnumerable<IProperty> properties,
+        CoreObject owner,
+        ExtensionProvider? extensionProvider,
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
     {
         List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
         var contexts = new List<IPropertyEditorContext>();
         if (extensionProvider is not null)
-            CreateContexts(adapters, extensionProvider, contexts.Add);
+            CreateContexts(adapters, extensionProvider, contexts.Add, surface);
         else
-            PropertyEditorResolver.CreateContexts(adapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+            PropertyEditorResolver.CreateContexts(adapters, [PropertyEditorExtension.Instance], surface, contexts.Add);
 
         if (contexts is [PropertyEditorViewModel row]) return row;
 

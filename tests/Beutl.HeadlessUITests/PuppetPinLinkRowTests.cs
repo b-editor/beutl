@@ -1,7 +1,9 @@
-﻿using System.Globalization;
+﻿using System.ComponentModel;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Interactivity;
@@ -16,6 +18,7 @@ using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
@@ -405,6 +408,81 @@ public sealed class PuppetPinLinkRowTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task Direct_linked_list_item_editor_gets_pin_header_and_reorder_handle_updates()
+    {
+        using PinLinkHost linkHost = await PinLinkHost.OpenAsync("puppet-pin-direct-header", pinCount: 1);
+        var (window, editor, _, _, effect, pins, holder, _, view, pinsEditor) = linkHost;
+        PuppetPin pin = pins[0];
+        PropertyLinkRow row = RowWrapperOf(view, pin.Position);
+        var pinRow = row.GetVisualAncestors().OfType<PuppetPinItemEditor>().Single();
+        var model = (PuppetPinItemViewModel)pinRow.DataContext!;
+        var editorControl = new CustomListItemEditor();
+
+        pinRow.AttachPresented(editorControl, model, pin);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(editorControl.Header, Is.EqualTo("1"));
+            Assert.That(AutomationProperties.GetName(editorControl), Is.EqualTo($"{GraphicsStrings.Puppet_Pin} 1"));
+            Assert.That(editorControl.Classes.Contains("numbered-list-item"), Is.True);
+            Assert.That(pinRow.ReorderHandle, Is.Null);
+        });
+
+        var handle = new Border();
+        editorControl.ReorderHandle = handle;
+        Assert.That(pinRow.ReorderHandle, Is.SameAs(handle));
+
+        pinRow.AttachPresented(new Border(), null, null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(editorControl.Header, Is.Null);
+            Assert.That(editorControl.Classes.Contains("numbered-list-item"), Is.False);
+            Assert.That(pinRow.ReorderHandle, Is.Null);
+        });
+    }
+
+    [AvaloniaTest]
+    public void List_item_editor_host_preserves_non_editor_headers_and_optional_menu_content()
+    {
+        var host = new ListItemEditorHost();
+        host.SetChild(new Border { Height = 24 });
+        var context = new HeaderContext { Header = "Custom header" };
+        host.DataContext = context;
+        Assert.That(host.Header, Is.EqualTo("Custom header"));
+
+        context.Header = "Updated header";
+        Assert.That(host.Header, Is.EqualTo("Updated header"));
+
+        host.Header = "Pin number";
+        Assert.That(host.Header, Is.EqualTo("Pin number"));
+        host.Header = null;
+        Assert.That(host.Header, Is.EqualTo("Updated header"));
+
+        var menu = new Border();
+        host.MenuContent = menu;
+        var window = new Window
+        {
+            Content = host,
+            Width = 400,
+            Height = 200,
+            RequestedThemeVariant = ThemeVariant.Light
+        };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            Assert.That(
+                window.GetVisualDescendants().OfType<ContentPresenter>().Any(presenter => ReferenceEquals(presenter.Content, menu)),
+                Is.True);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static async Task UnlinkViaMenuAsync(PropertyEditor editor)
     {
         PropertyEditorMenu menu = MenuOf(editor);
@@ -427,6 +505,53 @@ public sealed class PuppetPinLinkRowTests
         }
 
         public IExpressionProperty<Point> Position { get; } = Property.CreateAnimatable<Point>();
+    }
+
+    private sealed class HeaderContext : INotifyPropertyChanged
+    {
+        private string? _header;
+
+        public string? Header
+        {
+            get => _header;
+            set
+            {
+                _header = value;
+                RaiseHeaderChanged();
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public void RaiseHeaderChanged() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Header)));
+    }
+
+    private sealed class CustomListItemEditor : Border, IListItemEditor, IListItemEditorHeader
+    {
+        private Control? _reorderHandle;
+        private PropertyChangedEventHandler? _propertyChanged;
+
+        public Control? ReorderHandle
+        {
+            get => _reorderHandle;
+            set
+            {
+                _reorderHandle = value;
+                _propertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ReorderHandle)));
+            }
+        }
+
+        public string? Header { get; set; }
+
+        event PropertyChangedEventHandler? INotifyPropertyChanged.PropertyChanged
+        {
+            add => _propertyChanged += value;
+            remove => _propertyChanged -= value;
+        }
+
+        public event EventHandler? DeleteRequested;
+
+        public void RaiseDelete() => DeleteRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private sealed class PinLinkHost : IDisposable

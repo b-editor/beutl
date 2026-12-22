@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Automation;
@@ -113,6 +114,15 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         else
         {
             ReorderHandle = itemEditor.ReorderHandle;
+            PropertyChangedEventHandler reorderChanged = (_, args) =>
+            {
+                if (args.PropertyName is nameof(IListItemEditor.ReorderHandle) or null or "")
+                {
+                    ReorderHandle = itemEditor.ReorderHandle;
+                }
+            };
+            itemEditor.PropertyChanged += reorderChanged;
+            Disposable.Create(() => itemEditor.PropertyChanged -= reorderChanged).DisposeWith(_presentedSubscriptions);
         }
         itemEditor.DeleteRequested += DeletePin;
         Disposable.Create(() => itemEditor.DeleteRequested -= DeletePin).DisposeWith(_presentedSubscriptions);
@@ -145,9 +155,9 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
         {
             presented.Classes.Set("numbered-list-item", false);
             presented.Classes.Set("selected", false);
-            if (presented is ListItemEditorHost host)
+            if (presented is IListItemEditorHeader headerOwner)
             {
-                host.Header = null;
+                headerOwner.Header = null;
             }
         }).DisposeWith(_presentedSubscriptions);
 
@@ -160,9 +170,9 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             {
                 shownEditor.Header = header;
             }
-            else if (presented is ListItemEditorHost shownHost)
+            else if (presented is IListItemEditorHeader headerOwner)
             {
-                shownHost.Header = header;
+                headerOwner.Header = header;
             }
         }
 

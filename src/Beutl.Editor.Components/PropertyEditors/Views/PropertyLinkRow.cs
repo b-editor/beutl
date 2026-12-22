@@ -108,7 +108,11 @@ internal sealed class PropertyLinkRow : Panel
             return;
         }
 
-        if (CoreObjectPropertyEditorBuilder.CreateRow(properties, owner, _viewModel.GetService<ExtensionProvider>()) is { } linked)
+        if (CoreObjectPropertyEditorBuilder.CreateRow(
+                properties,
+                owner,
+                _viewModel.GetService<ExtensionProvider>(),
+                _surface) is { } linked)
             ShowLinkedEditor(linked, owner);
     }
 
@@ -123,11 +127,12 @@ internal sealed class PropertyLinkRow : Panel
         }
 
         control.DataContext = linked;
-        if (_surface == PropertyEditorSurface.ListItem
-            && control is PropertyEditor editor
-            && editor.MenuContent is null)
+        if (_surface == PropertyEditorSurface.ListItem)
         {
-            editor.MenuContent = new PropertyEditorMenu { DataContext = linked, EditComponentsInFlyout = true };
+            if (control is PropertyEditor editor && editor.MenuContent is null)
+                editor.MenuContent = new PropertyEditorMenu { DataContext = linked, EditComponentsInFlyout = true };
+            else if (control is ListItemEditorHost host && host.MenuContent is null)
+                host.MenuContent = new PropertyEditorMenu { DataContext = linked, EditComponentsInFlyout = true };
         }
         _linkedEditor = linked;
         _linkedControl = control;
