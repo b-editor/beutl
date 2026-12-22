@@ -321,7 +321,7 @@ internal sealed class HtmlFrameService
                 }
 
                 drawing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _drawing[key] = new DrawingEntry(drawing, lane);
+                _drawing[key] = new DrawingEntry(drawing, lane, CanFallbackToLane0: true);
             }
 
             lanes[page] = taken + 1;
@@ -418,10 +418,8 @@ internal sealed class HtmlFrameService
                     continue;
                 }
 
-                // A queued job on lane 0—or on an extra lane that is not open yet and may fall back to lane 0—reserves lane 0.
-                if (drawingEntry.Lane == 0
-                    || !_pages.TryGetValue(new InstanceKey(page, drawingEntry.Lane), out PageEntry? assigned)
-                    || !assigned.IsOpen)
+                // Any current-frame Prefetch job (which may use or fall back to lane 0 via GetEntry), or any lookahead job on lane 0, reserves lane 0.
+                if (drawingEntry.Lane == 0 || drawingEntry.CanFallbackToLane0)
                 {
                     pageHasLane0Queued = true;
                     break;
@@ -470,7 +468,7 @@ internal sealed class HtmlFrameService
                         target.LastTick = Environment.TickCount64;
                         Interlocked.Increment(ref target.ActiveDraws);
                         drawing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                        _drawing[key] = new DrawingEntry(drawing, lane);
+                        _drawing[key] = new DrawingEntry(drawing, lane, CanFallbackToLane0: false);
                         break;
                     }
                 }
@@ -1508,7 +1506,7 @@ internal sealed class HtmlFrameService
 
     private readonly record struct OpenFailure(long At, string Message, HtmlPageFailure Kind);
 
-    private readonly record struct DrawingEntry(TaskCompletionSource Done, int Lane);
+    private readonly record struct DrawingEntry(TaskCompletionSource Done, int Lane, bool CanFallbackToLane0);
 
     private readonly record struct PageKey(string Folder, string EntryFile, int Width, int Height, float Scale, long Revision);
 
