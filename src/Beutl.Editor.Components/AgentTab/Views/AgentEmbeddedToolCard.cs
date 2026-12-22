@@ -28,7 +28,8 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // the audio visualizer) computes only while the Agent tab's live slots give it one: while it is shown, in sight, and among
 // the latest monitors; otherwise it shows its last frame under a button that resumes it. A target-bound tool (color
 // grading) stays on the node's target, found again by id, unless the user lets it follow the selection; a target it cannot
-// find shows a read-only note, and only a target it had found and lost is retried, when that object comes back.
+// find shows a read-only note. One it had found is brought back when that object returns, and one it never found is
+// looked for again as the scene changes (AgentTabViewModel.RetryChangesFor).
 internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentEmbeddedToolCard>();
@@ -312,11 +313,17 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
                 foreach (IHierarchical item in _lastKnown)
                     Watch(item, attached: true);
                 // A card first shown while its pinned target is gone, whether the object or only its effect is missing, has
-                // nothing to watch, so it follows the scene history until the tool can bind again. The card shows no tool
-                // then, so checking after each change rebuilds nothing until the target is back.
+                // nothing to watch, so it follows the scene until the tool can bind again. The card shows no tool then, so
+                // checking after a change rebuilds nothing until the target is back.
                 if (_lastKnown.Length == 0 && (_pinnedByUser ?? _node.Target) is { } missing && _owner is { } tab
-                    && _tool is { } tool && tab.SceneHistoryChanged is { } historyChanged)
-                    RetryOnHistory(historyChanged, () => tool.FindTarget(_owner?.FindToolTarget(missing)?.Object) is not null);
+                    && _tool is { } tool)
+                {
+                    AgentUiToolTarget sought = tab.FindElementId(missing) is { } element
+                        ? missing with { ElementId = element }
+                        : missing;
+                    if (tab.RetryChangesFor(sought) is { } changes)
+                        RetryOn(changes, () => tool.FindTarget(_owner?.FindToolTarget(sought)?.Object) is not null);
+                }
             }
 
             _context.IsSelected.Value = false;
