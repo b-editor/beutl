@@ -169,6 +169,24 @@ public class EqualizerPropertiesEditorTests
         }
     }
 
+    [AvaloniaTest]
+    public void APlayheadWithinAKeysFrameEditsThatKey()
+    {
+        using var host = new EqualizerHost(400);
+        var gain = host.Equalizer.Bands[3].Gain;
+        gain.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 3 } },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } }
+            }
+        });
+
+        // A millisecond past the key is still its frame.
+        Assert.That(host.ViewModel.Bands[3].GetEffectiveValue(gain, MediaTime.FromSeconds(1.001)), Is.EqualTo(3));
+    }
+
     private sealed class EqualizerHost : IDisposable
     {
         private readonly List<IPropertyEditorContext> _contexts = [];

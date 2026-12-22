@@ -114,15 +114,10 @@ public sealed class EqualizerBandItemViewModel : IDisposable
     private KeyFrame<float>? FindEditingKeyFrame(AnimatablePropertyAdapter<float> adapter, MediaTime globalTime)
     {
         if (adapter.Expression != null) return null;
-        if (adapter.Animation is not IKeyFrameAnimation { KeyFrames: { Count: > 0 } keyFrames })
-            return null;
+        if (adapter.Animation is not IKeyFrameAnimation animation) return null;
 
-        MediaTime time = globalTime;
-        if (adapter.Animation is { UseGlobalClock.Value: false } && _element != null)
-            time -= _element.Start.Value;
-
-        int idx = Math.Clamp(keyFrames.IndexAtOrCount(time), 0, keyFrames.Count - 1);
-        return keyFrames[idx] as KeyFrame<float>;
+        Rational rate = (_element?.FindHierarchicalParent<Scene>()).GetFrameRate();
+        return AnimationOperations.FindEditingKeyFrame(animation, globalTime, rate) as KeyFrame<float>;
     }
 
     internal static bool IsGainUsed(BiQuadFilterType type) =>
