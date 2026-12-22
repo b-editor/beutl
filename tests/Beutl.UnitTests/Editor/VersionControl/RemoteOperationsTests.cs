@@ -110,6 +110,23 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Hosted_connection_without_origin_checks_the_proposed_url()
+    {
+        const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        string blockedSocket = Path.Combine(Root, "credential-socket");
+        Directory.CreateDirectory(blockedSocket);
+        await RunGitAsync("config", "--local", "credential.helper",
+            $"cache --socket {blockedSocket} --timeout=3600");
+        using var service = CreateService();
+        GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
+
+        await Assert.ThrowsAsync<GitCredentialStorageException>(
+            () => service.SetRemoteAsync(remote, null, CancellationToken.None));
+
+        Assert.That((await RunGitAsync("remote")).Stdout.Trim(), Is.Empty);
+    }
+
+    [Test]
     public async Task Canceled_hosted_reconnect_restores_the_previous_credential_configuration()
     {
         const string url = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
