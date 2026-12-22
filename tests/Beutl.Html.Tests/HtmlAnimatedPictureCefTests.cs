@@ -270,6 +270,12 @@ public class HtmlAnimatedPictureCefTests
                 // And the page is at the time of the seek, which is what the frame is for.
                 int left = drawn.Mode == "still" ? 0 : (int)(seconds * 40);
                 FrameAssert.AssertPixel(frame, left + 10, 80, 0, 0, 255, 255);
+                FrameAssert.AssertPixel(frame, 180, 80, 0, 0, 0, 0);
+                if (i > 0 && drawn.Mode != "still")
+                {
+                    int previous = (i - 1) % 8 * 20;
+                    FrameAssert.AssertPixel(frame, previous + 10, 80, 0, 0, 0, 0);
+                }
             }
         }
         finally

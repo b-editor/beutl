@@ -8,10 +8,12 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Primitives;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
@@ -244,30 +246,158 @@ public class TimelineFlowInputWarningTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task ExtensionFlowOperatorWarning_MalformedMessageFallsBackSafely()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-format",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
+            string fallback = string.Format(
+                CultureInfo.CurrentCulture,
+                MessageStrings.FlowInputMissingExtension,
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+
+            extension.MissingInputMessage = "Needs {1}";
+            Border clip = AssertWarning(host, receiver, fallback);
+
+            Assert.That(ToolTip.GetTip(clip), Is.EqualTo(fallback));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ExtensionFlowOperatorWarning_FollowsModePropertyChanges()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-mode",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
+            string hint = string.Format(
+                CultureInfo.CurrentCulture,
+                ExtensionFlowOperator.WarningMessage,
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+
+            AssertWarning(host, receiver, hint);
+
+            extension.Mode.Value = 0;
+            AssertNoWarning(host, receiver,
+                "changing the extension mode to no required input clears the cached warning");
+
+            extension.Mode.Value = 1;
+            AssertWarning(host, receiver, hint,
+                "changing the extension mode back to Drawable shows the warning again");
+
+            extension.Mode.Value = 0;
+            AssertNoWarning(host, receiver);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ExtensionFlowOperatorWarning_ClearsWithCompatibleInput_AndStaysSteadyWhileSeeking()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            string hint = string.Format(
+                CultureInfo.CurrentCulture,
+                ExtensionFlowOperator.WarningMessage,
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+
+            Border clip = AssertWarning(host, receiver, hint);
+            Assert.That(ToolTip.GetTip(clip), Is.EqualTo(hint));
+
+            var editor = (EditViewModel)host.Model.EditorContext;
+            var clock = editor.GetRequiredService<IEditorClock>();
+            clock.Seek(MediaTime.Zero);
+            AssertWarning(host, receiver, hint);
+            clock.Seek(MediaTime.FromSeconds(1.5));
+            AssertWarning(host, receiver, hint);
+            clock.Seek(MediaTime.FromSeconds(2.9));
+            AssertWarning(host, receiver, hint);
+
+            var cubeAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(Cube3D), MediaTime.Zero, MediaTime.FromSeconds(3), 1));
+            Assert.That(cubeAdded.IsSuccess, Is.True);
+            AssertWarning(host, receiver, hint, "an incompatible input must not clear the warning");
+
+            var inputAdded = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(RectShape), MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), 2));
+            Assert.That(inputAdded.IsSuccess, Is.True);
+            Element input = inputAdded.Elements.Single();
+            AssertNoWarning(host, receiver);
+
+            clock.Seek(MediaTime.Zero);
+            AssertNoWarning(host, receiver);
+            clock.Seek(MediaTime.FromSeconds(1.5));
+            AssertNoWarning(host, receiver);
+            clock.Seek(MediaTime.FromSeconds(2.5));
+            AssertNoWarning(host, receiver,
+                "seeking outside the input does not bring back a structural warning that a compatible input cleared");
+
+            input.Start.Value = MediaTime.FromSeconds(4);
+            AssertWarning(host, receiver, hint);
+            clock.Seek(MediaTime.Zero);
+            AssertWarning(host, receiver, hint);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
     private static ElementView? FindElementView(TimelineTestHost host, Element element)
         => host.Timeline.Children.OfType<ElementView>()
             .SingleOrDefault(view => (view.DataContext as ElementViewModel)?.Model == element);
 
-    private static Border AssertWarning(TimelineTestHost host, Element element, string hint)
+    private static Border AssertWarning(TimelineTestHost host, Element element, string hint, string? message = null)
     {
         HeadlessTestHelpers.Render(3);
         ElementView view = FindElementView(host, element)!;
         Assert.That(view, Is.Not.Null);
         Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.True);
         Border clip = view.FindControl<Border>("border")!;
-        Assert.That(ToolTip.GetTip(clip), Does.Contain(hint));
+        Assert.That(ToolTip.GetTip(clip), Does.Contain(hint), message);
         return clip;
     }
 
-    private static void AssertNoWarning(TimelineTestHost host, Element element)
+    private static void AssertNoWarning(TimelineTestHost host, Element element, string? message = null)
     {
         HeadlessTestHelpers.Render(3);
         ElementView view = FindElementView(host, element)!;
         Assert.That(view, Is.Not.Null);
         Assert.Multiple(() =>
         {
-            Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.False);
-            Assert.That(ToolTip.GetTip(view.FindControl<Border>("border")!), Is.Null);
+            Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.False, message);
+            Assert.That(ToolTip.GetTip(view.FindControl<Border>("border")!), Is.Null, message);
         });
     }
 
@@ -285,5 +415,31 @@ public class TimelineFlowInputWarningTests
         var marker = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 4) * scale)));
         var fill = HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(x, (int)Math.Floor((clipTop.Y + 8) * scale)));
         Assert.That(marker != fill, Is.EqualTo(expected), "The compact marker should be drawn while a warning is shown.");
+    }
+}
+
+internal sealed partial class ExtensionFlowOperator : Beutl.Graphics.Drawable, IFlowInputOperator
+{
+    public const string WarningMessage = "Extension flow operator needs a visual input ({0}).";
+
+    public ExtensionFlowOperator()
+    {
+        ScanProperties<ExtensionFlowOperator>();
+    }
+
+    public IProperty<int> Mode { get; } = Property.CreateValue(1);
+
+    public FlowInputKind RequiredInput => Mode.Value == 0 ? FlowInputKind.None : FlowInputKind.Drawable;
+
+    public string MissingInputMessage { get; set; } = WarningMessage;
+
+    public new partial class Resource : Beutl.Graphics.Drawable.Resource
+    {
+        protected override Beutl.Graphics.Size MeasureCore(Beutl.Graphics.Size availableSize)
+            => Beutl.Graphics.Size.Empty;
+
+        protected override void OnDraw(Beutl.Graphics.Rendering.GraphicsContext2D context)
+        {
+        }
     }
 }

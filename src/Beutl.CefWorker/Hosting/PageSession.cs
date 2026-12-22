@@ -1,7 +1,9 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Beutl.CefWorker.Interop;
+using SkiaSharp;
 
 namespace Beutl.CefWorker.Hosting;
 
@@ -119,6 +121,7 @@ internal sealed record PageFrameResult(
 /// </para>
 /// <para>Everything here runs on the CEF thread; <see cref="CefMainThread"/> is the scheduler.</para>
 /// </remarks>
+[ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
 internal sealed class PageSession : IPageEvents
 {
     private const int PaintElementView = 0;
@@ -1043,36 +1046,6 @@ internal sealed class PageSession : IPageEvents
 
     private const string ProbeScript = "(function () { var w = window.__beutlChangeWatch; return w ? w.probe() : null; })()";
 
-    // Defines what a HyperFrames page reads before its own scripts run: the values of the variables, and a getVariables()
-    // that merges them over the declared defaults, as HyperFrames' runtime does. A page that brings its own runtime replaces
-    // the object; nothing here is known to the page by name. The values go in as the text of a JSON string that is parsed
-    // in the page, so that they are data whatever they hold.
-    private const string BootstrapTemplate = """
-        (function () {
-          Object.defineProperty(window, '__hfVariables', { value: JSON.parse(__VARIABLES__), writable: true, configurable: true, enumerable: false });
-          if (!window.__hyperframes) {
-            var getVariables = function () {
-              var merged = {};
-              var nodes = [].slice.call(document.querySelectorAll('[data-composition-variables]'));
-              for (var i = 0; i < nodes.length; i++) {
-                var raw = nodes[i].getAttribute('data-composition-variables');
-                if (!raw) continue;
-                var list;
-                try { list = JSON.parse(raw); } catch (e) { continue; }
-                if (!Array.isArray(list)) continue;
-                for (var j = 0; j < list.length; j++) {
-                  var entry = list[j];
-                  if (entry && typeof entry === 'object' && typeof entry.id === 'string' && 'default' in entry) merged[entry.id] = entry.default;
-                }
-              }
-              var overrides = window.__hfVariables;
-              if (overrides && typeof overrides === 'object' && !Array.isArray(overrides)) Object.assign(merged, overrides);
-              return merged;
-            };
-            Object.defineProperty(window, '__hyperframes', { value: { getVariables: getVariables }, writable: true, configurable: true, enumerable: false });
-          }
-        })();
-        """;
 
     private static readonly bool s_trace = Environment.GetEnvironmentVariable("BEUTL_CEF_TRACE") == "1";
 
@@ -1092,9 +1065,7 @@ internal sealed class PageSession : IPageEvents
     private static readonly int s_stuckAfterMilliseconds =
         int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_STUCK_MS"), out int stuckAfter) && stuckAfter >= 0 ? stuckAfter : 250;
 
-    // How long the browser is given after a capture, in ticks of Stopwatch.GetTimestamp, before the begin frame that follows it is sent and
-    // before the next capture is asked for (see PrepareNextFrameAsync): 4 ms. BEUTL_CEF_FRAME_GAP_MS sets it, which is how the tests hold
-    // a render in that wait to close its page there.
+    // The interval before the extra begin frame on pages with animated images. Tests can extend it to close a page mid-frame.
     private static readonly long s_captureGapTicks =
         (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
 
@@ -1139,11 +1110,8 @@ internal sealed class PageSession : IPageEvents
     // Whether the page shows a picture that moves (see MovingPicture): a page that does not is spared what is done for one. A file is
     // served on another thread than the one that draws.
     private volatile bool _movingPicture;
-    // When the begin frame that follows a frame is over, and when what it draws has been delivered (see PrepareNextFrameAsync).
+    // The next seek waits for the extra begin frame requested by PrepareNextFrameAsync.
     private long _quietAt;
-    private long _capturesLandBy;
-    // How long the last request for the browser's frame took to be answered, in ticks of Stopwatch.GetTimestamp.
-    private long _refreshTicks;
     private long _slowestBarrierMilliseconds;
 
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
@@ -1778,7 +1746,7 @@ internal sealed class PageSession : IPageEvents
 
         using JsonDocument snapshot = await CallAsync(
             "DOMSnapshot.captureSnapshot", "{\"computedStyles\":[],\"includePaintOrder\":true}", ct);
-        IReadOnlyList<PageClipFact> facts = ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
+        IReadOnlyList<PageClipFact> facts = PageSessionSupport.ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
         if (!includeStyles || facts.Count == 0)
         {
             return facts;
@@ -1849,125 +1817,6 @@ internal sealed class PageSession : IPageEvents
     }
 
     /// <summary>
-    /// Ranks the clips <paramref name="ids"/> by where the browser paints them, from a DOM snapshot: a clip is where the first of the boxes
-    /// of the element that has the <c>id</c>, and of everything in it, is painted, which counts the page's stacking contexts and
-    /// z-indexes; clips that are in one stacking context, such as boxes in the flow of the page, are painted in the order of the document.
-    /// A clip that the page has and that paints nothing, such as one that is not displayed or is hidden, has 0, which says that it does
-    /// not matter where it is; an id that the snapshot does not have is left out, since nothing is known of it.
-    /// </summary>
-    internal static IReadOnlyList<PageClipFact> ReadPaintOrder(JsonElement snapshot, IReadOnlyList<string> ids)
-    {
-        JsonElement strings = snapshot.GetProperty("strings");
-        JsonElement document = snapshot.GetProperty("documents")[0];
-        JsonElement nodes = document.GetProperty("nodes");
-        JsonElement layout = document.GetProperty("layout");
-
-        JsonElement parentIndex = nodes.GetProperty("parentIndex");
-        int count = parentIndex.GetArrayLength();
-        var parents = new int[count];
-        for (int i = 0; i < count; i++)
-        {
-            parents[i] = parentIndex[i].GetInt32();
-        }
-
-        var wanted = new HashSet<string>(ids, StringComparer.Ordinal);
-        var nodeOfId = new Dictionary<string, int>(StringComparer.Ordinal);
-        int node = 0;
-        foreach (JsonElement attributes in nodes.GetProperty("attributes").EnumerateArray())
-        {
-            int length = attributes.GetArrayLength();
-            for (int a = 0; a + 1 < length; a += 2)
-            {
-                if (strings[attributes[a].GetInt32()].GetString() == "id"
-                    && strings[attributes[a + 1].GetInt32()].GetString() is { } value
-                    && wanted.Contains(value))
-                {
-                    nodeOfId.TryAdd(value, node);
-                }
-            }
-
-            node++;
-        }
-
-        // The nodes are listed in the order of the document, parents first, so one pass from the end gives each node the smallest order of
-        // its subtree.
-        var smallest = new int[count];
-        Array.Fill(smallest, int.MaxValue);
-        JsonElement layoutNodes = layout.GetProperty("nodeIndex");
-        JsonElement paintOrders = layout.GetProperty("paintOrders");
-        int boxes = Math.Min(layoutNodes.GetArrayLength(), paintOrders.GetArrayLength());
-
-        // The elements whose box is a stacking context: the snapshot lists them as indexes of its boxes.
-        HashSet<int>? stacking = null;
-        if (layout.TryGetProperty("stackingContexts", out JsonElement contexts)
-            && contexts.TryGetProperty("index", out JsonElement contextBoxes))
-        {
-            stacking = [];
-            foreach (JsonElement box in contextBoxes.EnumerateArray())
-            {
-                int at = box.GetInt32();
-                if ((uint)at < (uint)layoutNodes.GetArrayLength())
-                {
-                    stacking.Add(layoutNodes[at].GetInt32());
-                }
-            }
-        }
-
-        for (int i = 0; i < boxes; i++)
-        {
-            int owner = layoutNodes[i].GetInt32();
-            int order = paintOrders[i].GetInt32();
-            // A box that is not painted, such as one that is hidden, has no order.
-            if ((uint)owner < (uint)count && order > 0)
-            {
-                smallest[owner] = Math.Min(smallest[owner], order);
-            }
-        }
-
-        for (int i = count - 1; i > 0; i--)
-        {
-            int parent = parents[i];
-            if (parent >= 0 && smallest[i] < smallest[parent])
-            {
-                smallest[parent] = smallest[i];
-            }
-        }
-
-        var painted = new List<(string Id, int Order, int Node)>(ids.Count);
-        var unpainted = new List<(string Id, int Node)>();
-        foreach (string id in ids)
-        {
-            if (!nodeOfId.TryGetValue(id, out int index))
-            {
-                continue;
-            }
-
-            if (smallest[index] != int.MaxValue)
-            {
-                painted.Add((id, smallest[index], index));
-            }
-            else
-            {
-                unpainted.Add((id, index));
-            }
-        }
-
-        // Boxes of one stacking context share an order, and are painted in the order of the document.
-        painted.Sort(static (x, y) => x.Order != y.Order ? x.Order.CompareTo(y.Order) : x.Node.CompareTo(y.Node));
-        var facts = new List<PageClipFact>(painted.Count + unpainted.Count);
-        for (int i = 0; i < painted.Count; i++)
-        {
-            facts.Add(new PageClipFact(painted[i].Id, i + 1, stacking?.Contains(painted[i].Node) == true));
-        }
-
-        foreach ((string id, int nodeIndex) in unpainted)
-        {
-            facts.Add(new PageClipFact(id, 0, stacking?.Contains(nodeIndex) == true));
-        }
-
-        return facts;
-    }
-
     /// <summary>
     /// Says where the browser lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
     /// drawing the page.
@@ -2060,7 +1909,7 @@ internal sealed class PageSession : IPageEvents
     private async Task InstallBootstrapAsync(string? variablesJson, CancellationToken ct)
     {
         // Built first: values that are not an object leave the page as it was.
-        string source = BuildBootstrap(variablesJson);
+        string source = PageSessionSupport.BuildBootstrap(variablesJson);
         if (_bootstrapId is not null)
         {
             using JsonDocument removed = await CallAsync(
@@ -2078,38 +1927,13 @@ internal sealed class PageSession : IPageEvents
         return added.RootElement.GetProperty("result").GetProperty("identifier").GetString();
     }
 
-    /// <summary>The script that gives a page its variables; <paramref name="variablesJson"/> must be a JSON object, or empty.</summary>
-    /// <exception cref="ArgumentException">The variables are not a JSON object.</exception>
-    internal static string BuildBootstrap(string? variablesJson)
-        => BootstrapTemplate.Replace("__VARIABLES__", JsonSerializer.Serialize(NormalizeVariables(variablesJson)), StringComparison.Ordinal);
-
-    private static string NormalizeVariables(string? variablesJson)
-    {
-        if (string.IsNullOrWhiteSpace(variablesJson))
-        {
-            return "{}";
-        }
-
-        try
-        {
-            using JsonDocument document = JsonDocument.Parse(variablesJson);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                ? document.RootElement.GetRawText()
-                : throw new ArgumentException("The variables must be a JSON object.", nameof(variablesJson));
-        }
-        catch (JsonException ex)
-        {
-            throw new ArgumentException("The variables are not valid JSON: " + ex.Message, nameof(variablesJson), ex);
-        }
-    }
-
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PaintAsync(CancellationToken ct)
     {
         var deadline = Stopwatch.StartNew();
         using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
 
-        // Nothing is waited for until the refresh below asks: the begin frames of the barrier draw frames that the refresh replaces, and
-        // a frame that nobody waits for is lent and gone (it is not copied, and it is not kept).
+        // Paint callbacks have no request id. Ignore the barrier's paints until a frame is asked for.
         _paint = null;
 
         // A browser that was got going again has dropped the frame it was drawing, and the barrier can be over before the frame of the
@@ -2119,32 +1943,21 @@ internal sealed class PageSession : IPageEvents
             await RunBarrierAsync(deadline, ct);
         }
 
-        // Now the frame that the browser holds is the page as the seek left it; asking for it again gives the pixels. The capture of the
-        // browser's frames does not always answer: it can drop a request that comes soon after another capture, and then it sends nothing
-        // until a begin frame has drawn something. For a page with a picture that moves that was one frame in thirty, which waited a
-        // quarter of a second. So the first wait is short, and each one after it twice as long, up to a quarter of a second. Any other page
-        // waits as long as it always did: a capture that is slow and not dropped answers a request that was made twice with two frames,
-        // which a page that is drawn to textures copies twice (a test of the shared textures counts them, and failed now and then on Windows).
-        double wait = _movingPicture ? 25 : 250;
-        // A capture that the last render asked for, or that its last begin frame drew (see PrepareNextFrameAsync), can still be on its way when
-        // this one asks for its own (a capture takes a few milliseconds), and would be taken for it.
-        await WaitUntilAsync(_capturesLandBy);
-        if (_closing)
+        if (_movingPicture)
         {
-            // Nothing waits for a paint that is asked for now, so a close that came during the wait would not end it, and the browser's
-            // host is gone.
-            throw new OperationCanceledException("The page was closed.");
+            await CaptureFrameAsync(ct);
+            return;
         }
 
+        // A page that does not show a picture that moves has no begin frame after its frame,
+        // so asking for the frame it holds gives its current pixels. A dropped request is retried.
         while (true)
         {
             _paint = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            long asked = Stopwatch.GetTimestamp();
             RequestRefresh();
             try
             {
-                await WaitAsync(_paint.Task, ct, TimeSpan.FromMilliseconds(wait), "a frame");
-                _refreshTicks = Stopwatch.GetTimestamp() - asked;
+                await WaitAsync(_paint.Task, ct, TimeSpan.FromMilliseconds(250), "a frame");
                 // The frames that come now are not for anybody: they are lent and gone.
                 _paint = null;
                 return;
@@ -2152,7 +1965,6 @@ internal sealed class PageSession : IPageEvents
             catch (TimeoutException) when (deadline.Elapsed < _options.FrameTimeout)
             {
                 RequestFrame();
-                wait = Math.Min(250, wait * 2);
             }
             catch (TimeoutException)
             {
@@ -2161,23 +1973,46 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    // The frame is taken, and the page is as the render leaves it. For a page that shows a picture that moves, one more begin frame goes
-    // out now, while the page has nothing for its main thread to commit. A compositor that runs all stages before it draws keeps in mind
-    // that the commit of its last frame had no updates (the barrier's own last frame is such a one), and what it does with a picture that
-    // moves depends on it: a GIF or a WebP that is shown asks for a tree of its own when its next frame is due, and the compositor merges
-    // that tree with the commit that is coming, unless the last commit was one without updates. Then it makes the tree at once, the commit
-    // of the seek makes a second one before the first is drawn, the second cannot be activated before the first is drawn, and the first is
-    // drawn at the end of the frame, which is held back until no tree waits: the frame never ends, CEF drops every begin frame that is sent
-    // while one is unfinished, and the page never runs another animation frame (#5826). A picture is due after any pause, so the first
-    // frame after one was the one that stalled. A frame with nothing to commit forgets the commit that had no updates, and the next one
-    // merges. The next render therefore does not change the page until this frame is over, which would give it a commit, and does not ask
-    // for its pixels until what the frame drew has been delivered, which would be taken for them.
-    // The begin frame goes out a moment after the frame is taken: the browser has not always finished the frame that the pixels were taken
-    // from (a compositor that draws in software, as on Linux, takes longer), and CEF drops a begin frame that is sent before it has, so
-    // that the one that comes right after the capture did nothing there (every frame after a pause stalled, as before). In a Linux container
-    // (1,150 frames after pauses of 5 to 150 ms) 1 ms was not enough for 6 of them, 2 ms for 1, and 4 ms and 8 ms for none.
-    // Every other page is left as it is: the begin frame and the waits cost it a good part of a frame in a row (an extra begin frame with
-    // nothing to draw makes the next ones wait for the browser's pacing), and it has no picture for the compositor to get stuck on.
+    // A paint from the previous seek can arrive after this seek's barrier. The DevTools reply
+    // belongs to one capture id, so a late OnPaint cannot supply or overwrite these pixels.
+    // Keep sending external frames while Chromium is waiting for a compositor commit.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
+    private async Task CaptureFrameAsync(CancellationToken ct)
+    {
+        Task<JsonDocument> shot = CallAsync("Page.captureScreenshot", """{"format":"png","optimizeForSpeed":true}""", ct);
+        while (!shot.IsCompleted && !_closing && !ct.IsCancellationRequested)
+        {
+            RequestFrame();
+            await Task.WhenAny(shot, Task.Delay(5));
+        }
+
+        using JsonDocument capture = await shot;
+        if (_closing || _target == 0)
+        {
+            throw new OperationCanceledException("The page was closed.");
+        }
+
+        byte[] png = capture.RootElement.GetProperty("result").GetProperty("data").GetBytesFromBase64();
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec codec = SKCodec.Create(stream) ?? throw new InvalidOperationException("The page returned an invalid frame.");
+        var layout = new SKImageInfo(PixelWidth, PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
+        if (codec.Info.Width != PixelWidth || codec.Info.Height != PixelHeight || layout.BytesSize > _targetCapacity)
+        {
+            throw new InvalidOperationException($"The page returned a frame of {codec.Info.Width}x{codec.Info.Height}, expected {PixelWidth}x{PixelHeight}.");
+        }
+
+        if (codec.GetPixels(layout, _target) != SKCodecResult.Success)
+        {
+            throw new InvalidOperationException("The page's captured frame could not be decoded.");
+        }
+
+        _paintedWidth = PixelWidth;
+        _paintedHeight = PixelHeight;
+    }
+
+    // Animated GIF and WebP pages need a compositor turn between seeks (#5826). Leave enough
+    // time for the capture to finish so the browser does not drop this external begin frame.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PrepareNextFrameAsync()
     {
         if (!_movingPicture)
@@ -2185,7 +2020,7 @@ internal sealed class PageSession : IPageEvents
             return;
         }
 
-        await WaitUntilAsync(Stopwatch.GetTimestamp() + Math.Max(s_captureGapTicks, _refreshTicks));
+        await WaitUntilAsync(Stopwatch.GetTimestamp() + s_captureGapTicks);
         if (_closing)
         {
             // The frame is taken, and a page that is closed has no use for the begin frame that follows it. The worker closes a page without
@@ -2196,9 +2031,6 @@ internal sealed class PageSession : IPageEvents
         RequestFrame();
         long now = Stopwatch.GetTimestamp();
         _quietAt = now + Stopwatch.Frequency / 1000;
-        // What it draws is delivered about as late as the frame that was asked for was: a capture takes milliseconds, and more where the
-        // machine is busy.
-        _capturesLandBy = now + Math.Max(s_captureGapTicks, 2 * _refreshTicks);
         if (s_trace)
         {
             _warnings.Add("a begin frame follows the frame: the page shows a picture that moves");
@@ -2221,9 +2053,8 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws it in one step. The
-    // page runs animation frames on those, so asking for two of them and waiting until the page has run both says that whatever the seek
-    // changed is committed and drawn. True where the browser did not finish a frame for so long that it was got going again.
+    // Run the page's animation callbacks before requesting the compositor capture. A restarted
+    // browser can drop an in-flight update, so its caller repeats the barrier after recovery.
     private async Task<bool> RunBarrierAsync(Stopwatch deadline, CancellationToken ct)
     {
         Task<JsonElement> barrier = EvaluateAsync(BarrierScript, awaitPromise: true, ct);
@@ -2439,7 +2270,7 @@ internal sealed class PageSession : IPageEvents
     private unsafe void CreateBrowser()
     {
         // Frames as textures of the GPU, where the host wants them and this system has a way to share them. Without a way CEF is not
-        // told to make them, so every frame comes to OnPaint, as it always did.
+        // told to make them; ordinary pages come to OnPaint, and pages with moving pictures are captured through DevTools.
         if (_options.SharedTextures)
         {
             _exporter = SharedTextureExporters.TryCreate(out _sharedTextureNote);
@@ -2556,6 +2387,7 @@ internal sealed class PageSession : IPageEvents
 
     // ---- events from CEF, on the CEF thread ----
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     unsafe void IPageEvents.OnPaint(int type, void* buffer, int width, int height)
     {
         if (s_trace)
@@ -2563,7 +2395,9 @@ internal sealed class PageSession : IPageEvents
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnPaint {width}x{height} target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");
         }
 
-        if (_target == 0 || _paint is null)
+        // A second callback can arrive before the continuation of the first one clears _paint.
+        // Leave a completed frame alone, just as OnAcceleratedPaint does.
+        if (_target == 0 || _paint is not { Task.IsCompleted: false })
         {
             return;
         }

@@ -18,6 +18,144 @@ public class CefProfileLocationTests
     private const string External = "/Volumes/Drive/t/";
 
     [Test]
+    public void Only_a_profile_whose_worker_let_go_of_its_marker_is_reaped()
+    {
+        string root = MakeFolder();
+        try
+        {
+            string live = CefHost.CreateProfileDirectory([root]);
+            using FileStream lease = CefHost.ClaimProfile(live);
+            string other = CefHost.CreateProfileDirectory([root]);
+            string stale = CefHost.CreateProfileDirectory([root]);
+            CefHost.ClaimProfile(stale).Dispose();
+            Directory.CreateDirectory(Path.Combine(stale, "Default", "Cache"));
+
+            CefHost.CreateProfileDirectory([root]);
+
+            Assert.That(Directory.Exists(stale), Is.False);
+            Assert.That(Directory.Exists(live), Is.True);
+            Assert.That(Directory.Exists(other), Is.True);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Disposing_the_host_lets_the_worker_exit_cleanly_and_remove_its_profile()
+    {
+        CefTestEnvironment.RequireRenderer();
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("TMPDIR does not move the temporary folder on Windows.");
+        }
+
+        string folder = MakeFolder();
+        string? profile = null;
+        try
+        {
+            using var scope = new TemporaryFolderScope(folder);
+            using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
+            var client = new HtmlWorkerClient(process);
+            await using (HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+                Width = 640,
+                Height = 360,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }))
+            {
+                using HtmlPageFrame frame = await page.RenderAsync(0.5);
+            }
+
+            int pid = process.ProcessId;
+            profile = OpenProfileDirectory(pid);
+            Assert.That(profile, Is.Not.Null, "The worker's profile folder could not be found.");
+            using Process worker = Process.GetProcessById(pid);
+            process.Dispose();
+
+            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Multiple(() =>
+            {
+                Assert.That(worker.ExitCode, Is.EqualTo(0), "The worker was killed instead of exiting cleanly.");
+                Assert.That(Directory.Exists(profile), Is.False, "The profile folder was left behind.");
+            });
+        }
+        finally
+        {
+            if (profile is not null && Directory.Exists(profile))
+            {
+                Directory.Delete(profile, recursive: true);
+            }
+
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    // The profile folder this worker holds open, found by the marker file it keeps while the worker runs.
+    private static string? OpenProfileDirectory(int pid)
+    {
+        const string marker = ".beutl-cef-profile";
+        if (OperatingSystem.IsLinux())
+        {
+            string fds = $"/proc/{pid}/fd";
+            if (!Directory.Exists(fds))
+            {
+                return null;
+            }
+
+            foreach (string fd in Directory.EnumerateFiles(fds))
+            {
+                try
+                {
+                    FileSystemInfo? target = File.ResolveLinkTarget(fd, returnFinalTarget: true);
+                    if (target is not null && Path.GetFileName(target.FullName) == marker)
+                    {
+                        return Path.GetDirectoryName(target.FullName);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            return null;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            var info = new ProcessStartInfo("/usr/sbin/lsof")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            info.ArgumentList.Add("-p");
+            info.ArgumentList.Add(pid.ToString());
+            info.ArgumentList.Add("-Fn");
+            using Process? lsof = Process.Start(info);
+            if (lsof is null)
+            {
+                return null;
+            }
+
+            string output = lsof.StandardOutput.ReadToEnd();
+            lsof.WaitForExit(5000);
+            foreach (string line in output.Split('\n'))
+            {
+                if (line.StartsWith('n') && line.EndsWith("/" + marker, StringComparison.Ordinal))
+                {
+                    return Path.GetDirectoryName(line[1..]);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    [Test]
     public void The_system_folder_for_temporary_files_comes_first_where_there_is_one()
         => Assert.That(CefHost.ProfileRoots(External, SystemTemporary), Is.EqualTo(new[] { SystemTemporary, External }));
 

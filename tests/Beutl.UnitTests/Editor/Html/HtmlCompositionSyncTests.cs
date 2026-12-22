@@ -9,6 +9,7 @@ using Beutl.Media;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 
 namespace Beutl.UnitTests.Editor.Html;
 
@@ -1394,6 +1395,103 @@ public sealed class HtmlCompositionSyncTests
             Assert.That(afterGuess, Is.EqualTo(MediaTime.FromSeconds(5)), "a guess does not change a length that an element has");
             Assert.That(afterLength, Is.EqualTo(MediaTime.FromSeconds(20)), "and the length that the file gives does");
         }
+    }
+
+    // ---------------------------------------------------------------- a scene that is saved and opened again
+
+    // The sync is let go, and the scene is saved to its files and read back, as when its project is closed and opened.
+    private void SaveAndReload()
+    {
+        _sync?.Dispose();
+        _sync = null;
+        var uri = new Uri(Path.Combine(_folder, "film.scene"));
+        CoreSerializer.StoreToUri(_scene, uri);
+        _scene = CoreSerializer.RestoreFromUri<Scene>(uri);
+    }
+
+    private Dictionary<string, int> Layers() => _scene.Children.ToDictionary(e => e.Name.Value, e => e.ZIndex.Value);
+
+    [Test]
+    public void Opening_a_scene_whose_page_element_was_moved_up_a_layer_moves_nothing()
+    {
+        Place();
+        // A move of the page element writes nothing to the file, so the lanes of the clips are the ones from before it.
+        At("film").ZIndex.Value++;
+        Dictionary<string, int> saved = Layers();
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(Layers(), Is.EqualTo(saved));
+        Assert.That(Text, Is.EqualTo(Composition));
+    }
+
+    [TestCase("""data-duration="4" data-track-index="2">Title""", """data-duration="4" data-track-index="5">Title""", "title", 6)]
+    [TestCase("""data-track-index="1">Intro""", """data-track-index="1" style="z-index: 1">Intro""", "intro", 4)]
+    public void A_layer_that_the_file_changes_after_the_scene_is_opened_moves_its_element(string before, string after, string clip, int above)
+    {
+        Place();
+        At("film").ZIndex.Value++;
+        SaveAndReload();
+        HtmlCompositionSync sync = Follow();
+        Dictionary<string, int> expected = Layers();
+
+        File.WriteAllText(_file, Composition.Replace(before, after, StringComparison.Ordinal));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        // The layer is counted from where the page element is now, and the other clips stay where they were.
+        expected[clip] = expected["film"] + above;
+        Assert.That(Layers(), Is.EqualTo(expected));
+        Assert.That(changes.Updated, Is.EqualTo(new[] { clip }));
+    }
+
+    // Written with six places, the first clip ends at 0.483334 s, a little after the second starts at 0.4833333 s.
+    private const string Touching = """
+        <!doctype html>
+        <html>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          <section id="one" class="clip" data-start="0.366617" data-duration="0.116717" data-track-index="1">One</section>
+          <section id="two" class="clip" data-start="0.4833333" data-duration="1" data-track-index="1">Two</section>
+        </div>
+        </body>
+        </html>
+        """;
+
+    [Test]
+    public void Clips_that_only_touch_stay_on_one_row_when_added_and_when_opened()
+    {
+        File.WriteAllText(_file, Touching);
+        Place();
+        int added = At("two").ZIndex.Value;
+        // What a saved project holds: the two on one row.
+        At("two").ZIndex.Value = At("one").ZIndex.Value;
+        SaveAndReload();
+
+        Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(added, Is.EqualTo(At("one").ZIndex.Value), "when the file is added");
+            Assert.That(At("two").ZIndex.Value, Is.EqualTo(At("one").ZIndex.Value), "when the scene is opened");
+        }
+    }
+
+    [Test]
+    public void A_composition_that_is_added_stays_on_the_layers_it_was_stacked_on_when_it_is_first_read()
+    {
+        // An element of the person's own, and a locked layer among those that the composition goes on.
+        var mine = new Element { Name = { Value = "mine" }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 2 } };
+        _scene.AddChild(mine, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 5 }, IsLocked = { Value = true } });
+        HtmlCompositionSync sync = Follow();
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        Dictionary<string, int> stacked = Layers();
+
+        sync.Reconcile(_file);
+
+        Assert.That(Layers(), Is.EqualTo(stacked));
+        Assert.That(stacked.Values, Has.None.EqualTo(5), "no element is on the locked layer");
     }
 
     // ---------------------------------------------------------------- an agent adds a page that is a composition
