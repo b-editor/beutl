@@ -300,6 +300,22 @@ public sealed class GitRepositoryClonerTests : RealGitTestRepository
         Assert.That(await locator.FindProjectRepositoriesAsync(paths, [repository], CancellationToken.None), Is.Empty);
     }
 
+    // A link accepts a copy whose origin is the API's own, whatever origin the API advertises for Git.
+    [Test]
+    public async Task Locator_matches_an_origin_on_the_api_in_the_repository_list_as_a_link_does()
+    {
+        await RunGitAsync("remote", "add", "origin", $"{BeutlApiApplication.BaseUrl}/api/v3/git/{RepoId}.git");
+        string project = Path.Combine(Root, "First.bproj");
+        File.WriteAllText(project, string.Empty);
+        var locator = new LocalRepositoryLocator(CreateInstalledLocator());
+        GitRepositorySummary repository = new(RepoId, "Production", Url, default, default);
+        Assert.That(await locator.FindProjectAsync([project], Guid.Parse(RepoId), CancellationToken.None), Is.EqualTo(project));
+
+        var matching = await locator.FindProjectRepositoriesAsync([project], [repository], CancellationToken.None);
+
+        Assert.That(matching, Does.ContainKey(project).WithValue(Guid.Parse(RepoId)));
+    }
+
     private async Task<string> CreateBareCloneAsync()
     {
         string bare = Path.Combine(CreateTemporaryDirectory(), "remote.git");
