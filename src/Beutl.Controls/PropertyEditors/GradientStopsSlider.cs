@@ -376,14 +376,13 @@ public partial class GradientStopsSlider : TemplatedControl
                     if (s is FAMenuFlyoutItem { Tag: GradientStop obj } menu)
                     {
                         int index = Stops.IndexOf(obj);
-                        if (ReferenceEquals(SelectedStop, obj))
-                        {
-                            SelectedStop = Stops.Count > 0
-                                ? Stops[index >= Stops.Count ? Stops.Count - 1 : index]
-                                : null;
-                        }
-
                         Deleted?.Invoke(this, (index, obj));
+
+                        // Only once it is gone: a host refuses the delete for an element it cannot edit.
+                        if (ReferenceEquals(SelectedStop, obj) && !Stops.Contains(obj))
+                        {
+                            SelectedStop = Stops.Count > 0 ? Stops[Math.Clamp(index, 0, Stops.Count - 1)] : null;
+                        }
 
                         menu.Tag = null;
                     }
