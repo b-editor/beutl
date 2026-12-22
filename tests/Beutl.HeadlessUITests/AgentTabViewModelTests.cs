@@ -32,6 +32,16 @@ public sealed class AgentTabViewModelTests
         Assert.That(tool.Input, Is.EqualTo("""{"text":"こんにちは　😀"}"""));
     }
 
+    // The names the Codex bridge reports a change of files under (codexEvents.ts and codex.ts).
+    [Test]
+    public void ACodexFileChangeShowsTheEditIcon()
+    {
+        using var tool = new AgentToolItem(new AgentToolCallStarted(
+            Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, "tool", "Codex file change"));
+
+        Assert.That(tool.ToolIcon, Is.EqualTo(FluentIcons.Common.Icon.Edit));
+    }
+
     [AvaloniaTest]
     public async Task StreamsTextReasoningToolsAndPlansIntoTheirTimelineItems()
     {
