@@ -31,7 +31,8 @@ internal static class CoreObjectPropertyEditorBuilder
         IList<IPropertyAdapter> adapters,
         ExtensionProvider extensionProvider,
         Action<IPropertyEditorContext> add,
-        bool forSettings = false)
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel,
+        Func<IPropertyEditorContext, bool>? accept = null)
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
 
@@ -40,20 +41,25 @@ internal static class CoreObjectPropertyEditorBuilder
         PropertyEditorResolver.CreateContexts(
             adapters,
             extensionProvider.GetExtensions<PropertyEditorExtension>(),
-            forSettings ? PropertyEditorSurface.Settings : PropertyEditorSurface.Panel,
-            add, extensionProvider.Notifications);
+            surface,
+            add, extensionProvider.Notifications, accept);
     }
 
     // The one editor that takes all of these properties of owner, or null when none does.
     public static PropertyEditorViewModel? CreateRow(
-        IEnumerable<IProperty> properties, CoreObject owner, ExtensionProvider? extensionProvider)
+        IEnumerable<IProperty> properties,
+        CoreObject owner,
+        ExtensionProvider? extensionProvider,
+        PropertyEditorSurface surface = PropertyEditorSurface.Panel)
     {
         List<IPropertyAdapter> adapters = [.. properties.Select(property => PropertyAdapterFactory.CreateAdapter(property, owner))];
         var contexts = new List<IPropertyEditorContext>();
+        static bool acceptRow(IPropertyEditorContext context) => context is PropertyEditorViewModel;
         if (extensionProvider is not null)
-            CreateContexts(adapters, extensionProvider, contexts.Add);
+            CreateContexts(adapters, extensionProvider, contexts.Add, surface, acceptRow);
         else
-            PropertyEditorResolver.CreateContexts(adapters, [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
+            PropertyEditorResolver.CreateContexts(
+                adapters, [PropertyEditorExtension.Instance], surface, contexts.Add, accept: acceptRow);
 
         if (contexts is [PropertyEditorViewModel row]) return row;
 

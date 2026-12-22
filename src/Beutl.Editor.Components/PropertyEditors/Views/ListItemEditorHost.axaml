@@ -13,15 +13,21 @@
              mc:Ignorable="d">
     <Grid RowDefinitions="Auto,Auto">
         <Grid Margin="4,0,0,0"
-              ColumnDefinitions="Auto,*,Auto"
+              ColumnDefinitions="Auto,*,Auto,Auto"
               ToolTip.Tip="{Binding HoverInfo.Value}">
             <Border Name="reorderHandle" Theme="{StaticResource PropertyEditorReorderHandle}" />
 
-            <TextBlock Grid.Column="1"
+            <TextBlock x:Name="headerText"
+                       Grid.Column="1"
                        Margin="4,4,0,4"
-                       Text="{Binding Header}" />
+                       Text="{Binding Header, RelativeSource={RelativeSource AncestorType={x:Type local:ListItemEditorHost}}}" />
 
-            <Button Grid.Column="2"
+            <ContentPresenter Grid.Column="2"
+                              Margin="0,0,4,0"
+                              VerticalAlignment="Center"
+                              Content="{Binding MenuContent, RelativeSource={RelativeSource AncestorType={x:Type local:ListItemEditorHost}}}" />
+
+            <Button Grid.Column="3"
                     Margin="4,0,8,0"
                     Padding="0"
                     Classes="size-24x24"
