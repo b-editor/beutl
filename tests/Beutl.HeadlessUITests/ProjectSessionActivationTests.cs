@@ -73,6 +73,64 @@ public class ProjectSessionActivationTests
         }
     }
 
+    // What was read to check the project is what gets loaded: leaving the active project writes nothing of it.
+    [AvaloniaTest]
+    public async Task Switching_to_an_unloaded_project_reads_it_once_and_leaving_writes_none_of_it()
+    {
+        await TestReset.ResetShellAsync();
+        VersionControlConfig config = TestShell.Configuration.VersionControlConfig;
+        config.AutoCommitOnClose.Value = true;
+        EditViewModel.IsAutoSaveSuppressedForTesting = false;
+        try
+        {
+            string first = await CreateClosedProjectAsync("leaving");
+            string second = await CreateClosedProjectAsync("arriving");
+            await TestShell.Project.OpenProject(first);
+            HeadlessTestHelpers.Settle();
+            var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+            editor.Scene.Duration.Value = MediaTime.FromSeconds(73);
+            editor.HistoryManager.Commit();
+
+            var before = Files();
+            string? project = null;
+            void Deactivated(ProjectService.ProjectTransitionCommit commit)
+            {
+                if (commit.Change != ProjectService.ProjectSessionChange.Deactivated) return;
+
+                Assert.That(Files(), Is.EqualTo(before));
+                // A second read of the file would fail from here on.
+                project = File.ReadAllText(second);
+                File.WriteAllText(second, "not a project");
+            }
+
+            TestShell.Project.TransitionCommitted += Deactivated;
+            try
+            {
+                await TestShell.Project.OpenProject(second);
+                HeadlessTestHelpers.Settle();
+            }
+            finally
+            {
+                TestShell.Project.TransitionCommitted -= Deactivated;
+                if (project is not null) File.WriteAllText(second, project);
+            }
+
+            Assert.That(project, Is.Not.Null, "The first project was deactivated.");
+            Assert.That(TestShell.Project.CurrentProject.Value?.Uri!.LocalPath, Is.EqualTo(second));
+
+            (string, DateTime, string)[] Files() =>
+            [
+                .. Directory.EnumerateFiles(Path.GetDirectoryName(second)!, "*", SearchOption.AllDirectories)
+                    .Order(StringComparer.Ordinal)
+                    .Select(file => (file, File.GetLastWriteTimeUtc(file), Convert.ToHexString(File.ReadAllBytes(file)))),
+            ];
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Returning_to_a_project_restores_its_edits_tabs_selection_and_history()
     {

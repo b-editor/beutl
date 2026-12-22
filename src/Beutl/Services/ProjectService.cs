@@ -721,18 +721,13 @@ public sealed partial class ProjectService : IDisposable
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 }
 
+                // Read before deactivating, so an invalid project, or one that needs a newer Beutl, leaves the
+                // current one active.
+                ProjectRead read = ReadProject(projectUri);
                 if (previous is not null)
-                {
-                    // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
-                    // the current one active. Deactivating can save scenes or sidecars shared with this project
-                    // (a version-control snapshot does), so discard the preflight graph and load the committed
-                    // files once the deactivation completes.
-                    using (OpenSharedMediaFoldersScope())
-                        _ = CoreSerializer.RestoreFromUri<Project>(projectUri);
                     await DeactivateSessionCoreAsync(previous, transition);
-                }
 
-                loaded = target = ReadSession(projectUri);
+                loaded = target = LoadSession(read.Project, read.Since, read.Fingerprint);
                 Project project = target.Project;
                 activity?.SetTag("appVersion", project.AppVersion);
                 activity?.SetTag("minVersion", project.MinAppVersion);
@@ -1247,13 +1242,20 @@ public sealed partial class ProjectService : IDisposable
 
     private ProjectSession ReadSession(Uri uri)
     {
+        ProjectRead read = ReadProject(uri);
+        return LoadSession(read.Project, read.Since, read.Fingerprint);
+    }
+
+    private ProjectRead ReadProject(Uri uri)
+    {
         string? fingerprint = ProjectFileGuard.Fingerprint(uri.LocalPath);
         DateTime readSince = DateTime.UtcNow;
-        Project project;
         using (OpenSharedMediaFoldersScope())
-            project = CoreSerializer.RestoreFromUri<Project>(uri);
-        return LoadSession(project, readSince, fingerprint);
+            return new ProjectRead(CoreSerializer.RestoreFromUri<Project>(uri), readSince, fingerprint);
     }
+
+    // A project as read from its files, with what is needed to notice a write made since.
+    private sealed record ProjectRead(Project Project, DateTime Since, string? Fingerprint);
 
     // Loads project into a new session without activating it.
     // readSince is when the project began to be read from its files, or null for one this process has just written.
