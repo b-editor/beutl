@@ -1238,10 +1238,15 @@ public partial class PlayerView
 
         private void CommitEdit()
         {
+            InvalidateFollowers();
+            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+        }
+
+        private void InvalidateFollowers()
+        {
             foreach (IProperty follower in _followers)
                 ViewModel.InvalidateFollowerFrames(follower);
             _followers.Clear();
-            EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
         }
 
         // Input and timer callbacks can run before the UI-side IsPlaying subscription is delivered.
@@ -1270,6 +1275,9 @@ public partial class PlayerView
                 return;
             }
 
+            // An overriding camera is not the document's, so it has nothing to record.
+            using IDisposable? step = _isCameraOverride ? null : View._cameraWheelEdit.Enter(EditViewModel.HistoryManager);
+
             // Orthographic cameras zoom by scaling their view width rather than dollying along forward.
             if (_camera is OrthographicCamera ortho)
             {
@@ -1290,7 +1298,7 @@ public partial class PlayerView
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
                         if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
-                            CommitEdit();
+                            RecordWheelStep(step);
                     }
                 }
 
@@ -1322,10 +1330,18 @@ public partial class PlayerView
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
                 if (wrote)
-                    CommitEdit();
+                    RecordWheelStep(step);
             }
 
             e.Handled = true;
+        }
+
+        private void RecordWheelStep(IDisposable? step)
+        {
+            if (step is null)
+                CommitEdit();
+            else
+                InvalidateFollowers();
         }
 
         public void OnKeyDown(KeyEventArgs e)

@@ -39,6 +39,7 @@ public partial class PlayerView : UserControl
     internal static TimeSpan RenderThreadWait { get; set; } = TimeSpan.FromSeconds(5);
     private static readonly ILogger s_logger = Log.CreateLogger<PlayerView>();
     private readonly CompositeDisposable _disposables = [];
+    private readonly CameraWheelEdit _cameraWheelEdit = new();
     private readonly ILogger _logger = Log.CreateLogger<PlayerView>();
     private IDisposable? _imageConfigSubscription;
     private IDisposable? _boundsSubscription;
@@ -275,6 +276,7 @@ public partial class PlayerView : UserControl
 
     protected override async void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        _cameraWheelEdit.Complete();
         EndTemporaryHand();
         Presentation?.Close();
         // The visual parent is already gone during detachment. Use the original subscription source.
@@ -318,6 +320,7 @@ public partial class PlayerView : UserControl
 
     protected override void OnDataContextChanged(EventArgs e)
     {
+        _cameraWheelEdit.Complete();
         EndTemporaryHand();
         Presentation?.Close();
         base.OnDataContextChanged(e);

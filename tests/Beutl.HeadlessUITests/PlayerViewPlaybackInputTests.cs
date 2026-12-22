@@ -363,6 +363,67 @@ public partial class PlayerViewPlaybackInputTests
     }
 
     [AvaloniaTest]
+    public async Task Wheel_steps_close_together_are_one_history_entry()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var camera = scene.Camera.Value!;
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            editor.HistoryManager.Commit();
+            int entries = editor.HistoryManager.UndoCount;
+            Vector3 position = camera.Position.Value;
+            Point point = PreviewCenter(view, window);
+
+            window.MouseWheel(point, new Vector(0, 1));
+            window.MouseWheel(point, new Vector(0, 1));
+            window.MouseWheel(point, new Vector(0, 1));
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > entries);
+
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(entries + 1));
+            Assert.That(camera.Position.Value, Is.Not.EqualTo(position));
+            editor.HistoryManager.Undo();
+            Assert.That(camera.Position.Value, Is.EqualTo(position));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_the_preview_records_the_last_wheel_step()
+    {
+        EditViewModel editor = await OpenEditor();
+        await Add3DScene(editor);
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        int entries;
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            editor.HistoryManager.Commit();
+            entries = editor.HistoryManager.UndoCount;
+            window.MouseWheel(PreviewCenter(view, window), new Vector(0, 1));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(entries + 1));
+    }
+
+    [AvaloniaTest]
     public async Task The_wheel_leaves_the_camera_alone_while_a_button_is_held()
     {
         EditViewModel editor = await OpenEditor();
