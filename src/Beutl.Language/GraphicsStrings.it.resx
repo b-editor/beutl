@@ -3263,6 +3263,12 @@
   <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
     <value>Nessuna variabile dichiarata in questa pagina.</value>
   </data>
+  <data name="HtmlClip_OtherClipVariablesFormat" xml:space="preserve">
+    <value>Variabili di altre clip ({0})</value>
+  </data>
+  <data name="HtmlClip_UsesNoVariables" xml:space="preserve">
+    <value>Questa clip non usa nessuna variabile della pagina.</value>
+  </data>
   <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
     <value>(Senza nome)</value>
   </data>

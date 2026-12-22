@@ -3263,6 +3263,12 @@
   <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
     <value>На этой странице не объявлено переменных.</value>
   </data>
+  <data name="HtmlClip_OtherClipVariablesFormat" xml:space="preserve">
+    <value>Переменные других клипов ({0})</value>
+  </data>
+  <data name="HtmlClip_UsesNoVariables" xml:space="preserve">
+    <value>Этот клип не использует переменные страницы.</value>
+  </data>
   <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
     <value>(Без имени)</value>
   </data>

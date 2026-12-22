@@ -121,15 +121,26 @@
                            Text="{Binding EmptyVariablesMessage.Value}"
                            TextWrapping="Wrap" />
 
-                <ItemsControl x:Name="variablesList"
-                              IsVisible="{Binding HasAnyVariables.Value}"
-                              ItemsSource="{Binding Variables}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
-                            <local:HtmlVariableItemView />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <TextBlock x:Name="usesNoVariablesText"
+                           Margin="8,2,8,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding UsesNoVariables.Value}"
+                           Text="{x:Static lang:GraphicsStrings.HtmlClip_UsesNoVariables}"
+                           TextWrapping="Wrap" />
+
+                <!--
+                    The code-behind puts the rows around the header of the other clips' variables, so that a row that moves between
+                    the two stays the same control, with its focus; an ItemsControl makes a moved item again.
+                -->
+                <StackPanel x:Name="variablesList" IsVisible="{Binding HasAnyVariables.Value}">
+                    <ToggleButton x:Name="otherClipVariablesToggle"
+                                  Margin="8,4"
+                                  Content="{Binding OtherClipVariablesHeader.Value}"
+                                  IsChecked="{Binding IsOtherClipVariablesExpanded.Value}"
+                                  IsVisible="{Binding HasOtherClipVariables.Value}"
+                                  Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}" />
+                </StackPanel>
             </StackPanel>
         </Grid>
     </StackPanel>

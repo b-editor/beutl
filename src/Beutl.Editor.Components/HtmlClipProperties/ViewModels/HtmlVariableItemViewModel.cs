@@ -69,10 +69,17 @@ public sealed class HtmlVariableItemViewModel : IServiceProvider, IHtmlVariableC
 
     internal void UpdateDeclaration(HtmlVariableDeclaration? declaration)
     {
-        if (_disposed || Equals(_declaration, declaration)) return;
+        if (_disposed || ReferenceEquals(_declaration, declaration)) return;
 
+        // Each read of the file makes new declarations, and the default is read again when a row resets, so the editor, and the
+        // focus it may have, stays while what it shows is the same.
+        bool shownAlike = _declaration is { } previous && declaration is not null
+            && previous.Id == declaration.Id && previous.Type == declaration.Type && previous.Label == declaration.Label;
         _declaration = declaration;
-        RebuildEditor();
+        if (!shownAlike)
+        {
+            RebuildEditor();
+        }
     }
 
     internal void AcceptVisitor()

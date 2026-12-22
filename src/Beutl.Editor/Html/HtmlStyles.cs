@@ -84,6 +84,10 @@ internal sealed class HtmlStyles
         return best is { Important: true };
     }
 
+    /// <summary>What tells whether an element matches the selector, or null for a selector with a part that is not read.</summary>
+    internal static Predicate<HtmlElement>? ReadSelector(string text)
+        => Selector.TryParse(text, out Selector? selector) && selector is not null ? selector.Matches : null;
+
     /// <summary>Reads the last <c>z-index</c> of a list of declarations; <c>auto</c> is a declaration with no value.</summary>
     internal static bool TryReadZIndex(string declarations, out Declaration declaration)
     {
@@ -254,7 +258,7 @@ internal sealed class HtmlStyles
         return rules;
     }
 
-    private static string StripComments(string css)
+    internal static string StripComments(string css)
     {
         var builder = new StringBuilder(css.Length);
         int i = 0;
@@ -275,7 +279,7 @@ internal sealed class HtmlStyles
         return builder.ToString();
     }
 
-    private static int FindBlockEnd(string text, int open)
+    internal static int FindBlockEnd(string text, int open)
     {
         int depth = 0;
         char quote = '\0';
@@ -344,7 +348,7 @@ internal sealed class HtmlStyles
         return builder.ToString();
     }
 
-    private static IEnumerable<string> SplitSelectorList(string prelude)
+    internal static IEnumerable<string> SplitSelectorList(string prelude)
     {
         int depth = 0;
         int start = 0;
@@ -449,7 +453,8 @@ internal sealed class HtmlStyles
             return true;
         }
 
-        public bool Matches(HtmlElement element) => MatchFrom(_parts.Count - 1, element, []);
+        // The part for the element itself is looked at first: most elements fail it, and they need no record of the failures.
+        public bool Matches(HtmlElement element) => _parts[^1].Compound.Matches(element) && MatchFrom(_parts.Count - 1, element, []);
 
         // A part that failed at an element fails there again however it is reached, so each pair is looked at once: a selector of
         // descendants over a deep tree is the number of parts times the depth, and not the depth to the power of the parts.

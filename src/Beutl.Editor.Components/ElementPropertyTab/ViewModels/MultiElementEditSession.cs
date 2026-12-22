@@ -91,6 +91,22 @@ public sealed class MultiElementEditSession : IDisposable
         return targets;
     }
 
+    // The corresponding objects on every selected element, the ones that cannot be edited included, for an object inside Copy.
+    internal IReadOnlyList<T> FindTargets<T>(T copyObject)
+        where T : CoreObject
+    {
+        var targets = new List<T>(Elements.Count);
+        foreach (Element element in Elements)
+        {
+            if (_current.Correspondence.Find(copyObject, element) is T target)
+            {
+                targets.Add(target);
+            }
+        }
+
+        return targets;
+    }
+
     // After an edit, an undo or a lock: copies the shown element again when it changed in another way than through the
     // copy, when another element is to be shown because a lock now keeps the shown one as it is, or when the elements
     // no longer have in common what the copy shows.
