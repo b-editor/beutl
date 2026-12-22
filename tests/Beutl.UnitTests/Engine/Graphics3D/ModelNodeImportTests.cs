@@ -567,6 +567,22 @@ public sealed class ModelNodeImportTests
         Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(centimeters)));
     }
 
+    [Test]
+    public void An_explicit_scale_before_the_first_source_is_kept()
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1"));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D();
+        model.Scale.Value = new Vector3(100);
+        model.Source.Value = source;
+
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+    }
+
     [TestCase(-1f)]
     public void Invalid_fbx_units_keep_the_default_scale(float centimeters)
     {
