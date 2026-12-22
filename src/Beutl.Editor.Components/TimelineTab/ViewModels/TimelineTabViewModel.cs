@@ -281,6 +281,12 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             return result;
         }
 
+        if (result.Failure is ElementEditorSuspendedFailure)
+        {
+            EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+            return result;
+        }
+
         _logger.LogError(
             result.Failure?.Exception,
             "Failed to add a timeline element: {FailureId}",
@@ -575,6 +581,9 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
                 break;
             case ElementSceneNotSavedFailure:
                 notifications.ShowWarning(Strings.Paste, Strings.Paste_ProjectNotSaved);
+                break;
+            case ElementEditorSuspendedFailure:
+                notifications.ShowWarning(Strings.Paste, Strings.Output_WorkspaceBusy);
                 break;
             default:
                 notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);

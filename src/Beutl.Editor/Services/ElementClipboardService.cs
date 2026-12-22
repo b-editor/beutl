@@ -27,6 +27,7 @@ internal sealed class ElementClipboardService : IElementClipboardService
     private readonly SceneFileImporter? _fileImporter;
     private readonly Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? _chooseCaptionTemplate;
     private readonly Func<Color> _imageAccentColorFactory;
+    private readonly IEditorContext? _editor;
 
     /// <param name="imageAccentColorFactory">Accent color for an element created
     /// from a bitmap paste. Production passes <c>ElementAccentColorGenerator.GenerateColor</c>;
@@ -37,7 +38,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
         IElementDuplicateService duplicateService,
         Func<Color> imageAccentColorFactory,
         SceneFileImporter? fileImporter,
-        Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate)
+        Func<IReadOnlyList<CaptionTemplate>, Task<CaptionTemplate?>>? chooseCaptionTemplate,
+        IEditorContext? editor = null)
     {
         _configuration = configuration;
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
@@ -46,7 +48,11 @@ internal sealed class ElementClipboardService : IElementClipboardService
         _imageAccentColorFactory = imageAccentColorFactory ?? throw new ArgumentNullException(nameof(imageAccentColorFactory));
         _fileImporter = fileImporter;
         _chooseCaptionTemplate = chooseCaptionTemplate;
+        _editor = editor;
     }
+
+    // Asked after the last await before a change: the editor can be suspended while the clipboard is read.
+    private bool IsEditorSuspended => _editor is { IsEnabled.Value: false };
 
     public async Task<bool> CopyAsync(IReadOnlyList<Element> elements)
     {
@@ -195,6 +201,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             oldElements[i] = element;
         }
 
+        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+
         DuplicateOutcome outcome = groups is null
             ? _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer)
             : _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
@@ -299,6 +307,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             return Refused(new LockedElementLayerFailure(clickedLayer));
         }
 
+        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+
         string dir = Path.GetDirectoryName(scene.Uri.LocalPath)!;
         string resDir = Path.Combine(dir, "resources");
         Directory.CreateDirectory(resDir);
@@ -354,6 +364,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
     // The element's file is written when the scene is next saved.
     private ElementPasteOutcome AddPastedElement(Scene scene, Element newElement)
     {
+        if (IsEditorSuspended) return Refused(new ElementEditorSuspendedFailure());
+
         // AddChild's default Auto handling would slide the clip into the next gap and shorten it.
         // Paste instead searches for a free slot like duplicate, keeping the clip length and using
         // the clicked start as the anchor.

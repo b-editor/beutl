@@ -132,7 +132,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
                 (IElementDuplicateService)GetService(typeof(IElementDuplicateService))!,
                 static () => ElementAccentColorGenerator.GenerateColor(typeof(Beutl.Graphics.SourceImage).FullName!),
                 this.GetRequiredService<SceneFileImporter>(),
-                new CaptionTemplateChooser(this).ChooseForPasteAsync), _autoSaveCancellation.Token))
+                new CaptionTemplateChooser(this).ChooseForPasteAsync, editor: this), _autoSaveCancellation.Token))
         .AddOwned<IElementStructureService>(() => new ElementStructureService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
         .AddOwned<IElementAttributeService>(() => new ElementAttributeService(
             HistoryManager, this.GetRequiredService<LibraryService>()))

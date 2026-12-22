@@ -1,5 +1,7 @@
 ﻿using System.Collections.Specialized;
+using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
@@ -9,6 +11,7 @@ using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -850,6 +853,81 @@ public class ElementAdderTests
             {
                 editor.Scene.Layers.Remove(lockedLayer);
             }
+        }
+    }
+
+    // A pull or branch switch suspends the editor while an add that already started is still materializing.
+    [AvaloniaTest]
+    public async Task AddAsync_WhenTheEditorIsSuspendedBeforeTheCommit_AddsNothing()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("element-adder-suspended");
+        var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+
+        ElementAddResult result = await adder.AddAsync(
+        [
+            new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2),
+                Layer: 0,
+                Source: new ElementSource.EngineObject(() =>
+                {
+                    editor.IsEnabled.Value = false;
+                    return new RectShape();
+                })),
+        ], CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Failure?.Id, Is.EqualTo(new ElementAddFailureId("element.editor-suspended")));
+            Assert.That(editor.Scene.Children, Is.Empty);
+            Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task PasteAsync_IntoASuspendedEditor_AddsNothing(int copied)
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("element-paste-suspended");
+        var adder = (IElementAdder)editor.GetService(typeof(IElementAdder))!;
+        ElementAddResult added = await adder.AddAsync(
+        [
+            .. Enumerable.Range(0, copied).Select(layer => new ElementDescription(
+                MediaTime.Zero,
+                MediaTime.FromSeconds(2),
+                layer,
+                new ElementSource.EngineObject(() => new RectShape()))),
+        ], CancellationToken.None);
+        var clipboard = editor.GetRequiredService<IElementClipboardService>();
+        int undoCount = editor.HistoryManager.UndoCount;
+        var window = new Window();
+        try
+        {
+            window.Show();
+            ClipboardHelper.OverrideClipboard = window.Clipboard;
+            Assert.That(await clipboard.CopyAsync(added.Elements), Is.True);
+            editor.IsEnabled.Value = false;
+
+            ElementPasteOutcome outcome = await clipboard.PasteAsync(editor.Scene, MediaTime.FromSeconds(6), 0);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outcome.Pasted, Is.False);
+                Assert.That(outcome.AddFailure?.Id, Is.EqualTo(new ElementAddFailureId("element.editor-suspended")));
+                Assert.That(editor.Scene.Children, Has.Count.EqualTo(copied));
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount));
+            }
+        }
+        finally
+        {
+            editor.IsEnabled.Value = true;
+            ClipboardHelper.OverrideClipboard = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
         }
     }
 
