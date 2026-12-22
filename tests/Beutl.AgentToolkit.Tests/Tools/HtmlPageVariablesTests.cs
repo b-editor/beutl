@@ -578,6 +578,7 @@ public sealed class HtmlPageVariablesTests
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Element[] elements = [.. _session.Scene.Children];
+        Assert.That(elements, Has.Length.EqualTo(3), "the page, the heading and the video");
         using (Assert.EnterMultipleScope())
         {
             foreach (Element element in elements)
@@ -617,7 +618,8 @@ public sealed class HtmlPageVariablesTests
             // The page binds as HyperFrames documents, which Beutl does not apply by itself, so the script of the page does.
             Assert.That(script, Does.Contain("window.__hyperframes.getVariables()")
                 .And.Contain("setProperty(`--${id}`, v[id])")
-                .And.Contain("document.querySelectorAll(\"[data-var-text]\")"));
+                .And.Contain("document.querySelectorAll(\"[data-var-text]\")")
+                .And.Contain("e.textContent = v[e.dataset.varText]"));
             foreach (HtmlVariableDeclaration declaration in declarations)
             {
                 bool read = declaration.Type switch
