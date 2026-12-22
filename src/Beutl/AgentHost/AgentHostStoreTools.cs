@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel;
+using System.Net;
 using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Api;
@@ -230,7 +231,7 @@ internal sealed class AgentHostStoreTools(EditorService editor)
         }
         catch (Exception ex)
         {
-            ToolError error = ToToolError(ex, step, release: false);
+            ToolError error = ToToolError(ex, step, release: false, cancellationToken);
             return new ToolResult<ProjectResponse>(null, listingChanged ? AfterPartialChange(error) : error);
         }
         finally
@@ -363,8 +364,20 @@ internal sealed class AgentHostStoreTools(EditorService editor)
             StoreProjectFailure.QuotaExceeded => new ToolError("storage_quota_exceeded", exception.Message, step),
             StoreProjectFailure.ReleaseHasNoFile => new ToolError("release_has_no_file", exception.Message, "public",
                 "Only a release published with its file can be made public; publish_extension publishes a new version."),
+            StoreProjectFailure.Failed when StoreRequestFailure.StatusCode(exception) is { } status =>
+                FormatStoreProjectFailure(exception, status, step),
             _ => new ToolError("store_request_failed", exception.Message, step),
         };
+
+    private static ToolError FormatStoreProjectFailure(StoreProjectException exception, HttpStatusCode status, string? step)
+    {
+        s_logger.LogWarning(exception, "A Beutl Store request failed.");
+        string prefix = $"The Store refused the request ({(int)status}): ";
+        string message = exception.Message.StartsWith(prefix, StringComparison.Ordinal)
+            ? $"The Beutl Store answered with an error ({(int)status}): {exception.Message[prefix.Length..]}"
+            : $"The Beutl Store answered with an error ({(int)status}).";
+        return new ToolError("store_request_failed", message, step, StoreRequestFailure.RetryHint);
+    }
 
     // Tells the user what an agent changed in the Store, without stopping either of them.
     internal static void Notify(EditorService editor, string title, string message, string? dashboardPackageId)
@@ -402,23 +415,22 @@ internal sealed class AgentHostStoreTools(EditorService editor)
         }
         catch (Exception ex)
         {
-            return new ToolResult<T>(default, ToToolError(ex, step: null, release));
+            return new ToolResult<T>(default, ToToolError(ex, step: null, release, cancellationToken));
         }
     }
 
-    private static ToolError ToToolError(Exception exception, string? step, bool release)
+    private static ToolError ToToolError(Exception exception, string? step, bool release, CancellationToken cancellationToken)
     {
-        switch (exception)
-        {
-            case ReconcileException ex:
-                return ex.Error;
-            case StoreProjectException ex:
-                return ToError(ex, step, release);
-            default:
-                s_logger.LogWarning(exception, "A Beutl Store request failed.");
-                return new ToolError("store_request_failed", $"The Store request failed ({exception.GetType().Name}).", step,
-                    "See the Beutl log for details.");
-        }
+        if (exception is ReconcileException reconcile)
+            return reconcile.Error;
+        if (exception is StoreProjectException store)
+            return ToError(store, step, release);
+        if (StoreRequestFailure.IsStoreRequestFailure(exception, cancellationToken))
+            return StoreRequestFailure.ToToolError(exception, step, StoreRequestFailure.RetryHint);
+
+        s_logger.LogWarning(exception, "A Beutl Store request failed.");
+        return new ToolError("store_request_failed", $"The Store request failed ({exception.GetType().Name}).", step,
+            "See the Beutl log for details.");
     }
 
     // The tool parameter a field of the Store's request stands for. Two have other names here.
