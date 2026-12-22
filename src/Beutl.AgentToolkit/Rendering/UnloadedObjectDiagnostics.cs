@@ -149,6 +149,11 @@ internal static class UnloadedObjectDiagnostics
             }
         }
 
+        foreach (UnloadedObjectSceneCapture capture in capturedByScene.Values)
+        {
+            capture.FreezeCapturedWindow();
+        }
+
         return root;
     }
 
@@ -654,6 +659,8 @@ internal sealed class UnloadedObjectSceneCapture
     private readonly MediaTime _sceneDuration;
     private readonly IReadOnlyList<UnloadedElement> _elements;
     private readonly IReadOnlyList<UnloadedIncident> _sceneIncidents;
+    private MediaTime _capturedWindowStart;
+    private MediaTime _capturedWindowEnd;
 
     internal UnloadedObjectSceneCapture(
         MediaTime sceneStart,
@@ -675,7 +682,15 @@ internal sealed class UnloadedObjectSceneCapture
 
     // The time span of every captured element and its transition regions. Dynamic embedded references
     // evaluate the child beyond its declared scene duration, so they scan this span instead.
+    internal void FreezeCapturedWindow()
+    {
+        (_capturedWindowStart, _capturedWindowEnd) = ComputeCapturedWindow();
+    }
+
     internal (MediaTime Start, MediaTime End) CapturedWindow()
+        => (_capturedWindowStart, _capturedWindowEnd);
+
+    private (MediaTime Start, MediaTime End) ComputeCapturedWindow()
     {
         bool hasRange = false;
         MediaTime start = default;
