@@ -233,11 +233,13 @@ internal sealed class PageSession : IPageEvents
             }
             if (pending.length) await Promise.all(pending);
             var duration = null;
+            var hasSeek = false;
             try {
               var latest = window.__hf;
+              hasSeek = !!(latest && typeof latest.seek === 'function');
               if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
             } catch (e) { }
-            return { failure: failure, duration: duration };
+            return { failure: failure, duration: duration, hasSeek: hasSeek };
           };
           var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
           var isolate = function (spec) {
@@ -360,7 +362,7 @@ internal sealed class PageSession : IPageEvents
               var s = doSeek ? await seek(t) : null;
               var isolated = applyIsolation ? isolate(spec) : null;
               var probe = doProbe && w ? (reused ? preProbe : w.probe()) : null;
-              return { failure: s ? s.failure : null, duration: s ? s.duration : null, sought: doSeek, isolated: isolated, probe: probe };
+              return { failure: s ? s.failure : null, duration: s ? s.duration : null, hasSeek: s ? s.hasSeek : false, sought: doSeek, isolated: isolated, probe: probe };
             },
             prepareQuery: async function (t, clearIsolation, includeStyles, doProbe) {
               var s = await seek(t);
@@ -370,7 +372,7 @@ internal sealed class PageSession : IPageEvents
               var w = window.__beutlChangeWatch;
               var probe = doProbe && w ? w.probe() : null;
               var timeoutTicks = doProbe && w ? w.timeoutTicks() : -1;
-              return { failure: s.failure, duration: s.duration, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
+              return { failure: s.failure, duration: s.duration, hasSeek: s.hasSeek, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
             },
             barrier: function () {
               return new Promise(function (resolve) {
