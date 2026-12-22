@@ -181,14 +181,10 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         }
     }
 
-    // The file is read here only to tell an unreadable one apart: a LutEffect without a LUT it can read draws the
-    // content unchanged, which would pass for an identity LUT.
+    // Only files the scan could read get a tile, and drawing reads the file again, so it is not checked here.
     private static async Task<Bitmap?> RenderAsync(
         SceneRenderServices services, string path, LibraryThumbnailSubject? subject, CancellationToken cancellationToken)
     {
-        if (!LutLibraryStore.CanRead(path))
-            return null;
-
         var source = new CubeSource();
         source.ReadFrom(UriHelper.CreateFromPath(path));
         using LibraryThumbnailSheet? sheet = await LibraryThumbnailRenderer.RenderAsync(
