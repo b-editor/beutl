@@ -52,10 +52,11 @@ public abstract class AnalysisTabViewModel : IToolContext
     protected IEditorContext Editor => _editor;
     protected CompositeDisposable Disposables => _disposables;
 
-    // Only the silence split waits for the history-triggered save and reports its progress.
+    // Whether applying waits for the history-triggered save and reports its progress.
     protected virtual bool TracksSaveProgress => false;
     protected virtual string SavingStatus => Strings.SilenceSplit_Saving;
     protected virtual string FormatFailure(Exception error) => string.Format(Strings.SilenceSplit_Failed, error.Message);
+    protected virtual string FormatSaveFailure(Exception error) => FormatFailure(error);
 
     protected static void Open<T>(IEditorContext editor, Element element, Func<IEditorContext, T> create,
         Func<Scene, Element, bool> canAnalyze) where T : AnalysisTabViewModel
@@ -137,6 +138,8 @@ public abstract class AnalysisTabViewModel : IToolContext
         {
             if (!await model.ApplyAsync() || !IsCurrent()) return;
             if (!tracksSave) return;
+            // What the apply reported, shown again once the save is done.
+            string applied = model.Status.Value;
             long? transaction = history.Entries[history.CurrentIndex].TransactionId;
             if (transaction != previousTransaction)
                 appliedOperation = history.GetLatestCommittedOperations(transaction).FirstOrDefault();
@@ -152,7 +155,7 @@ public abstract class AnalysisTabViewModel : IToolContext
                 using (await files.BeginProjectFileWriteAsync(cancellationToken)) { }
                 if (!IsCurrent()) return;
                 model.Progress.Value = 100;
-                model.Status.Value = saveError == null ? Strings.Completed : FormatFailure(saveError);
+                model.Status.Value = saveError == null ? applied : FormatSaveFailure(saveError);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
