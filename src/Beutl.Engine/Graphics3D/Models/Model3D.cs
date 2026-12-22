@@ -19,13 +19,19 @@ namespace Beutl.Graphics3D.Models;
 public sealed partial class Model3D : Group3D
 {
     private bool _deserializing;
+    private bool _initialImportPending = true;
     private bool _scaleIsAutomatic = true;
     private bool _settingScale;
 
     public Model3D()
     {
         ScanProperties<Model3D>();
-        Source.ValueChanged += (_, change) => SourceChanged(useFileUnits: change.OldValue is null);
+        Source.ValueChanged += (_, _) =>
+        {
+            bool applyFileUnits = _initialImportPending;
+            _initialImportPending = false;
+            SourceChanged(useFileUnits: applyFileUnits);
+        };
         Scale.ValueChanged += (_, _) =>
         {
             if (!_settingScale)
@@ -68,23 +74,35 @@ public sealed partial class Model3D : Group3D
             return;
         // One centimeter is one pixel. Scale the whole import, including animated positions
         // and the world transform used to place cameras and lights. Relinks keep the saved scale.
-        if (useFileUnits && _scaleIsAutomatic)
+        if (useFileUnits)
         {
-            _settingScale = true;
-            try
-            {
-                // Model files are usually authored in meters; show one meter as 100 px.
-                Scale.Value = new Vector3(source.FbxCentimetersPerUnit ?? 100);
-            }
-            finally
-            {
-                _settingScale = false;
-            }
+            _initialImportPending = false;
+            ApplyInitialFileUnits();
         }
         if (source.RootNode is { } root)
             AddNodeObjects(source, root);
         else
             SynchronizeSourceGeometry();
+    }
+
+    // Applies the scale of the first source, or the default 100 px for models authored in meters,
+    // without clearing supplied children. Only an untouched automatic scale changes.
+    internal void ApplyInitialFileUnits()
+    {
+        if (!_scaleIsAutomatic)
+        {
+            return;
+        }
+
+        _settingScale = true;
+        try
+        {
+            Scale.Value = new Vector3(Source.Value?.FbxCentimetersPerUnit ?? 100);
+        }
+        finally
+        {
+            _settingScale = false;
+        }
     }
 
     internal void SynchronizeSourceGeometry()

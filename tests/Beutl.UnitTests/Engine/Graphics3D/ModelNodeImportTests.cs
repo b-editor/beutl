@@ -583,6 +583,39 @@ public sealed class ModelNodeImportTests
         Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
     }
 
+    [Test]
+    public void Fbx_without_unit_metadata_keeps_the_default_scale()
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "P: \"UnitScaleFactor\", \"double\", \"Number\", \"\",1", ""));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+    }
+
+    [Test]
+    public void Clearing_the_source_does_not_make_the_scale_automatic_again()
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",2.54"));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(2.54f)));
+
+        model.Source.Value = null;
+        var other = new ModelSource();
+        other.ReadFrom(new Uri(path));
+        model.Source.Value = other;
+
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(2.54f)));
+    }
+
     [TestCase(-1f)]
     public void Invalid_fbx_units_keep_the_default_scale(float centimeters)
     {
@@ -773,7 +806,9 @@ public sealed class ModelNodeImportTests
         var source = new ModelSource();
 
         source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
 
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
         Vector3[] expected = [Vector3.Zero, new(1, 0, 0), new(0, -2, 0)];
         Vector3[] actual = [.. source.GetMeshData(0).Vertices.Select(vertex => vertex.Position)];
         for (int i = 0; i < expected.Length; i++)

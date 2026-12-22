@@ -655,15 +655,21 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
         // Model3D suppresses SourceChanged during Deserialize to preserve persisted children; when a document
         // swaps Source without explicitly editing Children, regenerate Children so they match the new model.
         bool regeneratedModelChildren = false;
-        if (target is Model3D modelAfterPopulate && shouldRegenerateModelChildren)
+        if (target is Model3D modelAfterPopulate)
         {
+            bool useFileUnits = isNew && !desired.ContainsKey(nameof(Model3D.Scale));
             Uri? currentModelSourceUri = modelAfterPopulate.Source.Value is { HasUri: true } updatedSource
                 ? updatedSource.Uri
                 : null;
-            if (currentModelSourceUri != previousModelSourceUri)
+            if (shouldRegenerateModelChildren && currentModelSourceUri != previousModelSourceUri)
             {
-                modelAfterPopulate.SourceChanged(useFileUnits: isNew && !desired.ContainsKey(nameof(Model3D.Scale)));
+                modelAfterPopulate.SourceChanged(useFileUnits);
                 regeneratedModelChildren = true;
+            }
+            else if (useFileUnits)
+            {
+                // A new model that brings its own children keeps them; only its untouched scale is initialized.
+                modelAfterPopulate.ApplyInitialFileUnits();
             }
         }
 
