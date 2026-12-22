@@ -161,11 +161,13 @@ internal sealed class PageSession : IPageEvents
           // The length that the page has by now: a page reads its variables while it loads, so a seek after a load for new values is the
           // first moment that the length that comes from them can be read. The page's own object is read again, as a page can replace it.
           var duration = null;
+          var hasSeek = false;
           try {
             var latest = window.__hf;
+            hasSeek = !!(latest && typeof latest.seek === 'function');
             if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
           } catch (e) { }
-          return { failure: failure, duration: duration };
+          return { failure: failure, duration: duration, hasSeek: hasSeek };
         })(
         """;
 
@@ -231,11 +233,13 @@ internal sealed class PageSession : IPageEvents
             }
             if (pending.length) await Promise.all(pending);
             var duration = null;
+            var hasSeek = false;
             try {
               var latest = window.__hf;
+              hasSeek = !!(latest && typeof latest.seek === 'function');
               if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
             } catch (e) { }
-            return { failure: failure, duration: duration };
+            return { failure: failure, duration: duration, hasSeek: hasSeek };
           };
           var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
           var isolate = function (spec) {
@@ -358,7 +362,7 @@ internal sealed class PageSession : IPageEvents
               var s = doSeek ? await seek(t) : null;
               var isolated = applyIsolation ? isolate(spec) : null;
               var probe = doProbe && w ? (reused ? preProbe : w.probe()) : null;
-              return { failure: s ? s.failure : null, duration: s ? s.duration : null, sought: doSeek, isolated: isolated, probe: probe };
+              return { failure: s ? s.failure : null, duration: s ? s.duration : null, hasSeek: s ? s.hasSeek : false, sought: doSeek, isolated: isolated, probe: probe };
             },
             prepareQuery: async function (t, clearIsolation, includeStyles, doProbe) {
               var s = await seek(t);
@@ -368,7 +372,7 @@ internal sealed class PageSession : IPageEvents
               var w = window.__beutlChangeWatch;
               var probe = doProbe && w ? w.probe() : null;
               var timeoutTicks = doProbe && w ? w.timeoutTicks() : -1;
-              return { failure: s.failure, duration: s.duration, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
+              return { failure: s.failure, duration: s.duration, hasSeek: s.hasSeek, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
             },
             barrier: function () {
               return new Promise(function (resolve) {
@@ -1192,6 +1196,8 @@ internal sealed class PageSession : IPageEvents
     /// </summary>
     public double? Duration { get; private set; }
 
+    public bool HasFrameContract { get; private set; }
+
     // ---- opening and closing ----
 
     public async Task<PageInfo> OpenAsync(CancellationToken ct)
@@ -1227,6 +1233,7 @@ internal sealed class PageSession : IPageEvents
 
         PageInfo info = await LoadAsync(ct);
         Duration = info.Duration;
+        HasFrameContract = info.HasFrameContract;
         return info with { LoadMilliseconds = watch.Elapsed.TotalMilliseconds, SharedTextureKind = _exporter?.Kind };
     }
 
@@ -1277,7 +1284,9 @@ internal sealed class PageSession : IPageEvents
             bool complete = state.TryGetProperty("complete", out JsonElement cp) && cp.GetBoolean()
                 && state.TryGetProperty("url", out JsonElement url) && _files.IsPageUrl(url.GetString());
             TimeSpan limit = hasSeek ? _options.ReadyTimeout : grace;
-            if (complete && watch.Elapsed >= limit)
+            // After the document loaded, an explicit zero can be the result of the supplied variables.
+            // A missing duration can still arrive from an asynchronous setup.
+            if (complete && (watch.Elapsed >= limit || (hasSeek && duration == 0)))
             {
                 warnings.Add(hasSeek
                     ? "window.__hf.duration did not become greater than 0; the page is drawn as it is."
@@ -1652,6 +1661,7 @@ internal sealed class PageSession : IPageEvents
         Duration = seek.TryGetProperty("duration", out JsonElement duration) && duration.ValueKind == JsonValueKind.Number
             ? duration.GetDouble()
             : null;
+        HasFrameContract = Duration > 0 && seek.TryGetProperty("hasSeek", out JsonElement hasSeek) && hasSeek.GetBoolean();
     }
 
     private static string SerializeSelection(ClipSelection? selection)
@@ -2034,7 +2044,12 @@ internal sealed class PageSession : IPageEvents
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)
     {
         await InstallBootstrapAsync(variablesJson, ct);
-        await LoadAsync(ct);
+        PageInfo page = await LoadAsync(ct);
+        foreach (string warning in page.Warnings)
+        {
+            _warnings.Add(warning);
+        }
+
         // A new document has none of the style the old one had, and is none of the states that frames were drawn for.
         _isolationApplied = false;
         _lastQuerySeek = null;
