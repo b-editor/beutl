@@ -376,9 +376,10 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
             await CommitInAsync(peer, "main 素材.png", "from main\n", "main branch update");
             await RunGitInAsync(peer, "push", "origin", "main");
 
+            await RunGitInAsync(folder, "config", "--local", "--remove-section", "branch.main");
             await File.WriteAllTextAsync(
                 Path.Combine(folder, ".git", "branch-upstream-config"),
-                $"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/{branchName}\n");
+                $"[branch \"main\"]\n\tremote = origin\n\tmerge = refs/heads/{branchName}\n\tmerge = refs/heads/not-followed\n");
             await RunGitInAsync(folder, "config", "--local", "include.path", "branch-upstream-config");
             await RunGitInAsync(folder, "config", "--local", "--unset-all", "remote.origin.fetch");
 

@@ -188,7 +188,7 @@ internal sealed partial class GitCliVersionControlService
             bool needsUpstream = upstream is null
                 || upstream.RemoteName.Length == 0
                 || (string.Equals(upstream.RemoteName, "origin", StringComparison.Ordinal)
-                    && upstream.RemoteRef.Length == 0);
+                    && (upstream.RemoteRef.Length == 0 || !IsValidLocalBranchRef(upstream.RemoteRef)));
             var arguments = new List<string>(s_lfsUploadAgentOverrides)
             {
                 "push",
@@ -377,43 +377,45 @@ internal sealed partial class GitCliVersionControlService
         string localBranchRef,
         CancellationToken cancellationToken)
     {
-        // Read the branch's configured remote and merge ref directly. for-each-ref derives its upstream
-        // fields from remote.<remote>.fetch, which can be missing while the branch still tracks its upstream.
+        // Read both branch configuration values in one Git call so an external config write cannot create a
+        // mixed pair, and keep the NUL-delimited value intact (a trailing space or NBSP is part of the value).
         string branchName = GetBranchShortName(localBranchRef);
-        string? remoteName = await GetConfigValueAsync(
-                repository, runner, $"branch.{branchName}.remote", cancellationToken)
-            .ConfigureAwait(false);
-        string? remoteRef = await GetConfigValueAsync(
-                repository, runner, $"branch.{branchName}.merge", cancellationToken)
-            .ConfigureAwait(false);
-        if (string.IsNullOrEmpty(remoteName) && string.IsNullOrEmpty(remoteRef))
-        {
-            return null;
-        }
-
-        return new BranchUpstreamConfiguration(remoteName ?? string.Empty, remoteRef ?? string.Empty);
-    }
-
-    private static async Task<string?> GetConfigValueAsync(
-        RepositoryInfo repository,
-        IGitCliRunner runner,
-        string key,
-        CancellationToken cancellationToken)
-    {
+        string remoteKey = $"branch.{branchName}.remote";
+        string mergeKey = $"branch.{branchName}.merge";
+        GitCommandResult result;
         try
         {
-            GitCommandResult result = await runner.RunAsync(
+            result = await runner.RunAsync(
                 repository,
-                ["config", "--get", key],
+                ["config", "--null", "--get-regexp", "^branch\\."],
                 GitCommandOptions.Local,
                 cancellationToken).ConfigureAwait(false);
-            return result.Stdout.Trim();
         }
         catch (GitOperationException ex) when (ex.ExitCode == 1)
         {
-            // Git reports a missing key as a failed command.
             return null;
         }
+
+        string? remoteName = null;
+        string? remoteRef = null;
+        foreach (string record in result.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int newline = record.IndexOf('\n');
+            if (newline < 0)
+                continue;
+
+            string key = record[..newline];
+            string value = record[(newline + 1)..];
+            if (string.Equals(key, remoteKey, StringComparison.Ordinal))
+                remoteName = value;
+            else if (string.Equals(key, mergeKey, StringComparison.Ordinal) && remoteRef is null)
+                remoteRef = value;
+        }
+
+        if (string.IsNullOrEmpty(remoteName) && string.IsNullOrEmpty(remoteRef))
+            return null;
+
+        return new BranchUpstreamConfiguration(remoteName ?? string.Empty, remoteRef ?? string.Empty);
     }
 
     private static async Task<BranchUpstreamConfiguration?> TryGetBranchUpstreamConfigurationAsync(

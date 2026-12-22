@@ -603,7 +603,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             }
 
             await RefreshRemotesAsync(ct).ConfigureAwait(false);
-            if (Current.UnpublishedHostedFolders.Contains(name))
+            if (!await media.HasConfiguredUpstreamAsync(ct).ConfigureAwait(false))
             {
                 // The push transferred the files, but the upstream could not be recorded, so the folder is not
                 // publishable yet. Report a recoverable failure so Settings keeps Finish publishing visible.
