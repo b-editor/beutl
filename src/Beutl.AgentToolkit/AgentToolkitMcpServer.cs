@@ -15,6 +15,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Extensions.Skills;
@@ -76,7 +77,10 @@ public static class AgentToolkitMcpServer
         // tools, which win a name collision, and run here without an editor; calls that name an instanceId still go to the
         // editor, which has the same tools with its editor.
         services.AddSingleton(provider => HeadlessExtensionTools.Load(
-            profileDirectory, provider.GetRequiredService<GlobalConfiguration>(), provider.GetService<ILoggerFactory>()));
+            profileDirectory,
+            provider.GetRequiredService<GlobalConfiguration>(),
+            provider.GetRequiredService<LibraryService>(),
+            provider.GetService<ILoggerFactory>()));
         services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
         // open_project and the render tools name the installed package that holds the type of an object this host could not load.
         services.AddSingleton<IInstalledExtensionPackages>(provider => provider.GetRequiredService<HeadlessExtensionTools>());
