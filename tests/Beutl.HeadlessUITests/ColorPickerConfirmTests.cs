@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
@@ -72,6 +73,58 @@ public sealed class ColorPickerConfirmTests
         HeadlessTestHelpers.Render();
 
         Assert.That(scope.Confirmed, Is.EqualTo(new[] { (s_initial, shown) }));
+    }
+
+    // A component box raises no confirmation for an invalid value, nor for one typed back to what it was.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void A_component_box_left_without_confirming_still_ends_the_edit(bool typedBack)
+    {
+        using var scope = new PickerScope(SimpleColorPickerInputType.Rgb);
+        TextBox red = scope.Box("PART_InnerFirstTextBox");
+        Assert.That(red.Focus(), Is.True);
+        red.SelectAll();
+        scope.Window.KeyTextInput("200");
+        if (typedBack)
+        {
+            red.SelectAll();
+            scope.Window.KeyTextInput(s_initial.R.ToString());
+        }
+        else
+        {
+            scope.Window.KeyTextInput("x");
+        }
+
+        HeadlessTestHelpers.Render();
+        Color shown = scope.Color;
+
+        Assert.That(scope.Box("OpacityBox").Focus(), Is.True);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(scope.Confirmed, Is.EqualTo(new[] { (s_initial, shown) }));
+    }
+
+    [AvaloniaTest]
+    public void A_component_box_dragged_back_to_its_start_still_ends_the_edit()
+    {
+        using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        using var scope = new PickerScope(SimpleColorPickerInputType.Rgb);
+        ControlConfiguration.SetConfiguration(scope.Window, TestShell.Configuration);
+        TextBox red = scope.Box("PART_InnerFirstTextBox");
+        Point start = HeadlessTestHelpers.Center(red, scope.Window);
+        scope.Window.MouseMove(start);
+        scope.Window.MouseDown(start, MouseButton.Left);
+
+        // The drag starts with the first move past its threshold, which is where it comes back to.
+        foreach (int dx in new[] { 10, 30 })
+            scope.Window.MouseMove(start + new Vector(dx, 0), RawInputModifiers.LeftMouseButton);
+        Assert.That(scope.Color, Is.Not.EqualTo(s_initial));
+        scope.Window.MouseMove(start + new Vector(10, 0), RawInputModifiers.LeftMouseButton);
+        scope.Window.MouseUp(start + new Vector(10, 0), MouseButton.Left);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(scope.Confirmed, Is.EqualTo(new[] { (s_initial, s_initial) }));
     }
 
     // The boxes' integers round the color: rebuilding the old one from them would give #123457.

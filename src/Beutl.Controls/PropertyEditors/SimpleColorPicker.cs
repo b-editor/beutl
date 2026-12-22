@@ -188,6 +188,16 @@ public partial class SimpleColorPicker : TemplatedControl
         {
             _componentsBox.ValueChanged += OnComponentsBoxValueChanged;
             _componentsBox.ValueConfirmed += OnComponentsBoxValueConfirmed;
+            // The boxes confirm nothing for an invalid value or one typed back, so leaving them ends the edit too.
+            // Their own handlers run first, so a value they confirm is confirmed once.
+            _componentsBox.AddDisposableHandler(LostFocusEvent, (_, _) => ConfirmEdit())
+                .DisposeWith(_disposables);
+            // A drag on an unfocused box that ends where it started confirms nothing either; its release does.
+            _componentsBox.AddDisposableHandler(PointerReleasedEvent, (_, _) =>
+            {
+                if (!_componentsBox.IsKeyboardFocusWithin)
+                    ConfirmEdit();
+            }, handledEventsToo: true).DisposeWith(_disposables);
         }
 
         if (_hexBox != null)
