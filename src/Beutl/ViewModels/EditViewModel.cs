@@ -553,8 +553,7 @@ public sealed partial class EditViewModel
             "Undo",
             "Undoing last command.",
             "Undo completed.",
-            // A pending transaction is flushed onto the undo stack by BeforeMutation
-            // before Undo() runs, so it can revert scene state even when CanUndo is false.
+            // Undo() takes back uncommitted edits before the stack, so it can change the scene when CanUndo is false.
             () => HistoryManager.CanUndo || HistoryManager.HasPendingOperations,
             HistoryManager.Undo);
     }
@@ -565,8 +564,7 @@ public sealed partial class EditViewModel
             "Redo",
             "Redoing last undone command.",
             "Redo completed.",
-            // Redo() rolls back a pending transaction before checking the redo stack,
-            // so it can revert scene state even when CanRedo is false.
+            // Redo() takes back uncommitted edits as Undo() does, so it can change the scene when CanRedo is false.
             () => HistoryManager.CanRedo || HistoryManager.HasPendingOperations,
             HistoryManager.Redo);
     }

@@ -462,6 +462,38 @@ public class HistoryManagerTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HistoryMove_WithUncommittedOperations_RevertsOnlyThoseOperations(bool redo)
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        CreateValueOperation(manager, 1, 0);
+        manager.Commit("Undo entry");
+        CreateValueOperation(manager, 2, 1);
+        manager.Commit("Redo entry");
+        manager.Undo();
+        HistoryTransaction undo = manager.PeekUndo()!;
+        HistoryTransaction next = manager.PeekRedo()!;
+        CreateValueOperation(manager, 10, 1);
+        var states = new List<HistoryState>();
+        using var subscription = manager.StateChanged.Subscribe(states.Add);
+
+        bool moved = redo ? manager.Redo() : manager.Undo();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(moved, Is.True);
+            Assert.That(_root.Value, Is.EqualTo(1));
+            Assert.That(manager.HasPendingOperations, Is.False);
+            Assert.That(manager.PeekUndo(), Is.SameAs(undo));
+            Assert.That(manager.PeekRedo(), Is.SameAs(next));
+            Assert.That(states, Is.EqualTo(new[] { new HistoryState(true, true, 1, 1) }));
+        }
+
+        Assert.That(redo ? manager.Redo() : manager.Undo(), Is.True);
+        Assert.That(_root.Value, Is.EqualTo(redo ? 2 : 0));
+    }
+
     [Test]
     public void Undo_ShouldRevertLastCommittedTransaction()
     {

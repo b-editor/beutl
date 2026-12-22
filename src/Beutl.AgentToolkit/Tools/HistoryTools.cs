@@ -146,6 +146,10 @@ public sealed class HistoryTools(AgentSessionManager sessions) : ToolBase
                 {
                     // Peek first: Undo/Redo pops the transaction, so this is the last point it can be named.
                     HistoryTransaction? next = redo ? history.PeekRedo() : history.PeekUndo();
+                    // Undo and Redo stop at uncommitted edits, and this call reports committed entries.
+                    if (next is not null && !history.IsEditing && history.HasPendingOperations)
+                        history.Rollback();
+
                     if (next is null || !(redo ? history.Redo() : history.Undo()))
                     {
                         // A gesture that began after the wait holds history; the stack itself is not empty.
