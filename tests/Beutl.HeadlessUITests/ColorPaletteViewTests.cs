@@ -326,12 +326,12 @@ public sealed class ColorPaletteViewTests
         Assert.That(actions.Classes, Does.Contain(":focus-visible"), "The focus ring comes back too.");
     }
 
-    // Palettes can share a name, so the one that changed is told by its place.
+    // Two palettes can be alike, so the one that changed is told by its place.
     [AvaloniaTest]
-    public void The_keyboard_returns_to_the_button_whose_menu_renamed_one_of_two_palettes_of_the_same_name()
+    public void The_keyboard_returns_to_the_button_whose_menu_renamed_one_of_two_palettes_that_are_alike()
     {
         ColorPaletteService service = CreateService();
-        service.EditPalette(PaletteScope.Project, 0, p => p.WithName("Mine"));
+        service.EditPalette(PaletteScope.Project, 0, _ => new ColorPalette("Mine", service.GetPalettes(PaletteScope.User)[0].Colors));
         var view = new ColorPaletteView { Service = service };
         using var host = new ControlHost(view, 240, 760);
         HeadlessTestHelpers.Render(3);
@@ -370,6 +370,24 @@ public sealed class ColorPaletteViewTests
         Assert.That(Focused(host.Window), Is.SameAs(another
             ? Panels(view)[2].Children[0]
             : HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
+    }
+
+    // Two pickers can be open at once, and both rebuild when a palette changes.
+    [AvaloniaTest]
+    public void The_keyboard_stays_in_the_picker_that_changed_a_palette_both_show()
+    {
+        ColorPaletteService service = CreateService();
+        var other = new ColorPaletteView { Service = service };
+        var view = new ColorPaletteView { Service = service, CurrentColor = s_teal };
+        using var host = new ControlHost(
+            new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Children = { other, view } }, 520, 760);
+        HeadlessTestHelpers.Render(3);
+        HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor).Focus(NavigationMethod.Tab);
+
+        Press(host.Window, Key.Enter);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(Focused(host.Window), Is.SameAs(HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
     }
 
     [AvaloniaTest]

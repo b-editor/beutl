@@ -167,9 +167,12 @@ public sealed partial class ColorPaletteView : TemplatedControl
 
     private FocusPlace? PlaceOf(Control? focused)
     {
+        // Two pickers can be open at once, and the other one's palette puts its own focus back.
+        if (focused is null || !this.IsVisualAncestorOf(focused)) return null;
+
         for (Control? element = focused; element != null && element != this; element = element.Parent as Control)
         {
-            bool ring = focused!.Classes.Contains(":focus-visible");
+            bool ring = focused.Classes.Contains(":focus-visible");
             switch (element.Tag)
             {
                 case Swatch swatch:
@@ -205,8 +208,8 @@ public sealed partial class ColorPaletteView : TemplatedControl
     {
         if (place.Header is not { } wanted) return null;
 
-        // A palette stays as it is when it moves, and keeps its position when it is edited.
-        if (_listed.FirstOrDefault(p => p.Palette == place.Palette) is { Palette: not null } moved)
+        // A palette stays the same object when it moves, and keeps its position when it is edited.
+        if (_listed.FirstOrDefault(p => ReferenceEquals(p.Palette, place.Palette)) is { Palette: not null } moved)
             wanted = new PaletteHeader(wanted.Kind, moved.Scope, moved.Index);
         Grid? header = _sections!.Children.OfType<Grid>()
             .Where(g => g.Tag is PaletteHeader h && h.Kind == wanted.Kind)
