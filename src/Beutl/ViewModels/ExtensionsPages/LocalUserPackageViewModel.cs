@@ -85,6 +85,9 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
                 var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
 
                 using var lease = await _app.Lock.LockAsync();
+                if (!await _handler.EnsureProjectStillClosed(projectsHeld))
+                    return;
+
                 await _handler.UpdateOrQueueAsync(
                     Package.Name,
                     packageId,
