@@ -1169,7 +1169,7 @@ public class TrimTimeControllerTests
         if (reverseOrder) Array.Reverse(lanes);
         int history = _harness.History.UndoCount;
         MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene,
-            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, [middleA, middleB], decoders: _decoders).Clamp(Seconds(-1));
+            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, _decoders, [middleA, middleB]).Clamp(Seconds(-1));
 
         bool applied = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Slide(_harness.Scene, lanes, Seconds(-1));
         using var compositor = CreateCompositor(_harness.Scene);
@@ -1209,7 +1209,7 @@ public class TrimTimeControllerTests
         if (reverseOrder) Array.Reverse(lanes);
 
         MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene,
-            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, [middleA, middleB], decoders: _decoders).Clamp(Seconds(1));
+            lanes.Select(lane => new ElementTrimPair(lane.Front, lane.Back)).ToArray(), _testConfiguration.EditorConfig, _decoders, [middleA, middleB]).Clamp(Seconds(1));
         Assert.That(new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders).Slide(_harness.Scene, lanes, Seconds(1)), Is.True);
         using var compositor = CreateCompositor(_harness.Scene);
         var resource = compositor.EvaluateGraphics(Seconds(4.5)).Objects.OfType<DrawableTimeController.Resource>().Single();
@@ -1446,7 +1446,7 @@ public class TrimTimeControllerTests
         MediaTime preview = operation == "slip"
             ? SlippableMedia.ClampSharedDelta(SlippableMedia.Collect(element, decoders: _decoders), Seconds(0.5))
             : ElementResizeService.CreateTrimConstraints(_harness.Scene, [new(front, element)], _testConfiguration.EditorConfig,
-                middle == null ? [] : [middle], decoders: _decoders).Clamp(Seconds(0.5));
+                _decoders, middle == null ? [] : [middle]).Clamp(Seconds(0.5));
 
         bool Apply() => operation switch
         {
@@ -1663,7 +1663,7 @@ public class TrimTimeControllerTests
         MediaTime oldBackStart = back.Start.Value;
         _harness.History.Commit();
         MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene, [new(front, back)], _testConfiguration.EditorConfig,
-            middle == null ? [] : [middle], decoders: _decoders).Clamp(Seconds(0.5));
+            _decoders, middle == null ? [] : [middle]).Clamp(Seconds(0.5));
 
         bool applied = slide
             ? resize.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(0.5))

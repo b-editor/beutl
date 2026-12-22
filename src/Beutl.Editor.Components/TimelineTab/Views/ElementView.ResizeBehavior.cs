@@ -10,7 +10,6 @@ using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 using TimeRange = Beutl.Media.TimeRange;
 
 namespace Beutl.Editor.Components.TimelineTab.Views;
@@ -502,7 +501,7 @@ public sealed partial class ElementView
 
             _resizeContexts = participants.Select(elem =>
             {
-                var constraints = clampToOriginal ? SlippableMedia.CreateResizeConstraints(elem.Model, timingPeers, decoders: ExtensionGuard.FindService<DecoderRegistry>(elem.Timeline.EditorContext)) : null;
+                var constraints = clampToOriginal ? SlippableMedia.CreateResizeConstraints(elem.Model, elem.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(), timingPeers) : null;
                 MediaTime? originalDuration = _resizeType == AlignmentX.Right && constraints?.HasMonotonicDuration == true
                     ? constraints.GetMaximumDuration()
                     : null;
@@ -551,7 +550,7 @@ public sealed partial class ElementView
                 viewModel.Scene, CollectTrimMembers(viewModel), viewModel.Model, _resizeType == AlignmentX.Left, out _);
             if (pairs is null) return false;
 
-            var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene, pairs, viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig, decoders: ExtensionGuard.FindService<DecoderRegistry>(viewModel.Timeline.EditorContext));
+            var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene, pairs, viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig, viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>());
             var fronts = new TrimSegment[pairs.Count];
             var backs = new TrimSegment[pairs.Count];
             for (int i = 0; i < pairs.Count; i++)
@@ -585,7 +584,7 @@ public sealed partial class ElementView
 
             var constraints = ElementResizeService.CreateTrimConstraints(viewModel.Scene,
                 lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(), viewModel.Timeline.EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig,
-                lanes.SelectMany(l => l.Middles), decoders: ExtensionGuard.FindService<DecoderRegistry>(viewModel.Timeline.EditorContext));
+                viewModel.Timeline.EditorContext.GetRequiredService<DecoderRegistry>(), lanes.SelectMany(l => l.Middles));
             var fronts = new TrimSegment[lanes.Count];
             var backs = new TrimSegment[lanes.Count];
             var middles = new List<TrimSegment>();

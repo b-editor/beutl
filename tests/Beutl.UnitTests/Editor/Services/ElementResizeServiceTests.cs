@@ -2049,7 +2049,7 @@ public class ElementResizeServiceTests
         IElementResizeService service = _service;
         int before = _history.UndoCount;
 
-        bool resized = service.ResizeToOriginalDuration(_scene, [first, second], ripple: true);
+        bool resized = service.ResizeToOriginalDuration(_scene, [first, second, first], ripple: true);
 
         Assert.Multiple(() =>
         {
@@ -2088,29 +2088,6 @@ public class ElementResizeServiceTests
     }
 
     [Test]
-    public void ResizeToOriginalDuration_DefaultImplementation_ShiftsLaterSelectedClipsOneEntryEach()
-    {
-        Element first = AddVideoElement(MediaTime.Zero, MediaTime.FromSeconds(1), new Rational(30, 1), 90);
-        Element second = AddVideoElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(1), new Rational(30, 1), 90);
-        Element withoutMedia = AddElement(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1));
-        IElementResizeService service = new ResizeOnlyService(_service, _decoders);
-        int before = _history.UndoCount;
-
-        bool resized = service.ResizeToOriginalDuration(_scene, [first, second, withoutMedia, first], ripple: true);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(resized, Is.True);
-            Assert.That(first.Range, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(3))));
-            Assert.That(second.Range, Is.EqualTo(new TimeRange(MediaTime.FromSeconds(3), MediaTime.FromSeconds(3))));
-            Assert.That(withoutMedia.Length.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
-            Assert.That(_history.UndoCount, Is.EqualTo(before + 2));
-            Assert.That(service.ResizeToOriginalDuration(_scene, [withoutMedia]), Is.False);
-            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, [first, null!]));
-        });
-    }
-
-    [Test]
     public void ResizeToOriginalDuration_NullArguments_Throw()
     {
         Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(1));
@@ -2122,6 +2099,7 @@ public class ElementResizeServiceTests
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (Element)null!));
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(null!, [element]));
             Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, (IReadOnlyList<Element>)null!));
+            Assert.Throws<ArgumentNullException>(() => service.ResizeToOriginalDuration(_scene, [element, null!]));
         });
     }
 
@@ -2149,20 +2127,5 @@ public class ElementResizeServiceTests
         Element element = AddElement(start, length);
         element.Objects.Add(new SourceVideo { Source = { Value = source } });
         return element;
-    }
-
-    // Implements only Resize, so the interface's own ResizeToOriginalDuration runs.
-    private sealed class ResizeOnlyService(IElementResizeService inner, DecoderRegistry decoders) : IElementResizeService
-    {
-        DecoderRegistry? IElementResizeService.Decoders => decoders;
-
-        public void Resize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple = false)
-            => inner.Resize(scene, requests, ripple);
-
-        public bool Roll(Scene scene, IReadOnlyList<ElementTrimPair> pairs, MediaTime delta)
-            => throw new NotSupportedException();
-
-        public bool Slide(Scene scene, IReadOnlyList<ElementSlideLane> lanes, MediaTime delta)
-            => throw new NotSupportedException();
     }
 }

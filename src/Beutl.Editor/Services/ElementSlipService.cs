@@ -40,7 +40,7 @@ internal sealed class ElementSlipService : IElementSlipService
             if (!scene.Children.Contains(element)) continue;
             if (scene.IsElementLocked(element)) continue;
 
-            List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, decoders: _decoders);
+            List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
             if (targets.Count == 0) continue;
 
             applicable.AddRange(targets);

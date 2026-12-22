@@ -4814,9 +4814,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>選択した要素に解析できる動画ソースがありません。</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>動画を解析するにはデコーダーが必要です。</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>動画からフレームを読み取れませんでした。</value>
   </data>

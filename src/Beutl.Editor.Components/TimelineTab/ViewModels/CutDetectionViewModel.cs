@@ -31,7 +31,7 @@ public sealed class CutDetectionViewModel : IAnalysisPreview
     private bool _applying;
 
     public CutDetectionViewModel(Scene scene, Element element, HistoryManager history, EditorConfig configuration,
-        IPreviewPlayer? player = null, DecoderRegistry? decoders = null)
+        DecoderRegistry decoders, IPreviewPlayer? player = null)
     {
         _scene = scene;
         _element = element;

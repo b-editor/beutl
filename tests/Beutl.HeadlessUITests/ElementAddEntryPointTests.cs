@@ -272,7 +272,7 @@ public class ElementAddEntryPointTests
         AssertFlowOperatorElement(original, type, portalCount: 0);
 
         DuplicateOutcome duplicate = editor.GetRequiredService<IElementDuplicateService>()
-            .DuplicateAtClickedPosition(scene, [original], MediaTime.FromSeconds(3), 0);
+            .DuplicateAtClickedPosition(scene, [original], MediaTime.FromSeconds(3), 0, null);
         Assert.That(duplicate.Success, Is.True);
 
         var window = new Window();

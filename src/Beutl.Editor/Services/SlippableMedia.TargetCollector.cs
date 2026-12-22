@@ -12,7 +12,7 @@ internal static partial class SlippableMedia
     private sealed class TargetCollector
     {
         private readonly Element _element;
-        private readonly DecoderRegistry? _decoders;
+        private readonly DecoderRegistry _decoders;
         private readonly Scene? _scene;
         private readonly IReadOnlySet<Element>? _timingPeers;
         private readonly bool _ignoreLoops;
@@ -31,10 +31,10 @@ internal static partial class SlippableMedia
         private readonly HashSet<Element> _consumedPortalElements = new();
         private bool _opaqueConsumption;
 
-        public TargetCollector(Element element, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
+        public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
             IReadOnlySet<DrawableTimeController>? reenabledControllers = null, Dictionary<ITimeMappedSource, MediaTime?>? sourceDurations = null,
-            bool forResize = false, SplitBatch? batch = null, DecoderRegistry? decoders = null)
+            bool forResize = false, SplitBatch? batch = null)
         {
             _element = element;
             _decoders = decoders;
@@ -79,8 +79,8 @@ internal static partial class SlippableMedia
                 var enabled = new HashSet<DrawableTimeController>();
                 for (int i = 0; i < _disabledFlowControllers.Count; i++)
                     if ((state & (1 << i)) != 0) enabled.Add(_disabledFlowControllers[i]);
-                var collector = new TargetCollector(_element, _timingPeers, _ignoreLoops, _timingRoles, enabled, _sourceDurations,
-                    batch: _batch, decoders: _decoders);
+                var collector = new TargetCollector(_element, _decoders, _timingPeers, _ignoreLoops, _timingRoles, enabled, _sourceDurations,
+                    batch: _batch);
                 foreach (Target reenabled in collector.Collect())
                 {
                     Target[] owners = targetsByOffset[reenabled.Offset].ToArray();
@@ -106,7 +106,7 @@ internal static partial class SlippableMedia
             // All re-enabling states use the same pre-edit media. Keep only its
             // duration in this operation's cache so each reader is opened once
             // and its temporary resource is still disposed immediately.
-            duration = source.GetSourceDuration(_decoders!);
+            duration = source.GetSourceDuration(_decoders);
             _sourceDurations.Add(source, duration);
             return duration;
         }

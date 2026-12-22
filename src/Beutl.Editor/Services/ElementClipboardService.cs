@@ -195,9 +195,8 @@ internal sealed class ElementClipboardService : IElementClipboardService
             oldElements[i] = element;
         }
 
-        DuplicateOutcome outcome = groups is null
-            ? _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer)
-            : _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
+        DuplicateOutcome outcome =
+            _duplicateService.DuplicateAtClickedPosition(scene, oldElements, clickedFrame, clickedLayer, groups);
 
         if (!outcome.Success)
         {
