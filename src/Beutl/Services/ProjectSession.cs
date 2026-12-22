@@ -12,6 +12,10 @@ internal sealed class ProjectSession : IDisposable
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(projectFonts);
+        FilePath = project.Uri is { IsFile: true } uri
+            ? uri.LocalPath
+            : throw new ArgumentException("The project is not in a file.", nameof(project));
+        CanonicalFile = Canonicalize(FilePath);
         Project = project;
         ProjectFonts = projectFonts;
         _fontWatcher = new FontWatcher(projectFonts);
@@ -19,8 +23,11 @@ internal sealed class ProjectSession : IDisposable
 
     public Project Project { get; }
 
-    // The project file; null for a project not in a file.
-    public string? FilePath => Project.Uri is { IsFile: true } uri ? uri.LocalPath : null;
+    // The project file.
+    public string FilePath { get; }
+
+    // FilePath resolved once, as every switch compares files with it.
+    internal string CanonicalFile { get; }
 
     // A fork of the host's fonts with the project's bundled fonts, which follows their files while the session is loaded.
     // The editors of the project's scenes fork it in turn.
@@ -35,7 +42,21 @@ internal sealed class ProjectSession : IDisposable
     internal bool MayCloseWithoutSaving { get; set; }
 
     public bool IsAt(string file)
-        => FilePath is { } path && FilePathComparison.AreSameCanonicalPath(path, file);
+        => string.Equals(FilePath, file, StringComparison.Ordinal)
+           || string.Equals(CanonicalFile, Canonicalize(file), StringComparison.Ordinal);
+
+    // A path that cannot be resolved, such as one under a folder that may not be listed, keeps its spelling.
+    internal static string Canonicalize(string file)
+    {
+        try
+        {
+            return FilePathComparison.ResolveCanonicalPath(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return Path.GetFullPath(file);
+        }
+    }
 
     internal CancellationTokenSource? FileChangeNotice { get; set; }
 

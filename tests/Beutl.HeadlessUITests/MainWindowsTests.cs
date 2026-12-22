@@ -160,8 +160,8 @@ public sealed class MainWindowsTests
     {
         var app = new BeutlApplication();
         var sessions = new ProjectSessionRegistry(app);
-        ProjectSession before = sessions.Add(new Project(), TestShell.FontManager.Fork());
-        ProjectSession after = sessions.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession before = sessions.Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession after = sessions.Add(NewProject(), TestShell.FontManager.Fork());
         sessions.Activate(before);
         app.ActiveProject.ValueChanged += (_, _) => sessions.Ledger.MakeCurrent(sessions);
 
@@ -640,4 +640,8 @@ public sealed class MainWindowsTests
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "set_ExtensionStartupRestrictedMode")]
     private static extern void SetRestrictedMode(AppRuntime runtime, Task<bool> restricted);
+
+    // A session holds a project that is in a file; nothing has to be there.
+    private static Project NewProject()
+        => new() { Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")) };
 }

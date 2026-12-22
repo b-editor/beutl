@@ -53,14 +53,8 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
     // and reopens the project changes it to the reopened model.
     internal IReadOnlyReactiveProperty<Project?> Project => _project;
 
-    // The project not in a file this workspace belongs to; null for a workspace keyed by file and for the editor
-    // service's own one.
-    internal Project? UnfiledProject { get; init; }
-
     internal void RefreshProject(ProjectSessionRegistry sessions)
-        => _project.Value = ProjectFile is { } file
-            ? sessions.Find(file)?.Project
-            : UnfiledProject is { } project && sessions.Find(project) is not null ? project : null;
+        => _project.Value = ProjectFile is { } file ? sessions.Find(file)?.Project : null;
 
     private ProjectColorPaletteHost? _colorPalettes;
 
@@ -90,8 +84,16 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
         Owner.RefreshProjectVersionControlService(this);
     }
 
+    private string? _canonicalFile;
+
     internal bool IsAt(string file)
-        => ProjectFile is { } path && FilePathComparison.AreSameCanonicalPath(path, file);
+        => string.Equals(ProjectFile, file, StringComparison.Ordinal)
+           || ProjectFile is not null && IsAtCanonical(ProjectSession.Canonicalize(file));
+
+    // Whether canonical, a resolved path, is the project file, which is resolved once.
+    internal bool IsAtCanonical(string canonical)
+        => ProjectFile is { } path
+           && string.Equals(_canonicalFile ??= ProjectSession.Canonicalize(path), canonical, StringComparison.Ordinal);
 
     // The tabs of the project: those put aside, or the open ones while the project is the active one.
     internal EditorTabItem[] TabItems => Owner.GetTabItems(this);
@@ -184,5 +186,5 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
     // How a notice names the project, which with several loaded need not be the one on screen.
     private string DisplayName
         => ProjectFile is { } file ? Path.GetFileNameWithoutExtension(file)
-            : (UnfiledProject ?? Project.Value)?.Name.Value ?? string.Empty;
+            : Project.Value?.Name.Value ?? string.Empty;
 }
