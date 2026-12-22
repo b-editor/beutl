@@ -289,8 +289,48 @@ internal sealed partial class GitCliVersionControlService
                 RepositoryInfo repository = GetRepository();
                 IGitCliRunner runner = await GetInstalledRunnerCoreAsync(cancellationToken)
                     .ConfigureAwait(false);
-                return await TryGetUpstreamRefAsync(repository, runner, cancellationToken)
-                    .ConfigureAwait(false) is not null;
+                if (await TryGetUpstreamRefAsync(repository, runner, cancellationToken)
+                        .ConfigureAwait(false) is not null)
+                {
+                    return true;
+                }
+
+                // A first push that stopped after setting the branch configuration but before Git recorded the
+                // remote-tracking ref still leaves a configured upstream. Read that configuration directly.
+                string branchRef;
+                try
+                {
+                    branchRef = (await runner.RunAsync(
+                        repository,
+                        ["symbolic-ref", "--quiet", "HEAD"],
+                        GitCommandOptions.Local,
+                        cancellationToken).ConfigureAwait(false)).Stdout.Trim();
+                }
+                catch (GitOperationException)
+                {
+                    // A detached HEAD has no branch whose upstream could be configured.
+                    return false;
+                }
+
+                if (branchRef.Length == 0)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
+                            repository,
+                            runner,
+                            branchRef,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 };
+                }
+                catch (GitOperationException)
+                {
+                    return false;
+                }
             },
             cancellationToken);
     }

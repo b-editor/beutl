@@ -1271,4 +1271,13 @@
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
     <value>Não foi possível enviar {0}: {1}</value>
   </data>
+  <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
+    <value>Ainda não enviado para o Beutl Hosted Git</value>
+  </data>
+  <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
+    <value>Concluir o envio</value>
+  </data>
+  <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
+    <value>{0} já tem um remoto, então o Beutl não o enviou: {1}</value>
+  </data>
 </root>

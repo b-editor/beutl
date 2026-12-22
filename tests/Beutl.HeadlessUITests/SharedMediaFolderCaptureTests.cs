@@ -103,6 +103,9 @@ public sealed class SharedMediaFolderCaptureTests
             string clips = Directory.CreateDirectory(Path.Combine(work, "clips")).FullName;
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(
                 gitPath, clips, $"https://beutl.example/api/v3/git/{Guid.NewGuid():D}.git");
+            await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, clips, "existing.png", "existing\n", "initial");
+            await SharedMediaRepositoryServiceTests.SetUpstreamAsync(gitPath, clips);
             configuration.EditorConfig.SharedMediaFolders["clips"] = clips;
             configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
             var service = new SharedMediaFolderService(

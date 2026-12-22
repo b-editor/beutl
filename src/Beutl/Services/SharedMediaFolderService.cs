@@ -529,6 +529,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 return new SharedMediaPublishResult.Failed(Strings.VersionControl_GitNotInstalled);
 
             media = await SharedMediaRepository.OpenAsync(_installation, location, ct).ConfigureAwait(false);
+            bool alreadyLinkedToHostedRemote = false;
             if (media is not null)
             {
                 if (!media.IsRepositoryTop)
@@ -536,7 +537,17 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
                 string? existingRemote = await media.GetRemoteAsync(ct).ConfigureAwait(false);
                 if (!string.IsNullOrEmpty(existingRemote))
-                    return new SharedMediaPublishResult.AlreadyHasRemote(existingRemote);
+                {
+                    if (!HostedGitRemoteUrl.TryGetRepositoryId(existingRemote, out _)
+                        || await media.HasConfiguredUpstreamAsync(ct).ConfigureAwait(false))
+                    {
+                        return new SharedMediaPublishResult.AlreadyHasRemote(existingRemote);
+                    }
+
+                    // The first push to this hosted repository did not finish, so the origin it kept is pushed
+                    // again rather than creating another repository or reporting AlreadyHasRemote.
+                    alreadyLinkedToHostedRemote = true;
+                }
             }
             else
             {
@@ -562,9 +573,12 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 }
             }
 
-            Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task> connect =
-                ConnectHostedRemoteForTesting ?? ConnectHostedRemoteAsync;
-            await connect(name, api, owner, media, ct).ConfigureAwait(false);
+            if (!alreadyLinkedToHostedRemote)
+            {
+                Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
+                    connect = ConnectHostedRemoteForTesting ?? ConnectHostedRemoteAsync;
+                await connect(name, api, owner, media, ct).ConfigureAwait(false);
+            }
 
             RemoteOpResult push = await media.PushAsync(progress, ct).ConfigureAwait(false);
             if (push is not RemoteOpResult.Success)
@@ -765,6 +779,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         }
 
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        var unpublishedHostedFolders = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string name, string location) in targets)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -783,7 +798,30 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 string? remote = await repository.GetRemoteAsync(cancellationToken).ConfigureAwait(false);
                 if (!string.IsNullOrEmpty(remote))
                 {
+                    bool unpublished = false;
+                    if (HostedGitRemoteUrl.TryGetRepositoryId(remote, out _))
+                    {
+                        try
+                        {
+                            unpublished = !await repository.HasConfiguredUpstreamAsync(cancellationToken)
+                                .ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                        {
+                            throw;
+                        }
+                        catch (Exception)
+                        {
+                            // An upstream that cannot be read keeps the remote and leaves the folder as published.
+                            unpublished = false;
+                        }
+                    }
+
                     found[name] = remote;
+                    if (unpublished)
+                    {
+                        unpublishedHostedFolders.Add(name);
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -806,13 +844,14 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 return;
             }
 
-            if (!RemotesDiffer(folders.Remotes, found))
+            if (!RemotesDiffer(folders.Remotes, found)
+                && folders.UnpublishedHostedFolders.SetEquals(unpublishedHostedFolders))
             {
                 return;
             }
 
             changedFrom = folders;
-            changedTo = folders.WithRemotes(found);
+            changedTo = folders.WithRemotes(found, unpublishedHostedFolders);
             _current = changedTo;
         }
 

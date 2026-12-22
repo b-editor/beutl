@@ -320,20 +320,27 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
         string location,
         string? remote = null,
         GitRepositorySummary? repository = null,
-        SharedMediaFolderService? service = null)
+        SharedMediaFolderService? service = null,
+        bool needsPublish = false)
         : base(name, repository, service)
     {
         Location = location;
         IsMissing = !Directory.Exists(location);
         Remote = string.IsNullOrEmpty(remote) ? null : remote;
-        RepositoryText = string.IsNullOrEmpty(remote)
+        IsHostedRemote = Remote is not null && HostedGitRemoteUrl.TryGetRepositoryId(Remote, out _);
+        NeedsPublish = !IsMissing && needsPublish && IsHostedRemote;
+        RepositoryText = Remote is null
             ? null
-            : HostedGitRemoteUrl.TryGetRepositoryId(remote, out _)
-                ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
-                : string.Format(SettingsStrings.SharedMediaFolder_Repository, remote);
+            : NeedsPublish
+                ? SettingsStrings.SharedMediaFolder_NotPublished
+                : IsHostedRemote
+                    ? SettingsStrings.SharedMediaFolder_SyncedWithHostedGit
+                    : string.Format(SettingsStrings.SharedMediaFolder_Repository, Remote);
         _idleLine = IsMissing && CanDownload
             ? CreateSecondLine(SettingsStrings.SharedMediaFolder_MissingCanDownload, "SystemFillColorCautionBrush")
-            : RepositoryText;
+            : NeedsPublish
+                ? CreateSecondLine(SettingsStrings.SharedMediaFolder_NotPublished, "SystemFillColorCautionBrush")
+                : RepositoryText;
         _failureLine = IsMissing && FailureText is { } failure
             ? CreateSecondLine(failure, "SystemFillColorCriticalBrush")
             : null;
@@ -347,9 +354,18 @@ public sealed class SharedMediaFolderRowViewModel : SharedMediaRowViewModel
 
     public bool HasRemote => Remote is not null;
 
+    public bool IsHostedRemote { get; }
+
+    // A Beutl Hosted Git folder whose first upload did not finish: it has an origin but no upstream yet.
+    public bool NeedsPublish { get; }
+
     public string? RepositoryText { get; }
 
-    public bool CanPublish => !IsMissing && !HasRemote;
+    public bool CanPublish => !IsMissing && (!HasRemote || NeedsPublish);
+
+    public bool CanStartPublish => CanPublish && !NeedsPublish;
+
+    public bool CanFinishPublishing => !IsMissing && NeedsPublish;
 
     public bool ShowStateLabel => IsMissing && !CanDownload && !IsDownloading;
 
@@ -802,7 +818,13 @@ public sealed class EditorSettingsPageViewModel : IDisposable
                         Strings.SharedMediaFolder,
                         string.Format(SettingsStrings.SharedMediaFolder_PublishInsideRepository, row.Name));
                     break;
-                case SharedMediaPublishResult.AlreadyHasRemote:
+                case SharedMediaPublishResult.AlreadyHasRemote alreadyHasRemote:
+                    notifications.ShowWarning(
+                        Strings.SharedMediaFolder,
+                        string.Format(
+                            SettingsStrings.SharedMediaFolder_PublishAlreadyHasRemote,
+                            row.Name,
+                            alreadyHasRemote.Remote));
                     break;
                 case SharedMediaPublishResult.Failed failed:
                     notifications.ShowError(
@@ -995,12 +1017,13 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         foreach ((string name, string location) in _config.SharedMediaFolders)
         {
             string? remote = _sharedMediaFolderService?.Current.GetRemote(name);
+            bool needsPublish = _sharedMediaFolderService?.Current.UnpublishedHostedFolders.Contains(name) == true;
             GitRepositorySummary? repository = !Directory.Exists(location)
                 && byName.TryGetValue(name, out GitRepositorySummary? match)
                     ? match
                     : null;
             SharedMediaFolderRows.Add(new SharedMediaFolderRowViewModel(
-                name, location, remote, repository, _sharedMediaFolderService));
+                name, location, remote, repository, _sharedMediaFolderService, needsPublish));
             shown.Add(name);
         }
 

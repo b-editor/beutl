@@ -137,6 +137,9 @@ internal sealed class SharedMediaRepository : IDisposable
         return remotes.Count == 0 ? null : WithoutCredentials(remotes[0].Url);
     }
 
+    public Task<bool> HasConfiguredUpstreamAsync(CancellationToken cancellationToken)
+        => _service.HasConfiguredUpstreamAsync(cancellationToken);
+
     // The URL another computer can clone: an http(s) URL loses the password or token it carries, and an SSH URL keeps the
     // user name it needs. A URL GitRemoteUrl refuses, such as one with a query, keeps nothing that looks like a secret.
     internal static string WithoutCredentials(string url)

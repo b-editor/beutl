@@ -593,7 +593,7 @@ public sealed class SharedMediaFolderSettingsTests
     }
 
     [AvaloniaTest]
-    public async Task Settings_publish_shows_no_result_notice_when_the_folder_already_has_a_remote()
+    public async Task Settings_publish_click_shows_the_already_has_a_remote_notice()
     {
         using var gitEnvironment = new IsolatedGitEnvironment();
         string gitPath = GitTestSupport.FindGitOrIgnore();
@@ -616,12 +616,139 @@ public sealed class SharedMediaFolderSettingsTests
 
             string publishingText = string.Format(
                 SettingsStrings.SharedMediaFolder_Publishing, "footage");
+            string alreadyHasRemoteText = string.Format(
+                SettingsStrings.SharedMediaFolder_PublishAlreadyHasRemote, "footage", remote);
             Assert.Multiple(() =>
             {
-                Assert.That(notifications.All, Has.Count.EqualTo(1));
-                Assert.That(notifications.All.Single().Message, Is.EqualTo(publishingText));
-                Assert.That(notifications.All.Single().Type, Is.EqualTo(NotificationType.Information));
+                Assert.That(notifications.All, Has.Count.EqualTo(2));
+                Assert.That(notifications.All.Any(item =>
+                    item.Message == publishingText && item.Type == NotificationType.Information), Is.True);
+                Notification notice = notifications.All.Single(item => item.Message == alreadyHasRemoteText);
+                Assert.That(notice.Title, Is.EqualTo(Strings.SharedMediaFolder));
+                Assert.That(notice.Type, Is.EqualTo(NotificationType.Warning));
             });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Settings_hosted_folder_without_an_upstream_shows_not_published_and_finishes_publishing()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-settings-finish-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string hostedId = Guid.NewGuid().ToString("D");
+            string hostedRemote = $"https://beutl.example/api/v3/git/{hostedId}.git";
+            string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "push-origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
+            await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
+            string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, footage, "clip.png", "clip\n", "initial");
+            var configuration = new GlobalConfiguration();
+            configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
+            await service.RefreshRemotesAsync(CancellationToken.None);
+            using var notifications = new NotificationCapture();
+            using var viewModel = new EditorSettingsPageViewModel(
+                configuration, service, api.Application, requestIdentity: null, notifications);
+            var page = new EditorSettingsPage { DataContext = viewModel };
+            var window = new Window { Content = page, Width = 900, Height = 700 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                SharedMediaFolderRowViewModel row = viewModel.SharedMediaFolderRows.Single();
+                OptionsDisplayItem rowView = Row(page, "footage");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(row.Remote, Is.EqualTo(hostedRemote));
+                    Assert.That(row.HasRemote, Is.True);
+                    Assert.That(row.NeedsPublish, Is.True);
+                    Assert.That(row.CanPublish, Is.True);
+                    Assert.That(row.CanStartPublish, Is.False);
+                    Assert.That(row.CanFinishPublishing, Is.True);
+                    Assert.That(row.RepositoryText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_NotPublished));
+                    Assert.That(rowView.GetVisualDescendants().OfType<TextBlock>()
+                        .Any(text => text.Text == SettingsStrings.SharedMediaFolder_NotPublished
+                                     && text.IsEffectivelyVisible), Is.True);
+                });
+
+                Button more = MoreButton(rowView);
+                var menu = (FAMenuFlyout)more.Flyout!;
+                menu.ShowAt(more);
+                HeadlessTestHelpers.Render(3);
+                FAMenuFlyoutItem[] items = menu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                FAMenuFlyoutItem publish = items.Single(
+                    item => item.Text == SettingsStrings.SharedMediaFolder_Publish);
+                FAMenuFlyoutItem finish = items.Single(
+                    item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(publish.IsVisible, Is.False);
+                    Assert.That(finish.IsVisible, Is.True);
+                });
+
+                finish.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+                menu.Hide();
+                HeadlessTestHelpers.Render(3);
+                string publishedText = string.Format(
+                    SettingsStrings.SharedMediaFolder_Published, "footage", hostedRemote);
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () => notifications.All.Any(item => item.Message == publishedText)
+                        && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: false },
+                    message: "Finishing the upload did not publish the shared media folder.");
+
+                string localHead = (await GitTestSupport.RunGitAsync(
+                    gitPath, footage, "rev-parse", "HEAD")).Trim();
+                string remoteHead = (await GitTestSupport.RunGitAsync(
+                    gitPath, pushOrigin, "rev-parse", "main")).Trim();
+                SharedMediaFolderRowViewModel published = viewModel.SharedMediaFolderRows.Single();
+                string publishingText = string.Format(
+                    SettingsStrings.SharedMediaFolder_Publishing, "footage");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(published.RepositoryText,
+                        Is.EqualTo(SettingsStrings.SharedMediaFolder_SyncedWithHostedGit));
+                    Assert.That(published.NeedsPublish, Is.False);
+                    Assert.That(published.CanPublish, Is.False);
+                    Assert.That(published.CanFinishPublishing, Is.False);
+                    Assert.That(service.Current.UnpublishedHostedFolders, Is.Empty);
+                    Assert.That(localHead, Is.EqualTo(initialHead));
+                    Assert.That(remoteHead, Is.EqualTo(initialHead));
+                    Assert.That(notifications.All.Any(item =>
+                        item.Message == publishingText && item.Type == NotificationType.Information), Is.True);
+                    Assert.That(notifications.All.Any(item =>
+                        item.Message == publishedText && item.Type == NotificationType.Success), Is.True);
+                });
+
+                OptionsDisplayItem publishedRow = Row(page, "footage");
+                Button publishedMore = MoreButton(publishedRow);
+                var publishedMenu = (FAMenuFlyout)publishedMore.Flyout!;
+                publishedMenu.ShowAt(publishedMore);
+                HeadlessTestHelpers.Render(3);
+                FAMenuFlyoutItem[] publishedItems = publishedMenu.Items.OfType<FAMenuFlyoutItem>().ToArray();
+                Assert.Multiple(() =>
+                {
+                    Assert.That(publishedItems.Single(
+                        item => item.Text == SettingsStrings.SharedMediaFolder_Publish).IsVisible, Is.False);
+                    Assert.That(publishedItems.Single(
+                        item => item.Text == SettingsStrings.SharedMediaFolder_FinishPublishing).IsVisible, Is.False);
+                });
+                publishedMenu.Hide();
+            }
+            finally
+            {
+                window.Close();
+            }
         }
         finally
         {
@@ -1672,6 +1799,9 @@ public sealed class SharedMediaFolderSettingsTests
             string hostedFolder = Path.Combine(work, "clips");
             string githubFolder = Path.Combine(work, "footage");
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, hostedFolder, hostedRemote);
+            await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, hostedFolder, "clip.png", "clip\n", "initial");
+            await SharedMediaRepositoryServiceTests.SetUpstreamAsync(gitPath, hostedFolder);
             await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, githubFolder, githubRemote);
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["clips"] = hostedFolder;
