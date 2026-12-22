@@ -96,20 +96,19 @@ public sealed partial class SchemaGenerator
         <head>
         <style>
           body { margin: 0; padding: 120px; font-family: sans-serif; color: #fff; }
-          #bar { width: 160px; height: 12px; }
+          #bar { width: 160px; height: 12px; background: var(--accent); }
+          #title { font-size: calc(var(--titleSize) * 1px); }
         </style>
         </head>
         <body>
         <div id="bar"></div>
-        <h1 id="title"></h1>
+        <h1 id="title" data-var-text="title">Launch day</h1>
         <script>
           const v = window.__hyperframes.getVariables();
-          const el = (id) => document.getElementById(id);
-          el("title").textContent = v.title;
-          el("title").style.fontSize = v.titleSize + "px";
-          el("bar").style.background = v.accent;
-          el("bar").style.display = v.showBar ? "" : "none";
-          window.__hf = { duration: 4, seek(t) { el("title").style.opacity = Math.min(1, t * 2); } };
+          for (const id in v) document.documentElement.style.setProperty(`--${id}`, v[id]);
+          for (const e of document.querySelectorAll("[data-var-text]")) e.textContent = v[e.dataset.varText] ?? e.textContent;
+          document.getElementById("bar").style.display = v.showBar ? "" : "none";
+          window.__hf = { duration: 4, seek(t) { document.getElementById("title").style.opacity = Math.min(1, t * 2); } };
         </script>
         </body>
         </html>
@@ -157,29 +156,25 @@ public sealed partial class SchemaGenerator
         <style>
           #root { position: relative; width: 1280px; height: 720px; font-family: sans-serif; color: #fff; }
           .clip { position: absolute; margin: 0; }
-          #backdrop { inset: 0; }
-          #title { left: 120px; top: 260px; }
-          #logo { right: 80px; top: 60px; width: 120px; height: 120px; border-radius: 24px; }
+          #backdrop { inset: 0; background: var(--background); }
+          #title { left: 120px; top: 260px; font-size: calc(var(--titleSize) * 1px); }
+          #logo { right: 80px; top: 60px; width: 120px; height: 120px; border-radius: 24px; background: var(--logoColor); }
           #caption { left: 120px; bottom: 80px; font-size: 36px; color: #cbd5e1; }
         </style>
         </head>
         <body>
         <div id="root" data-composition-id="main" data-start="0" data-duration="8" data-width="1280" data-height="720">
           <div id="backdrop" class="clip" data-start="0" data-duration="8" data-track-index="1"></div>
-          <h1 id="title" class="clip" data-start="0.5" data-duration="4" data-track-index="2"></h1>
+          <h1 id="title" class="clip" data-start="0.5" data-duration="4" data-track-index="2" data-var-text="title">Title</h1>
           <div id="logo" class="clip" data-start="1" data-duration="6.5" data-track-index="3"></div>
-          <p id="caption" class="clip" data-start="2" data-duration="5" data-track-index="4"></p>
+          <p id="caption" class="clip" data-start="2" data-duration="5" data-track-index="4" data-var-text="caption">Caption</p>
         </div>
         <script>
           const v = window.__hyperframes.getVariables();
-          const el = (id) => document.getElementById(id);
-          el("backdrop").style.background = v.background;
-          el("title").textContent = v.title;
-          el("title").style.fontSize = v.titleSize + "px";
-          el("logo").style.background = v.logoColor;
-          el("logo").style.display = v.showLogo ? "" : "none";
-          el("caption").textContent = v.caption;
-          window.__hf = { duration: 8, seek(t) { el("title").style.opacity = Math.min(1, Math.max(0, (t - 0.5) * 2)); } };
+          for (const id in v) document.documentElement.style.setProperty(`--${id}`, v[id]);
+          for (const e of document.querySelectorAll("[data-var-text]")) e.textContent = v[e.dataset.varText] ?? e.textContent;
+          document.getElementById("logo").style.display = v.showLogo ? "" : "none";
+          window.__hf = { duration: 8, seek(t) { document.getElementById("title").style.opacity = Math.min(1, Math.max(0, (t - 0.5) * 2)); } };
         </script>
         </body>
         </html>
@@ -192,7 +187,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-html-composition",
-            "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. The page declares its variables in data-composition-variables and reads them with window.__hyperframes.getVariables(), and the page and each clip get a variable for each declaration. A person can then move, trim and restack each clip on the timeline and change a variable, and Beutl writes that back to data-start, data-duration, data-track-index and the variable's default. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
+            "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. The page declares its variables in data-composition-variables and reads them with window.__hyperframes.getVariables(), and the page and each clip get a variable for each declaration. The markup and styles show which clip uses which variable: data-var-text and var(--id), which the script applies. A person can then move, trim and restack each clip on the timeline and change a variable, and Beutl writes that back to data-start, data-duration, data-track-index and the variable's default. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject

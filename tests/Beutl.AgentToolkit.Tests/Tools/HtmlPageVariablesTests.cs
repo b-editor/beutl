@@ -604,20 +604,72 @@ public sealed class HtmlPageVariablesTests
     [TestCase("insert-html-composition")]
     public void The_sample_page_declares_variables_of_several_types_and_reads_each_of_them(string exampleName)
     {
-        using LibraryService library = TypeRegistration.CreateLibraryService();
-        string html = SamplePage(new SchemaGenerator(library).GenerateExamples(nameFilter: exampleName).Single());
+        string html = SamplePageOf(exampleName);
 
         IReadOnlyList<HtmlVariableDeclaration> declarations = HtmlVariableDeclaration.ReadMarkup(html);
-        string script = Regex.Match(html, "<script>(?<script>.*)</script>", RegexOptions.Singleline).Groups["script"].Value;
+        string style = Content(html, "style");
+        string script = Content(html, "script");
         using (Assert.EnterMultipleScope())
         {
             Assert.That(html, Does.Contain("<html data-composition-variables='"), "declared on the root element, as HyperFrames documents");
             Assert.That(declarations.Select(d => d.Type).Distinct(), Is.EquivalentTo(new[] { "string", "number", "color", "boolean" }));
             Assert.That(declarations.Select(d => d.Label), Is.All.Not.Null.And.All.Not.Empty);
-            Assert.That(script, Does.Contain("window.__hyperframes.getVariables()"));
+            // The page binds as HyperFrames documents, which Beutl does not apply by itself, so the script of the page does.
+            Assert.That(script, Does.Contain("window.__hyperframes.getVariables()")
+                .And.Contain("setProperty(`--${id}`, v[id])")
+                .And.Contain("document.querySelectorAll(\"[data-var-text]\")"));
             foreach (HtmlVariableDeclaration declaration in declarations)
             {
-                Assert.That(Regex.IsMatch(script, $@"\bv\.{declaration.Id}\b"), Is.True, $"the page reads {declaration.Id}");
+                bool read = declaration.Type switch
+                {
+                    // The element holds the default as its own text.
+                    "string" => Regex.IsMatch(html,
+                        $@"data-var-text=""{declaration.Id}""[^>]*>{Regex.Escape(declaration.Default!.Value.GetString()!)}<"),
+                    "boolean" => Regex.IsMatch(script, $@"\bv\.{declaration.Id}\b"),
+                    _ => style.Contains($"var(--{declaration.Id})", StringComparison.Ordinal),
+                };
+                Assert.That(read, Is.True, $"the page reads {declaration.Id}");
+            }
+        }
+    }
+
+    // A clip uses a variable where its id is the whole value of an attribute of the clip, or where a style of the clip reads var(--id).
+    [Test]
+    public void Each_text_color_and_size_variable_of_the_sample_composition_is_tied_to_one_clip()
+    {
+        string html = SamplePageOf("insert-html-composition");
+        // The clips of the sample hold nothing but text, so their tags hold all their attributes.
+        (string Id, string Tag)[] clips =
+        [
+            .. Regex.Matches(html, @"<\w+ id=""(?<id>\w+)"" class=""clip""[^>]*>").Select(m => (m.Groups["id"].Value, m.Value)),
+        ];
+        (string Selector, string Body)[] rules =
+        [
+            .. Regex.Matches(Content(html, "style"), @"(?<selector>[^{}]+)\{(?<body>[^{}]*)\}")
+                .Select(m => (m.Groups["selector"].Value.Trim(), m.Groups["body"].Value)),
+        ];
+
+        HtmlVariableDeclaration[] shown = [.. HtmlVariableDeclaration.ReadMarkup(html).Where(d => d.Type != "boolean")];
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(clips.Select(clip => clip.Id), Is.EqualTo(new[] { "backdrop", "title", "logo", "caption" }));
+            Assert.That(shown.Select(d => d.Id), Is.EquivalentTo(new[] { "title", "titleSize", "caption", "background", "logoColor" }));
+            foreach (HtmlVariableDeclaration declaration in shown)
+            {
+                string[] styled =
+                [
+                    .. rules.Where(rule => rule.Body.Contains($"var(--{declaration.Id})", StringComparison.Ordinal))
+                        .Select(rule => rule.Selector),
+                ];
+                string[] tied =
+                [
+                    .. clips.Where(clip => clip.Tag.Contains($"=\"{declaration.Id}\"", StringComparison.Ordinal)
+                                           || styled.Contains($"#{clip.Id}"))
+                        .Select(clip => clip.Id),
+                ];
+                Assert.That(tied, Has.Length.EqualTo(1), declaration.Id);
+                Assert.That(styled, Is.SubsetOf(clips.Select(clip => $"#{clip.Id}")), $"{declaration.Id} is styled by no rule of the page");
             }
         }
     }
@@ -630,6 +682,16 @@ public sealed class HtmlPageVariablesTests
         Assert.That(start, Is.GreaterThan(0), "the description holds the page");
         return example.Description[start..end];
     }
+
+    private static string SamplePageOf(string exampleName)
+    {
+        using LibraryService library = TypeRegistration.CreateLibraryService();
+        return SamplePage(new SchemaGenerator(library).GenerateExamples(nameFilter: exampleName).Single());
+    }
+
+    // What is between the tags of the one element of this name.
+    private static string Content(string html, string element)
+        => Regex.Match(html, $"<{element}>(?<content>.*)</{element}>", RegexOptions.Singleline).Groups["content"].Value;
 
     private Element PlacedElement() => _session.Scene.Children.Single();
 
