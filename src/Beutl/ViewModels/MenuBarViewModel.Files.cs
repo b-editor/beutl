@@ -355,6 +355,12 @@ public partial class MenuBarViewModel
 
             if (projItem == null)
             {
+                if (FindInBackgroundProject(uri.LocalPath) is { } aside)
+                {
+                    _ = ShowInItsProjectAsync(aside);
+                    return;
+                }
+
                 // One that another window has is shown there. Here it would be a second model of the file.
                 LoadedProjects ledger = _projectService.Sessions.Ledger;
                 if (ledger.TryRequestItemElsewhere(uri.LocalPath, _projectService.Sessions))
@@ -379,6 +385,30 @@ public partial class MenuBarViewModel
         catch (Exception ex)
         {
             _ = ex.Handle(Notifications);
+        }
+    }
+
+    private ProjectItem? FindInBackgroundProject(string path)
+    {
+        ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
+        return _projectService.Sessions.Sessions
+            .Where(session => !ReferenceEquals(session, active))
+            .SelectMany(session => session.Project.Items)
+            .FirstOrDefault(item => item.Uri is { IsFile: true } uri
+                && FilePathComparison.AreSameCanonicalPath(uri.LocalPath, path));
+    }
+
+    // Shown in its own project: added to the active one, it would be a second model of the file.
+    private async Task ShowInItsProjectAsync(ProjectItem item)
+    {
+        try
+        {
+            if (await _editorService.ShowTabItemAsync(item))
+                _show(item);
+        }
+        catch (Exception ex)
+        {
+            await ex.Handle(Notifications);
         }
     }
 
