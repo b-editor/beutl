@@ -151,45 +151,6 @@ public sealed partial class PackageManager : IBeutlApiResource
         }
     }
 
-    public async Task<PackageUpdate?> CheckUpdate(string name, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var (discover, lifetime) = apiApplication.GetResourceWithLifetime<DiscoverService>(cancellationToken);
-        using CancellationTokenSource operationCts = lifetime;
-        CancellationToken operationToken = operationCts.Token;
-        using (Activity? activity = Telemetry.ActivitySource.StartActivity("CheckUpdate"))
-        {
-
-            LocalPackage? pkg = _loadedPackages.Values
-                .Select(x => x.Package)
-                .FirstOrDefault(v =>
-                    !v.SideLoad && StringComparer.OrdinalIgnoreCase.Equals(v.Name, name));
-            if (pkg != null)
-            {
-                string versionStr = pkg.Version;
-                var version = new NuGetVersion(versionStr);
-                activity?.AddEvent(new("Checking updates"));
-                activity?.SetTag("PackageName", pkg.Name);
-                activity?.SetTag("Version", versionStr);
-                Package remotePackage = await discover
-                    .GetPackage(pkg.Name, operationToken)
-                    .ConfigureAwait(false);
-                activity?.AddEvent(new("Checked updates"));
-
-                PackageUpdate? update = await FindUpdateAsync(remotePackage, version, pkg.Version, operationToken)
-                    .ConfigureAwait(false);
-                if (update is not null)
-                {
-                    _logger.LogInformation("Update found for package {PackageName}: {OldVersion} -> {NewVersion}", pkg.Name, versionStr, update.NewVersion.Version.Value);
-                    return update;
-                }
-            }
-
-            operationToken.ThrowIfCancellationRequested();
-            return null;
-        }
-    }
-
     private static async Task<PackageUpdate?> FindUpdateAsync(
         Package remotePackage,
         NuGetVersion installedVersion,

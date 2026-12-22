@@ -1,6 +1,6 @@
 ﻿namespace Beutl.Extensibility;
 
-public abstract class ViewExtension : Extension
+public abstract class ViewExtension : Extension, IContextCommandSource
 {
     /// <summary>
     /// Gets the commands registered by this extension. Commands with

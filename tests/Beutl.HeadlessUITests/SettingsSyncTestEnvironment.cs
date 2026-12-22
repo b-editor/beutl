@@ -5,6 +5,7 @@ using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.UnitTests.Api.SettingsSync;
 using Beutl.ViewModels.SettingsPages;
@@ -32,7 +33,7 @@ internal sealed class SettingsSyncTestEnvironment : IDisposable
         Service = new SettingsSyncService(
             Store,
             Configuration,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(Home, "keymap.json"))),
+            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(Home, "keymap.json")), new NotificationService()),
             Accounts,
             RunOnUiThread,
             time,

@@ -153,7 +153,7 @@ public class ContextCommandDispatchTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var handler = new AwaitableHandler(gate.Task);
         var extension = new AwaitableViewExtension();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var editorService = new EditorService(extensionProvider, TestShell.MainViewModel.AppServices);

@@ -17,7 +17,7 @@ public sealed class ContextCommandHandlerTests
     {
         var counter = new Counter();
         var extension = new CounterExtension();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         manager.Register(extension);
         var element = new Border { DataContext = counter };
         manager.Attach(element, extension);
@@ -42,7 +42,7 @@ public sealed class ContextCommandHandlerTests
     {
         var counter = new Counter { CanCount = false };
         var extension = new CounterExtension();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(new JsonObject(), persist: false), new NotificationService());
         manager.Register(extension);
         var element = new Border { DataContext = counter };
         manager.Attach(element, extension);

@@ -407,7 +407,7 @@ public sealed class ProbeTabContext(ProbeTabExtension extension) : IToolContext
         return new PackageManager(
             new InstalledPackageRepository(),
             TestShell.Extensions,
-            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(files, "keymap.json"))),
+            new ContextCommandManager(new ContextCommandSettingsStore(Path.Combine(files, "keymap.json")), new NotificationService()),
             apiApplication: null!,
             services: new ServiceCollection().BuildServiceProvider(),
             updateConfig: new UpdateConfig(),

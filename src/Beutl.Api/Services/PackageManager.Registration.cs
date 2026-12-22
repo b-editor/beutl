@@ -290,7 +290,7 @@ public sealed partial class PackageManager
         {
             if (restoreSettings)
                 SetupExtensionSettings(extension);
-            commandManager.RegisterExtension(extension);
+            commandManager.Register(extension);
 
             loadStarted = true;
             extension.Load(ExtensionContext);
@@ -316,7 +316,7 @@ public sealed partial class PackageManager
     {
         try
         {
-            commandManager.UnregisterExtension(extension);
+            commandManager.Unregister(extension);
         }
         catch (Exception ex)
         {

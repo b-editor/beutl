@@ -30,7 +30,7 @@ public sealed class CommandPaletteInteractionTests
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
         provider.AddExtensions(packageId, [extension]);
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var service = new CommandPaletteService(manager, new FixedHandlerProvider(null), () => null, editor, provider);
         return (provider, service, new CommandPaletteViewModel(service, editor));
