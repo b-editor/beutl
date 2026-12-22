@@ -261,14 +261,36 @@ public sealed partial class SchemaGenerator
             }
         }
 
+        IReadOnlyList<FieldDescriptor> baseFields = [];
+        IReadOnlyList<PropertyDescriptor> properties = [];
+        if (includeProperties)
+        {
+            baseFields = TryInspect(() => CreateBaseFields(type));
+            properties = TryInspect(() => CreateProperties(type, concreteTypes));
+        }
+
         return new TypeDescriptor(
             type.FullName ?? type.Name,
             discriminator,
             category,
-            includeProperties ? CreateBaseFields(type) : [],
-            includeProperties ? CreateProperties(type, concreteTypes) : [],
+            baseFields,
+            properties,
             item?.DisplayName ?? (TypeRegistration.Types.Any(entry => entry.Type == type) ? type.Name : null),
             description);
+    }
+
+    // A package's constructor can need editor services that the host does not have; keep the type's
+    // metadata even when its fields and properties cannot be inspected here.
+    private static IReadOnlyList<T> TryInspect<T>(Func<IReadOnlyList<T>> inspect)
+    {
+        try
+        {
+            return inspect();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<FieldDescriptor> CreateBaseFields(Type type)
@@ -408,7 +430,7 @@ public sealed partial class SchemaGenerator
         }
         else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.Source))
         {
-            hints.Add("A path to an HTML file, or to a folder that holds index.html. The page follows the HyperFrames contract: window.__hf = { duration, seek(t) }, where t is in seconds relative to the owning Element, and window.__hyperframes.getVariables() returns the clip's Variables. It runs in Chromium with no network, and can read only files below its own folder; what it leaves empty stays transparent. The page's length is not the Element's: set the Element's Length. Add Variables yourself for a page: its declarations in data-composition-variables are applied by the editor when a person adds the file, and for a file of timed clips (a composition) when you add it, which gives the page and each clip that an HtmlClip draws a variable for each declaration (a video or audio clip becomes Beutl's own media Element and gets none).");
+            hints.Add("A path to an HTML file, or to a folder that holds index.html. The page follows the HyperFrames contract: window.__hf = { duration, seek(t) }, where t is in seconds relative to the owning Element, and window.__hyperframes.getVariables() returns the clip's Variables. It runs in Chromium with no network, and can read only files below its own folder; what it leaves empty stays transparent. The page's length is not the Element's: set the Element's Length. When apply_edit adds the clip, or gives it another Source, it gets a variable for each declaration in the page's data-composition-variables that it has none for, at the declared default, as when a person adds the file; for a file of timed clips (a composition), the page and each clip that an HtmlClip draws get them when it is added (a video or audio clip becomes Beutl's own media Element and gets none).");
         }
         else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.ClipId))
         {
@@ -416,7 +438,7 @@ public sealed partial class SchemaGenerator
         }
         else if (ownerType == typeof(HtmlClip) && propertyName == nameof(HtmlClip.Variables))
         {
-            hints.Add("One typed object for each value the page reads from getVariables(): HtmlTextVariable (a string, enum, font or image), HtmlNumberVariable, HtmlColorVariable (read as #rrggbb, or #rrggbbaa when it is not opaque) or HtmlBooleanVariable. Name is the variable's id, spelled exactly as the page declares it. Values can use keyframes where animatable, expressions, or scene input links. A frame whose values differ from the last one loads the page again, so animating a variable costs more than animating the page's own time.");
+            hints.Add("One typed object for each value the page reads from getVariables(): HtmlTextVariable (a string, enum, font or image), HtmlNumberVariable, HtmlColorVariable (read as #rrggbb, or #rrggbbaa when it is not opaque) or HtmlBooleanVariable. Name is the variable's id, spelled exactly as the page declares it. apply_edit makes the ones that the page declares as it adds the clip or gives it another Source, and keeps the ones you give. One that the clip has is changed by its Id: an entry without an Id is a second one, and the page reads the first of a name. Values can use keyframes where animatable, expressions, or scene input links. A frame whose values differ from the last one loads the page again, so animating a variable costs more than animating the page's own time.");
         }
         else if (ownerType == typeof(HtmlClip)
                  && propertyName is nameof(HtmlClip.Width) or nameof(HtmlClip.Height))

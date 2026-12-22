@@ -293,6 +293,9 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         Element[] affectedSuppressedElements = GetAffectedSuppressedElements(session.Root, plan);
         CompositionSplits splits = CompositionSplits.None;
+        // Looked at before the write, to tell which pages the edit places.
+        Dictionary<Guid, ClipBefore> clipsBefore = splitsCompositions && session.Root is Scene open ? ReadClips(open, plan) : [];
+        List<DeclaredVariables> declared = [];
         session.History.ExecuteInTransaction(
             () =>
             {
@@ -305,8 +308,11 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
                 if (splitsCompositions && session.Root is Scene composed)
                 {
+                    // Before the split, so that the clips it makes, which are not ones the edit wrote, are not among them.
+                    PlacedClip[] placed = FindPlacedClips(composed, plan, clipsBefore);
                     // In the step of the edit, so that undo takes the Elements of the clips away with the page, and redo brings them back.
                     splits = SplitInsertedCompositions(session, composed, plan);
+                    declared = AddDeclaredVariables(session, placed, plan);
                 }
 
                 if (session.Root is Scene scene)
@@ -323,7 +329,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
 
         session.MarkDirtyIfFileSession();
 
-        return new ReconcileResult(splits.Add(plan), session.Documents.Read(session.Root));
+        JsonObject document = session.Documents.Read(session.Root);
+        return new ReconcileResult(TellDeclaredVariables(splits.Add(plan), declared, document), document);
     }
 
     private static Element[] GetAffectedSuppressedElements(CoreObject root, ReconcilePlan plan)
@@ -338,6 +345,16 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             return [];
         }
 
+        HashSet<Guid> affectedIds = GetAffectedIds(plan);
+        return scene.Children
+            .Where(static child => child.SuppressedStorageSource is not null)
+            .Where(child => affectedIds.Contains(child.Id.Value))
+            .ToArray();
+    }
+
+    // The Ids that the changes name: their targets, and the Elements that their paths are in.
+    private static HashSet<Guid> GetAffectedIds(ReconcilePlan plan)
+    {
         var affectedIds = new HashSet<Guid>();
         const string pathPrefix = "$/Elements[Id=";
         foreach (var change in plan.Changes)
@@ -358,10 +375,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             }
         }
 
-        return scene.Children
-            .Where(static child => child.SuppressedStorageSource is not null)
-            .Where(child => affectedIds.Contains(child.Id.Value))
-            .ToArray();
+        return affectedIds;
     }
 
     public ReconcilePlan PlanFromCurrent(
