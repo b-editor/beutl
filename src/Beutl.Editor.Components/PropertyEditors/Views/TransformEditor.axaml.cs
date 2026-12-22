@@ -87,8 +87,11 @@ public partial class TransformEditor : UserControl
                 onTypePayload: (type, libraryItemId) =>
                 {
                     LibraryService? library = viewModel.GetService<LibraryService>();
-                    bool configured = !string.IsNullOrWhiteSpace(libraryItemId)
-                        && library?.FindItem(libraryItemId) is SingleTypeLibraryItem { IsConfigured: true };
+                    SingleTypeLibraryItem? configuredItem = !string.IsNullOrWhiteSpace(libraryItemId)
+                        ? library?.FindItem(libraryItemId) as SingleTypeLibraryItem
+                        : null;
+                    bool configured = configuredItem is { IsConfigured: true }
+                        && type.IsAssignableFrom(configuredItem.ImplementationType);
                     if (!configured && TransformEditorViewModel.FromDroppedType(type) == KnownTransformType.Unknown)
                         return false;
 

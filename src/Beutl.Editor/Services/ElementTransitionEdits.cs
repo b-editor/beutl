@@ -72,16 +72,18 @@ public static class ElementTransitionEdits
     public static bool IsTransitionType(Type type, LibraryService? library, string? libraryItemId)
     {
         ArgumentNullException.ThrowIfNull(type);
-        return IsTransitionType(type)
-               || IsConfiguredTransitionType(type, ResolveConfiguredItem(library, libraryItemId));
+        return IsTransitionType(type, ResolveConfiguredItem(library, libraryItemId));
     }
 
-    private static SingleTypeLibraryItem? ResolveConfiguredItem(LibraryService? library, string? libraryItemId)
+    internal static bool IsTransitionType(Type type, SingleTypeLibraryItem? configured)
+        => IsTransitionType(type) || IsConfiguredTransitionType(type, configured);
+
+    internal static SingleTypeLibraryItem? ResolveConfiguredItem(LibraryService? library, string? libraryItemId)
         => string.IsNullOrWhiteSpace(libraryItemId)
             ? null
             : library?.FindItem(libraryItemId) as SingleTypeLibraryItem;
 
-    private static bool IsConfiguredTransitionType(Type type, SingleTypeLibraryItem? item)
+    internal static bool IsConfiguredTransitionType(Type type, SingleTypeLibraryItem? item)
         => type.IsAssignableTo(typeof(ClipTransition))
            && !type.IsAbstract
            && !type.ContainsGenericParameters
@@ -95,9 +97,12 @@ public static class ElementTransitionEdits
 
     public static ClipTransition CreateTransition(
         Type transitionType, MediaTime duration, LibraryService? library, string? libraryItemId)
+        => CreateTransition(transitionType, duration, ResolveConfiguredItem(library, libraryItemId));
+
+    internal static ClipTransition CreateTransition(
+        Type transitionType, MediaTime duration, SingleTypeLibraryItem? configured)
     {
         ArgumentNullException.ThrowIfNull(transitionType);
-        SingleTypeLibraryItem? configured = ResolveConfiguredItem(library, libraryItemId);
         if (!IsTransitionType(transitionType) && !IsConfiguredTransitionType(transitionType, configured))
         {
             throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
@@ -128,9 +133,12 @@ public static class ElementTransitionEdits
 
     public static ClipTransition ChangeType(
         ClipTransition source, Type transitionType, LibraryService? library, string? libraryItemId)
+        => ChangeType(source, transitionType, ResolveConfiguredItem(library, libraryItemId));
+
+    internal static ClipTransition ChangeType(
+        ClipTransition source, Type transitionType, SingleTypeLibraryItem? configured)
     {
         ArgumentNullException.ThrowIfNull(source);
-        SingleTypeLibraryItem? configured = ResolveConfiguredItem(library, libraryItemId);
         bool useFactory = IsConfiguredTransitionType(transitionType, configured);
         if (!IsTransitionType(transitionType) && !useFactory)
         {

@@ -129,11 +129,10 @@ internal sealed class LibraryThumbnailSet : IDisposable
     }
 
     // Releases configured-item thumbnails that have left the library while keeping type-only and retained sources.
-    public void RetainItems(IEnumerable<LibraryItem> rootItems)
+    public void RetainItems(IEnumerable<LibraryItem> retainedItems)
     {
-        ArgumentNullException.ThrowIfNull(rootItems);
-        var current = new HashSet<LibraryItem>();
-        Collect(rootItems);
+        ArgumentNullException.ThrowIfNull(retainedItems);
+        var current = new HashSet<LibraryItem>(retainedItems);
         LibraryThumbnailSource[] released = [];
         lock (_sources)
         {
@@ -155,16 +154,6 @@ internal sealed class LibraryThumbnailSet : IDisposable
             _idleSheets.Remove(source);
             _queue.Remove(source);
             source.Release();
-        }
-
-        void Collect(IEnumerable<LibraryItem> items)
-        {
-            foreach (LibraryItem item in items)
-            {
-                current.Add(item);
-                if (item is GroupLibraryItem group)
-                    Collect(group.Items);
-            }
         }
     }
 
