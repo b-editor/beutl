@@ -232,7 +232,9 @@ public sealed class ResampleNode : AudioNode, IAudioSampleRateConversionNode
             _sourceSampleRate = input.SampleRate;
             _channelCount = input.ChannelCount;
             _inputProvider = new AudioBufferSampleProvider(input);
-            _wdlResampler = new WdlResamplingSampleProvider(_inputProvider, _targetSampleRate);
+            // The default, Sinc64, interpolates from more source samples than ReadAheadSamples covers.
+            _wdlResampler = new WdlResamplingSampleProvider(
+                _inputProvider, _targetSampleRate, WdlResamplerQuality.Linear);
         }
 
         public int SourceSampleRate => _sourceSampleRate;
