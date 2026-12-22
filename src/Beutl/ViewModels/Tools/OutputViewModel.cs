@@ -653,14 +653,16 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         };
     }
 
-    private void ClearEditViewModelCaches()
+    internal void ClearEditViewModelCaches()
     {
+        // Every editor of every window shares one frame cache budget, so clearing it for this export
+        // makes room in the background tabs and in the other windows too.
+        _editViewModel.EditorService.ClearAllEditorCaches();
         foreach (EditorTabItem item in _editViewModel.EditorService.TabItems)
         {
             if (item.Context.Value is EditViewModel editViewModel)
             {
                 editViewModel.Renderer.Value.ClearAllCaches();
-                editViewModel.FrameCacheManager.Value.Clear();
             }
         }
     }

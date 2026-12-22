@@ -108,6 +108,7 @@ public sealed partial class MainViewModel : BasePageViewModel
         _versionControl = new VersionControlCoordinators(_projectService, _editorService);
         ExitPrompt = new RunningOutputsExitPrompt(_editorService);
         _editorService.PlaybackStarted = app.PauseOtherWindows;
+        _editorService.FrameCacheBudget = app.FrameCacheBudget;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         _editorService.ApiApplication = _beutlClients;
         // Agents generate with the signed-in account and the AI nodes' executor.
