@@ -81,6 +81,71 @@ public class NodeGraphFallbackDisplayTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void DoubleClickOnAPortWithSeveralWiresDisconnectsThemAsOneHistoryEntry(bool list)
+    {
+        var graph = new GraphModel();
+        var source = new RandomSingleNode { Position = { Value = (24, 24) } };
+        graph.Nodes.Add(source);
+        OutputPort<float> shared = source.Value;
+        if (list)
+        {
+            var sink = new ExpressionNode { Position = { Value = (360, 24) } };
+            var other = new RandomSingleNode { Position = { Value = (24, 190) } };
+            graph.Nodes.AddRange([sink, other]);
+            graph.Connect(sink.InputPort, source.Value);
+            graph.Connect(sink.InputPort, other.Value);
+        }
+        else
+        {
+            foreach (int row in Enumerable.Range(0, 3))
+            {
+                var sink = new OutputNode { Position = { Value = (360, 24 + (row * 90)) } };
+                graph.Nodes.Add(sink);
+                graph.Connect(sink.InputPort, shared);
+            }
+        }
+
+        Connection[] original = [.. graph.AllConnections];
+        var sequence = new OperationSequenceGenerator();
+        using var history = new HistoryManager(sequence);
+        using var observer = new CoreObjectOperationObserver(null, graph, sequence);
+        history.Subscribe(observer);
+        using var vm = new NodeGraphViewModel(graph,
+            NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true).Object);
+        var view = new NodeGraphView { DataContext = vm };
+        var window = new Window { Content = view, Width = 640, Height = 420, RequestedThemeVariant = ThemeVariant.Dark };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            // A list port's own point is the one that holds no slot's connection.
+            NodePortPoint port = view.GetVisualDescendants().OfType<NodePortPoint>().Single(point => list
+                ? point.Tag is null && point.DataContext is InputPortViewModel { Model: IListPort }
+                : point.DataContext is OutputPortViewModel output && output.Model == shared);
+            Point position = HeadlessTestHelpers.Center(port, window);
+            window.MouseMove(position);
+            for (int click = 0; click < 2; click++)
+            {
+                window.MouseDown(position, MouseButton.Left);
+                window.MouseUp(position, MouseButton.Left);
+            }
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(graph.AllConnections, Is.Empty);
+            Assert.That(history.UndoCount, Is.EqualTo(1));
+            Assert.That(history.Undo(), Is.True);
+            HeadlessTestHelpers.Render(3);
+            Assert.That(graph.AllConnections, Is.EquivalentTo(original));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(24)]
     [TestCase(360)]
     public async Task WarningLineContextMenuCutsAConnectionBetweenUnavailableNodes(double outputY)

@@ -46,8 +46,6 @@ public sealed partial class NodePortPoint : Control
 
     public event EventHandler<NodePortConnectRequestedEventArgs>? ConnectRequested;
 
-    public event EventHandler<NodePortConnectRequestedEventArgs>? DisconnectRequested;
-
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -217,7 +215,7 @@ public sealed partial class NodePortPoint : Control
     {
         if (_canvas != null && FindDropTarget(_canvas, canvasPoint)?.DataContext is NodePortViewModel target)
         {
-            var args = new NodePortConnectRequestedEventArgs(target, false);
+            var args = new NodePortConnectRequestedEventArgs(target);
             ConnectRequested?.Invoke(this, args);
             return args.IsConnected;
         }
@@ -309,28 +307,9 @@ public sealed partial class NodePortPoint : Control
 
     private void DisconnectAll()
     {
-        if (_canvas == null || DataContext is not NodePortViewModel viewModel) return;
-
-        if (Tag is ConnectionViewModel slot)
-        {
-            viewModel.DisconnectConnection(slot);
-            return;
-        }
-
-        foreach (ConnectionViewModel connection in viewModel.Connections.ToArray())
-        {
-            NodePortViewModel? target = viewModel is InputPortViewModel
-                ? connection.OutputPortVM.Value : connection.InputPortVM.Value;
-            if (target != null)
-            {
-                var args = new NodePortConnectRequestedEventArgs(target, true) { Connection = connection };
-                DisconnectRequested?.Invoke(this, args);
-            }
-            else
-            {
-                connection.Disconnect();
-            }
-        }
+        // A list slot's double click never gets here: ListPortDragBehavior disconnects that slot alone.
+        if (_canvas != null && DataContext is NodePortViewModel viewModel)
+            viewModel.DisconnectAll();
     }
 
     public override void Render(DrawingContext context)

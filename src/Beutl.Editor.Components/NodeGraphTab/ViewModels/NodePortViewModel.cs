@@ -168,15 +168,6 @@ public class NodePortViewModel : NodeMemberViewModel
         return outcome == NodeConnectOutcome.Connected;
     }
 
-    public bool TryDisconnect(NodePortViewModel target, ConnectionViewModel? connection)
-    {
-        if (Model == null || target.Model == null) return false;
-
-        GraphModel graph = GraphNodeViewModel.NodeGraphViewModel.NodeGraph;
-        return _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .TryDisconnect(graph, Model, target.Model, connection?.Connection);
-    }
-
     public void DisconnectAll()
     {
         if (Model == null) return;
@@ -208,13 +199,6 @@ public class NodePortViewModel : NodeMemberViewModel
         GraphModel graph = GraphNodeViewModel.NodeGraphViewModel.NodeGraph;
         return _editorContext.GetRequiredService<INodeGraphMutationService>()
             .RewireListSlot(graph, connVM.Connection, target.GraphNode, target.Model);
-    }
-
-    public void DisconnectConnection(ConnectionViewModel connVM)
-    {
-        GraphModel graph = GraphNodeViewModel.NodeGraphViewModel.NodeGraph;
-        _editorContext.GetRequiredService<INodeGraphMutationService>()
-            .DisconnectConnection(graph, connVM.Connection);
     }
 
     public void UpdateName(string? e)

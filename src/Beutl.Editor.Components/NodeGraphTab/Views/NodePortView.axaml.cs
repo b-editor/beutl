@@ -171,7 +171,6 @@ public partial class NodePortView : UserControl
             VerticalAlignment = VerticalAlignment.Top
         };
         portPt.ConnectRequested += OnNodePortPointConnectRequested;
-        portPt.DisconnectRequested += OnNodePortPointDisconnectRequested;
 
         if (obj is InputPortViewModel input)
         {
@@ -228,7 +227,6 @@ public partial class NodePortView : UserControl
             IsConnected = false,
         };
         placeholder.ConnectRequested += OnNodePortPointConnectRequested;
-        placeholder.DisconnectRequested += OnNodePortPointDisconnectRequested;
         BindCanEdit(placeholder, obj);
         AddContextFlyout(obj, placeholder);
         _listNodePortPanel.Children.Add(placeholder);
@@ -524,14 +522,6 @@ public partial class NodePortView : UserControl
             {
                 grid.Children.Add(_editor ?? _label);
             }
-        }
-    }
-
-    private void OnNodePortPointDisconnectRequested(object? sender, NodePortConnectRequestedEventArgs e)
-    {
-        if (DataContext is NodePortViewModel viewModel)
-        {
-            e.IsConnected = viewModel.TryDisconnect(e.Target, e.Connection);
         }
     }
 
