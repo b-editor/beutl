@@ -4,7 +4,9 @@ using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -13,6 +15,7 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Testing.Headless;
 using LiveMarkdown.Avalonia;
+using Moq;
 using CodeBlock = LiveMarkdown.Avalonia.CodeBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -68,6 +71,24 @@ public sealed class AgentComposerPromptBoxTests
         Assert.That(runs.OfType<ShapedTextRun>().Any(run => run.Text.Span.IndexOf("**".AsSpan()) >= 0), Is.False,
             "no emphasis syntax is drawn");
         HeadlessCapture.SaveIfRequested(host.View, "agent-composer-markdown", "unfocused-dark");
+    }
+
+    // The bitmap read from another application's clipboard is a new one that only the composer holds.
+    [AvaloniaTest]
+    public async Task A_pasted_image_from_another_application_is_released_once_it_is_attached()
+    {
+        await using var host = await Host.ShowAsync();
+        Bitmap bitmap = new RenderTargetBitmap(new PixelSize(4, 4));
+        using var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(DataFormat.Bitmap, bitmap));
+        var clipboard = new Mock<IClipboard>();
+        clipboard.Setup(x => x.TryGetDataAsync()).ReturnsAsync(data);
+
+        host.Prompt.RaiseEvent(new PastingFromClipboardEventArgs(TextBox.PastingFromClipboardEvent, clipboard.Object));
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Model.Attachments.Count == 1);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(() => _ = bitmap.PixelSize, Throws.InstanceOf<ObjectDisposedException>());
     }
 
     [AvaloniaTest]

@@ -92,6 +92,7 @@ public sealed class AvaloniaClipboardGateway : IClipboardGateway
         var bitmap = await clipboard.TryGetBitmapAsync();
         if (bitmap is null) return null;
 
+        using var release = await ClipboardHelper.ToDisposeAfterReadingAsync(clipboard, bitmap);
         using var ms = new MemoryStream();
         bitmap.Save(ms, PngBitmapEncoderOptions.Default);
         return ms.ToArray();
