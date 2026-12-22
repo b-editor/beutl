@@ -12,7 +12,7 @@ public class PageBootstrapTests
     [TestCase("")]
     [TestCase("   ")]
     public void Nothing_means_no_variables(string? variables)
-        => Assert.That(PageSession.BuildBootstrap(variables), Does.Contain("JSON.parse(\"{}\")"));
+        => Assert.That(PageSessionSupport.BuildBootstrap(variables), Does.Contain("JSON.parse(\"{}\")"));
 
     [TestCase("[1,2]")]
     [TestCase("1")]
@@ -22,14 +22,14 @@ public class PageBootstrapTests
     [TestCase("{\"a\":}")]
     [TestCase("not json")]
     public void Values_that_are_not_a_json_object_are_refused(string variables)
-        => Assert.Throws<ArgumentException>(() => PageSession.BuildBootstrap(variables));
+        => Assert.Throws<ArgumentException>(() => PageSessionSupport.BuildBootstrap(variables));
 
     [Test]
     public void The_values_go_in_as_the_text_of_one_string_that_the_page_parses()
     {
         const string Variables = "{ \"text\": \"\\\"});window.__pwned=1;({a:\\\"\", \"n\": 1 }";
 
-        string script = PageSession.BuildBootstrap(Variables);
+        string script = PageSessionSupport.BuildBootstrap(Variables);
 
         // The object, as written, is the content of a JSON string literal, so that nothing in it is part of the script.
         string literal = JsonSerializer.Serialize(JsonDocument.Parse(Variables).RootElement.GetRawText());
