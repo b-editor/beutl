@@ -309,7 +309,8 @@ public class ContextCommandManager(ContextCommandSettingsStore settingsStore, IN
     {
         foreach (ContextCommandEntry entry in entries)
         {
-            if (!Matches(entry, args))
+            // A key saved before the keymap stopped listing such a command must not be taken by it.
+            if (!entry.Definition.RunsFromKeys || !Matches(entry, args))
                 continue;
 
             var execution = new ContextCommandExecution(entry.Definition.Id) { KeyEventArgs = args };

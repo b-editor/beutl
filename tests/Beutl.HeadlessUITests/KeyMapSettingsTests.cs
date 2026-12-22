@@ -121,6 +121,51 @@ public sealed class KeyMapSettingsTests
             .Select(item => item.ConflictMessage), Is.All.Null);
     }
 
+    [AvaloniaTest]
+    public void Commands_that_only_the_palette_can_run_are_not_listed()
+    {
+        var manager = CreateKeymap();
+        manager.Register(MainViewExtension.Instance);
+        using var model = CreateModel(manager);
+
+        string[] listed = [.. model.Group.SelectMany(group => group.Items).Select(item => item.Command.Definition.Id)];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(listed, Has.None.AnyOf(
+                "main.openRecentProject", "main.openRecentFile", "main.changeTheme",
+                "editor.goToMarker", "editor.addMarker", "editor.renameMarker", "timeline.saveAsTemplate"));
+            // These ask the palette for their argument, and also run from a key.
+            Assert.That(listed, Is.SupersetOf(new[]
+            {
+                "main.commitVersion", "editor.gotoTimecode", "timeline.rename", "timeline.split", "pathEditor.bend"
+            }));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_key_saved_for_a_palette_only_command_is_left_for_other_handlers()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            var editor = await TestShell.OpenNewSceneEditorAsync("keymap-palette-only-key");
+            var manager = CreateKeymap();
+            ContextCommandEntry entry = manager.GetDefinitions<SceneEditorExtension>()
+                .Single(command => command.Definition.Id == "editor.addMarker");
+            manager.ChangeKeyGesture(entry, KeyGesture.Parse("F9"), ContextCommandManager.CurrentPlatform);
+            var args = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F9 };
+
+            manager.HandleKeyDown(SceneEditorExtension.Instance, editor, args);
+
+            Assert.That(args.Handled, Is.False);
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [Test]
     public void Reset_removes_old_and_new_overrides_for_one_platform_and_restores_all_its_defaults()
     {
