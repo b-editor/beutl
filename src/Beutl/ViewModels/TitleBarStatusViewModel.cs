@@ -268,7 +268,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
     // A cache is counted under the lock its frame conversions hold, so the count runs off the UI thread
     // to keep playback from stalling the popup.
-    private async Task SampleFrameCacheAsync()
+    internal async Task SampleFrameCacheAsync()
     {
         EditorConfig config = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().EditorConfig;
         if (!config.IsFrameCacheEnabled.Value)
@@ -280,18 +280,13 @@ public sealed class TitleBarStatusViewModel : IDisposable
         if (_isSamplingFrameCache)
             return;
 
-        FrameCacheManager[] caches = _editorService.TabItems
-            .Select(item => item.Context.Value)
-            .OfType<EditViewModel>()
-            .Select(editor => editor.FrameCacheManager.Value)
-            .OfType<FrameCacheManager>()
-            .ToArray();
+        FrameCacheBudget budget = _editorService.FrameCacheBudget;
         string limit = StringFormats.ToHumanReadableSize(config.FrameCacheMaxSize.Value * 1024 * 1024);
 
         _isSamplingFrameCache = true;
         try
         {
-            long used = await Task.Run(() => caches.Sum(cache => cache.CalculateByteCount(int.MinValue, int.MaxValue)));
+            long used = await Task.Run(() => budget.CalculateByteCount());
             FrameCacheText.Value = string.Format(StatusStrings.FrameCacheUsage, StringFormats.ToHumanReadableSize(used), limit);
         }
         catch (Exception ex)

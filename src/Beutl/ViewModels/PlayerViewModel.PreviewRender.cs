@@ -344,9 +344,9 @@ public partial class PlayerViewModel
             // The clean output is for watching, so it keeps the effects that the editing stage hides.
             using Ref<Bitmap>? wholeChainClean = disabledEffects is null
                 ? null
-                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame);
+                : RenderWholeChainCleanFrame(drawingRenderer, cacheManager, time, frame, _isOnScreen.Value);
             using Ref<Bitmap> bitmapRef = GetPreviewFrame(drawingRenderer, cacheManager, time, frame, disabledEffects, stage as FilterEffect,
-                useCache: !useOnionSkin && disabledEffects is null && comparison is null,
+                useCache: _isOnScreen.Value && !useOnionSkin && disabledEffects is null && comparison is null,
                 out GraphEditingFrame? graphEditingFrame, out PreviewRenderDiagnostics diagnostics);
             Bitmap bitmap = bitmapRef.Value;
             using Ref<Bitmap>? cleanFrame = wholeChainClean is not null ? null
@@ -420,8 +420,7 @@ public partial class PlayerViewModel
     {
         try
         {
-            Rect? bounds = renderer.GetBoundary(target);
-            if (!allowLayoutFallback && bounds is not { Width: > 0, Height: > 0 })
+            if (!TryGetOverlayBounds(renderer, target, allowLayoutFallback, out Rect? bounds))
                 return null;
 
             Drawable.Resource? renderedResource = renderer.Time == ctxTime
@@ -449,6 +448,14 @@ public partial class PlayerViewModel
             _logger.LogDebug(ex, "Failed to precompute overlay geometry for {DrawableType}.", target.GetType().Name);
             return null;
         }
+    }
+
+    internal static bool TryGetOverlayBounds(SceneRenderer renderer, Drawable target, bool allowLayoutFallback, out Rect? bounds)
+    {
+        bounds = renderer.GetBoundary(target, out bool unknownEffectBounds);
+        // An effect with draw-time bounds still has a drawable in this frame. GetLocalBoundary
+        // can place its handles using the drawable's layout box and the transform it drew under.
+        return allowLayoutFallback || unknownEffectBounds || bounds is { Width: > 0, Height: > 0 };
     }
 
     // The overlay box of target from its evaluated resource and the renderer's boundary of it. Render thread only.
@@ -511,12 +518,12 @@ public partial class PlayerViewModel
 
     // Drawn before the stage, so the renderer is left on the stage's geometry for the handles.
     private Ref<Bitmap>? RenderWholeChainCleanFrame(
-        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame)
+        SceneRenderer renderer, FrameCacheManager cacheManager, MediaTime time, int frame, bool useCache)
     {
         if (!_cleanPreviewEnabled)
             return null;
 
-        using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: true,
+        using Ref<Bitmap> wholeChain = GetPreviewFrame(renderer, cacheManager, time, frame, null, null, useCache: useCache,
             out _, out _);
         return CreatePlaybackCleanFrame(renderer, wholeChain);
     }

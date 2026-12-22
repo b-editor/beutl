@@ -53,13 +53,38 @@ internal sealed class VulkanWin32SharedTexture : HtmlTexture
         _height = height;
     }
 
+    [ThreadStatic]
+    private static bool s_allowBackgroundOpen;
+
     /// <summary>
     /// Whether the renderer's device can open a texture here and now: on the render thread, where the shared context is made when it
-    /// is not yet, and where the device is one that can import the handle type.
+    /// is not yet, and where the device is one that can import the handle type; or on a background prefetch thread launched once the
+    /// shared context is already ready (TryOpenWin32Image records nothing on a queue).
     /// </summary>
     public static bool CanOpenOnThisThread()
-        => RenderThread.Dispatcher.CheckAccess()
-            && GraphicsContextFactory.GetOrCreateShared() is VulkanContext { SupportsWin32TextureImport: true };
+    {
+        if (RenderThread.Dispatcher.CheckAccess())
+        {
+            return GraphicsContextFactory.GetOrCreateShared() is VulkanContext { SupportsWin32TextureImport: true };
+        }
+
+        return s_allowBackgroundOpen && GraphicsContextFactory.SharedContext is VulkanContext { SupportsWin32TextureImport: true };
+    }
+
+    internal static BackgroundOpenScope AllowBackgroundOpenScope() => new();
+
+    internal readonly struct BackgroundOpenScope : IDisposable
+    {
+        private readonly bool _previous;
+
+        public BackgroundOpenScope()
+        {
+            _previous = s_allowBackgroundOpen;
+            s_allowBackgroundOpen = true;
+        }
+
+        public void Dispose() => s_allowBackgroundOpen = _previous;
+    }
 
     /// <summary>
     /// Takes <paramref name="texture"/>'s handle: it is closed here when the frame is not made. The texture is opened here, which is

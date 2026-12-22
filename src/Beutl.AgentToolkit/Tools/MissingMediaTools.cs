@@ -245,7 +245,12 @@ public sealed class MissingMediaTools(
                 repair.ApplyAsync(token).GetAwaiter().GetResult();
                 token.ThrowIfCancellationRequested();
                 using var write = StorageWriteTransaction.Begin();
-                session.Save(skipConflictCheck: false);
+                // Relinking edits sources in place without an operation. Write every owning element,
+                // including those sharing a source. Installing fonts changes no element file.
+                session.SaveWithAdditionalElements(repair.Applied
+                    .Where(item => item.Media.ExpectedUri is not null)
+                    .SelectMany(item => item.Media.References)
+                    .Select(reference => reference.Element).OfType<Element>());
                 write.Commit();
                 repair.Commit();
             }

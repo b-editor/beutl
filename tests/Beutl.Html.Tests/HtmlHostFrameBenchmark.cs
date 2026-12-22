@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -8,6 +9,7 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Html.Tests;
@@ -113,6 +115,91 @@ public sealed class HtmlHostFrameBenchmark
         {
             File.AppendAllText(output, report.ToString());
         }
+    }
+
+    [TestCase(1920, 1080)]
+    [TestCase(3840, 2160)]
+    public async Task Measure_export_throughput_at_this_size(int width, int height)
+    {
+        CefTestEnvironment.RequireRenderer();
+        TestGpu.RequireAnyDevice();
+        const int exportFrames = 150;
+        var rate = new Rational(30);
+
+        async Task<(double TotalMs, double PerFrameMs, double Fps)> RunExportAsync(int lanes, bool prefetch)
+        {
+            string? savedParallel = Environment.GetEnvironmentVariable("BEUTL_HTML_PARALLEL");
+            string? savedLanes = Environment.GetEnvironmentVariable("BEUTL_HTML_LANES");
+            Environment.SetEnvironmentVariable("BEUTL_HTML_PARALLEL", prefetch ? null : "0");
+            Environment.SetEnvironmentVariable("BEUTL_HTML_LANES", prefetch ? lanes.ToString(CultureInfo.InvariantCulture) : null);
+            try
+            {
+                using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
+                var cef = new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = true };
+
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(width, height, "ExportBench")
+                {
+                    Duration = { Value = MediaTime.FromFrames(exportFrames, rate) },
+                };
+                project.Items.Add(scene);
+                var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) } };
+                var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromFrames(exportFrames, rate) } };
+                element.AddObject(clip);
+                scene.Children.Add(element);
+
+                var fonts = new FontConfig();
+                fonts.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = cef };
+
+                using ExportMediaProviders providers = ExportMediaProviders.Create(
+                    scene,
+                    new FontManager(fonts),
+                    videoEnabled: true,
+                    audioEnabled: false,
+                    renderScale: 1f,
+                    rate,
+                    44100,
+                    AudioChannelLayout.Stereo,
+                    decoders,
+                    onFrameRendered: null,
+                    sdrOutputColorSpace: null);
+
+                // Warm up frame 0 (worker startup + first tab open) before timing steady-state export.
+                using (Bitmap? first = await providers.FrameProvider.ReadNextFrame())
+                {
+                    Assert.That(first, Is.Not.Null);
+                }
+
+                var watch = Stopwatch.StartNew();
+                for (long i = 1; i < providers.FrameProvider.FrameCount; i++)
+                {
+                    using Bitmap? frame = await providers.FrameProvider.ReadNextFrame();
+                    Assert.That(frame, Is.Not.Null);
+                }
+
+                watch.Stop();
+                int measured = (int)providers.FrameProvider.FrameCount - 1;
+                double totalMs = watch.Elapsed.TotalMilliseconds;
+                return (totalMs, totalMs / measured, measured * 1000.0 / totalMs);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("BEUTL_HTML_PARALLEL", savedParallel);
+                Environment.SetEnvironmentVariable("BEUTL_HTML_LANES", savedLanes);
+            }
+        }
+
+        (double total1, double ms1, double fps1) = await RunExportAsync(lanes: 1, prefetch: false);
+        (double total2, double ms2, double fps2) = await RunExportAsync(lanes: 2, prefetch: true);
+        (double total3, double ms3, double fps3) = await RunExportAsync(lanes: 3, prefetch: true);
+        (double total4, double ms4, double fps4) = await RunExportAsync(lanes: 4, prefetch: true);
+
+        TestContext.Out.WriteLine($"| {width}x{height} | 1 lane (no lookahead) | {total1:0.0} ms | {ms1:0.00} ms/frame | {fps1:0.0} fps |");
+        TestContext.Out.WriteLine($"| {width}x{height} | 2 lanes (lookahead)   | {total2:0.0} ms | {ms2:0.00} ms/frame | {fps2:0.0} fps | ({fps2 / fps1:0.00}x) |");
+        TestContext.Out.WriteLine($"| {width}x{height} | 3 lanes (lookahead)   | {total3:0.0} ms | {ms3:0.00} ms/frame | {fps3:0.0} fps | ({fps3 / fps1:0.00}x) |");
+        TestContext.Out.WriteLine($"| {width}x{height} | 4 lanes (lookahead)   | {total4:0.0} ms | {ms4:0.00} ms/frame | {fps4:0.0} fps | ({fps4 / fps1:0.00}x) |");
     }
 
     private static List<double> Difference(List<double> a, List<double> b) => [.. a.Zip(b, (x, y) => x - y)];

@@ -1,6 +1,7 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
@@ -178,9 +179,13 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
 
     private static IEnumerable<IProperty> GetEngineProperties(IPropertyEditorContext? context)
     {
-        IEnumerable<IPropertyAdapter> adapters = context is PropertyEditorViewModel viewModel
-            ? viewModel.EditedProperties
-            : (context as IServiceProvider)?.GetService(typeof(IPropertyAdapter)) is IPropertyAdapter adapter ? [adapter] : [];
+        IEnumerable<IPropertyAdapter> adapters = context switch
+        {
+            PropertyEditorViewModel viewModel => viewModel.EditedProperties,
+            HtmlClipPropertiesViewModel htmlClip => htmlClip.Adapters,
+            IServiceProvider sp when sp.GetService(typeof(IPropertyAdapter)) is IPropertyAdapter adapter => [adapter],
+            _ => [],
+        };
         return adapters.Select(adapter => adapter.GetEngineProperty()).OfType<IProperty>();
     }
 

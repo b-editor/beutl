@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Nodes;
+using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.Graphics.Shapes;
@@ -12,6 +13,7 @@ public sealed class NameIdMatcherTests
 {
     private const string Card = "[Test]:Card";
     private const string Line = "[Test]:Line";
+    private static readonly string s_timelineLayer = IdentityHelper.WriteDiscriminator(typeof(TimelineLayer));
 
     [Test]
     public void Entries_take_the_ids_of_the_siblings_with_their_type_and_name_in_order()
@@ -231,6 +233,142 @@ public sealed class NameIdMatcherTests
         });
     }
 
+    // Scene.Layers holds TimelineLayer, so an entry of $/Layers that omits $type stands for TimelineLayer, as read_document
+    // writes its type.
+    [Test]
+    public void A_Layers_entry_without_a_type_matches_a_TimelineLayer_by_name()
+    {
+        Guid music = Guid.NewGuid();
+        JsonObject current = LayersDoc(Entry(s_timelineLayer, "Music", music));
+        JsonObject desired = LayersDoc(Entry(null, "Music"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(desired["Layers"]![0]!["Id"]!.GetValue<string>(), Is.EqualTo(music.ToString()));
+            Assert.That(matches.Kept, Has.Count.EqualTo(1));
+            Assert.That(matches.Kept[0].Id, Is.EqualTo(music));
+            Assert.That(matches.Kept[0].Name, Is.EqualTo("Music"));
+            Assert.That(matches.Kept[0].Type, Is.EqualTo(s_timelineLayer));
+            Assert.That(matches.Warnings, Is.Empty);
+        });
+    }
+
+    // An entry written as TimelineLayer and one that omits $type are the same kind of entry, so they share their siblings and
+    // match in order.
+    [Test]
+    public void Typed_and_untyped_Layers_entries_share_their_name_and_match_in_order()
+    {
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        JsonObject current = LayersDoc(Entry(s_timelineLayer, "Music", first), Entry(s_timelineLayer, "Music", second));
+        JsonObject desired = LayersDoc(Entry(s_timelineLayer, "Music"), Entry(null, "Music"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IdsOfLayers(desired), Is.EqualTo(new[] { first, second }));
+            Assert.That(matches.Kept.Select(item => item.Type), Is.EqualTo(new[] { s_timelineLayer, s_timelineLayer }));
+            Assert.That(matches.Warnings, Is.Empty);
+        });
+    }
+
+    // A typed and an untyped entry of the same Name count together, so they make one mismatch warning and not one each.
+    [Test]
+    public void Typed_and_untyped_Layers_entries_count_together_for_a_mismatch_warning()
+    {
+        Guid first = Guid.NewGuid();
+        Guid second = Guid.NewGuid();
+        JsonObject current = LayersDoc(
+            Entry(s_timelineLayer, "Music", first),
+            Entry(s_timelineLayer, "Music", second),
+            Entry(s_timelineLayer, "Music", Guid.NewGuid()));
+        JsonObject desired = LayersDoc(Entry(s_timelineLayer, "Music"), Entry(null, "Music"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(IdsOfLayers(desired), Is.EqualTo(new[] { first, second }));
+            Assert.That(matches.Warnings, Has.Count.EqualTo(1));
+            Assert.That(
+                matches.Warnings.Single().Message,
+                Does.Contain("2 entries").And.Contain("'Music'").And.Contain("'$/Layers'").And.Contain("the other 1 in the scene is removed"));
+        });
+    }
+
+    // Only TimelineLayer is the default type of $/Layers: an entry that omits $type matches no derived layer type.
+    [Test]
+    public void An_untyped_Layers_entry_does_not_match_a_derived_layer_type()
+    {
+        Guid plugin = Guid.NewGuid();
+        JsonObject current = LayersDoc(Entry("[Test]:PluginLayer", "Music", plugin));
+        JsonObject desired = LayersDoc(Entry(null, "Music"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(desired["Layers"]![0]!.AsObject().ContainsKey("Id"), Is.False);
+            Assert.That(matches.Kept, Is.Empty);
+            Assert.That(matches.Warnings, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_Layers_entry_of_another_type_does_not_match_a_TimelineLayer()
+    {
+        Guid music = Guid.NewGuid();
+        JsonObject current = LayersDoc(Entry(s_timelineLayer, "Music", music));
+        JsonObject desired = LayersDoc(Entry("[Test]:Other", "Music"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(desired["Layers"]![0]!.AsObject().ContainsKey("Id"), Is.False);
+            Assert.That(matches.Kept, Is.Empty);
+            Assert.That(matches.Warnings, Is.Empty);
+        });
+    }
+
+    // Other lists do not default an entry without $type to the type of their siblings.
+    [Test]
+    public void An_untyped_entry_in_Elements_is_not_matched_to_a_typed_sibling()
+    {
+        Guid title = Guid.NewGuid();
+        JsonObject current = Doc(Entry(Card, "Title", title));
+        JsonObject desired = Doc(Entry(null, "Title"));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(desired["Elements"]![0]!.AsObject().ContainsKey("Id"), Is.False);
+            Assert.That(matches.Kept, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void An_untyped_entry_in_Objects_is_not_matched_to_a_typed_sibling()
+    {
+        Guid card = Guid.NewGuid();
+        Guid line = Guid.NewGuid();
+        JsonObject current = Doc(Entry(Card, "Title", card, [Entry(Line, "Line", line)]));
+        JsonObject desired = Doc(Entry(Card, "Title", children: [Entry(null, "Line")]));
+
+        NameIdMatches matches = NameIdMatcher.Match(current, desired);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(desired["Elements"]![0]!["Id"]!.GetValue<string>(), Is.EqualTo(card.ToString()));
+            Assert.That(desired["Elements"]![0]!["Objects"]![0]!.AsObject().ContainsKey("Id"), Is.False);
+            Assert.That(matches.Kept.Select(item => item.Id), Is.EqualTo(new[] { card }));
+        });
+    }
+
     [TestCase(2, 2, null)]
     [TestCase(3, 2, "the other 1 in the scene is removed")]
     [TestCase(5, 2, "the other 3 in the scene are removed")]
@@ -311,6 +449,8 @@ public sealed class NameIdMatcherTests
 
     private static JsonObject Doc(params JsonObject[] elements) => new() { ["Elements"] = new JsonArray([.. elements]) };
 
+    private static JsonObject LayersDoc(params JsonObject[] layers) => new() { ["Layers"] = new JsonArray([.. layers]) };
+
     // An entry as the document writes it; children go to Objects unless the name says otherwise.
     private static JsonObject Entry(
         string? type, string? name, Guid? id = null, JsonObject[]? children = null, string childrenName = "Objects")
@@ -341,4 +481,7 @@ public sealed class NameIdMatcherTests
 
     private static Guid[] IdsOf(JsonObject document)
         => [.. document["Elements"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
+
+    private static Guid[] IdsOfLayers(JsonObject document)
+        => [.. document["Layers"]!.AsArray().Select(item => Guid.Parse(item!["Id"]!.GetValue<string>()))];
 }

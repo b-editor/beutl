@@ -158,6 +158,22 @@ public sealed partial class ProjectWorkflowToolsTests
     }
 
     [Test]
+    public async Task Removing_a_new_scene_before_the_first_save_reports_no_retained_file()
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        FileEditingSession session = await CreateProjectAsync(server);
+        AddSceneResponse added = Success(await Call<AddSceneResponse>(server.Client, "add_scene",
+            ("session", session.SessionId), ("width", 640), ("height", 360), ("start", "00:00:00"), ("duration", "00:00:05")));
+        string path = session.Scene.Uri!.LocalPath;
+        Assert.That(File.Exists(path), Is.False);
+
+        var removed = Success(await Call<RemoveSceneResponse>(server.Client, "remove_scene", ("sceneId", added.SceneId)));
+
+        Assert.That(removed.RetainedSceneFile, Is.Null);
+        Assert.That(File.Exists(path), Is.False);
+    }
+
+    [Test]
     public async Task Removing_a_scene_refuses_the_last_and_unsaved_scenes_then_keeps_the_saved_scene_file()
     {
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
@@ -182,8 +198,12 @@ public sealed partial class ProjectWorkflowToolsTests
 
         Success(await Call<SaveProjectResponse>(server.Client, "save_project"));
         byte[] savedScene = File.ReadAllBytes(active.Uri!.LocalPath);
-        Assert.That(Success(await Call<RemoveSceneResponse>(server.Client, "remove_scene",
-            ("sceneId", second.SceneId))).SceneId, Is.EqualTo(second.SceneId));
+        var removed = Success(await Call<RemoveSceneResponse>(server.Client, "remove_scene",
+            ("sceneId", second.SceneId)));
+        Assert.That(removed.SceneId, Is.EqualTo(second.SceneId));
+        Assert.That(removed.RetainedSceneFile, Is.EqualTo(active.Uri.LocalPath));
+        Assert.That(second.Summary.Scenes.Single(s => s.SceneId == second.SceneId).SceneFile,
+            Is.EqualTo(removed.RetainedSceneFile));
         Assert.That(session.Scene, Is.SameAs(first));
         Success(await Call<SaveProjectResponse>(server.Client, "save_project"));
         Project reloaded = CoreSerializer.RestoreFromUri<Project>(session.Project.Uri!);

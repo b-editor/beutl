@@ -27,6 +27,8 @@ public sealed class ListEditorDragBehavior : GenericDragBehavior
 
     protected override bool CancelsDragOnDetach => false;
 
+    internal void CancelPendingGesture() => CancelPendingDrag();
+
     protected override void OnMoveDraggedItem(ItemsControl? itemsControl, int oldIndex, int newIndex)
     {
         if (itemsControl?.DataContext is IListEditorViewModel viewModel)

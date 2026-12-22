@@ -78,7 +78,7 @@ public static class AgentToolkitMcpServer
         services.AddSingleton(provider => HeadlessExtensionTools.Load(
             profileDirectory, provider.GetRequiredService<GlobalConfiguration>(), provider.GetService<ILoggerFactory>()));
         services.AddSingleton<IExtensionCapabilitySource>(provider => provider.GetRequiredService<HeadlessExtensionTools>().Catalog);
-        // open_project names the installed package that holds the type of an object this host could not load.
+        // open_project and the render tools name the installed package that holds the type of an object this host could not load.
         services.AddSingleton<IInstalledExtensionPackages>(provider => provider.GetRequiredService<HeadlessExtensionTools>());
         services.AddOptions<McpServerOptions>()
             .PostConfigure<HeadlessExtensionTools>((options, tools) => tools.Catalog.AddTo(options));

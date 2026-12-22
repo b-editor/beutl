@@ -3251,4 +3251,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>Odwróć głębię</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>Synchronizuj zmienne z HTML</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>Dodaj zmienną</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>Brak zmiennych</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>Na tej stronie nie zadeklarowano zmiennych.</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(Bez nazwy)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>Tło strony</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>Ostrzeżenia strony ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>Zmienna o tej nazwie już istnieje.</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0 używa rozmiaru sceny.</value>
+  </data>
 </root>

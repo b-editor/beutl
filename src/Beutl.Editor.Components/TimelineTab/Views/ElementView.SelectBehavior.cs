@@ -75,6 +75,11 @@ public sealed partial class ElementView
 
         private void OnBorderPointerPressed(object? sender, PointerPressedEventArgs e)
         {
+            if (TimelineHelper.IsTouchOrPen(e))
+            {
+                return;
+            }
+
             if (AssociatedObject is { _timeline.ViewModel: { } timelineVm } obj)
             {
                 if (timelineVm.IsRazorMode.Value && e.GetCurrentPoint(obj.border).Properties.IsLeftButtonPressed)
