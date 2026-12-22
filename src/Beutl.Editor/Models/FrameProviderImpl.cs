@@ -78,9 +78,10 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
 
     public Rational FrameRate => _rate;
 
-    private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(MediaTime time, CancellationToken cancellationToken)
+    private (Task<Bitmap> ReadbackTask, bool ShouldReleaseRetained) RenderCore(
+        MediaTime time, int htmlPrefetchAhead, CancellationToken cancellationToken)
     {
-        var frame = _renderer.Compositor.EvaluateGraphics(_scene.FromWindowTime(time), _rate, cancellationToken);
+        var frame = _renderer.Compositor.EvaluateGraphics(_scene.FromWindowTime(time), _rate, cancellationToken, htmlPrefetchAhead);
         _renderer.Render(frame);
         Task<Bitmap> snapshotTask = _renderer.SnapshotExportFrameAsync(_sdrOutputColorSpace);
         try
@@ -115,15 +116,16 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         long frame, CancellationToken cancellationToken)
     {
         var time = FrameToTime(frame);
+        int htmlPrefetchAhead = (int)Math.Clamp(_frameCount - 1 - frame, 0, 4);
 
         if (RenderThread.Dispatcher.CheckAccess())
         {
-            return RenderCore(time, cancellationToken);
+            return RenderCore(time, htmlPrefetchAhead, cancellationToken);
         }
         else
         {
             return await RenderThread.Dispatcher.InvokeAsync(
-                () => RenderCore(time, cancellationToken), ct: cancellationToken);
+                () => RenderCore(time, htmlPrefetchAhead, cancellationToken), ct: cancellationToken);
         }
     }
 

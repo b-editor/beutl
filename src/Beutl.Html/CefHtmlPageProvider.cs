@@ -86,9 +86,10 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
         {
             try
             {
-                // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
-                HtmlPage page = Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken)
-                    .GetAwaiter().GetResult();
+                // Avoid a ThreadPool hop when the caller has no SynchronizationContext.
+                HtmlPage page = SynchronizationContext.Current is null
+                    ? _client.OpenPageAsync(options, cancellationToken).GetAwaiter().GetResult()
+                    : Task.Run(() => _client.OpenPageAsync(options, cancellationToken), cancellationToken).GetAwaiter().GetResult();
                 return new CefHtmlPage(page, texturesWanted: UseSharedTextures);
             }
             catch (HtmlRuntimeMissingException ex)
@@ -161,12 +162,12 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => RenderFrame(seconds, variablesJson, clipId: null, cancellationToken);
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => RenderFrame(requirePixels => RenderPage(seconds, variablesJson, clipId, requirePixels, cancellationToken));
+            => RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clipId, requirePixels, cancellationToken));
 
         public HtmlFrame RenderFrame(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
-            return RenderFrame(requirePixels => RenderPage(seconds, variablesJson, clips, requirePixels, cancellationToken));
+            return RenderFrame(requirePixels => RenderPageDirect(seconds, variablesJson, clips, requirePixels, cancellationToken));
         }
 
         public bool SupportsBackdrop => true;
@@ -184,7 +185,7 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             {
                 long compared = asked ? 0 : since;
                 asked = true;
-                return Draw(() => _page.RenderIfChangedAsync(seconds, variablesJson, clips, requirePixels, compared, cancellationToken), cancellationToken);
+                return Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, compared, cancellationToken), cancellationToken);
             });
         }
 
@@ -199,22 +200,21 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                 ? null
                 : backdrop.Convert(BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
             Bitmap source = converted ?? backdrop;
-            byte[] pixels = new byte[source.ByteCount];
-            source.GetPixelSpan().CopyTo(pixels);
             // The frame is drawn back over the picture it was made from, once and at once, so it is read into memory: a texture of the GPU
             // would have to outlive a draw that the renderer has not submitted when this returns.
-            Bitmap over = ReadPixels(
-                Draw(() => _page.RenderOverAsync(seconds, variablesJson, clips, pixels, requirePixels: true, cancellationToken), cancellationToken),
-                out IReadOnlyList<string> warnings);
-            return HtmlFrame.FromBitmap(over, warnings);
+            HtmlPage.DirectRenderResult rendered = Draw(
+                () => _page.RenderOverDirectAsync(seconds, variablesJson, clips, source, requirePixels: true, cancellationToken),
+                cancellationToken);
+            IReadOnlyList<string> warnings = Said(rendered.Warnings);
+            return HtmlFrame.FromBitmap(rendered.Bitmap!, warnings);
         }
 
-        private HtmlFrame RenderFrame(Func<bool, HtmlPageFrame> render)
-            => RenderFrameOrUnchanged(requirePixels => render(requirePixels))
+        private HtmlFrame RenderFrame(Func<bool, HtmlPage.DirectRenderResult?> render)
+            => RenderFrameOrUnchanged(render)
                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
 
         // Null where the page says that it is as it was at the frame that the render was asked to compare with.
-        private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPageFrame?> render)
+        private HtmlFrame? RenderFrameOrUnchanged(Func<bool, HtmlPage.DirectRenderResult?> render)
         {
             // What the page reported to the draw that asked for a texture, when the texture could not be opened and the page is drawn again.
             IReadOnlyList<string> earlier = [];
@@ -222,51 +222,46 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             // A kind that this thread cannot open now (Windows opens a texture on the render thread only) is a frame of pixels, this time.
             if (_textures && _kind is { } kind && HtmlFrame.CanOpenSharedTextures(kind))
             {
-                HtmlPageFrame? textured = render(false);
-                if (textured is null)
+                if (render(false) is not { } textured)
                 {
                     return null;
                 }
 
-                using (textured)
+                IReadOnlyList<string> warnings = Said(textured.Warnings);
+                if (textured.SharedTexture is not { } texture)
                 {
-                    IReadOnlyList<string> warnings = Said(textured.Warnings);
-                    if (textured.TakeSharedTexture() is not { } texture)
-                    {
-                        // The worker could not make a texture of this frame, and wrote the pixels.
-                        return Stamped(HtmlFrame.FromBitmap(ToBitmap(textured), warnings), textured);
-                    }
-
-                    if (HtmlFrame.FromSharedTexture(texture, warnings) is { } opened)
-                    {
-                        return Stamped(opened, textured);
-                    }
-
-                    earlier = warnings;
+                    // The worker could not make a texture of this frame, and wrote the pixels.
+                    return Stamped(HtmlFrame.FromBitmap(textured.Bitmap!, warnings), textured.Stamp);
                 }
+
+                if (HtmlFrame.FromSharedTexture(texture, warnings) is { } opened)
+                {
+                    return Stamped(opened, textured.Stamp);
+                }
+
+                earlier = warnings;
 
                 // This process cannot open the texture, so the page is asked for pixels, from now on as well.
                 _textures = false;
                 s_logger.LogWarning("The renderer could not open a texture of an HTML page; the page's frames are read into memory instead");
             }
 
-            HtmlPageFrame? pixels = render(true);
-            if (pixels is null)
+            if (render(true) is not { } pixels)
             {
                 return null;
             }
 
-            Bitmap bitmap = ReadPixels(pixels, out IReadOnlyList<string> said);
+            IReadOnlyList<string> said = Said(pixels.Warnings);
             // The second draw is the second seek at the time, and a page that reports once reported it to the first.
-            return Stamped(HtmlFrame.FromBitmap(bitmap, HtmlWarnings.Join(earlier, said)), pixels);
+            return Stamped(HtmlFrame.FromBitmap(pixels.Bitmap!, HtmlWarnings.Join(earlier, said)), pixels.Stamp);
         }
 
         // The stamp is what the worker answers to a question whether the page is as it was when it drew the frame.
-        private HtmlFrame Stamped(HtmlFrame frame, HtmlPageFrame drawn)
+        private HtmlFrame Stamped(HtmlFrame frame, long stamp)
         {
-            if (drawn.Stamp != 0)
+            if (stamp != 0)
             {
-                _stamps.AddOrUpdate(frame, new StampBox(drawn.Stamp));
+                _stamps.AddOrUpdate(frame, new StampBox(stamp));
             }
 
             return frame;
@@ -281,12 +276,20 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             => Render(seconds, variablesJson, clipId: null, cancellationToken);
 
         public Bitmap Render(double seconds, string? variablesJson, string? clipId, CancellationToken cancellationToken)
-            => ReadPixels(RenderPage(seconds, variablesJson, clipId, requirePixels: true, cancellationToken));
+        {
+            HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clipId, requirePixels: true, cancellationToken)
+                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+            Said(rendered.Warnings);
+            return rendered.Bitmap!;
+        }
 
         public Bitmap Render(double seconds, string? variablesJson, HtmlClipSet clips, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(clips);
-            return ReadPixels(RenderPage(seconds, variablesJson, clips, requirePixels: true, cancellationToken));
+            HtmlPage.DirectRenderResult rendered = RenderPageDirect(seconds, variablesJson, clips, requirePixels: true, cancellationToken)
+                ?? throw new HtmlPageException("The page said that nothing had changed, and was not asked.", HtmlPageFailure.Failed);
+            Said(rendered.Warnings);
+            return rendered.Bitmap!;
         }
 
         public IReadOnlyDictionary<string, int>? GetPaintOrder(double seconds, string? variablesJson, CancellationToken cancellationToken)
@@ -296,69 +299,35 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
             double seconds, string? variablesJson, bool includeStyles, CancellationToken cancellationToken)
             => Draw(() => _page.QueryClipsAsync(seconds, variablesJson, includeStyles, cancellationToken), cancellationToken);
 
-        private HtmlPageFrame RenderPage(
+        private HtmlPage.DirectRenderResult? RenderPageDirect(
             double seconds, string? variablesJson, string? clipId, bool requirePixels, CancellationToken cancellationToken)
-            => Draw(() => _page.RenderAsync(seconds, variablesJson, clipId, requirePixels, cancellationToken), cancellationToken);
+            => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clipId, requirePixels, since: 0, cancellationToken), cancellationToken);
 
-        private HtmlPageFrame RenderPage(
+        private HtmlPage.DirectRenderResult? RenderPageDirect(
             double seconds, string? variablesJson, HtmlClipSet clips, bool requirePixels, CancellationToken cancellationToken)
-            => Draw(() => _page.RenderAsync(seconds, variablesJson, clips, requirePixels, cancellationToken), cancellationToken);
+            => Draw(() => _page.RenderDirectAsync(seconds, variablesJson, clips, requirePixels, since: 0, cancellationToken), cancellationToken);
 
-        // The worker is asked from a pool thread, so a context the caller runs in cannot be waited on.
+        // When there is no SynchronizationContext on this thread, await directly to avoid a ThreadPool hop per frame.
         private static T Draw<T>(Func<Task<T>> ask, CancellationToken cancellationToken)
         {
             try
             {
-                return Task.Run(ask, cancellationToken).GetAwaiter().GetResult();
+                return SynchronizationContext.Current is null
+                    ? ask().GetAwaiter().GetResult()
+                    : Task.Run(ask, cancellationToken).GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
             {
                 throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
-            }
-        }
-
-        // The pixels of the worker's buffer are copied out, and the frame is disposed with the call.
-        private Bitmap ReadPixels(HtmlPageFrame frame) => ReadPixels(frame, out _);
-
-        // The same, and what the page reported while it drew the frame is given back as well.
-        private Bitmap ReadPixels(HtmlPageFrame frame, out IReadOnlyList<string> warnings)
-        {
-            using (frame)
-            {
-                warnings = Said(frame.Warnings);
-                return ToBitmap(frame);
-            }
-        }
-
-        private static Bitmap ToBitmap(HtmlPageFrame frame)
-        {
-            var bitmap = new Bitmap(
-                frame.PixelWidth, frame.PixelHeight, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
-            try
-            {
-                CopyPixels(frame, bitmap);
-                return bitmap;
-            }
-            catch
-            {
-                bitmap.Dispose();
-                throw;
             }
         }
 
         public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
             double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
         {
-            HtmlMeasureClipsResponse response;
-            try
-            {
-                response = Task.Run(() => _page.MeasureClipsAsync(seconds, variablesJson, clipIds, cancellationToken), cancellationToken)
-                    .GetAwaiter().GetResult();
-            }
-            catch (Exception ex) when (ex is HtmlWorkerException or IOException or ObjectDisposedException)
-            {
-                throw new HtmlPageException(ex.Message, HtmlPageFailure.Failed, ex);
-            }
+            HtmlMeasureClipsResponse response = Draw(
+                () => _page.MeasureClipsAsync(seconds, variablesJson, clipIds, cancellationToken),
+                cancellationToken);
 
             Said(response.Warnings);
             return
@@ -378,23 +347,6 @@ public sealed class CefHtmlPageProvider : IHtmlPageProvider
                     clip.NaturalHeight,
                     clip.Unsupported)),
             ];
-        }
-
-        private static void CopyPixels(HtmlPageFrame frame, Bitmap bitmap)
-        {
-            ReadOnlySpan<byte> source = frame.Pixels.Span;
-            Span<byte> target = bitmap.GetPixelSpan();
-            int rowBytes = frame.PixelWidth * 4;
-            if (bitmap.RowBytes == rowBytes && target.Length >= source.Length)
-            {
-                source.CopyTo(target);
-                return;
-            }
-
-            for (int y = 0; y < frame.PixelHeight; y++)
-            {
-                source.Slice(y * rowBytes, rowBytes).CopyTo(target.Slice(y * bitmap.RowBytes, rowBytes));
-            }
         }
 
         // What the page reported, as the people who read it should have it: without the worker's own addresses. It goes to the log, and

@@ -212,8 +212,11 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             MediaTime time = MediaTime.FromFrames(frame, _rate);
+            int htmlPrefetchAhead = _loop != null
+                ? Math.Clamp(pass.EndPosition - position - 1, 0, 3)
+                : Math.Clamp(_endFrame - position - 1, 0, 3);
 
-            EnqueueResult result = TryEnqueueFrame(activeRenderer, activeCacheManager, frame, position, time, editVersion);
+            EnqueueResult result = TryEnqueueFrame(activeRenderer, activeCacheManager, frame, position, time, editVersion, htmlPrefetchAhead);
             if (result == EnqueueResult.Canceled)
                 return;
 
@@ -409,7 +412,7 @@ internal sealed class BufferedPlayer : IDisposable
     // Queues the frame from the cache, or renders, queues and caches it. A frame rendered across an edit is shown
     // but not cached, so edits that come faster than frames render cannot hold playback.
     private EnqueueResult TryEnqueueFrame(
-        SceneRenderer renderer, FrameCacheManager cacheManager, int frame, int position, MediaTime time, int editVersion)
+        SceneRenderer renderer, FrameCacheManager cacheManager, int frame, int position, MediaTime time, int editVersion, int htmlPrefetchAhead)
     {
         if (_editViewModel.Player.ComparisonTarget is { } comparison)
             return TryEnqueueComparisonFrame(renderer, frame, position, time, comparison);
@@ -428,7 +431,7 @@ internal sealed class BufferedPlayer : IDisposable
         }
 
         int cacheInvalidations = cacheManager.Invalidations;
-        var compositionFrame = renderer.Compositor.EvaluateGraphics(time);
+        var compositionFrame = renderer.Compositor.EvaluateGraphics(time, frameRate: null, cancellationToken: default, htmlPrefetchAhead: htmlPrefetchAhead);
         diagnostics = renderer.RenderWithDiagnostics(compositionFrame);
         if (IsCanceled)
             return EnqueueResult.Canceled;

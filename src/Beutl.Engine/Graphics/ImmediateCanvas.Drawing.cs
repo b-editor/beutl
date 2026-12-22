@@ -73,7 +73,7 @@ public partial class ImmediateCanvas
     {
         if (frame.Bitmap is { } bitmap)
         {
-            DrawBitmapCore(bitmap, fill, pen: null, dest, samplingOverride: sampling);
+            DrawBitmapCore(bitmap, fill, pen: null, dest, samplingOverride: sampling ?? GetHtmlFrameSampling(bitmap.Width, bitmap.Height, dest));
             return;
         }
 
@@ -92,12 +92,31 @@ public partial class ImmediateCanvas
                 return;
 
             var src = SKRect.Create(texture.Width, texture.Height);
-            Canvas.DrawImage(image, src, dest.ToSKRect(), sampling ?? s_bitmapSampling, SharedFillPaint);
+            Canvas.DrawImage(image, src, dest.ToSKRect(), sampling ?? GetHtmlFrameSampling(texture.Width, texture.Height, dest), SharedFillPaint);
         }
         finally
         {
             cleanup?.Dispose();
         }
+    }
+
+    // HTML frames are rasterized at the target density, so at 1:1 axis-aligned scale nearest/linear avoids a 16-tap cubic resample
+    // and keeps crisp 1:1 text edges intact.
+    private SKSamplingOptions GetHtmlFrameSampling(int pixelWidth, int pixelHeight, Rect dest)
+    {
+        Matrix transform = _currentTransform;
+        if (IsAxisAlignedAffine(transform)
+            && MathF.Abs((MathF.Abs(transform.M11) * dest.Width) - pixelWidth) <= 0.01f
+            && MathF.Abs((MathF.Abs(transform.M22) * dest.Height) - pixelHeight) <= 0.01f)
+        {
+            float tx = (dest.X * transform.M11) + transform.M31;
+            float ty = (dest.Y * transform.M22) + transform.M32;
+            return MathF.Abs(tx - MathF.Round(tx)) <= 0.01f && MathF.Abs(ty - MathF.Round(ty)) <= 0.01f
+                ? new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None)
+                : s_compositeSampling;
+        }
+
+        return s_bitmapSampling;
     }
 
     // cachedImage, when given, is the bitmap's own image and is borrowed, not disposed.

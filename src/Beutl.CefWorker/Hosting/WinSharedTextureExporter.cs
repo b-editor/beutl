@@ -142,10 +142,10 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
             }
 
             D3D11Native.CopyResource(_context, destination, source);
-            if (!WaitForCopy(out failure))
-            {
-                return false;
-            }
+            // Issue the copy completion query and flush immediately so QueryInterface and CreateSharedHandle
+            // overlap with the GPU executing the copy instead of running sequentially after the wait.
+            D3D11Native.End(_context, _query);
+            D3D11Native.Flush(_context);
 
             int queried = D3D11Native.QueryInterface(destination, D3D11Native.IidDxgiResource1, &resource);
             if (queried < 0)
@@ -158,6 +158,11 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
             if (shareable < 0 || local == 0)
             {
                 failure = $"The texture gave no handle (0x{shareable:x8}).";
+                return false;
+            }
+
+            if (!WaitForCopyQuery(out failure))
+            {
                 return false;
             }
 
@@ -272,11 +277,9 @@ internal sealed unsafe class WinSharedTextureExporter : ISharedTextureExporter
         return true;
     }
 
-    // The copy was recorded on the GPU's queue; an event query says when the GPU has got to it, which is when the host may read.
-    private bool WaitForCopy(out string? failure)
+    // The copy was recorded and flushed on the GPU's queue; wait on the event query until the GPU has got to it, which is when the host may read.
+    private bool WaitForCopyQuery(out string? failure)
     {
-        D3D11Native.End(_context, _query);
-        D3D11Native.Flush(_context);
         var watch = Stopwatch.StartNew();
         var spin = new SpinWait();
         while (true)

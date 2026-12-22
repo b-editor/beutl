@@ -346,6 +346,8 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
         private double _frameRate = 30;
         private string _variablesJson = "{}";
         private string? _loggedError;
+        private bool _canLookahead;
+        private double _remainingElementSeconds = double.PositiveInfinity;
 
         // What the scene decided for the frame this was evaluated in: the parts of the page that its render draws, and whether it is the
         // one that draws them. None draws its own part, as a clip does when it has no neighbour to share a render with.
@@ -387,9 +389,12 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
 
             // The page is at the clip's own time, and a page is drawn per frame, never between two. A clip of a composition is
             // at the composition's time, which is the scene's.
+            TimeRange previewRange = context.GetPreviewTimeRange(obj) is { } preview
+                ? new TimeRange(preview.Start, preview.Duration)
+                : obj.TimeRange.Value;
             MediaTime start = obj.ClipId.Value is not null
                 ? MediaTime.Zero
-                : context.GetPreviewTimeRange(obj)?.Start ?? obj.TimeRange.Value.Start;
+                : previewRange.Start;
             double fps = context.FrameRate.ToDouble();
             if (!double.IsFinite(fps) || fps <= 0)
             {
@@ -411,8 +416,34 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
                 Version++;
             }
 
+            _remainingElementSeconds = previewRange.Duration > MediaTime.Zero
+                ? Math.Max(0, (previewRange.End - context.Time).ToSeconds())
+                : double.PositiveInfinity;
+            _canLookahead = obj.ClipId.Value is null
+                && context.TimeRemappedTarget is null
+                && IsStaticProperty(obj.Source)
+                && IsStaticProperty(obj.Width)
+                && IsStaticProperty(obj.Height)
+                && AreVariablesStatic(obj.Variables);
+
             _plannedRequest = context.TargetDomain is { } domain ? BuildRequest(domain.Size, context.Conditions.OutputScale) : null;
             context.HtmlGroups?.Register(this);
+        }
+
+        private static bool IsStaticProperty(IProperty property)
+            => property is not IExpressionProperty expr || expr.Expression is null;
+
+        private static bool AreVariablesStatic(IListProperty<HtmlVariable> variables)
+        {
+            foreach (HtmlVariable variable in variables)
+            {
+                if (!IsStaticProperty(variable.GetValueProperty()))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         // The page this clip draws at the size the scene gives it, and the density the output asks for.
@@ -511,6 +542,40 @@ public sealed partial class HtmlClip : Drawable, IOriginalDurationProvider
             job = new HtmlFrameService.FrameJob(
                 request, source.Revision, PageSeconds, _frameRate, _variablesJson, _group?.Clips ?? HtmlClipSet.FromClipId(ClipId), _cancellationToken);
             return true;
+        }
+
+        /// <summary>
+        /// Collects upcoming sequential frame jobs for a standalone HTML clip whose source, size, and variables do not vary with time.
+        /// </summary>
+        internal bool TryGetLookaheadJobs(
+            int count,
+            out IHtmlPageProvider provider,
+            out HtmlFrameService.FrameJob current,
+            List<HtmlFrameService.FrameJob> ahead)
+        {
+            provider = null!;
+            current = default;
+            if (count <= 0
+                || !_canLookahead
+                || ClipId is not null
+                || !TryGetFrameJob(out provider, out current))
+            {
+                return false;
+            }
+
+            int maxCount = Math.Min(count, 8);
+            double halfFrame = 0.5 / _frameRate;
+            for (int k = 1; k <= maxCount; k++)
+            {
+                if (k / _frameRate >= _remainingElementSeconds - halfFrame)
+                {
+                    break;
+                }
+
+                ahead.Add(current with { Seconds = (_frame + k) / _frameRate });
+            }
+
+            return ahead.Count > 0;
         }
 
         /// <summary>Whether the pages of this clip can be drawn over a picture of what is behind them, which a last resort asks of them.</summary>
