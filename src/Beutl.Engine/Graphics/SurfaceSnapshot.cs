@@ -28,10 +28,17 @@ internal static class SurfaceSnapshot
     /// Disposing it disposes the image and then releases the surface's cached snapshot.
     /// </summary>
     public static Lease Take(SKSurface surface)
+        => TryTake(surface) ?? throw new InvalidOperationException("The surface could not be snapshotted.");
+
+    /// <summary><see cref="Take"/>, or <see langword="null"/> when the surface yields no image.</summary>
+    public static Lease? TryTake(SKSurface surface)
     {
         lock (s_snapshots)
         {
-            SKImage image = surface.Snapshot();
+            SKImage? image = surface.Snapshot();
+            if (image is null)
+                return null;
+
             if (!s_snapshots.TryGetValue(image, out SharedSnapshot? snapshot))
             {
                 snapshot = new SharedSnapshot(surface, image);
