@@ -18,8 +18,9 @@
             <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                        Text="{x:Static lang:Strings.OutputQueue_Description}"
                        TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <WrapPanel Orientation="Horizontal">
                 <Button x:Name="StartButton"
+                        Margin="0,0,8,6"
                         usage:UsageTracking.Feature="Output.ExportCheckedAll"
                         AutomationProperties.Name="{Binding StartTip.Value}"
                         Click="OnStartClick"
@@ -28,21 +29,24 @@
                         ToolTip.ShowOnDisabled="True"
                         ToolTip.Tip="{Binding StartTip.Value}" />
                 <Button x:Name="StopButton"
+                        Margin="0,0,8,6"
                         usage:UsageTracking.Feature="Output.StopExportCheckedAll"
                         Click="OnStopClick"
                         Content="{x:Static lang:Strings.Output_StopExporting}"
                         IsEnabled="{Binding CanStop.Value}"
                         IsVisible="{Binding IsRunning.Value}" />
                 <Button x:Name="StopAfterCurrentButton"
+                        Margin="0,0,8,6"
                         usage:UsageTracking.Feature="Output.StopExportCheckedAllAfterCurrent"
                         Click="OnStopAfterCurrentClick"
                         Content="{x:Static lang:Strings.Output_StopAfterCurrentProfile}"
                         IsEnabled="{Binding CanStopAfterCurrent.Value}"
                         IsVisible="{Binding IsRunning.Value}" />
                 <TextBlock x:Name="ProgressText"
+                           Margin="0,4,8,6"
                            VerticalAlignment="Center"
                            Text="{Binding Progress.Value}" />
-            </StackPanel>
+            </WrapPanel>
             <TextBlock x:Name="StatusText"
                        AutomationProperties.LiveSetting="Polite"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
