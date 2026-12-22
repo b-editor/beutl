@@ -28,7 +28,7 @@ public class ShaderGraphValue<T> : IShaderGraphValue, IPictureWire
 {
     private readonly Func<ShaderGraphRecordingContext, T> _record;
 
-    public ShaderGraphValue(Func<ShaderGraphRecordingContext, T> record)
+    internal ShaderGraphValue(Func<ShaderGraphRecordingContext, T> record)
     {
         ArgumentNullException.ThrowIfNull(record);
         _record = record;
@@ -66,7 +66,7 @@ internal sealed class ShaderPictureValue(RenderNode picture)
     : ShaderGraphValue<ShaderImage>(recording => recording.Picture(picture));
 
 /// <summary>An image wire that also says how the pass reading it samples it.</summary>
-public sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
+internal sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
 {
     private readonly ShaderGraphValue<ShaderImage> _image;
 
@@ -87,7 +87,7 @@ public sealed class ShaderSampledImageValue : ShaderGraphValue<ShaderImage>
 }
 
 /// <summary>A uniform block's wire that fills the block with an image's frame instead of a buffer's contents.</summary>
-public sealed class ShaderImageParametersValue(ShaderGraphValue<ShaderImage> image)
+internal sealed class ShaderImageParametersValue(ShaderGraphValue<ShaderImage> image)
     : ShaderGraphValue<ShaderBuffer>(_ => throw new InvalidOperationException(NodeGraphStrings.ShaderError_ImageParametersNeedUniformBlock))
 {
     public ShaderGraphValue<ShaderImage> Image { get; } = image;
@@ -100,7 +100,7 @@ public sealed class ShaderImageParametersValue(ShaderGraphValue<ShaderImage> ima
 }
 
 /// <summary>One recording of the wires reaching a picture.</summary>
-public sealed class ShaderGraphRecordingContext
+internal sealed class ShaderGraphRecordingContext
 {
     private readonly Dictionary<object, object?> _values = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<object> _recording = new(ReferenceEqualityComparer.Instance);
@@ -110,14 +110,8 @@ public sealed class ShaderGraphRecordingContext
     private readonly RenderNode? _preferredSource;
     private RenderNode? _source;
 
-    public ShaderGraphRecordingContext(ShaderGraphBuilder builder)
-        : this(builder, null)
-    {
-    }
-
     private ShaderGraphRecordingContext(ShaderGraphBuilder builder, RenderNode? preferredSource)
     {
-        ArgumentNullException.ThrowIfNull(builder);
         Builder = builder;
         _preferredSource = preferredSource;
     }
@@ -196,7 +190,6 @@ public sealed class ShaderGraphRecordingContext
     private static ShaderGraphDescription Record(ShaderGraphValue<ShaderImage> image, RenderNode? preferredSource,
         out RenderNode? source, out IReadOnlyList<RenderNode> externals)
     {
-        ArgumentNullException.ThrowIfNull(image);
         ShaderGraphRecordingContext? recording = null;
         ShaderGraphDescription description = ShaderGraphBuilder.Build((Image: image, Source: preferredSource), (builder, state) =>
         {
@@ -211,13 +204,18 @@ public sealed class ShaderGraphRecordingContext
 
 /// <summary>What a settings node contributes to one pass, once the wires it reads are recorded.</summary>
 /// <remarks>A builder rejects declaring resources inside a pass, so the wires are read first.</remarks>
-public sealed class ShaderPassConfiguration(Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> prepare)
+public sealed class ShaderPassConfiguration
 {
-    internal Action<ShaderPassRecording> Prepare(ShaderGraphRecordingContext context) => prepare(context);
+    private readonly Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> _prepare;
+
+    internal ShaderPassConfiguration(Func<ShaderGraphRecordingContext, Action<ShaderPassRecording>> prepare)
+        => _prepare = prepare;
+
+    internal Action<ShaderPassRecording> Prepare(ShaderGraphRecordingContext context) => _prepare(context);
 }
 
 /// <summary>The pass being recorded, with what its settings add up to.</summary>
-public sealed class ShaderPassRecording(ShaderPassBuilder pass)
+internal sealed class ShaderPassRecording(ShaderPassBuilder pass)
 {
     public ShaderPassBuilder Pass { get; } = pass;
 
