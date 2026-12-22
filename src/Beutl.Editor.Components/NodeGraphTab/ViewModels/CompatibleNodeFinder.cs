@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Runtime.CompilerServices;
+using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shaders;
@@ -64,7 +65,7 @@ internal static class CompatibleNodeFinder
                                            && !owner.CanConnectInput(input)))
             return result;
 
-        Func<Type, bool> isAvailable = NodeGraphViewModel.GetNodeTypeFilter(graph);
+        Func<Type, bool> isAvailable = NodeGraphMutationService.GetNodeTypeFilter(graph);
         foreach (GraphNodeRegistry.BaseRegistryItem item in registered)
             Visit(item);
         return result;
