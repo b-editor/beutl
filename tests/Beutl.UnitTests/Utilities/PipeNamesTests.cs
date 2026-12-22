@@ -105,14 +105,27 @@ public class PipeNamesTests
     }
 
     [Test]
-    public void A_worker_name_longer_than_a_socket_path_is_moved_to_the_short_folder()
+    public void A_worker_name_moved_to_the_short_folder_can_be_bound_as_a_socket()
     {
-        string prefix = "beutl-" + new string('w', 80) + "-";
-        string path = PipeNames.ForWorker(prefix);
+        string folder = "/" + new string('t', 69);
+        string? previous = Environment.GetEnvironmentVariable("TMPDIR");
+        Environment.SetEnvironmentVariable("TMPDIR", folder);
+        string path = PipeNames.ForWorker("beutl-test-");
+        try
+        {
+            Assert.That(Path.IsPathRooted(path), Is.True);
+            Assert.That(Path.GetDirectoryName(path), Is.Not.EqualTo(folder));
 
-        Assert.That(Path.IsPathRooted(path), Is.True);
-        Assert.That(Path.GetDirectoryName(path), Is.Not.EqualTo(Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar)));
-        Assert.That(Path.GetFileName(path), Does.StartWith(prefix));
+            Assert.That(Path.GetFileName(path), Does.StartWith("beutl-test-"));
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            socket.Bind(new UnixDomainSocketEndPoint(path));
+            Assert.That(PipeNames.Inspect(path)?.IsSocket, Is.True);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMPDIR", previous);
+            File.Delete(path);
+        }
     }
 
     [Test]
@@ -125,16 +138,19 @@ public class PipeNamesTests
             string noDash = Path.Combine(folder, prefix + "missing");
             string badPid = Path.Combine(folder, prefix + "x-" + Guid.NewGuid().ToString("N"));
             string zeroPid = Path.Combine(folder, prefix + "0-" + Guid.NewGuid().ToString("N"));
-            string badGuid = Path.Combine(folder, prefix + Environment.ProcessId + "-not-a-guid");
-            foreach (string path in new[] { noDash, badPid, zeroPid, badGuid })
+            string badGuid = Path.Combine(folder, prefix + int.MaxValue + "-not-a-guid");
+            foreach (string path in new[] { noDash, badPid, zeroPid })
             {
                 File.WriteAllText(path, "kept");
             }
 
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            socket.Bind(new UnixDomainSocketEndPoint(badGuid));
             PipeNames.ReapWorkerSockets(folder, prefix);
             PipeNames.ReapWorkerSockets(noDash, prefix);
 
-            Assert.That(new[] { noDash, badPid, zeroPid, badGuid }.All(File.Exists), Is.True);
+            Assert.That(new[] { noDash, badPid, zeroPid }.All(File.Exists), Is.True);
+            Assert.That(PipeNames.Inspect(badGuid)?.IsSocket, Is.True);
         }
         finally
         {
