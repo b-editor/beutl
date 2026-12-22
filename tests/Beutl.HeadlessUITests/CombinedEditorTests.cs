@@ -223,6 +223,19 @@ public sealed class CombinedEditorTests
         });
     }
 
+    // The first attribute that names a property decides its group; one that names a missing property leaves it alone.
+    [AvaloniaTest]
+    public void A_group_with_a_missing_property_is_no_pair_and_no_later_group_takes_its_place()
+    {
+        var owner = new MissingMemberOwner();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(PropertyPair.Find(owner.A), Is.Null);
+            Assert.That(PropertyPair.Find(owner.B), Is.Null);
+        });
+    }
+
     [AvaloniaTest]
     public void The_values_show_with_the_names_of_their_axes()
     {
@@ -1484,6 +1497,20 @@ public sealed partial class OverlappingPairOwner : EngineObject
     public OverlappingPairOwner() => ScanProperties<OverlappingPairOwner>();
 
     [CombinedEditor(nameof(B))]
+    public AnimatableProperty<float> A { get; } = new(0);
+
+    [CombinedEditor(nameof(C))]
+    public AnimatableProperty<float> B { get; } = new(0);
+
+    public AnimatableProperty<float> C { get; } = new(0);
+}
+
+// An extension's attribute that names a property the owner does not have, followed by one that names B too.
+public sealed partial class MissingMemberOwner : EngineObject
+{
+    public MissingMemberOwner() => ScanProperties<MissingMemberOwner>();
+
+    [CombinedEditor(nameof(B), "Missing")]
     public AnimatableProperty<float> A { get; } = new(0);
 
     [CombinedEditor(nameof(C))]

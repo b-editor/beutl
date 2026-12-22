@@ -57,38 +57,29 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     private static PropertyPair? Create(IProperty property, EngineObject owner)
     {
-        foreach (IProperty first in owner.Properties)
+        if (CombinedEditorAttribute.FindMembers(owner, property) is not [var first, ..] members) return null;
+
+        IPropertyAdapter[] adapters = [.. members.Select(member => PropertyAdapterFactory.CreateAdapter(member, owner))];
+        // The property panel's row shows this name, as the graph editor and the inline view do.
+        string name = first.GetAttributes()!.OfType<CombinedEditorAttribute>().First().GetName() ?? adapters[0].DisplayName;
+        // A width and a height are a size; two of anything else have an axis, which a point has. Three are a vector,
+        // whose type the namespaces of an expression do not hold, so its example names it in full.
+        bool isSize = first.Name.EndsWith("Width", StringComparison.Ordinal);
+        return adapters switch
         {
-            if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute) continue;
-
-            string[] others = attribute.OtherNames;
-            IProperty?[] members = [first, .. others.Select(name => owner.Properties.FirstOrDefault(other => other.Name == name))];
-            if ((!ReferenceEquals(first, property) && !others.Contains(property.Name)) || members.Contains(null)) continue;
-
-            IPropertyAdapter[] adapters = [.. members.Select(member => PropertyAdapterFactory.CreateAdapter(member!, owner))];
-            // The property panel's row shows this name, as the graph editor and the inline view do.
-            string name = attribute.GetName() ?? adapters[0].DisplayName;
-            // A width and a height are a size; two of anything else have an axis, which a point has. Three are a vector,
-            // whose type the namespaces of an expression do not hold, so its example names it in full.
-            bool isSize = first.Name.EndsWith("Width", StringComparison.Ordinal);
-            return adapters switch
-            {
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize
-                    => new PropertyPair<float, Graphics.Size>([a, b], name, "new Size(Sin(Time) * 100, 100)"),
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b]
-                    => new PropertyPair<float, Graphics.Point>([a, b], name, "new Point(Sin(Time) * 100, 0)"),
-                [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize
-                    => new PropertyPair<int, PixelSize>([a, b], name, "new PixelSize(100, 100)"),
-                [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b]
-                    => new PropertyPair<int, PixelPoint>([a, b], name, "new PixelPoint(100, 0)"),
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b, IAnimatablePropertyAdapter<float> c]
-                    => new PropertyPair<float, Vector3>([a, b, c], name,
-                        "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"),
-                _ => null
-            };
-        }
-
-        return null;
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize
+                => new PropertyPair<float, Graphics.Size>([a, b], name, "new Size(Sin(Time) * 100, 100)"),
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b]
+                => new PropertyPair<float, Graphics.Point>([a, b], name, "new Point(Sin(Time) * 100, 0)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize
+                => new PropertyPair<int, PixelSize>([a, b], name, "new PixelSize(100, 100)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b]
+                => new PropertyPair<int, PixelPoint>([a, b], name, "new PixelPoint(100, 0)"),
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b, IAnimatablePropertyAdapter<float> c]
+                => new PropertyPair<float, Vector3>([a, b, c], name,
+                    "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"),
+            _ => null
+        };
     }
 
     // The properties, in the order the attribute names them.
