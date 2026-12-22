@@ -120,6 +120,12 @@ public sealed partial class LibraryTabExtension
             return;
         }
 
+        if (result.Failure is ElementEditorSuspendedFailure)
+        {
+            editorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+            return;
+        }
+
         s_logger.LogError(result.Failure?.Exception, "Failed to add an element: {FailureId}", result.Failure?.Id);
         editorContext.GetRequiredService<INotificationService>().ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
     }

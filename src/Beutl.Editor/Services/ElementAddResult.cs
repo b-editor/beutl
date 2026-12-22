@@ -23,6 +23,8 @@ public static class ElementAddFailureIds
     public static ElementAddFailureId SceneMutation { get; } = new("element.scene-mutation");
 
     public static ElementAddFailureId SceneNotSaved { get; } = new("element.scene-not-saved");
+
+    public static ElementAddFailureId EditorSuspended { get; } = new("element.editor-suspended");
 }
 
 public sealed record EmptyElementAddRequestFailure : ElementAddFailure
@@ -90,6 +92,14 @@ public sealed record ElementSceneNotSavedFailure : ElementAddFailure
 {
     public ElementSceneNotSavedFailure()
         : base(ElementAddFailureIds.SceneNotSaved, "The scene has no file for the element to be saved beside.")
+    {
+    }
+}
+
+public sealed record ElementEditorSuspendedFailure : ElementAddFailure
+{
+    public ElementEditorSuspendedFailure()
+        : base(ElementAddFailureIds.EditorSuspended, "The editor is suspended while another operation updates the project.")
     {
     }
 }
