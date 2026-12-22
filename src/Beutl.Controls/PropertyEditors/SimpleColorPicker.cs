@@ -269,7 +269,7 @@ public partial class SimpleColorPicker : TemplatedControl
         }
     }
 
-    // A key moves a part without a press and its release ends the edit; other keys, as those of Undo, move nothing.
+    // A key moves a part without a press and its release ends the edit, but during a press it belongs to the press.
     private void AddKeys(Control part)
     {
         static bool Moves(Key key)
@@ -277,7 +277,7 @@ public partial class SimpleColorPicker : TemplatedControl
 
         part.AddDisposableHandler(KeyDownEvent, (_, e) =>
         {
-            if (Moves(e.Key))
+            if (Moves(e.Key) && !_press.IsPressed)
                 BeginEdit();
         }, RoutingStrategies.Tunnel).DisposeWith(_disposables);
         part.AddDisposableHandler(KeyUpEvent, (_, e) =>

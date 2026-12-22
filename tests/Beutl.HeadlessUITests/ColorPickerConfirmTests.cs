@@ -16,11 +16,11 @@ using Beutl.Graphics.Shapes;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Media;
+using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 using Brush = Beutl.Media.Brush;
+using Color = Avalonia.Media.Color;
 using Colors = Beutl.Media.Colors;
 using SolidColorBrush = Beutl.Media.SolidColorBrush;
-using Color = Avalonia.Media.Color;
-using static Beutl.HeadlessUITests.PropertyEditorTestHost;
 
 namespace Beutl.HeadlessUITests;
 
@@ -163,6 +163,30 @@ public sealed class ColorPickerConfirmTests
         HeadlessTestHelpers.Render();
 
         Assert.That(scope.Confirmed, Is.EqualTo(new[] { (s_initial, moved) }));
+    }
+
+    [AvaloniaTest]
+    public void A_key_released_while_the_slider_is_dragged_belongs_to_the_drag()
+    {
+        using var scope = new PickerScope();
+        ColorSlider slider = scope.Part<ColorSlider>("ThirdComponentSlider");
+        Point point = slider.TranslatePoint(new Point(slider.Bounds.Width * 0.2, slider.Bounds.Height / 2), scope.Window)!.Value;
+        scope.Window.MouseMove(point);
+        scope.Window.MouseDown(point, MouseButton.Left);
+        HeadlessTestHelpers.Render();
+        Assert.That(slider.Focus(), Is.True);
+        Color pressed = scope.Color;
+
+        scope.Window.KeyPress(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        scope.Window.KeyRelease(Key.Left, RawInputModifiers.None, PhysicalKey.ArrowLeft, null);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(scope.Color, Is.Not.EqualTo(pressed));
+        Assert.That(scope.Confirmed, Is.Empty);
+        scope.Window.MouseUp(point, MouseButton.Left);
+        HeadlessTestHelpers.Render();
+
+        Assert.That(scope.Confirmed, Is.EqualTo(new[] { (s_initial, scope.Color) }));
     }
 
     // Only the opacity inputs change the opacity; a color taken from the screen is opaque.
