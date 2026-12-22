@@ -3216,9 +3216,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>リモートを設定…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>リモートの設定</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>最新です</value>
   </data>
@@ -3919,9 +3916,6 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>このデバイス</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>ストレージの切り替え</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>ストレージサービスを開けませんでした。もう一度お試しください。</value>

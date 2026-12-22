@@ -3483,9 +3483,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>设置远程…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>设置远程</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>已是最新</value>
   </data>
@@ -3903,9 +3900,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>此设备</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>存储位置</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>无法打开此存储服务。请重试。</value>

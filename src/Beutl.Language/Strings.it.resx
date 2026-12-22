@@ -3221,9 +3221,6 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Imposta remoto…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Imposta remoto</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Aggiornato</value>
   </data>
@@ -3923,9 +3920,6 @@ quando la registrazione della cronologia è attiva.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Questo dispositivo</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Posizioni di archiviazione</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Impossibile aprire questo servizio di archiviazione. Riprovare.</value>
