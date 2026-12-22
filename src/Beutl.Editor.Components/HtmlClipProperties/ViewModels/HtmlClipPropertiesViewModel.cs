@@ -40,14 +40,12 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     private PageVariables _page = PageVariables.Empty;
     private string? _declarationsPath;
     private long _declarationsStamp;
-    // The stamps of the files of the shown clips as they were last read for a change, and as the last look found them.
-    private int _readStamps;
-    private int _seenStamps;
     private IServiceProvider? _services;
     private IDisposable? _editabilitySubscription;
     private IDisposable? _scopeSubscription;
     private Element? _element;
     private Scene? _scene;
+    private HtmlCompositionSync? _compositions;
     private bool _editorsCreated;
     private bool _disposed;
 
@@ -116,9 +114,10 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     public ReactivePropertySlim<bool> IsVariablesExpanded { get; } = new(true);
 
+    // The rows of the variables that the shown clips use, and those that only other clips of the page use, which the panel folds
+    // away.
     public ObservableCollection<HtmlVariableItemViewModel> Variables { get; } = [];
 
-    // Those of Variables that only other clips of the page use, which the panel folds away.
     internal ObservableCollection<HtmlVariableItemViewModel> OtherClipVariables { get; } = [];
 
     internal ReactivePropertySlim<bool> IsOtherClipVariablesExpanded { get; } = new(false);
@@ -128,9 +127,6 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
     internal ReactivePropertySlim<bool> UsesNoVariables { get; } = new();
 
     internal ReactivePropertySlim<string> OtherClipVariablesHeader { get; } = new(string.Empty);
-
-    // Raised once Variables and OtherClipVariables are both up to date.
-    internal event EventHandler? RowsChanged;
 
     public ReactivePropertySlim<bool> HasAnyVariables { get; } = new();
 
@@ -152,7 +148,6 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             CreateChildEditors(services);
             _editorsCreated = true;
             RebuildVariables();
-            _readStamps = _seenStamps = ReadStampsOfShownFiles();
         }
         else
         {
@@ -462,7 +457,22 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _scopeSubscription?.Dispose();
         _scopeSubscription = PropertyEditorScope.Of(Clip)?.Changed
             .Subscribe(_ => OnScopeChanged());
+
+        FollowCompositions();
     }
+
+    // A page that is changed outside Beutl can change which clips use a variable and nothing of the scene, so the panel reads it
+    // again when the sync does. A panel that opens with a project is made before the sync, so the view asks again on screen.
+    internal void FollowCompositions()
+    {
+        if (_disposed) return;
+
+        _compositions?.Reconciled -= OnCompositionReconciled;
+        _compositions = _scene is null ? null : HtmlCompositionSync.For(_scene);
+        _compositions?.Reconciled += OnCompositionReconciled;
+    }
+
+    private void OnCompositionReconciled(object? sender, EventArgs e) => OnSourceChanged();
 
     private void OnScopeChanged()
     {
@@ -725,6 +735,7 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
             if (_itemsByVariable.Remove(stale, out HtmlVariableItemViewModel? item))
             {
                 Variables.Remove(item);
+                OtherClipVariables.Remove(item);
                 item.Dispose();
             }
         }
@@ -757,35 +768,48 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
     private void SyncVariableList()
     {
-        var ordered = new List<HtmlVariableItemViewModel>(Clip.Variables.Count);
+        List<(string? ClipId, HtmlVariableUsage Usage)> clips = ShownClips();
+        var own = new List<HtmlVariableItemViewModel>(Clip.Variables.Count);
+        var others = new List<HtmlVariableItemViewModel>();
         foreach (HtmlVariable variable in Clip.Variables)
         {
             if (_itemsByVariable.TryGetValue(variable, out HtmlVariableItemViewModel? item)
                 && item.Editor is not null)
             {
-                ordered.Add(item);
+                (IsOnlyForOtherClips(item, clips) ? others : own).Add(item);
             }
         }
 
-        List<(string? ClipId, HtmlVariableUsage Usage)> clips = ShownClips();
-        List<HtmlVariableItemViewModel> ofOtherClips = ordered.FindAll(item => IsOnlyForOtherClips(item, clips));
-        Replace(Variables, ordered);
-        Replace(OtherClipVariables, ofOtherClips);
-        HasAnyVariables.Value = ordered.Count > 0;
-        HasOtherClipVariables.Value = ofOtherClips.Count > 0;
-        UsesNoVariables.Value = ofOtherClips.Count > 0 && ofOtherClips.Count == ordered.Count;
+        Update(Variables, own);
+        Update(OtherClipVariables, others);
+        HasAnyVariables.Value = own.Count + others.Count > 0;
+        HasOtherClipVariables.Value = others.Count > 0;
+        UsesNoVariables.Value = own.Count == 0 && others.Count > 0;
         OtherClipVariablesHeader.Value = string.Format(
-            CultureInfo.CurrentCulture, GraphicsStrings.HtmlClip_OtherClipVariablesFormat, ofOtherClips.Count);
-        RowsChanged?.Invoke(this, EventArgs.Empty);
+            CultureInfo.CurrentCulture, GraphicsStrings.HtmlClip_OtherClipVariablesFormat, others.Count);
+    }
 
-        static void Replace(ObservableCollection<HtmlVariableItemViewModel> target, List<HtmlVariableItemViewModel> items)
+    // Changes a list to the items in place, so that the rows that stay in it keep their controls.
+    private static void Update(ObservableCollection<HtmlVariableItemViewModel> list, List<HtmlVariableItemViewModel> items)
+    {
+        for (int i = list.Count - 1; i >= 0; i--)
         {
-            if (target.SequenceEqual(items)) return;
-
-            target.Clear();
-            foreach (HtmlVariableItemViewModel item in items)
+            if (!items.Contains(list[i]))
             {
-                target.Add(item);
+                list.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < items.Count; i++)
+        {
+            int at = list.IndexOf(items[i]);
+            if (at < 0)
+            {
+                list.Insert(i, items[i]);
+            }
+            else if (at != i)
+            {
+                list.Move(at, i);
             }
         }
     }
@@ -825,58 +849,6 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         }
 
         return clips;
-    }
-
-    // The files of the clips that the panel shows.
-    private IEnumerable<string> ShownFiles()
-    {
-        if (_services?.GetService<MultiElementEditSession>() is { } session)
-        {
-            foreach (HtmlClip target in session.FindTargets(Clip))
-            {
-                if (target.Source.Value is { HasUri: true, Uri.IsFile: true } source)
-                {
-                    yield return source.Uri.LocalPath;
-                }
-            }
-        }
-        else if (LocalFilePath.Value is { } path)
-        {
-            yield return path;
-        }
-    }
-
-    private int ReadStampsOfShownFiles()
-    {
-        var stamps = new HashCode();
-        foreach (string path in ShownFiles())
-        {
-            stamps.Add(TryGetFileStamp(path));
-        }
-
-        return stamps.ToHashCode();
-    }
-
-    // A page can be edited outside Beutl, and an edit that only changes which clips name a variable changes nothing of the scene,
-    // so the view asks while it is on screen. A file is read once it has stayed the same from one look to the next, so that one
-    // that is being written is not.
-    internal void RefreshIfFileChanged()
-    {
-        if (_disposed || !_editorsCreated) return;
-
-        int stamps = ReadStampsOfShownFiles();
-        bool settled = stamps == _seenStamps;
-        _seenStamps = stamps;
-        if (!settled || stamps == _readStamps) return;
-
-        RefreshSourceState(forceReadDeclarations: false);
-        ReclassifyVariables();
-        // A file that could not be read, as while another program holds it, is tried again at the next look. Only what is read of
-        // a file as it is now is cached.
-        if (ShownFiles().All(path => TryGetFileStamp(path) is var stamp && (stamp == 0 || GetCachedPage(path, stamp) is not null)))
-        {
-            _readStamps = stamps;
-        }
     }
 
     internal HtmlVariableDeclaration? FindMatchingDeclaration(HtmlVariable variable)
@@ -1038,6 +1010,8 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _editabilitySubscription = null;
         _scopeSubscription?.Dispose();
         _scopeSubscription = null;
+        _compositions?.Reconciled -= OnCompositionReconciled;
+        _compositions = null;
         _subscriptions.Dispose();
 
         foreach (HtmlVariableItemViewModel item in _itemsByVariable.Values)
@@ -1048,7 +1022,6 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         _activePagesByPath.Clear();
         Variables.Clear();
         OtherClipVariables.Clear();
-        RowsChanged = null;
 
         SourceEditor.Value?.Dispose();
         SourceEditor.Dispose();

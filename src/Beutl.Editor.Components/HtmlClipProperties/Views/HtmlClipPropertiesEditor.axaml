@@ -129,18 +129,30 @@
                            Text="{x:Static lang:GraphicsStrings.HtmlClip_UsesNoVariables}"
                            TextWrapping="Wrap" />
 
-                <!--
-                    The code-behind puts the rows around the header of the other clips' variables, so that a row that moves between
-                    the two stays the same control, with its focus; an ItemsControl makes a moved item again.
-                -->
-                <StackPanel x:Name="variablesList" IsVisible="{Binding HasAnyVariables.Value}">
-                    <ToggleButton x:Name="otherClipVariablesToggle"
-                                  Margin="8,4"
-                                  Content="{Binding OtherClipVariablesHeader.Value}"
-                                  IsChecked="{Binding IsOtherClipVariablesExpanded.Value}"
-                                  IsVisible="{Binding HasOtherClipVariables.Value}"
-                                  Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}" />
-                </StackPanel>
+                <ItemsControl x:Name="variablesList"
+                              IsVisible="{Binding HasAnyVariables.Value}"
+                              ItemsSource="{Binding Variables}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
+                            <local:HtmlVariableItemView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ToggleButton x:Name="otherClipVariablesToggle"
+                              Margin="8,4"
+                              Content="{Binding OtherClipVariablesHeader.Value}"
+                              IsChecked="{Binding IsOtherClipVariablesExpanded.Value}"
+                              IsVisible="{Binding HasOtherClipVariables.Value}"
+                              Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}" />
+
+                <ItemsControl x:Name="otherClipVariablesList" ItemsSource="{Binding OtherClipVariables}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
+                            <local:HtmlVariableItemView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </Grid>
     </StackPanel>

@@ -85,19 +85,8 @@ internal sealed class HtmlStyles
     }
 
     /// <summary>What tells whether an element matches the selector, or null for a selector with a part that is not read.</summary>
-    internal static Func<HtmlElement, MatchBudget, bool>? ReadSelector(string text)
+    internal static Func<HtmlElement, bool>? ReadSelector(string text)
         => Selector.TryParse(text, out Selector? selector) && selector is not null ? selector.Matches : null;
-
-    /// <summary>
-    /// The work that matching selectors may take, counted as it is done: a step is a part of a selector compared with an element,
-    /// or an ancestor looked at. Once it is spent, nothing matches.
-    /// </summary>
-    internal sealed class MatchBudget(long limit)
-    {
-        public long Spent { get; set; }
-
-        public bool IsSpent => Spent > limit;
-    }
 
     /// <summary>Reads the last <c>z-index</c> of a list of declarations; <c>auto</c> is a declaration with no value.</summary>
     internal static bool TryReadZIndex(string declarations, out Declaration declaration)
@@ -269,13 +258,32 @@ internal sealed class HtmlStyles
         return rules;
     }
 
-    private static string StripComments(string css)
+    /// <summary>The style sheet without its comments. A <c>/*</c> in a string, as in <c>content: "/*"</c>, opens none.</summary>
+    internal static string StripComments(string css)
     {
         var builder = new StringBuilder(css.Length);
+        char quote = '\0';
         int i = 0;
         while (i < css.Length)
         {
-            if (i + 1 < css.Length && css[i] == '/' && css[i + 1] == '*')
+            char c = css[i];
+            if (c == '\\' && i + 1 < css.Length)
+            {
+                builder.Append(c).Append(css[i + 1]);
+                i += 2;
+                continue;
+            }
+
+            if (quote != '\0')
+            {
+                // A string that is not closed on its line ends there.
+                quote = c == quote || c is '\n' or '\r' ? '\0' : quote;
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
             {
                 int end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
                 i = end < 0 ? css.Length : end + 2;
@@ -283,7 +291,7 @@ internal sealed class HtmlStyles
                 continue;
             }
 
-            builder.Append(css[i]);
+            builder.Append(c);
             i++;
         }
 
@@ -399,7 +407,7 @@ internal sealed class HtmlStyles
 
         public Specificity Specificity => selector.Specificity;
 
-        public bool Matches(HtmlElement element) => selector.Matches(element, budget: null);
+        public bool Matches(HtmlElement element) => selector.Matches(element);
     }
 
     /// <summary>A selector of compounds (type, id, class, attribute) joined by descendant and child combinators.</summary>
@@ -464,21 +472,19 @@ internal sealed class HtmlStyles
             return true;
         }
 
-        // The part for the element itself is looked at first: most elements fail it, and they need no record of the failures.
-        public bool Matches(HtmlElement element, MatchBudget? budget)
-            => _parts[^1].Compound.Matches(element, budget) && MatchFrom(_parts.Count - 1, element, [], budget);
+        public bool Matches(HtmlElement element) => MatchFrom(_parts.Count - 1, element, []);
 
         // A part that failed at an element fails there again however it is reached, so each pair is looked at once: a selector of
         // descendants over a deep tree is the number of parts times the depth, and not the depth to the power of the parts.
-        private bool MatchFrom(int index, HtmlElement element, HashSet<(int, HtmlElement)> failed, MatchBudget? budget)
+        private bool MatchFrom(int index, HtmlElement element, HashSet<(int, HtmlElement)> failed)
         {
-            if (budget is { IsSpent: true } || failed.Contains((index, element)))
+            if (failed.Contains((index, element)))
             {
                 return false;
             }
 
             (Compound compound, char combinator) = _parts[index];
-            bool matched = compound.Matches(element, budget) && (index == 0 || MatchAncestors(index, combinator, element, failed, budget));
+            bool matched = compound.Matches(element) && (index == 0 || MatchAncestors(index, combinator, element, failed));
             if (!matched)
             {
                 failed.Add((index, element));
@@ -488,22 +494,16 @@ internal sealed class HtmlStyles
         }
 
         // The combinator in front of a part joins it to the part before it.
-        private bool MatchAncestors(
-            int index, char combinator, HtmlElement element, HashSet<(int, HtmlElement)> failed, MatchBudget? budget)
+        private bool MatchAncestors(int index, char combinator, HtmlElement element, HashSet<(int, HtmlElement)> failed)
         {
             if (combinator == '>')
             {
-                return element.Parent is { } parent && MatchFrom(index - 1, parent, failed, budget);
+                return element.Parent is { } parent && MatchFrom(index - 1, parent, failed);
             }
 
-            for (HtmlElement? ancestor = element.Parent; ancestor != null && budget is not { IsSpent: true }; ancestor = ancestor.Parent)
+            for (HtmlElement? ancestor = element.Parent; ancestor != null; ancestor = ancestor.Parent)
             {
-                if (budget != null)
-                {
-                    budget.Spent++;
-                }
-
-                if (MatchFrom(index - 1, ancestor, failed, budget))
+                if (MatchFrom(index - 1, ancestor, failed))
                 {
                     return true;
                 }
@@ -611,13 +611,8 @@ internal sealed class HtmlStyles
             return true;
         }
 
-        public bool Matches(HtmlElement element, MatchBudget? budget)
+        public bool Matches(HtmlElement element)
         {
-            if (budget != null)
-            {
-                budget.Spent++;
-            }
-
             if (_type is not null && element.Name != _type)
             {
                 return false;
@@ -630,14 +625,8 @@ internal sealed class HtmlStyles
 
             if (_classes.Count > 0)
             {
-                string classes = element.GetValue("class") ?? string.Empty;
-                string[] present = classes.Split([' ', '\t', '\r', '\n', '\f'], StringSplitOptions.RemoveEmptyEntries);
-                // A long class attribute takes as long to split as many elements take to compare.
-                if (budget != null)
-                {
-                    budget.Spent += classes.Length >> 4;
-                }
-
+                string[] present = (element.GetValue("class") ?? string.Empty).Split(
+                    [' ', '\t', '\r', '\n', '\f'], StringSplitOptions.RemoveEmptyEntries);
                 foreach (string required in _classes)
                 {
                     if (Array.IndexOf(present, required) < 0)
@@ -650,11 +639,6 @@ internal sealed class HtmlStyles
             foreach ((string name, string? value) in _attributes)
             {
                 string? actual = element.GetValue(name);
-                if (budget != null)
-                {
-                    budget.Spent += (actual?.Length ?? 0) >> 4;
-                }
-
                 if (actual is null || (value is not null && !string.Equals(actual, value, StringComparison.Ordinal)))
                 {
                     return false;

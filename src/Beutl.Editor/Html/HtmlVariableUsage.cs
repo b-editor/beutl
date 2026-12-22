@@ -11,9 +11,9 @@ namespace Beutl.Editor.Html;
 /// <remarks>
 /// <para>
 /// A variable is tied to a clip when the clip's element, or what is inside it, names it: an attribute there has the id as its
-/// whole value, <c>var(--id)</c> is in an attribute there or in a style rule that matches an element there, or a script there
-/// names the id as a string or as a member. A tie to an element that holds clips counts for the page and for every clip, which
-/// inherit from it, and one to an element outside every clip counts for the page's own element, whose clip id is empty.
+/// whole value, <c>var(--id)</c> is in an attribute there or in a style rule that matches an element there, or a script there has
+/// the id as a whole word. A tie to an element that holds clips counts for the page and for every clip, which inherit from it, and
+/// one to an element outside every clip counts for the page's own element, whose clip id is empty.
 /// </para>
 /// <para>
 /// Where the text does not say which elements are meant (a style rule that this does not read, or one that matches no element,
@@ -31,10 +31,6 @@ internal sealed partial class HtmlVariableUsage
     private const int MaxNesting = 16;
     private const int MaxSelectors = 256;
     private const int MaxSelectorLength = 4096;
-
-    // The work that the style rules of a page may take: the characters of the selectors that nesting makes, the steps that matching
-    // them takes, and the ties that come of it. Past it, what the other rules name is tied to everything.
-    private const long MaxRuleWork = 20_000_000;
 
     // Attributes whose values do not name variables: what names and times an element, and the fixed words of HTML.
     private static readonly HashSet<string> s_ignoredAttributes = new(StringComparer.OrdinalIgnoreCase)
@@ -95,16 +91,6 @@ internal sealed partial class HtmlVariableUsage
     [GeneratedRegex(@"var\(\s*--(?<id>[^\s,()]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex ReferencePattern();
 
-    [GeneratedRegex(@"(?<!\.)\.\s*(?<name>[\p{L}_$][\p{L}\p{Nd}_$]*)", RegexOptions.CultureInvariant, 2000)]
-    private static partial Regex MemberPattern();
-
-    // The pattern of const { title } = variables, which names members too.
-    [GeneratedRegex(@"\{(?<body>[^{}]*)\}\s*=(?![=>])", RegexOptions.CultureInvariant, 2000)]
-    private static partial Regex DestructuringPattern();
-
-    [GeneratedRegex(@"[\p{L}_$][\p{L}\p{Nd}_$]*", RegexOptions.CultureInvariant, 2000)]
-    private static partial Regex WordPattern();
-
     // The at-rules whose blocks hold rules and declarations that apply as those around them do.
     [GeneratedRegex(@"^@(media|supports|container|layer|scope|starting-style|-moz-document)(?![A-Za-z-])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex GroupingAtRulePattern();
@@ -126,191 +112,6 @@ internal sealed partial class HtmlVariableUsage
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_-]*", RegexOptions.CultureInvariant, 2000)]
     private static partial Regex NamePartPattern();
 
-    // Splits a script into its code, where members are named, and its strings, each of which names a variable when it is the id.
-    // Comments are neither, and the ${} of a template literal is code, so that a selector such as '.title' in a string is not read
-    // as a member. read is given each string, and each piece of text of a template literal, with whether it is the whole of one.
-    private sealed class ScriptReader(string script, StringBuilder code, Action<string, bool> read)
-    {
-        // A regular expression is not longer than this.
-        private const int MaxRegexLength = 1000;
-
-        // Up to where no " or ' closes a string, so that a long line of unclosed quotes is looked through once.
-        private int _unclosedDouble;
-        private int _unclosedSingle;
-
-        // Reads from start to the end of the script, or in a ${} to the brace that closes it, and returns where it stopped.
-        public int ReadCode(int start, bool inExpression, int templates)
-        {
-            int braces = 0;
-            // The last character of the code that is not space, which tells a regular expression from a division.
-            char last = '\0';
-            for (int i = start; i < script.Length; i++)
-            {
-                char c = script[i];
-                if (c == '/' && i + 1 < script.Length && script[i + 1] is '/' or '*')
-                {
-                    i = SkipComment(i);
-                    code.Append(' ');
-                }
-                else if (c == '/' && MayStartRegex(last) && FindRegexEnd(i) is var slash && slash > i)
-                {
-                    // A quote in a regular expression opens no string.
-                    i = slash;
-                    code.Append(' ');
-                    last = ')';
-                }
-                else if (c is '"' or '\'' && FindClosingQuote(i) is var close && close > i)
-                {
-                    read(script[(i + 1)..close], true);
-                    i = close;
-                    code.Append(' ');
-                    last = ')';
-                }
-                else if (c == '`' && templates < MaxNesting)
-                {
-                    i = ReadTemplate(i + 1, templates + 1);
-                    code.Append(' ');
-                    last = ')';
-                }
-                else if (c == '}' && inExpression && braces == 0)
-                {
-                    return i;
-                }
-                else
-                {
-                    braces += c == '{' ? 1 : c == '}' ? -1 : 0;
-                    code.Append(c);
-                    last = char.IsWhiteSpace(c) ? last : c;
-                }
-            }
-
-            return script.Length;
-        }
-
-        // At the start, after an operator or an opening bracket, and after a keyword that takes an expression, a / is not a division.
-        private bool MayStartRegex(char last)
-        {
-            if (last == '\0' || "([{};,=:!&|?+-*%<>~^".Contains(last))
-            {
-                return true;
-            }
-
-            if (!char.IsAsciiLetter(last))
-            {
-                return false;
-            }
-
-            int end = code.Length;
-            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
-            {
-                end--;
-            }
-
-            int begin = end;
-            while (begin > 0 && (char.IsAsciiLetterOrDigit(code[begin - 1]) || code[begin - 1] is '_' or '$' or '.'))
-            {
-                begin--;
-            }
-
-            return code.ToString(begin, end - begin) is "return" or "typeof" or "case" or "delete" or "void" or "throw" or "new"
-                or "in" or "of" or "instanceof" or "do" or "else" or "yield" or "await";
-        }
-
-        // The / that closes the regular expression that starts at start, or -1 when what follows is none.
-        private int FindRegexEnd(int start)
-        {
-            bool inClass = false;
-            for (int i = start + 1; i < script.Length && i - start <= MaxRegexLength && script[i] is not ('\n' or '\r'); i++)
-            {
-                char c = script[i];
-                if (c == '\\')
-                {
-                    i++;
-                }
-                else if (c == '/' && !inClass)
-                {
-                    return i;
-                }
-                else
-                {
-                    inClass = c == '[' || (inClass && c != ']');
-                }
-            }
-
-            return -1;
-        }
-
-        // Reads a template literal from after its opening quote and returns where its closing one is.
-        private int ReadTemplate(int start, int templates)
-        {
-            int text = start;
-            bool whole = true;
-            for (int i = start; i < script.Length; i++)
-            {
-                char c = script[i];
-                if (c == '\\')
-                {
-                    i++;
-                }
-                else if (c == '`')
-                {
-                    read(script[text..i], whole);
-                    return i;
-                }
-                else if (c == '$' && i + 1 < script.Length && script[i + 1] == '{')
-                {
-                    read(script[text..i], false);
-                    whole = false;
-                    code.Append(' ');
-                    i = ReadCode(i + 2, inExpression: true, templates);
-                    text = i + 1;
-                }
-            }
-
-            return script.Length;
-        }
-
-        // The last character of the comment that starts at start.
-        private int SkipComment(int start)
-        {
-            if (script[start + 1] == '/')
-            {
-                int newLine = script.AsSpan(start).IndexOfAny('\n', '\r');
-                return newLine < 0 ? script.Length - 1 : start + newLine;
-            }
-
-            int close = script.IndexOf("*/", start + 2, StringComparison.Ordinal);
-            return close < 0 ? script.Length - 1 : close + 1;
-        }
-
-        // Where the string that starts at start is closed, or -1 when it is not on its line.
-        private int FindClosingQuote(int start)
-        {
-            char quote = script[start];
-            ref int unclosed = ref quote == '"' ? ref _unclosedDouble : ref _unclosedSingle;
-            if (start < unclosed)
-            {
-                return -1;
-            }
-
-            int i = start + 1;
-            for (; i < script.Length && script[i] is not ('\n' or '\r'); i++)
-            {
-                if (script[i] == '\\')
-                {
-                    i++;
-                }
-                else if (script[i] == quote)
-                {
-                    return i;
-                }
-            }
-
-            unclosed = i;
-            return -1;
-        }
-    }
-
     private sealed class Reader(HtmlDocument document, HashSet<string> ids)
     {
         // The clip id of each element, Page for one outside every clip, and null for what every clip inherits from or may be given.
@@ -319,7 +120,6 @@ internal sealed partial class HtmlVariableUsage
         // The clips of the elements that each selector matched, and the elements by the id, class and name that a selector can ask.
         private readonly Dictionary<string, HashSet<string?>> _matched = new(StringComparer.Ordinal);
         private Dictionary<string, List<HtmlElement>>? _elementsByPart;
-        private readonly HtmlStyles.MatchBudget _ruleWork = new(MaxRuleWork);
 
         public HashSet<string> ClipIds { get; } = new(StringComparer.Ordinal) { Page };
 
@@ -338,7 +138,7 @@ internal sealed partial class HtmlVariableUsage
                 }
                 else if (element.Name == "style" && !element.IsInert)
                 {
-                    ReadBlock(StripComments(element.InnerText), selectors: null, depth: 0);
+                    ReadBlock(HtmlStyles.StripComments(element.InnerText), selectors: null, depth: 0);
                 }
             }
         }
@@ -406,38 +206,31 @@ internal sealed partial class HtmlVariableUsage
             }
         }
 
-        // A var() is looked for in the strings alone: a script has none elsewhere, but for what is commented out.
+        // A script may read a variable whose id is a whole word of it, also one that only a comment has.
         private void ReadScript(string script, string clip)
         {
-            var code = new StringBuilder(script.Length);
-            new ScriptReader(script, code, (text, whole) =>
-                {
-                    foreach (string id in ReferencedIds(text))
-                    {
-                        Tie(id, clip);
-                    }
-
-                    if (whole)
-                    {
-                        TieNamed(text.StartsWith("--", StringComparison.Ordinal) ? text[2..] : text, clip);
-                    }
-                })
-                .ReadCode(0, inExpression: false, templates: 0);
-            string rest = code.ToString();
-
-            foreach (Match member in MemberPattern().Matches(rest))
+            foreach (string id in ids.Where(id => HasWord(script, id)))
             {
-                TieNamed(member.Groups["name"].Value, clip);
-            }
-
-            foreach (Match destructured in DestructuringPattern().Matches(rest))
-            {
-                foreach (Match word in WordPattern().Matches(destructured.Groups["body"].Value))
-                {
-                    TieNamed(word.Value, clip);
-                }
+                Tie(id, clip);
             }
         }
+
+        // Whether the word is in the text with no letter, digit, _ or $ next to it.
+        private static bool HasWord(string text, string word)
+        {
+            for (int at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.Ordinal))
+            {
+                int end = at + word.Length;
+                if ((at == 0 || !IsWordPart(text[at - 1])) && (end == text.Length || !IsWordPart(text[end])))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool IsWordPart(char c) => char.IsLetterOrDigit(c) || c is '_' or '$';
 
         // The statements of a style sheet or of the body of a rule. What a declaration refers to is for the elements of the selectors
         // around it, and a block is a rule, a rule nested in this one, or an at-rule.
@@ -495,14 +288,9 @@ internal sealed partial class HtmlVariableUsage
 
         private void TieMatches(string selectorText, string[] named)
         {
-            // Reading the selector and tying what it names are work as well, and are done again for each block of the same rule.
-            _ruleWork.Spent += 1 + (selectorText.Length >> 4);
-            HashSet<string?>? clips = !_ruleWork.IsSpent && Loosen(selectorText) is { } loose
-                ? ClipsMatching(loose.Selector, loose.Subject)
-                : null;
-            _ruleWork.Spent += (long)named.Length * (clips?.Count ?? 0);
+            HashSet<string?>? clips = Loosen(selectorText) is { } loose ? ClipsMatching(loose.Selector, loose.Subject) : null;
             // A rule that matches nothing in the file may be for what a script makes, as one that is not read may be for anything.
-            if (clips is not { Count: > 0 } || _ruleWork.IsSpent)
+            if (clips is not { Count: > 0 })
             {
                 clips = [null];
             }
@@ -532,16 +320,8 @@ internal sealed partial class HtmlVariableUsage
             clips = [];
             foreach (HtmlElement element in Candidates(subject))
             {
-                _ruleWork.Spent++;
                 string? clip = _clipOf[element];
-                bool matched = !clips.Contains(clip) && matches(element, _ruleWork);
-                // What is found once the budget is spent is not all there is.
-                if (_ruleWork.IsSpent)
-                {
-                    return null;
-                }
-
-                if (!matched)
+                if (clips.Contains(clip) || !matches(element))
                 {
                     continue;
                 }
@@ -626,14 +406,6 @@ internal sealed partial class HtmlVariableUsage
             }
         }
 
-        private void TieNamed(string name, string clip)
-        {
-            if (ids.Contains(name))
-            {
-                Tie(name, clip);
-            }
-        }
-
         // A null clip is every clip and the page.
         private void Tie(string id, string? clip)
         {
@@ -644,10 +416,7 @@ internal sealed partial class HtmlVariableUsage
 
             if (clip is null)
             {
-                if (clips.Count < ClipIds.Count)
-                {
-                    clips.UnionWith(ClipIds);
-                }
+                clips.UnionWith(ClipIds);
             }
             else
             {
@@ -675,8 +444,7 @@ internal sealed partial class HtmlVariableUsage
                     long length = ampersands == 0
                         ? parent.Length + 1L + selector.Length
                         : selector.Length + (ampersands * (parent.Length - 1L));
-                    _ruleWork.Spent += length;
-                    if (nested.Count == MaxSelectors || length > MaxSelectorLength || _ruleWork.IsSpent)
+                    if (nested.Count == MaxSelectors || length > MaxSelectorLength)
                     {
                         return null;
                     }
@@ -686,43 +454,6 @@ internal sealed partial class HtmlVariableUsage
             }
 
             return nested;
-        }
-
-        // The style sheet without its comments. A /* in a string, as in content: "/*", opens none.
-        private static string StripComments(string css)
-        {
-            var stripped = new StringBuilder(css.Length);
-            char quote = '\0';
-            for (int i = 0; i < css.Length; i++)
-            {
-                char c = css[i];
-                if (c == '\\' && i + 1 < css.Length)
-                {
-                    stripped.Append(c).Append(css[++i]);
-                    continue;
-                }
-
-                if (quote != '\0')
-                {
-                    // A string that is not closed on its line ends there.
-                    quote = c == quote || c is '\n' or '\r' ? '\0' : quote;
-                }
-                else if (c is '"' or '\'')
-                {
-                    quote = c;
-                }
-                else if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
-                {
-                    int end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                    i = end < 0 ? css.Length : end + 1;
-                    stripped.Append(' ');
-                    continue;
-                }
-
-                stripped.Append(c);
-            }
-
-            return stripped.ToString();
         }
 
         // The ';' or '{' that ends what starts at from, outside quotes and parentheses; the length of the text when there is none.
