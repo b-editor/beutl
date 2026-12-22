@@ -59,12 +59,23 @@ internal static class EasingItems
     // Built at each Accept so easings registered by extensions loaded later are offered too.
     public static EasingItem[] CreateEditorItems(Type baseType, LibraryService library)
     {
-        return CreateEditorItems(baseType, library.GetTypesFromFormat(KnownLibraryItemFormats.Easing), library.FindItem);
+        return CreateEditorItems(
+            baseType,
+            library.GetTypesFromFormat(KnownLibraryItemFormats.Easing),
+            library.FindItem,
+            type => CanCreate(type, library.FindItem(type)));
     }
 
     internal static EasingItem[] CreateEditorItems(Type baseType, IEnumerable<Type> registeredTypes, Func<Type, LibraryItem?> findItem)
+        => CreateEditorItems(baseType, registeredTypes, findItem, null);
+
+    private static EasingItem[] CreateEditorItems(
+        Type baseType,
+        IEnumerable<Type> registeredTypes,
+        Func<Type, LibraryItem?> findItem,
+        Func<Type, bool>? canCreate)
     {
-        return GetTypes(baseType, s_builtInTypes, registeredTypes)
+        return GetTypes(baseType, s_builtInTypes, registeredTypes, canCreate)
             .Select(type => TryCreateItem(type, findItem(type)))
             .OfType<EasingItem>()
             .ToArray();
@@ -73,31 +84,53 @@ internal static class EasingItems
     public static IEnumerable<Type> GetLibraryTypes(LibraryService library)
     {
         // The Library tab has a separate spline tile.
-        return GetTypes(typeof(Easing), s_libraryBuiltInTypes, library.GetTypesFromFormat(KnownLibraryItemFormats.Easing))
+        return GetTypes(
+                typeof(Easing),
+                s_libraryBuiltInTypes,
+                library.GetTypesFromFormat(KnownLibraryItemFormats.Easing),
+                type => CanCreate(type, library.FindItem(type)))
             .Where(type => type != typeof(SplineEasing));
     }
 
-    private static IEnumerable<Type> GetTypes(Type baseType, Type[] builtInTypes, IEnumerable<Type> registeredTypes)
+    private static bool CanCreate(Type type, LibraryItem? libraryItem)
+    {
+        return type.GetConstructor(Type.EmptyTypes) != null
+               || libraryItem is SingleTypeLibraryItem { IsConfigured: true } configured
+               && configured.ImplementationType == type;
+    }
+
+    private static IEnumerable<Type> GetTypes(
+        Type baseType,
+        Type[] builtInTypes,
+        IEnumerable<Type> registeredTypes,
+        Func<Type, bool>? canCreate)
     {
         return builtInTypes.Concat(registeredTypes.OrderBy(type => type.FullName, StringComparer.Ordinal))
             .Distinct()
             .Where(type => type.IsAssignableTo(baseType)
                            && !type.IsAbstract
                            && !type.ContainsGenericParameters
-                           && type.GetConstructor(Type.EmptyTypes) != null);
+                           && (canCreate?.Invoke(type) ?? type.GetConstructor(Type.EmptyTypes) != null));
     }
 
     public static EasingItem? TryCreateItem(Type type, LibraryItem? libraryItem)
     {
         try
         {
+            Func<Easing>? createInstance = libraryItem is SingleTypeLibraryItem { IsConfigured: true } configured
+                                           && configured.ImplementationType == type
+                ? () => (Easing)configured.CreateInstance()
+                : null;
             // A name registered through the library API wins, as in the library picker.
             return new EasingItem(
                 libraryItem?.DisplayName ?? TypeDisplayHelpers.GetLocalizedName(type),
                 libraryItem?.Description ?? TypeDisplayHelpers.GetLocalizedDescription(type),
                 type,
                 // Matches the spline icon of the library tab; a default spline would look linear.
-                type == typeof(SplineEasing) ? new SplineEasing(0.75f, 0.1f, 0.25f, 0.9f) : null);
+                type == typeof(SplineEasing) && createInstance == null
+                    ? new SplineEasing(0.75f, 0.1f, 0.25f, 0.9f)
+                    : null,
+                createInstance);
         }
         catch (Exception ex)
         {

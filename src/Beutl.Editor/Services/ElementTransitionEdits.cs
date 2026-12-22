@@ -1,6 +1,7 @@
 ﻿using Beutl.Graphics.Transitions;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 
 namespace Beutl.Editor.Services;
 
@@ -64,15 +65,45 @@ public static class ElementTransitionEdits
                && type.GetConstructor(Type.EmptyTypes) != null;
     }
 
+    /// <summary>
+    /// Gets whether <paramref name="type"/> can be created for a library item, either as a transition with
+    /// a public parameterless constructor or by the configured factory of <paramref name="libraryItemId"/>.
+    /// </summary>
+    public static bool IsTransitionType(Type type, LibraryService? library, string? libraryItemId)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (IsTransitionType(type))
+        {
+            return true;
+        }
+
+        return type.IsAssignableTo(typeof(ClipTransition))
+               && !type.IsAbstract
+               && !type.ContainsGenericParameters
+               && !type.IsAssignableTo(typeof(IFallback))
+               && !string.IsNullOrWhiteSpace(libraryItemId)
+               && library?.FindItem(libraryItemId) is SingleTypeLibraryItem { InstanceFactory: not null } item
+               && item.ImplementationType == type;
+    }
+
     /// <summary>Creates a transition of <paramref name="transitionType"/> lasting <paramref name="duration"/>.</summary>
     public static ClipTransition CreateTransition(Type transitionType, MediaTime duration)
+        => CreateTransition(transitionType, duration, null, null);
+
+    public static ClipTransition CreateTransition(
+        Type transitionType, MediaTime duration, LibraryService? library, string? libraryItemId)
     {
-        if (!IsTransitionType(transitionType))
+        if (!IsTransitionType(transitionType, library, libraryItemId))
         {
             throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
         }
 
-        var transition = (ClipTransition)Activator.CreateInstance(transitionType)!;
+        object instance = LibraryItemFactory.CreateInstance(library, libraryItemId, transitionType);
+        if (instance is not ClipTransition transition)
+        {
+            throw new InvalidOperationException($"Could not create a {typeof(ClipTransition)} from '{transitionType}'.");
+        }
+
         transition.Duration.Value = duration;
         return transition;
     }
@@ -82,12 +113,21 @@ public static class ElementTransitionEdits
     /// so a boundary can change how it blends without moving.
     /// </summary>
     public static ClipTransition ChangeType(ClipTransition source, Type transitionType)
+        => ChangeType(source, transitionType, null, null);
+
+    public static ClipTransition ChangeType(
+        ClipTransition source, Type transitionType, LibraryService? library, string? libraryItemId)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ClipTransition transition = CreateTransition(transitionType, source.Duration.Value);
-        transition.Easing.Value = source.Easing.Value;
-        transition.Easing.Expression = source.Easing.Expression;
-        transition.IsEnabled.Value = source.IsEnabled.Value;
+        ClipTransition transition = CreateTransition(transitionType, source.Duration.Value, library, libraryItemId);
+        if (string.IsNullOrWhiteSpace(libraryItemId)
+            || library?.FindItem(libraryItemId) is not SingleTypeLibraryItem { InstanceFactory: not null })
+        {
+            transition.Easing.Value = source.Easing.Value;
+            transition.Easing.Expression = source.Easing.Expression;
+            transition.IsEnabled.Value = source.IsEnabled.Value;
+        }
+
         return transition;
     }
 

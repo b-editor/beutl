@@ -13,19 +13,36 @@ namespace Beutl.Controls.PropertyEditors;
 
 public sealed class EasingItem
 {
+    private readonly Func<Easing>? _createInstance;
+
     // The preview defaults to a new instance; a type whose default is uninformative
     // (a spline starts out linear) can pass a representative curve instead.
     public EasingItem(string? displayName, string? description, Type type, Easing? preview = null)
+        : this(displayName, description, type, preview, null)
+    {
+    }
+
+    public EasingItem(
+        string? displayName,
+        string? description,
+        Type type,
+        Easing? preview,
+        Func<Easing>? createInstance)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!type.IsAssignableTo(typeof(Easing)) || type.IsAbstract || type.GetConstructor(Type.EmptyTypes) == null)
+        if (!type.IsAssignableTo(typeof(Easing))
+            || type.IsAbstract
+            || (createInstance == null && type.GetConstructor(Type.EmptyTypes) == null))
         {
-            throw new ArgumentException("The type must be a concrete Easing with a public parameterless constructor.", nameof(type));
+            throw new ArgumentException(
+                "The type must be a concrete Easing with a public parameterless constructor, or provide an instance factory.",
+                nameof(type));
         }
 
         DisplayName = displayName ?? type.Name;
         Description = description;
         Type = type;
+        _createInstance = createInstance;
         Preview = preview ?? CreateInstance();
     }
 
@@ -37,7 +54,7 @@ public sealed class EasingItem
 
     public Easing Preview { get; }
 
-    public Easing CreateInstance() => (Easing)Activator.CreateInstance(Type)!;
+    public Easing CreateInstance() => _createInstance != null ? _createInstance() : (Easing)Activator.CreateInstance(Type)!;
 }
 
 public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>

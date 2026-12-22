@@ -10,6 +10,7 @@ using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -295,10 +296,13 @@ public sealed class BrushEditorViewModel : PropertyEditorViewModel, IFallbackObj
     // These check the part they replace, not the whole brush: replacing the drawable while the brush's
     // transform could not be loaded leaves the element protected, so that change would not be saved.
     public void ChangeDrawableType(Type type)
+        => ChangeDrawableType(type, null);
+
+    public void ChangeDrawableType(Type type, string? libraryItemId)
     {
         if (IsDisposed || Value.Value is not Media.DrawableBrush drawable) return;
         if (!CanReplace(drawable.Drawable.Value)) return;
-        if (Activator.CreateInstance(type) is Drawable instance)
+        if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is Drawable instance)
         {
             drawable.Drawable.Value = instance;
             CompleteElementRepair();

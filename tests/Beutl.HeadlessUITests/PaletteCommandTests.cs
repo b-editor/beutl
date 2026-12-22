@@ -573,7 +573,8 @@ public class PaletteCommandTests
         CloseTimeline(editor);
         SetPlayhead(editor, 1);
 
-        var interaction = new ScriptedInteraction().Pick<Type>(item => item.Value == typeof(EllipseShape));
+        var interaction = new ScriptedInteraction().Pick<LibraryElementItem>(
+            item => item.Value.Type == typeof(EllipseShape) && item.Value.LibraryItemId == null);
         await RunAsync(LibraryTabExtension.Instance, Execution("library.addElement", editor, interaction));
         HeadlessTestHelpers.Settle();
 
@@ -583,7 +584,8 @@ public class PaletteCommandTests
             Assert.That(added.Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
             Assert.That(added.ZIndex.Value, Is.EqualTo(1));
             // The library group goes in the description, where the pick filter also searches.
-            Assert.That(interaction.PickedFrom<Type>().Single(i => i.Value == typeof(AudioWaveformDrawable)).Description,
+            Assert.That(interaction.PickedFrom<LibraryElementItem>()
+                    .Single(i => i.Value.Type == typeof(AudioWaveformDrawable)).Description,
                 Is.EqualTo(GraphicsStrings.AudioVisualizer));
         });
     }

@@ -3,16 +3,24 @@ using Beutl.Graphics.Transitions;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 
 namespace Beutl.Editor.Services;
 
 internal sealed class ElementAttributeService : IElementAttributeService
 {
     private readonly HistoryManager _historyManager;
+    private readonly LibraryService? _libraryService;
 
     public ElementAttributeService(HistoryManager historyManager)
+        : this(historyManager, null)
+    {
+    }
+
+    public ElementAttributeService(HistoryManager historyManager, LibraryService? libraryService)
     {
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
+        _libraryService = libraryService;
     }
 
     public void SetTrackMatte(Element element, MatteSourceKind sourceKind, int? sourceZIndex, MatteMode mode)
@@ -87,9 +95,12 @@ internal sealed class ElementAttributeService : IElementAttributeService
     }
 
     public void ApplyTransition(Element element, ElementEdge edge, Type transitionType)
+        => ApplyTransition(element, edge, transitionType, null);
+
+    public void ApplyTransition(Element element, ElementEdge edge, Type transitionType, string? libraryItemId)
     {
         ArgumentNullException.ThrowIfNull(element);
-        if (!ElementTransitionEdits.IsTransitionType(transitionType))
+        if (!ElementTransitionEdits.IsTransitionType(transitionType, _libraryService, libraryItemId))
         {
             throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
         }
@@ -104,21 +115,25 @@ internal sealed class ElementAttributeService : IElementAttributeService
         Element? partner = ElementTransitionEdits.FindEditablePartner(element, edge);
         ClipTransition? own = ElementTransitionEdits.GetTransition(element, edge);
         ClipTransition? across = partner == null ? null : ElementTransitionEdits.GetTransition(partner, Opposite(edge));
+        bool isConfigured = !string.IsNullOrWhiteSpace(libraryItemId)
+                            && _libraryService?.FindItem(libraryItemId) is SingleTypeLibraryItem { InstanceFactory: not null };
         if (own != null || across != null)
         {
             // An existing boundary keeps its timing and changes how it blends on both sides at once, so
             // the side that decides never disagrees with the other.
             bool changed = false;
-            if (own != null && own.GetType() != transitionType)
+            if (own != null && (isConfigured || own.GetType() != transitionType))
             {
                 changed |= ElementTransitionEdits.SetTransition(
-                    element, edge, ElementTransitionEdits.ChangeType(own, transitionType));
+                    element, edge, ElementTransitionEdits.ChangeType(
+                        own, transitionType, _libraryService, libraryItemId));
             }
 
-            if (across != null && across.GetType() != transitionType)
+            if (across != null && (isConfigured || across.GetType() != transitionType))
             {
                 changed |= ElementTransitionEdits.SetTransition(
-                    partner!, Opposite(edge), ElementTransitionEdits.ChangeType(across, transitionType));
+                    partner!, Opposite(edge), ElementTransitionEdits.ChangeType(
+                        across, transitionType, _libraryService, libraryItemId));
             }
 
             if (changed)
@@ -134,14 +149,17 @@ internal sealed class ElementAttributeService : IElementAttributeService
         {
             MediaTime half = new MediaTime(ClipTransition.DefaultDuration.Flicks / 2);
             ElementTransitionEdits.SetTransition(
-                element, edge, ElementTransitionEdits.CreateTransition(transitionType, half));
+                element, edge, ElementTransitionEdits.CreateTransition(
+                    transitionType, half, _libraryService, libraryItemId));
             ElementTransitionEdits.SetTransition(
-                partner, Opposite(edge), ElementTransitionEdits.CreateTransition(transitionType, half));
+                partner, Opposite(edge), ElementTransitionEdits.CreateTransition(
+                    transitionType, half, _libraryService, libraryItemId));
         }
         else
         {
             ElementTransitionEdits.SetTransition(
-                element, edge, ElementTransitionEdits.CreateTransition(transitionType, ClipTransition.DefaultDuration));
+                element, edge, ElementTransitionEdits.CreateTransition(
+                    transitionType, ClipTransition.DefaultDuration, _libraryService, libraryItemId));
         }
 
         _historyManager.Commit(CommandNames.AddTransition);

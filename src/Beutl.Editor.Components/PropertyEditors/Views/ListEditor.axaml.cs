@@ -134,9 +134,18 @@ public partial class ListEditor : UserControl
         {
             viewModel.AddItem(itemType);
         }
-        else if (await SelectTypeOrReference(button) is Type selectedType)
+        else
         {
-            viewModel.AddItem(selectedType);
+            object? picked = await SelectTypeOrReference(button);
+            switch (picked)
+            {
+                case Type selectedType:
+                    viewModel.AddItem(selectedType);
+                    break;
+                case SingleTypeLibraryItem item:
+                    viewModel.AddItem(item.ImplementationType, item.Id);
+                    break;
+            }
         }
     }
 }

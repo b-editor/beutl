@@ -38,11 +38,13 @@ public sealed partial class LibraryTabExtension
 
     private static async Task AddElementAsync(IEditorContext editorContext, Scene scene, IContextCommandInteraction interaction)
     {
-        ContextCommandPickItem<Type>[] items = EnumerateEngineObjects(editorContext.GetRequiredService<LibraryService>().Items, null).ToArray();
-        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } type }) return;
+        LibraryService library = editorContext.GetRequiredService<LibraryService>();
+        ContextCommandPickItem<LibraryElementItem>[] items = EnumerateEngineObjects(library.Items, null).ToArray();
+        if (await interaction.ShowQuickPickAsync(items) is not { Value: { } item }) return;
 
         await AddAtPlayheadAsync(editorContext, scene, interaction.CancellationToken,
-            (start, layer) => LibraryElementDescription.Create(type, start, s_defaultElementLength, layer));
+            (start, layer) => LibraryElementDescription.Create(
+                library, item.LibraryItemId, item.Type, start, s_defaultElementLength, layer));
     }
 
     private static async Task AddElementFromTemplateAsync(
@@ -68,7 +70,7 @@ public sealed partial class LibraryTabExtension
 
     // Flattens the library the way the timeline's "Add element" menu does; the group path goes in the
     // description so typing a group name filters to its items.
-    private static IEnumerable<ContextCommandPickItem<Type>> EnumerateEngineObjects(
+    private static IEnumerable<ContextCommandPickItem<LibraryElementItem>> EnumerateEngineObjects(
         IEnumerable<LibraryItem> items, string? group)
     {
         foreach (LibraryItem item in items)
@@ -76,17 +78,17 @@ public sealed partial class LibraryTabExtension
             switch (item)
             {
                 case SingleTypeLibraryItem single when single.Format == KnownLibraryItemFormats.EngineObject:
-                    yield return new(single.DisplayName, single.ImplementationType, group);
+                    yield return new(single.DisplayName, new LibraryElementItem(single.Id, single.ImplementationType), group);
                     break;
 
                 case MultipleTypeLibraryItem multiple
                     when multiple.Types.TryGetValue(KnownLibraryItemFormats.EngineObject, out Type? type):
-                    yield return new(multiple.DisplayName, type, group);
+                    yield return new(multiple.DisplayName, new LibraryElementItem(null, type), group);
                     break;
 
                 case GroupLibraryItem child:
                     string path = group is null ? child.DisplayName : $"{group} / {child.DisplayName}";
-                    foreach (ContextCommandPickItem<Type> nested in EnumerateEngineObjects(child.Items, path))
+                    foreach (ContextCommandPickItem<LibraryElementItem> nested in EnumerateEngineObjects(child.Items, path))
                         yield return nested;
                     break;
             }

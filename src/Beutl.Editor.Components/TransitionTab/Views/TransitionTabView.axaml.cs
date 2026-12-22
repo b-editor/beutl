@@ -31,13 +31,18 @@ public partial class TransitionTabView : UserControl
                     typeof(ClipTransition),
                     LibraryThumbnailCapture.ForEdge(viewModel.ShownElement, viewModel.ShownEdge, viewModel));
                 await selectVm.SelectTypeAsync(viewModel.Transition.Value?.GetType());
-                Type? type = await LibraryItemPickerHelper.ShowAsync(
+                object? result = await LibraryItemPickerHelper.ShowAsync(
                     typeEditor,
                     selectVm,
-                    KnownLibraryItemFormats.ClipTransition) as Type;
-                if (type != null)
+                    KnownLibraryItemFormats.ClipTransition);
+                switch (result)
                 {
-                    viewModel.ChangeType(type);
+                    case Type type:
+                        viewModel.ChangeType(type);
+                        break;
+                    case SingleTypeLibraryItem { InstanceFactory: not null } item:
+                        viewModel.ChangeType(item.ImplementationType, item.Id);
+                        break;
                 }
             }
             catch (Exception ex)

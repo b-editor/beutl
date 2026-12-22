@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using Beutl.Controls;
 using Beutl.Editor.Services.LibraryThumbnails;
 using Beutl.Logging;
+using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using BtlBitmap = Beutl.Media.Bitmap;
 
@@ -25,8 +26,8 @@ internal sealed class LibraryThumbnailSet : IDisposable
 
     private readonly ILogger _logger = Log.CreateLogger<LibraryThumbnailSet>();
     private readonly Func<CancellationToken, Task<LibraryThumbnailSubject?>>? _capture;
-    private readonly Func<Type, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> _render;
-    private readonly Dictionary<Type, LibraryThumbnailSource> _sources = [];
+    private readonly Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> _render;
+    private readonly Dictionary<object, LibraryThumbnailSource> _sources = [];
     private readonly List<LibraryThumbnailSource> _queue = [];
     // Least recently played first.
     private readonly List<LibraryThumbnailSource> _idleSheets = [];
@@ -51,6 +52,13 @@ internal sealed class LibraryThumbnailSet : IDisposable
     internal LibraryThumbnailSet(
         Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
         Func<Type, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> render)
+        : this(capture, (type, _, subject, stillOnly, cancellationToken) => render(type, subject, stillOnly, cancellationToken))
+    {
+    }
+
+    internal LibraryThumbnailSet(
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture,
+        Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> render)
     {
         _capture = capture;
         _render = render;
@@ -60,11 +68,12 @@ internal sealed class LibraryThumbnailSet : IDisposable
         TypeUnloadNotifier.TypesUnloading += _onTypesUnloading;
     }
 
-    private static Func<Type, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> CreateRenderCallback(SceneRenderServices renderServices)
+    private static Func<Type, Func<object>?, LibraryThumbnailSubject?, bool, CancellationToken, Task<LibraryThumbnailSheet?>> CreateRenderCallback(SceneRenderServices renderServices)
     {
         ArgumentNullException.ThrowIfNull(renderServices);
 
-        return (type, subject, stillOnly, cancellationToken) => LibraryThumbnailRenderer.RenderAsync(renderServices, type, subject, stillOnly, cancellationToken: cancellationToken);
+        return (type, instanceFactory, subject, stillOnly, cancellationToken) => LibraryThumbnailRenderer.RenderAsync(
+            renderServices, type, subject, stillOnly, cancellationToken: cancellationToken, createInstance: instanceFactory);
     }
 
     // Completes once nothing is left to draw, for tests.
@@ -88,8 +97,33 @@ internal sealed class LibraryThumbnailSet : IDisposable
             if (!LibraryThumbnailRenderer.CanRender(type))
                 return null;
 
-            source = new LibraryThumbnailSource(this, type);
+            source = new LibraryThumbnailSource(this, type, null);
             _sources.Add(type, source);
+            return source;
+        }
+    }
+
+    /// <summary>
+    /// The thumbnail of a library item, using its configured instance factory when it has one.
+    /// </summary>
+    public IAnimatedThumbnailSource? GetSource(LibraryItem item, Type type)
+    {
+        if (item is not SingleTypeLibraryItem { IsConfigured: true } single)
+            return GetSource(type);
+
+        lock (_sources)
+        {
+            if (_disposed)
+                return null;
+
+            if (_sources.TryGetValue(single, out LibraryThumbnailSource? source))
+                return source;
+
+            if (!LibraryThumbnailRenderer.CanRender(single.ImplementationType, hasInstanceFactory: true))
+                return null;
+
+            source = new LibraryThumbnailSource(this, single.ImplementationType, () => single.CreateInstance());
+            _sources.Add(single, source);
             return source;
         }
     }
@@ -202,7 +236,8 @@ internal sealed class LibraryThumbnailSet : IDisposable
         try
         {
             LibraryThumbnailSubject? subject = await GetSubjectAsync();
-            LibraryThumbnailSheet? sheet = await _render(type, subject, !withFrames, cancellationToken);
+            LibraryThumbnailSheet? sheet = await _render(
+                type, source.InstanceFactory, subject, !withFrames, cancellationToken);
             if (sheet == null)
             {
                 source.SetFailed(generation);
@@ -289,31 +324,32 @@ internal sealed class LibraryThumbnailSet : IDisposable
         if (_disposed)
             return;
 
-        foreach (Type type in types)
+        foreach (LibraryThumbnailSource source in Sources())
         {
-            LibraryThumbnailSource? source;
-            lock (_sources)
-            {
-                _sources.TryGetValue(type, out source);
-            }
-
-            source?.MarkStale();
+            if (types.Contains(source.Type))
+                source.MarkStale();
         }
     }
 
     private void Release(Type[] types)
     {
-        foreach (Type type in types)
+        LibraryThumbnailSource[] released = [];
+        lock (_sources)
         {
-            LibraryThumbnailSource? source;
-            lock (_sources)
+            foreach (object key in _sources
+                         .Where(pair => types.Contains(pair.Value.Type))
+                         .Select(pair => pair.Key)
+                         .ToArray())
             {
-                _sources.Remove(type, out source);
+                if (_sources.Remove(key, out LibraryThumbnailSource? source))
+                {
+                    released = [.. released, source];
+                }
             }
+        }
 
-            if (source == null)
-                continue;
-
+        foreach (LibraryThumbnailSource source in released)
+        {
             _idleSheets.Remove(source);
             _queue.Remove(source);
             source.Release();

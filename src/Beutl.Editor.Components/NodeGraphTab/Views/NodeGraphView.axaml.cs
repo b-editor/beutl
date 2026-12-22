@@ -126,7 +126,8 @@ public partial class NodeGraphView : UserControl
             && e.DataTransfer.TryGetValue(BeutlDataFormats.GraphNode) is { } typeName
             && TypeFormat.ToType(typeName) is { } item)
         {
-            viewModel.AddNodeUnderPointer(item, e.GetPosition(canvas));
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
+            viewModel.AddNodeUnderPointer(item, e.GetPosition(canvas), libraryItemId);
         }
     }
 
