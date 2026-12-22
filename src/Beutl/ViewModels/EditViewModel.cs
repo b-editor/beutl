@@ -6,6 +6,7 @@ using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Observers;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics.Rendering;
@@ -279,6 +280,8 @@ public sealed partial class EditViewModel
             .DisposeWith(_disposables);
         _autoSaveService.DisposeWith(_disposables);
 
+        _outputService = this.GetRequiredService<OutputService>();
+        _outputService.Initialize();
         RestoreState();
         CaptureSavedMediaUris();
         ScheduleMediaFingerprints();
@@ -361,6 +364,9 @@ public sealed partial class EditViewModel
 
     // The workspace of the scene's project in EditorService.
     internal EditorWorkspace Workspace { get; }
+
+    // The output profiles of this scene, which live as long as its editor, whether or not the Output tab is open.
+    internal OutputService OutputService => _outputService;
 
     public ReadOnlyReactivePropertySlim<SceneRenderer> Renderer { get; }
 

@@ -336,6 +336,7 @@ public partial class MainViewModel
             _logger.LogError(ex, "Failed to dispose version-control shell services during shutdown.");
         }
 
+        _app.DetachEditorService(_editorService);
         await CloseEditorSessionAsync();
         try
         {

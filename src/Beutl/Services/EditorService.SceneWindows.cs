@@ -105,6 +105,7 @@ public sealed partial class EditorService
     private void InitializeSceneWindows()
     {
         _tabItems.CollectionChanged += OnTabItemsChangedForSceneWindows;
+        _tabItems.CollectionChanged += (_, _) => NotifyOpenEditorsChanged();
         SelectedTabItem.Subscribe(RememberSelection);
     }
 

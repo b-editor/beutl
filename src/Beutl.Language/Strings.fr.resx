@@ -209,6 +209,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Exportation {0} sur {1} : {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>File d'exportation</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Exporte les profils cochés de toutes les scènes ouvertes, l'un après l'autre.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Tout exporter</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Exporter les profils cochés de toutes les scènes ouvertes ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>Aucune scène n'est ouverte.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>Aucun profil coché</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Une exportation est en cours</value>
   </data>

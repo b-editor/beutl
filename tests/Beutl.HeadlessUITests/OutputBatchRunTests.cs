@@ -409,15 +409,16 @@ public sealed class OutputBatchRunTests
         }
     }
 
-    // Closing the scene or the Output tab ends the run after the profile exporting now, which keeps running.
+    // Closing the scene ends the run after the profile exporting now, which keeps running.
     [AvaloniaTest]
-    public async Task Closing_the_tab_lets_the_current_profile_finish_and_then_releases_the_workspace()
+    public async Task Closing_the_scene_lets_the_current_profile_finish_and_then_releases_the_workspace()
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-dispose");
+        string profilePath = ProfilePath(editor);
         var tab = new OutputTabViewModel(editor);
         bool tabDisposed = false;
-        FakeOutputContext[] contexts = [new("a"), new("b")];
+        FakeOutputContext[] contexts = [new("a", outputObject: editor.Scene), new("b", outputObject: editor.Scene)];
         OutputBatchRun? run = null;
         try
         {
@@ -431,10 +432,11 @@ public sealed class OutputBatchRunTests
             using var notifications = new NotificationCapture(TestShell.Notifications);
             run = tab.ExportCheckedProfiles()!;
             await contexts[0].Started.WaitAsync(s_timeout);
-            string saved = File.ReadAllText(ProfilePath(editor));
+            string saved = File.ReadAllText(profilePath);
 
-            tab.Dispose();
-            tabDisposed = true;
+            EditorTabItem editorTab = TestShell.Editor.TabItems.Single(item => ReferenceEquals(item.Context.Value, editor));
+            await TestShell.Editor.CloseTabItem(editorTab, saveChanges: false);
+            HeadlessTestHelpers.Settle();
 
             Assert.Multiple(() =>
             {
@@ -450,7 +452,7 @@ public sealed class OutputBatchRunTests
             {
                 Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 0 }));
                 Assert.That(run.ExportedCount, Is.EqualTo(1));
-                Assert.That(File.ReadAllText(ProfilePath(editor)), Is.EqualTo(saved));
+                Assert.That(File.ReadAllText(profilePath), Is.EqualTo(saved));
                 Assert.That(Messages(notifications, NotificationType.Information),
                     Is.EqualTo(new[] { Format(Strings.Output_ExportCheckedStopped, 1, 2) }));
             });
@@ -461,8 +463,54 @@ public sealed class OutputBatchRunTests
             if (!tabDisposed)
             {
                 tab.Dispose();
+                tabDisposed = true;
             }
 
+            if (run != null)
+            {
+                await EndAsync(run, contexts);
+            }
+        }
+    }
+
+    // Closing the Output tab leaves the profiles and their run alive, as the scene editor owns them.
+    [AvaloniaTest]
+    public async Task Closing_the_output_tab_leaves_the_checked_run_running()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("batch-tab-close");
+        var tab = new OutputTabViewModel(editor);
+        FakeOutputContext[] contexts = [new("a"), new("b")];
+        foreach (FakeOutputContext context in contexts)
+        {
+            var item = new OutputProfileItem(context, editor, TestShell.Editor.ActiveWorkspace.Value);
+            tab.Items.Add(item);
+            item.IsChecked.Value = true;
+        }
+
+        OutputBatchRun? run = null;
+        try
+        {
+            run = tab.ExportCheckedProfiles()!;
+            await contexts[0].Started.WaitAsync(s_timeout);
+            tab.Dispose();
+            tab = null!;
+
+            Assert.That(run.Completion.IsCompleted, Is.False);
+            contexts[0].Finish();
+            await contexts[1].Started.WaitAsync(s_timeout);
+            contexts[1].Finish();
+            await run.Completion.WaitAsync(s_timeout);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(contexts.Select(context => context.RunCount), Is.EqualTo(new[] { 1, 1 }));
+                Assert.That(run.ExportedCount, Is.EqualTo(2));
+            });
+        }
+        finally
+        {
+            tab?.Dispose();
             if (run != null)
             {
                 await EndAsync(run, contexts);
@@ -708,7 +756,8 @@ public sealed class OutputBatchRunTests
 
     private sealed class TestCoreObject : CoreObject;
 
-    private sealed class FakeOutputContext(string name, List<string>? started = null) : IOutputContext
+    private sealed class FakeOutputContext(
+        string name, List<string>? started = null, CoreObject? outputObject = null) : IOutputContext
     {
         private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -716,7 +765,7 @@ public sealed class OutputBatchRunTests
 
         public OutputExtension Extension => SceneOutputExtension.Instance;
 
-        public CoreObject Object { get; } = new TestCoreObject
+        public CoreObject Object { get; } = outputObject ?? new TestCoreObject
         {
             Uri = new Uri(Path.Combine(BeutlHomeIsolation.CurrentHome!, $"{name}.scene"))
         };

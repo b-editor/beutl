@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using System.Reactive.Subjects;
 using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Configuration;
@@ -108,6 +109,7 @@ public sealed partial class EditorService
     private readonly ILogger _logger = Log.CreateLogger<EditorService>();
     private readonly ExtensionProvider _extensionProvider;
     private readonly Action<Project, Uri> _serializeProject;
+    private readonly Subject<Unit> _openEditorsChanged = new();
     private int _projectItemActivationSuppressionCount;
 
     internal bool ActivateAddedProjectItems => Volatile.Read(ref _projectItemActivationSuppressionCount) == 0;
@@ -171,7 +173,15 @@ public sealed partial class EditorService
         ProjectVersionControlService = _projectVersionControlService.ToReadOnlyReactivePropertySlim();
         HostProjectFileWriteAdmission.RegisterHost(this);
         InitializeSceneWindows();
+        _outputQueue = new OutputQueueCoordinator();
+        _outputQueue.Attach(this);
     }
+
+    // Raised on the UI thread whenever the open tabs, including those put aside, change the scene editors this
+    // service holds.
+    internal IObservable<Unit> OpenEditorsChanged => _openEditorsChanged;
+
+    internal void NotifyOpenEditorsChanged() => _openEditorsChanged.OnNext(Unit.Default);
 
     // Answers only for contexts in this service's own tabs, open or put aside with an inactive session, read at
     // the moment of the write, so a second EditorService in the process never gates a tab that belongs to this

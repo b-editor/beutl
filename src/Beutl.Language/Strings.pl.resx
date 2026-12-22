@@ -209,6 +209,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Eksportowanie {0} z {1}: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>Kolejka eksportu</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Eksportuj zaznaczone profile wszystkich otwartych scen, jeden po drugim.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Eksportuj wszystko</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Eksportuj zaznaczone profile wszystkich otwartych scen ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>Brak otwartych scen.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>Brak zaznaczonych profili</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Trwa eksport</value>
   </data>

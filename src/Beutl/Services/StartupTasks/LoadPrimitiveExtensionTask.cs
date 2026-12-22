@@ -49,6 +49,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
     [
         ExtensionsToolWindowExtension.Instance,
         OutputTabExtension.Instance,
+        OutputQueueExtension.Instance,
         AudioChannelsPropertyExtension.Instance,
         SceneEditorExtension.Instance,
         SceneOutputExtension.Instance,

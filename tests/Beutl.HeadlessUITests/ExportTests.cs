@@ -1039,8 +1039,8 @@ public class ExportTests
         }
     }
 
-    // Closing the scene or the Output tab leaves an export running. Opening it again must not let a second export
-    // write the same file; the run that still owns the file can be stopped from the title bar.
+    // Closing the scene leaves an export running. Opening it again must not let a second export write the same file;
+    // the run that still owns the file can be stopped from the title bar.
     [AvaloniaTest]
     public async Task A_restored_profile_cannot_start_while_its_destination_is_still_being_written()
     {
@@ -1069,6 +1069,11 @@ public class ExportTests
 
             await encoder.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
             using var notifications = new NotificationCapture(TestShell.Notifications);
+            EditorTabItem editorTab = TestShell.Editor.TabItems.Single(item => ReferenceEquals(item.Context.Value, editor));
+            await TestShell.Editor.CloseTabItem(editorTab, saveChanges: false);
+            TestShell.Editor.ActivateTabItem(scene);
+            HeadlessTestHelpers.Settle();
+            editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
             reopened = new OutputTabViewModel(editor);
             OutputProfileItem restored = reopened.Items.Single();
             var restoredOutput = (OutputViewModel)restored.Context;

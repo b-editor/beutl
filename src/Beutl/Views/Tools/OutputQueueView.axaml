@@ -1,0 +1,98 @@
+<UserControl x:Class="Beutl.Views.Tools.OutputQueueView"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:usage="using:Beutl.Editor.Components.Helpers"
+             xmlns:vm="using:Beutl.ViewModels"
+             d:DesignHeight="560"
+             d:DesignWidth="420"
+             x:CompileBindings="True"
+             x:DataType="vm:OutputQueueViewModel"
+             mc:Ignorable="d">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Grid.Row="0"
+                    Margin="8"
+                    Spacing="8">
+            <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{x:Static lang:Strings.OutputQueue_Description}"
+                       TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="StartButton"
+                        usage:UsageTracking.Feature="Output.ExportCheckedAll"
+                        AutomationProperties.Name="{Binding StartTip.Value}"
+                        Click="OnStartClick"
+                        Content="{x:Static lang:Strings.OutputQueue_Start}"
+                        IsEnabled="{Binding CanStart.Value}"
+                        ToolTip.ShowOnDisabled="True"
+                        ToolTip.Tip="{Binding StartTip.Value}" />
+                <Button x:Name="StopButton"
+                        usage:UsageTracking.Feature="Output.StopExportCheckedAll"
+                        Click="OnStopClick"
+                        Content="{x:Static lang:Strings.Output_StopExporting}"
+                        IsEnabled="{Binding CanStop.Value}"
+                        IsVisible="{Binding IsRunning.Value}" />
+                <Button x:Name="StopAfterCurrentButton"
+                        usage:UsageTracking.Feature="Output.StopExportCheckedAllAfterCurrent"
+                        Click="OnStopAfterCurrentClick"
+                        Content="{x:Static lang:Strings.Output_StopAfterCurrentProfile}"
+                        IsEnabled="{Binding CanStopAfterCurrent.Value}"
+                        IsVisible="{Binding IsRunning.Value}" />
+                <TextBlock x:Name="ProgressText"
+                           VerticalAlignment="Center"
+                           Text="{Binding Progress.Value}" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText"
+                       AutomationProperties.LiveSetting="Polite"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Text="{Binding Status.Value}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="ScenesList"
+                              Margin="8,0,8,8"
+                              ItemsSource="{Binding Scenes}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:OutputQueueSceneViewModel">
+                            <Border Margin="0,0,0,8"
+                                    Padding="10"
+                                    Background="{DynamicResource DockSurfacePanelBrush}"
+                                    CornerRadius="7">
+                                <StackPanel Spacing="4">
+                                    <TextBlock FontWeight="SemiBold"
+                                               Text="{Binding SceneName}"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               IsVisible="{Binding !HasCheckedProfiles}"
+                                               Text="{x:Static lang:Strings.OutputQueue_NoCheckedProfiles}" />
+                                    <ItemsControl ItemsSource="{Binding Profiles}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:OutputQueueProfileViewModel">
+                                                <TextBlock Margin="8,2,0,2"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="NoScenesText"
+                       Margin="16"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       IsVisible="{Binding !HasScenes.Value}"
+                       Text="{x:Static lang:Strings.OutputQueue_NoScenes}"
+                       TextAlignment="Center"
+                       TextWrapping="Wrap" />
+        </Grid>
+    </Grid>
+</UserControl>

@@ -2456,6 +2456,24 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>正在导出第 {0} 个，共 {1} 个：{2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>输出队列</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>依次导出所有已打开场景中已勾选的配置。</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>全部导出</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>导出所有已打开场景中已勾选的配置 ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>没有打开的场景。</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>没有已勾选的配置</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>正在导出</value>
   </data>

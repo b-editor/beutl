@@ -87,6 +87,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             () => _editorService?.Window, AppServices.GetRequiredService<INotificationService>());
         Services = new MainWindowServices(AppServices, notifications);
         _editorService = new EditorService(ExtensionProvider, Services, sessions);
+        _app.AttachEditorService(_editorService);
         _projectService = new ProjectService(Configuration.ViewConfig, AppServices.GetRequiredService<Beutl.Media.FontManager>(),
             notifications, _editorService)
         {

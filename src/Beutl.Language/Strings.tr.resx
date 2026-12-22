@@ -209,6 +209,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Dışa aktarılıyor: {0}/{1}: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>Çıktı kuyruğu</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Açık tüm sahnelerin işaretli profillerini sırayla dışa aktarın.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Tümünü dışa aktar</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Açık tüm sahnelerin işaretli profillerini dışa aktar ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>Açık sahne yok.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>İşaretli profil yok</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Bir dışa aktarma çalışıyor</value>
   </data>

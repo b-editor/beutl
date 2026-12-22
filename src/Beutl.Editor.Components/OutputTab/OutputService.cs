@@ -24,7 +24,9 @@ public sealed class OutputService : IDisposable
     private readonly ReactivePropertySlim<int> _checkedCount = new();
     private readonly Subject<Unit> _checksChanged = new();
     private readonly ReactivePropertySlim<OutputBatchRun?> _checkedRun = new();
+    private readonly IDisposable _checksSaving;
     private bool _isRestored;
+    private bool _isInitialized;
     private bool _disposed;
     // Dismisses the notice that the file could not be read, once the file is read or reset, or the editor closes.
     private CancellationTokenSource? _unreadableNotice;
@@ -39,11 +41,15 @@ public sealed class OutputService : IDisposable
             EditorConstants.BeutlFolder, "output-profile.json");
         _items.Attached += OnItemAttached;
         _items.Detached += OnItemDetached;
+        // The checks are saved with the profiles, so the next run needs only the export button.
+        _checksSaving = ChecksChanged.Subscribe(_ => SaveItems());
     }
 
     public ICoreList<OutputProfileItem> Items => _items;
 
     public IReactiveProperty<OutputProfileItem?> SelectedItem => _selectedItem;
+
+    internal IOutputRunHost RunHost => _runHost;
 
     internal IReadOnlyReactiveProperty<int> CheckedCount => _checkedCount;
 
@@ -75,6 +81,42 @@ public sealed class OutputService : IDisposable
         Items.Add(item);
         SelectedItem.Value = item;
         _logger.LogInformation("Added new OutputProfileItem. File: {File}, Context: {Context}", file, context);
+    }
+
+    // Restores the profiles this scene saved and gives a new scene its default profile. The scene editor calls this
+    // once when it opens, so the profiles exist whether or not the Output tab does.
+    public void Initialize()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_isInitialized)
+            return;
+
+        _isInitialized = true;
+        try
+        {
+            RestoreItems();
+            CreateDefaultProfile();
+            _selectedItem.Value = _items.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An exception has occurred while initializing output profiles.");
+        }
+    }
+
+    private void CreateDefaultProfile()
+    {
+        if (_items.Count != 0)
+            return;
+
+        _logger.LogInformation("Creating default profile.");
+        Scene scene = _editorContext.GetRequiredService<Scene>();
+        OutputExtension[] extensions = GetExtensions(scene.GetType());
+        if (extensions.Length == 1)
+        {
+            AddItem(scene.Uri?.LocalPath ?? string.Empty, extensions[0]);
+            _logger.LogInformation("Default profile created with extension: {ExtensionName}", extensions[0].Name);
+        }
     }
 
     public OutputExtension[] GetExtensions(Type type)
@@ -319,6 +361,7 @@ public sealed class OutputService : IDisposable
             // try 冒頭で true にすると、IO 失敗や JSON 破損時に後続の SaveItems が
             // 空の _items を書き込み、ユーザーの保存済みプロファイルが消える。
             _isRestored = true;
+            _selectedItem.Value = _items.FirstOrDefault();
             _logger.LogInformation("Restored {Count} OutputProfileItems from file: {FilePath}", _items.Count, _filePath);
         }
         catch (Exception ex)
@@ -452,6 +495,17 @@ public sealed class OutputService : IDisposable
         _logger.LogInformation("Disposing OutputService.");
         _disposed = true;
         DismissUnreadableNotice();
+        try
+        {
+            if (_isRestored)
+                TrySaveItems();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Saving output profiles while disposing failed.");
+        }
+
+        _checksSaving.Dispose();
 
         // Asked before the profiles are disposed. The profile exporting now keeps running, as an export does when its
         // tab closes, and the run ends after it, releasing its lease then.

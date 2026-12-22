@@ -2,6 +2,7 @@
 using Beutl.Editor;
 using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Services.AI;
@@ -22,6 +23,7 @@ namespace Beutl.ViewModels;
 public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost, IEditorWindowHost
 {
     private readonly EditorServiceRegistry _services;
+    private readonly OutputService _outputService;
     private IGenerativeNodeExecutor? _generativeNodeExecutor;
     private IGenerativeModelCatalog? _generativeModelCatalog;
     private IGenerativePromptLibrary? _generativePromptLibrary;
@@ -91,6 +93,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.Helpers.IToolActivityHost>(() => this)
         .Add<Beutl.Editor.Components.OutputTab.IOutputRunHost>(() => Workspace)
         .Add<Beutl.Editor.Components.OutputTab.IOutputPresetStore>(() => OutputPresetService.Instance)
+        .AddOwned<OutputService>(() => new OutputService(this))
         .Add<Beutl.Editor.Components.MissingMediaTab.IMediaRepairHost>(() => this)
         .Add<Beutl.Editor.Components.Helpers.ISharedMediaFolderHost>(
             () => EditorService.AppServices.GetService<SharedMediaFolderService>())

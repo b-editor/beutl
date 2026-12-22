@@ -56,7 +56,9 @@ public sealed class TestApp : Application
             .Add(() => Library)
             .Add(() => Templates)
             .Add(() => Tutorials)
-            .Add(() => Palettes);
+            .Add(() => Palettes)
+            // Opened by tool-window extensions that work on the application's window.
+            .Add<MainViewModel>(() => _mainViewModel);
         ExtensionContext = new ExtensionContext(Services);
     }
 

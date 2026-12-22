@@ -209,6 +209,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Esportazione {0} di {1}: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>Coda di esportazione</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Esporta i profili selezionati di tutte le scene aperte, uno dopo l'altro.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Esporta tutto</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Esporta i profili selezionati di tutte le scene aperte ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>Nessuna scena aperta.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>Nessun profilo selezionato</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>È in corso un'esportazione</value>
   </data>

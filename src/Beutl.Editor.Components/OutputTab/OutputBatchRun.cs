@@ -14,6 +14,7 @@ internal sealed class OutputBatchRun
     private readonly ILogger _logger = Log.CreateLogger<OutputBatchRun>();
     private readonly IOutputOperationLeaseProvider _leases;
     private readonly INotificationService _notifications;
+    private readonly Func<OutputProfileItem, bool> _isStillIncluded;
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly ReactivePropertySlim<bool> _isActive = new();
     private readonly ReactivePropertySlim<OutputProfileItem?> _currentProfile = new();
@@ -27,10 +28,20 @@ internal sealed class OutputBatchRun
         IReadOnlyList<OutputProfileItem> profiles,
         IOutputOperationLeaseProvider leases,
         INotificationService notifications)
+        : this(profiles, leases, notifications, static _ => true)
+    {
+    }
+
+    internal OutputBatchRun(
+        IReadOnlyList<OutputProfileItem> profiles,
+        IOutputOperationLeaseProvider leases,
+        INotificationService notifications,
+        Func<OutputProfileItem, bool> isStillIncluded)
     {
         Profiles = profiles;
         _leases = leases;
         _notifications = notifications;
+        _isStillIncluded = isStillIncluded;
     }
 
     // Taken when the run was started; profiles checked or unchecked later do not change it.
@@ -137,6 +148,15 @@ internal sealed class OutputBatchRun
         for (int i = 0; i < Profiles.Count && !_isStopRequested.Value; i++)
         {
             OutputProfileItem profile = Profiles[i];
+            if (!_isStillIncluded(profile))
+            {
+                // Its scene closed, or the profile was taken out of the run while it waited for its turn.
+                _logger.LogInformation(
+                    "Skipping output profile {Number} of {Count}, which is no longer part of an open scene.",
+                    i + 1, Profiles.Count);
+                continue;
+            }
+
             _currentNumber.Value = i + 1;
             SetCurrentProfile(profile);
 

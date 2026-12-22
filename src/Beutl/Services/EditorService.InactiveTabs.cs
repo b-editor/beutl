@@ -49,6 +49,7 @@ public sealed partial class EditorService
         }
 
         workspace.InactiveTabs = new InactiveTabSet(project, items, selected);
+        NotifyOpenEditorsChanged();
         // A scene in a window of its own hides with its project now, without waiting for the transition to end.
         if (_detachedScenes.Count > 0)
             RefreshDetachedScenes(settled: false);
@@ -90,6 +91,7 @@ public sealed partial class EditorService
         workspace.InactiveTabs = set is null
             ? new InactiveTabSet(project, [created], null, WasShown: false)
             : set with { Items = [.. set.Items, created] };
+        NotifyOpenEditorsChanged();
         return created;
     }
 
@@ -108,6 +110,7 @@ public sealed partial class EditorService
             return false;
 
         WorkspaceOfFile(project).InactiveTabs = null;
+        NotifyOpenEditorsChanged();
         ScheduleWorkspaceRelease();
         return true;
     }
@@ -125,6 +128,7 @@ public sealed partial class EditorService
             }
         }
 
+        NotifyOpenEditorsChanged();
         ScheduleWorkspaceRelease();
 
         return [.. items];

@@ -14,7 +14,6 @@ public class OutputTabViewModel : IToolContext
     private readonly OutputService _outputService;
     private readonly INotificationService _notifications;
     private readonly ILogger _logger = Log.CreateLogger<OutputTabViewModel>();
-    private readonly IDisposable _checksSaving;
 
     public OutputTabViewModel(IEditorContext editorContext)
     {
@@ -22,14 +21,11 @@ public class OutputTabViewModel : IToolContext
         _notifications = editorContext.GetRequiredService<INotificationService>();
         Scene = editorContext.GetRequiredService<Scene>();
         Presets = editorContext.GetRequiredService<IOutputPresetStore>();
-        _outputService = new OutputService(editorContext);
+        _outputService = editorContext.GetRequiredService<OutputService>();
         CanRemove = SelectedItem
             .Select(x => x?.IsRunning.Inverse() ?? Observable.ReturnThenNever(false))
             .Switch()
             .ToReadOnlyReactivePropertySlim();
-        ReadFromJson(null);
-        // The checks are saved with the profiles, so the next run needs only the export button.
-        _checksSaving = _outputService.ChecksChanged.Subscribe(_ => Save());
         CanExportChecked = CheckedCount
             .Select(count => count > 0)
             .ToReadOnlyReactivePropertySlim();
@@ -234,8 +230,6 @@ public class OutputTabViewModel : IToolContext
 
     public void Dispose()
     {
-        // Dropped first, so that nothing the service does while it disposes can save over the profiles.
-        _checksSaving.Dispose();
         CanExportChecked.Dispose();
         ExportCheckedTip.Dispose();
         IsExportingChecked.Dispose();
@@ -243,30 +237,16 @@ public class OutputTabViewModel : IToolContext
         StopExportingTip.Dispose();
         ExportingStatus.Dispose();
         ExportingProgress.Dispose();
-        _outputService.Dispose();
     }
 
     public void WriteToJson(JsonObject json)
     {
-        _logger.LogInformation("Writing items to JSON.");
-        _outputService.SaveItems();
-        _logger.LogInformation("Items written to JSON successfully.");
+        // The scene editor saves its output profiles with its own state, whether or not this tab is open.
     }
 
     public void ReadFromJson(JsonObject? json)
     {
-        try
-        {
-            _logger.LogInformation("Reading items from JSON.");
-            _outputService.RestoreItems();
-            CreateDefaultProfile();
-            SelectedItem.Value = Items.FirstOrDefault();
-            _logger.LogInformation("Items read from JSON successfully.");
-        }
-        catch (Exception e)
-        {
-            _logger.LogError(e, "An exception occurred while reading items from JSON.");
-        }
+        // The scene editor owns the profiles and restores them when it opens, whether or not this tab is open.
     }
 
     // Exposes the editor session's output extensions (filtered for the scene type) so views and
@@ -274,19 +254,6 @@ public class OutputTabViewModel : IToolContext
     public OutputExtension[] GetExtensions(Type type)
     {
         return _outputService.GetExtensions(type);
-    }
-
-    private void CreateDefaultProfile()
-    {
-        if (Items.Count != 0) return;
-
-        _logger.LogInformation("Creating default profile.");
-        var ext = _outputService.GetExtensions(Scene.GetType());
-        if (ext.Length == 1)
-        {
-            AddItem(ext[0]);
-            _logger.LogInformation("Default profile created with extension: {ExtensionName}", ext[0].Name);
-        }
     }
 
     public object? GetService(Type serviceType)

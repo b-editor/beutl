@@ -2456,6 +2456,24 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>{1}개 중 {0}번째 내보내는 중: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>출력 대기열</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>열려 있는 모든 씬의 체크한 프로필을 순서대로 내보냅니다.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>모두 내보내기</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>열려 있는 모든 씬의 체크한 프로필 내보내기 ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>열려 있는 씬이 없습니다.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>체크한 프로필이 없습니다</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>내보내기가 실행 중입니다</value>
   </data>

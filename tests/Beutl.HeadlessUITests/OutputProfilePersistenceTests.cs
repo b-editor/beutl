@@ -133,6 +133,75 @@ public sealed class OutputProfilePersistenceTests
         }
     }
 
+    // The scene editor owns the profiles, so closing and reopening the Output tab neither drops nor reloads them, and
+    // they work while the tab is closed.
+    [AvaloniaTest]
+    public async Task Profiles_outlive_the_output_tab_and_restore_with_the_scene_editor()
+    {
+        (Project project, Scene scene, EditViewModel editor) =
+            await TestShell.OpenNewSceneAsync("output-outlive-tab", 320, 180);
+        OutputService shared = editor.OutputService;
+        Assert.That(shared.Items, Has.Count.EqualTo(1));
+        shared.Items[0].Context.Name.Value = "Delivery";
+
+        using (var tab = new OutputTabViewModel(editor))
+        {
+            tab.AddItem(SceneOutputExtension.Instance);
+            tab.Items[1].Context.Name.Value = "Preview";
+            tab.Items[1].IsChecked.Value = true;
+            tab.SelectedItem.Value = tab.Items[1];
+            tab.Save();
+            Assert.That(tab.CheckedCount.Value, Is.EqualTo(1));
+            tab.Items[1].IsChecked.Value = false;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(editor.OutputService.Items.Select(item => item.Context.Name.Value),
+                Is.EqualTo(new[] { "Delivery", "Preview" }));
+            Assert.That(editor.OutputService.SelectedItem.Value, Is.SameAs(editor.OutputService.Items[1]));
+            Assert.That(editor.OutputService.Items[1].IsChecked.Value, Is.False);
+        });
+
+        var started = new List<string>();
+        OutputProfileItem temporary = OutputQueueTestHelpers.AddProfile(
+            shared, editor, new QueueFakeOutputContext("WhileClosed", started) { CompletesAtOnce = true }, true);
+        OutputBatchRun run = shared.StartCheckedRun()!;
+        await run.Completion.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Multiple(() =>
+        {
+            Assert.That(started, Is.EqualTo(new[] { "WhileClosed" }));
+            Assert.That(run.ExportedCount, Is.EqualTo(1));
+        });
+        shared.Items.Remove(temporary);
+        temporary.Dispose();
+        shared.Items[1].IsChecked.Value = true;
+
+        using (var reopenedTab = new OutputTabViewModel(editor))
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(reopenedTab.Items.Select(item => item.Context.Name.Value),
+                    Is.EqualTo(new[] { "Delivery", "Preview" }));
+                Assert.That(reopenedTab.SelectedItem.Value, Is.SameAs(reopenedTab.Items[1]));
+                Assert.That(reopenedTab.CheckedCount.Value, Is.EqualTo(1));
+                Assert.That(reopenedTab.Items[1].IsChecked.Value, Is.True);
+            });
+        }
+
+        shared.SaveItems();
+        EditViewModel restored = await TestShell.ReopenAsync(project.Uri!.LocalPath);
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored.OutputService.Items.Select(item => item.Context.Name.Value),
+                Is.EqualTo(new[] { "Delivery", "Preview" }));
+            Assert.That(restored.OutputService.Items.Select(item => item.IsChecked.Value),
+                Is.EqualTo(new[] { false, true }));
+            Assert.That(restored.OutputService.SelectedItem.Value, Is.SameAs(restored.OutputService.Items[0]));
+        });
+        Assert.That(scene.Uri, Is.Not.Null);
+    }
+
     [AvaloniaTest]
     [TestCase(false, false)]
     [TestCase(true, false)]
@@ -201,15 +270,17 @@ public sealed class OutputProfilePersistenceTests
     [AvaloniaTest]
     public async Task UnreadableFile_IsReportedAndResetKeepsACopy()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-unreadable", 320, 180);
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-unreadable", 320, 180);
         string path = ProfilePath(editor);
         string folder = Path.GetDirectoryName(path)!;
         const string Broken = "{ not json";
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
+            await TestReset.ResetShellAsync();
             Directory.CreateDirectory(folder);
             File.WriteAllText(path, Broken);
+            editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
 
             using (var tab = new OutputTabViewModel(editor))
             {
@@ -261,14 +332,16 @@ public sealed class OutputProfilePersistenceTests
     [AvaloniaTest]
     public async Task Reset_KeepsAFileThatWasRepairedMeanwhile()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-repaired", 320, 180);
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("output-repaired", 320, 180);
         string path = ProfilePath(editor);
         string folder = Path.GetDirectoryName(path)!;
         using var notifications = new NotificationCapture(TestShell.Notifications);
         try
         {
+            await TestReset.ResetShellAsync();
             Directory.CreateDirectory(folder);
             File.WriteAllText(path, "{ not json");
+            editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
 
             using (var tab = new OutputTabViewModel(editor))
             {

@@ -1,0 +1,20 @@
+<Window x:Class="Beutl.Views.OutputQueueWindow"
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:lang="using:Beutl.Language"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:Beutl.ViewModels"
+        xmlns:views="using:Beutl.Views.Tools"
+        Title="{x:Static lang:Strings.OutputQueue}"
+        Width="420"
+        Height="560"
+        MinWidth="320"
+        MinHeight="320"
+        d:DesignHeight="560"
+        d:DesignWidth="420"
+        x:CompileBindings="True"
+        x:DataType="vm:OutputQueueViewModel"
+        mc:Ignorable="d">
+    <views:OutputQueueView />
+</Window>

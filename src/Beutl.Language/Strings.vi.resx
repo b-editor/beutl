@@ -209,6 +209,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Đang xuất {0}/{1}: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>Hàng đợi xuất</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Xuất các hồ sơ được chọn của mọi cảnh đang mở, lần lượt.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Xuất tất cả</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Xuất hồ sơ được chọn của mọi cảnh đang mở ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>Không có cảnh nào đang mở.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>Không có hồ sơ được chọn</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Đang xuất</value>
   </data>

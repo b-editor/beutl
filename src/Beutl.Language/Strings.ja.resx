@@ -477,6 +477,24 @@
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>{1} 個中 {0} 個目を書き出し中: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>出力キュー</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>開いているすべてのシーンのチェックしたプロファイルを順番に書き出します。</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>すべて書き出し</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>開いているすべてのシーンのチェックしたプロファイルを書き出す ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>開いているシーンはありません。</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>チェックしたプロファイルはありません</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>書き出しを実行しています</value>
   </data>

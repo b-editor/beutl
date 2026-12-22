@@ -64,6 +64,9 @@ public partial class EditViewModel
         }
 
         DockHost.WriteToJson(json);
+        // The profiles belong to the scene rather than to the Output tab, so a layout save writes them even when the
+        // tab is not open.
+        this.GetRequiredService<Beutl.Editor.Components.OutputTab.OutputService>().SaveItems();
 
         json["current-time"] = JsonValue.Create(_editorClock.CurrentTime.Value.ToTimeSpan());
 

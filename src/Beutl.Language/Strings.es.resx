@@ -2456,6 +2456,24 @@ Ejemplo: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Output_ExportingProfile" xml:space="preserve">
     <value>Exportando {0} de {1}: {2}</value>
   </data>
+  <data name="OutputQueue" xml:space="preserve">
+    <value>Cola de salida</value>
+  </data>
+  <data name="OutputQueue_Description" xml:space="preserve">
+    <value>Exporta los perfiles marcados de todas las escenas abiertas, uno tras otro.</value>
+  </data>
+  <data name="OutputQueue_Start" xml:space="preserve">
+    <value>Exportar todo</value>
+  </data>
+  <data name="OutputQueue_StartTip" xml:space="preserve">
+    <value>Exportar los perfiles marcados de todas las escenas abiertas ({0})</value>
+  </data>
+  <data name="OutputQueue_NoScenes" xml:space="preserve">
+    <value>No hay ninguna escena abierta.</value>
+  </data>
+  <data name="OutputQueue_NoCheckedProfiles" xml:space="preserve">
+    <value>No hay perfiles marcados</value>
+  </data>
   <data name="Output_KeepAwakeReason" xml:space="preserve">
     <value>Hay una exportación en curso</value>
   </data>
