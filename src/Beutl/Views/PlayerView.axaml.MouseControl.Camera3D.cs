@@ -1245,7 +1245,7 @@ public partial class PlayerView
         private void InvalidateFollowers()
         {
             foreach (IProperty follower in _followers)
-                ViewModel.InvalidateFollowerFrames(follower);
+                ViewModel.InvalidateElementFrames(follower);
             _followers.Clear();
         }
 
@@ -1297,8 +1297,10 @@ public partial class PlayerView
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
-                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
-                            RecordWheelStep(step);
+                        if (step is not null)
+                            InvalidateUncommittedFrames(editedWidth);
+                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth) && step is null)
+                            CommitEdit();
                     }
                 }
 
@@ -1327,21 +1329,27 @@ public partial class PlayerView
             }
             else
             {
+                if (step is not null)
+                    InvalidateUncommittedFrames(editedPosition, editedTarget);
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
-                if (wrote)
-                    RecordWheelStep(step);
+                if (wrote && step is null)
+                    CommitEdit();
             }
 
             e.Handled = true;
         }
 
-        private void RecordWheelStep(IDisposable? step)
+        // Nothing commits until the wheel rests, so the frames go now, before the write queues a render.
+        private void InvalidateUncommittedFrames(params ReadOnlySpan<IProperty?> edited)
         {
-            if (step is null)
-                CommitEdit();
-            else
-                InvalidateFollowers();
+            foreach (IProperty? property in edited)
+            {
+                if (property is not null)
+                    ViewModel.InvalidateElementFrames(property);
+            }
+
+            InvalidateFollowers();
         }
 
         public void OnKeyDown(KeyEventArgs e)
