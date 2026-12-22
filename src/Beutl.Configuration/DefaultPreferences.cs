@@ -3,6 +3,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Configuration;
 
@@ -29,6 +31,8 @@ public sealed class DefaultPreferences : IPreferences
 
     private readonly ConcurrentDictionary<string, string> _preferences = new();
     private readonly string _filePath;
+    // Set when the file is there but cannot be read: this instance starts empty and never writes over it.
+    private bool _unreadable;
     // Keeps the threads of this process out of each other's read and write of the file. The lock file alone does not:
     // a Store goes on without it when it cannot be taken.
     private readonly object _storeGate = new();
@@ -66,6 +70,9 @@ public sealed class DefaultPreferences : IPreferences
                 _preferences.TryRemove(key, out _);
             else
                 _preferences[key] = value;
+
+            if (_unreadable)
+                return;
 
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
 
@@ -129,6 +136,12 @@ public sealed class DefaultPreferences : IPreferences
         }
         catch (JsonException)
         {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _unreadable = true;
+            Log.CreateLogger<DefaultPreferences>()
+                .LogWarning(ex, "Could not read the preferences, so they are not saved this session.");
         }
     }
 

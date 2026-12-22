@@ -41,12 +41,12 @@ internal sealed partial class ColorPaletteService
     internal const int MaxRecentColors = 20;
 
     private readonly ILogger _logger = Log.CreateLogger<ColorPaletteService>();
-    private readonly IPreferences? _preferences;
+    private readonly IPreferences _preferences;
     private IProjectColorPaletteHost? _projectHost;
     private ImmutableArray<Color> _recentColors;
     private ImmutableArray<ColorPalette> _userPalettes;
 
-    internal ColorPaletteService(IPreferences? preferences)
+    internal ColorPaletteService(IPreferences preferences)
     {
         _preferences = preferences;
         _recentColors = LoadRecentColors();
@@ -245,34 +245,13 @@ internal sealed partial class ColorPaletteService
         return index >= 0 && index < count;
     }
 
-    // Avoids poisoning the shared service when the preferences cannot be read.
-    internal static ColorPaletteService CreateDefault()
-    {
-        try
-        {
-            return new ColorPaletteService(Preferences.Default);
-        }
-        catch (Exception ex)
-        {
-            Log.CreateLogger<ColorPaletteService>()
-                .LogWarning(ex, "Failed to resolve preferences; the palettes will not persist this session");
-            return new ColorPaletteService(preferences: null);
-        }
-    }
-
     // Moves between scopes, writing the destination before the source, so that a failed write never loses what
     // moves: a failed first write changes nothing, and a failed second one takes the destination back. Should that
-    // fail too, the moved part is in both scopes rather than in neither. Without preferences the user's palettes
-    // last this session only, so nothing moves out of the project, which would lose it on the next start.
+    // fail too, the moved part is in both scopes rather than in neither.
     private bool Transfer(
         PaletteScope from, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editFrom,
         PaletteScope to, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editTo)
     {
-        if (from == PaletteScope.Project && _preferences == null)
-        {
-            return false;
-        }
-
         ImmutableArray<ColorPalette> previousTarget = GetPalettes(to);
         ImmutableArray<ColorPalette> source = editFrom(GetPalettes(from));
         if (!SetPalettes(to, editTo(previousTarget)))
@@ -344,7 +323,7 @@ internal sealed partial class ColorPaletteService
 
     private JsonNode? Load(string key)
     {
-        string? json = _preferences?.Get<string?>(key, null);
+        string? json = _preferences.Get<string?>(key, null);
         if (string.IsNullOrEmpty(json))
         {
             return null;
@@ -363,14 +342,9 @@ internal sealed partial class ColorPaletteService
 
     // False when the preferences could not be written. They can hold a value they failed to write, as
     // DefaultPreferences does, and write it with the next key that saves, so a failed write puts the previous value
-    // back. Without preferences the service keeps the palettes for this session only, as CreateDefault says.
+    // back.
     private bool Save(string key, string json)
     {
-        if (_preferences == null)
-        {
-            return true;
-        }
-
         string? previous = _preferences.Get<string?>(key, null);
         try
         {
