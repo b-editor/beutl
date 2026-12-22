@@ -1,12 +1,12 @@
-﻿using System.Runtime.CompilerServices;
-
-namespace Beutl.Graphics.Rendering;
+﻿namespace Beutl.Graphics.Rendering;
 
 internal sealed class RenderRequestResourceRegistry : IDisposable
 {
     private static readonly object s_ownedTombstone = new();
     private static readonly object s_borrowedTombstone = new();
-    private readonly ConditionalWeakTable<object, object> _tombstones = new();
+    // A render request commonly registers several hundred resources (about 449 per frame in the preview scene
+    // measured for #5466). Sizing the table for one allocation avoids rehashing while the registry is alive.
+    private readonly WeakKeyTable<object, object> _tombstones = new(1024);
     private readonly List<RenderResource> _resources = [];
     private bool _disposed;
 
@@ -255,5 +255,5 @@ internal sealed class RenderRequestResourceRegistry : IDisposable
     }
 
     private void MarkBorrowed(object value)
-        => _ = _tombstones.GetValue(value, static _ => s_borrowedTombstone);
+        => _ = _tombstones.TryAdd(value, s_borrowedTombstone);
 }
