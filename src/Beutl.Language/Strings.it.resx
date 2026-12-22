@@ -4902,12 +4902,6 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Il repository o il token di accesso ha un ID non valido.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Inserire un nome di token di accesso di massimo 80 caratteri, senza caratteri di controllo.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Scegliere l'accesso in lettura o in scrittura per il token.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl ha restituito un URL Git non valido per questo repository.</value>
   </data>

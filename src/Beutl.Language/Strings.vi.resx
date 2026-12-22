@@ -4902,12 +4902,6 @@ khi bật ghi lịch sử.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Kho lưu trữ hoặc mã thông báo truy cập có ID không hợp lệ.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Hãy nhập tên mã thông báo truy cập tối đa 80 ký tự, không có ký tự điều khiển.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Hãy chọn quyền đọc hoặc ghi cho mã thông báo.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl trả về URL Git không hợp lệ cho kho lưu trữ này.</value>
   </data>

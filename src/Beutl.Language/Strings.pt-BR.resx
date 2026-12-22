@@ -4902,12 +4902,6 @@ quando o registro do histórico está ativado.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>O repositório ou o token de acesso tem um ID inválido.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Digite um nome de token de acesso de até 80 caracteres, sem caracteres de controle.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Escolha acesso de leitura ou de gravação para o token.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>O Beutl retornou uma URL Git inválida para este repositório.</value>
   </data>

@@ -21,8 +21,8 @@ public sealed class HostedGitRepositoryServiceTests
     internal static GitRepositorySummary Repository(string name = "Sample")
         => new(RepositoryId, name, $"{BeutlApiApplication.BaseUrl}/api/v3/git/{RepositoryId}.git", Now, Now);
 
-    internal static CreatedGitAccessToken Token(string scope = "write")
-        => new() { Id = TokenId, Name = "Beutl Desktop", Scope = scope, Hint = "…oken", CreatedAt = Now, Token = AccessToken };
+    internal static CreatedGitAccessToken Token()
+        => new() { Id = TokenId, Token = AccessToken };
 
     internal static BeutlApiApplication CreateApp(HttpClient http)
         => new(http, new ExtensionProvider(new ExtensionConfig()), new ViewConfig(), new UpdateConfig());
@@ -57,33 +57,16 @@ public sealed class HostedGitRepositoryServiceTests
             if (request.Method == HttpMethod.Delete)
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
 
-            if (request.Method is { } method && (method == HttpMethod.Post || method == HttpMethod.Patch))
+            if (request.Method == HttpMethod.Post)
             {
                 using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync());
                 var fields = body.RootElement;
-                if (path.EndsWith("/tokens", StringComparison.Ordinal))
-                {
-                    Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Backup"));
-                    Assert.That(fields.GetProperty("scope").GetString(), Is.EqualTo("read"));
-                    return Json(Token("read"), HttpStatusCode.Created);
-                }
-                if (method == HttpMethod.Post)
-                {
-                    Assert.That(fields.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
-                    Assert.That(fields.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
-                    Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Sample"));
-                    return Json(Repository(), HttpStatusCode.Created);
-                }
-
-                Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Renamed"));
-                return Json(Repository("Renamed"));
+                Assert.That(fields.GetProperty("creationId").GetString(), Is.EqualTo(creationId.ToString("D")));
+                Assert.That(fields.GetProperty("ownerId").GetString(), Is.EqualTo("owner"));
+                Assert.That(fields.GetProperty("name").GetString(), Is.EqualTo("Sample"));
+                return Json(Repository(), HttpStatusCode.Created);
             }
 
-            if (path.EndsWith("/tokens", StringComparison.Ordinal))
-                return Json(new GitAccessTokenListResponse([new GitAccessTokenSummary
-                {
-                    Id = TokenId, Name = "Backup", Scope = "read", Hint = "…oken", CreatedAt = Now, LastUsedAt = Now,
-                }]));
             return path == "/api/v3/repos"
                 ? Json(new GitRepositoryListResponse([Repository()]))
                 : Json(Repository());
@@ -95,18 +78,10 @@ public sealed class HostedGitRepositoryServiceTests
         Assert.That(await service.ListAsync(), Is.EqualTo(new[] { Repository() }));
         Assert.That(await service.CreateAsync(" Sample ", creationId, owner), Is.EqualTo(Repository()));
         Assert.That(await service.GetAsync(id), Is.EqualTo(Repository()));
-        Assert.That(await service.RenameAsync(id, "Renamed"), Is.EqualTo(Repository("Renamed")));
-        Assert.That((await service.ListTokensAsync(id)).Single().LastUsedAt, Is.EqualTo(Now));
-        var token = await service.CreateTokenAsync(id, new CreateGitAccessTokenRequest(" Backup ", "read"));
-        Assert.That(token.Token, Is.EqualTo(AccessToken));
-        Assert.That(token.ToString(), Does.Not.Contain(AccessToken));
-        await service.RevokeTokenAsync(id, Guid.Parse(TokenId));
         await service.DeleteAsync(id, CancellationToken.None, owner);
         Assert.That(observed, Is.EqualTo(new[]
         {
             "GET /api/v3/repos", "POST /api/v3/repos", $"GET /api/v3/repos/{RepositoryId}",
-            $"PATCH /api/v3/repos/{RepositoryId}", $"GET /api/v3/repos/{RepositoryId}/tokens",
-            $"POST /api/v3/repos/{RepositoryId}/tokens", $"DELETE /api/v3/repos/{RepositoryId}/tokens/{TokenId}",
             $"DELETE /api/v3/repos/{RepositoryId}",
         }));
     }
@@ -264,7 +239,7 @@ public sealed class HostedGitRepositoryServiceTests
     [TestCase(409, "Access token limit reached", false, HostedGitError.TokenLimit)]
     [TestCase(409, "The authenticated account changed; retry with the original account", true, HostedGitError.AccountChanged)]
     [TestCase(409, "Repository creation identifier conflicts with an existing repository", true, HostedGitError.Conflict)]
-    public async Task Known_errors_have_localized_details(int status, string message, bool collection, HostedGitError expected)
+    public async Task Known_errors_have_localized_details(int status, string message, bool collection, object expected)
     {
         using var http = new HttpClient(new DelegateHttpHandler(_ => Json(new { message }, (HttpStatusCode)status)));
         await using var app = CreateApp(http);
@@ -326,6 +301,7 @@ public sealed class HostedGitRepositoryServiceTests
             }, cancellation.Token));
 
         Assert.That(failure, canceled ? Is.InstanceOf<OperationCanceledException>() : Is.TypeOf<IOException>());
+        Assert.That(Token().ToString(), Does.Not.Contain(AccessToken));
         Assert.That(calls, Is.EqualTo(new[] { HttpMethod.Post, HttpMethod.Delete }));
     }
 

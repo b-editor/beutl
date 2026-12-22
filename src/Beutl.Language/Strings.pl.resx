@@ -4902,12 +4902,6 @@ gdy zapisywanie historii jest włączone.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Repozytorium lub token dostępu ma nieprawidłowy identyfikator.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Wpisz nazwę tokenu dostępu o długości do 80 znaków, bez znaków sterujących.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Wybierz dla tokenu dostęp do odczytu lub zapisu.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl zwrócił nieprawidłowy adres URL Git dla tego repozytorium.</value>
   </data>

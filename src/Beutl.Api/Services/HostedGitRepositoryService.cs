@@ -9,7 +9,7 @@ using Refit;
 
 namespace Beutl.Api.Services;
 
-public enum HostedGitError
+internal enum HostedGitError
 {
     AuthenticationRequired,
     Unavailable,
@@ -21,7 +21,7 @@ public enum HostedGitError
     RequestFailed,
 }
 
-public sealed class HostedGitApiException : Exception
+internal sealed class HostedGitApiException : Exception
 {
     internal HostedGitApiException(HostedGitError error, string message, HttpStatusCode? statusCode = null)
         : base(message)
@@ -35,7 +35,7 @@ public sealed class HostedGitApiException : Exception
     public HttpStatusCode? StatusCode { get; }
 }
 
-public sealed class HostedGitRepositoryService : IBeutlApiResource
+internal sealed class HostedGitRepositoryService : IBeutlApiResource
 {
     private const int MaxNameLength = 80;
     public const int MaxThumbnailBytes = 1024 * 1024;
@@ -53,7 +53,7 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
             && !string.IsNullOrWhiteSpace(name)
             && !name.Any(static c => char.IsControl(c) || c is '/' or '\\');
 
-    public static string CreateDesktopTokenName()
+    private static string CreateDesktopTokenName()
         => CreateDesktopTokenName(Environment.MachineName);
 
     internal static string CreateDesktopTokenName(string machineName)
@@ -103,13 +103,6 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
         return SendAsync((auth, token) => _app.GitRepositories.Get(auth, id, token), cancellationToken, expectedUser);
     }
 
-    public Task<GitRepositorySummary> RenameAsync(Guid repositoryId, string name, CancellationToken cancellationToken = default)
-    {
-        string id = ValidateId(repositoryId);
-        var request = new RenameGitRepositoryRequest(ValidateName(name));
-        return SendAsync((auth, token) => _app.GitRepositories.Rename(auth, id, request, token), cancellationToken);
-    }
-
     public Task<GitRepositorySummary> SetKindAsync(
         Guid repositoryId, string kind, AuthenticatedUser expectedUser, CancellationToken cancellationToken = default)
     {
@@ -119,9 +112,6 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
         return SendAsync((auth, token) => _app.GitRepositories.SetKind(auth, id, request, token),
             cancellationToken, expectedUser);
     }
-
-    public Task DeleteAsync(Guid repositoryId, CancellationToken cancellationToken = default)
-        => DeleteAsync(repositoryId, cancellationToken, expectedUser: null);
 
     public Task DeleteAsync(Guid repositoryId, CancellationToken cancellationToken, AuthenticatedUser? expectedUser)
     {
@@ -225,31 +215,6 @@ public sealed class HostedGitRepositoryService : IBeutlApiResource
             throw new HostedGitApiException(HostedGitError.Unavailable, Strings.HostedGit_Unavailable);
         }
     }
-
-    public async Task<IReadOnlyList<GitAccessTokenSummary>> ListTokensAsync(
-        Guid repositoryId, CancellationToken cancellationToken = default)
-    {
-        string id = ValidateId(repositoryId);
-        return (await SendAsync((auth, token) => _app.GitRepositories.ListTokens(auth, id, token), cancellationToken)
-            .ConfigureAwait(false)).Tokens;
-    }
-
-    public Task<CreatedGitAccessToken> CreateTokenAsync(
-        Guid repositoryId, CreateGitAccessTokenRequest request, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        string id = ValidateId(repositoryId);
-        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > MaxNameLength || request.Name.Any(char.IsControl))
-            throw new ArgumentException(Strings.HostedGit_InvalidTokenName, nameof(request));
-        if (request.Scope is not ("read" or "write"))
-            throw new ArgumentException(Strings.HostedGit_InvalidTokenScope, nameof(request));
-
-        return SendAsync((auth, token) => _app.GitRepositories.CreateToken(auth, id, request with { Name = request.Name.Trim() }, token),
-            cancellationToken);
-    }
-
-    public Task RevokeTokenAsync(Guid repositoryId, Guid tokenId, CancellationToken cancellationToken = default)
-        => RevokeTokenAsync(ValidateId(repositoryId), ValidateId(tokenId), cancellationToken);
 
     // Keep the cleanup on the issuing account, including after cancellation of the original operation.
     public async Task<T> UseDesktopTokenAsync<T>(

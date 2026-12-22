@@ -4902,12 +4902,6 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>У репозитория или токена доступа недопустимый ID.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Введите название токена доступа длиной до 80 символов без управляющих символов.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Выберите для токена доступ на чтение или на запись.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl вернул недопустимый URL Git для этого репозитория.</value>
   </data>
