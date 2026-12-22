@@ -598,19 +598,11 @@ public class CustomFilterEffectContext
 
         sourceTarget.PrepareForSampling(
             RenderTargetSamplingIntent.SameContextTextureSampling(destinationTarget.RawValue.Context));
-        using SurfaceSnapshot.Lease sourceSnapshot = SurfaceSnapshot.Take(sourceTarget.Value);
-        SKImage? image = sourceSnapshot.Image;
-        if (image is null)
-        {
-            ThrowIfDeliveryReadbackFailure(Intent, source.Placement.DeviceBounds);
-            s_logger.LogWarning(
-                "The source surface could not be snapshotted for sampling ({Width}x{Height} px); the preview keeps the source pixels.",
-                source.Placement.DeviceBounds.Width,
-                source.Placement.DeviceBounds.Height);
-            return false;
-        }
+        using SurfaceSnapshot.Lease? sourceSnapshot = SurfaceSnapshot.TryTake(sourceTarget.Value);
+        if (sourceSnapshot is null)
+            return ReportSamplingFailure(source.Placement.DeviceBounds, s_logger);
 
-        using SKShader sourceShader = image.ToShader(x, y);
+        using SKShader sourceShader = sourceSnapshot.Image.ToShader(x, y);
         using SKShader mappedShader = CreateMappedInputShader(source, destination, sourceShader);
         use(state, mappedShader);
         return true;
