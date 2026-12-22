@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using Beutl.Editor.Services;
+using Beutl.Editor.VersionControl;
 using Beutl.Graphics;
 using Beutl.Graphics3D.Models;
 using Beutl.IO;
@@ -110,7 +111,11 @@ public sealed class MissingMediaService
             listed = value;
         }
 
-        return !string.IsNullOrWhiteSpace(listed) ? listed : folders.GetRemote(name);
+        string? remote = !string.IsNullOrWhiteSpace(listed) ? listed : folders.GetRemote(name);
+        // The remote is shown before the folder is downloaded and recorded in projects, so credentials stay out of it.
+        return string.IsNullOrWhiteSpace(remote)
+            ? null
+            : SharedMediaRepository.WithoutCredentials(remote.Trim());
     }
 
     public Task<IReadOnlyList<MissingMedia>> FindMissingAsync(Scene scene, CancellationToken token = default,

@@ -64,4 +64,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>此电脑上的 {0} 来自 {1}，但此项目记录的是 {2}。Beutl 将使用此电脑上的文件夹，并在下次保存时更新已保存的链接。</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>共享媒体文件夹“{0}”不在此计算机上。请从 {1} 下载到 {2}。</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>远程：{0}</value>
+  </data>
 </root>

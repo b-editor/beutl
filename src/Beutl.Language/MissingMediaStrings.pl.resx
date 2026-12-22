@@ -130,4 +130,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>{0} na tym komputerze pochodzi z {1}, ale ten projekt wskazuje na {2}. Beutl użyje folderu na tym komputerze i zaktualizuje zapisane połączenie przy następnym zapisie.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>Udostępniony folder mediów „{0}” nie istnieje na tym komputerze. Pobierz go z {1} do {2}.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Zdalny: {0}</value>
+  </data>
 </root>

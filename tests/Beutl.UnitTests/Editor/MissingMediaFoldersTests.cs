@@ -1,4 +1,5 @@
-﻿using Beutl.Editor;
+﻿using System.Text.Json.Nodes;
+using Beutl.Editor;
 using Beutl.Graphics;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -92,6 +93,59 @@ public class MissingMediaFoldersTests
         var service = new MissingMediaService(_ => false, new DecoderRegistry(new()));
 
         Assert.That(service.FindMissingFolders(scene), Is.Empty);
+    }
+
+    [Test]
+    public void The_remote_of_an_absent_folder_comes_from_the_project_without_credentials()
+    {
+        string defaultRoot = Path.Combine(_root, "default");
+        string absent = Path.Combine(_root, "footage");
+        string projectDir = Path.Combine(_root, "project");
+        string projectPath = Path.Combine(projectDir, "Video.bep");
+        string scenePath = Path.Combine(projectDir, "Scene", "Scene.scene");
+        string elementPath = Path.Combine(projectDir, "Scene", "element.belm");
+        var folders = new SharedMediaFolders([new("footage", absent)], defaultRoot);
+        var project = new Project
+        {
+            Uri = UriHelper.CreateFromPath(projectPath),
+            SharedMediaFolders = folders,
+        };
+        var scene = new Scene(64, 64, "Scene") { Uri = UriHelper.CreateFromPath(scenePath) };
+        project.Items.Add(scene);
+        var element = new Element
+        {
+            Uri = UriHelper.CreateFromPath(elementPath),
+            Length = { Value = MediaTime.FromSeconds(1) },
+        };
+        element.Objects.Add(new SourceImage
+        {
+            Source = { Value = ImageSource.Open(Path.Combine(absent, "logo.png")) },
+        });
+        scene.Children.Add(element);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        JsonObject json = JsonNode.Parse(File.ReadAllText(projectPath))!.AsObject();
+        json["sharedMediaFolders"] = new JsonObject
+        {
+            ["footage"] = "https://user:token@example.com/media.git",
+        };
+        File.WriteAllText(projectPath, json.ToJsonString());
+
+        Project restored;
+        using (SharedMediaFolders.Use(folders))
+        {
+            restored = CoreSerializer.RestoreFromUri<Project>(project.Uri!);
+        }
+
+        Scene restoredScene = restored.Items.OfType<Scene>().Single();
+        var service = new MissingMediaService(_ => false, new DecoderRegistry(new()));
+        MissingMediaFolder folder = service.FindMissingFolders(restoredScene).Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(folder.Name, Is.EqualTo("footage"));
+            Assert.That(folder.ExpectedLocation, Is.EqualTo(absent));
+            Assert.That(folder.Remote, Is.EqualTo("https://example.com/media.git"));
+        });
     }
 
     private static (Project Project, Scene Scene) CreateProject(

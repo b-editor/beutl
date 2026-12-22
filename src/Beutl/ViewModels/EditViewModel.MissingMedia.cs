@@ -260,9 +260,12 @@ public sealed partial class EditViewModel : IMediaRepairHost
             MissingMediaStrings.ChooseFolder,
             () => _ = ChooseSharedMediaFolderAsync(folder.Name),
             DismissOnInvoke: false));
+        string message = folder.Remote is { } listedRemote
+            ? string.Format(MissingMediaStrings.SharedMediaFolderMissingWithRemote, folder.Name, listedRemote, folder.ExpectedLocation)
+            : string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name);
         this.GetRequiredService<INotificationService>().Show(new Beutl.Services.Notification(
             Strings.SharedMediaFolder,
-            string.Format(MissingMediaStrings.SharedMediaFolderMissing, folder.Name),
+            message,
             NotificationType.Warning,
             Expiration: Timeout.InfiniteTimeSpan,
             OnClose: () =>

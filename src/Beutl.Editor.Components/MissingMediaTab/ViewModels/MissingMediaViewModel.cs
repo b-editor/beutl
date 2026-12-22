@@ -100,6 +100,9 @@ public sealed class MissingMediaFolderRowViewModel
         Name = folder.Name;
         ExpectedLocation = folder.ExpectedLocation;
         Remote = folder.Remote;
+        RemoteText = folder.Remote is { } remote
+            ? string.Format(MissingMediaStrings.RemoteLabel, remote)
+            : null;
         FileCount = fileCount;
         FileCountText = string.Format(MissingMediaStrings.FilesCount, fileCount);
     }
@@ -109,6 +112,10 @@ public sealed class MissingMediaFolderRowViewModel
     public string ExpectedLocation { get; }
 
     public string? Remote { get; }
+
+    public string? RemoteText { get; }
+
+    public bool HasRemote => RemoteText is not null;
 
     public bool CanClone => Remote is not null;
 

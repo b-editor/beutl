@@ -76,6 +76,9 @@
                                                               Kind="Caution"
                                                               Text="{x:Static lang:MissingMediaStrings.FolderNotOnThisComputer}" />
                                     </Grid>
+                                    <TextBlock Name="MissingMediaFolderRemote" Classes="secondary" Text="{Binding RemoteText}"
+                                               IsVisible="{Binding HasRemote}"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RemoteText}" />
                                     <StackPanel Orientation="Horizontal" Spacing="4">
                                         <DropDownButton Name="CloneFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4"
                                                         IsVisible="{Binding CanClone}">

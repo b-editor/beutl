@@ -130,4 +130,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>{0} trên máy tính này đến từ {1}, nhưng dự án này ghi {2}. Beutl sẽ dùng thư mục trên máy tính này và cập nhật liên kết đã lưu ở lần lưu tiếp theo.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>Thư mục phương tiện chia sẻ "{0}" không có trên máy tính này. Tải xuống từ {1} đến {2}.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Từ xa: {0}</value>
+  </data>
 </root>

@@ -1,8 +1,11 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.MissingMediaTab.ViewModels;
+using Beutl.Editor.Components.MissingMediaTab.Views;
 using Beutl.Graphics;
 using Beutl.Language;
 using Beutl.Media.Source;
@@ -187,7 +190,11 @@ public sealed class SharedMediaFolderNoticeTests
             {
                 fixture.Editor.NotifyMissingMedia();
                 await fixture.Editor.WaitForMissingMediaAsync();
-                string folderMessage = string.Format(MissingMediaStrings.SharedMediaFolderMissing, "footage");
+                string folderMessage = string.Format(
+                    MissingMediaStrings.SharedMediaFolderMissingWithRemote,
+                    "footage",
+                    origin,
+                    fixture.Footage);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(notification => notification.Message == folderMessage),
                     TimeSpan.FromSeconds(30),
@@ -396,6 +403,77 @@ public sealed class SharedMediaFolderNoticeTests
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
             if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Folder_notice_and_missing_media_row_show_the_listed_remote_without_credentials()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(
+            autoCommitOnSave: false,
+            autoCommitOnClose: false,
+            useLfsWhenAvailable: false);
+        string work = Directory.CreateTempSubdirectory("beutl-shared-remote-label-").FullName;
+        const string Listed = "https://user:token@github.com/example/footage.git";
+        const string Remote = "https://github.com/example/footage.git";
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        try
+        {
+            SharedMediaFolderCloneFixture fixture = await PrepareAsync(
+                git.GitPath,
+                work,
+                "SharedRemoteLabel",
+                [("logo.png", Png)],
+                (scene, editor, footage) =>
+                {
+                    using (editor.HistoryManager.SuppressRecording())
+                        AddImageElement(scene, Path.Combine(footage, "logo.png"));
+                },
+                gitOrigin: null,
+                listedRemote: Listed);
+            fixture.Editor.NotifyMissingMedia();
+            await fixture.Editor.WaitForMissingMediaAsync();
+            string expectedMessage = string.Format(
+                MissingMediaStrings.SharedMediaFolderMissingWithRemote,
+                "footage",
+                Remote,
+                Path.TrimEndingDirectorySeparator(fixture.Footage));
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () => notifications.All.Any(notification => notification.Message == expectedMessage),
+                TimeSpan.FromSeconds(30),
+                "The absent folder notice did not show the listed remote.");
+
+            using var viewModel = new MissingMediaViewModel(fixture.Editor);
+            MissingMediaFolderRowViewModel folderRow = viewModel.FolderRows.Single();
+            var view = new MissingMediaView { DataContext = viewModel };
+            var window = new Window { Content = view, Width = 480, Height = 600 };
+            try
+            {
+                window.Show();
+                HeadlessTestHelpers.Render(3);
+                Border rowView = view.GetVisualDescendants().OfType<Border>()
+                    .Single(border => border.Name == "MissingMediaFolderRow");
+                TextBlock remoteText = rowView.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(text => text.Name == "MissingMediaFolderRemote");
+                string expectedRemoteText = string.Format(MissingMediaStrings.RemoteLabel, Remote);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(folderRow.Remote, Is.EqualTo(Remote));
+                    Assert.That(folderRow.RemoteText, Is.EqualTo(expectedRemoteText));
+                    Assert.That(remoteText.Text, Is.EqualTo(expectedRemoteText));
+                    Assert.That(remoteText.IsEffectivelyVisible, Is.True);
+                    Assert.That(remoteText.Text, Does.Not.Contain("token"));
+                    Assert.That(expectedMessage, Does.Not.Contain("token"));
+                });
+            }
+            finally
+            {
+                window.Close();
+            }
+        }
+        finally
+        {
+            await CleanupAsync(work);
         }
     }
 }
