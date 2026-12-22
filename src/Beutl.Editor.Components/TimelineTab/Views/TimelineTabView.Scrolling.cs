@@ -30,6 +30,10 @@ public sealed partial class TimelineTabView
     // The scale a fit last showed.
     private float _fitScale;
 
+    // Pinch events report the scale accumulated over a gesture, so each surface keeps its last value.
+    private double _contentPinchScale = 1.0;
+    private double _rulerPinchScale = 1.0;
+
     private void PaneScroll_ScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
         ContentScroll.Offset = ContentScroll.Offset.WithY(PaneScroll.Offset.Y);
@@ -100,6 +104,40 @@ public sealed partial class TimelineTabView
         }
 
         e.Handled = true;
+    }
+
+    private void ContentScroll_Pinch(object? sender, PinchEventArgs e)
+        => OnTimelinePinch(ContentScroll, ref _contentPinchScale, e);
+
+    private void RulerBar_Pinch(object? sender, PinchEventArgs e)
+        => OnTimelinePinch(RulerBar, ref _rulerPinchScale, e);
+
+    private void OnPinchEnded(object? sender, PinchEndedEventArgs e) => ResetPinchScale();
+
+    private void OnTimelinePinch(Visual owner, ref double previousScale, PinchEventArgs e)
+    {
+        e.Handled = true;
+        if (ViewModel is not { } viewModel) return;
+
+        double scale = e.Scale;
+        if (!double.IsFinite(scale) || scale <= 0) return;
+
+        double factor = scale / previousScale;
+        previousScale = scale;
+        if (!double.IsFinite(factor) || factor <= 0 || factor == 1) return;
+
+        // ScaleOrigin is relative to the control that holds the recognizer, not to the timeline panel.
+        Point? mapped = owner.TranslatePoint(e.ScaleOrigin, TimelinePanel);
+        if (mapped is not { } origin || !double.IsFinite(origin.X)) return;
+
+        StopZooming();
+        UpdateZoom(viewModel, factor, origin.X);
+    }
+
+    private void ResetPinchScale()
+    {
+        _contentPinchScale = 1.0;
+        _rulerPinchScale = 1.0;
     }
 
     private void ZoomClick(object? sender, RoutedEventArgs e)
