@@ -110,8 +110,20 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     {
         if (editor is not EditViewModel { Scene: { } scene })
             return null;
-        Uri? uri = scene.FindHierarchicalParent<Project>()?.Uri ?? scene.Uri;
-        return uri is { IsFile: true } ? new AgentTabViewModel(this, editor, Path.GetFullPath(uri.LocalPath)) : null;
+        Project? project = scene.FindHierarchicalParent<Project>();
+        Uri? uri = project?.Uri ?? scene.Uri;
+        if (uri is not { IsFile: true })
+            return null;
+
+        string path = Path.GetFullPath(uri.LocalPath);
+        if (project is not null)
+        {
+            runtime.SetProjectScenes(path, project.Items.OfType<Scene>()
+                .Where(item => item.Uri is { IsFile: true })
+                .Select(item => item.Uri!.LocalPath));
+        }
+
+        return new AgentTabViewModel(this, editor, path);
     }
 
     public async Task OpenAiAgentSettingsAsync(Window owner)

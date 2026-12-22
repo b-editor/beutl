@@ -527,6 +527,38 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task ThreadsOfASceneEditedOnItsOwnJoinTheProjectThatHasIt()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-lone-scene-");
+        try
+        {
+            string scene = Path.Combine(directory.FullName, "Lone", "Lone.scene");
+            string project = Path.Combine(directory.FullName, "Edit", "Edit.bep");
+            WriteProjectFile(scene, Guid.NewGuid());
+            WriteProjectFile(project, Guid.NewGuid());
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(scene, "codex", "Before the project", AgentPermissionMode.Auto);
+            await new AgentDraftStore(directory.FullName).SaveByKeyAsync(scene, AgentDraftStore.Key(thread.Id), new AgentDraft("Unsent", []));
+            string own = store.ProjectDirectory(scene);
+
+            store.SetProjectScenes(project, [scene]);
+
+            Assert.That((await store.ListAsync(project)).Select(item => item.Id), Is.EqualTo(new[] { thread.Id }));
+            var draft = await new AgentDraftStore(directory.FullName).LoadByKeyAsync(project, AgentDraftStore.Key(thread.Id));
+            Assert.That(draft.Draft!.Prompt, Is.EqualTo("Unsent"));
+            Assert.That(Directory.Exists(own), Is.False);
+
+            // The scene can be edited on its own again, and its project takes what was written then too.
+            var later = await store.CreateAsync(scene, "codex", "On its own again", AgentPermissionMode.Auto);
+            Assert.That((await store.ListAsync(project)).Select(item => item.Id), Is.EquivalentTo(new[] { thread.Id, later.Id }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task MovesThreadsKeptUnderEachFormerPathIntoTheProjectFolder()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-project-move-");
