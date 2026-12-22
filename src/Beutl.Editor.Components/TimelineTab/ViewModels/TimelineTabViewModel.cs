@@ -678,10 +678,17 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             return new SnapResult(time, false);
         }
 
+        // Only an element that touches the reach has an edge in it. Scene order decides between equally near edges.
+        MediaTime reach = SnapHelper.GetReach(scale);
+        using var near = new PooledList<Element>();
+        SceneElementIndex index = Scene.ElementIndex;
+        index.Query(time - reach, time + reach, near);
+        near.Span.Sort(index.CompareSceneOrder);
+
         HashSet<Element>? leaving = moving?.Select(item => item.Model).ToHashSet();
         IEnumerable<Element> others = leaving is null
-            ? Scene.Children
-            : Scene.Children.Where(element => !leaving.Contains(element));
+            ? near
+            : near.Where(element => !leaving.Contains(element));
         IEnumerable<MediaTime> candidates = SnapHelper
             .CollectElementCandidates(others, exclude)
             .Concat(SnapHelper.CollectSceneCandidates(Scene, CurrentTime.Value));

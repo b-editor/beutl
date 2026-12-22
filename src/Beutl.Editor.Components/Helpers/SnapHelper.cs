@@ -8,9 +8,12 @@ public static class SnapHelper
 {
     private const double ThresholdPixel = 8;
 
+    // How far from a time a candidate still catches it.
+    internal static MediaTime GetReach(float scale) => ThresholdPixel.PixelToTime(scale);
+
     public static SnapResult Snap(MediaTime time, IEnumerable<MediaTime> candidates, float scale)
     {
-        MediaTime threshold = ThresholdPixel.PixelToTime(scale);
+        MediaTime threshold = GetReach(scale);
         MediaTime bestDelta = MediaTime.MaxValue;
         MediaTime? best = null;
 
