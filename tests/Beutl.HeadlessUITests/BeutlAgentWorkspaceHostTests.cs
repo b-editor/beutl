@@ -48,6 +48,36 @@ public sealed class BeutlAgentWorkspaceHostTests
     }
 
     [AvaloniaTest]
+    public async Task ATabOfAProjectTakesTheThreadsOfItsSceneEditedAlone()
+    {
+        await TestReset.ResetShellAsync();
+        string home = TestShell.NewWorkspace($"agent-lone-scene-{Guid.NewGuid():N}");
+        var config = new AiAgentConfig { StdioCommand = { Value = "test-mcp" } };
+        try
+        {
+            EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("agent-lone-scene");
+            string scene = editor.Scene.Uri!.LocalPath;
+            string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
+            await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+                UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "lone-scene-token",
+                registryDirectory: Path.Combine(home, "lone-scene-endpoint"));
+            await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
+            var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
+            // What a tab of the scene opened with no project keeps it under.
+            var thread = await runtime.CreateThreadAsync(scene, workspace.GetProviders()[1], "Alone", AgentPermissionMode.Auto);
+            Assert.That(await runtime.ListThreadsAsync(project), Is.Empty);
+
+            using var tab = workspace.CreateWorkspace(editor)!;
+
+            Assert.That((await runtime.ListThreadsAsync(project)).Select(item => item.Id), Is.EqualTo(new[] { thread.Id }));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task OpenTabsRefreshProvidersAndApplyDefaultsToNewThreads()
     {
         var (project, _, editor) = await TestShell.OpenNewSceneAsync("Agent Settings", 720, 480, 24,
