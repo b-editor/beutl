@@ -11,6 +11,8 @@ local build, how to test and format your changes, and the conventions we follow.
   [`global.json`](global.json) (`rollForward: latestFeature`). Install the
   matching SDK so the build resolves the same version CI uses.
 - **Git** with the ability to push a feature branch.
+- **Node.js 24** or later with **pnpm** or **npm** on `PATH`, to build the app
+  (see [external agent runtime](docs/development/external-agents.md)).
 - FFmpeg is **not** a build prerequisite: it runs as a separate
   `Beutl.FFmpegWorker` process reached over IPC, and is installed at runtime.
 

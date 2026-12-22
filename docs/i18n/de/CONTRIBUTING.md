@@ -12,6 +12,8 @@ formatieren und welche Konventionen wir befolgen.
   oder neuer festgelegt (`rollForward: latestFeature`). Installieren Sie das
   passende SDK, damit der Build dieselbe Version verwendet wie die CI.
 - **Git** mit der Möglichkeit, einen Feature-Branch zu pushen.
+- **Node.js 24** oder neuer mit **pnpm** oder **npm** im `PATH`, um die
+  Anwendung zu bauen (siehe [Laufzeit für externe Agenten](../../development/external-agents.md)).
 - FFmpeg ist **keine** Voraussetzung für den Build: Es läuft als separater
   Prozess `Beutl.FFmpegWorker`, der über IPC angesprochen wird, und wird zur
   Laufzeit installiert.

@@ -121,7 +121,7 @@ internal sealed class HdrOverlay : IDisposable
         return recorder.EndRecording();
     }
 
-    // Whether the copy follows what a visual draws, rather than at most where it lies.
+    // For tests: whether the copy follows what a visual draws, rather than at most where it lies.
     internal bool Follows(Visual visual) => _tracked.Contains(visual);
 
     public void Dispose()
