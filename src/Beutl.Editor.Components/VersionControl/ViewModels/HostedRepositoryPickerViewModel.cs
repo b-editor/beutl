@@ -3,6 +3,7 @@ using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Language;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -187,9 +188,9 @@ internal sealed class HostedRepositoryPickerViewModel : IDisposable
     private void UpdateFilter()
     {
         string? selectionId = SelectedRepository.Value?.Id ?? _preferredId?.ToString("D");
-        string search = Search.Value?.Trim() ?? string.Empty;
-        IReadOnlyList<GitRepositorySummary> filtered = search.Length == 0 ? _all
-            : _all.Where(repo => repo.Name.Contains(search, StringComparison.CurrentCultureIgnoreCase)).ToArray();
+        SearchWords words = SearchWords.Parse(Search.Value);
+        IReadOnlyList<GitRepositorySummary> filtered = words.IsEmpty ? _all
+            : _all.Where(repo => words.Match(repo.Name)).ToArray();
         Repositories.Value = filtered;
         SelectedRepository.Value = filtered.FirstOrDefault(repo => repo.Id == selectionId);
 

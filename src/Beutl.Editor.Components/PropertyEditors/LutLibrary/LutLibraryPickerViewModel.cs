@@ -161,11 +161,8 @@ internal sealed class LutLibraryPickerViewModel
     // Every word has to be in the file's name or folder.
     protected override Func<string, int?>? Search(string searchText)
     {
-        if (string.IsNullOrWhiteSpace(searchText))
-            return null;
-
-        string[] words = searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return text => words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)) ? 0 : null;
+        SearchWords words = SearchWords.Parse(searchText);
+        return words.IsEmpty ? null : text => words.Match(text) ? 0 : null;
     }
 
     private SearchablePickerEntry<string> CreateEntry(LutLibraryFile file)

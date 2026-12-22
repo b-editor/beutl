@@ -1,4 +1,5 @@
 ﻿using Beutl.Agents;
+using Beutl.Controls.PropertyEditors;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
@@ -89,15 +90,14 @@ internal sealed partial class AgentTabViewModel
     private void FilterThreadRows()
     {
         string? term = ThreadSearch?.Trim();
+        SearchWords words = SearchWords.Parse(term);
         var rows = _threadRows.Where(row => ShowArchived || !row.Thread.IsArchived);
         var filtered = rows.Where(row =>
         {
             _threadSnippets.TryGetValue(row.Thread.Id, out string? snippet);
             row.MatchSnippet = snippet;
             return string.IsNullOrEmpty(term) || snippet is not null
-                || row.Thread.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || row.ProviderName.Contains(term, StringComparison.CurrentCultureIgnoreCase)
-                || row.Thread.ProviderId.Contains(term, StringComparison.OrdinalIgnoreCase);
+                || words.Match(row.Thread.Title, row.ProviderName, row.Thread.ProviderId);
         }).ToArray();
         if (!FilteredThreads.SequenceEqual(filtered))
             FilteredThreads = filtered;

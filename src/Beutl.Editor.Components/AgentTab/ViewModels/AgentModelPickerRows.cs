@@ -1,4 +1,5 @@
 ﻿using Beutl.Agents;
+using Beutl.Controls.PropertyEditors;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -44,7 +45,9 @@ internal static class AgentModelPickerRows
         List<AgentModelDescriptor> candidates = [.. catalog.Where(model => model.Id != "default" || !model.IsProviderDefault)];
         candidates.Add(new AgentModelDescriptor("", AgentStrings.ModelProviderDefault, "", id, [], IsSecondary: candidates.Count >= 4));
 
-        AgentModelDescriptor[] matched = [.. candidates.Where(model => text.Length == 0 || Matches(model, text))];
+        SearchWords words = SearchWords.Parse(text);
+        AgentModelDescriptor[] matched =
+            [.. candidates.Where(model => words.Match(model.Id, model.DisplayName, model.ShortName, model.ResolvedModelId))];
         if (matched.Length == 0 && text.Length > 0)
             matched = [new AgentModelDescriptor(text, string.Format(AgentStrings.UseCustomModel, text), text, id, [])];
 
@@ -70,12 +73,6 @@ internal static class AgentModelPickerRows
         "ultra" => AgentStrings.EffortUltra,
         _ => level
     };
-
-    private static bool Matches(AgentModelDescriptor model, string search) =>
-        model.Id.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || model.DisplayName.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || model.ShortName.Contains(search, StringComparison.OrdinalIgnoreCase)
-        || model.ResolvedModelId?.Contains(search, StringComparison.OrdinalIgnoreCase) == true;
 }
 
 internal sealed record AgentModelProviderRow(AgentProviderChoice Provider, bool IsSelected)
