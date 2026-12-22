@@ -66,21 +66,11 @@ internal sealed partial class MacOSBrowserDownloadHandler
             CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (_saving) throw new InvalidOperationException("The native response can only be saved once.");
-            _saving = true;
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-            using var registration = cancellation.Token.Register(() =>
-            {
-                if (Dispatcher.UIThread.CheckAccess()) Dispose();
-                else Dispatcher.UIThread.Post(Dispose);
-            });
-            string? stagingDirectory = null;
-            try
+            return await BrowserMediaDownload.SaveStagedAsync(ref _saving, directory, async temporaryPath =>
             {
                 await _destinationReady.Task.WaitAsync(cancellation.Token);
                 cancellation.Token.ThrowIfCancellationRequested();
-                (stagingDirectory, string temporaryPath) = BrowserMediaDownload.CreateStagingPaths(directory);
-                Directory.CreateDirectory(stagingDirectory);
                 _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
                 _progressTimer.Tick += (_, _) =>
                 {
@@ -103,12 +93,13 @@ internal sealed partial class MacOSBrowserDownloadHandler
                 _progressTimer.Stop();
                 return await BrowserMediaDownload.PublishNativeFileAsync(temporaryPath, directory, _fileName!, IsGenerated, _charset,
                     cancellation.Token, _origin);
-            }
-            finally
-            {
-                _progressTimer?.Stop();
-                if (stagingDirectory != null && Directory.Exists(stagingDirectory)) Directory.Delete(stagingDirectory, true);
-            }
+            }, DisposeOnUIThread, () => _progressTimer?.Stop(), cancellation.Token);
+        }
+
+        private void DisposeOnUIThread()
+        {
+            if (Dispatcher.UIThread.CheckAccess()) Dispose();
+            else Dispatcher.UIThread.Post(Dispose);
         }
 
         public void Dispose()
