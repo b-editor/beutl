@@ -420,6 +420,78 @@ public sealed class OutputQueueTests
     }
 
     [AvaloniaTest]
+    public async Task A_scene_batch_and_the_app_queue_do_not_overlap_or_advance_after_stop()
+    {
+        await TestReset.ResetShellAsync();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("queue-overlap", 320, 180, reset: false);
+        var context = new QueueFakeOutputContext("scene-batch");
+        OutputProfileItem profile = OutputQueueTestHelpers.AddProfile(editor.OutputService, editor, context, true);
+        using var panel = new OutputQueueViewModel(TestShell.Editor);
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        OutputBatchRun sceneRun = editor.OutputService.StartCheckedRun()!;
+        try
+        {
+            Assert.That(editor.OutputService.CheckedRun.Value, Is.SameAs(sceneRun));
+            Assert.That(panel.StartAllChecked(), Is.Null,
+                "The app-level queue must not start a second batch while a scene batch is running.");
+            Assert.That(Messages(notifications, NotificationType.Warning),
+                Is.EqualTo(new[] { Strings.Output_WorkspaceBusy }));
+        }
+        finally
+        {
+            await EndAsync(sceneRun, [context]);
+        }
+
+        var appContext = new QueueFakeOutputContext("app-pending");
+        OutputProfileItem appProfile = OutputQueueTestHelpers.AddProfile(
+            editor.OutputService, editor, appContext, true);
+        OutputBatchRun appRun = panel.StartAllChecked()!;
+        try
+        {
+            await appContext.Started.WaitAsync(s_timeout);
+            Assert.That(editor.OutputService.StartCheckedRun(), Is.SameAs(appRun),
+                "Starting the scene's checked profiles while the app queue runs shares the active queue run.");
+            appContext.Finish();
+            await appRun.Completion.WaitAsync(s_timeout);
+        }
+        finally
+        {
+            await EndAsync(appRun, [context, appContext]);
+            appProfile.Dispose();
+            profile.Dispose();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Pin_changes_refresh_the_queue_panel_order()
+    {
+        await TestReset.ResetShellAsync();
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("queue-pin", 320, 180, reset: false);
+        OutputProfileItem alpha = OutputQueueTestHelpers.AddProfile(
+            editor.OutputService, editor, new QueueFakeOutputContext("alpha") { CompletesAtOnce = true }, true);
+        OutputProfileItem beta = OutputQueueTestHelpers.AddProfile(
+            editor.OutputService, editor, new QueueFakeOutputContext("beta") { CompletesAtOnce = true }, true);
+        using var panel = new OutputQueueViewModel(TestShell.Editor);
+        try
+        {
+            Assert.That(panel.Scenes[0].Profiles.Select(profile => profile.Name),
+                Is.EqualTo(new[] { "alpha", "beta" }));
+
+            Preferences.Default.Set(OutputPickerOrder.PinnedProfilesKey, "[\"beta\"]");
+            OutputPickerOrder.NotifyPinnedProfilesChanged();
+
+            Assert.That(panel.Scenes[0].Profiles.Select(profile => profile.Name),
+                Is.EqualTo(new[] { "beta", "alpha" }),
+                "The displayed order follows a pin change so it matches the order Start runs.");
+        }
+        finally
+        {
+            alpha.Dispose();
+            beta.Dispose();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_tool_window_extension_opens_the_queue_panel()
     {
         await TestReset.ResetShellAsync();

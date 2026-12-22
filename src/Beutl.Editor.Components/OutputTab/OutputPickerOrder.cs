@@ -9,6 +9,11 @@ internal static class OutputPickerOrder
 {
     internal const string PinnedProfilesKey = "OutputPicker.PinnedProfiles";
 
+    internal static event EventHandler? PinnedProfilesChanged;
+
+    internal static void NotifyPinnedProfilesChanged()
+        => PinnedProfilesChanged?.Invoke(null, EventArgs.Empty);
+
     // OrderBy is stable, so rows with the same name keep the order they came in.
     internal static IOrderedEnumerable<T> Sort<T>(IEnumerable<T> items, Func<T, bool> isPinned, Func<T, string> name)
     {

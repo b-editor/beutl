@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Collections.Specialized;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using Avalonia.Threading;
 using Beutl.ViewModels;
@@ -102,11 +103,55 @@ public sealed partial class EditorService
     // the tabs of the window have changed, which can make another scene able to leave.
     internal IObservable<Unit> DetachedScenesChanged => _detachedScenesChanged;
 
+    private readonly Dictionary<EditorTabItem, IDisposable> _tabContextSubscriptions = [];
+
     private void InitializeSceneWindows()
     {
         _tabItems.CollectionChanged += OnTabItemsChangedForSceneWindows;
-        _tabItems.CollectionChanged += (_, _) => NotifyOpenEditorsChanged();
+        _tabItems.CollectionChanged += OnTabContextsChanged;
+        foreach (EditorTabItem tab in _tabItems)
+            TrackTabContext(tab);
         SelectedTabItem.Subscribe(RememberSelection);
+    }
+
+    private void OnTabContextsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            foreach (IDisposable subscription in _tabContextSubscriptions.Values)
+                subscription.Dispose();
+
+            _tabContextSubscriptions.Clear();
+            foreach (EditorTabItem tab in _tabItems)
+                TrackTabContext(tab);
+        }
+        else
+        {
+            if (e.OldItems is not null)
+            {
+                foreach (EditorTabItem tab in e.OldItems)
+                {
+                    if (_tabContextSubscriptions.Remove(tab, out IDisposable? subscription))
+                        subscription.Dispose();
+                }
+            }
+
+            if (e.NewItems is not null)
+            {
+                foreach (EditorTabItem tab in e.NewItems)
+                    TrackTabContext(tab);
+            }
+        }
+
+        NotifyOpenEditorsChanged();
+    }
+
+    private void TrackTabContext(EditorTabItem tab)
+    {
+        if (_tabContextSubscriptions.ContainsKey(tab))
+            return;
+
+        _tabContextSubscriptions.Add(tab, tab.Context.Skip(1).Subscribe(_ => NotifyOpenEditorsChanged()));
     }
 
     // The scene in a window of its own whose tab this is, open or put aside.

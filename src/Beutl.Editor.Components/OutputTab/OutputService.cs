@@ -51,6 +51,9 @@ public sealed class OutputService : IDisposable
 
     internal IOutputRunHost RunHost => _runHost;
 
+    // Supplied by the app-level OutputQueueCoordinator so a scene batch and the queue cannot run together.
+    internal Func<OutputBatchRun?>? ActiveQueueRunProvider { get; set; }
+
     internal IReadOnlyReactiveProperty<int> CheckedCount => _checkedCount;
 
     // Notified when a listed profile is checked or unchecked, and on nothing else: not when profiles are added,
@@ -134,6 +137,11 @@ public sealed class OutputService : IDisposable
         if (_checkedRun.Value is { } active)
         {
             return active;
+        }
+
+        if (ActiveQueueRunProvider?.Invoke() is { } queued)
+        {
+            return queued;
         }
 
         OutputProfileItem[] profiles = OutputPickerOrder.SortProfiles(_items.Where(item => item.IsChecked.Value));

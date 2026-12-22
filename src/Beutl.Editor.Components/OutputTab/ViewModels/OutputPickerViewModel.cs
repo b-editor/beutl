@@ -103,6 +103,7 @@ public sealed class OutputPickerViewModel : IDisposable
                 else
                     _pinnedProfiles.Remove(profile.Context.Name.Value);
                 Save(PinnedProfilesKey, _pinnedProfiles);
+                OutputPickerOrder.NotifyPinnedProfilesChanged();
                 RebuildProfiles();
                 break;
             case OutputPresetItem preset:

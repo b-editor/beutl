@@ -6,6 +6,7 @@ using System.Reactive.Subjects;
 using Avalonia.Threading;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
+using Beutl.Language;
 using Beutl.Logging;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -31,6 +32,11 @@ internal sealed class OutputQueueCoordinator : IDisposable
     private readonly Subject<Unit> _changed = new();
     private OutputQueueSceneEntry[] _scenes = [];
     private bool _disposed;
+
+    internal OutputQueueCoordinator()
+    {
+        OutputPickerOrder.PinnedProfilesChanged += OnPinnedProfilesChanged;
+    }
 
     // Raised on the UI thread when an open scene, a profile or a check of one changes.
     internal IObservable<Unit> Changed => _changed;
@@ -72,6 +78,16 @@ internal sealed class OutputQueueCoordinator : IDisposable
 
         RefreshScenes();
         OutputQueueSceneEntry[] scenes = Volatile.Read(ref _scenes);
+        foreach (OutputQueueSceneEntry entry in scenes)
+        {
+            if (entry.Service.CheckedRun.Value is not null)
+            {
+                INotificationService warning = notifications ?? FindNotifications(scenes) ?? new NotificationService();
+                warning.ShowWarning(Strings.Output, Strings.Output_WorkspaceBusy);
+                return null;
+            }
+        }
+
         var profiles = new List<OutputProfileItem>();
         var hosts = new List<IOutputRunHost>();
         foreach (OutputQueueSceneEntry entry in scenes)
@@ -89,10 +105,7 @@ internal sealed class OutputQueueCoordinator : IDisposable
         if (profiles.Count == 0)
             return null;
 
-        notifications ??= scenes
-            .Select(static entry => entry.Editor.GetService<INotificationService>())
-            .FirstOrDefault(static service => service is not null)
-            ?? new NotificationService();
+        notifications ??= FindNotifications(scenes) ?? new NotificationService();
         IOutputOperationLeaseProvider leases = hosts.Count == 1
             ? hosts[0]
             : new CombinedLeaseProvider(hosts);
@@ -182,6 +195,10 @@ internal sealed class OutputQueueCoordinator : IDisposable
         if (unchanged)
             return;
 
+        OutputQueueSceneEntry[] previous = Volatile.Read(ref _scenes);
+        foreach (OutputQueueSceneEntry entry in previous)
+            entry.Service.ActiveQueueRunProvider = null;
+
         foreach (SceneWatch watch in _sceneWatches)
             watch.Dispose();
 
@@ -191,6 +208,7 @@ internal sealed class OutputQueueCoordinator : IDisposable
         {
             _openEditors.TryAdd(entry.Editor, 0);
             _sceneWatches.Add(new SceneWatch(this, entry));
+            entry.Service.ActiveQueueRunProvider = () => _run.Value;
         }
 
         Volatile.Write(ref _scenes, [.. entries]);
@@ -228,6 +246,7 @@ internal sealed class OutputQueueCoordinator : IDisposable
             return;
 
         _disposed = true;
+        OutputPickerOrder.PinnedProfilesChanged -= OnPinnedProfilesChanged;
         foreach (IDisposable subscription in _serviceSubscriptions.Values)
             subscription.Dispose();
 
@@ -237,10 +256,21 @@ internal sealed class OutputQueueCoordinator : IDisposable
             watch.Dispose();
 
         _sceneWatches.Clear();
+        foreach (OutputQueueSceneEntry entry in Volatile.Read(ref _scenes))
+            entry.Service.ActiveQueueRunProvider = null;
+
+        Volatile.Write(ref _scenes, []);
         _openEditors.Clear();
         _changed.Dispose();
         _run.Dispose();
     }
+
+    private static INotificationService? FindNotifications(OutputQueueSceneEntry[] scenes)
+        => scenes
+            .Select(static entry => entry.Editor.GetService<INotificationService>())
+            .FirstOrDefault(static service => service is not null);
+
+    private void OnPinnedProfilesChanged(object? sender, EventArgs e) => NotifyChanged();
 
     private sealed class SceneWatch : IDisposable
     {
