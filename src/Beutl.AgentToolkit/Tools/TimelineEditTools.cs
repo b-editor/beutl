@@ -185,28 +185,19 @@ public sealed partial class TimelineEditTools(
             return (result.Changed, result);
         }, cancellationToken);
 
-    private static Guid ReadElementId(string value)
-        => Guid.TryParse(value, out Guid id) && id != Guid.Empty
-            ? id
-            : throw ReconcileException.Rejected("Supply a valid element ID from read_document_summary.", value);
-
     private static Element ReadElement(Scene scene, string elementId)
     {
         Guid id = ReadElementId(elementId);
         return RequireElement(scene.Children.Where(element => element.Id.Value == id), id);
     }
 
-    internal static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked)
+    private static Element[] ReadElements(Scene scene, string[] elementIds, bool includeLinked)
     {
-        if (elementIds is not { Length: > 0 })
-            throw ReconcileException.Rejected("Supply at least one element ID.", nameof(elementIds));
-
-        var byId = scene.Children.ToLookup(element => element.Id.Value);
-        Guid[] ids = elementIds.Select(ReadElementId).Distinct().ToArray();
-        Element[] selected = ids.Select(id => RequireElement(byId[id], id)).ToArray();
+        Element[] selected = ReadElements(scene, elementIds);
         if (!includeLinked) return selected;
 
-        Element[] members = DuplicateHelper.FindWithGroupSiblings(scene, ids);
+        var byId = scene.Children.ToLookup(element => element.Id.Value);
+        Element[] members = DuplicateHelper.FindWithGroupSiblings(scene, selected.Select(element => element.Id.Value).ToArray());
         foreach (Element member in members)
         {
             Guid id = member.Id.Value;

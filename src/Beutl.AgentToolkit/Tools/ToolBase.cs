@@ -88,6 +88,22 @@ public abstract class ToolBase
         return element;
     }
 
+    protected static Guid ReadElementId(string value)
+        => Guid.TryParse(value, out Guid id) && id != Guid.Empty
+            ? id
+            : throw ReconcileException.Rejected("Supply a valid element ID from read_document_summary.", value);
+
+    // The elements the IDs name, each once.
+    protected static Element[] ReadElements(Scene scene, string[]? elementIds)
+    {
+        if (elementIds is not { Length: > 0 })
+            throw ReconcileException.Rejected("Supply at least one element ID from read_document_summary.", nameof(elementIds));
+
+        Guid[] ids = elementIds.Select(ReadElementId).Distinct().ToArray();
+        var byId = scene.Children.ToLookup(element => element.Id.Value);
+        return ids.Select(id => RequireElement(byId[id], id)).ToArray();
+    }
+
     protected static string[] ElementIds(IEnumerable<Element> elements)
         => elements.Select(element => element.Id.Value.ToString()).ToArray();
 

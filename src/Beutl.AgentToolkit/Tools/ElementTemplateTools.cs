@@ -6,7 +6,6 @@ using Beutl.Configuration;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
-using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using ModelContextProtocol.Server;
@@ -49,7 +48,7 @@ public sealed partial class ElementTemplateTools(
             {
                 IReadOnlyList<Element> elements = elementIds is null && session is LiveEditingSession liveSession
                     ? liveSession.Elements.GetSelectedElements()
-                    : ResolveElements(scene, elementIds);
+                    : ReadElements(scene, elementIds);
                 if (elements.Count == 0)
                     throw ReconcileException.Rejected("Select at least one element in the target editor or pass elementIds.", nameof(elementIds));
 
@@ -120,7 +119,7 @@ public sealed partial class ElementTemplateTools(
             }, cancellationToken);
 
             ElementDescription Describe(Scene scene) => ElementTemplateResolver.CreateDescription(
-                matches[0], ReadFrameTime(scene, timeSeconds), layer);
+                matches[0], ReadFrameTime(scene, timeSeconds, nameof(timeSeconds)), layer);
         });
 
     private IReadOnlyList<Element> AddToFileScene(Scene scene, ElementDescription description)
@@ -160,32 +159,6 @@ public sealed partial class ElementTemplateTools(
     {
         if (scene.Uri is { } uri)
             element.Uri = ElementFileNaming.GetUri(uri, element.Id.Value);
-    }
-
-    private static Element[] ResolveElements(Scene scene, string[]? elementIds)
-    {
-        if (elementIds is not { Length: > 0 })
-            throw ReconcileException.Rejected("Supply at least one element ID from read_document_summary.", nameof(elementIds));
-
-        var byId = scene.Children.ToLookup(element => element.Id.Value);
-        return elementIds.Select(value => ReadId(value, nameof(elementIds))).Distinct()
-            .Select(id => RequireElement(byId[id], id)).ToArray();
-    }
-
-    private static MediaTime ReadFrameTime(Scene scene, double seconds)
-    {
-        if (!double.IsFinite(seconds) || seconds < 0)
-            throw ReconcileException.Rejected("Supply finite, non-negative seconds.", "timeSeconds");
-
-        try
-        {
-            return MediaTime.FromSeconds(seconds).RoundToFrame(
-                scene.GetFrameRate(), MidpointRounding.AwayFromZero);
-        }
-        catch (OverflowException)
-        {
-            throw ReconcileException.Rejected("The time is outside the supported timeline range.", "timeSeconds");
-        }
     }
 
     private async ValueTask<ObjectTemplateItem?> SaveTemplateAsync(
