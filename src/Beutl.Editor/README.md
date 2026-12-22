@@ -40,6 +40,16 @@ Add new edit-pipeline services here, not in `Beutl.Editor.Components`. The View 
    The exception is `PropertyEditors/`: the Avalonia-free bases of the property editor view models, which extensions derive from.
 5. **`AutoSaveService` runs on the UI thread.** The editor calls it through the dispatcher after each history commit.
 
+## Background work that reads the document
+
+The UI thread writes the model. Work off that thread reads it in one of these ways:
+
+- **Display work that is redone after an edit** (thumbnails, waveforms) may read the live model through Reconcile, from an engine thread or the pool. If it fails, drop the result; the next request rebuilds it.
+- **Analysis whose result the user keeps** (BPM, cuts, silence) copies the values, or a `SceneSnapshot`, on the UI thread first. Only for a scene that cannot be copied does it compose on the owning thread, one window at a time, and it drops a result that `Scene.Edited` has made stale. `Services/ElementAudioComposition.cs` does this for audio.
+- **Saving** writes on workers and rewrites on the UI thread whatever was touched meanwhile.
+
+State that background work publishes arrives on the thread that wrote it; the receiver moves it to the UI thread.
+
 ## Tests
 
 Unit tests for this subtree live in `tests/Beutl.UnitTests/Editor*/` (NUnit). Add matching coverage whenever a new operation or service is introduced.

@@ -65,6 +65,20 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        // Decoding and analysis take as long as the recording is long, so they leave the caller's thread.
+        return new ValueTask<AudioRhythmAnalysis>(Task.Run(
+            () => AnalyzeFile(path, startSeconds, durationSeconds, expectedBpmMin, expectedBpmMax, cancellationToken),
+            cancellationToken));
+    }
+
+    private AudioRhythmAnalysis AnalyzeFile(
+        string path,
+        double? startSeconds,
+        double? durationSeconds,
+        double? expectedBpmMin,
+        double? expectedBpmMax,
+        CancellationToken cancellationToken)
+    {
         using AudioRhythmFile file = OpenAudioFile(path);
         SoundSource.Resource resource = file.Resource;
 
@@ -90,7 +104,7 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
 
         if (sampleLength <= 0)
         {
-            return ValueTask.FromResult(Empty(sampleRate, normalizedStartSeconds, 0));
+            return Empty(sampleRate, normalizedStartSeconds, 0);
         }
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -109,14 +123,13 @@ internal sealed class AudioRhythmAnalyzer(DecoderRegistry? decoders)
             float[] samples = stereo.GetChannelData(0).ToArray();
 
             cancellationToken.ThrowIfCancellationRequested();
-            AudioRhythmAnalysis zeroBased = AnalyzePcm(
+            return AnalyzePcm(
                 samples,
                 audio.SampleRate,
                 minBpm,
                 maxBpm,
                 normalizedStartSeconds,
                 cancellationToken);
-            return ValueTask.FromResult(zeroBased);
         }
     }
 

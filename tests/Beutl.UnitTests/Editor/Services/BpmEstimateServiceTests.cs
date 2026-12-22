@@ -59,6 +59,40 @@ public sealed class BpmEstimateServiceTests
         });
     }
 
+    // The thread that owns the scene is the UI thread: it neither composes the audio nor lets a later edit in.
+    [Test]
+    public async Task The_clip_is_composed_away_from_the_scenes_thread_as_it_was_when_asked()
+    {
+        (Scene scene, Element element) = CreateClip(CreateClickTrack(120, SourceSeconds));
+        var owner = new BusyContext();
+        SynchronizationContext? previous = SynchronizationContext.Current;
+        Task<BpmEstimate?> estimating;
+        SynchronizationContext.SetSynchronizationContext(owner);
+        try
+        {
+            estimating = BpmEstimateService.AnalyzeAsync(
+                scene, element, TestFonts.Manager, _decoders, CancellationToken.None);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        element.Objects.OfType<SourceSound>().Single().Gain.Value = 0;
+        element.Start.Value = MediaTime.FromSeconds(5);
+
+        BpmEstimate? estimate = await estimating.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(owner.Posted, Is.Zero);
+            Assert.That(estimate?.Bpm, Is.EqualTo(120).Within(1));
+            Assert.That(
+                Math.Abs(Math.IEEERemainder(ClipStartSeconds + (0.5 - TrimSeconds) - estimate!.Value.FirstBeatOffsetSeconds, 0.5)),
+                Is.LessThanOrEqualTo(1d / 30));
+        });
+    }
+
     [Test]
     public async Task A_clip_without_audio_is_not_analyzed()
     {
@@ -146,6 +180,16 @@ public sealed class BpmEstimateServiceTests
             Assert.That(BpmEstimateService.MapOffsetSeconds(-0.1, 0.5), Is.EqualTo(0.4).Within(1e-9));
             Assert.That(BpmEstimateService.MapOffsetSeconds(1, 0), Is.Zero);
         });
+    }
+
+    // A thread that takes nothing posted to it, as a UI thread held by something else.
+    private sealed class BusyContext : SynchronizationContext
+    {
+        private int _posted;
+
+        public int Posted => Volatile.Read(ref _posted);
+
+        public override void Post(SendOrPostCallback d, object? state) => Interlocked.Increment(ref _posted);
     }
 
     private (Scene Scene, Element Element) CreateClip(
