@@ -27,7 +27,9 @@ public sealed class SearchablePickerFlyout(ISearchablePickerViewModel viewModel)
         var pfp = new LibraryItemPickerFlyoutPresenter
         {
             ShowSearchBox = true,
-            NoResultsText = NoResultsText
+            NoResultsText = NoResultsText,
+            // Every item is listed, so ShowAll would have nothing to add.
+            CanShowAll = false
         };
 
         PreparePresenter?.Invoke(pfp);

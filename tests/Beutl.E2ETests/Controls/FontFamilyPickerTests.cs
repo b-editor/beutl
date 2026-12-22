@@ -286,6 +286,15 @@ public class FontFamilyPickerTests
     }
 
     [AvaloniaTest]
+    public void The_picker_has_no_button_to_list_more_fonts()
+    {
+        var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, s_families, TimeSpan.Zero);
+        using var host = PickerHost.Open(viewModel);
+
+        Assert.That(host.Find<ToggleButton>("ShowAllButton").IsEffectivelyVisible, Is.False);
+    }
+
+    [AvaloniaTest]
     public void Escape_in_the_search_box_cancels_the_picker()
     {
         var viewModel = new FontFamilyPickerFlyoutViewModel(TestFonts.Manager, s_families, TimeSpan.Zero);
