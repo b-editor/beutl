@@ -38,6 +38,8 @@ ignore:
   - "src/Beutl.Engine/Graphics/Backend/Vulkan/WindowsDisplayLuminance.cs"
   - "src/Beutl.Engine/Graphics/Backend/Vulkan/VulkanSwapchainRenderer.DeviceCalls.cs"
   - "src/Beutl/ViewModels/XAudio2AudioSink.cs"
+  # PageSession runs inside the CEF worker child process, which the test-host coverage collector cannot instrument.
+  - "src/Beutl.CefWorker/Hosting/PageSession.cs"
   - "src/Beutl.Engine/Graphics/Backend/Composite/CompositeContext.cs"
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalContext.cs"
   - "src/Beutl.Engine/Graphics/Backend/Metal/MetalVulkanTexture2D.cs"

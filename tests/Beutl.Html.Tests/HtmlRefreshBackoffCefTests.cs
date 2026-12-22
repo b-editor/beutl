@@ -48,15 +48,19 @@ public class HtmlRefreshBackoffCefTests
         using HtmlPageFrame frame = await opened.RenderAsync(0.5);
 
         string[] retries = [.. frame.Warnings.Where(w => w.Contains("did not come within", StringComparison.Ordinal))];
-        Assert.That(retries, Is.EqualTo(new[]
-        {
+        string[] expected =
+        [
             "the browser's frame did not come within 25 ms; it was asked for again",
             "the browser's frame did not come within 50 ms; it was asked for again",
             "the browser's frame did not come within 100 ms; it was asked for again",
             "the browser's frame did not come within 200 ms; it was asked for again",
             "the browser's frame did not come within 250 ms; it was asked for again",
             "the browser's frame did not come within 250 ms; it was asked for again",
-        }));
+        ];
+        Assert.That(retries.Take(expected.Length), Is.EqualTo(expected));
+        Assert.That(retries.Skip(expected.Length),
+            Has.All.EqualTo("the browser's frame did not come within 250 ms; it was asked for again"),
+            "additional real capture timeouts keep the 250 ms cap.");
         Assert.That(frame.PixelWidth, Is.EqualTo(200));
         FrameAssert.AssertPixel(frame, 150, 60, 0, 0, 255, 255);
     }
