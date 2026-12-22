@@ -658,12 +658,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         // Every editor of every window shares one frame cache budget, so clearing it for this export
         // makes room in the background tabs and in the other windows too.
         _editViewModel.EditorService.ClearAllEditorCaches();
-        foreach (EditorTabItem item in _editViewModel.EditorService.TabItems)
+        // An export prepares on a worker, and the tabs change on the UI thread.
+        EditViewModel[] editors = Dispatcher.UIThread.Invoke(() => _editViewModel.EditorService.TabItems
+            .Select(item => item.Context.Value)
+            .OfType<EditViewModel>()
+            .ToArray());
+        foreach (EditViewModel editViewModel in editors)
         {
-            if (item.Context.Value is EditViewModel editViewModel)
-            {
-                editViewModel.Renderer.Value.ClearAllCaches();
-            }
+            editViewModel.Renderer.Value.ClearAllCaches();
         }
     }
 
