@@ -5,7 +5,7 @@ namespace Beutl.Api.Clients;
 /// <summary>
 /// The kinds of repository Beutl Hosted Git keeps.
 /// </summary>
-public static class GitRepositoryKinds
+internal static class GitRepositoryKinds
 {
     /// <summary>
     /// A repository that holds a Beutl project.
