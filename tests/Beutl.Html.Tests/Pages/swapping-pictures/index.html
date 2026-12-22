@@ -1,0 +1,43 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #000; }
+  /* The layers cover the page; the one of the time is shown and the rest are hidden. */
+  .layer { position: absolute; inset: 0; visibility: hidden; background-size: cover; }
+  .word { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font: 700 120px sans-serif; color: #fff; }
+  /* The square whose color says the time. The frame of another time carries its own color, so a
+     capture of the frame before it is told from this square alone. */
+  #marker { position: fixed; left: 0; top: 0; width: 32px; height: 32px; z-index: 9; }
+</style>
+</head>
+<body>
+<div id="layers"></div>
+<div id="marker"></div>
+<script>
+  // The layers alternate between a large picture (p0.jpg to p7.jpg, which the test generates, with a
+  // bar of the picture's own color at the bottom) and a word, so half of the times the page shows a
+  // picture that the browser is still decoding and rastering when the frame is asked for.
+  var layers = document.getElementById('layers');
+  var marker = document.getElementById('marker');
+  var boxes = [];
+  for (var k = 0; k < 16; k++) {
+    var d = document.createElement('div');
+    d.className = 'layer';
+    if (k % 2 === 0) d.style.backgroundImage = 'url(p' + (k / 2) + '.jpg)';
+    else d.innerHTML = '<div class="word">WORD' + k + '</div>';
+    layers.appendChild(d);
+    boxes.push(d);
+  }
+  window.__hf = {
+    duration: 10,
+    seek: function (t) {
+      var i = Math.round(t * 10);
+      for (var k = 0; k < 16; k++) boxes[k].style.visibility = k === (i * 5) % 16 ? 'visible' : 'hidden';
+      marker.style.background = 'rgb(' + (i & 255) + ',' + ((i >> 8) & 255) + ',' + ((i * 37) & 255) + ')';
+    }
+  };
+</script>
+</body>
+</html>

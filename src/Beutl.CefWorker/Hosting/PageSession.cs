@@ -1187,11 +1187,18 @@ internal sealed class PageSession : IPageEvents
     private long _quietAt;
     // While positive, frames that come are ignored, as CEF sends none when it drops a request for the frame (see s_dropRefreshes).
     private int _testDropPaints;
+    // How many frames CEF has drawn since the page was opened, whether somebody waited for them or not (a paint that
+    // nobody waits for is dropped otherwise): the extra begin frame of PrepareNextFrameAsync is known to have drawn by it.
+    private int _paintCount;
     private long _slowestBarrierMilliseconds;
+    // Whether a barrier's frame has painted at all: a page whose frames carry damage paints from the barrier as a rule,
+    // and its paint that is still on its way is worth a moment (see PaintAsync); a page that has never painted from one
+    // draws nothing for its seeks.
+    private bool _barrierPaintSeen;
 
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
 
-    private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
+    private readonly record struct WatchState(string Doc, long Epoch, bool Stable, string Cause = "");
 
     private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings, WatchState Watch, long TimeoutTicks);
 
@@ -1542,9 +1549,18 @@ internal sealed class PageSession : IPageEvents
         _paintedWidth = 0;
         _exported = null;
         _requirePixels = requirePixels;
+        // Whether this seek changed the page from what was drawn last tells PaintAsync whether a frame is still coming
+        // at all: the frame of a changed page can still be being drawn, while a page that is as it was drawn holds the
+        // frame of this seek already. Only a state that the watch could read decides: a page that cannot be told has
+        // its own clock, whose damage the barrier's frame carries either way.
+        bool pageChanged = backdrop is not null
+            || (state is { Stable: true } drawn
+                && (!_paints.TryGetValue(selected, out PaintRecord lastPaint)
+                    || lastPaint.Epoch != drawn.Epoch
+                    || !string.Equals(lastPaint.Doc, drawn.Doc, StringComparison.Ordinal)));
         try
         {
-            await PaintAsync(ct);
+            await PaintAsync(pageChanged, ct);
             await PrepareNextFrameAsync();
         }
         finally
@@ -1661,16 +1677,19 @@ internal sealed class PageSession : IPageEvents
         try
         {
             bool stable = answer.GetProperty("stable").GetBoolean();
+            string cause = answer.TryGetProperty("cause", out JsonElement causeValue) && causeValue.ValueKind == JsonValueKind.String
+                ? causeValue.GetString() ?? ""
+                : "";
             if (s_trace)
             {
                 string said = stable
-                    ? $"the page is as it was: {(answer.GetProperty("cause").GetString() is { Length: > 0 } cause ? "no, " + cause : "yes")}"
+                    ? $"the page is as it was: {(cause is { Length: > 0 } ? "no, " + cause : "yes")}"
                     : $"the page cannot be told to be as it was: {answer.GetProperty("why").GetString()}";
                 WorkerLog.Information(said);
                 _warnings.Add(said);
             }
 
-            return new WatchState(answer.GetProperty("doc").GetString() ?? "", answer.GetProperty("epoch").GetInt64(), stable);
+            return new WatchState(answer.GetProperty("doc").GetString() ?? "", answer.GetProperty("epoch").GetInt64(), stable, cause);
         }
         catch (KeyNotFoundException)
         {
@@ -2004,35 +2023,128 @@ internal sealed class PageSession : IPageEvents
     }
 
     [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
-    private async Task PaintAsync(CancellationToken ct)
+    private async Task PaintAsync(bool pageChanged, CancellationToken ct)
     {
         var deadline = Stopwatch.StartNew();
         using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
 
-        // Paint callbacks have no request id. Ignore the barrier's paints until a frame is asked for.
-        _paint = null;
+        // For a page whose picture does not move, the paint of the barrier's begin frame is the frame of this seek
+        // (#5958): one begin frame commits, activates and draws what the seek changed (see CefHost), where the frame the
+        // browser holds can still be the one before while a large picture the seek changed to is being drawn. So the
+        // paints are taken from here on, and the frame the browser holds is asked for only when the barrier drew nothing.
+        // The paints of a page whose picture moves are not taken for the frame at all: its browser can be stuck on a
+        // frame and got going again, where the paint that arrives is the picture that was active before the seek, and a
+        // frame that the page has nothing to draw for draws nothing at all; its frame is the one that the browser holds,
+        // which the loop below asks for (#5826, #5931).
+        int drop = s_dropRefreshes;
+        TaskCompletionSource? barrierPaints = _movingPicture
+            ? null
+            : new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _paint = barrierPaints;
+        _testDropPaints = drop;
+        if (drop > 0)
+        {
+            drop--;
+        }
 
         // A browser that was got going again has dropped the frame it was drawing, and the barrier can be over before the frame of the
         // seek is drawn: a second one says that it is.
-        if (await RunBarrierAsync(deadline, ct))
+        bool restarted = await RunBarrierAsync(deadline, ct);
+        if (restarted)
         {
             await RunBarrierAsync(deadline, ct);
         }
 
-        if (_movingPicture)
-        {
-            await CaptureFrameAsync(ct);
-            return;
-        }
-
-        // A page that does not show a picture that moves has no begin frame after its frame,
-        // so asking for the frame it holds gives its current pixels. A dropped request is retried.
-        // The capture request of a page can be dropped soon after another capture, so the first wait is short
-        // and each one after it twice as long, up to a quarter of a second, for every page that refreshes.
-        double wait = 25;
-        int drop = s_dropRefreshes;
         try
         {
+            if (barrierPaints is { Task.IsCompleted: true })
+            {
+                _barrierPaintSeen = true;
+                await barrierPaints.Task;
+                // The frames that come now are not for anybody: they are lent and gone.
+                _paint = null;
+                return;
+            }
+
+            // What the watch could not say before the frame, it is asked now that the barrier has run the frame's animation
+            // callbacks: a seek that leaves its write to one of them has written during the barrier, where the question
+            // before saw only a page that could not be told. A state that is told and says why it changed means the frame
+            // of the seek is still coming. A page that still cannot be told draws by its own clock, whose frame the barrier
+            // carried, or that has drawn nothing, which the frame the browser holds serves.
+            if (!pageChanged && barrierPaints is not null)
+            {
+                WatchState? after = await ProbeAsync(ct);
+                pageChanged = after is { Stable: true, Cause.Length: > 0 };
+            }
+
+            // A page whose frames carry damage paints from the barrier as a rule, and the paint of this frame can be a
+            // moment behind the barrier: the frame the browser holds is asked for only after that moment, since it would
+            // answer with the frame before it (#5958). A page that has never painted from a barrier is not kept waiting.
+            if (!pageChanged && barrierPaints is not null && _barrierPaintSeen)
+            {
+                double moment = Math.Min(50, Math.Max(0, (_options.FrameTimeout - deadline.Elapsed).TotalMilliseconds));
+                if (moment > 0)
+                {
+                    try
+                    {
+                        await WaitAsync(barrierPaints.Task, ct, TimeSpan.FromMilliseconds(moment), "the frame of the seek");
+                        // The frames that come now are not for anybody: they are lent and gone.
+                        _paint = null;
+                        return;
+                    }
+                    catch (TimeoutException) when (barrierPaints.Task.IsCompleted)
+                    {
+                        // The paint answered after the wait ran out and before this code ran: it is the frame that was asked for.
+                        await barrierPaints.Task;
+                        _paint = null;
+                        return;
+                    }
+                    catch (TimeoutException)
+                    {
+                        // The paint did not come in the moment: the frame the browser holds is asked for, as the loop below does.
+                        _paint = null;
+                    }
+                }
+            }
+
+            // The barrier is over and its frame drew nothing yet. Where the seek changed the page from what was drawn
+            // last, that frame can still be being drawn (a large picture is decoded and rastered first), and asking for
+            // the frame the browser holds now would answer with the one before it (#5958): its paint is waited for a
+            // while first. Where the page is as it was drawn, it will draw nothing more, and the frame the browser holds
+            // is already the one of this seek.
+            if (pageChanged && barrierPaints is not null)
+            {
+                double pending = Math.Min(1000, Math.Max(0, (_options.FrameTimeout - deadline.Elapsed).TotalMilliseconds));
+                if (pending > 0)
+                {
+                    try
+                    {
+                        await WaitAsync(barrierPaints.Task, ct, TimeSpan.FromMilliseconds(pending), "the frame of the seek");
+                        // The frames that come now are not for anybody: they are lent and gone.
+                        _paint = null;
+                        return;
+                    }
+                    catch (TimeoutException) when (barrierPaints.Task.IsCompleted)
+                    {
+                        // The paint answered after the wait ran out and before this code ran: it is the frame that was asked for.
+                        await barrierPaints.Task;
+                        _paint = null;
+                        return;
+                    }
+                    catch (TimeoutException)
+                    {
+                        // A page whose seek changes nothing that shows still changed its document: its frame is not
+                        // coming, and the frame the browser holds is the one to take, as the loop below asks for it.
+                        _paint = null;
+                    }
+                }
+            }
+
+            // Where the browser was got going again, the frame that it was stuck on draws once it goes on, and its
+            // picture is the one that was active before the seek: for a page whose picture moves, that first paint is
+            // skipped, and the frame that is asked for after it is the one of this seek.
+            bool skipFirstPaint = restarted && _movingPicture;
+            double wait = 25;
             while (true)
             {
                 var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2047,6 +2159,14 @@ internal sealed class PageSession : IPageEvents
                 try
                 {
                     await WaitAsync(waiter.Task, ct, TimeSpan.FromMilliseconds(wait), "a frame");
+                    if (skipFirstPaint)
+                    {
+                        skipFirstPaint = false;
+                        // The frames that come now are not for anybody: they are lent and gone.
+                        _paint = null;
+                        continue;
+                    }
+
                     // The frames that come now are not for anybody: they are lent and gone.
                     _paint = null;
                     return;
@@ -2083,45 +2203,20 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    // A paint from the previous seek can arrive after this seek's barrier. The DevTools reply
-    // belongs to one capture id, so a late OnPaint cannot supply or overwrite these pixels.
-    // Keep sending external frames while Chromium is waiting for a compositor commit.
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
-    private async Task CaptureFrameAsync(CancellationToken ct)
+    // Asks the browser for the frame it holds again; the paint comes back without a begin frame.
+    private unsafe void RequestRefresh()
     {
-        Task<JsonDocument> shot = CallAsync("Page.captureScreenshot", """{"format":"png","optimizeForSpeed":true}""", ct);
-        while (!shot.IsCompleted && !_closing && !ct.IsCancellationRequested)
+        if (s_trace)
         {
-            RequestFrame();
-            await Task.WhenAny(shot, Task.Delay(5));
+            WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] refresh");
         }
 
-        using JsonDocument capture = await shot;
-        if (_closing || _target == 0)
-        {
-            throw new OperationCanceledException("The page was closed.");
-        }
-
-        byte[] png = capture.RootElement.GetProperty("result").GetProperty("data").GetBytesFromBase64();
-        using var stream = new MemoryStream(png, writable: false);
-        using SKCodec codec = SKCodec.Create(stream) ?? throw new InvalidOperationException("The page returned an invalid frame.");
-        var layout = new SKImageInfo(PixelWidth, PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-        if (codec.Info.Width != PixelWidth || codec.Info.Height != PixelHeight || layout.BytesSize > _targetCapacity)
-        {
-            throw new InvalidOperationException($"The page returned a frame of {codec.Info.Width}x{codec.Info.Height}, expected {PixelWidth}x{PixelHeight}.");
-        }
-
-        if (codec.GetPixels(layout, _target) != SKCodecResult.Success)
-        {
-            throw new InvalidOperationException("The page's captured frame could not be decoded.");
-        }
-
-        _paintedWidth = PixelWidth;
-        _paintedHeight = PixelHeight;
+        _host->invalidate(_host, PaintElementView);
     }
 
-    // Animated GIF and WebP pages need a compositor turn between seeks (#5826). Leave enough
-    // time for the capture to finish so the browser does not drop this external begin frame.
+    // Animated GIF and WebP pages need a compositor turn between seeks (#5826): the begin frame that goes out after
+    // the frame is one, and it is waited for below, so that its paint is not on its way when the next seek asks for
+    // its own (#5931).
     [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PrepareNextFrameAsync()
     {
@@ -2139,6 +2234,19 @@ internal sealed class PageSession : IPageEvents
         }
 
         RequestFrame();
+        // The begin frame that went out draws the picture's next step, and its paint comes when nobody waits for it:
+        // taken by nobody here, it would land in the paints that the next seek waits on, where the picture of the step
+        // before it is what a frame of this seek is then answered with (#5931). It is waited for a moment, so that the
+        // next seek starts with nothing on its way; a page that has nothing more to draw is not held long, and a frame
+        // that is stuck is got going again by the barrier of the seek that follows (see RunBarrierAsync).
+        int drawn = _paintCount;
+        long giveUpAt = Stopwatch.GetTimestamp() + Stopwatch.Frequency / 10;
+        using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
+        while (!_closing && _paintCount == drawn && Stopwatch.GetTimestamp() < giveUpAt)
+        {
+            await Task.Yield();
+        }
+
         long now = Stopwatch.GetTimestamp();
         _quietAt = now + Stopwatch.Frequency / 1000;
         if (s_trace)
@@ -2471,17 +2579,6 @@ internal sealed class PageSession : IPageEvents
         _host->was_hidden(_host, 0);
     }
 
-    // Asks the browser for the frame it holds again; the paint comes back without a begin frame.
-    private unsafe void RequestRefresh()
-    {
-        if (s_trace)
-        {
-            WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] refresh");
-        }
-
-        _host->invalidate(_host, PaintElementView);
-    }
-
     private unsafe bool SendDevToolsMessage(byte[] bytes)
     {
         if (_host == null)
@@ -2500,6 +2597,7 @@ internal sealed class PageSession : IPageEvents
     [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     unsafe void IPageEvents.OnPaint(int type, void* buffer, int width, int height)
     {
+        _paintCount++;
         if (s_trace)
         {
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnPaint {width}x{height} target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");
@@ -2527,6 +2625,7 @@ internal sealed class PageSession : IPageEvents
 
     unsafe void IPageEvents.OnAcceleratedPaint(int type, void* info)
     {
+        _paintCount++;
         if (s_trace)
         {
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnAcceleratedPaint target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");

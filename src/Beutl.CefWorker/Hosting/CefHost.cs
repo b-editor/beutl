@@ -338,8 +338,12 @@ internal static unsafe class CefHost
             // IsolateSandboxedIframes: a sandboxed frame stays in the page's own process, where the script that takes away the
             // peer connection (see PageSession) runs, instead of being drawn in a process that the script does not reach.
             "disable-features=Translate,MediaRouter,OptimizationHints,InterestFeedContentSuggestions,IsolateSandboxedIframes",
-            // Let Chromium activate a pending image update before completing a screenshot.
-            // Forcing all compositor stages into one draw can deadlock a capture on animated pages.
+            // One begin frame commits, activates and draws what the page changed, instead of drawing the commit before
+            // it (#5958, put back after #5931 took it out): while a large picture that the page changed to is still
+            // being decoded and rastered, the frame that is active is the one before, and that is what the page holds.
+            // A frame that the browser does not finish is got going again (see PageSession), so a page that is stuck
+            // fails instead of hanging.
+            "run-all-compositor-stages-before-draw",
             "disable-threaded-animation",
             "disable-checker-imaging",
             "disable-image-animation-resync",
