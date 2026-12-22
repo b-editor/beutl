@@ -184,8 +184,7 @@ public partial class CurvesTabView : UserControl
     private void CurveEditor_DragStarted(object? sender, EventArgs e)
     {
         if (sender is CurveEditor editor
-            && DataContext is CurvesTabViewModel viewModel
-            && GetCurvePresenter(editor, viewModel) is { } presenter)
+            && DataContext is CurvesTabViewModel { SelectedCurve.Value: { } presenter } viewModel)
         {
             _drag = DragSession.Begin(
                 viewModel, editor, CommandNames.EditProperty, () => EndDrag(editor, presenter), () => EndDrag(editor, presenter));
@@ -199,9 +198,9 @@ public partial class CurvesTabView : UserControl
         {
             drag.Confirm();
         }
-        else if (sender is CurveEditor editor && DataContext is CurvesTabViewModel viewModel)
+        else
         {
-            GetCurvePresenter(editor, viewModel)?.EndEdit();
+            (DataContext as CurvesTabViewModel)?.SelectedCurve.Value?.EndEdit();
         }
     }
 
@@ -211,22 +210,5 @@ public partial class CurvesTabView : UserControl
         _drag = null;
         presenter.Drag = null;
         editor.StopDrag();
-    }
-
-    private static CurvePresenterViewModel? GetCurvePresenter(CurveEditor editor, CurvesTabViewModel viewModel)
-    {
-        return editor.Visualization switch
-        {
-            CurveVisualization.Master => viewModel.MasterCurve.Value,
-            CurveVisualization.Red => viewModel.RedCurve.Value,
-            CurveVisualization.Green => viewModel.GreenCurve.Value,
-            CurveVisualization.Blue => viewModel.BlueCurve.Value,
-            CurveVisualization.HueVsHue => viewModel.HueVsHue.Value,
-            CurveVisualization.HueVsSaturation => viewModel.HueVsSaturation.Value,
-            CurveVisualization.HueVsLuminance => viewModel.HueVsLuminance.Value,
-            CurveVisualization.LuminanceVsSaturation => viewModel.LuminanceVsSaturation.Value,
-            CurveVisualization.SaturationVsSaturation => viewModel.SaturationVsSaturation.Value,
-            _ => null
-        };
     }
 }

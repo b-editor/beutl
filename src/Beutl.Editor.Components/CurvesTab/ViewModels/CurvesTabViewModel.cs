@@ -75,7 +75,10 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
             })
             .DisposeWith(Disposables);
 
-        ShowCustom = ObserveGroupVisibility(CurveGroup.Custom, initialValue: true);
+        ShowCustom = SelectedGroup
+            .Select(x => x == CurveGroup.Custom)
+            .ToReadOnlyReactivePropertySlim(true)
+            .DisposeWith(Disposables)!;
 
         SelectedChannelItem
             .Where(v => v != null)
@@ -94,16 +97,15 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
             })
             .DisposeWith(Disposables);
 
-        ShowMasterCurve = ObserveChannelVisibility(CustomCurveChannel.Master, initialValue: true);
-        ShowRedCurve = ObserveChannelVisibility(CustomCurveChannel.Red);
-        ShowGreenCurve = ObserveChannelVisibility(CustomCurveChannel.Green);
-        ShowBlueCurve = ObserveChannelVisibility(CustomCurveChannel.Blue);
-
-        ShowHueVsHue = ObserveGroupVisibility(CurveGroup.HueVsHue);
-        ShowHueVsSaturation = ObserveGroupVisibility(CurveGroup.HueVsSaturation);
-        ShowHueVsLuminance = ObserveGroupVisibility(CurveGroup.HueVsLuminance);
-        ShowLuminanceVsSaturation = ObserveGroupVisibility(CurveGroup.LuminanceVsSaturation);
-        ShowSaturationVsSaturation = ObserveGroupVisibility(CurveGroup.SaturationVsSaturation);
+        SelectedVisualization = SelectedGroup
+            .CombineLatest(SelectedChannel, ToVisualization)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
+        SelectedCurve = SelectedVisualization
+            .Select(CurveFor)
+            .Switch()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(Disposables);
 
         bool hasEyedropper = editorContext.GetService<IPreviewEyedropper>() is not null;
         CanPickColor = SelectedGroup
@@ -117,22 +119,35 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
         InitializeColorRange();
     }
 
-    private ReadOnlyReactivePropertySlim<bool> ObserveGroupVisibility(CurveGroup group, bool initialValue = false)
-    {
-        return SelectedGroup
-            .Select(x => x == group)
-            .ToReadOnlyReactivePropertySlim(initialValue)
-            .DisposeWith(Disposables)!;
-    }
+    private static CurveVisualization ToVisualization(CurveGroup group, CustomCurveChannel channel)
+        => (group, channel) switch
+        {
+            (CurveGroup.Custom, CustomCurveChannel.Master) => CurveVisualization.Master,
+            (CurveGroup.Custom, CustomCurveChannel.Red) => CurveVisualization.Red,
+            (CurveGroup.Custom, CustomCurveChannel.Green) => CurveVisualization.Green,
+            (CurveGroup.Custom, CustomCurveChannel.Blue) => CurveVisualization.Blue,
+            (CurveGroup.HueVsHue, _) => CurveVisualization.HueVsHue,
+            (CurveGroup.HueVsSaturation, _) => CurveVisualization.HueVsSaturation,
+            (CurveGroup.HueVsLuminance, _) => CurveVisualization.HueVsLuminance,
+            (CurveGroup.LuminanceVsSaturation, _) => CurveVisualization.LuminanceVsSaturation,
+            (CurveGroup.SaturationVsSaturation, _) => CurveVisualization.SaturationVsSaturation,
+            _ => CurveVisualization.None
+        };
 
-    // The custom curves share one panel; each channel shows only while that panel does.
-    private ReadOnlyReactivePropertySlim<bool> ObserveChannelVisibility(CustomCurveChannel channel, bool initialValue = false)
-    {
-        return ShowCustom
-            .CombineLatest(SelectedChannel, (showCustom, selected) => showCustom && selected == channel)
-            .ToReadOnlyReactivePropertySlim(initialValue)
-            .DisposeWith(Disposables)!;
-    }
+    private IObservable<CurvePresenterViewModel?> CurveFor(CurveVisualization visualization)
+        => visualization switch
+        {
+            CurveVisualization.Master => MasterCurve,
+            CurveVisualization.Red => RedCurve,
+            CurveVisualization.Green => GreenCurve,
+            CurveVisualization.Blue => BlueCurve,
+            CurveVisualization.HueVsHue => HueVsHue,
+            CurveVisualization.HueVsSaturation => HueVsSaturation,
+            CurveVisualization.HueVsLuminance => HueVsLuminance,
+            CurveVisualization.LuminanceVsSaturation => LuminanceVsSaturation,
+            CurveVisualization.SaturationVsSaturation => SaturationVsSaturation,
+            _ => Observable.Return<CurvePresenterViewModel?>(null)
+        };
 
     public override ToolTabExtension Extension => CurvesTabExtension.Instance;
 
@@ -172,23 +187,10 @@ public sealed partial class CurvesTabViewModel : EffectToolTabViewModel<Curves>
 
     public ReadOnlyReactivePropertySlim<bool> ShowCustom { get; }
 
-    public ReadOnlyReactivePropertySlim<bool> ShowMasterCurve { get; }
+    // The curve the editor shows, and how it draws it.
+    public ReadOnlyReactivePropertySlim<CurvePresenterViewModel?> SelectedCurve { get; }
 
-    public ReadOnlyReactivePropertySlim<bool> ShowRedCurve { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowGreenCurve { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowBlueCurve { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowHueVsHue { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowHueVsSaturation { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowHueVsLuminance { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowLuminanceVsSaturation { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> ShowSaturationVsSaturation { get; }
+    public ReadOnlyReactivePropertySlim<CurveVisualization> SelectedVisualization { get; }
 
     public override void ReadFromJson(JsonObject json)
     {
