@@ -10,7 +10,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
@@ -19,6 +18,7 @@ using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Language;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Common;
 
 namespace Beutl.HeadlessUITests;
 
@@ -55,8 +55,6 @@ public sealed class AgentTabPhase4Tests
         };
 
         await model.InitializeAsync();
-        // Work posted to the UI thread, as a compaction's entries are, runs in that thread's language, not in this test's.
-        string compacted = await Dispatcher.UIThread.InvokeAsync(() => AgentStrings.ContextCompacted);
         var view = new AgentTabView { DataContext = model };
         var window = Open(view);
         try
@@ -83,7 +81,8 @@ public sealed class AgentTabPhase4Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
-            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(compacted));
+            // Its text is made in work posted to the UI thread, in the language of whoever runs that, so the icon tells it here.
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon, Is.EqualTo(Icon.ArrowMinimize));
 
             ClickMenu(bar, AgentStrings.ClearContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
@@ -117,7 +116,7 @@ public sealed class AgentTabPhase4Tests
             timeline.Clear();
             ClickMenu(bar, AgentStrings.CompactContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == compacted);
+                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Icon == Icon.ArrowMinimize);
         }
         finally
         {
