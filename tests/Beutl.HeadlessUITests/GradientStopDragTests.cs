@@ -15,9 +15,11 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics.Shapes;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
+using FluentAvalonia.UI.Controls;
 using Moq;
 using Reactive.Bindings;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
@@ -100,6 +102,56 @@ public sealed class GradientStopDragTests
                 Assert.That(red.Offset.Value, Is.EqualTo(kept ? reached : 0f));
                 Assert.That(history.History.UndoCount, Is.EqualTo(kept ? 1 : 0));
                 Assert.That(history.History.IsEditing, Is.False);
+            });
+        }
+        finally
+        {
+            window.Close();
+            viewModel.Dispose();
+        }
+    }
+
+    // The stop at the deleted one's place is selected, or the one before it at the end of the bar.
+    [AvaloniaTest]
+    [TestCase(0, 0)]
+    [TestCase(1, 1)]
+    [TestCase(2, 1)]
+    public void Deleting_the_selected_stop_from_its_menu_selects_its_neighbour(int deleted, int selected)
+    {
+        var brush = new LinearGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Colors.Red, 0f));
+        brush.GradientStops.Add(new GradientStop(Colors.Lime, 0.5f));
+        brush.GradientStops.Add(new GradientStop(Colors.Blue, 1f));
+        var shape = new RectShape { Fill = { Value = brush } };
+        using var history = new HistoryScope(shape);
+        (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History)));
+        var window = new Window { Content = editor, Width = 400, Height = 300 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
+            Thumb thumb = slider.GetVisualDescendants().OfType<Thumb>()
+                .OrderBy(t => t.TranslatePoint(default, window)!.Value.X).ElementAt(deleted);
+            slider.SelectedStop = (Avalonia.Media.GradientStop)thumb.DataContext!;
+            Point position = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
+
+            window.MouseMove(position);
+            window.MouseDown(position, MouseButton.Right);
+            window.MouseUp(position, MouseButton.Right);
+            HeadlessTestHelpers.Render(3);
+            FAMenuFlyoutItem delete = window.GetVisualDescendants().OfType<FAMenuFlyoutItem>()
+                .Single(item => item.Text == Strings.Delete);
+            HeadlessTestHelpers.Click(delete, move: true);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(brush.GradientStops, Has.Count.EqualTo(2));
+                Assert.That(slider.SelectedStop, Is.Not.Null);
+                Assert.That(slider.Stops!.IndexOf(slider.SelectedStop!), Is.EqualTo(selected));
             });
         }
         finally
