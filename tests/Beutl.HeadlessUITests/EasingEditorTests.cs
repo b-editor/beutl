@@ -1392,22 +1392,6 @@ public sealed class EasingEditorTests
         {
             window.Close();
         }
-
-        static int HandlePixels(Window window)
-        {
-            var (pixels, rowBytes, size) = HeadlessTestHelpers.CaptureFramePixels(window);
-            int count = 0;
-            for (int y = 0; y < size.Height; y++)
-            {
-                for (int x = 0; x < size.Width; x++)
-                {
-                    int i = y * rowBytes + x * 4;
-                    if (pixels[i] > 230 && pixels[i + 1] < 30 && pixels[i + 2] > 230)
-                        count++;
-                }
-            }
-            return count;
-        }
     }
 
     [AvaloniaTest]
@@ -1480,9 +1464,13 @@ public sealed class EasingEditorTests
     }
 
     [AvaloniaTest]
-    public void Spline_subclasses_are_drawn_but_not_dragged()
+    public void Spline_subclasses_are_drawn_without_handles_and_not_dragged()
     {
-        var curve = new EasingCurveEditor { Easing = new DerivedSpline() };
+        var curve = new EasingCurveEditor
+        {
+            Easing = new DerivedSpline(),
+            HandleBrush = new SolidColorBrush(Color.FromRgb(255, 0, 255))
+        };
         int events = 0;
         curve.Editing += (_, _) => events++;
         curve.Edited += (_, _) => events++;
@@ -1495,9 +1483,12 @@ public sealed class EasingEditorTests
 
             Drag(window, start, ToWindow(window, curve, 0.6, 0.6));
             Assert.That(events, Is.Zero, "A drag step would turn the subclass into a plain SplineEasing.");
+            Assert.That(HandlePixels(window), Is.Zero, "Handles would invite a drag that does nothing.");
 
             // A plain spline with the same control points is dragged by the same gesture.
             curve.Easing = new SplineEasing(0.25f, 0.1f, 0.25f, 1f);
+            HeadlessTestHelpers.Render(2);
+            Assert.That(HandlePixels(window), Is.GreaterThan(20));
             Drag(window, start, ToWindow(window, curve, 0.6, 0.6));
             Assert.That(events, Is.GreaterThan(0));
         }
@@ -1505,6 +1496,23 @@ public sealed class EasingEditorTests
         {
             window.Close();
         }
+    }
+
+    // Any magenta tint, so that handles drawn half-transparent count too; it reads the same in RGBA and BGRA frames.
+    private static int HandlePixels(Window window)
+    {
+        var (pixels, rowBytes, size) = HeadlessTestHelpers.CaptureFramePixels(window);
+        int count = 0;
+        for (int y = 0; y < size.Height; y++)
+        {
+            for (int x = 0; x < size.Width; x++)
+            {
+                int i = y * rowBytes + x * 4;
+                if (pixels[i] - pixels[i + 1] > 60 && pixels[i + 2] - pixels[i + 1] > 60)
+                    count++;
+            }
+        }
+        return count;
     }
 
     private static Type? SelectedType(ComboBox comboBox) => (comboBox.SelectedItem as EasingItem)?.Type;
