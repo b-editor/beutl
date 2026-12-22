@@ -64,4 +64,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>{0} on this computer comes from {1}, but this project lists {2}. Beutl uses the folder on this computer and updates the saved link at the next save.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>The shared media folder "{0}" is not on this computer. Download it from {1} to {2}.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Remote: {0}</value>
+  </data>
 </root>

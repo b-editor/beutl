@@ -184,6 +184,15 @@ public partial class MissingMediaTests
                     .Single(button => button.Name == "CloneFolderButton");
                 Button chooseFolder = rowView.GetVisualDescendants().OfType<Button>()
                     .Single(button => button.Name == "ChooseFolderButton");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(cloneFolder.IsEffectivelyVisible, Is.True);
+                    Assert.That(chooseFolder.IsEffectivelyVisible, Is.True);
+                    Assert.That(cloneFolder.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(chooseFolder.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(cloneFolder.Bounds.Height, Is.EqualTo(chooseFolder.Bounds.Height),
+                        $"CloneFolderButton={cloneFolder.Bounds.Height:0.##}, ChooseFolderButton={chooseFolder.Bounds.Height:0.##}");
+                });
                 var menu = (FAMenuFlyout)cloneFolder.Flyout!;
                 menu.ShowAt(cloneFolder);
                 HeadlessTestHelpers.Render(3);

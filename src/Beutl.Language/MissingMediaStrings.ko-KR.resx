@@ -64,4 +64,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>이 컴퓨터의 {0}은(는) {1}에서 가져온 것이지만, 이 프로젝트에는 {2}(으)로 기록되어 있습니다. Beutl은 이 컴퓨터의 폴더를 사용하며 다음 저장 시 연결 정보를 업데이트합니다.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>공유 미디어 폴더 "{0}"이(가) 이 컴퓨터에 없습니다. {1}에서 {2}(으)로 다운로드합니다.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>원격: {0}</value>
+  </data>
 </root>

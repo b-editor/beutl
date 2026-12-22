@@ -130,4 +130,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>Bu bilgisayardaki {0} klasörü {1} kaynağından alınmış, ancak bu projede {2} kayıtlı. Beutl bu bilgisayardaki klasörü kullanır ve bir sonraki kayıtta kayıtlı bağlantıyı günceller.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>Paylaşılan medya klasörü "{0}" bu bilgisayarda yok. {1} kaynağından {2} konumuna indirin.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Uzak: {0}</value>
+  </data>
 </root>

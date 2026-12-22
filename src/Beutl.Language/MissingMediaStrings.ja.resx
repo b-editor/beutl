@@ -64,4 +64,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>このコンピューターの {0} は {1} から取得したものですが、このプロジェクトには {2} と記録されています。Beutl はこのコンピューターのフォルダーを使い、次の保存で接続先を更新します。</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>共有素材フォルダー「{0}」がこの PC にありません。{1} から {2} にダウンロードします。</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>リモート: {0}</value>
+  </data>
 </root>

@@ -130,4 +130,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>{0} neste computador vem de {1}, mas este projeto indica {2}. O Beutl usa a pasta neste computador e atualizará o link salvo na próxima vez que salvar.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>A pasta de mídia compartilhada "{0}" não está neste computador. Baixe-a de {1} para {2}.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Remoto: {0}</value>
+  </data>
 </root>

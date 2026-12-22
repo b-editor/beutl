@@ -130,4 +130,10 @@
   <data name="RemoteMismatch" xml:space="preserve">
     <value>{0} на этом компьютере получена из {1}, но в этом проекте указан источник {2}. Beutl использует папку на этом компьютере и обновит сохранённую ссылку при следующем сохранении.</value>
   </data>
+  <data name="SharedMediaFolderMissingWithRemote" xml:space="preserve">
+    <value>Общая папка медиа «{0}» отсутствует на этом компьютере. Скачайте её из {1} в {2}.</value>
+  </data>
+  <data name="RemoteLabel" xml:space="preserve">
+    <value>Удалённый репозиторий: {0}</value>
+  </data>
 </root>

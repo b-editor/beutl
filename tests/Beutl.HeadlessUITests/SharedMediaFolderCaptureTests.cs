@@ -485,7 +485,8 @@ public sealed class SharedMediaFolderCaptureTests
         string work = CreateCaptureWork("no");
         try
         {
-            const string remote = "https://beutl.example/api/v3/git/1234.git";
+            const string ListedRemote = "https://user:token@github.com/example-studio/footage.git";
+            const string Remote = "https://github.com/example-studio/footage.git";
             SharedMediaFolderCloneFixture fixture = await PrepareAsync(
                 gitPath,
                 work,
@@ -497,7 +498,7 @@ public sealed class SharedMediaFolderCaptureTests
                         AddImageElement(scene, Path.Combine(footage, "logo.png"));
                 },
                 gitOrigin: null,
-                listedRemote: remote);
+                listedRemote: ListedRemote);
             var view = new MainView { DataContext = TestShell.MainViewModel };
             var window = new Window { Width = 1280, Height = 760 };
             Window? missingWindow = null;
@@ -520,6 +521,8 @@ public sealed class SharedMediaFolderCaptureTests
                     .Single(bar => bar.Title == Strings.SharedMediaFolder);
                 Assert.Multiple(() =>
                 {
+                    Assert.That(notice.Message, Does.Contain(Remote));
+                    Assert.That(notice.Message, Does.Not.Contain("token"));
                     Assert.That(notice.ActionButton, Is.InstanceOf<Panel>());
                     Control[] actions = ((Panel)notice.ActionButton!).Children.OfType<Control>().ToArray();
                     Assert.That(actions.Any(control => Equals(
@@ -531,6 +534,17 @@ public sealed class SharedMediaFolderCaptureTests
 
                 DropDownButton downloadButton = ((Panel)notice.ActionButton!).Children.OfType<DropDownButton>()
                     .Single(button => Equals(button.Content, MissingMediaStrings.CloneFolder));
+                Button chooseButton = ((Panel)notice.ActionButton!).Children.OfType<Button>()
+                    .Single(button => Equals(button.Content, MissingMediaStrings.ChooseFolder));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(downloadButton.IsEffectivelyVisible, Is.True);
+                    Assert.That(chooseButton.IsEffectivelyVisible, Is.True);
+                    Assert.That(downloadButton.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(chooseButton.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(downloadButton.Bounds.Height, Is.EqualTo(chooseButton.Bounds.Height),
+                        $"Notice download={downloadButton.Bounds.Height:0.##}, choose={chooseButton.Bounds.Height:0.##}");
+                });
                 var noticeMenu = (FAMenuFlyout)downloadButton.Flyout!;
                 noticeMenu.ShowAt(downloadButton);
                 HeadlessTestHelpers.Render(5);
@@ -554,6 +568,14 @@ public sealed class SharedMediaFolderCaptureTests
                 DropDownButton cloneButton = folderRow.GetVisualDescendants().OfType<DropDownButton>()
                     .Single(button => button.Name == "CloneFolderButton");
                 Assert.That(cloneButton.IsEffectivelyVisible, Is.True, "The Clone action did not show.");
+                TextBlock remoteText = folderRow.GetVisualDescendants().OfType<TextBlock>()
+                    .Single(text => text.Name == "MissingMediaFolderRemote");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(remoteText.IsEffectivelyVisible, Is.True);
+                    Assert.That(remoteText.Text, Does.Contain(Remote));
+                    Assert.That(remoteText.Text, Does.Not.Contain("token"));
+                });
                 ThemeCaptureTests.Capture(missingWindow, "shared-media-folder-missing-media-tab.png");
 
                 // Room for the destination paths, which are longer than the tab's default width.

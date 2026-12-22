@@ -32,7 +32,12 @@ public sealed class SharedMediaFolderCloneTests
     {
         fixture.Editor.NotifyMissingMedia();
         await fixture.Editor.WaitForMissingMediaAsync();
-        string folderMessage = string.Format(MissingMediaStrings.SharedMediaFolderMissing, "footage");
+        string listedRemote = fixture.Project.ListedSharedMediaFolders["footage"]!;
+        string folderMessage = string.Format(
+            MissingMediaStrings.SharedMediaFolderMissingWithRemote,
+            "footage",
+            listedRemote,
+            fixture.Footage);
         return await WaitForAsync(
             () => notifications.All.FirstOrDefault(notification => notification.Message == folderMessage),
             "The absent folder notice was not shown.");
