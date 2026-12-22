@@ -23,7 +23,9 @@ public sealed class GraphSnapshot : IDisposable
     private readonly Dictionary<(int, int), List<int>> _inputConnectionMap = new();
     private readonly HashSet<(int, int)> _connectedInputs = [];
     private readonly Dictionary<(int, int), OutputPicture> _outputPictures = new();
-    private bool _isDirty = true;
+    // Counts changes: one made while a build runs, from another thread, is then built the next time.
+    private int _changes = 1;
+    private int _builtChanges;
     private int _resourceCount;
     private int _initializedResourceCount;
     private int _lifecycleInProgress;
@@ -31,7 +33,7 @@ public sealed class GraphSnapshot : IDisposable
     // The app posts the Connection.Status writes to the UI thread, which owns the document (#2873).
     internal static Action<Action>? PostToDocumentThread { get; set; }
 
-    public void MarkDirty() => _isDirty = true;
+    public void MarkDirty() => Interlocked.Increment(ref _changes);
 
     public void Build(GraphModel model, CompositionContext context)
     {
@@ -51,7 +53,8 @@ public sealed class GraphSnapshot : IDisposable
     {
         foreach (GraphNode node in model.Nodes)
             _ = node.NestedInputPorts;
-        if (!_isDirty) return;
+        int changes = Volatile.Read(ref _changes);
+        if (changes == _builtChanges) return;
 
         Uninitialize();
 
@@ -70,7 +73,7 @@ public sealed class GraphSnapshot : IDisposable
         int nodeCount = model.Nodes.Count;
         if (nodeCount == 0)
         {
-            _isDirty = false;
+            _builtChanges = changes;
             return;
         }
 
@@ -93,7 +96,7 @@ public sealed class GraphSnapshot : IDisposable
 
             InitializeResources();
 
-            _isDirty = false;
+            _builtChanges = changes;
         }
         catch (Exception ex)
         {
@@ -638,7 +641,7 @@ public sealed class GraphSnapshot : IDisposable
         _postedStatuses = [];
         _resourceCount = 0;
         _initializedResourceCount = 0;
-        _isDirty = true;
+        _builtChanges = 0;
 
         _outputConnectionMap.Clear();
         _connectedInputs.Clear();
