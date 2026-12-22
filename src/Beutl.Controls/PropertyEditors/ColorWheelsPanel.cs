@@ -13,6 +13,8 @@ public sealed partial class ColorWheelsPanel : Panel
     // The gap between a pad and the column beside it, which the wheel's theme also keeps.
     internal const double SideGap = 12;
     private const double MinPadSize = 32;
+    private const double MaxPadSize = 240;
+    private const double Spacing = 8;
     // Beside the pad, the controls stand apart from the other wheels' pads, so that layout has to be clearly larger;
     // so does one that breaks the row.
     private const double SidePreference = 1.15;
@@ -21,17 +23,6 @@ public sealed partial class ColorWheelsPanel : Panel
     private ColorGradingWheel? _chromeSource;
     private double _chromeHeight;
     private double _chromeWidth;
-
-    static ColorWheelsPanel()
-    {
-        AffectsMeasure<ColorWheelsPanel>(SpacingProperty, MaxPadSizeProperty);
-    }
-
-    [GeneratedStyledProperty(DefaultValue = 8)]
-    public partial double Spacing { get; set; }
-
-    [GeneratedStyledProperty(DefaultValue = 240)]
-    public partial double MaxPadSize { get; set; }
 
     // The layout chosen last, for tests.
     internal int Columns => _arrangement.Columns;

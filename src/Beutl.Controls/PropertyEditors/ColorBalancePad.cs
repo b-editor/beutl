@@ -36,12 +36,9 @@ public partial class ColorBalancePad : Control
     private DiskKey? _diskKey;
     private HeaderScrubGesture _scrub;
 
-    public static readonly StyledProperty<IBrush?> PuckBrushProperty =
-        AvaloniaProperty.Register<ColorBalancePad, IBrush?>(nameof(PuckBrush), Brushes.White);
-
     static ColorBalancePad()
     {
-        AffectsRender<ColorBalancePad>(ChromaProperty, BackgroundProperty, PuckBrushProperty, GuideBrushProperty);
+        AffectsRender<ColorBalancePad>(ChromaProperty, BackgroundProperty, GuideBrushProperty);
         FocusableProperty.OverrideDefaultValue<ColorBalancePad>(false);
     }
 
@@ -51,12 +48,6 @@ public partial class ColorBalancePad : Control
     // The neutral color in the middle of the disk.
     [GeneratedStyledProperty(AddOwnerFrom = typeof(Border))]
     public partial IBrush? Background { get; set; }
-
-    public IBrush? PuckBrush
-    {
-        get => GetValue(PuckBrushProperty);
-        set => SetValue(PuckBrushProperty, value);
-    }
 
     // The crosshair in the middle.
     [GeneratedStyledProperty]
@@ -155,7 +146,7 @@ public partial class ColorBalancePad : Control
 
         Vector chroma = Chroma;
         Point puck = GetPuckPosition(chroma);
-        IImmutableBrush puckBrush = (PuckBrush ?? Brushes.White).ToImmutable();
+        IImmutableSolidColorBrush puckBrush = Brushes.White;
         if (chroma.Length > 0.01)
             context.DrawLine(new ImmutablePen(puckBrush, 1), disk.Center, puck);
 
