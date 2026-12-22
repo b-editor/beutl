@@ -134,55 +134,55 @@ public sealed class HtmlHostFrameBenchmark
             Environment.SetEnvironmentVariable("BEUTL_HTML_LANES", prefetch ? lanes.ToString(CultureInfo.InvariantCulture) : null);
             try
             {
-            using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
-            var cef = new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = true };
+                using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
+                var cef = new CefHtmlPageProvider(client: new HtmlWorkerClient(process)) { UseSharedTextures = true };
 
-            var project = new Project();
-            _ = new BeutlApplication { Projects = { project } };
-            var scene = new Scene(width, height, "ExportBench")
-            {
-                Duration = { Value = MediaTime.FromFrames(exportFrames, rate) },
-            };
-            project.Items.Add(scene);
-            var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) } };
-            var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromFrames(exportFrames, rate) } };
-            element.AddObject(clip);
-            scene.Children.Add(element);
+                var project = new Project();
+                _ = new BeutlApplication { Projects = { project } };
+                var scene = new Scene(width, height, "ExportBench")
+                {
+                    Duration = { Value = MediaTime.FromFrames(exportFrames, rate) },
+                };
+                project.Items.Add(scene);
+                var clip = new HtmlClip { Source = { Value = HtmlSource.Open(CefTestEnvironment.PageFolder("perf-scene")) } };
+                var element = new Element { Start = { Value = MediaTime.Zero }, Length = { Value = MediaTime.FromFrames(exportFrames, rate) } };
+                element.AddObject(clip);
+                scene.Children.Add(element);
 
-            var fonts = new FontConfig();
-            fonts.FontDirectories.Clear();
-            var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = cef };
+                var fonts = new FontConfig();
+                fonts.FontDirectories.Clear();
+                var decoders = new DecoderRegistry(new ExtensionConfig()) { HtmlPages = cef };
 
-            using ExportMediaProviders providers = ExportMediaProviders.Create(
-                scene,
-                new FontManager(fonts),
-                videoEnabled: true,
-                audioEnabled: false,
-                renderScale: 1f,
-                rate,
-                44100,
-                AudioChannelLayout.Stereo,
-                decoders,
-                onFrameRendered: null,
-                sdrOutputColorSpace: null);
+                using ExportMediaProviders providers = ExportMediaProviders.Create(
+                    scene,
+                    new FontManager(fonts),
+                    videoEnabled: true,
+                    audioEnabled: false,
+                    renderScale: 1f,
+                    rate,
+                    44100,
+                    AudioChannelLayout.Stereo,
+                    decoders,
+                    onFrameRendered: null,
+                    sdrOutputColorSpace: null);
 
-            // Warm up frame 0 (worker startup + first tab open) before timing steady-state export.
-            using (Bitmap? first = await providers.FrameProvider.ReadNextFrame())
-            {
-                Assert.That(first, Is.Not.Null);
-            }
+                // Warm up frame 0 (worker startup + first tab open) before timing steady-state export.
+                using (Bitmap? first = await providers.FrameProvider.ReadNextFrame())
+                {
+                    Assert.That(first, Is.Not.Null);
+                }
 
-            var watch = Stopwatch.StartNew();
-            for (long i = 1; i < providers.FrameProvider.FrameCount; i++)
-            {
-                using Bitmap? frame = await providers.FrameProvider.ReadNextFrame();
-                Assert.That(frame, Is.Not.Null);
-            }
+                var watch = Stopwatch.StartNew();
+                for (long i = 1; i < providers.FrameProvider.FrameCount; i++)
+                {
+                    using Bitmap? frame = await providers.FrameProvider.ReadNextFrame();
+                    Assert.That(frame, Is.Not.Null);
+                }
 
-            watch.Stop();
-            int measured = (int)providers.FrameProvider.FrameCount - 1;
-            double totalMs = watch.Elapsed.TotalMilliseconds;
-            return (totalMs, totalMs / measured, measured * 1000.0 / totalMs);
+                watch.Stop();
+                int measured = (int)providers.FrameProvider.FrameCount - 1;
+                double totalMs = watch.Elapsed.TotalMilliseconds;
+                return (totalMs, totalMs / measured, measured * 1000.0 / totalMs);
             }
             finally
             {
