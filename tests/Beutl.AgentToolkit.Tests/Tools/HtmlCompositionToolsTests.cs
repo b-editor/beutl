@@ -185,6 +185,41 @@ public sealed class HtmlCompositionToolsTests
     }
 
     [Test]
+    public void A_clip_deleted_in_a_file_session_stays_deleted_when_the_project_is_opened_again()
+    {
+        Place();
+        _session.Invoke(() => _session.Scene.RemoveChild(Named("title")));
+        _session.Save(skipConflictCheck: false);
+
+        FileEditingSession opened = _source.OpenProject(_session.Project.Uri!.LocalPath);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(opened.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro" }));
+            Assert.That(File.ReadAllText(opened.Scene.Uri!.LocalPath), Does.Contain("\"SourceParts\""), "the scene file remembers it");
+            Assert.That(opened.Documents.Read(opened.Scene).ContainsKey("SourceParts"), Is.False, "which is no part of the agent's document");
+        }
+    }
+
+    [Test]
+    public void Reload_from_disk_leaves_deleted_what_another_writer_deleted()
+    {
+        Place();
+        _session.Save(skipConflictCheck: false);
+        // Another writer reads a clip that the composition gained, deletes its element and saves the scene.
+        File.WriteAllText(_file, Composition.Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>"""));
+        using var otherSource = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession other = otherSource.OpenProject(_session.Project.Uri!.LocalPath);
+        other.Invoke(() => other.Scene.RemoveChild(other.Scene.Children.Single(e => e.Name.Value == "outro")));
+        other.Save(skipConflictCheck: false);
+
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "title" }));
+    }
+
+    [Test]
     public void Reload_from_disk_reads_the_compositions_again_and_says_what_was_lost_with_the_clips_that_went()
     {
         Place();

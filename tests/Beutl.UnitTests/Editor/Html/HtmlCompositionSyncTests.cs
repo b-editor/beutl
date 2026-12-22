@@ -1,4 +1,5 @@
-﻿using Beutl.Animation;
+﻿using System.Text.Json.Nodes;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Editor.Html;
@@ -10,6 +11,7 @@ using Beutl.Media.Html;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
+using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.Editor.Html;
 
@@ -1492,6 +1494,266 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That(Layers(), Is.EqualTo(stacked));
         Assert.That(stacked.Values, Has.None.EqualTo(5), "no element is on the locked layer");
+    }
+
+    // ---------------------------------------------------------------- clips that a person deletes
+
+    private const string TitleClip = """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""";
+
+    private void Delete(string name) => _scene.RemoveChild(At(name));
+
+    private IEnumerable<string> Names() => _scene.Children.Select(e => e.Name.Value);
+
+    [Test]
+    public void A_deleted_clip_stays_deleted_when_the_scene_is_saved_and_opened_again()
+    {
+        Place();
+        Delete("title");
+        _sync!.Flush();
+        SaveAndReload();
+
+        Follow();
+
+        JsonObject saved = JsonNode.Parse(File.ReadAllText(Path.Combine(_folder, "film.scene")))!.AsObject();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next" }));
+            Assert.That(Text, Is.EqualTo(Composition), "nothing is written to the file for a deletion");
+            Assert.That(
+                saved["SourceParts"]!["film.html"]!.AsArray().Select(part => part!.GetValue<string>()),
+                Is.EqualTo(new[] { "", "intro", "next", "title" }),
+                "the scene file names the page from its own folder");
+        }
+    }
+
+    [Test]
+    public void A_clip_added_while_the_scene_was_closed_gets_an_element_and_one_deleted_before_stays_deleted()
+    {
+        Place();
+        At("film").ZIndex.Value++;
+        Delete("title");
+        _sync!.Flush();
+        SaveAndReload();
+        Dictionary<string, int> saved = Layers();
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+
+        Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next", "outro" }));
+            Assert.That(At("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+            Assert.That(Layers().Where(pair => pair.Key != "outro"), Is.EquivalentTo(saved), "the others are on the layers they were saved on");
+        }
+    }
+
+    [Test]
+    public void A_deleted_clip_is_not_made_again_when_the_file_is_written_or_changed_while_the_scene_is_open()
+    {
+        HtmlCompositionSync sync = Place();
+        Delete("title");
+
+        // A move of another clip writes the file, which is read back at once.
+        At("intro").Start.Value = MediaTime.FromSeconds(1.25);
+        sync.Flush();
+        Assert.That(Names(), Does.Not.Contain("title"), "when the file is written");
+
+        File.WriteAllText(_file, Text.Replace("</div>", Outro + "</div>"));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.EqualTo(new[] { "outro" }), "when the file is changed");
+            Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next", "outro" }));
+        }
+    }
+
+    [Test]
+    public void Undo_brings_a_deleted_clip_back_after_the_scene_was_saved()
+    {
+        Place();
+        SaveAndReload();
+        HtmlCompositionSync sync = Follow();
+        using (var history = new HistoryHarness(_scene))
+        {
+            Delete("title");
+            history.History.Commit();
+            CoreSerializer.StoreToUri(_scene, _scene.Uri!);
+            history.History.Undo();
+            CoreSerializer.StoreToUri(_scene, _scene.Uri!);
+        }
+
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        sync.Reconcile(_file);
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next", "title", "outro" }), "the element that undo brought follows the file");
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next", "title", "outro" }));
+    }
+
+    [Test]
+    public void The_page_element_that_was_deleted_stays_deleted()
+    {
+        Place();
+        Delete("film");
+        SaveAndReload();
+
+        Follow();
+
+        Assert.That(Names(), Is.EquivalentTo(new[] { "intro", "next", "title" }));
+    }
+
+    [Test]
+    public void A_scene_saved_without_the_memory_gets_its_deleted_clip_back_once_and_remembers_from_then_on()
+    {
+        // Saved as by a version that remembered nothing: no sync has read the composition.
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        Delete("title");
+        SaveAndReload();
+        Follow();
+        Assert.That(Names(), Does.Contain("title"), "made again, as before");
+
+        Delete("title");
+        SaveAndReload();
+        Follow();
+
+        Assert.That(Names(), Does.Not.Contain("title"));
+    }
+
+    [Test]
+    public void A_clip_whose_id_left_the_file_is_new_when_it_comes_back()
+    {
+        HtmlCompositionSync sync = Place();
+        Delete("title");
+        File.WriteAllText(_file, Composition.Replace(TitleClip, string.Empty));
+        sync.Reconcile(_file);
+
+        File.WriteAllText(_file, Composition);
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        Assert.That(changes.Added, Is.EqualTo(new[] { "title" }));
+    }
+
+    [Test]
+    public void An_element_added_by_hand_for_a_deleted_clip_follows_the_file_and_no_other_is_made()
+    {
+        HtmlCompositionSync sync = Place();
+        Delete("title");
+        HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(_file, Text);
+        Element again = HtmlCompositionElements.Create(plan, plan.Elements.Single(e => e.ClipId == "title"));
+        _scene.Children.Add(again);
+
+        File.WriteAllText(_file, Composition.Replace("""data-start="1" data-duration="4" data-track-index="2">Title""", """data-start="2" data-duration="4" data-track-index="2">Title"""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        Assert.That(changes.Added, Is.Empty);
+        Assert.That(again.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+    }
+
+    [Test]
+    public void A_composition_whose_every_element_was_deleted_is_forgotten_and_adding_its_page_gives_all_of_its_clips()
+    {
+        HtmlCompositionSync sync = Place();
+        Delete("title");
+        foreach (Element element in _scene.Children.ToArray())
+        {
+            _scene.RemoveChild(element);
+        }
+
+        Assert.That(_scene.SourceParts.Paths, Is.Empty);
+        CoreSerializer.StoreToUri(_scene, new Uri(Path.Combine(_folder, "film.scene")));
+        Assert.That(File.ReadAllText(Path.Combine(_folder, "film.scene")), Does.Not.Contain("SourceParts"), "nothing to remember is not written");
+
+        HtmlCompositionSplit? split = sync.SplitAddedPage(AddPage());
+
+        Assert.That(split!.Clips.Select(e => e.Name.Value), Is.EqualTo(new[] { "intro", "next", "title" }));
+    }
+
+    [Test]
+    public void Undo_of_deleting_every_element_keeps_what_was_deleted_before_deleted()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        Delete("title");
+        history.History.Commit();
+        foreach (Element element in _scene.Children.ToArray())
+        {
+            _scene.RemoveChild(element);
+        }
+
+        history.History.Commit();
+        history.History.Undo();
+
+        File.WriteAllText(_file, Composition.Replace("</div>", Outro + "</div>"));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.EqualTo(new[] { "outro" }));
+            Assert.That(Names(), Does.Not.Contain("title"));
+        }
+    }
+
+    [Test]
+    public void The_sound_of_a_video_is_deleted_apart_from_its_picture_and_goes_with_a_deleted_picture()
+    {
+        string silent = MediaComposition.Replace(" data-has-audio=\"true\"", string.Empty);
+        HtmlCompositionSync sync = PlaceMedia();
+        Delete("demo (audio)");
+
+        File.WriteAllText(_media, MediaComposition.Replace("data-start=\"1\" data-duration=\"3\"", "data-start=\"2\" data-duration=\"3\""));
+        sync.Reconcile(_media);
+        Assert.That(Names(), Does.Contain("demo").And.Not.Contain("demo (audio)"), "a deleted sound stays deleted");
+
+        // The sound leaves the file and comes back, which makes it new.
+        File.WriteAllText(_media, silent);
+        sync.Reconcile(_media);
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Assert.That(Names(), Does.Contain("demo (audio)"), "a video that gains a sound gets it");
+
+        Delete("demo");
+        Delete("demo (audio)");
+        File.WriteAllText(_media, silent);
+        sync.Reconcile(_media);
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+
+        Assert.That(Names(), Does.Not.Contain("demo").And.Not.Contain("demo (audio)"), "and a deleted video gets none");
+    }
+
+    [Test]
+    public void A_clip_that_the_file_turns_into_another_kind_is_made_as_that_kind()
+    {
+        const string Page = """
+            <!doctype html>
+            <html>
+            <body>
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <audio id="music" src="m.mp3" data-start="0" data-duration="4" data-track-index="1"></audio>
+              <img id="logo" src="a.png" data-start="1" data-duration="3" data-track-index="2">
+            </div>
+            </body>
+            </html>
+            """;
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "kinds.html");
+        File.WriteAllText(_media, Page);
+        HtmlCompositionSync sync = Place(file: _media);
+
+        File.WriteAllText(_media, Page
+            .Replace("""<audio id="music" src="m.mp3" data-start="0" data-duration="4" data-track-index="1"></audio>""", """<video id="music" src="a.mp4" data-start="0" data-duration="4" data-track-index="1"></video>""")
+            .Replace("""<img id="logo" src="a.png" data-start="1" data-duration="3" data-track-index="2">""", """<section id="logo" class="clip" data-start="1" data-duration="3" data-track-index="2">Logo</section>"""));
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("music").Objects.OfType<SourceVideo>(), Is.Not.Empty);
+            Assert.That(PageOf(At("logo")).ClipId.Value, Is.EqualTo("logo"), "the page draws it now");
+            Assert.That(Names(), Is.EquivalentTo(new[] { "kinds", "music", "logo" }));
+        }
     }
 
     // ---------------------------------------------------------------- an agent adds a page that is a composition

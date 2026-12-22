@@ -291,11 +291,26 @@ internal sealed partial class HtmlCompositionSync
 
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
             var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
+            // The videos whose picture was deleted: their sound, which would play without it, is not made either.
+            var deletedPictures = new HashSet<string>(StringComparer.Ordinal);
             foreach (HtmlPlannedElement item in plan.Elements)
             {
                 HtmlCompositionElements.TiedElement? existing = FindMatch(tied, item, matched);
                 if (existing is null)
                 {
+                    // A part that the scene has had and that no element holds was deleted, and is not made again.
+                    string part = PartOf(item);
+                    bool deleted = _scene.SourceParts.Contains(path, part) && !tied.Any(t => PartOf(t) == part);
+                    if (deleted && item.Role == HtmlElementRole.Clip)
+                    {
+                        deletedPictures.Add(item.ClipId);
+                    }
+
+                    if (deleted || (item.Role == HtmlElementRole.Audio && deletedPictures.Contains(item.ClipId)))
+                    {
+                        continue;
+                    }
+
                     Element created = HtmlCompositionElements.Create(plan, item);
                     created.ZIndex.Value += pageLayer;
                     if (_host.GetElementUri(created) is { } uri)
@@ -379,6 +394,13 @@ internal sealed partial class HtmlCompositionSync
                 plan.Variables,
                 [.. HtmlCompositionElements.Find(_scene, path).Where(t => !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
             RememberRaw(placement, plan);
+            // What the file holds now has been read, and a part that has left it is forgotten, so that a clip added again with its id
+            // is new. A composition whose last element went in this reading has been let go, and nothing is remembered of it.
+            if (IsFollowed(placement))
+            {
+                _scene.SourceParts.Set(path, plan.Elements.Select(item => PartOf(item)));
+            }
+
             lock (_gate)
             {
                 placement.KnownClipIds = [.. plan.Elements.Select(item => item.ClipId)];
@@ -459,6 +481,24 @@ internal sealed partial class HtmlCompositionSync
         return item is not null
             && SameTime(tied.Element.Start.Value, item.Start)
             && (item.LengthIsGuess || SameTime(tied.Element.Length.Value, item.Length));
+    }
+
+    // What the scene remembers an element of a clip by: the id of the clip, and for a sound one of its own, so that the sound of a video
+    // is deleted, and gained, apart from its picture.
+    private static string PartOf(string clipId, bool sound) => sound ? HtmlCompositionPlanner.AudioKey(clipId) : clipId;
+
+    private static string PartOf(HtmlPlannedElement item)
+        => PartOf(item.ClipId, item.Role == HtmlElementRole.Audio || item.Clip is { Kind: HtmlClipKind.Audio });
+
+    private static string PartOf(HtmlCompositionElements.TiedElement tied)
+        => PartOf(tied.ClipId, tied.Content == HtmlElementContent.Sound);
+
+    private bool IsFollowed(Placement placement)
+    {
+        lock (_gate)
+        {
+            return _placements.TryGetValue(placement.Path, out Placement? current) && ReferenceEquals(current, placement);
+        }
     }
 
     // The elements that stand for what the plan asks for. Any other element of the same clips is a copy of one of them: it neither
