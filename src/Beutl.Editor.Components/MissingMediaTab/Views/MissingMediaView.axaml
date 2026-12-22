@@ -80,7 +80,7 @@
                                                IsVisible="{Binding HasRemote}"
                                                TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RemoteText}" />
                                     <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <DropDownButton Name="CloneFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4"
+                                        <DropDownButton Name="CloneFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4" MinHeight="28"
                                                         IsVisible="{Binding CanClone}">
                                             <DropDownButton.Flyout>
                                                 <ui:FAMenuFlyout Placement="BottomEdgeAlignedRight"
@@ -88,7 +88,7 @@
                                             </DropDownButton.Flyout>
                                             <TextBlock Text="{x:Static lang:MissingMediaStrings.CloneFolder}" TextTrimming="None" TextWrapping="Wrap" />
                                         </DropDownButton>
-                                        <Button Name="ChooseFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4" Click="ChooseFolderClick">
+                                        <Button Name="ChooseFolderButton" HorizontalAlignment="Left" FontSize="12" Padding="8,4" MinHeight="28" Click="ChooseFolderClick">
                                             <TextBlock Text="{x:Static lang:MissingMediaStrings.ChooseFolder}" TextTrimming="None" TextWrapping="Wrap" />
                                         </Button>
                                     </StackPanel>

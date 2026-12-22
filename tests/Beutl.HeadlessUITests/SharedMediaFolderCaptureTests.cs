@@ -531,6 +531,10 @@ public sealed class SharedMediaFolderCaptureTests
 
                 DropDownButton downloadButton = ((Panel)notice.ActionButton!).Children.OfType<DropDownButton>()
                     .Single(button => Equals(button.Content, MissingMediaStrings.CloneFolder));
+                Button chooseButton = ((Panel)notice.ActionButton!).Children.OfType<Button>()
+                    .Single(button => Equals(button.Content, MissingMediaStrings.ChooseFolder));
+                Assert.That(downloadButton.Bounds.Height, Is.EqualTo(chooseButton.Bounds.Height),
+                    $"Notice download={downloadButton.Bounds.Height:0.##}, choose={chooseButton.Bounds.Height:0.##}");
                 var noticeMenu = (FAMenuFlyout)downloadButton.Flyout!;
                 noticeMenu.ShowAt(downloadButton);
                 HeadlessTestHelpers.Render(5);
