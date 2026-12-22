@@ -19,6 +19,7 @@
          header-only change must rebuild the dylib. -->
     <SwiftSourceFile Include="$(SwiftPackageRoot)/Sources/**/*.h" />
     <SwiftSourceFile Include="$(SwiftPackageRoot)/Sources/**/*.c" />
+    <SwiftSourceFile Include="$(SwiftPackageRoot)/Sources/**/*.m" />
     <SwiftSourceFile Include="$(SwiftPackageRoot)/Sources/**/*.modulemap" />
   </ItemGroup>
 

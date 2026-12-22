@@ -1,8 +1,8 @@
 {
-  "sources": "8e47065b5b8239f78a41a092d5c39d5ed4ec75b035819a11d4df26530bb7c3c3",
-  "toolchain": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)",
+  "sources": "98e40e3e6031b54d40b8cfd4b1e7f9b17fc8a91c502292ff3b48e6b4558e9b49",
+  "toolchain": "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
   "dylibs": {
-    "osx-arm64": "f646856ee96cc1c4d58ddbba25b6e988cb9a1e72385373e61d85656e11708785",
-    "osx-x64": "f646856ee96cc1c4d58ddbba25b6e988cb9a1e72385373e61d85656e11708785"
+    "osx-arm64": "a40a554c075709f5b4d59343bc50c9a3b1febe22bb2045f0e682d565663e0598",
+    "osx-x64": "a40a554c075709f5b4d59343bc50c9a3b1febe22bb2045f0e682d565663e0598"
   }
 }

@@ -14,7 +14,9 @@ public sealed class AVFVideoEncoderSettings : VideoEncoderSettings
     [Display(Name = "Codec")]
     public IProperty<VideoCodec> Codec { get; } = Property.CreateValue(VideoCodec.H264);
 
+    // AVAssetWriter takes 0 to 1; -1 leaves the quality to the encoder.
     [Display(Name = "JPEG Quality")]
+    [Range(-1f, 1f)]
     public IProperty<float> JPEGQuality { get; } = Property.CreateValue<float>(-1);
 
     [Display(Name = "H.264 Profile/Level")]

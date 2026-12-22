@@ -1,5 +1,6 @@
 import AVFoundation
 import AudioToolbox
+import CBeutlAVFShim
 import CBeutlAVFTypes
 import CoreMedia
 import CoreVideo
@@ -255,7 +256,7 @@ final class Writer {
         // This also supports sRGB/linear attachments on the macOS 12 deployment target.
         videoColorAttachments = Self.buildColorAttachments(config: config, isHdr: isHdr) ?? [:]
 
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        let input = try makeInput(.video, settings: settings, label: "video")
         input.expectsMediaDataInRealTime = true
 
         let sourceWidth = config.sourceWidth > 0 ? Int(config.sourceWidth) : Int(config.width)
@@ -380,10 +381,7 @@ final class Writer {
             settings[AVEncoderBitDepthHintKey] = [16, 24, 32].contains(bitDepth) ? bitDepth : 16
         }
 
-        guard writer.canApply(outputSettings: settings, forMediaType: .audio) else {
-            throw BeutlAVFError.writerFailed("AVAssetWriter does not support the requested audio settings.")
-        }
-        let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
+        let input = try makeInput(.audio, settings: settings, label: "audio")
         input.expectsMediaDataInRealTime = true
 
         guard writer.canAdd(input) else {
@@ -391,6 +389,17 @@ final class Writer {
         }
         writer.add(input)
         audioInput = input
+    }
+
+    private func makeInput(_ mediaType: AVMediaType, settings: [String: Any], label: String) throws -> AVAssetWriterInput {
+        var reason: NSString?
+        guard let input = BeutlAVFCreateWriterInput(writer, mediaType, settings, &reason) else {
+            throw BeutlAVFError.writerFailed(
+                reason.map { "AVAssetWriter rejected the \(label) settings: \($0)" }
+                    ?? "AVAssetWriter does not support the requested \(label) settings.")
+        }
+
+        return input
     }
 
     // Codec enum mapping: 0 (Default) falls back to H.264.

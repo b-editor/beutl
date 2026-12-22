@@ -18,8 +18,14 @@ let package = Package(
             publicHeadersPath: "include"
         ),
         .target(
+            name: "CBeutlAVFShim",
+            path: "Sources/CBeutlAVFShim",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedFramework("AVFoundation")]
+        ),
+        .target(
             name: "BeutlAVF",
-            dependencies: ["CBeutlAVFTypes"],
+            dependencies: ["CBeutlAVFTypes", "CBeutlAVFShim"],
             path: "Sources/BeutlAVF"
         ),
         .testTarget(
