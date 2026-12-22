@@ -71,7 +71,7 @@ internal sealed class HtmlGroupRegistry
     /// another one that can share its render is given none, and draws its own part alone, unless the page reads what is behind it where
     /// something that Beutl draws is: then it is given what it reads.
     /// </summary>
-    public void Plan(ReadOnlySpan<EngineObject.Resource> frame)
+    public void Plan(ReadOnlySpan<EngineObject.Resource> frame, int lookahead = 0)
     {
         if (_clips is not { Count: > 0 } clips)
         {
@@ -137,20 +137,25 @@ internal sealed class HtmlGroupRegistry
             clip.AssignGroup(assignments is not null && assignments.TryGetValue(clip, out HtmlGroupAssignment? assignment) ? assignment : null);
         }
 
-        Prefetch(frame, clips);
+        Prefetch(frame, clips, lookahead);
         clips.Clear();
     }
 
     // The frames that the clips of this frame will ask for are drawn together, in the order the clips are drawn in, so that each of them
-    // costs the time of the longest and not the time of all. A frame that asks for one render has nothing to start together with.
-    private static void Prefetch(ReadOnlySpan<EngineObject.Resource> frame, HashSet<HtmlClip.Resource> clips)
+    // costs the time of the longest and not the time of all. For sequential callers (export and forward playback), standalone clips also
+    // pipeline upcoming frames across idle lanes.
+    private static void Prefetch(ReadOnlySpan<EngineObject.Resource> frame, HashSet<HtmlClip.Resource> clips, int lookahead)
     {
         Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>? jobs = null;
+        List<HtmlFrameService.FrameJob>? ahead = null;
         foreach (EngineObject.Resource resource in frame)
         {
-            if (resource is HtmlClip.Resource html
-                && clips.Contains(html)
-                && html.TryGetFrameJob(out IHtmlPageProvider? provider, out HtmlFrameService.FrameJob job))
+            if (resource is not HtmlClip.Resource html || !clips.Contains(html))
+            {
+                continue;
+            }
+
+            if (html.TryGetFrameJob(out IHtmlPageProvider? provider, out HtmlFrameService.FrameJob job))
             {
                 jobs ??= new Dictionary<IHtmlPageProvider, List<HtmlFrameService.FrameJob>>(ReferenceEqualityComparer.Instance);
                 if (!jobs.TryGetValue(provider, out List<HtmlFrameService.FrameJob>? list))
@@ -172,6 +177,26 @@ internal sealed class HtmlGroupRegistry
             if (list.Count >= 2)
             {
                 HtmlFrameService.For(provider).Prefetch(list);
+            }
+        }
+
+        if (lookahead <= 0)
+        {
+            return;
+        }
+
+        foreach (EngineObject.Resource resource in frame)
+        {
+            if (resource is not HtmlClip.Resource html || !clips.Contains(html))
+            {
+                continue;
+            }
+
+            ahead ??= new List<HtmlFrameService.FrameJob>(Math.Min(lookahead, 8));
+            ahead.Clear();
+            if (html.TryGetLookaheadJobs(lookahead, out IHtmlPageProvider provider, out HtmlFrameService.FrameJob current, ahead))
+            {
+                HtmlFrameService.For(provider).PrefetchAhead(in current, ahead);
             }
         }
     }

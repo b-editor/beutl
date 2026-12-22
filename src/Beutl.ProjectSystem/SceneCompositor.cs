@@ -247,6 +247,13 @@ public sealed partial class SceneCompositor : ICompositor
     public CompositionFrame EvaluateGraphics(MediaTime time, Rational? frameRate, CancellationToken cancellationToken = default)
         => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate);
 
+    /// <summary>
+    /// Evaluates a frame with optional sequential HTML frame lookahead for callers advancing frame by frame
+    /// (such as export and forward playback).
+    /// </summary>
+    internal CompositionFrame EvaluateGraphics(MediaTime time, Rational? frameRate, CancellationToken cancellationToken, int htmlPrefetchAhead)
+        => EvaluateGraphics(time, null, null, null, cancellationToken, frameRate, htmlPrefetchAhead: htmlPrefetchAhead);
+
     /// <summary>Evaluates a nested scene while inheriting its caller's evaluation conditions.</summary>
     internal CompositionFrame EvaluateGraphicsWithContext(MediaTime time, CompositionContext conditions)
         => EvaluateGraphics(time, null, null, conditions);
@@ -258,7 +265,7 @@ public sealed partial class SceneCompositor : ICompositor
     // only without them.
     private CompositionFrame EvaluateGraphics(MediaTime time, int? layer, EvaluationServices? services,
         CompositionContext? conditions = null, CancellationToken cancellationToken = default, Rational? frameRate = null,
-        FilterEffect? bypassedFilterEffect = null)
+        FilterEffect? bypassedFilterEffect = null, int htmlPrefetchAhead = 0)
     {
         CancellationToken token = conditions?.CancellationToken ?? cancellationToken;
         token.ThrowIfCancellationRequested();
@@ -309,7 +316,7 @@ public sealed partial class SceneCompositor : ICompositor
         }
 
         // The clips of HTML compositions that are next to each other in what the frame draws are drawn together.
-        ctx.HtmlGroups?.Plan(allResources.Span);
+        ctx.HtmlGroups?.Plan(allResources.Span, htmlPrefetchAhead);
 
         var frame = new CompositionFrame(
             [.. allResources],

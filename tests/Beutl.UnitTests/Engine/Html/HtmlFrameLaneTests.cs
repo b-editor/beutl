@@ -522,4 +522,79 @@ public sealed class HtmlFrameLaneTests
         Frame(service, 1, s_a).Release();
         Assert.That(provider.RenderCount, Is.EqualTo(1));
     }
+
+    [Test]
+    public void Sequential_lookahead_pipelines_upcoming_frames_across_lanes_without_duplicate_draws()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 60);
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 3;
+
+        const int totalFrames = 18;
+        for (int i = 0; i < totalFrames; i++)
+        {
+            double seconds = i / 30.0;
+            var current = Job(seconds, null);
+            var ahead = new List<HtmlFrameService.FrameJob>();
+            for (int k = 1; k <= 3 && i + k < totalFrames; k++)
+            {
+                ahead.Add(Job((i + k) / 30.0, null));
+            }
+
+            service.PrefetchAhead(in current, ahead);
+            Frame(service, seconds, null).Release();
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.MostDrawsAtOnce, Is.GreaterThanOrEqualTo(2), "upcoming frames overlapped across multiple tabs");
+            Assert.That(provider.Opened.Count, Is.InRange(2, 3), "extra lanes opened up to MaxLanes");
+            Assert.That(provider.RenderCount, Is.EqualTo(totalFrames), "each frame was drawn exactly once");
+        }
+    }
+
+    [Test]
+    public void Sequential_lookahead_does_not_open_extra_tabs_for_a_static_page()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 10);
+        provider.SupportsReuse = true;
+        provider.AsItWas = static (_, _) => true;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 3;
+
+        for (int i = 0; i < 10; i++)
+        {
+            double seconds = i / 30.0;
+            var current = Job(seconds, null);
+            service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
+            Frame(service, seconds, null).Release();
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.Opened, Has.Count.EqualTo(1), "a static page keeps a single tab");
+            Assert.That(provider.RenderCount, Is.EqualTo(1), "subsequent frames were reused without extra renders");
+        }
+    }
+
+    [Test]
+    public void Sequential_lookahead_does_not_prefetch_past_the_page_duration()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 10);
+        provider.Duration = 3 / 30.0;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 2;
+
+        // Draw two fresh frames so lookahead is armed, then request at the page end.
+        Frame(service, 0 / 30.0, null).Release();
+        Frame(service, 1 / 30.0, null).Release();
+        Frame(service, 3 / 30.0, null).Release();
+        int rendersAtEnd = provider.RenderCount;
+
+        var current = Job(3 / 30.0, null);
+        service.PrefetchAhead(in current, [Job(4 / 30.0, null), Job(5 / 30.0, null)]);
+        Thread.Sleep(100);
+
+        Assert.That(provider.RenderCount, Is.EqualTo(rendersAtEnd));
+    }
 }

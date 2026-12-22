@@ -17,8 +17,10 @@ internal sealed unsafe partial class VulkanContext
     // 0 is not asked yet, 1 yes, 2 no.
     private int _win32TextureImport;
 
-    // vkGetMemoryWin32HandlePropertiesKHR, loaded when the first texture is opened.
+    // vkGetMemoryWin32HandlePropertiesKHR and physical device memory properties, cached once when probing Win32 import.
     private KhrExternalMemoryWin32? _externalMemoryWin32;
+    private PhysicalDeviceMemoryProperties _cachedMemoryProperties;
+    private bool _hasCachedMemoryProperties;
 
     /// <summary>
     /// Whether this device can open a BGRA texture that a Direct3D 11 device shared by an NT handle, as an image that Skia can sample.
@@ -70,8 +72,22 @@ internal sealed unsafe partial class VulkanContext
         Result result = Vk.GetPhysicalDeviceImageFormatProperties2(PhysicalDevice, &info, &properties);
         s_logger.LogDebug(
             "Direct3D 11 texture import: {Result}, features {Features}", result, externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures);
-        return result == Result.Success
+        bool supported = result == Result.Success
             && (externalProperties.ExternalMemoryProperties.ExternalMemoryFeatures & ExternalMemoryFeatureFlags.ImportableBit) != 0;
+        if (supported)
+        {
+            if (Vk.TryGetDeviceExtension(Instance, Device, out KhrExternalMemoryWin32 extension))
+            {
+                _externalMemoryWin32 = extension;
+            }
+
+            PhysicalDeviceMemoryProperties memoryProperties;
+            Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
+            _cachedMemoryProperties = memoryProperties;
+            _hasCachedMemoryProperties = true;
+        }
+
+        return supported;
     }
 
     /// <summary>
@@ -116,7 +132,15 @@ internal sealed unsafe partial class VulkanContext
         }
 
         PhysicalDeviceMemoryProperties memoryProperties;
-        Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
+        if (_hasCachedMemoryProperties)
+        {
+            memoryProperties = _cachedMemoryProperties;
+        }
+        else
+        {
+            Vk.GetPhysicalDeviceMemoryProperties(PhysicalDevice, &memoryProperties);
+        }
+
         uint memoryType;
         try
         {
@@ -173,12 +197,14 @@ internal sealed unsafe partial class VulkanContext
     private bool TryGetWin32HandleMemoryTypes(nint handle, out uint memoryTypeBits)
     {
         memoryTypeBits = 0;
-        if (_externalMemoryWin32 is null && Vk.TryGetDeviceExtension(Instance, Device, out KhrExternalMemoryWin32 extension))
+        KhrExternalMemoryWin32? win32 = Volatile.Read(ref _externalMemoryWin32);
+        if (win32 is null && Vk.TryGetDeviceExtension(Instance, Device, out KhrExternalMemoryWin32 extension))
         {
-            _externalMemoryWin32 = extension;
+            win32 = extension;
+            Volatile.Write(ref _externalMemoryWin32, extension);
         }
 
-        if (_externalMemoryWin32 is not { } win32)
+        if (win32 is null)
         {
             return false;
         }

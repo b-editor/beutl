@@ -86,7 +86,7 @@ internal sealed class HtmlFrameService
     internal bool Prefetching { get; set; } = Environment.GetEnvironmentVariable("BEUTL_HTML_PARALLEL") != "0";
 
     /// <summary>The most lanes besides the first ones that a provider keeps open, whatever pages they are of.</summary>
-    internal int MaxExtraLanes { get; set; } = 3;
+    internal int MaxExtraLanes { get; set; } = 4;
 
     /// <summary>
     /// How long a lane besides the first goes unused before it is closed to give its memory back. A timer closes it when the time has
@@ -130,7 +130,9 @@ internal sealed class HtmlFrameService
             ? 1
             : int.TryParse(Environment.GetEnvironmentVariable("BEUTL_HTML_LANES"), out int lanes) && lanes >= 1
                 ? Math.Min(lanes, 8)
-                : Math.Clamp(Environment.ProcessorCount / 2, 1, 2);
+                : Environment.ProcessorCount >= 12
+                    ? 3
+                    : Math.Clamp(Environment.ProcessorCount / 2, 1, 2);
 
     /// <summary>
     /// The most orders of a page's clips that are kept, one for each time a page was asked at; the one used longest ago is let go when
@@ -304,6 +306,7 @@ internal sealed class HtmlFrameService
             return;
         }
 
+        bool allowWin32Textures = OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
         var lanes = new Dictionary<PageKey, int>();
         foreach ((FrameJob job, PageKey page, FrameKey key, double fps) in wanted)
         {
@@ -324,19 +327,136 @@ internal sealed class HtmlFrameService
             int lane = taken % Math.Max(1, MaxLanes);
             // A thread of its own: the render waits for the browser, and the clips that wait for it hold the threads of the pool.
             _ = Task.Factory.StartNew(
-                () => DrawInBackground(page, job, key, fps, lane, drawing),
+                () => DrawInBackground(page, job, key, fps, lane, drawing, allowWin32Textures),
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning,
                 TaskScheduler.Default);
         }
     }
 
-    private void DrawInBackground(PageKey page, FrameJob job, FrameKey key, double fps, int lane, TaskCompletionSource drawing)
+    /// <summary>
+    /// Starts rendering upcoming sequential frames of a page on idle open lanes while the caller draws the current frame,
+    /// overlapping browser renders across multiple tabs without blocking the current frame.
+    /// </summary>
+    public void PrefetchAhead(in FrameJob current, IReadOnlyList<FrameJob> ahead)
+    {
+        int maxLanes = MaxLanes;
+        if (!Prefetching || maxLanes < 2 || ahead.Count == 0 || current.CancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        HtmlPageRequest request = current.Request;
+        var page = new PageKey(request.Folder, request.EntryFile, request.Width, request.Height, request.DeviceScaleFactor, current.Revision);
+        double fps = current.FrameRate > 0 && double.IsFinite(current.FrameRate) ? current.FrameRate : 30;
+        double? knownDuration = KnownDuration(page, current.VariablesJson);
+        double currentSeconds = Clamp(current.Seconds, knownDuration);
+        FrameKey currentKey = MakeKey(page, currentSeconds, fps, current.VariablesJson, current.Clips);
+
+        long estimatedBytes = (long)Math.Max(1, Math.Round(request.Width * request.DeviceScaleFactor))
+            * (long)Math.Max(1, Math.Round(request.Height * request.DeviceScaleFactor)) * 4L;
+        int budgetLanes = estimatedBytes > 0
+            ? Math.Min(maxLanes, Math.Max(1, (int)(FrameBudgetBytes / estimatedBytes) - 1))
+            : maxLanes;
+        if (budgetLanes < 2)
+        {
+            return;
+        }
+
+        bool currentNeedsLane0;
+        int freshDraws;
+        lock (_lock)
+        {
+            if (!_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first) || !first.IsOpen)
+            {
+                return;
+            }
+
+            // Static or paused pages reuse frames on lane 0 in ~1 ms; do not open extra tabs or prefetch ahead for them.
+            freshDraws = first.FreshDraws;
+            if (freshDraws < 2)
+            {
+                return;
+            }
+
+            currentNeedsLane0 = !_frames.ContainsKey(currentKey) && !_drawing.ContainsKey(currentKey);
+        }
+
+        // Open extra lanes asynchronously and stagger them (one new tab every 2 fresh frames) so tab startup
+        // does not spike contention on short clips or playback bursts; never block the current frame waiting for them.
+        int targetLanes = Math.Min(budgetLanes, Math.Min(ahead.Count + 1, 1 + (freshDraws / 2)));
+        HtmlPageRequest openRequest = request with { VariablesJson = current.VariablesJson };
+        for (int lane = 1; lane < targetLanes; lane++)
+        {
+            _ = TryGetLane(page, lane, openRequest);
+        }
+
+        bool allowWin32Textures = OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
+        foreach (FrameJob job in ahead)
+        {
+            if (job.CancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
+
+            double jobSeconds = Clamp(job.Seconds, knownDuration);
+            FrameKey key = MakeKey(page, jobSeconds, fps, job.VariablesJson, job.Clips);
+            if (key == currentKey)
+            {
+                break;
+            }
+
+            PageEntry? target = null;
+            TaskCompletionSource? drawing = null;
+            lock (_lock)
+            {
+                if (_frames.ContainsKey(key) || _drawing.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                int startLane = currentNeedsLane0 ? 1 : 0;
+                for (int lane = startLane; lane < budgetLanes; lane++)
+                {
+                    if (_pages.TryGetValue(new InstanceKey(page, lane), out PageEntry? candidate)
+                        && candidate.IsOpen
+                        && Volatile.Read(ref candidate.ActiveDraws) == 0)
+                    {
+                        target = candidate;
+                        target.LastUsed = ++_clock;
+                        target.LastTick = Environment.TickCount64;
+                        Interlocked.Increment(ref target.ActiveDraws);
+                        drawing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        _drawing[key] = drawing;
+                        break;
+                    }
+                }
+            }
+
+            if (target is null || drawing is null)
+            {
+                break;
+            }
+
+            PageEntry claimed = target;
+            TaskCompletionSource claimedDrawing = drawing;
+            _ = Task.Factory.StartNew(
+                () => DrawLookaheadInBackground(claimed, page, job, key, fps, claimedDrawing, allowWin32Textures),
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default);
+        }
+    }
+
+    private void DrawInBackground(PageKey page, FrameJob job, FrameKey key, double fps, int lane, TaskCompletionSource drawing, bool allowWin32Textures)
     {
         try
         {
             if (!job.CancellationToken.IsCancellationRequested)
             {
+                using IDisposable? scope = allowWin32Textures && OperatingSystem.IsWindows()
+                    ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
+                    : null;
                 // The frame is kept; the clip that asks for it takes it from there, and nobody holds it meanwhile.
                 Draw(page, job.Request, key, fps, job.VariablesJson, job.Clips, lane, job.CancellationToken).Release();
             }
@@ -347,6 +467,41 @@ internal sealed class HtmlFrameService
         }
         finally
         {
+            lock (_lock)
+            {
+                _drawing.Remove(key);
+            }
+
+            drawing.SetResult();
+        }
+    }
+
+    private void DrawLookaheadInBackground(
+        PageEntry entry, PageKey page, FrameJob job, FrameKey key, double fps, TaskCompletionSource drawing, bool allowWin32Textures)
+    {
+        try
+        {
+            if (!job.CancellationToken.IsCancellationRequested)
+            {
+                using IDisposable? scope = allowWin32Textures && OperatingSystem.IsWindows()
+                    ? global::Beutl.Graphics.Backend.Vulkan.VulkanWin32SharedTexture.AllowBackgroundOpenScope()
+                    : null;
+                lock (entry.Gate)
+                {
+                    if (!entry.IsClosed)
+                    {
+                        DrawOnEntry(entry, page, key, fps, job.VariablesJson, job.Clips, job.CancellationToken).Release();
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "A lookahead frame of an HTML page could not be drawn");
+        }
+        finally
+        {
+            Interlocked.Decrement(ref entry.ActiveDraws);
             lock (_lock)
             {
                 _drawing.Remove(key);
@@ -379,106 +534,134 @@ internal sealed class HtmlFrameService
         PageKey page, HtmlPageRequest request, FrameKey key, double fps, string variablesJson, HtmlClipSet? clips, int lane,
         CancellationToken cancellationToken)
     {
-        double seconds = key.Seconds;
         while (true)
         {
             PageEntry entry = GetEntry(page, lane, request with { VariablesJson = variablesJson }, cancellationToken);
-            lock (entry.Gate)
+            Interlocked.Increment(ref entry.ActiveDraws);
+            try
             {
-                if (entry.IsClosed)
+                lock (entry.Gate)
                 {
-                    // The page was closed to make room, or with the others, while this frame waited for it: ask again.
-                    continue;
-                }
-
-                // The duration may be known now, if a page said it for these variables while this frame waited for the tab, and a frame
-                // past the page's end is the frame at its end. A page can give its length from a variable, and that of other variables
-                // is not known.
-                seconds = Clamp(seconds, KnownDuration(page, variablesJson));
-                key = MakeKey(page, seconds, fps, variablesJson, clips);
-                if (TryGetCached(key, out Counter<HtmlFrame>? cached))
-                {
-                    return cached;
-                }
-
-                HtmlFrame? frame;
-                Counter<HtmlFrame>? previous = null;
-                double? length;
-                try
-                {
-                    // The frame that this tab drew of these parts with these variables last, if it is kept and the page had nothing to
-                    // report when it drew it, is the one that the page is asked to compare itself with.
-                    var parts = new DrawnKey(clips, variablesJson);
-                    if (ReuseFrames
-                        && entry.Page.SupportsReuse
-                        && entry.Drawn.TryGetValue(parts, out FrameKey drawn)
-                        && TryGetCachedWithoutWarnings(drawn, out previous))
+                    if (entry.IsClosed)
                     {
-                        frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
-                        length = RecordDuration(entry, variablesJson);
-                        if (frame is null)
-                        {
-                            // The page is as it was: the earlier frame is this one, and its reference is the caller's. It is kept as the
-                            // frame of this time too, for the clip that waits for a frame drawn ahead; the frame that this tab drew last
-                            // is still the earlier one.
-                            KeepAlias(key, previous, length);
-                            return previous;
-                        }
-
-                        previous.Release();
-                        previous = null;
-                    }
-                    else
-                    {
-                        frame = clips is null
-                            ? entry.Page.RenderFrame(key.Seconds, variablesJson, (string?)null, cancellationToken)
-                            : entry.Page.RenderFrame(key.Seconds, variablesJson, clips, cancellationToken);
-                        length = RecordDuration(entry, variablesJson);
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    previous?.Release();
-                    throw;
-                }
-                catch (Exception ex) when (ex is not HtmlPageException)
-                {
-                    previous?.Release();
-                    Drop(entry);
-                    throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
-                }
-                catch (HtmlPageException)
-                {
-                    previous?.Release();
-                    Drop(entry);
-                    throw;
-                }
-
-                // A frame is shared by the clips that draw it, so it is never written again.
-                frame.SetImmutable();
-                // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
-                // frame that another page draws, on another thread, can push this one out of the cache, which releases the cache's
-                // reference, and a reference added after that would find the bitmap disposed.
-                var counter = new Counter<HtmlFrame>(frame, null);
-                counter.AddRef();
-                try
-                {
-                    Keep(key, counter, frame.ByteCount, length);
-                }
-                catch
-                {
-                    // Not kept, so the caller will never get the frame: its reference goes, and the cache's too unless the frame got in.
-                    counter.Release();
-                    if (!IsKept(key, counter))
-                    {
-                        counter.Release();
+                        // The page was closed to make room, or with the others, while this frame waited for it: ask again.
+                        continue;
                     }
 
-                    throw;
+                    return DrawOnEntry(entry, page, key, fps, variablesJson, clips, cancellationToken);
+                }
+            }
+            finally
+            {
+                Interlocked.Decrement(ref entry.ActiveDraws);
+            }
+        }
+    }
+
+    // Under entry.Gate with !entry.IsClosed.
+    private Counter<HtmlFrame> DrawOnEntry(
+        PageEntry entry, PageKey page, FrameKey key, double fps, string variablesJson, HtmlClipSet? clips,
+        CancellationToken cancellationToken)
+    {
+        // The duration may be known now, if a page said it for these variables while this frame waited for the tab, and a frame
+        // past the page's end is the frame at its end. A page can give its length from a variable, and that of other variables
+        // is not known.
+        double seconds = Clamp(key.Seconds, KnownDuration(page, variablesJson));
+        key = MakeKey(page, seconds, fps, variablesJson, clips);
+        if (TryGetCached(key, out Counter<HtmlFrame>? cached))
+        {
+            return cached;
+        }
+
+        HtmlFrame? frame;
+        Counter<HtmlFrame>? previous = null;
+        double? length;
+        try
+        {
+            // The frame that this tab drew of these parts with these variables last, if it is kept and the page had nothing to
+            // report when it drew it, is the one that the page is asked to compare itself with.
+            var parts = new DrawnKey(clips, variablesJson);
+            if (ReuseFrames
+                && entry.Page.SupportsReuse
+                && entry.Drawn.TryGetValue(parts, out FrameKey drawn)
+                && TryGetCachedWithoutWarnings(drawn, out previous))
+            {
+                frame = entry.Page.RenderFrameIfChanged(key.Seconds, variablesJson, clips, previous.Value, cancellationToken);
+                length = RecordDuration(entry, variablesJson);
+                if (frame is null)
+                {
+                    RecordDrawOutcome(page, reused: true);
+                    // The page is as it was: the earlier frame is this one, and its reference is the caller's. It is kept as the
+                    // frame of this time too, for the clip that waits for a frame drawn ahead; the frame that this tab drew last
+                    // is still the earlier one.
+                    KeepAlias(key, previous, length);
+                    return previous;
                 }
 
-                entry.Remember(new DrawnKey(clips, variablesJson), key);
-                return counter;
+                previous.Release();
+                previous = null;
+            }
+            else
+            {
+                frame = clips is null
+                    ? entry.Page.RenderFrame(key.Seconds, variablesJson, (string?)null, cancellationToken)
+                    : entry.Page.RenderFrame(key.Seconds, variablesJson, clips, cancellationToken);
+                length = RecordDuration(entry, variablesJson);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            previous?.Release();
+            throw;
+        }
+        catch (Exception ex) when (ex is not HtmlPageException)
+        {
+            previous?.Release();
+            Drop(entry);
+            throw new HtmlPageException($"The page could not be drawn: {ex.Message}", HtmlPageFailure.Failed, ex);
+        }
+        catch (HtmlPageException)
+        {
+            previous?.Release();
+            Drop(entry);
+            throw;
+        }
+
+        RecordDrawOutcome(page, reused: false);
+        // A frame is shared by the clips that draw it, so it is never written again.
+        frame.SetImmutable();
+        // The counter starts with the cache's reference. The caller's is added before the frame is published: from then on a
+        // frame that another page draws, on another thread, can push this one out of the cache, which releases the cache's
+        // reference, and a reference added after that would find the bitmap disposed.
+        var counter = new Counter<HtmlFrame>(frame, null);
+        counter.AddRef();
+        try
+        {
+            Keep(key, counter, frame.ByteCount, length);
+        }
+        catch
+        {
+            // Not kept, so the caller will never get the frame: its reference goes, and the cache's too unless the frame got in.
+            counter.Release();
+            if (!IsKept(key, counter))
+            {
+                counter.Release();
+            }
+
+            throw;
+        }
+
+        entry.Remember(new DrawnKey(clips, variablesJson), key);
+        return counter;
+    }
+
+    private void RecordDrawOutcome(PageKey page, bool reused)
+    {
+        lock (_lock)
+        {
+            if (_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first))
+            {
+                first.FreshDraws = reused ? 0 : Math.Min(first.FreshDraws + 1, 8);
             }
         }
     }
@@ -1335,6 +1518,12 @@ internal sealed class HtmlFrameService
 
         /// <summary>When the tab was last asked for, as <see cref="Environment.TickCount64"/> says.</summary>
         public long LastTick { get; set; }
+
+        /// <summary>Number of in-flight draws currently assigned to this tab; updated via Interlocked.</summary>
+        public int ActiveDraws;
+
+        /// <summary>Consecutive newly rendered (non-reused) frames on this page (tracked on lane 0 under <see cref="_lock"/>).</summary>
+        public int FreshDraws { get; set; }
 
         public bool Failed { get; set; }
 

@@ -1,6 +1,7 @@
 ﻿using System.Buffers;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using Beutl.FFmpegIpc;
 using Beutl.FFmpegIpc.Protocol;
 using Beutl.FFmpegIpc.Protocol.Messages;
@@ -8,6 +9,7 @@ using Beutl.FFmpegIpc.SharedMemory;
 using Beutl.FFmpegIpc.Transport;
 using Beutl.Graphics;
 using Beutl.Logging;
+using Beutl.Media;
 using Beutl.Media.Html;
 using Microsoft.Extensions.Logging;
 
@@ -440,37 +442,105 @@ public sealed class HtmlPage : IAsyncDisposable
         try
         {
             Span<byte> destination = new(start + ((long)PixelWidth * PixelHeight * 4), premultipliedBgra.Length);
-            for (int i = 0; i < premultipliedBgra.Length; i += 4)
-            {
-                byte b = premultipliedBgra[i];
-                byte g = premultipliedBgra[i + 1];
-                byte r = premultipliedBgra[i + 2];
-                byte a = premultipliedBgra[i + 3];
-                if (a == 255)
-                {
-                    destination[i] = r;
-                    destination[i + 1] = g;
-                    destination[i + 2] = b;
-                }
-                else if (a == 0)
-                {
-                    destination[i] = 0;
-                    destination[i + 1] = 0;
-                    destination[i + 2] = 0;
-                }
-                else
-                {
-                    destination[i] = (byte)Math.Min(255, ((r * 255) + (a / 2)) / a);
-                    destination[i + 1] = (byte)Math.Min(255, ((g * 255) + (a / 2)) / a);
-                    destination[i + 2] = (byte)Math.Min(255, ((b * 255) + (a / 2)) / a);
-                }
+            ConvertPremulBgraToUnpremulRgba(premultipliedBgra, destination);
+        }
+        finally
+        {
+            _buffer.ReleasePointer();
+        }
+    }
 
-                destination[i + 3] = a;
+    private unsafe void WriteBackdrop(Bitmap backdrop)
+    {
+        int rowBytes = checked(PixelWidth * 4);
+        int length = checked(rowBytes * PixelHeight);
+        ReadOnlySpan<byte> source = backdrop.GetPixelSpan();
+        byte* start = _buffer.AcquirePointer();
+        try
+        {
+            byte* dstBase = start + length;
+            if (backdrop.RowBytes == rowBytes && source.Length >= length)
+            {
+                ConvertPremulBgraToUnpremulRgba(source[..length], new Span<byte>(dstBase, length));
+                return;
+            }
+
+            for (int y = 0; y < PixelHeight; y++)
+            {
+                ConvertPremulBgraToUnpremulRgba(
+                    source.Slice(y * backdrop.RowBytes, rowBytes),
+                    new Span<byte>(dstBase + ((long)y * rowBytes), rowBytes));
             }
         }
         finally
         {
             _buffer.ReleasePointer();
+        }
+    }
+
+    private static void ConvertPremulBgraToUnpremulRgba(ReadOnlySpan<byte> src, Span<byte> dst)
+    {
+        int i = 0;
+        if (Vector128.IsHardwareAccelerated && src.Length >= 16)
+        {
+            Vector128<byte> bgraToRgba = Vector128.Create((byte)2, 1, 0, 3, 6, 5, 4, 7, 10, 9, 8, 11, 14, 13, 12, 15);
+            Vector128<byte> alphaMask = Vector128.Create((byte)0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255);
+            int simdEnd = src.Length - 15;
+            ref byte srcRef = ref MemoryMarshal.GetReference(src);
+            ref byte dstRef = ref MemoryMarshal.GetReference(dst);
+            for (; i < simdEnd; i += 16)
+            {
+                Vector128<byte> chunk = Vector128.LoadUnsafe(ref srcRef, (nuint)i);
+                Vector128<byte> alphas = chunk & alphaMask;
+                if (alphas == alphaMask)
+                {
+                    Vector128.Shuffle(chunk, bgraToRgba).StoreUnsafe(ref dstRef, (nuint)i);
+                }
+                else if (alphas == Vector128<byte>.Zero)
+                {
+                    Vector128<byte>.Zero.StoreUnsafe(ref dstRef, (nuint)i);
+                }
+                else
+                {
+                    ConvertScalar(src.Slice(i, 16), dst.Slice(i, 16));
+                }
+            }
+        }
+
+        if (i < src.Length)
+        {
+            ConvertScalar(src[i..], dst[i..]);
+        }
+    }
+
+    private static void ConvertScalar(ReadOnlySpan<byte> src, Span<byte> dst)
+    {
+        for (int i = 0; i < src.Length; i += 4)
+        {
+            byte b = src[i];
+            byte g = src[i + 1];
+            byte r = src[i + 2];
+            byte a = src[i + 3];
+            if (a == 255)
+            {
+                dst[i] = r;
+                dst[i + 1] = g;
+                dst[i + 2] = b;
+            }
+            else if (a == 0)
+            {
+                dst[i] = 0;
+                dst[i + 1] = 0;
+                dst[i + 2] = 0;
+            }
+            else
+            {
+                dst[i] = (byte)Math.Min(255, ((r * 255) + (a / 2)) / a);
+                dst[i + 1] = (byte)Math.Min(255, ((g * 255) + (a / 2)) / a);
+                dst[i + 2] = (byte)Math.Min(255, ((b * 255) + (a / 2)) / a);
+            }
+
+            dst[i + 3] = a;
         }
     }
 
@@ -516,7 +586,7 @@ public sealed class HtmlPage : IAsyncDisposable
             throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
         }
 
-        await _renderGate.WaitAsync(ct);
+        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -527,7 +597,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 MessageType.QueryHtmlPageResult,
                 new HtmlQueryPageRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, IncludeStyles = includeStyles },
                 _frameTimeout + TimeSpan.FromSeconds(10),
-                ct);
+                ct).ConfigureAwait(false);
             SayDuration(response.Duration);
             var clips = new Dictionary<string, HtmlClipPaintInfo>(response.Clips.Length, StringComparer.Ordinal);
             foreach (HtmlClipFact clip in response.Clips)
@@ -608,6 +678,149 @@ public sealed class HtmlPage : IAsyncDisposable
         => await RenderCoreAsync(frameRequest, beforeRequest, ct)
            ?? throw new HtmlRenderException("The worker said that the page had not changed, and was not asked.");
 
+    internal readonly record struct DirectRenderResult(
+        Bitmap? Bitmap, HtmlSharedTexture? SharedTexture, long Stamp, string[] Warnings);
+
+    // Renders directly into a newly allocated Bitmap (single copy from shared memory, no intermediate ArrayPool buffer)
+    // or returns a shared GPU texture description. Returns null when the page is unchanged since `since`.
+    internal Task<DirectRenderResult?> RenderDirectAsync(
+        double seconds, string? variablesJson, string? clipId, bool requirePixels, long since, CancellationToken ct)
+        => RenderDirectCoreAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipId = clipId,
+                Slot = 0,
+                RequirePixels = requirePixels,
+                Since = since,
+            },
+            beforeRequest: null,
+            ct);
+
+    internal Task<DirectRenderResult?> RenderDirectAsync(
+        double seconds, string? variablesJson, HtmlClipSet? clips, bool requirePixels, long since, CancellationToken ct)
+        => RenderDirectCoreAsync(
+            new HtmlRenderFrameRequest
+            {
+                PageId = _pageId,
+                Time = seconds,
+                VariablesJson = variablesJson,
+                ClipIds = clips is null ? null : [.. clips.ClipIds],
+                IncludePage = clips?.IncludesPage ?? false,
+                Slot = 0,
+                RequirePixels = requirePixels,
+                Since = since,
+            },
+            beforeRequest: null,
+            ct);
+
+    internal async Task<DirectRenderResult> RenderOverDirectAsync(
+        double seconds, string? variablesJson, HtmlClipSet clips, Bitmap backdrop, bool requirePixels, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        ArgumentNullException.ThrowIfNull(backdrop);
+        if (backdrop.Width != PixelWidth || backdrop.Height != PixelHeight)
+        {
+            throw new ArgumentException(
+                $"The picture behind the clips is {backdrop.Width}x{backdrop.Height}, and a frame of this page is {PixelWidth}x{PixelHeight}.",
+                nameof(backdrop));
+        }
+
+        return await RenderDirectCoreAsync(
+                new HtmlRenderFrameRequest
+                {
+                    PageId = _pageId,
+                    Time = seconds,
+                    VariablesJson = variablesJson,
+                    ClipIds = [.. clips.ClipIds],
+                    IncludePage = clips.IncludesPage,
+                    Slot = 0,
+                    RequirePixels = requirePixels,
+                    BackdropSlot = 1,
+                    BackdropWidth = PixelWidth,
+                    BackdropHeight = PixelHeight,
+                },
+                () => WriteBackdrop(backdrop),
+                ct).ConfigureAwait(false)
+            ?? throw new HtmlRenderException("The worker said that the page had not changed, and was not asked.");
+    }
+
+    private async Task<DirectRenderResult?> RenderDirectCoreAsync(
+        HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        if (!IsUsable)
+        {
+            throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
+        }
+
+        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            beforeRequest?.Invoke();
+            HtmlRenderFrameResponse response = await RequestRenderAsync(frameRequest, ct).ConfigureAwait(false);
+            SayDuration(response.Duration);
+
+            if (response.Unchanged)
+            {
+                return null;
+            }
+
+            if (response.SharedTexture is { } shared)
+            {
+                if (ParseSharedTextureKind(SharedTextureKind) is not { } known)
+                {
+                    throw new HtmlRenderException($"The worker sent a texture of a kind this process does not know ({SharedTextureKind}).");
+                }
+
+                var texture = new HtmlSharedTexture(known, shared.Handle, shared.Width, shared.Height, shared.RowBytes);
+                return new DirectRenderResult(null, texture, response.Stamp, response.Warnings);
+            }
+
+            Bitmap bitmap = CopyOutToBitmap(_buffer, response.PixelWidth, response.PixelHeight);
+            return new DirectRenderResult(bitmap, null, response.Stamp, response.Warnings);
+        }
+        finally
+        {
+            _renderGate.Release();
+        }
+    }
+
+    private async Task<HtmlRenderFrameResponse> RequestRenderAsync(HtmlRenderFrameRequest frameRequest, CancellationToken ct)
+    {
+        HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+            _process,
+            _connection,
+            MessageType.RenderHtmlFrame,
+            MessageType.RenderHtmlFrameResult,
+            frameRequest,
+            _frameTimeout + TimeSpan.FromSeconds(10),
+            ct).ConfigureAwait(false);
+        if (response.Unchanged && response.Warnings.Length > 0)
+        {
+            // The page is as it was, but its seek reported something at this time. That is for the frame of this time to say, which a
+            // frame of an earlier time cannot, so the page is asked to draw.
+            string[] reported = response.Warnings;
+            frameRequest.Since = 0;
+            response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
+                _process,
+                _connection,
+                MessageType.RenderHtmlFrame,
+                MessageType.RenderHtmlFrameResult,
+                frameRequest,
+                _frameTimeout + TimeSpan.FromSeconds(10),
+                ct).ConfigureAwait(false);
+            // The seek of the second draw is the second at this time: a page that reports once, such as one that throws the first time it
+            // passes a time and remembers that it did, reported it to the first, and the frame says it all the same.
+            response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
+        }
+
+        return response;
+    }
+
     // beforeRequest runs inside the gate, once this render has its turn: what it puts in the shared memory is not read by another one.
     private async Task<HtmlPageFrame?> RenderCoreAsync(HtmlRenderFrameRequest frameRequest, Action? beforeRequest, CancellationToken ct)
     {
@@ -617,39 +830,14 @@ public sealed class HtmlPage : IAsyncDisposable
             throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
         }
 
-        await _renderGate.WaitAsync(ct);
+        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             // The page may have been disposed while this call waited for its turn.
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
             beforeRequest?.Invoke();
             var watch = Stopwatch.StartNew();
-            HtmlRenderFrameResponse response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
-                _process,
-                _connection,
-                MessageType.RenderHtmlFrame,
-                MessageType.RenderHtmlFrameResult,
-                frameRequest,
-                _frameTimeout + TimeSpan.FromSeconds(10),
-                ct);
-            if (response.Unchanged && response.Warnings.Length > 0)
-            {
-                // The page is as it was, but its seek reported something at this time. That is for the frame of this time to say, which a
-                // frame of an earlier time cannot, so the page is asked to draw.
-                string[] reported = response.Warnings;
-                frameRequest.Since = 0;
-                response = await Request<HtmlRenderFrameRequest, HtmlRenderFrameResponse>(
-                    _process,
-                    _connection,
-                    MessageType.RenderHtmlFrame,
-                    MessageType.RenderHtmlFrameResult,
-                    frameRequest,
-                    _frameTimeout + TimeSpan.FromSeconds(10),
-                    ct);
-                // The seek of the second draw is the second at this time: a page that reports once, such as one that throws the first time it
-                // passes a time and remembers that it did, reported it to the first, and the frame says it all the same.
-                response.Warnings = HtmlWarnings.Join(reported, response.Warnings);
-            }
+            HtmlRenderFrameResponse response = await RequestRenderAsync(frameRequest, ct).ConfigureAwait(false);
 
             // A frame that is not drawn was still asked, and the page was put at its time with its variables first.
             SayDuration(response.Duration);
@@ -727,7 +915,7 @@ public sealed class HtmlPage : IAsyncDisposable
             throw new HtmlWorkerException("The HTML renderer was restarted since this page was opened.");
         }
 
-        await _renderGate.WaitAsync(ct);
+        await _renderGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             ObjectDisposedException.ThrowIf(_disposed != 0, this);
@@ -738,7 +926,7 @@ public sealed class HtmlPage : IAsyncDisposable
                 MessageType.MeasureHtmlClipsResult,
                 new HtmlMeasureClipsRequest { PageId = _pageId, Time = seconds, VariablesJson = variablesJson, ClipIds = [.. clipIds] },
                 _frameTimeout + TimeSpan.FromSeconds(10),
-                ct);
+                ct).ConfigureAwait(false);
             SayDuration(response.Duration);
             return response;
         }
@@ -769,6 +957,45 @@ public sealed class HtmlPage : IAsyncDisposable
         }
     }
 
+    private static unsafe Bitmap CopyOutToBitmap(SharedMemoryBuffer buffer, int width, int height)
+    {
+        var bitmap = new Bitmap(
+            width, height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        try
+        {
+            int rowBytes = checked(width * 4);
+            int length = checked(rowBytes * height);
+            byte* source = buffer.AcquirePointer();
+            try
+            {
+                ReadOnlySpan<byte> src = new(source, length);
+                Span<byte> dst = bitmap.GetPixelSpan();
+                if (bitmap.RowBytes == rowBytes && dst.Length >= length)
+                {
+                    src.CopyTo(dst);
+                }
+                else
+                {
+                    for (int y = 0; y < height; y++)
+                    {
+                        src.Slice(y * rowBytes, rowBytes).CopyTo(dst.Slice(y * bitmap.RowBytes, rowBytes));
+                    }
+                }
+            }
+            finally
+            {
+                buffer.ReleasePointer();
+            }
+
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+    }
+
     private static async Task<TResponse> Request<TRequest, TResponse>(
         HtmlWorkerProcess process,
         IpcConnection connection,
@@ -782,7 +1009,7 @@ public sealed class HtmlPage : IAsyncDisposable
         limit.CancelAfter(timeout);
         try
         {
-            return await connection.RequestAsync<TRequest, TResponse>(requestType, responseType, request, limit.Token);
+            return await connection.RequestAsync<TRequest, TResponse>(requestType, responseType, request, limit.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

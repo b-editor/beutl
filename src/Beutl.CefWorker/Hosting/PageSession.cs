@@ -170,7 +170,207 @@ internal sealed class PageSession : IPageEvents
         """;
 
     // Two animation frames of the worker's own: the page's are the ones its scripts ask for, which the watch of the document counts.
-    private const string BarrierScript = "new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); })";
+    private const string BarrierScript = "(function () { var b = window.__beutl; if (b) return b.barrier(); return new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); }); })()";
+
+    // Pre-installed helpers for seeking, clip isolation, style inspection and frame barriers: compiled once per document so a frame
+    // does not re-send and re-parse thousands of bytes of JavaScript, and collapses seek + isolation + change probe into one CDP call.
+    private const string PageHelpersScript = """
+        (function () {
+          var name = '__beutl';
+          if (Object.prototype.hasOwnProperty.call(window, name)) return;
+          var findClips = function () {
+            var root = document.querySelector('[data-composition-id]') || document.body;
+            var found = [];
+            if (!root) return found;
+            var seen = {};
+            var all = root.querySelectorAll('[data-start]');
+            for (var i = 0; i < all.length; i++) {
+              var el = all[i];
+              var id = el.getAttribute('id');
+              if (el === root || !id || seen[id] === true) continue;
+              var nested = false;
+              for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
+                if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
+              }
+              if (nested) continue;
+              seen[id] = true;
+              found.push({ id: id, element: el });
+            }
+            return found;
+          };
+          var seek = async function (t) {
+            var failure = null;
+            var hf = window.__hf;
+            try {
+              if (hf && typeof hf.seek === 'function') {
+                var r = hf.seek(t);
+                if (r && typeof r.then === 'function') await r;
+              }
+              if (typeof window.__hfWaitForSeekCompletion === 'function') await window.__hfWaitForSeekCompletion();
+            } catch (e) { failure = String((e && e.stack) || e); }
+            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+            var pending = [];
+            var images = document.images || [];
+            for (var i = 0; i < images.length; i++) {
+              var img = images[i];
+              if (!img.complete) {
+                pending.push(new Promise(function (resolve) {
+                  img.addEventListener('load', resolve, { once: true });
+                  img.addEventListener('error', resolve, { once: true });
+                }));
+              } else if (img.decode) {
+                pending.push(img.decode().catch(function () { }));
+              }
+            }
+            var media = document.querySelectorAll('video,audio');
+            for (var j = 0; j < media.length; j++) {
+              var m = media[j];
+              if (m.seeking) {
+                pending.push(new Promise(function (resolve) { m.addEventListener('seeked', resolve, { once: true }); setTimeout(resolve, 2000); }));
+              }
+            }
+            if (pending.length) await Promise.all(pending);
+            var duration = null;
+            try {
+              var latest = window.__hf;
+              if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
+            } catch (e) { }
+            return { failure: failure, duration: duration };
+          };
+          var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var isolate = function (spec) {
+            var w = window.__beutlChangeWatch;
+            if (w) w.begin();
+            try {
+              var id = 'hf-clip-isolation';
+              var old = document.getElementById(id);
+              if (old) old.remove();
+              if (spec === null) return false;
+              var clips = findClips();
+              var named = {};
+              for (var n = 0; n < spec.clips.length; n++) named[spec.clips[n]] = true;
+              var css;
+              if (spec.page) {
+                var hidden = clips.filter(function (c) { return named[c.id] !== true; });
+                if (hidden.length === 0) return false;
+                css = hidden.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
+              } else {
+                var shown = clips.filter(function (c) { return named[c.id] === true; });
+                var except = shown.map(function (c) { var q = quote(c.id); return ':not(' + q + '):not(' + q + ' *)'; }).join('');
+                css = 'html, html *' + except + ' { visibility: hidden !important; } html, body { background: transparent !important; }';
+                for (var k = 0; k < shown.length; k++) {
+                  css += ' ' + quote(shown[k].id) + ' { visibility: ' + getComputedStyle(shown[k].element).visibility + ' !important; }';
+                }
+              }
+              var style = document.createElement('style');
+              style.id = id;
+              style.textContent = css;
+              (document.head || document.documentElement).appendChild(style);
+              return true;
+            } finally {
+              if (w) w.end();
+            }
+          };
+          var styles = function (ids) {
+            var none = function (v) { return v === undefined || v === null || v === '' || v === 'none'; };
+            var scrollX = window.scrollX || 0;
+            var scrollY = window.scrollY || 0;
+            var radius = function (value, width, height) {
+              var parts = String(value || '0').split(/\s+/);
+              var one = function (text, basis) {
+                var n = parseFloat(text);
+                if (!isFinite(n)) return 0;
+                return /%$/.test(text) ? n * basis / 100 : n;
+              };
+              return [one(parts[0], width), one(parts.length > 1 ? parts[1] : parts[0], height)];
+            };
+            var one = function (text) { return Math.abs(parseFloat(text) - 1) < 1e-6; };
+            var turned = function (cs) {
+              if (!none(cs.rotate) || !none(cs.perspective) || cs.transformStyle === 'preserve-3d') return true;
+              if (!none(cs.scale) && !String(cs.scale).split(/\s+/).every(one)) return true;
+              if (cs.zoom !== undefined && !one(cs.zoom)) return true;
+              if (none(cs.transform)) return false;
+              var m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
+              if (!m) return true;
+              var v = m[1].split(',').map(parseFloat);
+              return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6 || !one(v[0]) || !one(v[3]);
+            };
+            var out = [];
+            for (var i = 0; i < ids.length; i++) {
+              var el = document.getElementById(ids[i]);
+              if (!el) continue;
+              var cs = getComputedStyle(el);
+              var r = el.getBoundingClientRect();
+              var backdrop = cs.backdropFilter;
+              if (none(backdrop)) backdrop = cs.webkitBackdropFilter;
+              var radii = [];
+              var corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius];
+              for (var c = 0; c < corners.length; c++) {
+                var pair = radius(corners[c], r.width, r.height);
+                radii.push(pair[0], pair[1]);
+              }
+              var opacity = 1;
+              var shaped = false;
+              for (var up = el; up && up.nodeType === 1; up = up.parentElement) {
+                var ucs = up === el ? cs : getComputedStyle(up);
+                var o = parseFloat(ucs.opacity);
+                if (isFinite(o)) opacity *= o;
+                if (turned(ucs)) shaped = true;
+                if (up === el && (!none(ucs.clipPath) || !none(ucs.maskImage) || !none(ucs.webkitMaskImage))) shaped = true;
+              }
+              var will = cs.willChange || '';
+              var root = parseFloat(cs.opacity) < 1 || !none(cs.filter) || !none(cs.maskImage) || !none(cs.webkitMaskImage) || !none(cs.clipPath)
+                || !none(backdrop) || cs.mixBlendMode !== 'normal' || /opacity|filter|mask|clip-path|backdrop-filter|mix-blend-mode/.test(will);
+              var blend = false;
+              var deep = false;
+              var all = el.getElementsByTagName('*');
+              for (var k = 0; k < all.length && !(blend && deep); k++) {
+                var d = getComputedStyle(all[k]);
+                if (d.mixBlendMode !== 'normal') blend = true;
+                if (!none(d.backdropFilter) || !none(d.webkitBackdropFilter)) deep = true;
+              }
+              out.push({
+                id: ids[i], blend: cs.mixBlendMode || 'normal', backdrop: none(backdrop) ? '' : String(backdrop), opacity: opacity,
+                box: [r.left + scrollX, r.top + scrollY, r.width, r.height], radii: radii, backdropRoot: root, shaped: shaped,
+                descendantBlend: blend, descendantBackdrop: deep
+              });
+            }
+            return out;
+          };
+          var api = {
+            seek: seek,
+            isolate: isolate,
+            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe) {
+              var s = doSeek ? await seek(t) : null;
+              var isolated = applyIsolation ? isolate(spec) : null;
+              var w = window.__beutlChangeWatch;
+              var probe = doProbe && w ? w.probe() : null;
+              return { failure: s ? s.failure : null, duration: s ? s.duration : null, hasSeek: doSeek, isolated: isolated, probe: probe };
+            },
+            prepareFrameSync: function (applyIsolation, spec, doProbe) {
+              var isolated = applyIsolation ? isolate(spec) : null;
+              var w = window.__beutlChangeWatch;
+              var probe = doProbe && w ? w.probe() : null;
+              return { failure: null, duration: null, hasSeek: false, isolated: isolated, probe: probe };
+            },
+            prepareQuery: async function (t, clearIsolation, includeStyles) {
+              var s = await seek(t);
+              if (clearIsolation) isolate(null);
+              var ids = findClips().map(function (c) { return c.id; });
+              var st = includeStyles && ids.length ? styles(ids) : null;
+              return { failure: s.failure, duration: s.duration, ids: ids, styles: st };
+            },
+            barrier: function () {
+              return new Promise(function (resolve) {
+                var w = window.__beutlChangeWatch;
+                var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); };
+                raf(function () { raf(function () { resolve(true); }); });
+              });
+            }
+          };
+          Object.defineProperty(window, name, { value: api, writable: false, configurable: false, enumerable: false });
+        })();
+        """;
 
     private const string ReadyScript = """
         (function () {
@@ -515,6 +715,7 @@ internal sealed class PageSession : IPageEvents
           var opaque = '';
           var previous = null;
           var shadowsLooked = false;
+          var dynamicClean = false;
           var observer = null;
           var absorb = function (list) {
             for (var i = 0; i < list.length; i++) queue.push(list[i]);
@@ -694,12 +895,15 @@ internal sealed class PageSession : IPageEvents
               // What srcset and picture chose is the current source.
               if (animatedPicture.test(urlOf(images[i].currentSrc || images[i].src))) return { why: 'animated picture' };
             }
-            // The pictures of an SVG are not in document.images.
-            var drawn = document.getElementsByTagName('image');
-            for (var v = 0; v < drawn.length; v++) {
-              if (animatedPicture.test(urlOf(drawn[v].getAttribute('href') || drawn[v].getAttribute('xlink:href') || ''))) return { why: 'animated picture' };
+            if (!dynamicClean) {
+              // The pictures of an SVG are not in document.images.
+              var drawn = document.getElementsByTagName('image');
+              for (var v = 0; v < drawn.length; v++) {
+                if (animatedPicture.test(urlOf(drawn[v].getAttribute('href') || drawn[v].getAttribute('xlink:href') || ''))) return { why: 'animated picture' };
+              }
+              if (document.querySelector(dynamic)) return { why: 'dynamic element' };
+              dynamicClean = true;
             }
-            if (document.querySelector(dynamic)) return { why: 'dynamic element' };
             var h = 2166136261;
             var animations = document.getAnimations ? document.getAnimations() : [];
             var scripted = 0;
@@ -733,7 +937,7 @@ internal sealed class PageSession : IPageEvents
               for (var u = 0; u < rules.length; u++) {
                 var rule = rules[u];
                 var text = rule.cssText;
-                if (animatedPicture.test(text)) { untold = 'animated picture'; return; }
+                if ((text.indexOf('url') >= 0 || text.indexOf('image') >= 0) && animatedPicture.test(text)) { untold = 'animated picture'; return; }
                 h = hash(h, text);
                 if (++count > 4000) { untold = 'style sheet'; return; }
                 // A sheet that a rule imports is not one of the document's, and what it says is part of the page; one that is not there
@@ -779,6 +983,7 @@ internal sealed class PageSession : IPageEvents
               if (observer) absorb(observer.takeRecords());
               var records = queue;
               queue = [];
+              if (records.length > 0 || touched || previous === null) dynamicClean = false;
               var seen = look();
               var cause = touched ? 'a script scrolled'
                 : previous === null ? 'first question'
@@ -886,6 +1091,9 @@ internal sealed class PageSession : IPageEvents
     private string? _sharedTextureNote;
     private string? _loadedVariablesJson;
     private bool _isolationApplied;
+    // The page state left by an immediately preceding QueryAsync, so a RenderAsync at the exact same time and variables
+    // can skip a duplicate seek while replaying any warnings that seek reported.
+    private QuerySeekState? _lastQuerySeek;
     // What the page was when each part of it was last drawn: the frame's stamp, and the state that the watch of the document gave then.
     private readonly Dictionary<string, PaintRecord> _paints = [];
     private long _nextStamp;
@@ -906,6 +1114,8 @@ internal sealed class PageSession : IPageEvents
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
 
     private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
+
+    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings);
 
     public PageSession(PageOptions options)
     {
@@ -981,6 +1191,7 @@ internal sealed class PageSession : IPageEvents
             await AddScriptAsync(ChangeWatchScript, ct);
         }
 
+        await AddScriptAsync(PageHelpersScript, ct);
         await InstallBootstrapAsync(_options.VariablesJson, ct);
 
         PageInfo info = await LoadAsync(ct);
@@ -1174,19 +1385,37 @@ internal sealed class PageSession : IPageEvents
         // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
         _exporter?.ReleaseExported();
         var watch = Stopwatch.StartNew();
-        await SeekAsync(seconds, variablesJson, ct);
+
+        QuerySeekState? reusedQuery = _lastQuerySeek;
+        _lastQuerySeek = null;
+
+        await WaitUntilAsync(_quietAt);
+        bool reloaded = await EnsureVariablesLoadedAsync(variablesJson, ct);
+        bool reuseSeek = !reloaded
+            && reusedQuery is not null
+            && BitConverter.DoubleToInt64Bits(reusedQuery.Time) == BitConverter.DoubleToInt64Bits(seconds)
+            && string.Equals(reusedQuery.Variables, EffectiveVariables(variablesJson), StringComparison.Ordinal);
 
         string selected = SerializeSelection(selection);
-        // After the seek, which can build the clips of the page, and before the paint that shows them.
-        if (selection is not null || _isolationApplied)
+        bool applyIsolation = selection is not null || _isolationApplied;
+        bool shouldProbe = backdrop is null && s_watchChanges;
+        WatchState? state;
+
+        if (reuseSeek)
         {
-            await EvaluateAsync(WatchBegin + IsolationStyleScript + selected + ")" + WatchEnd, awaitPromise: false, ct);
-            _isolationApplied = selection is not null;
+            foreach (string warning in reusedQuery!.Warnings)
+            {
+                _warnings.Add(warning);
+            }
+
+            Duration = reusedQuery.Duration;
+            state = await PrepareFrameAfterReusedSeekAsync(applyIsolation, selected, shouldProbe, ct);
+        }
+        else
+        {
+            state = await PrepareFrameAsync(seconds, applyIsolation, selected, shouldProbe, ct);
         }
 
-        // Is the page as it was when this part of it was drawn? A render over a picture is the page over what was behind it, which is
-        // not the page.
-        WatchState? state = backdrop is null && s_watchChanges ? await ProbeAsync(ct) : null;
         if (state is { Stable: true } stable
             && since != 0
             && _paints.TryGetValue(selected, out PaintRecord record)
@@ -1264,6 +1493,79 @@ internal sealed class PageSession : IPageEvents
         return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported, stamp);
     }
 
+    private string EffectiveVariables(string? variablesJson) => variablesJson ?? _loadedVariablesJson ?? "";
+
+    private async Task<bool> EnsureVariablesLoadedAsync(string? variablesJson, CancellationToken ct)
+    {
+        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
+        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
+        {
+            // A page reads its variables while it starts, so a new set starts it again.
+            await ReloadAsync(variablesJson, ct);
+            return true;
+        }
+
+        return false;
+    }
+
+    // Runs seek, optional clip isolation and optional change probe in a single CDP evaluation via the pre-installed __beutl helper.
+    private async Task<WatchState?> PrepareFrameAsync(
+        double seconds, bool applyIsolation, string selectedJson, bool shouldProbe, CancellationToken ct)
+    {
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        string expr = $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")}):null";
+        JsonElement result = await EvaluateAsync(expr, awaitPromise: true, ct);
+        if (result.ValueKind == JsonValueKind.Object)
+        {
+            ReadSeek(result);
+            if (applyIsolation)
+            {
+                _isolationApplied = result.TryGetProperty("isolated", out JsonElement iso) && iso.ValueKind == JsonValueKind.True;
+            }
+
+            return shouldProbe && result.TryGetProperty("probe", out JsonElement probe) ? ReadProbe(probe) : null;
+        }
+
+        // Fallback if the pre-installed helper is absent.
+        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+        if (applyIsolation)
+        {
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + selectedJson + ")" + WatchEnd, awaitPromise: false, ct);
+            _isolationApplied = selectedJson != "null";
+        }
+
+        return shouldProbe ? await ProbeAsync(ct) : null;
+    }
+
+    private async Task<WatchState?> PrepareFrameAfterReusedSeekAsync(
+        bool applyIsolation, string selectedJson, bool shouldProbe, CancellationToken ct)
+    {
+        if (!applyIsolation && !shouldProbe)
+        {
+            return null;
+        }
+
+        string expr = $"window.__beutl?window.__beutl.prepareFrameSync({(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")}):null";
+        JsonElement result = await EvaluateAsync(expr, awaitPromise: false, ct);
+        if (result.ValueKind == JsonValueKind.Object)
+        {
+            if (applyIsolation)
+            {
+                _isolationApplied = result.TryGetProperty("isolated", out JsonElement iso) && iso.ValueKind == JsonValueKind.True;
+            }
+
+            return shouldProbe && result.TryGetProperty("probe", out JsonElement probe) ? ReadProbe(probe) : null;
+        }
+
+        if (applyIsolation)
+        {
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + selectedJson + ")" + WatchEnd, awaitPromise: false, ct);
+            _isolationApplied = selectedJson != "null";
+        }
+
+        return shouldProbe ? await ProbeAsync(ct) : null;
+    }
+
     // The watch of the document says whether it is as it was at the question before. Null where there is no watch, which is a page
     // that replaced it or a document that was not made for it: that page is drawn every time.
     private async Task<WatchState?> ProbeAsync(CancellationToken ct)
@@ -1271,11 +1573,23 @@ internal sealed class PageSession : IPageEvents
         try
         {
             JsonElement answer = await EvaluateAsync(ProbeScript, awaitPromise: false, ct);
-            if (answer.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
+            return ReadProbe(answer);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
+    }
 
+    private WatchState? ReadProbe(JsonElement answer)
+    {
+        if (answer.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        try
+        {
             bool stable = answer.GetProperty("stable").GetBoolean();
             if (s_trace)
             {
@@ -1288,7 +1602,7 @@ internal sealed class PageSession : IPageEvents
 
             return new WatchState(answer.GetProperty("doc").GetString() ?? "", answer.GetProperty("epoch").GetInt64(), stable);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        catch (KeyNotFoundException)
         {
             return null;
         }
@@ -1299,16 +1613,10 @@ internal sealed class PageSession : IPageEvents
     {
         // The begin frame that went out after the last frame is over before the page is changed again (see PrepareNextFrameAsync).
         await WaitUntilAsync(_quietAt);
-
-        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
-        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
-        {
-            // A page reads its variables while it starts, so a new set starts it again.
-            await ReloadAsync(variablesJson, ct);
-        }
+        await EnsureVariablesLoadedAsync(variablesJson, ct);
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+        ReadSeek(await EvaluateAsync($"window.__beutl?window.__beutl.seek({t}):{SeekScript}{t})", awaitPromise: true, ct));
     }
 
     // What a seek says: that the page's seek threw, and the length that the page has when it is over.
@@ -1364,27 +1672,72 @@ internal sealed class PageSession : IPageEvents
         }
 
         _warnings.Clear();
-        await SeekAsync(seconds, variablesJson, ct);
+        _lastQuerySeek = null;
+        await WaitUntilAsync(_quietAt);
+        await EnsureVariablesLoadedAsync(variablesJson, ct);
 
-        // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
-        if (_isolationApplied)
-        {
-            await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
-            _isolationApplied = false;
-        }
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        bool clearIsolation = _isolationApplied;
+        string expr = $"window.__beutl?window.__beutl.prepareQuery({t},{(clearIsolation ? "true" : "false")},{(includeStyles ? "true" : "false")}):null";
+        JsonElement prepared = await EvaluateAsync(expr, awaitPromise: true, ct);
 
-        JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
-        if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
+        List<string> ids;
+        JsonElement stylesElement = default;
+        bool hasStylesElement = false;
+        if (prepared.ValueKind == JsonValueKind.Object)
         {
-            return [];
-        }
-
-        var ids = new List<string>(found.GetArrayLength());
-        foreach (JsonElement id in found.EnumerateArray())
-        {
-            if (id.GetString() is { Length: > 0 } text)
+            ReadSeek(prepared);
+            if (clearIsolation)
             {
-                ids.Add(text);
+                _isolationApplied = false;
+            }
+
+            _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray());
+
+            if (!prepared.TryGetProperty("ids", out JsonElement foundIds) || foundIds.ValueKind != JsonValueKind.Array || foundIds.GetArrayLength() == 0)
+            {
+                return [];
+            }
+
+            ids = new List<string>(foundIds.GetArrayLength());
+            foreach (JsonElement id in foundIds.EnumerateArray())
+            {
+                if (id.GetString() is { Length: > 0 } text)
+                {
+                    ids.Add(text);
+                }
+            }
+
+            if (includeStyles && prepared.TryGetProperty("styles", out JsonElement st) && st.ValueKind == JsonValueKind.Array)
+            {
+                stylesElement = st;
+                hasStylesElement = true;
+            }
+        }
+        else
+        {
+            ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+            if (_isolationApplied)
+            {
+                await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
+                _isolationApplied = false;
+            }
+
+            _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray());
+
+            JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
+            if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
+            {
+                return [];
+            }
+
+            ids = new List<string>(found.GetArrayLength());
+            foreach (JsonElement id in found.EnumerateArray())
+            {
+                if (id.GetString() is { Length: > 0 } text)
+                {
+                    ids.Add(text);
+                }
             }
         }
 
@@ -1394,6 +1747,11 @@ internal sealed class PageSession : IPageEvents
         if (!includeStyles || facts.Count == 0)
         {
             return facts;
+        }
+
+        if (hasStylesElement)
+        {
+            return WithStyles(facts, stylesElement);
         }
 
         JsonElement styles = await EvaluateAsync(ClipStylesScript + JsonSerializer.Serialize(ids) + ")", awaitPromise: false, ct);
@@ -1588,6 +1946,7 @@ internal sealed class PageSession : IPageEvents
         }
 
         _warnings.Clear();
+        _lastQuerySeek = null;
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {
             await ReloadAsync(variablesJson, ct);
@@ -1651,6 +2010,7 @@ internal sealed class PageSession : IPageEvents
         await LoadAsync(ct);
         // A new document has none of the style the old one had, and is none of the states that frames were drawn for.
         _isolationApplied = false;
+        _lastQuerySeek = null;
         _paints.Clear();
     }
 
@@ -1835,13 +2195,21 @@ internal sealed class PageSession : IPageEvents
         // from the last time that it was made.
         long started = Stopwatch.GetTimestamp();
         long checkedAt = started;
+        long nextBeginFrameAt = 0;
+        long beginFrameInterval = Math.Max(1, Stopwatch.Frequency / 4000); // 0.25 ms
         bool restarted = false;
         int turns = 0;
         while (!barrier.IsCompleted)
         {
             turns++;
-            // A begin frame that is sent while the last one is unfinished is dropped, so this does not pile them up.
-            RequestFrame();
+            // A begin frame that is sent while the last one is unfinished is dropped; pacing avoids hammering CEF thousands of times per frame.
+            long now = Stopwatch.GetTimestamp();
+            if (now >= nextBeginFrameAt)
+            {
+                RequestFrame();
+                nextBeginFrameAt = now + beginFrameInterval;
+            }
+
             await Task.Yield();
             if (deadline.Elapsed >= _options.FrameTimeout)
             {
@@ -2271,6 +2639,13 @@ internal sealed class PageSession : IPageEvents
 
     void IPageEvents.OnDevToolsMessage(ReadOnlySpan<byte> message)
     {
+        if (_pending.Count == 0
+            || !TryPeekResponseId(message, out int number)
+            || !_pending.TryGetValue(number, out TaskCompletionSource<JsonDocument>? waiter))
+        {
+            return;
+        }
+
         JsonDocument document;
         try
         {
@@ -2281,14 +2656,53 @@ internal sealed class PageSession : IPageEvents
             return;
         }
 
-        if (document.RootElement.TryGetProperty("id", out JsonElement id) && id.TryGetInt32(out int number)
-            && _pending.TryGetValue(number, out TaskCompletionSource<JsonDocument>? waiter))
+        waiter.TrySetResult(document);
+    }
+
+    // Skips unsolicited DevTools events without copying or parsing their JSON into a JsonDocument.
+    private static bool TryPeekResponseId(ReadOnlySpan<byte> message, out int id)
+    {
+        id = 0;
+        try
         {
-            waiter.TrySetResult(document);
-            return;
+            var reader = new Utf8JsonReader(message);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return false;
+            }
+
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndObject)
+                {
+                    return false;
+                }
+
+                if (reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    if (reader.ValueTextEquals("id"u8))
+                    {
+                        return reader.Read() && reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out id);
+                    }
+
+                    // Events carry "method" first and no "id"; bail out immediately without scanning the event payload.
+                    if (reader.ValueTextEquals("method"u8))
+                    {
+                        return false;
+                    }
+
+                    if (!reader.TrySkip())
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
         }
 
-        document.Dispose();
+        return false;
     }
 
     // On the IO thread of CEF for a request, on its main thread for a navigation; the list takes its own lock.
