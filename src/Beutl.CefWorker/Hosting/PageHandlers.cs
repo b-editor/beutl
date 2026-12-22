@@ -34,9 +34,6 @@ internal interface IPageEvents
     void OnDevToolsMessage(ReadOnlySpan<byte> message);
 
     void OnBlockedRequest(string? url);
-
-    /// <summary>A file of the page's folder is about to be served, from the thread that CEF serves requests on.</summary>
-    void OnFileServed(string path);
 }
 
 /// <summary>The <c>cef_client_t</c> of one page, which hands CEF the handlers below.</summary>
@@ -541,15 +538,7 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             }
             else
             {
-                // A HEAD asks what a file is, as the helper of PageSession does of a picture, and is answered without its bytes.
-                bool head = CefObjects.Consume(request->get_method(request)) == "HEAD";
-                string? path = events.Files.Resolve(url!);
-                if (path is not null && !head)
-                {
-                    events.OnFileServed(path);
-                }
-
-                handler = new FileResourceHandler(path, head);
+                handler = new FileResourceHandler(events.Files.Resolve(url!));
             }
 
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.

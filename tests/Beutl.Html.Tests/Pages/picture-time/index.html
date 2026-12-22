@@ -24,22 +24,11 @@
   var mode = window.__hyperframes.getVariables().mode;
   var gif = document.getElementById('gif');
   var left = false;
-  // What the worker asks for the files of the page: a seek says so in the console, which a frame reports.
-  var asked = [];
-  var ask = window.fetch;
-  window.fetch = function (url, options) {
-    var text = String(url);
-    var name = text.indexOf('data:') === 0 ? text.split(';')[0] : text.split('/').pop();
-    // The still pictures that the worker makes are PNGs of its own, which are not files of the page.
-    if (name !== 'data:image/png') asked.push(((options && options.method) || 'GET') + ' ' + name);
-    return ask.apply(this, arguments);
-  };
   window.__hf = {
     duration: 100,
     seek: function (t) {
       if (mode === 'change') gif.src = t < 1 ? 'clip.gif' : t < 2 ? 'other.gif' : 'still.png';
       if (mode === 'late' && !left) left = !!setTimeout(function () { gif.src = 'other.gif'; }, 0);
-      if (asked.length) console.error('asked: ' + asked.join(', '));
     }
   };
 </script>

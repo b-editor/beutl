@@ -26,14 +26,11 @@ page loads, so its scripts find them done: `data-var-text`, `data-var-src` on an
 `--id` custom property of each string, number and boolean on the root element, and on a composition whose own `style` sets it.
 
 Chromium runs with `run-all-compositor-stages-before-draw`, so that one begin frame commits, activates and draws what the page
-changed, instead of drawing the last commit first. Without it the two animation frames can be over while a picture that the seek
-put on the screen is still being decoded and rastered, and the frame that is copied is the one before (#5958). The copy is asked
-for with `Invalidate`. The capture of the browser's frames can drop a request that comes soon after another capture, and then
-sends nothing until a begin frame has drawn something, so the wait for it starts at 25 ms and doubles up to 250 ms. A capture
-that is slow and not dropped can answer after the wait has run out and before the worker retries; that frame is taken as the one
-that was asked for instead of asking again, which would copy two frames for one render into textures (a test of the shared
-textures counts the copies). `BEUTL_CEF_TEST_DROP_REFRESHES=<n>` makes the worker ignore the frames that answer the first n
-requests of each render, which `HtmlRefreshBackoffCefTests` use to tell the waits apart.
+changed; without it the frame that is copied can be the one before (#5958). The copy is asked for with `Invalidate`, which the
+capture can drop when it comes soon after another one, so the wait for it starts at 25 ms and doubles up to 250 ms. An answer that
+comes after the wait has run out, but before the worker asks again, is taken: asking again would copy two frames for one render into
+textures. `BEUTL_CEF_TEST_DROP_REFRESHES=<n>` makes the worker ignore the answers to the first n requests of each render, which
+`HtmlRefreshBackoffCefTests` use.
 
 A page reads its variables while it loads, so a frame with other values loads the page again, and a page that takes its length
 from a variable has another. The length is read again at the end of every seek, in the script of the seek, and every answer to a
@@ -140,12 +137,9 @@ anything that can change a pixel is seen to have changed since the question befo
 
 The worker's own writes (the isolation style, the picture behind the clips) are left out. Whatever moves without a write, or is not seen,
 makes the page one that cannot be told, and its frames carry no stamp, so they are drawn every time as they were: a canvas, a video, an
-audio, a frame, a picture that can move (a GIF, APNG, WebP or AVIF, by its name or its type, in a `src`, a `srcset`, a `picture`, an SVG
-`image`, or a `url()` of a style sheet, of one that it imports, or of a `style` attribute; nothing says that a file of these kinds is
-still without decoding it, but an `<img>` of a file that moves holds a still picture of the time, a `blob:` URL, and is told as
-any other), an animation that runs on its own, a callback of an animation frame that is pending (a loop that copies
-what the seek stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page
-would do it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
+audio, a frame, an animation that runs on its own, a callback of an animation frame that is pending (a loop that copies what the seek
+stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page would do
+it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
 `IntersectionObserver`), a style sheet of more than 4000 rules, more than 64 animations that a script made. The cases the watch does not
 see are a seek that defers its writes to a timer, state that is not written (focus, a selection, a popover), and `setKeyframes()` on a
 CSS animation or transition. The watch cannot see these, so a page that does one of them still has its frames stamped, and may be given
@@ -157,33 +151,20 @@ still is drawn for none. A render over a picture of what is behind the clips is 
 
 ### A picture that moves
 
-Chromium plays an animated GIF, WebP, APNG or AVIF by the clock of the machine, and in the mode above the next picture of one can
-keep a frame from ever finishing (#5826). So it animates none that an `<img>` holds: the helper that seeks the page gives each
-such `<img>` a still picture for the time of the seek, and a time shows the same picture however it was reached.
+An animated GIF, WebP, APNG or AVIF moves in the `src` of an `<img>`. Held in any other way (a CSS background, `srcset`,
+`<picture>`, an SVG `<image>`, an `<iframe>`) it shows its first picture.
+
+Chromium animates no picture (`blink-settings=imageAnimationPolicy=2`): it would play them by the clock of the machine, and in the
+mode above the next picture of one can keep a frame from ever finishing (#5826). Instead the helper that seeks the page gives each
+such `<img>` a still picture of the time of the seek, so a time shows the same picture however it was reached.
 
 - The time counts from the `data-start` of the closest element that has one, the image itself included, and from 0 without one.
   Before the start the first picture shows; the number of rounds is the file's, and after the last one the last picture stays. A
   picture lasts as long as Chromium shows it: a delay of 10 ms or less is 100 ms.
-- The worker tells a file that moves from its bytes (a GIF with a second picture, a WebP with the animation flag of its header,
-  a PNG with an animation control before its data, an AVIF with the brand `avis`). The helper asks with a `HEAD` request, which is
-  answered without the file and, where it moves, with `X-Beutl-Moving-Picture: <type>`, so a still image is not read twice. An
-  image with a `data:` or `blob:` source is told by its type and its decoder.
-- The file is decoded (`ImageDecoder`) no further than the time has got, a still picture (a PNG under a `blob:` URL) is made when
-  a time first asks for it, and up to 64 MiB of them are kept, the one used least lately revoked first.
+- The helper reads the file as a stream into `ImageDecoder`, which says from the first bytes whether it moves. The type is that of
+  the file's name, so a file that is named as another format can stay on its first picture. Pictures are decoded no further than the
+  time has got, a still picture (a PNG under a `blob:` URL) is made when a time first asks for it, and up to 64 MiB of them are kept.
 - A page may set `src` itself at any time; the new file is then read. An image that cannot be decoded stays as it is.
-
-What a page shows in another way stays Chromium's to animate, by the machine's clock: a CSS background, an SVG `<image>`, the
-source of a `<picture>` or a `srcset`, and an image in a frame or in a shadow tree. Such a picture can still keep a frame from
-finishing, most after a pause, so a barrier that has not ended after 250 ms hides the browser and shows it again, which makes the
-compositor abort the draw that never came and activate the tree that waits; the barrier is then run again. It does so only for a
-page that was served a file of a picture that moves, and only where the page's main thread answers a call within 20 ms (an answer
-that came later does not count, even if the worker, kept from the processor, found it there when it woke up): a page that is
-running a script of its own that takes long has a slow frame and is not stuck, and starting its frame again would not help it,
-while a frame that is stuck on the compositor has nothing to run in the page. That happens once for a barrier, and the time the
-barrier then takes is remembered (a slow page is given four times as long from then on). The page sees its visibility change.
-`BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off. A picture that such a place holds as a `data:` URL, or that a page
-makes as it runs, is not a file that the worker serves, so nothing gets a frame going that it keeps from finishing, which ends
-with the frame timeout.
 
 ### Several renders at once
 

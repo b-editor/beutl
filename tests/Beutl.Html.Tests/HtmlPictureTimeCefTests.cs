@@ -1,5 +1,8 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Text;
 using Beutl.Media.Html;
+using SkiaSharp;
 
 namespace Beutl.Html.Tests;
 
@@ -79,29 +82,62 @@ public class HtmlPictureTimeCefTests
     }
 
     [Test]
-    public async Task A_still_picture_is_asked_about_and_not_read_again_and_a_file_that_moves_is_read_once()
+    public async Task A_large_still_picture_is_not_read_to_its_end()
     {
-        await using HtmlPage page = await OpenAsync(variablesJson: null);
-        using (await page.RenderAsync(0.15))
+        // Noise, so that the file is large, and a page that counts the bytes of it that are read through fetch: the worker reads a file that
+        // way to find out whether it moves, and the browser loads what the <img> shows by itself.
+        string folder = Path.Combine(Path.GetTempPath(), "bhp-" + Guid.NewGuid().ToString("N")[..6]);
+        Directory.CreateDirectory(folder);
+        try
         {
+            File.WriteAllText(Path.Combine(folder, "index.html"), CountingPage);
+            string file = Path.Combine(folder, "large.png");
+            using (var bitmap = new SKBitmap(1920, 1080, SKColorType.Rgba8888, SKAlphaType.Opaque))
+            {
+                var noise = new byte[bitmap.ByteCount];
+                new Random(1).NextBytes(noise);
+                Marshal.Copy(noise, 0, bitmap.GetPixels(), noise.Length);
+                using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+                using FileStream stream = File.Create(file);
+                data.SaveTo(stream);
+            }
+
+            await using HtmlPage page = await OpenAsync(variablesJson: null, folder);
+            using (await page.RenderAsync(0.05))
+            {
+            }
+
+            // A seek reports what was read before it.
+            using HtmlPageFrame frame = await page.RenderAsync(0.15);
+            string report = frame.Warnings.Single(x => x.Contains("read: ", StringComparison.Ordinal));
+            long read = long.Parse(report[(report.IndexOf("read: ", StringComparison.Ordinal) + "read: ".Length)..], CultureInfo.InvariantCulture);
+            Assert.That(read, Is.GreaterThan(0).And.LessThan(new FileInfo(file).Length / 4), report);
         }
-
-        using (await page.RenderAsync(1.25))
+        finally
         {
+            Directory.Delete(folder, recursive: true);
         }
-
-        // A seek reports what has been asked before it, so the third frame says what the two before it asked for.
-        using HtmlPageFrame frame = await page.RenderAsync(2.0);
-        string report = frame.Warnings.Single(x => x.Contains("asked: ", StringComparison.Ordinal));
-        string[] asked = report[(report.IndexOf("asked: ", StringComparison.Ordinal) + "asked: ".Length)..].Split(", ");
-
-        // Two of the pictures are clip.gif, which is read once; the still one is asked about and not read.
-        Assert.That(asked, Is.EquivalentTo(new[]
-        {
-            "HEAD clip.gif", "GET clip.gif", "HEAD clip.webp", "GET clip.webp", "HEAD clip.png", "GET clip.png", "HEAD zero.gif", "GET zero.gif",
-            "HEAD still.png", "GET data:image/gif",
-        }), report);
     }
+
+    private const string CountingPage = """
+        <!doctype html>
+        <meta charset="utf-8">
+        <img src="large.png" width="20" height="20">
+        <script>
+          var read = 0;
+          var ask = window.fetch;
+          window.fetch = function (url) {
+            return ask.apply(this, arguments).then(function (response) {
+              if (!/large\.png$/.test(String(url))) return response;
+              var counted = response.body.pipeThrough(new TransformStream({
+                transform: function (chunk, controller) { read += chunk.byteLength; controller.enqueue(chunk); }
+              }));
+              return new Response(counted, { headers: response.headers });
+            });
+          };
+          window.__hf = { duration: 10, seek: function () { console.error('read: ' + read); } };
+        </script>
+        """;
 
     // The colors of the pictures from left to right, each 20 pixels wide; "?" for one that is none of them and "." where nothing is drawn.
     private static string Shown(HtmlPageFrame frame, int count)
@@ -125,10 +161,10 @@ public class HtmlPictureTimeCefTests
         return text.ToString();
     }
 
-    private Task<HtmlPage> OpenAsync(string? variablesJson)
+    private Task<HtmlPage> OpenAsync(string? variablesJson, string? folder = null)
         => new HtmlWorkerClient(_process!).OpenPageAsync(new HtmlPageOptions
         {
-            RootDirectory = CefTestEnvironment.PageFolder("picture-time"),
+            RootDirectory = folder ?? CefTestEnvironment.PageFolder("picture-time"),
             Width = 200,
             Height = 100,
             VariablesJson = variablesJson,

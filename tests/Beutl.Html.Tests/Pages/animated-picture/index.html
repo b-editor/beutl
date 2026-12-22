@@ -12,13 +12,13 @@
 <body>
 <div id="box"></div>
 <script>
-  // picture: the file that is shown (anim.webp or anim.gif, two frames that go on for ever; still.webp is one that does not move).
-  // mode: still (the seek does nothing), seek (the seek moves the box, so the page has a commit with updates for every frame),
-  // ticker (as seek, and the page has a loop of animation frames of its own that changes nothing: a frame is pending between two
-  // frames of the worker, so every begin frame carries one for the page), slow (as seek, and the two animation frames after a seek take
-  // 300 ms each, so that a frame of the page is a slow one, which is not one that is stuck).
-  // embed: how the page holds the picture: img (the src of an <img>, which is the default), or a way that the browser animates it
-  // by itself: background, picture, srcset, svg or iframe.
+  // picture: the file or the data: URL that is shown (two pictures that go on for ever, red and then blue, of 100 ms each in the GIF and
+  // 50 ms each in the WebP; still.webp is one that does not move).
+  // mode: seek (the seek moves the box, so the page has a commit with updates for every frame) or ticker (as seek, and the page has a loop
+  // of animation frames of its own that changes nothing: a frame is pending between two frames of the worker, so every begin frame carries
+  // one for the page).
+  // embed: how the page holds the picture: img (the src of an <img>, which is the default and is given the picture of the time), or a way
+  // that shows its first picture: background, picture, srcset, svg or iframe.
   var v = window.__hyperframes.getVariables();
   var box = document.getElementById('box');
   var embeds = {
@@ -32,17 +32,9 @@
   document.body.insertAdjacentHTML('afterbegin', embeds[v.embed || 'img']);
   window.__hf = {
     duration: 10,
-    seek: function (t) { if (v.mode !== 'still') box.style.left = (t * 40) + 'px'; }
+    seek: function (t) { box.style.left = (t * 40) + 'px'; }
   };
   if (v.mode === 'ticker') (function loop() { requestAnimationFrame(loop); })();
-  if (v.mode === 'slow') {
-    var seek = window.__hf.seek;
-    var spin = function () { for (var end = performance.now() + 300; performance.now() < end;) { } };
-    window.__hf.seek = function (t) {
-      seek(t);
-      requestAnimationFrame(function () { spin(); requestAnimationFrame(spin); });
-    };
-  }
 </script>
 </body>
 </html>
