@@ -60,7 +60,7 @@ public partial class ImmediateCanvas
     public void DrawBitmap(Bitmap bmp, Brush.Resource? fill, Pen.Resource? pen)
         => DrawBitmapCore(bmp, fill, pen);
 
-    // Draw a bitmap into a logical destination rect (Mitchell resample).
+    // Draw a bitmap into a logical destination rect.
     public void DrawBitmapScaled(Bitmap bmp, Rect dest, Brush.Resource? fill)
         => DrawBitmapCore(bmp, fill, pen: null, dest);
 
@@ -99,6 +99,18 @@ public partial class ImmediateCanvas
             cleanup?.Dispose();
         }
     }
+
+    // Mitchell blurs even at pixel centers. At unit device scale, linear sampling copies those
+    // pixels exactly and interpolates continuously as a pan moves between whole pixel offsets.
+    private SKSamplingOptions BitmapSampling(Size size, int width, int height)
+        => IsAxisAlignedAffine(_currentTransform)
+           && size.Width * MathF.Abs(_currentTransform.M11) == width
+           && size.Height * MathF.Abs(_currentTransform.M22) == height
+           // A source can be rasterized at 1:1 into a working surface that will be reduced
+           // on replay. Preserve the first, antialiasing pass unless this is the output grid.
+           && (RenderTargetLeaseSession?.OutputDensity is not { } outputDensity || outputDensity == SurfaceDensity)
+            ? s_compositeSampling
+            : s_bitmapSampling;
 
     // HTML frames are rasterized at the target density, so at 1:1 axis-aligned scale nearest/linear avoids a 16-tap cubic resample
     // and keeps crisp 1:1 text edges intact.
@@ -144,13 +156,13 @@ public partial class ImmediateCanvas
         if (destination is { } dest)
         {
             var src = SKRect.Create(bmp.Width, bmp.Height);
-            Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? s_bitmapSampling, SharedFillPaint);
+            Canvas.DrawImage(img, src, dest.ToSKRect(), samplingOverride ?? BitmapSampling(size, bmp.Width, bmp.Height), SharedFillPaint);
             return;
         }
 
         SKSamplingOptions sampling = RenderScaleUtilities.IsExactIntegerReduction(SurfaceDensity)
             ? s_compositeSampling
-            : s_bitmapSampling;
+            : BitmapSampling(size, bmp.Width, bmp.Height);
         Canvas.DrawImage(img, 0, 0, sampling, SharedFillPaint);
     }
 

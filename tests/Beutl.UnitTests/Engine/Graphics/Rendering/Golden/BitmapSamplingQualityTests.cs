@@ -58,6 +58,21 @@ public sealed class BitmapSamplingQualityTests
     }
 
     [Test]
+    public void UnitScaleEffectInput_PreservesCheckerboardContrast()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            using Drawable.Resource source = CreateSourceImage(
+                64, 64, static (x, y) => ((x + y) & 1) == 0 ? byte.MinValue : byte.MaxValue, CreateBrightness(75f));
+            using Bitmap rendered = GoldenImageHarness.RenderAtScale(source, new PixelSize(64, 64), 1f);
+            float[] observed = ReadInteriorRedValues(rendered);
+            Assert.That(observed[0], Is.Zero, "An aligned black pixel must not include its white neighbours.");
+            Assert.That(observed[^1], Is.GreaterThan(0.4f));
+        });
+    }
+
+    [Test]
     public void MildCheckerboardMinification_RetainsBranchAntialiasing()
     {
         VulkanTestEnvironment.EnsureAvailable();

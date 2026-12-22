@@ -158,6 +158,7 @@ public sealed class RenderNodeRenderer : IDisposable
         RenderTargetLeaseSession targets = _targetPool.BeginSession(
             effectiveRequest.Intent,
             destination._renderTarget);
+        targets.OutputDensity = destination.Density;
         CompiledRenderRequest? request = null;
         RenderRequestOwner? owner = null;
         RenderNodeCacheLifecycle? cacheLifecycle = null;
