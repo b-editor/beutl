@@ -4824,9 +4824,6 @@ indirilen medya burada görünür.</value>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>Seçili öğenin çözümlenebilir bir video kaynağı yok.</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Videoyu çözümlemek için bir kod çözücü gerekir.</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Hiçbir video karesi okunamadı.</value>
   </data>

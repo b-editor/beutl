@@ -302,8 +302,8 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestObject());
 
-        Assert.That(SlippableMedia.HasOriginalDuration(element), Is.False);
-        Assert.That(SlippableMedia.GetOriginalDuration(element), Is.Null);
+        Assert.That(SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.False);
+        Assert.That(SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.Null);
     }
 
     [Test]
@@ -312,8 +312,8 @@ public class ElementBehaviorTests
         var element = new Element();
         element.AddObject(new TestDurationObject(MediaTime.FromSeconds(8)));
 
-        Assert.That(SlippableMedia.HasOriginalDuration(element), Is.True);
-        Assert.That(SlippableMedia.GetOriginalDuration(element), Is.EqualTo(MediaTime.FromSeconds(8)));
+        Assert.That(SlippableMedia.HasOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.True);
+        Assert.That(SlippableMedia.GetOriginalDuration(element, new Beutl.Media.Decoding.DecoderRegistry(new())), Is.EqualTo(MediaTime.FromSeconds(8)));
     }
 
     [Test]

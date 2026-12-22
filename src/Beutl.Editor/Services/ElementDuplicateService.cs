@@ -21,32 +21,12 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
         _historyManager = historyManager ?? throw new ArgumentNullException(nameof(historyManager));
     }
 
-    public DuplicateOutcome DuplicateAtClickedPosition(
-        Scene scene,
-        IReadOnlyList<Element> sources,
-        MediaTime clickedFrame,
-        int clickedLayer)
-    {
-        return DuplicateAtClickedPositionCore(scene, sources, clickedFrame, clickedLayer, null);
-    }
-
-    public DuplicateOutcome DuplicateAtClickedPosition(
-        Scene scene,
-        IReadOnlyList<Element> sources,
-        MediaTime clickedFrame,
-        int clickedLayer,
-        IReadOnlyCollection<ImmutableHashSet<Guid>> sourceGroups)
-    {
-        ArgumentNullException.ThrowIfNull(sourceGroups);
-        return DuplicateAtClickedPositionCore(scene, sources, clickedFrame, clickedLayer, sourceGroups);
-    }
-
     // Scene children must be editable. Deserialized clipboard sources keep their own layer indices,
     // which must not pick up the destination scene's locks.
     internal static bool IsEligibleSource(Scene scene, Element element)
         => !scene.Children.Contains(element) || !scene.IsElementLocked(element);
 
-    private DuplicateOutcome DuplicateAtClickedPositionCore(
+    public DuplicateOutcome DuplicateAtClickedPosition(
         Scene scene,
         IReadOnlyList<Element> sources,
         MediaTime clickedFrame,

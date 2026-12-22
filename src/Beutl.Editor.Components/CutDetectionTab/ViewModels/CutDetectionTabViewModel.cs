@@ -7,7 +7,6 @@ using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.CutDetectionTab.ViewModels;
 
@@ -33,7 +32,7 @@ public sealed class CutDetectionTabViewModel : AnalysisTabViewModel
     protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history)
         => new CutDetectionViewModel(Editor.GetRequiredService<Scene>(), element, history,
             Editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
-            Editor.GetService<IPreviewPlayer>(), ExtensionGuard.FindService<DecoderRegistry>(Editor));
+            Editor.GetRequiredService<DecoderRegistry>(), Editor.GetService<IPreviewPlayer>());
 
     protected override void CopySettings(IAnalysisPreview previous, IAnalysisPreview next)
     {

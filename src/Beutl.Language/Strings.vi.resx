@@ -4824,9 +4824,6 @@ khi bật ghi lịch sử.</value>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>Phần tử đã chọn không có nguồn video nào để phân tích.</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Cần có bộ giải mã để phân tích video.</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Không đọc được khung hình video nào.</value>
   </data>

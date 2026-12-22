@@ -4822,9 +4822,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>所选元素没有可分析的视频源。</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>分析视频需要解码器。</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>无法读取视频帧。</value>
   </data>

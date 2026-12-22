@@ -4824,9 +4824,6 @@ quando la registrazione della cronologia è attiva.</value>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>L'elemento selezionato non ha una sorgente video analizzabile.</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>Per analizzare il video è necessario un decodificatore.</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Impossibile leggere alcun fotogramma video.</value>
   </data>
