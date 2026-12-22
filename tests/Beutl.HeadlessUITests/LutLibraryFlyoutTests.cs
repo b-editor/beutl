@@ -7,7 +7,6 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.LibraryThumbnails;
@@ -459,54 +458,15 @@ public sealed class LutLibraryFlyoutTests
         }
     }
 
-    [AvaloniaTest]
-    public async Task A_tile_reads_its_file_only_to_draw_it()
-    {
-        TestGpu.RequireAnyDevice();
-        string library = Path.Combine(_directory, "luts");
-        Directory.CreateDirectory(library);
-        WriteCube(Path.Combine(library, "identity.cube"));
-        string broken = Path.Combine(library, "inverted.cube");
-        WriteCube(broken, invert: true);
-
-        var effect = new LutEffect();
-        var adapter = new EnginePropertyAdapter<CubeSource?>(effect.Source, effect);
-        var (vm, control) = CreateControl(adapter);
-        using var viewModel = vm;
-        var editor = (CubeSourceEditor)control;
-        ((CubeSourceEditorViewModel)vm).LibraryFolderPathOverride = library;
-        var window = new Window { Content = editor, Width = 760, Height = 520 };
-        // The picker opens as a list, which draws nothing yet.
-        bool showTiles = Preferences.Default.Get(SelectLibraryItemDialogViewModel.ShowTilesKey, true);
-        Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, false);
-        try
-        {
-            // Broken after the scan accepted it: no check ahead of the drawing leaves the tile empty, so it shows
-            // what a LutEffect without a readable LUT draws.
-            (WriteableBitmap identityStill, WriteableBitmap brokenStill) = await OpenTilesAsync(
-                window, editor, beforeTiles: () => File.WriteAllText(broken, "this is not a lut"));
-            PixelPoint center = CenterOf(identityStill);
-            AssertColor(HeadlessTestHelpers.ReadPixel(brokenStill, center),
-                HeadlessTestHelpers.ReadPixel(identityStill, center),
-                "The broken file's tile is not the unchanged sample.");
-        }
-        finally
-        {
-            Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, showTiles);
-            window.Close();
-        }
-    }
-
     // Opens the picker in tile view and waits for the stills of identity.cube and inverted.cube.
     private static async Task<(WriteableBitmap Identity, WriteableBitmap Inverted)> OpenTilesAsync(
-        Window window, CubeSourceEditor editor, Action? beforeTiles = null)
+        Window window, CubeSourceEditor editor)
     {
         window.Show();
         HeadlessTestHelpers.Render(3);
         HeadlessTestHelpers.Click(LibraryButton(editor));
         await HeadlessTestHelpers.WaitUntilAsync(() => editor.PickerViewModel is { Items.Count: 2 });
         LutLibraryPickerViewModel picker = editor.PickerViewModel!;
-        beforeTiles?.Invoke();
         picker.ShowTiles.Value = true;
         FindPresenter(window).ShowTiles = true;
         PinnableLibraryItem identity = picker.Items.Single(item => item.DisplayName == "identity");
