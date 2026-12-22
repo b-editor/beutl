@@ -4,6 +4,7 @@ using System.Reactive.Disposables;
 using System.Text.Json;
 using Beutl;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Extensions;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
@@ -45,7 +46,8 @@ public sealed partial class RenderTools(
     VideoExporter videoExporter,
     RenderJobManager renderJobs,
     IOutputOperationLeaseProvider outputOperations,
-    IExportObserver exports) : ToolBase
+    IExportObserver exports,
+    IInstalledExtensionPackages? extensionPackages = null) : ToolBase
 {
     private const int MaxStoryboardFrameCount = 48;
     private const int MaxStoryboardSubdivisionLevel = 3;
@@ -63,7 +65,7 @@ public sealed partial class RenderTools(
     private readonly SceneCheckAnalyzer _sceneCheckAnalyzer = new(decoders);
 
     [McpServerTool(Name = "render_still")]
-    [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review. Each call with it adds an image to the conversation, and some model providers reject every later request once one message holds many images, as when one script renders many stills with it. To look at several moments, call render_storyboard with returnImageContent:true for one tiled contact sheet, or return at most one or two stills at a time.")]
+    [Description("Renders a still PNG from the current scene to an absolute output path and returns image dimensions, active elements, and pixel measurements. Its warnings also name each node graph node that failed while the frame drew, such as a GPU pass the device refused, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. Pass returnImageContent:true to append a downscaled image/png content block for multimodal review. Each call with it adds an image to the conversation, and some model providers reject every later request once one message holds many images, as when one script renders many stills with it. To look at several moments, call render_storyboard with returnImageContent:true for one tiled contact sheet, or return at most one or two stills at a time.")]
     public ValueTask<CallToolResult> RenderStill(
         [Description("Absolute output path. Existing files require confirmOverwrite.")]
         string outputPath,
@@ -80,17 +82,24 @@ public sealed partial class RenderTools(
         return ExecuteMcpAsync<RenderStillResponse>(async () =>
         {
             using OwnedOutputOperation outputOperation = BeginOutputOperation();
-            Scene scene = RequireSceneSnapshot(out Media.FontManager fonts);
+            Scene scene = RequireSceneSnapshot(out Media.FontManager fonts, out UnloadedObjectSceneCapture unloadedObjects);
             renderScale = ValidateRenderScale(scene, renderScale, "render_still");
             string resolvedPath = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
             destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
+            MediaTime time = MediaTime.FromSeconds(Math.Max(0, timeSeconds));
             RenderStillResponse response = await stillRenderer.RenderAsync(
                 scene,
-                MediaTime.FromSeconds(Math.Max(0, timeSeconds)),
+                time,
                 resolvedPath,
                 renderScale,
                 cancellationToken,
                 fonts).ConfigureAwait(false);
+            IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForTime(time, InstalledPackages());
+            if (unloadedWarnings.Count > 0)
+            {
+                response = response with { Warnings = [.. response.Warnings, .. unloadedWarnings] };
+            }
+
             ImageContentBlock? image = returnImageContent
                 ? ImageContentBlock.FromBytes(
                     ImagePreviewEncoder.EncodePngFile(response.OutputPath),
@@ -101,7 +110,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "render_storyboard")]
-    [Description("Renders a storyboard contact sheet from explicit sample times, explicit shots, or one auto-derived midpoint per timeline Element. Writes individual still PNGs and the contact sheet into outputDirectory. Its warnings name each node graph node that failed while frames drew. Pass timeSeconds for continuous single-shot pieces where Element-boundary shot detection would collapse the arc. Pass subdivisionLevel:1..3 to insert binary in-between frames between adjacent anchors for transition review. For scenes with many Elements this can exceed the MCP client request timeout; pass background:true to run it as a job and poll read_render_job(jobId) instead. Pass returnImageContent:true on a synchronous call to append one downscaled image/png contact-sheet content block.")]
+    [Description("Renders a storyboard contact sheet from explicit sample times, explicit shots, or one auto-derived midpoint per timeline Element. Writes individual still PNGs and the contact sheet into outputDirectory. Its warnings name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. Pass timeSeconds for continuous single-shot pieces where Element-boundary shot detection would collapse the arc. Pass subdivisionLevel:1..3 to insert binary in-between frames between adjacent anchors for transition review. For scenes with many Elements this can exceed the MCP client request timeout; pass background:true to run it as a job and poll read_render_job(jobId) instead. Pass returnImageContent:true on a synchronous call to append one downscaled image/png contact-sheet content block.")]
     public ValueTask<CallToolResult> RenderStoryboard(
         [Description("Absolute output directory. Existing files require confirmOverwrite.")]
         string outputDirectory,
@@ -135,7 +144,7 @@ public sealed partial class RenderTools(
 
             IEditingSession session = sessions.RequireSession();
             Media.FontManager fonts = session.Fonts;
-            Scene scene = CreateSceneSnapshot(session);
+            Scene scene = CreateSceneSnapshot(session, out UnloadedObjectSceneCapture unloadedObjects);
             renderScale = ValidateRenderScale(scene, renderScale, "render_storyboard");
             int normalizedSubdivisionLevel = NormalizeStoryboardSubdivisionLevel(subdivisionLevel);
             IReadOnlyList<ResolvedStoryboardFrame> resolvedShots = ResolveStoryboardFrames(
@@ -147,6 +156,9 @@ public sealed partial class RenderTools(
                 resolvedShots.Count,
                 normalizedSubdivisionLevel,
                 timeSeconds is null ? "subdivisionLevel" : "timeSeconds");
+            IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForTimes(
+                resolvedShots.Select(static shot => shot.Time),
+                InstalledPackages());
             string normalizedDirectory = ToolPaths.RequireAbsolute(outputDirectory, nameof(outputDirectory));
             string safeBasename = NormalizeStoryboardBasename(basename ?? $"storyboard-{session.SessionId}");
             StoryboardRenderPlan plan = PlanStoryboardOutputs(
@@ -156,7 +168,8 @@ public sealed partial class RenderTools(
                 resolvedShots,
                 normalizedDirectory,
                 safeBasename,
-                confirmOverwrite);
+                confirmOverwrite,
+                unloadedWarnings);
 
             if (background)
             {
@@ -245,7 +258,7 @@ public sealed partial class RenderTools(
     }
 
     [McpServerTool(Name = "export_video")]
-    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
+    [Description("Exports the current scene through a registered headless encoder to an absolute output path. Omitted frame and audio sample rates use the scene settings (30 fps / 44100 Hz without a scene rate). Control size/quality with crf or bitrate. FFmpeg encoder settings can also be passed as videoCodec, pixelFormat, colorPrimaries, colorTransfer, colorMatrix, colorRange, encoderOptions, audioCodec, audioBitrate and containerOptions; unknown names are errors and these settings never fall back to a non-FFmpeg encoder. The result's encoderSettings reports the encoder settings the file was written with. If AVFoundation is selected, a requested crf is ignored and reported in the successful result warnings. The warnings also name each node graph node that failed while frames drew, and say once when the render left out objects Beutl could not load, naming the installed package and why when one holds them. The result reports the integrated loudness (audioIntegratedLufs) and true peak (audioTruePeakDbtp) of the written file's audio, which lossy encoding can raise above the mix's; measure_audio_loudness gives the mix's before the export and more readings of the file. Pass background:true to run as a job and poll read_render_job(jobId).")]
     public ValueTask<ToolResult<ExportVideoResult>> ExportVideo(
         [Description("Absolute output path. Render outputs use outputPath/outputDirectory; project file tools use path. Existing files require confirmOverwrite.")]
         string outputPath,
@@ -290,7 +303,7 @@ public sealed partial class RenderTools(
         return ExecuteAsync<ExportVideoResult>(async () =>
         {
             using OwnedOutputOperation outputOperation = BeginOutputOperation();
-            Scene scene = RequireSceneSnapshot(out Media.FontManager fonts);
+            Scene scene = RequireSceneSnapshot(out Media.FontManager fonts, out UnloadedObjectSceneCapture unloadedObjects);
             renderScale = ValidateRenderScale(scene, renderScale, "export_video");
             string resolvedPath = ToolPaths.ResolveForWrite(outputPath, nameof(outputPath));
             ExportEncoderSettings? encoderSettings = CreateExportEncoderSettings(
@@ -317,6 +330,7 @@ public sealed partial class RenderTools(
             ValidateExportOptions(frameRate, crf, bitrate);
 
             destructiveGuard.EnsureOverwriteAllowed(resolvedPath, confirmOverwrite);
+            IReadOnlyList<string> unloadedWarnings = unloadedObjects.ForWindow(InstalledPackages());
 
             // Shown from here on, when nothing about the request can be rejected any more, until its output operation ends.
             // A job cancelled while it is queued never runs, so the work itself could not end it.
@@ -349,6 +363,11 @@ public sealed partial class RenderTools(
                             done < total ? "encoding" : "finishing");
                         shown.Report(done, total);
                     }).ConfigureAwait(false);
+                if (unloadedWarnings.Count > 0)
+                {
+                    exported = exported with { Warnings = [.. exported.Warnings, .. unloadedWarnings] };
+                }
+
                 shown.Complete();
                 return exported;
             }
@@ -402,6 +421,9 @@ public sealed partial class RenderTools(
             "The user stopped this export in Beutl.",
             outputPath,
             "Do not start it again unless the user asks for it."));
+
+    private IReadOnlyList<InstalledExtensionPackage> InstalledPackages()
+        => extensionPackages?.Packages ?? [];
 
     [McpServerTool(Name = "read_render_job")]
     [Description("Reports the status of a background render/export job started with background:true on render_storyboard or export_video. Poll until state is 'completed' (result holds the render_storyboard/export_video payload), 'failed' (error explains why), or 'cancelled' (error is stopped_by_user when the user stopped it in Beutl). While it runs, progress carries {completed, total, ratio, stage} — shots rendered for a storyboard, frames encoded for an export, or milliseconds of audio when its format holds no video — so a slow job can be told apart from a hung one without watching the output file grow. stage is 'queued' while another job holds the single render slot, and 'finishing' once an export's file is in place and its audio is being measured.")]
