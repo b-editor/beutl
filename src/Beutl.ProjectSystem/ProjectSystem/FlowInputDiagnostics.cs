@@ -32,7 +32,7 @@ internal static class FlowInputDiagnostics
 
     private static void Analyze(Scene scene, Element element, List<EngineObject> missing, CompositionTarget target)
     {
-        if (!missing.Exists(obj => obj.GetCompositionTarget() == target)) return;
+        if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
 
         TimeRange range = element.Range;
         Rational frameRate = scene.GetFrameRate();
@@ -46,7 +46,7 @@ internal static class FlowInputDiagnostics
         HashSet<Element>? participants = graphics ? ElementTransitions.GetParticipants(scene) : null;
         var pass = new InputPass(scene, element, missing, target, participants);
         pass.InspectLocalInputs();
-        if (!missing.Exists(obj => obj.GetCompositionTarget() == target)) return;
+        if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
 
         int layer = element.ZIndex.Value;
         int lastInputLayer = GetLastInputLayer(element);
@@ -97,7 +97,7 @@ internal static class FlowInputDiagnostics
             if (time >= end) continue;
 
             pass.InspectInterval(time);
-            if (!missing.Exists(obj => obj.GetCompositionTarget() == target)) return;
+            if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
         }
 
         void AddBoundary(MediaTime time)
@@ -110,6 +110,12 @@ internal static class FlowInputDiagnostics
             AddBoundary(boundary.Region.Start);
             AddBoundary(boundary.Region.End);
         }
+    }
+
+    private static bool MatchesTarget(EngineObject obj, CompositionTarget target)
+    {
+        CompositionTarget actual = obj.GetCompositionTarget();
+        return actual == target || actual == CompositionTarget.Unknown;
     }
 
     private static (int First, int Last) InputLayers(PortalObject portal)
@@ -182,7 +188,7 @@ internal static class FlowInputDiagnostics
                     || (participants != null && (element.HasTrackMatte || participants.Contains(element))))
                 {
                     Read(element, scope);
-                    if (!missing.Exists(obj => obj.GetCompositionTarget() == target)) return;
+                    if (!missing.Exists(obj => MatchesTarget(obj, target))) return;
                 }
             }
         }

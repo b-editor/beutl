@@ -440,6 +440,30 @@ public class FlowInputDiagnosticsTests
     }
 
     [Test]
+    public void UnknownTargetExtensionOperatorClearsWithCompatibleInput()
+    {
+        foreach ((FlowInputKind kind, EngineObject source) in new[]
+                 {
+                     (FlowInputKind.Drawable, (EngineObject)new RectShape()),
+                     (FlowInputKind.Sound, new SourceSound())
+                 })
+        {
+            var scene = new Scene();
+            var extension = new UnknownTargetExtensionFlowOperator { RequiredInput = kind };
+            Element receiver = AddClip(scene, extension, layer: 0, start: 0, duration: 4);
+            ((PortalObject)receiver.Objects[0]).Count.Value = 1;
+
+            Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver),
+                Is.EqualTo(new[] { extension }), $"{kind} operator starts missing input");
+
+            AddClip(scene, source, layer: 1, start: 0, duration: 4);
+
+            Assert.That(FlowInputDiagnostics.FindMissingInputs(scene, receiver), Is.Empty,
+                $"{kind} operator clears with a compatible input");
+        }
+    }
+
+    [Test]
     public void ExtensionOperatorWithNoRequiredInputIsNotWarned()
     {
         var scene = new Scene();
@@ -459,6 +483,14 @@ public class FlowInputDiagnosticsTests
             TargetQueries++;
             return CompositionTarget.Graphics;
         }
+    }
+
+    [SuppressResourceClassGeneration]
+    private sealed class UnknownTargetExtensionFlowOperator : EngineObject, IFlowInputOperator
+    {
+        public FlowInputKind RequiredInput { get; set; } = FlowInputKind.Drawable;
+
+        public string MissingInputMessage => "{0} needs an input.";
     }
 
     private static Element AddClip(Scene scene, EngineObject obj, int layer, double start, double duration)

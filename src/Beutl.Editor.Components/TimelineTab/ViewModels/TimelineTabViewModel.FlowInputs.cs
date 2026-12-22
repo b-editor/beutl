@@ -68,7 +68,7 @@ public sealed partial class TimelineTabViewModel
                         || ReferenceEquals(property, portal.IsEnabled),
                     ClipTransition => true,
                     EngineObject obj => ReferenceEquals(property, obj.IsEnabled)
-                        || (obj is IFlowInputOperator && property is IListProperty)
+                        || obj is IFlowInputOperator
                         || (obj is Scene3D scene3D && ReferenceEquals(property, scene3D.Skybox)),
                     _ => false
                 };

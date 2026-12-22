@@ -247,6 +247,44 @@ public class TimelineFlowInputWarningTests
     }
 
     [AvaloniaTest]
+    public async Task ExtensionFlowOperatorWarning_FollowsModePropertyChanges()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-mode",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
+            string hint = string.Format(
+                CultureInfo.CurrentCulture,
+                ExtensionFlowOperator.WarningMessage,
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+
+            AssertWarning(host, receiver, hint);
+
+            extension.Mode.Value = 0;
+            AssertNoWarning(host, receiver,
+                "changing the extension mode to no required input clears the cached warning");
+
+            extension.Mode.Value = 1;
+            AssertWarning(host, receiver, hint,
+                "changing the extension mode back to Drawable shows the warning again");
+
+            extension.Mode.Value = 0;
+            AssertNoWarning(host, receiver);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task ExtensionFlowOperatorWarning_ClearsWithCompatibleInput_AndStaysSteadyWhileSeeking()
     {
         CultureInfo originalCulture = CultureInfo.CurrentUICulture;
@@ -354,7 +392,14 @@ internal sealed partial class ExtensionFlowOperator : Beutl.Graphics.Drawable, I
 {
     public const string WarningMessage = "Extension flow operator needs a visual input ({0}).";
 
-    public FlowInputKind RequiredInput => FlowInputKind.Drawable;
+    public ExtensionFlowOperator()
+    {
+        ScanProperties<ExtensionFlowOperator>();
+    }
+
+    public IProperty<int> Mode { get; } = Property.CreateValue(1);
+
+    public FlowInputKind RequiredInput => Mode.Value == 0 ? FlowInputKind.None : FlowInputKind.Drawable;
 
     public string MissingInputMessage => WarningMessage;
 
