@@ -453,6 +453,60 @@ public sealed class SharedMediaFolderServiceTests
     }
 
     [AvaloniaTest]
+    public async Task PublishAsync_reconnecting_a_hosted_origin_requests_a_fresh_token_before_pushing()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-reconnect-").FullName;
+        try
+        {
+            string hostedId = Guid.NewGuid().ToString("D");
+            string hostedRemote = $"{BeutlApiApplication.BaseUrl}/api/v3/git/{hostedId}.git";
+            string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "push-origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
+            await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
+            string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, footage, "clip.png", "clip\n", "initial");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            int connectCalls = 0;
+            service.ConnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                connectCalls++;
+                return Task.CompletedTask;
+            };
+            var handler = new RetryHostedApiHandler(hostedId, hostedRemote);
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync(handler);
+
+            SharedMediaPublishResult result = await service.PublishAsync(
+                "footage",
+                api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+
+            string headAfter = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "rev-parse", "HEAD")).Trim();
+            Assert.Multiple(() =>
+            {
+                Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(connectCalls, Is.Zero);
+                Assert.That(handler.RepositoryRequests, Is.EqualTo(1));
+                Assert.That(handler.TokenRequests, Is.EqualTo(1));
+                Assert.That(headAfter, Is.EqualTo(initialHead));
+                Assert.That(service.Current.GetRemote("footage"), Is.EqualTo(hostedRemote));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task PublishAsync_returns_AlreadyHasRemote_for_a_hosted_origin_with_a_configured_upstream()
     {
         using var gitEnvironment = new IsolatedGitEnvironment();
@@ -1480,6 +1534,39 @@ public sealed class SharedMediaFolderServiceTests
     }
 }
 
+internal sealed class RetryHostedApiHandler(string repositoryId, string repositoryUrl) : HttpMessageHandler
+{
+    private static readonly DateTimeOffset s_now = DateTimeOffset.Parse("2026-12-22T00:00:00Z");
+
+    public int RepositoryRequests { get; private set; }
+
+    public int TokenRequests { get; private set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        string path = request.RequestUri!.AbsolutePath;
+        if (request.Method == HttpMethod.Get && path == $"/api/v3/repos/{repositoryId}")
+        {
+            RepositoryRequests++;
+            var repository = new GitRepositorySummary(repositoryId, "footage", repositoryUrl, s_now, s_now);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(repository),
+            });
+        }
+
+        if (request.Method == HttpMethod.Post && path == $"/api/v3/repos/{repositoryId}/tokens")
+        {
+            TokenRequests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+        }
+
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+    }
+}
+
 internal sealed class FakeBeutlApi : IAsyncDisposable
 {
     private readonly HttpClient _http;
@@ -1492,9 +1579,9 @@ internal sealed class FakeBeutlApi : IAsyncDisposable
 
     public BeutlApiApplication Application { get; }
 
-    public static FakeBeutlApi CreateSignedOut()
+    public static FakeBeutlApi CreateSignedOut(HttpMessageHandler? handler = null)
     {
-        var http = new HttpClient(new UnusedHttpHandler());
+        var http = new HttpClient(handler ?? new UnusedHttpHandler());
         var application = new BeutlApiApplication(
             http,
             new ExtensionProvider(new ExtensionConfig()),
@@ -1505,9 +1592,9 @@ internal sealed class FakeBeutlApi : IAsyncDisposable
         return new FakeBeutlApi(http, application);
     }
 
-    public static async Task<FakeBeutlApi> CreateSignedInAsync()
+    public static async Task<FakeBeutlApi> CreateSignedInAsync(HttpMessageHandler? handler = null)
     {
-        FakeBeutlApi api = CreateSignedOut();
+        FakeBeutlApi api = CreateSignedOut(handler);
         await api.Application.RunInteractiveAuthenticationAsync(
             _ => Task.FromResult(CreateUser(api.Application)),
             CancellationToken.None);
