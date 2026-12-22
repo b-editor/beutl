@@ -40,7 +40,7 @@ public sealed class SurfaceSnapshotTests
     public void LeasesOfOneSurfaceShareTheSnapshotUntilTheLastIsDisposed()
     {
         using SKSurface surface = CreateSurface();
-        SKImage? image;
+        SKImage image;
         using (SurfaceSnapshot.Lease outer = SurfaceSnapshot.Take(surface))
         {
             image = outer.Image;
@@ -50,8 +50,11 @@ public sealed class SurfaceSnapshotTests
                 Assert.That(inner.Image.Handle, Is.Not.EqualTo(nint.Zero));
             }
 
-            Assert.That(outer.Image.Handle, Is.EqualTo(image.Handle));
+            Assert.That(outer.Image, Is.SameAs(image));
+            Assert.That(outer.Image.Handle, Is.Not.EqualTo(nint.Zero));
         }
+
+        Assert.That(image.Handle, Is.EqualTo(nint.Zero));
     }
 
     private static SKSurface CreateSurface()
