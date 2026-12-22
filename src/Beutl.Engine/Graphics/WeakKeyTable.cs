@@ -78,28 +78,16 @@ internal sealed class WeakKeyTable<TKey, TValue>
         Entry[] entries = _entries;
         int mask = entries.Length - 1;
         int hash = RuntimeHelpers.GetHashCode(key);
-        int firstDead = -1;
         for (int index = hash & mask; ; index = (index + 1) & mask)
         {
             ref Entry entry = ref entries[index];
             if (!entry.Handle.IsAllocated)
             {
-                SetEntry(firstDead >= 0 ? firstDead : index, hash, key, value);
+                SetEntry(index, hash, key, value);
                 return true;
             }
 
-            (object? target, _) = entry.Handle.TargetAndDependent;
-            if (target is null)
-            {
-                if (firstDead < 0)
-                {
-                    firstDead = index;
-                }
-
-                continue;
-            }
-
-            if (entry.HashCode == hash && ReferenceEquals(target, key))
+            if (entry.HashCode == hash && ReferenceEquals(entry.Handle.Target, key))
             {
                 return false;
             }

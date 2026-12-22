@@ -102,6 +102,12 @@ public sealed class WeakKeyTableTests
             Assert.That(references.Key.IsAlive, Is.False);
             Assert.That(references.Value.IsAlive, Is.False);
         });
+
+        var liveKey = new object();
+        var replacement = new ReferencingValue(liveKey);
+        Assert.That(table.TryAdd(liveKey, replacement), Is.True);
+        Assert.That(table.TryGetValue(liveKey, out ReferencingValue? found), Is.True);
+        Assert.That(found, Is.SameAs(replacement));
         GC.KeepAlive(table);
     }
 
