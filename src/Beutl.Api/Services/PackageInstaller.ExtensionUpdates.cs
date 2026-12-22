@@ -51,6 +51,7 @@ public partial class PackageInstaller
             // A download waiting for a license is discarded, so it is not fetched again until the license is accepted.
             if (IsAwaitingLicense(unaccepted)) return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
 
+            RemoveAbandonedDrafts(installed);
             // Publish the whole local feed together. Startup never selects a partially downloaded graph.
             string draft = Directory.CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}")).FullName;
             try
@@ -111,6 +112,21 @@ public partial class PackageInstaller
                 return ExtensionUpdateStageResult.Ready;
             }
         });
+
+    // A Beutl that quit while preparing left its draft behind. A recent one can belong to another Beutl still at work.
+    private void RemoveAbandonedDrafts(PackageIdentity installed)
+    {
+        string package = Path.GetDirectoryName(ExtensionUpdateDirectory(installed))!;
+        if (!Directory.Exists(package)) return;
+        DateTime abandoned = DateTime.UtcNow.AddDays(-1);
+        // A folder that cannot be read must not keep the update from being prepared. The options skip hidden folders by
+        // default, and on macOS and Linux the dot makes the drafts hidden.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (string draft in Directory.GetDirectories(package, ".preparing-*", options))
+        {
+            if (Directory.GetLastWriteTimeUtc(draft) < abandoned) DeleteIfExists(draft);
+        }
+    }
 
     private bool AreExtensionLicensesAccepted(IEnumerable<string> archives, CancellationToken token)
         => !FindUnacceptedLicenses(archives, token).Any();
