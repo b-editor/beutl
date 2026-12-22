@@ -101,7 +101,7 @@ public sealed class TestApp : Application
             // AddExtensions alone wires up resolution but not keyboard/command gestures.
             foreach (Extension item in LoadPrimitiveExtensionTask.PrimitiveExtensions)
             {
-                _mainViewModel.ContextCommandManager.RegisterExtension(item);
+                _mainViewModel.ContextCommandManager.Register(item);
             }
 
             // Register the loaded built-in extensions in this MainViewModel's provider; the shell resolves

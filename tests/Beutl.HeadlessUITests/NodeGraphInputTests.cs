@@ -17,6 +17,7 @@ using Beutl.Extensibility;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Utilities;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -29,7 +30,7 @@ public class NodeGraphInputTests
     public async Task Node_deletion_uses_the_configured_key_from_the_node_header()
     {
         using GraphSession session = await GraphSession.CreateAsync();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(NodeGraphTabExtension.Instance);
         var entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
         manager.ChangeKeyGesture(entry, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);
@@ -54,7 +55,7 @@ public class NodeGraphInputTests
     [AvaloniaTest]
     public void The_macOS_keymap_keeps_Delete_and_adds_Backspace()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(NodeGraphTabExtension.Instance);
         ContextCommandEntry entry = manager.GetDefinitions<NodeGraphTabExtension>().Single();
 
@@ -125,7 +126,7 @@ public class NodeGraphInputTests
 
     private static ContextCommandManager CreateDeleteKeymap()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(NodeGraphTabExtension.Instance);
         if (!OperatingSystem.IsMacOS())
         {

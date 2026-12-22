@@ -33,6 +33,7 @@ using Beutl.Media;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -51,7 +52,7 @@ public class PathEditorInteractionTests
     public async Task A_path_tool_tooltip_shows_the_current_shortcut()
     {
         using var editor = await Fixture.Create();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(PathEditorTabExtension.Instance);
         var entry = manager.GetDefinitions<PathEditorTabExtension>().Single(c => c.Definition.Id == "pathEditor.bend");
         manager.ChangeKeyGesture(entry, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);
@@ -88,7 +89,7 @@ public class PathEditorInteractionTests
     {
         using var editor = await Fixture.Create();
         editor.Click(80, 100);
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(PathEditorTabExtension.Instance);
         var entry = manager.GetDefinitions<PathEditorTabExtension>().Single(c => c.Definition.Id == "pathEditor.nudgeRightLarge");
         manager.ChangeKeyGesture(entry, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);
@@ -1198,7 +1199,7 @@ public class PathEditorInteractionTests
     public async Task Only_the_configured_cancel_key_rolls_back_a_point_drag(Key key, bool cancels)
     {
         using var editor = await Fixture.Create();
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(PathEditorTabExtension.Instance);
         var cancel = manager.GetDefinitions<PathEditorTabExtension>().Single(entry => entry.Definition.Id == "pathEditor.cancel");
         manager.ChangeKeyGesture(cancel, new KeyGesture(Key.F8), ContextCommandManager.CurrentPlatform);

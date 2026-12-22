@@ -11,6 +11,7 @@ using Beutl.Editor.Components.GraphEditorTab;
 using Beutl.Editor.Components.PathEditorTab;
 using Beutl.Language;
 using Beutl.Pages.SettingsPages;
+using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
@@ -132,7 +133,7 @@ public sealed class KeyMapSettingsTests
             }
             """)!.AsObject();
         var settings = new ContextCommandSettingsStore(json, persist: false);
-        var manager = new ContextCommandManager(settings);
+        var manager = new ContextCommandManager(settings, new NotificationService());
         manager.Register(TimelineTabExtension.Instance);
         var entry = manager.GetDefinitions<TimelineTabExtension>().Single(command => command.Definition.Id == "timeline.delete");
 
@@ -150,7 +151,7 @@ public sealed class KeyMapSettingsTests
 
     private static ContextCommandManager CreateKeymap()
     {
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false));
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore([], persist: false), new NotificationService());
         manager.Register(TimelineTabExtension.Instance);
         manager.Register(PathEditorTabExtension.Instance);
         manager.Register(GraphEditorTabExtension.Instance);

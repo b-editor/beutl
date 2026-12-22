@@ -168,7 +168,7 @@ public sealed class CommandPaletteReviewTests
         var extension = (ViewExtension)Activator.CreateInstance(type)!;
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         provider.AddExtensions(-43004, [extension]);
-        var manager = new ContextCommandManager(new ContextCommandSettingsStore());
+        var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var service = new CommandPaletteService(manager, new FixedHandlerProvider(new Handler(_ => Task.CompletedTask)), () => null, new EditorService(provider, TestShell.MainViewModel.AppServices), provider);
         IReadOnlyList<PaletteCommand> snapshot = service.EnumerateCommands();
