@@ -170,13 +170,7 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
             .DistinctUntilChanged();
 }
 
-internal abstract class PropertyPair<T>(IReadOnlyList<IAnimatablePropertyAdapter> adapters, string displayName, string expressionExample)
-    : PropertyPair(adapters, displayName, expressionExample)
-{
-    public abstract bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions, [NotNullWhen(false)] out string? error);
-}
-
-internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
+internal sealed class PropertyPair<T, TValue> : PropertyPair
     where T : struct
     where TValue : struct
 {
@@ -278,7 +272,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         Update();
     }
 
-    public override bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions,
+    public bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions,
         [NotNullWhen(false)] out string? error)
         => ComponentExpression<TValue, T>.TryParse(source, out expressions, out error);
 
@@ -457,8 +451,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     private static Easing CopyOf(Easing easing)
         => easing.Copy();
 
+    public static T Component(TValue value, int index) => s_set.Components[index].Get(value);
+
     // The joined value of the properties' values, in the order of the properties.
-    private static TValue Compose(T[] values)
+    public static TValue Compose(T[] values)
     {
         TValue value = default;
         for (int i = 0; i < values.Length; i++)

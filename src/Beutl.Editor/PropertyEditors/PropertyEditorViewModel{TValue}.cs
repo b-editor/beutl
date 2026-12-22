@@ -30,8 +30,9 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     protected PropertyEditorViewModel(IPropertyAdapter<TValue> property)
         : base(property)
     {
+        // A joined row writes through an editor of each property; its own keyframes only view theirs.
         EditingKeyFrame = base.EditingKeyFrame
-            .Select(x => x as KeyFrame<TValue>)
+            .Select(x => property is IJoinedPropertyAdapter ? null : x as KeyFrame<TValue>)
             .ToReadOnlyReactiveProperty()
             .DisposeWith(Disposables);
 

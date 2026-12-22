@@ -36,7 +36,10 @@ using FluentIcons.Common;
 using Moq;
 using Reactive.Bindings;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
 using TextBlock = Avalonia.Controls.TextBlock;
+using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, System.Numerics.Vector3, (float, float, float)>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -52,15 +55,17 @@ public sealed class CombinedEditorTests
         return [.. contexts];
     }
 
-    private static CombinedEditorViewModel<float, (float, float)> CreateCombined(EngineObject owner)
-        => CreateCombined<(float, float)>(owner);
+    private static PointRow CreateCombined(Beutl.Graphics.Transformation.Transform transform)
+        => CreateCombined<PointRow>(transform);
 
-    // The first row of the owner that joins as many float properties as TTuple holds.
-    private static CombinedEditorViewModel<float, TTuple> CreateCombined<TTuple>(EngineObject owner)
-        where TTuple : struct
+    private static SizeRow CreateCombined(Beutl.Graphics.Shapes.Shape shape) => CreateCombined<SizeRow>(shape);
+
+    // The first row of the owner that is a TRow.
+    private static TRow CreateCombined<TRow>(EngineObject owner)
+        where TRow : PropertyEditorViewModel
     {
         IPropertyEditorContext[] contexts = CreateContexts(owner);
-        var combined = contexts.OfType<CombinedEditorViewModel<float, TTuple>>().First();
+        var combined = contexts.OfType<TRow>().First();
         foreach (IPropertyEditorContext context in contexts)
         {
             if (!ReferenceEquals(context, combined)) context.Dispose();
@@ -107,12 +112,12 @@ public sealed class CombinedEditorTests
         using var scale = new DisposableContexts(CreateContexts(new ScaleTransform()));
         Assert.That(scale.Contexts, Has.Length.EqualTo(2));
         Assert.That(scale.Contexts[0], Is.TypeOf<NumberEditorViewModel<float>>(), "The scale before the pair stays first.");
-        var combined = (CombinedEditorViewModel<float, (float, float)>)scale.Contexts[1];
+        var combined = (PointRow)scale.Contexts[1];
         Assert.That(combined.EditedProperties.Select(p => p.GetEngineProperty()!.Name), Is.EqualTo(new[] { "ScaleX", "ScaleY" }));
         Assert.That(combined.Header, Is.EqualTo($"{GraphicsStrings.ScaleTransform_ScaleXY} (%)"));
 
         using var shape = new DisposableContexts(CreateContexts(new RectShape()));
-        Assert.That(shape.Contexts[0], Is.TypeOf<CombinedEditorViewModel<float, (float, float)>>());
+        Assert.That(shape.Contexts[0], Is.TypeOf<SizeRow>());
         Assert.That(((PropertyEditorViewModel)shape.Contexts[0]).Header, Is.EqualTo(Strings.Size));
     }
 
@@ -167,7 +172,7 @@ public sealed class CombinedEditorTests
     {
         var owner = new UnnamedPairOwner();
         using var contexts = new DisposableContexts(CreateContexts(owner));
-        var row = contexts.Contexts.OfType<CombinedEditorViewModel<float, (float, float)>>().Single();
+        var row = contexts.Contexts.OfType<PointRow>().Single();
 
         Assert.That(row.Header, Is.EqualTo("Offset X"));
         // The graph editor's tree and the inline view show the pair under its own name.
@@ -214,7 +219,7 @@ public sealed class CombinedEditorTests
         PropertyEditorResolver.CreateContexts([Adapter(owner.A), Adapter(owner.B), Adapter(owner.C)],
             [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, all.Add);
         using var rows = new DisposableContexts([.. all]);
-        var row = rows.Contexts.OfType<CombinedEditorViewModel<float, (float, float)>>().Single();
+        var row = rows.Contexts.OfType<PointRow>().Single();
         Assert.Multiple(() =>
         {
             Assert.That(row.EditedProperties.Select(p => p.GetEngineProperty()), Is.EqualTo(new IProperty[] { owner.A, owner.B }));
@@ -241,7 +246,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new ScaleTransform(30, 40);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         var editor = (Vector2Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
@@ -262,7 +267,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape();
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         var editor = (Vector2Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
@@ -275,7 +280,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(1, 2);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -294,7 +299,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(1, 2);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -323,7 +328,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape();
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
 
         Assert.That(combined.PreviewEdit((-5, 7), new ValueEditRequest { Relative = true }), Is.EqualTo((0f, 7f)));
@@ -335,7 +340,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape { Width = { Value = 5 }, Height = { Value = 6 } };
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -351,7 +356,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(1, 2);
         using var scope = new AnimatedScope(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
         scope.History.History.Commit();
         int before = scope.History.History.UndoCount;
@@ -405,7 +410,7 @@ public sealed class CombinedEditorTests
         transform.X.SetKeyFrameAnimation(Animation(0, 2));
         transform.Y.SetKeyFrameAnimation(Animation(0, 2));
         using var scope = new AnimatedScope(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
         scope.History.History.Commit();
         int before = scope.History.History.UndoCount;
@@ -443,7 +448,7 @@ public sealed class CombinedEditorTests
         transform.X.SetKeyFrameAnimation(Animation(0, 2));
         transform.Y.SetKeyFrameAnimation(Animation(0, 2));
         using var scope = new AnimatedScope(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
 
         scope.Time.Value = MediaTime.FromSeconds(2);
@@ -464,7 +469,7 @@ public sealed class CombinedEditorTests
         var clock = new Mock<IEditorClock>();
         clock.SetupGet(value => value.CurrentTime).Returns(scope.Time);
         clock.Setup(value => value.Seek(It.IsAny<MediaTime>())).Callback<MediaTime>(time => scope.Time.Value = time);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(new PropertyEditorTestHost.ServiceVisitor(
             (typeof(HistoryManager), scope.History.History), (typeof(IEditorClock), clock.Object)));
 
@@ -502,7 +507,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
         try
@@ -542,7 +547,7 @@ public sealed class CombinedEditorTests
         transform.X.SetKeyFrameAnimation(Animation(0, 1));
         transform.Y.SetKeyFrameAnimation(Animation(0, 1));
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(IsSeparated(combined), Is.False);
 
@@ -564,7 +569,7 @@ public sealed class CombinedEditorTests
         var transform = new TranslateTransform();
         transform.X.SetKeyFrameAnimation(Animation(0, 1));
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -600,12 +605,12 @@ public sealed class CombinedEditorTests
         transform.X.Value = 100;
         transform.Y.Value = 200;
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(150, 250)", out string? error), Is.True, error);
 
-        combined.SetCurrentValueAndGetCoerced((120f, 250f), relative: false);
-        combined.SetValue((150f, 250f), (120f, 250f));
+        combined.SetCurrentValueAndGetCoerced(new Beutl.Graphics.Point(120f, 250f), relative: false);
+        combined.SetValue(new Beutl.Graphics.Point(150f, 250f), new Beutl.Graphics.Point(120f, 250f));
 
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((120f, 200f)));
     }
@@ -615,7 +620,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -649,7 +654,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape();
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -673,7 +678,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(1, 2)", out string? error), Is.True, error);
         int before = history.History.UndoCount;
@@ -698,7 +703,7 @@ public sealed class CombinedEditorTests
         transform.X.SetKeyFrameAnimation(xAnimation);
         transform.Y.SetKeyFrameAnimation(yAnimation);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
 
@@ -730,7 +735,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 200 } };
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Size(Value.Width + Value.Height, Value.Width * 2)", out string? error), Is.True, error);
 
@@ -738,8 +743,8 @@ public sealed class CombinedEditorTests
         using IDisposable subscription = combined.EditValue.Subscribe(value => shown = value);
         Assert.That(shown, Is.EqualTo((300f, 200f)));
 
-        combined.SetCurrentValueAndGetCoerced((150f, 200f), relative: false);
-        combined.SetValue((300f, 200f), (150f, 200f));
+        combined.SetCurrentValueAndGetCoerced(new Beutl.Graphics.Size(150f, 200f), relative: false);
+        combined.SetValue(new Beutl.Graphics.Size(300f, 200f), new Beutl.Graphics.Size(150f, 200f));
 
         Assert.Multiple(() =>
         {
@@ -755,7 +760,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using (CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform))
+        using (var combined = CreateCombined(transform))
         {
             combined.Accept(Services(history.History));
             Assert.That(combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error), Is.True, error);
@@ -768,7 +773,7 @@ public sealed class CombinedEditorTests
         Assert.That(copy.X.Evaluate(context), Is.EqualTo(30f));
         Assert.That(copy.Y.Evaluate(context), Is.EqualTo(60f));
         using PropertyEditorTestHost.HistoryScope copyHistory = new(copy);
-        using CombinedEditorViewModel<float, (float, float)> restored = CreateCombined(copy);
+        using var restored = CreateCombined(copy);
         restored.Accept(Services(copyHistory.History));
         Assert.That(IsSeparated(restored), Is.False);
         Assert.That(restored.GetExpressionString(), Is.EqualTo("var size = 30; new Point(size, size * 2)"));
@@ -780,7 +785,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(1, 2)", out string? error), Is.True, error);
         var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
@@ -810,7 +815,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("var size = 30; new Point(size, size * 2)", out string? error), Is.True, error);
         combined.SeparateComponents();
@@ -827,7 +832,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(10, 20);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         Assert.That(combined.SetExpression("new Point(Value.X * 2, Value.Y * 2)", out string? error), Is.True, error);
         var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
@@ -874,7 +879,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape();
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         var window = new Window { Width = 640, Height = 480, Content = CreateControl(combined) };
         try
@@ -928,7 +933,7 @@ public sealed class CombinedEditorTests
         transform.X.SetKeyFrameAnimation(Animation(0, 2));
         transform.Y.SetKeyFrameAnimation(Animation(0, 2));
         using var scope = new AnimatedScope(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
         var window = new Window { Width = 480, Height = 300, Content = CreateControl(combined) };
         try
@@ -966,7 +971,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(1, 2);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -977,12 +982,12 @@ public sealed class CombinedEditorTests
 
         var json = new JsonObject();
         combined.WriteToJson(json);
-        using CombinedEditorViewModel<float, (float, float)> restored = CreateCombined(new TranslateTransform(1, 2));
+        using var restored = CreateCombined(new TranslateTransform(1, 2));
         Assert.That(IsSeparated(restored), Is.False);
         restored.ReadFromJson(json);
         Assert.That(IsSeparated(restored), Is.True);
 
-        using (CombinedEditorViewModel<float, (float, float)> later = CreateCombined(transform))
+        using (var later = CreateCombined(transform))
         {
             Assert.That(IsSeparated(later), Is.True, "Every editor of the two shares the choice.");
             later.ReadFromJson(new JsonObject { ["KeepsSeparated"] = false });
@@ -1008,7 +1013,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History, element: new Element()));
         var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
         try
@@ -1098,7 +1103,7 @@ public sealed class CombinedEditorTests
     {
         var shape = new RectShape();
         using PropertyEditorTestHost.HistoryScope history = new(shape);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
+        using var combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -1140,7 +1145,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new ScaleTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         combined.Accept(Services(history.History));
         var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
         try
@@ -1188,7 +1193,7 @@ public sealed class CombinedEditorTests
         ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(element);
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
-        var combined = tab.Items[0].Properties.OfType<CombinedEditorViewModel<float, (float, float)>>().First();
+        var combined = tab.Items[0].Properties.OfType<SizeRow>().First();
         TimelineTabViewModel timeline = editor.FindToolTab<TimelineTabViewModel>()!;
         var menu = new PropertyEditorMenu { DataContext = combined };
         var window = new Window { Width = 320, Height = 240, Content = menu };
@@ -1226,7 +1231,7 @@ public sealed class CombinedEditorTests
         using var tab = new ElementPropertyTabViewModel(editor);
         tab.Element.Value = element;
         EngineObjectPropertyViewModel item = tab.Items[0];
-        var combined = item.Properties.OfType<CombinedEditorViewModel<float, (float, float)>>().First();
+        var combined = item.Properties.OfType<SizeRow>().First();
 
         Assert.That(item.FindPropertyEditor(shape, nameof(RectShape.Width)), Is.SameAs(combined));
         Assert.That(item.FindPropertyEditor(shape, nameof(RectShape.Height)), Is.SameAs(combined));
@@ -1237,7 +1242,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new TranslateTransform(1, 2);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(transform);
+        using var combined = CreateCombined(transform);
         var host = new Mock<IPropertyEditorControlHost>();
         var childHost = new Mock<IPropertyEditorControlHost>();
         host.Setup(value => value.CreateChildHost(It.IsAny<IPropertyAdapter>())).Returns(childHost.Object);
@@ -1285,7 +1290,7 @@ public sealed class CombinedEditorTests
 
         var transform = new Rotation3DTransform(10, 20, 30, 0, 0, 0);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         var editor = (Vector3Editor<float>)((PropertyLinkRow)((StackPanel)CreateControl(combined)).Children[0]).Editor;
 
@@ -1304,7 +1309,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new Rotation3DTransform(1, 2, 3, 0, 0, 0);
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
@@ -1323,7 +1328,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new Rotation3DTransform(1, 2, 3, 0, 0, 0);
         using var scope = new AnimatedScope(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(scope.History.History, scope.Time));
         scope.History.History.Commit();
         int before = scope.History.History.UndoCount;
@@ -1360,7 +1365,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new Rotation3DTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         var window = new Window { Width = 480, Height = 400, Content = CreateControl(combined) };
         try
@@ -1402,7 +1407,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new Rotation3DTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         combined.SeparateComponents();
         var window = new Window { Width = 480, Height = 600, Content = CreateControl(combined) };
@@ -1435,7 +1440,7 @@ public sealed class CombinedEditorTests
     {
         var transform = new Rotation3DTransform();
         using PropertyEditorTestHost.HistoryScope history = new(transform);
-        using CombinedEditorViewModel<float, (float, float, float)> combined = CreateCombined<(float, float, float)>(transform);
+        using Vector3Row combined = CreateCombined<Vector3Row>(transform);
         combined.Accept(Services(history.History));
         history.History.Commit();
         int before = history.History.UndoCount;
