@@ -45,10 +45,15 @@ public class AnimatableProperty<T> : IExpressionProperty<T>, IExpressionChainHos
         set => SetCurrentValue(value, replaceEquivalent: false);
     }
 
+    // Raised for every accepted assignment, including one that keeps the current value, so an
+    // owner can tell a value a caller chose from one it set itself.
+    internal event EventHandler? ValueAssigned;
+
     private void SetCurrentValue(T value, bool replaceEquivalent)
     {
         DocumentWriteCheck.Verify(_owner, _name);
         var validatedValue = ValidateAndCoerce(value);
+        ValueAssigned?.Invoke(this, EventArgs.Empty);
         bool hasReplacement = ValueReplacement.RequiresReplacement(
             _currentValue,
             validatedValue,
