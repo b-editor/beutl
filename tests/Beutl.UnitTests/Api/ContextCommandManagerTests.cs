@@ -26,6 +26,11 @@ public class ContextCommandManagerTests
         ];
     }
 
+    private sealed class OtherViewExtension<T> : ViewExtension
+    {
+        public override IEnumerable<ContextCommandDefinition> ContextCommands => [new("test.other", "Other")];
+    }
+
     private const string CommandId = "test.exitTool";
 
     private static ContextCommandManager CreateManager(JsonObject json)
@@ -162,6 +167,51 @@ public class ContextCommandManagerTests
             Assert.That(GesturesFor(restoredEntry, OSPlatform.OSX),
                 Is.EqualTo(new[] { KeyGesture.Parse("V"), KeyGesture.Parse("Escape") }));
         });
+    }
+
+    // Extensions load on a background thread while the menus and the command palette list the commands.
+    [Test]
+    public void An_enumeration_under_way_is_not_disturbed_by_a_registration()
+    {
+        var manager = CreateManager([]);
+        manager.Register(new TestViewExtension());
+        using IEnumerator<ContextCommandEntry> commands = manager.GetDefinitions().GetEnumerator();
+        Assert.That(commands.MoveNext(), Is.True);
+
+        manager.Register(new OtherViewExtension<int>());
+
+        Assert.That(commands.MoveNext(), Is.False, "It lists what was registered when it began.");
+        Assert.That(manager.GetDefinitions().Select(entry => entry.Definition.Id),
+            Is.EqualTo(new[] { CommandId, "test.other" }));
+    }
+
+    [Test]
+    public async Task Listing_commands_while_another_thread_registers_them_does_not_throw()
+    {
+        var manager = CreateManager([]);
+        manager.Register(new TestViewExtension());
+        ViewExtension[] others =
+        [
+            new OtherViewExtension<int>(), new OtherViewExtension<long>(), new OtherViewExtension<string>(),
+            new OtherViewExtension<double>(), new OtherViewExtension<decimal>(), new OtherViewExtension<Guid>(),
+        ];
+        using var listing = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        Task registering = Task.Run(() =>
+        {
+            while (!listing.IsCancellationRequested)
+            {
+                foreach (ViewExtension other in others) manager.Register(other);
+                foreach (ViewExtension other in others) manager.Unregister(other);
+            }
+        });
+
+        while (!listing.IsCancellationRequested)
+        {
+            Assert.That(manager.GetDefinitions().ToArray(), Has.Some.Matches<ContextCommandEntry>(e => e.Definition.Id == CommandId));
+            Assert.That(manager.GetDefinitions<TestViewExtension>().ToArray(), Has.Length.EqualTo(1));
+        }
+
+        await registering;
     }
 
     [Test]
