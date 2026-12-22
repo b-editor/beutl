@@ -19,8 +19,7 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     private TValue _value;
     private TValue _oldValue;
     private Control? _editSource;
-    private HeaderScrubGesture _scrub;
-    private TextBlock? _headerText;
+    private readonly NumberBoxDrag _headerDrag;
     private IValueEditorContext<TValue>? _valueContext;
     private bool _absoluteEdit;
     private bool _previewed;
@@ -31,6 +30,13 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         _value = value;
         _oldValue = value;
         _canScrub = canScrub;
+        _headerDrag = new NumberBoxDrag(
+            this,
+            began: () => _oldValue = Value,
+            scrub: ScrubFromHeader,
+            ended: () => ConfirmValue(_oldValue),
+            canArm: _ => InnerTextBox is { } textBox && !DataValidationErrors.GetHasErrors(textBox),
+            beginOnPress: true);
     }
 
     public TValue Value
@@ -144,80 +150,17 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
 
         if (!_canScrub) return;
 
-        _headerText = e.NameScope.Find<TextBlock>("PART_HeaderTextBlock");
-        new ScrubHeaderHandlers(
-                OnTextBlockPointerPressed, OnTextBlockPointerReleased, OnTextBlockPointerMoved,
-                OnTextBlockPointerCaptureLost, RoutingStrategies.Direct | RoutingStrategies.Bubble)
-            .Subscribe(_headerText, _disposables);
+        _headerDrag.SubscribeHeader(
+            e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables,
+            RoutingStrategies.Direct | RoutingStrategies.Bubble);
     }
 
-    private void OnTextBlockPointerMoved(object? sender, PointerEventArgs e)
+    private void ScrubFromHeader(ref HeaderScrubGesture gesture, Control header, PointerEventArgs e)
     {
-        // A move with the button up means the release never reached the header.
-        if (_scrub.IsActive && !e.Properties.IsLeftButtonPressed)
-        {
-            CompleteScrub();
-            return;
-        }
+        if (InnerTextBox is not { IsKeyboardFocusWithin: false }) return;
 
-        if (InnerTextBox == null) return;
-        if (_headerText is not { } headerText) return;
-        if (!InnerTextBox.IsKeyboardFocusWithin && _scrub.IsActive)
-        {
-            ApplyScrub(ref _scrub, headerText, e);
-            e.Handled = true;
-
-            UpdateErrors();
-        }
-    }
-
-    private void OnTextBlockPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (_scrub.IsActive)
-        {
-            CompleteScrub();
-            e.Handled = true;
-        }
-    }
-
-    // Another window, a dialog or a rebuilt header took the pointer; end as a release would.
-    private void OnTextBlockPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        CompleteScrub();
-    }
-
-    private void CompleteScrub()
-    {
-        if (!_scrub.IsActive) return;
-
-        // Ended before confirming, so a confirmation that rebuilds the header cannot end it twice.
-        StopScrub();
-        ConfirmValue(_oldValue);
-        CompleteValueDrag();
-    }
-
-    private void StopScrub()
-    {
-        if (_scrub.IsActive)
-            _scrub.End();
-    }
-
-    private void OnTextBlockPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (InnerTextBox == null) return;
-        if (_headerText is not { } headerText) return;
-        PointerPoint pointerPoint = e.GetCurrentPoint(headerText);
-        if (pointerPoint.Properties.IsLeftButtonPressed
-            && ValueDragOwner is null
-            && !IsReadOnly
-            && !DataValidationErrors.GetHasErrors(InnerTextBox))
-        {
-            EndTextEditing();
-            _oldValue = Value;
-            _scrub.Begin(headerText, pointerPoint.Position);
-            BeginValueDrag(headerText, e.Pointer, StopScrub);
-            e.Handled = true;
-        }
+        ApplyScrub(ref gesture, header, e);
+        UpdateErrors();
     }
 
     protected override void OnTextBoxGotFocus(FocusChangedEventArgs e)
