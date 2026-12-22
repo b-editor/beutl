@@ -112,7 +112,10 @@ public partial class PackageInstaller
         string package = Path.GetDirectoryName(ExtensionUpdateDirectory(installed))!;
         if (!Directory.Exists(package)) return;
         DateTime abandoned = DateTime.UtcNow.AddDays(-1);
-        foreach (string draft in Directory.GetDirectories(package, ".preparing-*", SearchOption.AllDirectories))
+        // A folder that cannot be read must not keep the update from being prepared. The options skip hidden folders by
+        // default, and on macOS and Linux the dot makes the drafts hidden.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (string draft in Directory.GetDirectories(package, ".preparing-*", options))
         {
             if (Directory.GetLastWriteTimeUtc(draft) < abandoned) DeleteIfExists(draft);
         }
