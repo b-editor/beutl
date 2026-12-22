@@ -134,16 +134,55 @@ internal sealed partial class GitCliVersionControlService
         else
         {
             var arguments = new List<string> { "-c", $"remote.{probe}.url={url}" };
+            string? localConfigPath = null;
+            try
+            {
+                GitCommandResult configPath = await runner.RunAsync(
+                        repository,
+                        ["rev-parse", "--git-path", "config"],
+                        GitCommandOptions.Local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                string path = configPath.Stdout.Trim();
+                if (path.Length > 0)
+                {
+                    localConfigPath = Path.GetFullPath(
+                        Path.IsPathRooted(path) ? path : Path.Combine(repository.RepoRoot, path));
+                }
+            }
+            catch (GitOperationException)
+            {
+                // Without the local config path, keep every origin URL to stay conservative.
+            }
+
             try
             {
                 GitCommandResult configured = await runner.RunAsync(
                         repository,
-                        ["config", "--null", "--get-all", "remote.origin.url"],
+                        ["config", "--show-origin", "--null", "--get-all", "remote.origin.url"],
                         GitCommandOptions.Local,
                         cancellationToken)
                     .ConfigureAwait(false);
-                foreach (string originUrl in configured.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+                string[] records = configured.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                for (int i = 0; i + 1 < records.Length; i += 2)
                 {
+                    string origin = records[i];
+                    string originUrl = records[i + 1];
+                    if (localConfigPath is not null && origin.StartsWith("file:", StringComparison.Ordinal))
+                    {
+                        string file = origin[5..];
+                        string fullPath = Path.GetFullPath(
+                            Path.IsPathRooted(file) ? file : Path.Combine(repository.RepoRoot, file));
+                        StringComparison comparison = OperatingSystem.IsWindows()
+                            ? StringComparison.OrdinalIgnoreCase
+                            : StringComparison.Ordinal;
+                        if (string.Equals(fullPath, localConfigPath, comparison))
+                        {
+                            // The final local --replace-all write removes this entry.
+                            continue;
+                        }
+                    }
+
                     if (!string.Equals(originUrl, url, StringComparison.Ordinal))
                     {
                         arguments.Add("-c");

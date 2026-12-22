@@ -41,6 +41,26 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Hosted_connection_does_not_reject_removed_local_origin_urls()
+    {
+        const string original = "https://example.invalid/other.git";
+        const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        await RunGitAsync("remote", "add", "origin", original);
+        string blockedSocket = Path.Combine(Root, "credential-socket");
+        Directory.CreateDirectory(blockedSocket);
+        await RunGitAsync("config", "--local", "credential.helper",
+            $"cache --socket {blockedSocket} --timeout=3600");
+        using var service = CreateService();
+        GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
+
+        await Assert.ThrowsAsync<GitCredentialStorageException>(
+            () => service.SetRemoteAsync(remote, original, CancellationToken.None));
+
+        Assert.That((await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim(),
+            Is.EqualTo(original));
+    }
+
+    [Test]
     public async Task Hosted_connection_checks_origin_urls_from_included_configuration()
     {
         const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
