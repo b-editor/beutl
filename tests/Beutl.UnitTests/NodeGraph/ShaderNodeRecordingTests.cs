@@ -9,6 +9,7 @@ using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.UnitTests.TestInfrastructure;
 
 namespace Beutl.UnitTests.NodeGraph;
@@ -959,6 +960,65 @@ public class ShaderNodeRecordingTests
         body.Connect(pass.In("source"), image.Output);
         Assert.That(boundary.AddNodePort(pass.Out("color"), out _), Is.True);
         graph.Connect(output.InputPort, group.Items.OfType<IOutputPort>().Single());
+        using var snapshot = new GraphSnapshot();
+
+        Evaluate(graph, snapshot);
+
+        Assert.That(pass.Error.Value, Does.Contain("binding 0"));
+    }
+
+    // Nodes that only hand a picture on, such as a switch or a group's own boundary, are followed back to the pass that
+    // made it.
+    [TestCase("Switch")]
+    [TestCase("GroupPassThrough")]
+    [TestCase("SwitchInGroup")]
+    public void AMistakeInAPictureHandedOnIsShownOnThePassThatMadeIt(string route)
+    {
+        var (graph, output) = NewGraph();
+        ((IModifiableHierarchical)new TestHierarchicalRoot()).AddChild(graph);
+        GraphGroup? body = null;
+        GroupNode? group = null;
+        if (route != "Switch")
+        {
+            group = graph.Add(new GroupNode());
+            body = group.Group.Value;
+        }
+
+        GraphModel passGraph = route == "SwitchInGroup" ? body! : graph;
+        var pass = passGraph.Add(new ShaderFullscreenPassNode());
+        var image = passGraph.Add(new ShaderFixedImageNode());
+        image.Kind.Property!.SetValue(ImageKind.Image3D);
+        passGraph.Connect(pass.In("source"), image.Output);
+        IOutputPort made = pass.Out("color");
+
+        if (route != "GroupPassThrough")
+        {
+            var choose = passGraph.Add(new SwitchNode());
+            passGraph.Connect(choose.True, made);
+            choose.Switch.Property!.SetValue(true);
+            made = choose.Output;
+        }
+
+        if (group != null)
+        {
+            GroupOutput boundary = body!.Add(new GroupOutput());
+            if (route == "GroupPassThrough")
+            {
+                // The group only hands its own input out again; the switch is there to give that port a type.
+                var inner = body.Add(new GroupInput());
+                Assert.That(inner.AddNodePort(body.Add(new SwitchNode()).True, out _), Is.True);
+                Assert.That(boundary.AddNodePort(inner.Items.OfType<IOutputPort>().Single(), out _), Is.True);
+                graph.Connect(group.Items.OfType<IInputPort>().Single(), made);
+            }
+            else
+            {
+                Assert.That(boundary.AddNodePort(made, out _), Is.True);
+            }
+
+            made = group.Items.OfType<IOutputPort>().Single();
+        }
+
+        graph.Connect(output.InputPort, made);
         using var snapshot = new GraphSnapshot();
 
         Evaluate(graph, snapshot);
