@@ -121,6 +121,7 @@ internal sealed record PageFrameResult(
 /// </para>
 /// <para>Everything here runs on the CEF thread; <see cref="CefMainThread"/> is the scheduler.</para>
 /// </remarks>
+[ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
 internal sealed class PageSession : IPageEvents
 {
     private const int PaintElementView = 0;
