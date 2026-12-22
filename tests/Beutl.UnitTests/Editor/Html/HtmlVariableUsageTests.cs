@@ -157,12 +157,38 @@ public sealed class HtmlVariableUsageTests
     [Test]
     public void Rules_past_the_work_a_page_may_take_are_for_all()
     {
-        // Two thousand selectors that each look through three thousand elements.
-        string css = string.Concat(Enumerable.Range(0, 2000).Select(i => $"div[data-k=\"{i}\"] {{ color: var(--y) }}\n"))
+        // Five thousand selectors that each look through three thousand elements.
+        string css = string.Concat(Enumerable.Range(0, 5000).Select(i => $"div[data-k=\"{i}\"] {{ color: var(--y) }}\n"))
             + ".mine div { color: var(--x) }";
         string html = Page(css: css, a: """<p class="mine"><div></div></p>""", b: string.Concat(Enumerable.Repeat("<div></div>", 3000)));
 
         Assert.That(HtmlVariableUsage.Read(html, ["x", "y"]).ClipsOf("x"), Is.EquivalentTo(s_everywhere));
+    }
+
+    [Test]
+    public void Looking_through_the_ancestors_of_a_deep_page_is_work_too()
+    {
+        // Each of these selectors looks through up to a thousand ancestors of each of a thousand elements before it fails.
+        string deep = string.Concat(Enumerable.Repeat("<div>", 1000)) + string.Concat(Enumerable.Repeat("</div>", 1000));
+        string css = string.Concat(Enumerable.Range(0, 60).Select(i => $".none{i} div {{ color: var(--y) }}\n"))
+            + ".mine div { color: var(--x) }";
+        string html = Page(css: css, a: """<div class="mine"><div></div></div>""", b: deep);
+
+        Assert.That(HtmlVariableUsage.Read(html, ["x", "y"]).ClipsOf("x"), Is.EquivalentTo(s_everywhere));
+    }
+
+    [Test]
+    public void Tying_many_variables_to_many_clips_is_work_too()
+    {
+        const int Count = 500;
+        string[] names = [.. Enumerable.Range(0, 200).Select(i => $"v{i}")];
+        string clips = string.Concat(Enumerable.Range(0, Count).Select(i => $"""<div id="c{i}" data-start="{i}"><p></p></div>"""));
+        // The same selector over again: what it matches is kept, and tying it to every clip is not.
+        string css = string.Concat(Enumerable.Repeat($"p {{ a: {string.Concat(names.Select(name => $"var(--{name}) "))} }}\n", 250))
+            + "#c0 p { color: var(--x) }";
+        string html = $"""<style>{css}</style><body data-composition-id="m">{clips}</body>""";
+
+        Assert.That(HtmlVariableUsage.Read(html, [.. names, "x"]).ClipsOf("x"), Has.Count.EqualTo(Count + 1));
     }
 
     [TestCase("""const t = variables.x;""")]

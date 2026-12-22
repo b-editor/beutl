@@ -32,9 +32,9 @@ internal sealed partial class HtmlVariableUsage
     private const int MaxSelectors = 256;
     private const int MaxSelectorLength = 4096;
 
-    // The work that the style rules of a page may take: the characters of the selectors that nesting makes and the elements that
-    // selectors are looked for in. Past it, what the other rules name is tied to everything.
-    private const long MaxRuleWork = 5_000_000;
+    // The work that the style rules of a page may take: the characters of the selectors that nesting makes, the steps that matching
+    // them takes, and the ties that come of it. Past it, what the other rules name is tied to everything.
+    private const long MaxRuleWork = 20_000_000;
 
     // Attributes whose values do not name variables: what names and times an element, and the fixed words of HTML.
     private static readonly HashSet<string> s_ignoredAttributes = new(StringComparer.OrdinalIgnoreCase)
@@ -142,7 +142,7 @@ internal sealed partial class HtmlVariableUsage
         // The clips of the elements that each selector matched, and the elements by the id, class and name that a selector can ask.
         private readonly Dictionary<string, HashSet<string?>> _matched = new(StringComparer.Ordinal);
         private Dictionary<string, List<HtmlElement>>? _elementsByPart;
-        private long _ruleWork;
+        private readonly HtmlStyles.MatchBudget _ruleWork = new(MaxRuleWork);
 
         public HashSet<string> ClipIds { get; } = new(StringComparer.Ordinal) { Page };
 
@@ -327,9 +327,14 @@ internal sealed partial class HtmlVariableUsage
 
         private void TieMatches(string selectorText, string[] named)
         {
-            HashSet<string?>? clips = Loosen(selectorText) is { } loose ? ClipsMatching(loose.Selector, loose.Subject) : null;
+            // Reading the selector and tying what it names are work as well, and are done again for each block of the same rule.
+            _ruleWork.Spent += 1 + (selectorText.Length >> 4);
+            HashSet<string?>? clips = !_ruleWork.IsSpent && Loosen(selectorText) is { } loose
+                ? ClipsMatching(loose.Selector, loose.Subject)
+                : null;
+            _ruleWork.Spent += (long)named.Length * (clips?.Count ?? 0);
             // A rule that matches nothing in the file may be for what a script makes, as one that is not read may be for anything.
-            if (clips is not { Count: > 0 })
+            if (clips is not { Count: > 0 } || _ruleWork.IsSpent)
             {
                 clips = [null];
             }
@@ -359,13 +364,16 @@ internal sealed partial class HtmlVariableUsage
             clips = [];
             foreach (HtmlElement element in Candidates(subject))
             {
-                if (++_ruleWork > MaxRuleWork)
+                _ruleWork.Spent++;
+                string? clip = _clipOf[element];
+                bool matched = !clips.Contains(clip) && matches(element, _ruleWork);
+                // What is found once the budget is spent is not all there is.
+                if (_ruleWork.IsSpent)
                 {
                     return null;
                 }
 
-                string? clip = _clipOf[element];
-                if (clips.Contains(clip) || !matches(element))
+                if (!matched)
                 {
                     continue;
                 }
@@ -499,8 +507,8 @@ internal sealed partial class HtmlVariableUsage
                     long length = ampersands == 0
                         ? parent.Length + 1L + selector.Length
                         : selector.Length + (ampersands * (parent.Length - 1L));
-                    _ruleWork += length;
-                    if (nested.Count == MaxSelectors || length > MaxSelectorLength || _ruleWork > MaxRuleWork)
+                    _ruleWork.Spent += length;
+                    if (nested.Count == MaxSelectors || length > MaxSelectorLength || _ruleWork.IsSpent)
                     {
                         return null;
                     }
