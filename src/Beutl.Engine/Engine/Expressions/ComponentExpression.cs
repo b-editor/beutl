@@ -131,57 +131,22 @@ public sealed class ComponentExpression<TValue, TComponent>
 
     private static IProperty<TComponent>[]? FindSiblingProperties(IProperty currentProperty, CoreObject owner)
     {
-        IReadOnlyList<IProperty> properties = owner.Properties;
-        for (int i = 0; i < properties.Count; i++)
+        if (CombinedEditorAttribute.FindMembers(owner, currentProperty) is not { } members
+            || members.Length != s_set.Components.Length)
         {
-            IProperty first = properties[i];
-            if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute)
-                continue;
-
-            string[] others = attribute.OtherNames;
-            if (others.Length + 1 != s_set.Components.Length)
-                continue;
-
-            bool matches = ReferenceEquals(first, currentProperty);
-            if (!matches)
-            {
-                for (int j = 0; j < others.Length; j++)
-                {
-                    if (others[j] == currentProperty.Name)
-                    {
-                        matches = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!matches || first is not IProperty<TComponent> typedFirst)
-                continue;
-
-            var siblings = new IProperty<TComponent>[s_set.Components.Length];
-            siblings[0] = typedFirst;
-            for (int j = 0; j < others.Length; j++)
-            {
-                IProperty<TComponent>? found = null;
-                for (int k = 0; k < properties.Count; k++)
-                {
-                    if (properties[k].Name == others[j] && properties[k] is IProperty<TComponent> typed)
-                    {
-                        found = typed;
-                        break;
-                    }
-                }
-
-                if (found == null)
-                    return null;
-
-                siblings[j + 1] = found;
-            }
-
-            return siblings;
+            return null;
         }
 
-        return null;
+        var siblings = new IProperty<TComponent>[members.Length];
+        for (int i = 0; i < members.Length; i++)
+        {
+            if (members[i] is not IProperty<TComponent> typed)
+                return null;
+
+            siblings[i] = typed;
+        }
+
+        return siblings;
     }
 
     private sealed class CachedBelow(CoreObject owner, CombinedBelowExpression? below)
