@@ -118,13 +118,50 @@ internal sealed partial class GitCliVersionControlService
         }
 
         // Let Git apply insteadOf and pushInsteadOf. With no explicit push URLs,
-        // inspect the proposed fetch URL without changing the existing origin.
+        // inspect the proposed fetch URL and the effective origin URLs that survive the local
+        // --replace-all write (for example, ones from included configuration scopes).
         string probe = $"beutl-origin-{Guid.NewGuid():N}";
-        string[] arguments = hasPushUrls
-            ? ["remote", "get-url", "--push", "--all", "origin"]
-            : ["-c", $"remote.{probe}.url={url}", "remote", "--verbose"];
-        GitCommandResult effective = await runner.RunAsync(repository, arguments,
-            GitCommandOptions.Local, cancellationToken).ConfigureAwait(false);
+        GitCommandResult effective;
+        if (hasPushUrls)
+        {
+            effective = await runner.RunAsync(
+                    repository,
+                    ["remote", "get-url", "--push", "--all", "origin"],
+                    GitCommandOptions.Local,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        else
+        {
+            var arguments = new List<string> { "-c", $"remote.{probe}.url={url}" };
+            try
+            {
+                GitCommandResult configured = await runner.RunAsync(
+                        repository,
+                        ["config", "--null", "--get-all", "remote.origin.url"],
+                        GitCommandOptions.Local,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                foreach (string originUrl in configured.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (!string.Equals(originUrl, url, StringComparison.Ordinal))
+                    {
+                        arguments.Add("-c");
+                        arguments.Add($"remote.{probe}.url={originUrl}");
+                    }
+                }
+            }
+            catch (GitOperationException ex) when (ex.ExitCode == 1)
+            {
+                // No existing origin URL; the proposed URL is the only destination.
+            }
+
+            arguments.Add("remote");
+            arguments.Add("--verbose");
+            effective = await runner.RunAsync(repository, arguments, GitCommandOptions.Local, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         string[] destinations = effective.Stdout.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
         if (!hasPushUrls)
         {

@@ -41,6 +41,29 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task Hosted_connection_checks_origin_urls_from_included_configuration()
+    {
+        const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
+        const string extra = "https://example.invalid/other.git";
+        await RunGitAsync("remote", "add", "origin", selected);
+        string includePath = Path.Combine(Root, "extra.gitconfig");
+        await File.WriteAllTextAsync(includePath, $"[remote \"origin\"]\n\turl = {extra}\n");
+        await RunGitAsync("config", "--local", "include.path", includePath);
+        using var service = CreateService();
+        GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.SetRemoteAsync(remote, selected, CancellationToken.None));
+        string originAfter = (await RunGitAsync("remote", "get-url", "origin")).Stdout.Trim();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(failure!.Message, Is.EqualTo(Strings.HostedGit_PushDestinationMismatch));
+            Assert.That(originAfter, Is.EqualTo(selected));
+        });
+    }
+
+    [Test]
     public async Task Canceled_hosted_reconnect_restores_the_previous_credential_configuration()
     {
         const string url = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
