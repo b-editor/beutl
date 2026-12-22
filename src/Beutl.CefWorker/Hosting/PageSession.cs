@@ -990,6 +990,7 @@ internal sealed class PageSession : IPageEvents
 
     private async Task<PageInfo> LoadAsync(CancellationToken ct)
     {
+        _warnings.BeginLoad();
         _load = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await CallAsync("Page.navigate", $"{{\"url\":{JsonSerializer.Serialize(_files.EntryUrl)}}}", ct);
         bool loaded = await WaitAsync(_load.Task, ct, _options.ReadyTimeout, "the page to load");
@@ -998,7 +999,10 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The page could not be loaded: {_fault ?? "unknown error"}.");
         }
 
-        return await WaitForFrameContractAsync(ct);
+        PageInfo info = await WaitForFrameContractAsync(ct);
+        // What the page said while it loaded, and what its frame contract was missing: both are said once with the first frame that
+        // draws the page, and in that order, so that the cause is before the symptom.
+        return info with { Warnings = _warnings.CompleteLoad(info.Warnings) };
     }
 
     private async Task<PageInfo> WaitForFrameContractAsync(CancellationToken ct)
@@ -1170,11 +1174,14 @@ internal sealed class PageSession : IPageEvents
             throw new ArgumentOutOfRangeException(nameof(capacity), $"The frame needs {needed} bytes.");
         }
 
-        _warnings.Clear();
+        _warnings.BeginRender();
         // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
         _exporter?.ReleaseExported();
         var watch = Stopwatch.StartNew();
         await SeekAsync(seconds, variablesJson, ct);
+        // A reload for new variables captured its own load warnings; the renders after this one must not keep what the page
+        // reported while this one was drawn.
+        _warnings.ClearAfterLoad();
 
         string selected = SerializeSelection(selection);
         // After the seek, which can build the clips of the page, and before the paint that shows them.
@@ -1195,7 +1202,7 @@ internal sealed class PageSession : IPageEvents
             && string.Equals(record.Doc, stable.Doc, StringComparison.Ordinal))
         {
             return new PageFrameResult(
-                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.ToArray(), Stamp: since, Unchanged: true);
+                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.TakeFrameWarnings(), Stamp: since, Unchanged: true);
         }
 
         if (backdrop is not null)
@@ -1261,7 +1268,7 @@ internal sealed class PageSession : IPageEvents
             _paints[selected] = new PaintRecord(stamp, painted.Doc, painted.Epoch);
         }
 
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported, stamp);
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.TakeFrameWarnings(), _exported, stamp);
     }
 
     // The watch of the document says whether it is as it was at the question before. Null where there is no watch, which is a page
@@ -1363,8 +1370,10 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _warnings.Clear();
+        _warnings.BeginAuxiliaryQuery();
         await SeekAsync(seconds, variablesJson, ct);
+        // A reload for new variables leaves its own load warnings for the next frame; what the query said is not the frame's.
+        _warnings.ClearAfterLoad();
 
         // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
         if (_isolationApplied)
@@ -1587,10 +1596,12 @@ internal sealed class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _warnings.Clear();
+        _warnings.BeginAuxiliaryQuery();
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {
             await ReloadAsync(variablesJson, ct);
+            // A reload for new variables leaves its own load warnings for the next frame; what the measure said is not the frame's.
+            _warnings.ClearAfterLoad();
         }
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
@@ -2253,7 +2264,7 @@ internal sealed class PageSession : IPageEvents
         // CEF's log severities: 3 is a warning, 4 an error.
         if (level >= 4 && message is not null)
         {
-            _warnings.Add("console: " + message);
+            _warnings.AddConsoleError(message, source, line);
         }
     }
 
