@@ -130,10 +130,13 @@ public sealed class HeadlessExtensionTypesTests
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
         CapabilitySchema schema = (await CallAsync<CapabilitySchema>(
             server, "get_schema", new() { ["includeProperties"] = false })).Value!;
+        CapabilitySchema detailedSchema = (await CallAsync<CapabilitySchema>(
+            server, "get_schema", new() { ["includeProperties"] = true })).Value!;
         ListEffectsResponse effects = (await CallAsync<ListEffectsResponse>(
             server, "list_effects", new() { ["includePropertyNames"] = false })).Value!;
 
         TypeDescriptor drawable = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterDrawable");
+        TypeDescriptor detailedDrawable = detailedSchema.Types.Single(type => type.Type == "FakeCharacters.CharacterDrawable");
         TypeDescriptor effect = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEffect");
         TypeDescriptor easing = schema.Types.Single(type => type.Type == "FakeCharacters.CharacterEasing");
         IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
@@ -144,6 +147,7 @@ public sealed class HeadlessExtensionTypesTests
             Assert.That(packages.Packages.Single().LoadFailure, Is.Null);
             Assert.That(drawable.Discriminator, Is.EqualTo($"[{assembly}]FakeCharacters:CharacterDrawable"));
             Assert.That(drawable.Category, Is.EqualTo(KnownLibraryItemFormats.Drawable));
+            Assert.That(detailedDrawable.Properties.Select(property => property.Name), Does.Contain("Pose"));
             Assert.That(effect.Discriminator, Is.EqualTo($"[{assembly}]FakeCharacters:CharacterEffect"));
             Assert.That(effect.Category, Is.EqualTo(KnownLibraryItemFormats.FilterEffect));
             Assert.That(easing.Category, Is.EqualTo(KnownLibraryItemFormats.Easing));
