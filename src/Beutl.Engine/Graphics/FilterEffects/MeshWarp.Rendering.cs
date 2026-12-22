@@ -432,7 +432,8 @@ public sealed partial class MeshWarp
             }
 
             if (capture is { } pendingCapture)
-                context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, r) => r);
+                context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, r) => r,
+                    CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets);
         }
     }
 }

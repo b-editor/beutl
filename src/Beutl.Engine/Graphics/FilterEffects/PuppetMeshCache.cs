@@ -42,15 +42,17 @@ internal sealed class PuppetMeshCache
     /// from the GPU. Another one is still compared by its coverage, which a video under the pins keeps from frame to
     /// frame.
     /// </param>
-    public (PuppetMesh Mesh, PuppetDeformer Deformer)? GetOrCreate(EffectTarget source, Point[] anchors, object? identity = null)
+    public (PuppetMesh Mesh, PuppetDeformer Deformer)? GetOrCreate(
+        EffectTarget source, Point[] anchors, object? identity = null, Rect? contentBounds = null)
     {
-        Size size = source.Bounds.Size;
+        Rect bounds = contentBounds ?? source.Bounds;
+        Size size = bounds.Size;
         if (identity != null && identity.Equals(_identity) && _size == size && anchors.AsSpan().SequenceEqual(_anchors))
             return _prepared;
 
         float scale = source.Placement.Scale.Value;
         PixelSize maskSize = CalculateMaskSize(size, scale, AnalysisLongestSide);
-        using Bitmap mask = SampleMask(source, maskSize);
+        using Bitmap mask = SampleMask(source, bounds, maskSize);
         MaskSamples++;
         if (_size == size && _maskSize == maskSize && anchors.AsSpan().SequenceEqual(_anchors)
             && _coverage is { } cachedCoverage && HasCoverage(mask, cachedCoverage))
@@ -105,10 +107,9 @@ internal sealed class PuppetMeshCache
     }
 
     // Reduce coverage on the GPU before reading back. Raster targets can scan their Alpha8 pixels directly.
-    private static Bitmap SampleMask(EffectTarget source, PixelSize size)
+    private static Bitmap SampleMask(EffectTarget source, Rect bounds, PixelSize size)
     {
         RenderTarget input = source.RenderTarget!;
-        Rect bounds = source.Bounds;
         RenderPlacement placement = source.Placement;
         float scale = placement.Scale.Value;
         var origin = new SKPoint((bounds.X - placement.RasterBounds.X) * scale,

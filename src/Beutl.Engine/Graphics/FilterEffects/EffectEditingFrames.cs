@@ -78,7 +78,7 @@ internal sealed class EffectEditingFrames
     internal static void CaptureOnly(Pending capture, CustomFilterEffectContext context)
     {
         if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
-            capture.Capture(context.Targets.CalculateCompleteBounds());
+            capture.Capture(context.Targets.CalculateContentBounds());
     }
 
     internal static void CaptureRendered(Pending? capture, CustomFilterEffectContext context, Rect bounds)

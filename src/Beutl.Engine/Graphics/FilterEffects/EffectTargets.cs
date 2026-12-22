@@ -104,6 +104,15 @@ public sealed class EffectTargets : IList<EffectTarget>, IDisposable
         return bounds;
     }
 
+    // A callback that keeps placement gets whole-pixel bounds. These are where the content itself lies.
+    internal Rect CalculateContentBounds()
+    {
+        Rect bounds = default;
+        for (int index = 0; index < _targets.Count; index++)
+            bounds = bounds.Union(_targets[index].CompleteBounds ?? _targets[index].ContentBounds ?? _targets[index].Bounds);
+        return bounds;
+    }
+
     /// <summary>Creates a list of clones of every element.</summary>
     public EffectTargets Clone() => new(this);
 
