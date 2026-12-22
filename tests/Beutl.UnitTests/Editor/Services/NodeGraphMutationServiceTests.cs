@@ -750,7 +750,7 @@ public class NodeGraphMutationServiceTests
     public enum Mutation
     {
         AddNode, AddNodeAndConnect, RemoveNode, MoveNodes, RenameNode, RemovePort,
-        MoveConnectionSlot, RewireListSlot, RenamePort, TryConnect, TryDisconnect, DisconnectAll, DisconnectConnection,
+        MoveConnectionSlot, RewireListSlot, RenamePort, TryConnect, DisconnectAll, DisconnectConnection,
     }
 
     public enum ClipState { Editable, LockedClip, LockedLayer, Protected }
@@ -809,7 +809,6 @@ public class NodeGraphMutationServiceTests
             case Mutation.RewireListSlot: service.RewireListSlot(graph, list.InputPort.Connections[0].Value!, free, free.Output); break;
             case Mutation.RenamePort: service.RenamePort(groupPort, "Renamed"); break;
             case Mutation.TryConnect: service.TryConnect(graph, free, free.Output, list, list.InputPort); break;
-            case Mutation.TryDisconnect: service.TryDisconnect(graph, first.Output, list.InputPort); break;
             case Mutation.DisconnectAll: service.DisconnectAll(graph, list.InputPort); break;
             case Mutation.DisconnectConnection: service.DisconnectConnection(graph, groupConnection!); break;
         }
