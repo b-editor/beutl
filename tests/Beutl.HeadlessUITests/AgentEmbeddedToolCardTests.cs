@@ -362,6 +362,40 @@ public sealed class AgentEmbeddedToolCardTests
     private static T Named<T>(Control root, string name) where T : Control
         => root.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
 
+    // A horizontal stack gives its children only the width they ask for, and the tool views are cut to it.
+    [AvaloniaTest]
+    public async Task Tool_cards_in_a_horizontal_stack_take_the_width_they_are_offered()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Side by side", 640, 360, duration: MediaTime.FromSeconds(10));
+        await using var workspace = new AgentEditorTestWorkspace("agent-tool-stack");
+        AddClip(scene, "Title", "#536DF2");
+        editor.HistoryManager.Commit("test setup");
+
+        var surface = new AgentUiSurface("monitors", "Side by side", new AgentUiStackNode(
+        [
+            new AgentUiToolNode(AgentUiEmbeddableTools.ColorScopes, Config("""{"scopeType":"vectorscope"}""")),
+            new AgentUiToolNode(AgentUiEmbeddableTools.AudioVisualizer, Config("""{"mode":"meter"}""")),
+        ], AgentUiOrientation.Horizontal));
+        using var model = await PresentAsync(workspace, editor, surface);
+
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        var view = new AgentTabView { DataContext = model };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 420, 1200);
+        try
+        {
+            window.Show();
+            AgentEmbeddedToolCard[] cards = await WaitForCardsAsync(view, 2, card => card.IsLive);
+            HeadlessCapture.SaveIfRequested(view, CaptureFixture, "side-by-side-420");
+            double offered = cards[0].GetVisualParent()!.Bounds.Width;
+            Assert.That(cards.Select(card => card.Bounds.Width), Has.All.EqualTo(offered).Within(0.5));
+            Assert.That(cards[1].Bounds.Top, Is.GreaterThanOrEqualTo(cards[0].Bounds.Bottom), "one under the other");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static int CountTabs<T>(EditViewModel editor, Func<T, bool> condition) where T : IToolContext
     {
         int count = 0;

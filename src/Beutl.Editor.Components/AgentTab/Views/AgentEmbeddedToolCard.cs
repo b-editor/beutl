@@ -607,7 +607,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
             }
             foreach (Control child in Children)
                 child.Measure(new Size(width, _height));
-            return new Size(double.IsFinite(availableSize.Width) ? 0 : width, _height);
+            return new Size(width, _height);
         }
 
         protected override Size ArrangeOverride(Size finalSize)
