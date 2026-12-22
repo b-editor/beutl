@@ -253,7 +253,7 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         Element[] affectedSuppressedElements = GetAffectedSuppressedElements(session.Root, plan);
         CompositionSplits splits = CompositionSplits.None;
         // Looked at before the write, to tell which pages the edit places.
-        Dictionary<Guid, ClipBefore>? clipsBefore = splitsCompositions && session.Root is Scene open ? ReadClips(open, plan) : null;
+        Dictionary<Guid, ClipBefore> clipsBefore = splitsCompositions && session.Root is Scene open ? ReadClips(open, plan) : [];
         List<DeclaredVariables> declared = [];
         session.History.ExecuteInTransaction(
             () =>
@@ -263,18 +263,14 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                     session.Documents.Write(session.Root, desiredDocument, readFromFiles);
                 }
 
-                // Before the split, so that the clips it makes, which are not ones the edit wrote, are not among them.
-                PlacedClip[] placed = clipsBefore is not null && session.Root is Scene written
-                    ? FindPlacedClips(written, plan, clipsBefore)
-                    : [];
-
                 if (splitsCompositions && session.Root is Scene composed)
                 {
+                    // Before the split, so that the clips it makes, which are not ones the edit wrote, are not among them.
+                    PlacedClip[] placed = FindPlacedClips(composed, plan, clipsBefore);
                     // In the step of the edit, so that undo takes the Elements of the clips away with the page, and redo brings them back.
                     splits = SplitInsertedCompositions(session, composed, plan);
+                    declared = AddDeclaredVariables(session, placed, plan);
                 }
-
-                declared = AddDeclaredVariables(session, placed, plan);
 
                 if (session.Root is Scene scene)
                 {
