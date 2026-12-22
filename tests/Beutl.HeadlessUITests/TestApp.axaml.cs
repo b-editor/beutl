@@ -26,7 +26,7 @@ public sealed class TestApp : Application
     internal Beutl.Services.LibraryService Library { get; } = new();
     internal Beutl.Editor.Services.ObjectTemplateService Templates { get; }
     internal Beutl.Services.Tutorials.ITutorialService Tutorials { get; }
-    internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } = new(Beutl.Configuration.Preferences.Default);
+    internal Beutl.Controls.PropertyEditors.ColorPaletteService Palettes { get; } = Beutl.Controls.PropertyEditors.ColorPaletteService.CreateDefault();
     internal IExtensionContext ExtensionContext { get; }
     internal IServiceProvider Services { get; }
     private readonly Beutl.Services.SharedMediaFolderService _sharedMediaFolders;

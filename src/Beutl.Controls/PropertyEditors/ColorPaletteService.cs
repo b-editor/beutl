@@ -245,6 +245,9 @@ internal sealed partial class ColorPaletteService
         return index >= 0 && index < count;
     }
 
+    // beutl-docs' screenshot tool calls this by name.
+    internal static ColorPaletteService CreateDefault() => new(Preferences.Default);
+
     // Moves between scopes, writing the destination before the source, so that a failed write never loses what
     // moves: a failed first write changes nothing, and a failed second one takes the destination back. Should that
     // fail too, the moved part is in both scopes rather than in neither.
