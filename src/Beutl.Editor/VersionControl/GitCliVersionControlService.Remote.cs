@@ -409,7 +409,7 @@ internal sealed partial class GitCliVersionControlService
                 cancellationToken).ConfigureAwait(false);
             return result.Stdout.Trim();
         }
-        catch (GitOperationException)
+        catch (GitOperationException ex) when (ex.ExitCode == 1)
         {
             // Git reports a missing key as a failed command.
             return null;
@@ -422,23 +422,16 @@ internal sealed partial class GitCliVersionControlService
         string localBranchRef,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
-                    repository,
-                    runner,
-                    localBranchRef,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 }
-                && IsValidLocalBranchRef(upstream.RemoteRef)
-                ? upstream
-                : null;
-        }
-        catch (GitOperationException)
-        {
-            return null;
-        }
+        BranchUpstreamConfiguration? upstream = await GetBranchUpstreamConfigurationAsync(
+                repository,
+                runner,
+                localBranchRef,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return upstream is { RemoteName.Length: > 0, RemoteRef.Length: > 0 }
+            && IsValidLocalBranchRef(upstream.RemoteRef)
+            ? upstream
+            : null;
     }
 
     private async Task<PullPreflightResult> PreflightPullCoreAsync(
