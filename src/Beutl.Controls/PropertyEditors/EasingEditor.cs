@@ -71,6 +71,8 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
     private SpringEasing? _springEditOrigin;
     // The copy written by a panel preview, so Value changes from that copy keep _springEditOrigin.
     private SpringEasing? _springPreview;
+    private EasingItem? _selectedItem;
+    private Easing? _selectedValue;
     private bool _syncingSelection;
 
     [GeneratedStyledProperty(DefaultBindingMode = BindingMode.TwoWay)]
@@ -330,12 +332,34 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
             {
                 for (int i = 0; i < items.Count; i++)
                 {
-                    if (items[i].Type == type)
+                    if (ReferenceEquals(items[i], _selectedItem)
+                        && ReferenceEquals(Value, _selectedValue)
+                        && items[i].Type == type)
                     {
                         index = i;
                         break;
                     }
                 }
+
+                if (index < 0)
+                {
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (items[i].Type == type)
+                        {
+                            index = i;
+                            break;
+                        }
+                    }
+
+                    _selectedItem = index >= 0 ? items[index] : null;
+                    _selectedValue = index >= 0 ? Value : null;
+                }
+            }
+            else
+            {
+                _selectedItem = null;
+                _selectedValue = null;
             }
 
             _comboBox.SelectedIndex = index;
@@ -353,9 +377,11 @@ public partial class EasingEditor : PropertyEditor, IValueEditorControl<Easing?>
         if (_syncingSelection || _comboBox?.SelectedItem is not EasingItem item) return;
 
         Easing? oldValue = Value;
-        if (oldValue?.GetType() == item.Type) return;
+        if (ReferenceEquals(item, _selectedItem) && ReferenceEquals(oldValue, _selectedValue)) return;
 
         Easing newValue = item.CreateInstance();
+        _selectedItem = item;
+        _selectedValue = newValue;
         Value = newValue;
         RaiseEvent(new PropertyEditorValueChangedEventArgs<Easing?>(newValue, oldValue, ValueConfirmedEvent));
     }

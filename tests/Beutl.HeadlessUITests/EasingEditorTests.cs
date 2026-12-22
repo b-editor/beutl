@@ -139,6 +139,73 @@ public sealed class EasingEditorTests
         });
     }
 
+    [Test]
+    public void A_multiple_format_easing_registration_keeps_its_name_and_description()
+    {
+        using var library = new LibraryService();
+        var item = new MultipleTypeLibraryItem("Shared easing", "Registered for several formats")
+            .Bind<DisplayedEasing>(KnownLibraryItemFormats.Easing);
+        using var registration = library.RegisterItems([item]);
+
+        EasingItem registered = EasingItems.CreateEditorItems(typeof(Easing), library)
+            .Single(easing => easing.Type == typeof(DisplayedEasing));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(registered.DisplayName, Is.EqualTo("Shared easing"));
+            Assert.That(registered.Description, Is.EqualTo("Registered for several formats"));
+        });
+    }
+
+    [AvaloniaTest]
+    public void Switching_between_two_presets_of_the_same_type_updates_the_value()
+    {
+        var firstRegistration = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.Easing,
+            typeof(SplineEasing),
+            "First configured spline",
+            null,
+            "Beutl.Tests.Switch.First",
+            () => new SplineEasing(0.1f, 0f, 0.2f, 1f));
+        var secondRegistration = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.Easing,
+            typeof(SplineEasing),
+            "Second configured spline",
+            null,
+            "Beutl.Tests.Switch.Second",
+            () => new SplineEasing(0.8f, 0f, 0.9f, 1f));
+        using var registration = TestShell.Library.RegisterItems([firstRegistration, secondRegistration]);
+        var holder = new EasingHolder();
+        holder.Curve.Value = new SplineEasing(0.5f, 0.1f, 0.7f, 0.9f);
+        using var scope = new CurveEditorScope(holder, holder.Curve, height: 320);
+        Window window = scope.Window;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            ComboBox comboBox = scope.Editor.GetVisualDescendants().OfType<ComboBox>().Single();
+            EasingItem first = scope.Editor.Items!.Single(item => item.DisplayName == "First configured spline");
+            EasingItem second = scope.Editor.Items!.Single(item => item.DisplayName == "Second configured spline");
+
+            comboBox.SelectedItem = first;
+            HeadlessTestHelpers.Render();
+            Easing? firstValue = holder.Curve.Value;
+            comboBox.SelectedItem = second;
+            HeadlessTestHelpers.Render();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(firstValue, Is.TypeOf<SplineEasing>());
+                Assert.That(holder.Curve.Value, Is.Not.SameAs(firstValue));
+                Assert.That(comboBox.SelectedItem, Is.SameAs(second));
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     [AvaloniaTest]
     public void The_preset_list_shows_the_readable_localized_name()
     {

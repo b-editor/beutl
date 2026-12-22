@@ -109,8 +109,12 @@ internal static class EasingItems
     // The type-oriented Easings tab transfers only the type, so its tiles need a parameterless constructor.
     internal static LibraryItem? FindTypeBasedItem(Type type, LibraryService library)
         => library.GetItemsFromFormat(KnownLibraryItemFormats.Easing)
-            .OfType<SingleTypeLibraryItem>()
-            .FirstOrDefault(item => !item.IsConfigured && item.ImplementationType == type);
+            .FirstOrDefault(item => item switch
+            {
+                SingleTypeLibraryItem single => !single.IsConfigured && single.ImplementationType == type,
+                MultipleTypeLibraryItem multiple => multiple.Types.Values.Contains(type),
+                _ => false,
+            });
 
     private static IEnumerable<Type> GetTypes(
         Type baseType,
