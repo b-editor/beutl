@@ -181,6 +181,8 @@ public class HtmlVariableBindingCefTests
         AssertPixel(frame, 290, 120, pastSize);
         AssertPixel(frame, 340, 120, s_green);
         AssertPixel(frame, 400, 120, s_gray);
+        AssertPixel(frame, 460, 120, accent);
+        AssertPixel(frame, 520, 120, s_green);
         AssertPixel(frame, 600, 300, page);
     }
 

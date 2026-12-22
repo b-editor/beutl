@@ -15,6 +15,7 @@
   {"id":"size","type":"number","default":20},
   {"id":"page","type":"color","default":"#202020"},
   {"id":"accent","type":"color","default":"#ff00ff"},
+  {"id":"shade","type":"color","default":"#ff0000"},
   {"id":"dirty","type":"string","default":"a;b{c}d<e>f\ng\rh"},
   {"id":"clean","type":"string","default":"abcdefgh"}
 ]'>
@@ -50,6 +51,8 @@
   <div class="box" style="left: 260px; width: calc(var(--size) * 1px); background: rgb(255, 255, 255)"></div>
   <div class="box" style="left: 320px; background: var(--nothing, rgb(0, 255, 0))"></div>
   <div id="own" data-composition-id="own"><div class="box" style="left: 380px; background: var(--accent)"></div></div>
+  <div data-composition-id="authored" style="--accent: rgb(255, 0, 0)"><div class="box" style="left: 440px; background: var(--accent)"></div></div>
+  <div class="box" style="left: 500px; background: var(--shade)"></div>
 </div>
 <script>
   var $ = function (id) { return document.getElementById(id); };
@@ -78,6 +81,8 @@
     duration: 1,
     seek: function (t) {
       var v = window.__hyperframes.getVariables();
+      // The compositions inherit what the page does to a property of the root element.
+      document.documentElement.style.setProperty('--shade', 'rgb(0, 255, 0)');
       var pass = function (ok) { return ok ? 'rgb(0, 255, 0)' : 'rgb(255, 0, 0)'; };
       // The element's own text is its first text node; what its child holds is kept, and its other text is gone.
       var own = function (element) {

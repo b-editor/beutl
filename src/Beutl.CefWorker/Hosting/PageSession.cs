@@ -712,9 +712,11 @@ internal sealed class PageSession : IPageEvents
 
     // Applies the variables to the elements that bind to them in the markup, as HyperFrames' runtime does: data-var-text sets an
     // element's own text, data-var-src the src of an image, a video or a sound, and each string, number and boolean is a custom property
-    // of the root element and of every composition. The page's scripts find what is above them bound, since they read it (to split a
-    // title into letters, or to measure it), so the values are written while the parser reads and not only when it is done. The document
-    // is watched only until it has been read, and a value is written once, so what the page does with it afterwards stays.
+    // of the root element. A composition inherits it, and with it what the page does to it there, so only one whose own style sets the
+    // property, as HyperFrames' editor writes the defaults, is given the value as well. The page's scripts find what is above them bound,
+    // since they read it (to split a title into letters, or to measure it), so the values are written while the parser reads and not only
+    // when it is done. The document is watched only until it has been read, and a value is written once, so what the page does with it
+    // afterwards stays.
     private const string VariableBindingScript = """
         (function () {
           var texts = new WeakSet();
@@ -750,6 +752,7 @@ internal sealed class PageSession : IPageEvents
               ids.forEach(function (id) {
                 if (given.has(id) || !isScalar(values[id])) return;
                 given.add(id);
+                if (root !== document.documentElement && root.style.getPropertyValue('--' + id) === '') return;
                 root.style.setProperty('--' + id, String(values[id]).replace(/[;{}<>\r\n]/g, ''));
               });
             });
