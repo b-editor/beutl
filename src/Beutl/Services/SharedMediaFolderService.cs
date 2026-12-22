@@ -90,7 +90,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     { get; set; }
 
     // Test seam: replaces validating and reconnecting an existing hosted repository when a publish is retried.
-    internal Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
+    internal Func<string, string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
         ReconnectHostedRemoteForTesting
     { get; set; }
 
@@ -540,7 +540,8 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
                 if (!media.IsRepositoryTop)
                     return new SharedMediaPublishResult.InsideAnotherRepository();
 
-                string? existingRemote = await media.GetRemoteAsync(ct).ConfigureAwait(false);
+                string? rawRemote = await media.GetRawRemoteAsync(ct).ConfigureAwait(false);
+                string? existingRemote = rawRemote is null ? null : SharedMediaRepository.WithoutCredentials(rawRemote);
                 if (!string.IsNullOrEmpty(existingRemote))
                 {
                     if (!HostedGitRemoteUrl.TryGetRepositoryId(existingRemote, out _)
@@ -551,9 +552,10 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
                     // The first push to this hosted repository did not finish, so the origin it kept is pushed
                     // again rather than creating another repository or reporting AlreadyHasRemote.
-                    Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
+                    Func<string, string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
                         reconnect = ReconnectHostedRemoteForTesting ?? ReconnectHostedRemoteAsync;
-                    await reconnect(existingRemote, api, owner, media, ct).ConfigureAwait(false);
+                    await reconnect(existingRemote, rawRemote ?? existingRemote, api, owner, media, ct)
+                        .ConfigureAwait(false);
                     alreadyLinkedToHostedRemote = true;
                 }
             }
@@ -691,6 +693,7 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
     // stays on that same hosted repository before pushing.
     private async Task ReconnectHostedRemoteAsync(
         string remote,
+        string rawOrigin,
         BeutlApiApplication api,
         AuthenticatedUser owner,
         SharedMediaRepository media,
@@ -704,7 +707,12 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         if (!HostedGitRemoteUrl.TryParseAdvertised(remote, repository, out _))
             throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
 
-        await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository, media.SetRemoteAsync, cancellationToken)
+        await HostedGitRepositoryConnection.ConfigureAsync(
+                service,
+                owner,
+                repository,
+                (hostedRemote, token) => media.SetRemoteAsync(hostedRemote, rawOrigin, token),
+                cancellationToken)
             .ConfigureAwait(false);
     }
 

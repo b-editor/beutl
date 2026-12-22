@@ -655,7 +655,7 @@ public sealed class SharedMediaFolderSettingsTests
             var configuration = new GlobalConfiguration();
             configuration.EditorConfig.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(configuration.EditorConfig, CreateLocator(gitPath));
-            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _) => Task.CompletedTask;
+            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _, _) => Task.CompletedTask;
             await service.RefreshRemotesAsync(CancellationToken.None);
             using var notifications = new NotificationCapture();
             using var viewModel = new EditorSettingsPageViewModel(

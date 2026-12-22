@@ -383,7 +383,7 @@ public sealed class SharedMediaFolderServiceTests
                 return Task.CompletedTask;
             };
             int reconnectCalls = 0;
-            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _, _) =>
             {
                 reconnectCalls++;
                 return Task.CompletedTask;
@@ -494,6 +494,8 @@ public sealed class SharedMediaFolderServiceTests
             Assert.Multiple(() =>
             {
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(((SharedMediaPublishResult.Failed)result).Reason,
+                    Is.EqualTo(Strings.HostedGit_PushDestinationMismatch));
                 Assert.That(connectCalls, Is.Zero);
                 Assert.That(handler.RepositoryRequests, Is.EqualTo(1));
                 Assert.That(handler.TokenRequests, Is.EqualTo(1));
@@ -585,7 +587,7 @@ public sealed class SharedMediaFolderServiceTests
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
-            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _) => Task.CompletedTask;
+            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _, _) => Task.CompletedTask;
             string lockPath = Path.Combine(footage, ".git", "config.lock");
             await File.WriteAllTextAsync(lockPath, string.Empty);
             SharedMediaPublishResult first;
@@ -1561,7 +1563,19 @@ internal sealed class RetryHostedApiHandler(string repositoryId, string reposito
         if (request.Method == HttpMethod.Post && path == $"/api/v3/repos/{repositoryId}/tokens")
         {
             TokenRequests++;
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden));
+            var token = new CreatedGitAccessToken
+            {
+                Id = Guid.NewGuid().ToString("D"),
+                Name = "Beutl Desktop",
+                Scope = "write",
+                Hint = "…oken",
+                CreatedAt = s_now,
+                Token = "test-write-token",
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
+            {
+                Content = JsonContent.Create(token),
+            });
         }
 
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

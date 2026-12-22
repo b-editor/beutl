@@ -401,10 +401,19 @@ internal sealed partial class GitCliVersionControlService
         foreach (string record in result.Stdout.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             int newline = record.IndexOf('\n');
-            if (newline < 0)
+            string key = newline < 0 ? record : record[..newline];
+            if (!string.Equals(key, remoteKey, StringComparison.Ordinal)
+                && !string.Equals(key, mergeKey, StringComparison.Ordinal))
+            {
                 continue;
+            }
 
-            string key = record[..newline];
+            if (newline < 0)
+            {
+                // Git rejects a valueless branch.<name>.remote or .merge key as an invalid upstream.
+                return new BranchUpstreamConfiguration(string.Empty, string.Empty);
+            }
+
             string value = record[(newline + 1)..];
             if (string.Equals(key, remoteKey, StringComparison.Ordinal))
                 remoteName = value;

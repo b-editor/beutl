@@ -310,6 +310,17 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     }
 
     [Test]
+    public async Task HasConfiguredUpstream_rejects_a_valueless_remote_entry()
+    {
+        await RunGitAsync("config", "--local", "branch.main.remote", "origin");
+        await RunGitAsync("config", "--local", "branch.main.merge", "refs/heads/main");
+        await File.AppendAllTextAsync(Path.Combine(Root, ".git", "config"), "\tremote\n");
+        using var service = CreateService();
+
+        Assert.That(await service.HasConfiguredUpstreamAsync(CancellationToken.None), Is.False);
+    }
+
+    [Test]
     public async Task Push_repairs_a_half_written_upstream()
     {
         await CommitFileAsync("project.bep", "initial\n", "initial");
