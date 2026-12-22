@@ -10,13 +10,11 @@ using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics;
 using Beutl.Media;
-using Beutl.Media.Decoding;
 using Beutl.NodeGraph.Generative;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.AI;
 using Beutl.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Server;
 
 namespace Beutl.AgentHost;
@@ -476,8 +474,10 @@ internal sealed class AgentHostAiTools(
             // The executor's own checks, so a request it would refuse is the call's error, not a failed job.
             if (await account.SendAsync(ct => executor.ValidateAsync(request, ct), token).ConfigureAwait(false) is { } refusal)
             {
+                bool unreadableClip = refusal.Input == nameof(AiVideoEditNodeRequest.SourceVideo)
+                    && refusal.Message == Strings.AiVideoInputUnavailable;
                 throw new ReconcileException(new ToolError(
-                    ErrorCode.ValidationRejected,
+                    unreadableClip ? ErrorCode.MediaUnsupported : ErrorCode.ValidationRejected,
                     refusal.Message,
                     ToArgument(refusal.Input),
                     $"Call list_ai_models(\"{operation}\") for what each model takes."));
@@ -814,46 +814,7 @@ internal sealed class AgentHostAiTools(
         string full = RequireFile(path, "sourcePath");
         if (!GenerativeInputs.IsSupportedVideoFile(full))
             throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported, "Only mp4 and webm clips can be edited.", "sourcePath"));
-        GenerativeFileInput input = GenerativeInputs.ReadVideoFile(full, "source");
-        // Opened now, as the executor opens it to read its length, so a file that is not a clip is
-        // the call's media_unsupported rather than the executor's refusal. Probed from the bytes that
-        // will be uploaded, as the executor probes them: the file on disk may change in between.
-        (string probe, FileStream stream) = AiTemporaryFileStore.Create("inputs", "agent-source-video", Path.GetExtension(input.Name));
-        try
-        {
-            // Written outside the decode catch: a full disk is not the clip's fault, and its error
-            // takes the logged path for unexpected failures.
-            using (stream)
-                stream.Write(input.Content);
-            if (OpensAsVideo(probe))
-                return input;
-        }
-        finally
-        {
-            try
-            {
-                File.Delete(probe);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-
-        throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported, $"'{path}' could not be opened as a video.", "sourcePath"));
-    }
-
-    private bool OpensAsVideo(string path)
-    {
-        try
-        {
-            using MediaReader reader = MediaReader.Open(
-                path, new MediaOptions(MediaMode.Video) { PreferProxy = false, IsBackground = true }, editorService.AppServices.GetRequiredService<DecoderRegistry>());
-            return reader.HasVideo;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            return false;
-        }
+        return GenerativeInputs.ReadVideoFile(full, "source");
     }
 
     private static ReconcileException NotFound(string jobId)
