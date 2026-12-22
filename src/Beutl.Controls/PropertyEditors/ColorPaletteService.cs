@@ -42,13 +42,16 @@ internal sealed partial class ColorPaletteService
 
     private readonly ILogger _logger = Log.CreateLogger<ColorPaletteService>();
     private readonly IPreferences _preferences;
+    private readonly bool _canSave;
     private IProjectColorPaletteHost? _projectHost;
     private ImmutableArray<Color> _recentColors;
     private ImmutableArray<ColorPalette> _userPalettes;
 
-    internal ColorPaletteService(IPreferences preferences)
+    // canSave is false when the preferences last this session only.
+    internal ColorPaletteService(IPreferences preferences, bool canSave = true)
     {
         _preferences = preferences;
+        _canSave = canSave;
         _recentColors = LoadRecentColors();
         _userPalettes = LoadUserPalettes();
     }
@@ -250,11 +253,17 @@ internal sealed partial class ColorPaletteService
 
     // Moves between scopes, writing the destination before the source, so that a failed write never loses what
     // moves: a failed first write changes nothing, and a failed second one takes the destination back. Should that
-    // fail too, the moved part is in both scopes rather than in neither.
+    // fail too, the moved part is in both scopes rather than in neither. While the user's palettes last this session
+    // only, nothing moves out of the project, which would lose it on the next start.
     private bool Transfer(
         PaletteScope from, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editFrom,
         PaletteScope to, Func<ImmutableArray<ColorPalette>, ImmutableArray<ColorPalette>> editTo)
     {
+        if (from == PaletteScope.Project && !_canSave)
+        {
+            return false;
+        }
+
         ImmutableArray<ColorPalette> previousTarget = GetPalettes(to);
         ImmutableArray<ColorPalette> source = editFrom(GetPalettes(from));
         if (!SetPalettes(to, editTo(previousTarget)))

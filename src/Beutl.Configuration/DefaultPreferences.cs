@@ -31,8 +31,6 @@ public sealed class DefaultPreferences : IPreferences
 
     private readonly ConcurrentDictionary<string, string> _preferences = new();
     private readonly string _filePath;
-    // Set when the file is there but cannot be read: this instance starts empty and never writes over it.
-    private bool _unreadable;
     // Keeps the threads of this process out of each other's read and write of the file. The lock file alone does not:
     // a Store goes on without it when it cannot be taken.
     private readonly object _storeGate = new();
@@ -42,6 +40,9 @@ public sealed class DefaultPreferences : IPreferences
         _filePath = filePath;
         Load();
     }
+
+    // False when the file is there but could not be read: this instance started empty and never writes over it.
+    internal bool CanSave { get; private set; } = true;
 
     // Raised with the key after Set saved it, on the thread that called Set. Settings sync (#5190) records the pinned
     // items from it; SetWithoutNotifying does not raise it.
@@ -71,7 +72,7 @@ public sealed class DefaultPreferences : IPreferences
             else
                 _preferences[key] = value;
 
-            if (_unreadable)
+            if (!CanSave)
                 return;
 
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
@@ -139,7 +140,7 @@ public sealed class DefaultPreferences : IPreferences
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _unreadable = true;
+            CanSave = false;
             Log.CreateLogger<DefaultPreferences>()
                 .LogWarning(ex, "Could not read the preferences, so they are not saved this session.");
         }

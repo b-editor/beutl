@@ -60,6 +60,7 @@ public sealed class DefaultPreferencesTests
 
         Assert.Multiple(() =>
         {
+            Assert.That(preferences.CanSave, Is.False);
             Assert.That(preferences.Get("Picker.ShowTiles", true), Is.True);
             Assert.That(preferences.Get("Picker.PinnedItems", "none"), Is.EqualTo("[\"Inter\"]"));
             Assert.That(File.ReadAllText(FilePath), Is.EqualTo(content));
