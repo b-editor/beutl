@@ -1,6 +1,6 @@
-﻿using Beutl.Extensions.AVFoundation.Encoding;
+﻿using Beutl.Audio;
+using Beutl.Extensions.AVFoundation.Encoding;
 using Beutl.Extensions.AVFoundation.Interop;
-using Beutl.Audio;
 
 namespace Beutl.Extensions.AVFoundation.Tests;
 
