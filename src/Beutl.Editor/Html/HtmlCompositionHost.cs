@@ -61,6 +61,9 @@ internal enum HtmlCompositionReportKind
 
     /// <summary>Elements that are copies of the element of a clip (duplicated or pasted) stay as they are and do not follow the file.</summary>
     CopiedElements,
+
+    /// <summary>File edits that must wait until their elements or layers are unlocked.</summary>
+    LockedElements,
 }
 
 /// <summary>A clip that left its file, and what of Beutl's own was on its element.</summary>

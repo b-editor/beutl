@@ -134,6 +134,78 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("outro"));
         Assert.That(changes.Notes, Has.Some.Contains("locked").And.Contains("intro").And.Contains("outro"));
         Assert.That(Text, Is.EqualTo(edit));
+        Assert.That(_host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.LockedElements).Message,
+            Does.Contain("intro").And.Contain("outro"));
+
+        intro.IsLocked.Value = false;
+        _scene.Layers.Single(l => l.ZIndex.Value == title.ZIndex.Value).IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That(intro.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        Assert.That(next.ZIndex.Value, Is.EqualTo(title.ZIndex.Value));
+        Assert.That(_scene.Children, Does.Not.Contain(title));
+        Assert.That(At("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(9)));
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void Locked_elements_keep_their_own_defaults_and_page_length_until_they_can_follow_the_file()
+    {
+        HtmlCompositionSync sync = Place();
+        Element page = At("film");
+        Element intro = At("intro");
+        page.IsLocked.Value = intro.IsLocked.Value = true;
+        File.WriteAllText(_file, Composition.Replace("Hello", "Bonjour").Replace("duration=\"10\"", "duration=\"12\""));
+        sync.Reconcile(_file);
+        Assert.That(TitleOf(intro).Value.Value, Is.EqualTo("Hello"));
+        Assert.That(TitleOf(At("next")).Value.Value, Is.EqualTo("Bonjour"));
+        Assert.That(page.Length.Value, Is.EqualTo(MediaTime.FromSeconds(10)));
+
+        intro.IsLocked.Value = false;
+        File.WriteAllText(_file, Text.Replace("Bonjour", "Hola"));
+        sync.Reconcile(_file);
+        Assert.That(TitleOf(intro).Value.Value, Is.EqualTo("Hola"));
+        Assert.That(TitleOf(page).Value.Value, Is.EqualTo("Hello"));
+        page.IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That(TitleOf(page).Value.Value, Is.EqualTo("Hola"));
+        Assert.That(page.Length.Value, Is.EqualTo(MediaTime.FromSeconds(12)));
+    }
+
+    [Test]
+    public void A_locked_video_keeps_its_pending_source_and_is_grouped_with_its_new_sound()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, MediaComposition.Replace("data-has-audio=\"true\"", "data-has-audio=\"false\""));
+        HtmlCompositionSync sync = Place(file: _media);
+        Element picture = At("demo");
+        picture.IsLocked.Value = true;
+        File.WriteAllText(_media, MediaComposition.Replace("a.mp4", "b.mp4"));
+        sync.Reconcile(_media);
+
+        Element sound = At("demo (audio)");
+        Assert.That(_scene.Groups.Any(g => g.Contains(picture.Id.Value) && g.Contains(sound.Id.Value)), Is.True);
+        SourceVideo video = picture.Objects.OfType<SourceVideo>().Single();
+        Assert.That(video.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "a.mp4")));
+        picture.IsLocked.Value = false;
+        sync.ReconcileAll(force: true);
+        Assert.That(video.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.mp4")));
+    }
+
+    [Test]
+    public void A_skipped_image_keeps_its_prepared_layout_for_an_unchanged_file()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        GainAnImage(new FakePages((_, id) => id == "logo" ? Placed("logo", opacity: 0.5) : null));
+        int layer = HtmlCompositionPlanner.Plan(_file, Text).Elements.Single(item => item.ClipId == "logo").Layer;
+        var locked = new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } };
+        _scene.Layers.Add(locked);
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+        Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("logo"));
+        locked.IsLocked.Value = false;
+        sync.Reconcile(_file);
+        Assert.That(At("logo").Objects.OfType<SourceImage>().Single().Opacity.Value, Is.EqualTo(50f).Within(0.01));
     }
 
     [Test]
