@@ -281,6 +281,93 @@ public sealed class ColorPaletteViewTests
         Assert.That(ToolTip.GetTip(renamed), Is.EqualTo("Link\n#0000FF"));
     }
 
+    // Every change rebuilds the palette, so the keyboard has to be put back where it was.
+    [AvaloniaTest]
+    public void The_keyboard_stays_on_the_plus_of_a_palette_after_it_adds_a_color()
+    {
+        var view = new ColorPaletteView { Service = CreateService(), CurrentColor = s_teal };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor).Focus(NavigationMethod.Tab);
+
+        Press(host.Window, Key.Enter);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(Focused(host.Window), Is.SameAs(HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
+    }
+
+    [AvaloniaTest]
+    [TestCase("moved down")]
+    [TestCase("saved in the project")]
+    [TestCase("renamed")]
+    public void The_keyboard_follows_a_palette_changed_from_its_menu(string change)
+    {
+        ColorPaletteService service = CreateService();
+        service.AddPalette(PaletteScope.User, new ColorPalette("Other", []));
+        var view = new ColorPaletteView { Service = service };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        HeaderButton(view, "Mine", Strings.ColorPalette_PaletteActions).Focus(NavigationMethod.Tab);
+        Press(host.Window, Key.Enter);
+        HeadlessTestHelpers.Render(3);
+
+        ClickWhenReachable(host.Window, MenuItem(host.Window, change switch
+        {
+            "moved down" => Strings.ColorPalette_MoveDown,
+            "renamed" => Strings.RenameMenu,
+            _ => Strings.ColorPalette_SaveInProject,
+        }));
+        if (change == "renamed")
+            Rename(host.Window, expected: "Mine", typed: "Ours");
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(Focused(host.Window), Is.SameAs(
+            HeaderButton(view, change == "renamed" ? "Ours" : "Mine", Strings.ColorPalette_PaletteActions)));
+    }
+
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Deleting_a_color_moves_the_keyboard_to_the_next_one_or_to_the_plus(bool another)
+    {
+        ColorPaletteService service = CreateService();
+        if (another)
+            service.EditPalette(PaletteScope.User, 0, p => p.AddColor(new PaletteColor(s_red.ToUInt32())));
+        var view = new ColorPaletteView { Service = service };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        Panels(view)[2].Children[0].Focus(NavigationMethod.Tab);
+        Press(host.Window, Key.Apps);
+        HeadlessTestHelpers.Render(3);
+
+        ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.Delete));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(Focused(host.Window), Is.SameAs(another
+            ? Panels(view)[2].Children[0]
+            : HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
+    }
+
+    [AvaloniaTest]
+    public void The_keyboard_stays_on_a_color_picked_into_the_recent_colors()
+    {
+        ColorPaletteService service = CreateService();
+        var view = new ColorPaletteView { Service = service };
+        view.ColorSelected += (_, color) => service.AddRecentColor(color);
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        Panels(view)[0].Children[1].Focus(NavigationMethod.Tab);
+
+        Press(host.Window, Key.Enter);
+        HeadlessTestHelpers.Render(3);
+
+        // The picked color is now the first of the recent ones.
+        Assert.That(Focused(host.Window), Is.SameAs(Panels(view)[0].Children[0]));
+    }
+
+    private static Button HeaderButton(ColorPaletteView view, string palette, string tip)
+        => Header(view, palette).GetVisualDescendants().OfType<Button>().Single(b => (string?)ToolTip.GetTip(b) == tip);
+
     private static FAMenuFlyoutItem MenuItem(Window window, string text)
         => window.GetVisualDescendants().OfType<FAMenuFlyoutItem>().Single(i => i.Text == text);
 
