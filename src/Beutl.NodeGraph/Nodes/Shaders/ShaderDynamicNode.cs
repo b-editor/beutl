@@ -18,8 +18,12 @@ public abstract partial class ShaderDynamicNode : GraphNode
     private INodeMember? _inputAnchor;
     private bool _restoring;
 
+    private protected ShaderDynamicNode()
+    {
+    }
+
     /// <summary>Declares the ports present now as fixed. Dynamic inputs follow <paramref name="inputAnchor"/>.</summary>
-    protected void SealFixedPorts(INodeMember? inputAnchor = null)
+    private protected void SealFixedPorts(INodeMember inputAnchor)
     {
         _fixedPorts.UnionWith(Items);
         _inputAnchor = inputAnchor;
@@ -79,7 +83,6 @@ public abstract partial class ShaderDynamicNode : GraphNode
     // How many fixed members come before the first dynamic input.
     private int AnchorOffset()
     {
-        if (_inputAnchor == null) return 0;
         int fixedBefore = 0;
         foreach (INodeMember item in Items)
         {

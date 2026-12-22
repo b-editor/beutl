@@ -22,7 +22,7 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
 {
     private ShaderErrorReports? _errors;
 
-    protected ShaderLoopNode()
+    private protected ShaderLoopNode()
     {
         var input = new ShaderLoopInput();
         var output = new ShaderLoopOutput();
@@ -200,11 +200,7 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
         }
 
         /// <summary>The iterations to evaluate, or null with a message for a request that cannot run.</summary>
-        private protected virtual ShaderLoopStep[]? GetSteps(GraphCompositionContext context, out string? error)
-        {
-            error = null;
-            return [];
-        }
+        private protected abstract ShaderLoopStep[]? GetSteps(GraphCompositionContext context, out string? error);
 
         private protected static string TooManySteps(long count)
             => string.Format(NodeGraphStrings.ShaderError_TooManySteps, count, MaximumSteps);

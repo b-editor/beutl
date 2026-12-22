@@ -12,6 +12,10 @@ public abstract partial class ShaderImageProducerNode : GraphNode, IShaderPictur
 {
     private ShaderErrorReports? _errors;
 
+    private protected ShaderImageProducerNode()
+    {
+    }
+
     public NodeMonitor<string?> Error { get; private set; } = null!;
 
     private ShaderErrorReports Errors => _errors ??= new ShaderErrorReports(Error);
