@@ -269,12 +269,20 @@ internal sealed partial class HtmlCompositionSync
         Timing = Start | Length,
     }
 
+    private sealed record DeferredEdit(ClipRaw? Raw, Dictionary<string, JsonElement> Defaults);
+
     private sealed class Placement(string path)
     {
         public string Path { get; } = path;
 
         /// <summary>What the file held when it was last read or written.</summary>
         public string? LastText { get; set; }
+
+        // A blocked addition has no element yet, so it can require a retry even when Deferred is empty.
+        public bool HasSkippedEdits { get; set; }
+
+        // The last values applied to each locked element. A video and its sound can be locked independently.
+        public Dictionary<Guid, DeferredEdit> Deferred { get; set; } = [];
 
         public Encoding Encoding { get; set; } = new UTF8Encoding(false);
 
@@ -290,7 +298,7 @@ internal sealed partial class HtmlCompositionSync
         public Dictionary<string, ClipRaw> Raw { get; } = new(StringComparer.Ordinal);
 
         /// <summary>What each variable's default was when the file was last read, as JSON.</summary>
-        public Dictionary<string, JsonElement> Defaults { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, JsonElement> Defaults { get; set; } = new(StringComparer.Ordinal);
 
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }
