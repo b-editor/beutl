@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab;
@@ -54,6 +55,8 @@ public sealed class AgentTabPhase4Tests
         };
 
         await model.InitializeAsync();
+        // Work posted to the UI thread, as a compaction's entries are, runs in that thread's language, not in this test's.
+        string compacted = await Dispatcher.UIThread.InvokeAsync(() => AgentStrings.ContextCompacted);
         var view = new AgentTabView { DataContext = model };
         var window = Open(view);
         try
@@ -80,7 +83,7 @@ public sealed class AgentTabPhase4Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
-            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(AgentStrings.ContextCompacted));
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(compacted));
 
             ClickMenu(bar, AgentStrings.ClearContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
@@ -114,7 +117,7 @@ public sealed class AgentTabPhase4Tests
             timeline.Clear();
             ClickMenu(bar, AgentStrings.CompactContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCompacted);
+                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == compacted);
         }
         finally
         {
