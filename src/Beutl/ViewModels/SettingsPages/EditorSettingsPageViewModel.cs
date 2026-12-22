@@ -65,7 +65,7 @@ public abstract class SharedMediaRowViewModel : INotifyPropertyChanged, IDisposa
 
     public string Name { get; }
 
-    public GitRepositorySummary? Repository { get; }
+    internal GitRepositorySummary? Repository { get; }
 
     public bool CanDownload => Repository is not null;
 
@@ -433,7 +433,7 @@ public abstract record HostedMediaFolderListResult
 
     public sealed record Failed(string Message) : HostedMediaFolderListResult;
 
-    public sealed record Loaded(IReadOnlyList<GitRepositorySummary> Candidates) : HostedMediaFolderListResult;
+    internal sealed record Loaded(IReadOnlyList<GitRepositorySummary> Candidates) : HostedMediaFolderListResult;
 }
 
 public abstract record HostedListState

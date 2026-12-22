@@ -4903,12 +4903,6 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>仓库或访问令牌的 ID 无效。</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>请输入不超过 80 个字符且不含控制字符的访问令牌名称。</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>请选择令牌的读取或写入权限。</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl 返回的此仓库 Git URL 无效。</value>
   </data>

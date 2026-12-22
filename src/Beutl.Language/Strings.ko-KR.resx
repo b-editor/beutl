@@ -4903,12 +4903,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>저장소 또는 액세스 토큰의 ID가 올바르지 않습니다.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>제어 문자를 포함하지 않는 80자 이내의 액세스 토큰 이름을 입력하세요.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>토큰의 읽기 또는 쓰기 권한을 선택하세요.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl에서 반환한 저장소의 Git URL이 올바르지 않습니다.</value>
   </data>

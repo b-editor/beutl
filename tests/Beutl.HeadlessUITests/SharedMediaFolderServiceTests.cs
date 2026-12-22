@@ -1566,10 +1566,6 @@ internal sealed class RetryHostedApiHandler(string repositoryId, string reposito
             var token = new CreatedGitAccessToken
             {
                 Id = Guid.NewGuid().ToString("D"),
-                Name = "Beutl Desktop",
-                Scope = "write",
-                Hint = "…oken",
-                CreatedAt = s_now,
                 Token = "test-write-token",
             };
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)

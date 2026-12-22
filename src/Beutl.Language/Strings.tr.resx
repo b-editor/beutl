@@ -4902,12 +4902,6 @@ indirilen medya burada görünür.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Depo veya erişim belirtecinin kimliği geçersiz.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Denetim karakteri içermeyen, en fazla 80 karakterlik bir erişim belirteci adı girin.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Belirteç için okuma veya yazma erişimini seçin.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl bu depo için geçersiz bir Git URL'si döndürdü.</value>
   </data>

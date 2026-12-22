@@ -4902,12 +4902,6 @@ lorsque l'enregistrement de l'historique est activé.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Le dépôt ou le jeton d'accès a un ID non valide.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Saisissez un nom de jeton d'accès d'au plus 80 caractères, sans caractères de contrôle.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Choisissez un accès en lecture ou en écriture pour le jeton.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl a renvoyé une URL Git non valide pour ce dépôt.</value>
   </data>

@@ -4903,12 +4903,6 @@ when history recording is enabled.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>The repository or access token has an invalid ID.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Enter an access token name of up to 80 characters without control characters.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Choose read or write access for the token.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl returned an invalid Git URL for this repository.</value>
   </data>

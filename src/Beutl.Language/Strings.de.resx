@@ -4902,12 +4902,6 @@ wenn die Verlaufsaufzeichnung aktiviert ist.</value>
   <data name="HostedGit_InvalidRepositoryId" xml:space="preserve">
     <value>Das Repository oder das Zugriffstoken hat eine ungültige ID.</value>
   </data>
-  <data name="HostedGit_InvalidTokenName" xml:space="preserve">
-    <value>Geben Sie einen Namen für das Zugriffstoken mit höchstens 80 Zeichen ohne Steuerzeichen ein.</value>
-  </data>
-  <data name="HostedGit_InvalidTokenScope" xml:space="preserve">
-    <value>Wählen Sie Lese- oder Schreibzugriff für das Token.</value>
-  </data>
   <data name="HostedGit_InvalidRepositoryUrl" xml:space="preserve">
     <value>Beutl hat für dieses Repository eine ungültige Git-URL zurückgegeben.</value>
   </data>
