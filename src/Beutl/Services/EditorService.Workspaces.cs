@@ -62,31 +62,12 @@ public sealed partial class EditorService
     // The workspace of the project's file whether or not the project is still loaded, for the tabs of a session that
     // outlive its unloading until they are disposed.
     private EditorWorkspace WorkspaceOfFile(Project project)
-        => project.Uri is { IsFile: true } uri ? WorkspaceForFile(uri.LocalPath) : WorkspaceForUnfiled(project);
+        => project.Uri is { IsFile: true } uri ? WorkspaceForFile(uri.LocalPath) : ActiveWorkspace.Value;
 
     internal EditorWorkspace WorkspaceFor(ProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return session.FilePath is { } file ? WorkspaceForFile(file) : WorkspaceForUnfiled(session.Project);
-    }
-
-    // A loaded project that is not in a file has a workspace of its own, keyed by the model, so two of them never
-    // share tabs put aside.
-    private EditorWorkspace WorkspaceForUnfiled(Project project)
-    {
-        lock (_workspacesSync)
-        {
-            foreach (EditorWorkspace workspace in _workspaces)
-            {
-                if (ReferenceEquals(workspace.UnfiledProject, project))
-                    return workspace;
-            }
-
-            var created = new EditorWorkspace(this, projectFile: null) { UnfiledProject = project };
-            created.RefreshProject(_sessions);
-            _workspaces.Add(created);
-            return created;
-        }
+        return WorkspaceForFile(session.FilePath);
     }
 
     // The workspace of the project an editor context edits, or the active one for an object outside any project.
@@ -106,10 +87,14 @@ public sealed partial class EditorService
                     return workspace;
             }
 
-            foreach (EditorWorkspace workspace in _workspaces)
+            if (_workspaces.Count > 0)
             {
-                if (workspace.IsAt(file))
-                    return workspace;
+                string canonical = ProjectSession.Canonicalize(file);
+                foreach (EditorWorkspace workspace in _workspaces)
+                {
+                    if (workspace.IsAtCanonical(canonical))
+                        return workspace;
+                }
             }
 
             var created = new EditorWorkspace(this, file);
@@ -225,9 +210,8 @@ public sealed partial class EditorService
             _workspaces.RemoveAll(workspace =>
             {
                 bool unused = !ReferenceEquals(workspace, _activeWorkspace.Value)
-                              && (workspace.ProjectFile is { } file
-                                  ? _sessions.Find(file) is null
-                                  : workspace.UnfiledProject is { } project && _sessions.Find(project) is null)
+                              && workspace.ProjectFile is { } file
+                              && _sessions.Find(file) is null
                               && workspace.IsIdle;
                 if (unused)
                     _sessions.Ledger.RemoveWorkspace(workspace);

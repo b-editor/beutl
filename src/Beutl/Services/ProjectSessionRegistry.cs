@@ -59,13 +59,12 @@ internal sealed class ProjectSessionRegistry : IDisposable
         if (project.HierarchicalParent is not null)
             throw new InvalidOperationException("The project already has a parent.");
 
-        if (project.Uri is { IsFile: true } uri)
-        {
-            if (Find(uri.LocalPath) is not null)
-                throw new InvalidOperationException($"A project at '{uri.LocalPath}' is already loaded.");
-            if (FindElsewhere(uri.LocalPath) is not null)
-                throw new InvalidOperationException($"Another window has the project at '{uri.LocalPath}'.");
-        }
+        if (project.Uri is not { IsFile: true } uri)
+            throw new InvalidOperationException("The project is not in a file.");
+        if (Find(uri.LocalPath) is not null)
+            throw new InvalidOperationException($"A project at '{uri.LocalPath}' is already loaded.");
+        if (FindElsewhere(uri.LocalPath) is not null)
+            throw new InvalidOperationException($"Another window has the project at '{uri.LocalPath}'.");
 
         var session = new ProjectSession(project, projectFonts);
         Ledger.Load(project);
@@ -116,11 +115,15 @@ internal sealed class ProjectSessionRegistry : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         foreach (ProjectSession session in _sessions)
         {
-            if (session.IsAt(file))
+            if (string.Equals(session.FilePath, file, StringComparison.Ordinal))
                 return session;
         }
 
-        return null;
+        if (_sessions.Count == 0)
+            return null;
+
+        string canonical = ProjectSession.Canonicalize(file);
+        return _sessions.FirstOrDefault(session => string.Equals(session.CanonicalFile, canonical, StringComparison.Ordinal));
     }
 
     // The other window that has the project at file, or null: it is loaded there, being opened, or closed by a
