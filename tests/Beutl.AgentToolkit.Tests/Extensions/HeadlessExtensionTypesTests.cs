@@ -7,6 +7,7 @@ using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.Api.Services;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -30,6 +31,54 @@ public sealed class HeadlessExtensionTypesTests
 
     [SetUp]
     public void SetUp() => _profile = TestWorkspace.CreateDirectory();
+
+    [Test]
+    public void Library_formats_map_each_library_base_type()
+    {
+        System.Reflection.MethodInfo findFormats = typeof(HeadlessExtensionLoader)
+            .GetMethod("FindLibraryFormats", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(findFormats, Is.Not.Null);
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Drawable)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Drawable, KnownLibraryItemFormats.EngineObject }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Audio.Sound)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Sound, KnownLibraryItemFormats.EngineObject }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Effects.FilterEffect)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.FilterEffect }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Audio.Effects.AudioEffect)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.AudioEffect }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Transformation.Transform)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Transform }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Brush)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Brush }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Geometry)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Geometry }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Graphics.Transitions.ClipTransition)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.ClipTransition }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Animation.Easings.Easing)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Easing }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Media.Pen)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.Pen }));
+            Assert.That(findFormats.Invoke(null, [typeof(Beutl.Engine.EngineObject)]),
+                Is.EqualTo(new[] { KnownLibraryItemFormats.EngineObject }));
+            Assert.That(findFormats.Invoke(null, [typeof(string)]), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task A_package_without_library_types_loads_without_registering_items()
+    {
+        const string assembly = "TypesTestPlain";
+        TestExtensionPackages.Install(_profile, "Test.Plain", assembly,
+            "public sealed class PlainType { }", BeutlReferences());
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
+
+        Assert.That(packages.Packages.Single().LoadFailure, Is.Null);
+    }
 
     [Test]
     public async Task A_drawable_of_a_package_without_tools_opens_without_incidents_draws_and_round_trips()
