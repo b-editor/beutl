@@ -1,5 +1,7 @@
-﻿using Beutl.CefWorker.Interop;
+﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.CefWorker.Interop;
 using Beutl.Html;
+using Beutl.Utilities;
 
 namespace Beutl.CefWorker.Hosting;
 
@@ -11,6 +13,8 @@ internal static unsafe class CefHost
 {
     private const int LogSeverityDisable = 99;
 
+    private const string ProfileMarker = ".beutl-cef-profile";
+    private static FileStream? s_profileLease;
     private static AppHandler? s_app;
     private static void* s_mainArgs;
 
@@ -65,6 +69,7 @@ internal static unsafe class CefHost
     }
 
     /// <summary>Starts CEF. Call it on the thread that runs <see cref="CefMainThread"/>.</summary>
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public static AppHandler Initialize(string distributionRoot, string[] processArguments)
     {
         Sandbox = DecideSandbox();
@@ -119,6 +124,7 @@ internal static unsafe class CefHost
 
             // CEF keeps its profile where it is told to; left alone it is the user's own application-support folder.
             string profile = CreateProfileDirectory();
+            s_profileLease = ClaimProfile(profile);
             ProfileDirectory = profile;
             CefObjects.Set(&settings.root_cache_path, profile);
             s_mainArgs = PlatformArguments.CreateMainArgs(processArguments);
@@ -173,6 +179,7 @@ internal static unsafe class CefHost
         {
             try
             {
+                ReapProfiles(root);
                 return CreateProfileDirectoryIn(root);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -219,11 +226,76 @@ internal static unsafe class CefHost
         }
     }
 
+    // A unique profile is never reopened. Its marker is held until cef_shutdown returns, or until the OS closes
+    // this process's handles on a crash. A worker starting at the same time sees either no marker or a busy one.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    internal static FileStream ClaimProfile(string profile)
+    {
+        var lease = new FileStream(Path.Combine(profile, ProfileMarker), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            // On Unix the file can be visible briefly before its lock is acquired. Only a complete marker counts.
+            lease.WriteByte(1);
+            lease.Flush();
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
+    private static void ReapProfiles(string root)
+    {
+        try
+        {
+            foreach (string path in Directory.EnumerateDirectories(root, "bc-*"))
+            {
+                if (!Guid.TryParseExact(Path.GetFileName(path).AsSpan(3), "N", out _))
+                    continue;
+
+                try
+                {
+                    if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                        continue;
+                    if (!OperatingSystem.IsWindows()
+                        && (PipeNames.Inspect(path) is not { IsDirectory: true } entry || entry.Owner != PipeNames.GetEffectiveUserId()))
+                        continue;
+
+                    string marker = Path.Combine(path, ProfileMarker);
+                    if (!File.Exists(marker) || (File.GetAttributes(marker) & FileAttributes.ReparsePoint) != 0)
+                        continue;
+
+                    using (var lease = new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                    {
+                        if (lease.Length != 1 || lease.ReadByte() != 1)
+                            continue;
+                    }
+
+                    Directory.Delete(path, recursive: true);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+                {
+                    // In use, already gone, or inaccessible to this user.
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The temporary folder may allow creation but not enumeration.
+        }
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public static void Shutdown()
     {
         CefLibrary.cef_shutdown();
         s_app?.Release();
         s_app = null;
+        s_profileLease?.Dispose();
+        s_profileLease = null;
         if (ProfileDirectory is { } profile)
         {
             try
