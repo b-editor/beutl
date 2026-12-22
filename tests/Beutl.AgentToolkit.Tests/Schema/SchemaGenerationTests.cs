@@ -900,6 +900,43 @@ public sealed class SchemaGenerationTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void New_model3d_from_a_document_keeps_explicit_scale_and_applies_file_units_otherwise(bool explicitScale)
+    {
+        Scene scene = TestWorkspace.CreateScene("new-model3d-scale");
+        using var session = new AgentToolkitTestSession(scene);
+        string objModelPath = Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, "triangle.obj");
+        File.WriteAllText(objModelPath, "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n");
+        var modelJson = new JsonObject
+        {
+            ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Model3D)),
+            ["Source"] = objModelPath,
+        };
+        if (explicitScale)
+        {
+            modelJson[nameof(Model3D.Scale)] = "50,50,50";
+        }
+
+        JsonObject desired = session.Documents.Read(scene);
+        desired["Elements"] = new JsonArray
+        {
+            new JsonObject
+            {
+                ["$type"] = IdentityHelper.WriteDiscriminator(typeof(Element)),
+                ["Start"] = "00:00:00",
+                ["Length"] = "00:00:04",
+                ["ZIndex"] = 0,
+                ["Objects"] = new JsonArray { modelJson },
+            },
+        };
+
+        new Reconciler(TestFonts.Manager).Apply(session, desired);
+
+        var model = (Model3D)scene.Children.Single().Objects.Single();
+        Assert.That(model.Scale.Value, Is.EqualTo(explicitScale ? new Vector3(50) : new Vector3(100)));
+    }
+
     [Test]
     public void New_model3d_with_non_array_children_is_rejected_even_when_source_is_valid()
     {

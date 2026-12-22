@@ -552,6 +552,35 @@ public sealed class ModelNodeImportTests
         Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
     }
 
+    [TestCase("float", 2.54f)]
+    [TestCase("double", 2.54f)]
+    public void Fbx_units_are_read_from_float_or_double_metadata(string numericType, float centimeters)
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+            $"\"UnitScaleFactor\", \"{numericType}\", \"Number\", \"\",{centimeters.ToString(CultureInfo.InvariantCulture)}"));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(centimeters)));
+    }
+
+    [TestCase(-1f)]
+    public void Invalid_fbx_units_keep_the_default_scale(float centimeters)
+    {
+        string path = WritePivotFbx(_root);
+        File.WriteAllText(path, File.ReadAllText(path).Replace(
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\",1",
+            "\"UnitScaleFactor\", \"double\", \"Number\", \"\"," + centimeters.ToString(CultureInfo.InvariantCulture)));
+        var source = new ModelSource();
+        source.ReadFrom(new Uri(path));
+        var model = new Model3D { Source = { Value = source } };
+
+        Assert.That(model.Scale.Value, Is.EqualTo(new Vector3(100)));
+    }
+
     // The first node has every rotation, offset and pivot of an FBX node, with a child below them.
     [Test]
     public void Fbx_pivots_keep_every_vertex_in_place_and_leave_no_helper_groups()

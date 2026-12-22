@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Beutl.Graphics3D.Lighting;
 using Beutl.Graphics3D.Meshes;
 using Silk.NET.Assimp;
@@ -68,6 +69,7 @@ public partial class ModelSource
         private readonly Dictionary<ulong, int> _lightsByGltfIndex = [];
 
         // FBX gives centimeters per file unit. Assimp versions differ in the stored numeric type.
+        [ExcludeFromCodeCoverage(Justification = "Assimp stores the unit metadata as one numeric type; the fallback type depends on its version.")]
         public float? FbxCentimetersPerUnit
         {
             get
