@@ -721,21 +721,14 @@ public sealed partial class ProjectService : IDisposable
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 }
 
-                if (previous is not null)
-                {
-                    // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
-                    // the current one active. Deactivating can save scenes or sidecars shared with this project
-                    // (a version-control snapshot does), so discard the preflight graph and load the committed
-                    // files once the deactivation completes.
-                    using (OpenSharedMediaFoldersScope())
-                        _ = CoreSerializer.RestoreFromUri<Project>(projectUri);
-                    await DeactivateSessionCoreAsync(previous, transition);
-                }
-
+                // Loaded before the active project is left, so one that is invalid, or needs a newer Beutl, leaves it
+                // active.
                 loaded = target = ReadSession(projectUri);
                 Project project = target.Project;
                 activity?.SetTag("appVersion", project.AppVersion);
                 activity?.SetTag("minVersion", project.MinAppVersion);
+                if (previous is not null)
+                    await DeactivateSessionCoreAsync(previous, transition);
             }
             else if (previous is not null)
             {
