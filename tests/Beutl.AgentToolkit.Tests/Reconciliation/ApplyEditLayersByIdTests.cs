@@ -273,6 +273,27 @@ public sealed class ApplyEditLayersByIdTests
         Assert.That(scene.Layers, Is.EqualTo(layers).Using<TimelineLayer>(ReferenceEquals));
     }
 
+    [Test]
+    public void Swapping_two_layers_records_one_move()
+    {
+        Scene scene = CreateSceneWithLayers(out TimelineLayer[] layers);
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject desired = ReadAsText(session, scene);
+        JsonArray entries = desired["Layers"]!.AsArray();
+        JsonNode first = entries[0]!.DeepClone();
+        entries.RemoveAt(0);
+        entries.Insert(1, first);
+
+        ToolResult<ApplyEditResponse> result = session.CreateEditTools().ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+            Assert.That(scene.Layers.Select(layer => layer.Name.Value), Is.EqualTo(new[] { "Voice", "Music", "Video" }));
+            Assert.That(result.Value!.ChangeCount, Is.EqualTo(1));
+        });
+    }
+
     // A merge patch writes every value, so it keeps working as before: it changes what it names, on the same layer.
     [Test]
     public void A_merge_patch_changes_the_layer_it_names_and_nothing_else()

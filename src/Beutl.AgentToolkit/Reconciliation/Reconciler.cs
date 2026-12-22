@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Common;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
+using Beutl.Editor.PropertyEditors;
 using Beutl.JsonConverters;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -140,12 +141,21 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         {
             foreach (IExpressionProperty property in owner.Properties.OfType<IExpressionProperty>())
             {
-                if (property.Expression is IReferenceExpression link && removed.Contains(link.ObjectId))
+                if (property.Expression is not { } expression)
                 {
-                    validation.Add(ValidationOutcome.Warning(link.ObjectId,
-                        $"Property {owner.Id.Value}.{property.Name} still follows removed scene input holder {link.ObjectId}.",
-                        options: null, "Remove or replace this property's expression to restore its value."));
+                    continue;
                 }
+
+                Guid holderId;
+                bool follows = expression is IReferenceExpression link
+                    ? removed.Contains(holderId = link.ObjectId)
+                    : PropertyPaths.TryParseGetPropertyCode(expression.ExpressionString, property.ValueType, out holderId, out _)
+                      && removed.Contains(holderId);
+                if (!follows) continue;
+
+                validation.Add(ValidationOutcome.Warning(holderId,
+                    $"Property {owner.Id.Value}.{property.Name} still follows removed scene input holder {holderId}.",
+                    options: null, "Remove or replace this property's expression to restore its value."));
             }
         }
     }

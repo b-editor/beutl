@@ -217,6 +217,26 @@ public sealed class SceneInputApplyTests
     }
 
     [Test]
+    public void Removing_an_input_warns_about_a_string_form_property_link()
+    {
+        using var source = new FileSessionSource(TestFonts.Manager);
+        FileEditingSession session = CreateSession(source);
+        (_, TextBlock holder, _, TextBlock text) = AddLinkedInput(session);
+        text.Text.Expression = Expression.Create<string>(
+            $"GetProperty<string>(\"{{{holder.Id.Value}}}.{nameof(TextBlock.Text)}\")");
+        var manager = new AgentSessionManager();
+        manager.UseSource(source);
+        JsonObject desired = session.Documents.Read(session.Scene);
+        desired.Remove(nameof(Scene.Inputs));
+
+        var result = new EditTools(manager).ApplyEdit(desired: desired, schemaVersion: SchemaVersion.Current, quiet: false);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(result.Value!.Validation!.Any(v => v.Status == ValidationStatus.Warning
+            && v.Message!.Contains($"{text.Id.Value}.Text")), Is.True);
+    }
+
+    [Test]
     public void Full_document_omitting_the_inputs_clears_them()
     {
         using var source = new FileSessionSource(TestFonts.Manager);

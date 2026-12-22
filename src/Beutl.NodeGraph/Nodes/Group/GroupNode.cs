@@ -333,9 +333,12 @@ public partial class GroupNode : GraphNode
     {
         base.Deserialize(context);
 
-        context.Populate("node-tree", Group.Value);
-
-        MirrorBoundaryPorts();
+        // A partial populate can change the label or position without loading the inner graph.
+        if (context.Contains("node-tree"))
+        {
+            context.Populate("node-tree", Group.Value);
+            MirrorBoundaryPorts();
+        }
 
         if (context.GetValue<JsonArray>("Items") is { } itemsArray)
         {

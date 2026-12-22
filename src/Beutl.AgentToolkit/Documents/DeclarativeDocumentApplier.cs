@@ -14,6 +14,7 @@ using Beutl.Graphics3D.Models;
 using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -651,6 +652,14 @@ internal sealed partial class DeclarativeDocumentApplier(FontManager fonts)
                 if (value is JsonArray or JsonObject && JsonNode.DeepEquals(value, payload[key]))
                     payload.Remove(key);
             }
+        }
+
+        // GroupNode saves its nested GraphGroup under a custom key. Apply it through the
+        // same identity-aware path as the root graph instead of replacing its nodes.
+        if (!isNew && target is GroupNode group && payload["node-tree"] is JsonObject inner)
+        {
+            payload.Remove("node-tree");
+            ApplyCoreObject(group.Group.Value, inner);
         }
 
         // A list saved as a base field, like GraphNode.Items, stays in the payload: its owner reads it, as a node its ports by name.

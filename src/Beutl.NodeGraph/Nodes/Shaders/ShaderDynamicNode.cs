@@ -111,6 +111,13 @@ public abstract partial class ShaderDynamicNode : GraphNode
     /// <summary>Restores the ports the node had when saved, without compiling anything.</summary>
     public override void Deserialize(ICoreSerializationContext context)
     {
+        // Only restore the dynamic layout when the document actually supplies it.
+        if (!context.Contains(nameof(Items)))
+        {
+            base.Deserialize(context);
+            return;
+        }
+
         _restoring = true;
         try
         {

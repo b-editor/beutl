@@ -471,8 +471,11 @@ public sealed partial class Reconciler
         Dictionary<Guid, (int Index, JsonObject Node)> currentById = IndexById(current);
         Dictionary<Guid, (int Index, JsonObject Node)> desiredById = IndexById(desired);
 
-        // Absolute indices shift on insertion or removal. Only compare the order of surviving siblings.
-        using var survivors = currentById.Keys.Where(desiredById.ContainsKey).GetEnumerator();
+        // Absolute indices shift on insertion or removal. Only compare the relative order of
+        // surviving siblings, recording the fewest moves as those outside the longest unchanged order.
+        Guid[] survivors = [.. desiredById.Keys.Where(currentById.ContainsKey)];
+        HashSet<Guid> inOrder = LongestOrderedSurvivors(
+            survivors, [.. survivors.Select(id => currentById[id].Index)]);
         foreach (KeyValuePair<Guid, (int Index, JsonObject Node)> desiredItem in desiredById)
         {
             if (!currentById.TryGetValue(desiredItem.Key, out (int Index, JsonObject Node) currentItem))
@@ -487,7 +490,7 @@ public sealed partial class Reconciler
                 continue;
             }
 
-            if (survivors.MoveNext() && survivors.Current != desiredItem.Key)
+            if (!inOrder.Contains(desiredItem.Key))
             {
                 changes.Add(new ChangeSetEntry(
                     ChangeOperations.MoveChild,
@@ -514,6 +517,40 @@ public sealed partial class Reconciler
                     currentItem.Value.Index));
             }
         }
+    }
+
+    // The longest subsequence of ids whose current indices already increase, found by patience
+    // sorting. A survivor outside it has to move relative to the survivors inside it.
+    private static HashSet<Guid> LongestOrderedSurvivors(Guid[] ids, int[] positions)
+    {
+        int[] tails = new int[ids.Length];
+        int[] previous = new int[ids.Length];
+        int length = 0;
+        for (int index = 0; index < ids.Length; index++)
+        {
+            int low = 0;
+            int high = length;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (positions[tails[mid]] < positions[index])
+                    low = mid + 1;
+                else
+                    high = mid;
+            }
+
+            previous[index] = low > 0 ? tails[low - 1] : -1;
+            tails[low] = index;
+            if (low == length) length++;
+        }
+
+        var result = new HashSet<Guid>(length);
+        for (int index = length > 0 ? tails[length - 1] : -1; index >= 0; index = previous[index])
+        {
+            result.Add(ids[index]);
+        }
+
+        return result;
     }
 
     private static Dictionary<Guid, (int Index, JsonObject Node)> IndexById(JsonArray array)

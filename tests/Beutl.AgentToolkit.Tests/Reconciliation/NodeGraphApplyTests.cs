@@ -8,6 +8,8 @@ using Beutl.Graphics.Shapes;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Generative;
+using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 
@@ -77,6 +79,65 @@ public sealed class NodeGraphApplyTests
         Assert.That(link.Output.Value.Value, Is.SameAs(second.Output));
         Assert.That(first.Name.Value, Is.EqualTo("Moved"));
         Assert.That(session.History.PeekUndo()!.Operations, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void Renaming_a_shader_inside_a_group_keeps_its_dynamic_ports()
+    {
+        (Scene scene, NodeGraphDrawable drawable) = CreateScene(typeof(GroupNode));
+        var group = (GroupNode)drawable.Model.Value!.Nodes.Single();
+        var shader = new ShaderDrawNode();
+        group.Group.Value.Nodes.Add(shader);
+        INodeMember[] ports = [.. shader.Items];
+        using var session = new AgentToolkitTestSession(scene);
+        JsonObject document = session.Documents.Read(scene);
+        FindObject(document, shader.Id.Value)["Name"] = "Draw";
+
+        var result = session.CreateEditTools().ApplyEdit(desired: document, schemaVersion: SchemaVersion.Current);
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        Assert.That(group.Group.Value.Nodes.Single(), Is.SameAs(shader));
+        Assert.That(shader.Name.Value, Is.EqualTo("Draw"));
+        Assert.That(shader.Items, Is.EqualTo(ports).Using<INodeMember>(ReferenceEquals));
+    }
+
+    [Test]
+    public void Renaming_a_group_does_not_mirror_its_ports_again()
+    {
+        var original = new GroupNode();
+        var input = new GroupInput();
+        input.Items.Add(new GroupInput.GroupInputPort<float> { Name = { Value = "Size" } });
+        original.Group.Value.Nodes.Add(input);
+        var group = (GroupNode)CoreSerializer.DeserializeFromJsonObject(CoreSerializer.SerializeToJsonObject(original), typeof(GroupNode));
+        INodeMember port = group.Items.Single();
+        using var session = new AgentToolkitTestSession(group);
+        JsonObject document = session.Documents.Read(group);
+        document["Name"] = "Group A";
+
+        session.Documents.Write(group, document);
+
+        Assert.That(group.Items.Single(), Is.SameAs(port));
+        Assert.That(group.Name.Value, Is.EqualTo("Group A"));
+    }
+
+    [Test]
+    public void Renaming_a_layer_input_port_updates_it_without_duplicating_its_id()
+    {
+        var layer = new LayerInputNode();
+        var port = new LayerInputNode.LayerInputPort<float> { Name = { Value = "Old" } };
+        layer.Items.Add(port);
+        var graph = new GraphModel();
+        graph.Nodes.Add(layer);
+        using var session = new AgentToolkitTestSession(graph);
+        JsonObject document = session.Documents.Read(graph);
+        FindObject(document, layer.Id.Value)[nameof(GraphNode.Items)]![0]!["Name"] = "New";
+
+        session.Documents.Write(graph, document);
+
+        Assert.That(layer.Items, Has.Count.EqualTo(1));
+        Assert.That(layer.Items.Single(), Is.SameAs(port));
+        Assert.That(layer.Items.Single().Id.Value, Is.EqualTo(port.Id.Value));
+        Assert.That(port.Name.Value, Is.EqualTo("New"));
     }
 
     [Test]

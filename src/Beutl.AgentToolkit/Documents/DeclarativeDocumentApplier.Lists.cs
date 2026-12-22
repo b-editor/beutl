@@ -40,7 +40,9 @@ internal sealed partial class DeclarativeDocumentApplier
             return;
         }
 
-        // Remove omissions first so the retained suffix slides into place without recording moves.
+        // Validate and apply every desired entry first, so a rejected entry leaves the siblings
+        // in place. Only then remove omissions, and finally reorder: removals before reordering
+        // let the retained suffix slide into place without recording moves.
         var retained = new HashSet<Guid>();
         for (int index = 0; index < desired.Count; index++)
         {
@@ -57,17 +59,14 @@ internal sealed partial class DeclarativeDocumentApplier
             if (CollectionReconciler.TryGetId(itemJson, out Guid id)) retained.Add(id);
         }
 
-        for (int index = list.Count - 1; index >= 0; index--)
+        var itemsById = new Dictionary<Guid, CoreObject>();
+        foreach (object? entry in list)
         {
-            if (list[index] is CoreObject item && !retained.Contains(item.Id.Value))
-                list.RemoveAt(index);
+            if (entry is CoreObject item)
+                itemsById.TryAdd(item.Id.Value, item);
         }
 
-        var desiredIds = new HashSet<Guid>();
-        // The items before desiredIndex are the ones already placed, so the next one sits at desiredIndex or after it,
-        // and scanning from there finds what scanning from the start would. Only a repeated Id, which a corrupted
-        // project can hold, moves a placed item back, so from then on every scan starts over.
-        bool repeatedId = false;
+        var applied = new List<(CoreObject Item, int DesiredIndex)>(desired.Count);
         for (int desiredIndex = 0; desiredIndex < desired.Count; desiredIndex++)
         {
             var itemJson = (JsonObject)desired[desiredIndex]!;
@@ -77,10 +76,19 @@ internal sealed partial class DeclarativeDocumentApplier
                 itemJson,
                 CreateIdentityListItemPath(fieldName, desiredIndex),
                 owner,
-                desiredIds,
-                repeatedId ? 0 : desiredIndex,
-                out int currentIndex);
-            repeatedId |= !desiredIds.Add(item.Id.Value);
+                itemsById);
+            applied.Add((item, desiredIndex));
+        }
+
+        for (int index = list.Count - 1; index >= 0; index--)
+        {
+            if (list[index] is CoreObject item && !retained.Contains(item.Id.Value))
+                list.RemoveAt(index);
+        }
+
+        foreach ((CoreObject item, int desiredIndex) in applied)
+        {
+            int currentIndex = list.IndexOf(item);
             PlaceListItem(list, item, currentIndex, desiredIndex);
         }
 
@@ -93,23 +101,25 @@ internal sealed partial class DeclarativeDocumentApplier
         JsonObject itemJson,
         string itemPath,
         CoreObject? owner,
-        HashSet<Guid> placedIds,
-        int scanStart,
-        out int currentIndex)
+        Dictionary<Guid, CoreObject> itemsById)
     {
-        currentIndex = -1;
         CoreObject item;
         try
         {
             if (CollectionReconciler.TryGetId(itemJson, out Guid id)
-                && (currentIndex = IndexOfId(list, id, placedIds.Contains(id) ? 0 : scanStart)) >= 0)
+                && itemsById.TryGetValue(id, out CoreObject? existing))
             {
-                item = (CoreObject)list[currentIndex]!;
+                item = existing;
                 ApplyCoreObject(item, itemJson);
             }
             else
             {
                 item = CreateIdentityListItem(itemJson, elementBaseType, owner);
+                if (CollectionReconciler.TryGetId(itemJson, out id))
+                {
+                    itemsById[id] = item;
+                }
+
                 if (owner is Scene scene && item is Element element)
                 {
                     JsonObject elementJson = (JsonObject)itemJson.DeepClone();
