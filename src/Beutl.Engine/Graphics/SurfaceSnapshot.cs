@@ -1,5 +1,4 @@
-﻿using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using SkiaSharp;
 
 namespace Beutl.Graphics;
@@ -45,7 +44,7 @@ internal static class SurfaceSnapshot
     }
 
     // SkiaSharp reuses the managed image for snapshots of unchanged surface content.
-    private static readonly ConditionalWeakTable<SKImage, SharedSnapshot> s_snapshots = new();
+    private static readonly WeakKeyTable<SKImage, SharedSnapshot> s_snapshots = new();
 
     internal sealed class SharedSnapshot(SKSurface surface, SKImage image)
     {

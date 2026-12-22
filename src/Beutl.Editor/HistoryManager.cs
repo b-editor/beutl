@@ -664,6 +664,10 @@ public sealed partial class HistoryManager : IDisposable
 
                 attemptedMutation = _currentTransaction.HasOperations;
                 RollbackCurrentTransaction_NoLock();
+                // Uncommitted edits, such as a drag outside an edit session, are all that this move takes back.
+                if (attemptedMutation)
+                    return true;
+
                 Stack<HistoryTransaction> source = redo ? _redoStack : _undoStack;
                 if (!(redo ? CanRedo : CanUndo))
                     return false;

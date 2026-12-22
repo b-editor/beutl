@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Beutl.Editor.Components.VersionControl;
 using Beutl.Editor.Components.VersionControl.Views;
 using Beutl.ViewModels.Dialogs;
 
@@ -21,6 +22,6 @@ internal sealed partial class CloneRepositoryDialog : OperationDialog
     private async void DownloadGit_Click(object? sender, RoutedEventArgs e)
     {
         if (TopLevel.GetTopLevel(this) is { } owner)
-            await owner.Launcher.LaunchUriAsync(new Uri("https://git-scm.com/downloads"));
+            await owner.Launcher.LaunchUriAsync(GitAvailabilityText.DownloadsUri);
     }
 }

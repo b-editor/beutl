@@ -1,4 +1,5 @@
-﻿using Beutl.Editor.Components.VersionControl.ViewModels;
+﻿using Beutl.Editor.Components.VersionControl;
+using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,7 +38,7 @@ internal partial class VersionControlTabViewModel
     {
         if (IsUnavailable.Value)
         {
-            await LaunchUriAsync(s_gitDownloadsUri);
+            await LaunchUriAsync(GitAvailabilityText.DownloadsUri);
         }
     }
 

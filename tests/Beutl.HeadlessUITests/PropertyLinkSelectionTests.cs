@@ -337,6 +337,8 @@ public sealed class PropertyLinkSelectionTests
 
         target.Opacity.Value = 41;
         Assert.That(source.Opacity.Evaluate(new EvaluationContext(MediaTime.Zero)), Is.EqualTo(41f));
+        // The edit above is uncommitted, and Undo would take back that alone.
+        editor.HistoryManager.Rollback();
 
         editor.HistoryManager.Undo();
         HeadlessTestHelpers.Settle();

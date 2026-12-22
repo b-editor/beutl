@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Editor.Components.VersionControl;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Microsoft.Extensions.Logging;
@@ -143,7 +144,7 @@ internal partial class VersionControlTabViewModel
             HasBlockingGuidance.Value = true;
             IsTracked.Value = false;
             HasMoreHistory.Value = false;
-            StatusMessage.Value = GetAvailabilityMessage(availability);
+            StatusMessage.Value = GitAvailabilityText.Unavailable(availability);
             return;
         }
 
@@ -283,24 +284,6 @@ internal partial class VersionControlTabViewModel
                && !cancellationToken.IsCancellationRequested
                && revision == Volatile.Read(ref _statusRefreshRevision)
                && ReferenceEquals(service, _service);
-    }
-
-    internal static string GetAvailabilityMessage(GitAvailability availability)
-    {
-        string stateMessage = availability.State switch
-        {
-            GitAvailabilityState.VersionTooOld => string.Format(
-                CultureInfo.CurrentCulture,
-                Strings.VersionControl_GitTooOldFormat,
-                availability.Version?.ToString() ?? "—"),
-            _ => Strings.VersionControl_GitNotInstalled,
-        };
-        string installMessage = OperatingSystem.IsWindows()
-            ? Strings.VersionControl_InstallGitWindows
-            : OperatingSystem.IsMacOS()
-                ? Strings.VersionControl_InstallGitMacOS
-                : Strings.VersionControl_InstallGitLinux;
-        return $"{stateMessage}\n\n{installMessage}";
     }
 
     private void OnStatusChanged(object? sender, WorkspaceStatus status)

@@ -79,6 +79,28 @@ public sealed class HistoryToolsTests
     }
 
     [Test]
+    public async Task Undo_reverts_the_entry_it_names_when_an_edit_is_uncommitted()
+    {
+        Scene scene = CreateSceneWithElement(out Element element);
+        (AgentToolkitTestSession session, EditTools edits, HistoryTools history) = CreateTools(scene);
+        using AgentToolkitTestSession ownedSession = session;
+        MediaTime original = element.Start.Value;
+        edits.ApplyEdit(patch: StartPatch(element, MediaTime.FromSeconds(7)), schemaVersion: SchemaVersion.Current);
+        element.Start.Value = MediaTime.FromSeconds(9);
+        Assert.That(session.History.HasPendingOperations, Is.True);
+
+        ToolResult<HistoryStateResponse> undo = await history.Undo();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(undo.IsSuccess, Is.True, undo.Error?.Message);
+            Assert.That(undo.Value!.Applied, Has.Count.EqualTo(1));
+            Assert.That(element.Start.Value, Is.EqualTo(original));
+            Assert.That(undo.Value.UndoCount, Is.Zero);
+        });
+    }
+
+    [Test]
     public async Task Undo_on_an_empty_history_succeeds_and_reports_that_nothing_moved()
     {
         Scene scene = CreateSceneWithElement(out _);

@@ -28,27 +28,34 @@ public abstract class PropertyEditorViewModel<TValue, TEdit> : PropertyEditorVie
     // The value of the property that an edit stands for.
     protected abstract TValue FromEdit(TEdit edit);
 
-    public virtual TEdit PreviewEdit(TEdit value)
+    // Without an expression the value is absolute, and the mask still tells other selected elements what to take.
+    public virtual TEdit PreviewEdit(TEdit value, ValueEditRequest request)
+    {
+        if (request.Focused)
+        {
+            return HasExpression.Value
+                ? ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, directUnderlying: true)!)
+                : PreviewRelative(value);
+        }
+
+        if (request.Relative && HasExpression.Value) return PreviewRelative(value);
+
+        if (request.EditedComponents is { } editedComponents)
+        {
+            if (IsDisposed) return value;
+            return ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, editedComponents: editedComponents)!);
+        }
+
+        return HasExpression.Value
+            ? ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false)!)
+            : PreviewRelative(value);
+    }
+
+    private TEdit PreviewRelative(TEdit value)
     {
         if (IsDisposed) return value;
         return ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value))!);
     }
-
-    public virtual TEdit PreviewEdit(TEdit value, bool relative)
-        => relative || !HasExpression.Value ? PreviewEdit(value)
-            : ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false)!);
-
-    // Without an expression the value is absolute, and the mask still tells other selected elements what to take.
-    public virtual TEdit PreviewEdit(TEdit value, bool relative, int editedComponents)
-    {
-        if (relative && HasExpression.Value) return PreviewEdit(value, relative);
-        if (IsDisposed) return value;
-        return ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, editedComponents: editedComponents)!);
-    }
-
-    public TEdit PreviewFocusedEdit(TEdit value)
-        => !HasExpression.Value ? PreviewEdit(value)
-            : ToEdit(SetCurrentValueAndGetCoerced(FromEdit(value), relative: false, directUnderlying: true)!);
 
     public bool TryGetFocusedEditValue([MaybeNullWhen(false)] out TEdit value)
     {
