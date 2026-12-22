@@ -27,9 +27,14 @@ internal sealed partial class HtmlVariableUsage
     // The clip id of what is outside every clip, which the page's own element draws.
     private const string Page = "";
 
-    // Rules nested deeper than this are not followed into, and nesting does not make more selectors than this.
+    // Rules nested deeper than this are not followed into, and a rule of more selectors, or of a longer one, is not read.
     private const int MaxNesting = 16;
     private const int MaxSelectors = 256;
+    private const int MaxSelectorLength = 4096;
+
+    // The work that the style rules of a page may take: the characters of the selectors that nesting makes and the elements that
+    // selectors are looked for in. Past it, what the other rules name is tied to everything.
+    private const long MaxRuleWork = 5_000_000;
 
     // Attributes whose values do not name variables: what names and times an element, and the fixed words of HTML.
     private static readonly HashSet<string> s_ignoredAttributes = new(StringComparer.OrdinalIgnoreCase)
@@ -137,6 +142,7 @@ internal sealed partial class HtmlVariableUsage
         // The clips of the elements that each selector matched, and the elements by the id, class and name that a selector can ask.
         private readonly Dictionary<string, HashSet<string?>> _matched = new(StringComparer.Ordinal);
         private Dictionary<string, List<HtmlElement>>? _elementsByPart;
+        private long _ruleWork;
 
         public HashSet<string> ClipIds { get; } = new(StringComparer.Ordinal) { Page };
 
@@ -301,8 +307,11 @@ internal sealed partial class HtmlVariableUsage
         private void ReadRule(string prelude, string body, IReadOnlyList<string>? parents, int depth)
         {
             bool atRule = prelude.StartsWith('@');
-            List<string>? selectors = atRule ? null : Nest(parents, [.. HtmlStyles.SplitSelectorList(prelude)]);
-            if (depth >= MaxNesting || selectors?.Count > MaxSelectors || (atRule && !GroupingAtRulePattern().IsMatch(prelude)))
+            bool followed = depth < MaxNesting && (!atRule || GroupingAtRulePattern().IsMatch(prelude));
+            IReadOnlyList<string>? selectors = !followed ? null
+                : atRule ? parents
+                : Nest(parents, [.. HtmlStyles.SplitSelectorList(prelude)]);
+            if (!followed || (!atRule && selectors is null))
             {
                 // Which elements a keyframe or the like is for is not said here.
                 foreach (string id in ReferencedIds(body))
@@ -313,7 +322,7 @@ internal sealed partial class HtmlVariableUsage
                 return;
             }
 
-            ReadBlock(body, atRule ? parents : selectors, depth + 1);
+            ReadBlock(body, selectors, depth + 1);
         }
 
         private void TieMatches(string selectorText, string[] named)
@@ -350,6 +359,11 @@ internal sealed partial class HtmlVariableUsage
             clips = [];
             foreach (HtmlElement element in Candidates(subject))
             {
+                if (++_ruleWork > MaxRuleWork)
+                {
+                    return null;
+                }
+
                 string? clip = _clipOf[element];
                 if (clips.Contains(clip) || !matches(element))
                 {
@@ -454,7 +468,10 @@ internal sealed partial class HtmlVariableUsage
 
             if (clip is null)
             {
-                clips.UnionWith(ClipIds);
+                if (clips.Count < ClipIds.Count)
+                {
+                    clips.UnionWith(ClipIds);
+                }
             }
             else
             {
@@ -462,11 +479,14 @@ internal sealed partial class HtmlVariableUsage
             }
         }
 
-        private static List<string> Nest(IReadOnlyList<string>? parents, List<string> selectors)
+        // The selectors of a rule in rules of the parents, or null when they are more or longer than are read.
+        private List<string>? Nest(IReadOnlyList<string>? parents, List<string> selectors)
         {
             if (parents is null)
             {
-                return selectors;
+                return selectors.Count <= MaxSelectors && selectors.TrueForAll(selector => selector.Length <= MaxSelectorLength)
+                    ? selectors
+                    : null;
             }
 
             var nested = new List<string>();
@@ -474,11 +494,18 @@ internal sealed partial class HtmlVariableUsage
             {
                 foreach (string selector in selectors)
                 {
-                    nested.Add(selector.Contains('&') ? selector.Replace("&", parent) : $"{parent} {selector}");
-                    if (nested.Count > MaxSelectors)
+                    // The length is worked out before the text is made: each & takes the whole parent, so nesting multiplies it.
+                    int ampersands = selector.AsSpan().Count('&');
+                    long length = ampersands == 0
+                        ? parent.Length + 1L + selector.Length
+                        : selector.Length + (ampersands * (parent.Length - 1L));
+                    _ruleWork += length;
+                    if (nested.Count == MaxSelectors || length > MaxSelectorLength || _ruleWork > MaxRuleWork)
                     {
-                        return nested;
+                        return null;
                     }
+
+                    nested.Add(ampersands == 0 ? $"{parent} {selector}" : selector.Replace("&", parent));
                 }
             }
 

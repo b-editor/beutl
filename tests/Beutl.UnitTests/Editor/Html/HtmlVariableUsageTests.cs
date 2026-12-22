@@ -133,6 +133,38 @@ public sealed class HtmlVariableUsageTests
         Assert.That(ClipsOf(Page(css: css, b: """<p style="color: var(--x)"></p>""")), Is.EquivalentTo(s_everywhere));
     }
 
+    [Test]
+    public void Nesting_that_multiplies_a_selector_is_not_expanded()
+    {
+        // Each level puts the whole selector of the level above it in twenty times: expanded, the last would not fit in memory.
+        string css = string.Concat(Enumerable.Repeat("& & & & & & & & & & & & & & & & & & & & { ", 14))
+            + "color: var(--x)" + new string('}', 14);
+
+        Assert.That(ClipsOf(Page(css: $".title {{ {css} }}", a: """<p class="title"></p>""")), Is.EquivalentTo(s_everywhere));
+    }
+
+    [Test]
+    public void A_selector_longer_than_is_read_is_for_all()
+    {
+        string name = new('n', 600);
+
+        // The compound that repeats the class eight times would still match the clip's element.
+        string html = Page(css: $".{name} {{ &&&&&&&& {{ color: var(--x) }} }}", a: $"""<p class="{name}"></p>""");
+
+        Assert.That(ClipsOf(html), Is.EquivalentTo(s_everywhere));
+    }
+
+    [Test]
+    public void Rules_past_the_work_a_page_may_take_are_for_all()
+    {
+        // Two thousand selectors that each look through three thousand elements.
+        string css = string.Concat(Enumerable.Range(0, 2000).Select(i => $"div[data-k=\"{i}\"] {{ color: var(--y) }}\n"))
+            + ".mine div { color: var(--x) }";
+        string html = Page(css: css, a: """<p class="mine"><div></div></p>""", b: string.Concat(Enumerable.Repeat("<div></div>", 3000)));
+
+        Assert.That(HtmlVariableUsage.Read(html, ["x", "y"]).ClipsOf("x"), Is.EquivalentTo(s_everywhere));
+    }
+
     [TestCase("""const t = variables.x;""")]
     [TestCase("""const t = variables?.x;""")]
     [TestCase("""const t = variables["x"];""")]
