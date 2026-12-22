@@ -195,7 +195,7 @@ public partial class PlayerViewModel : IEffectComparisonSelection
             ReleaseComparisonSplits();
     }
 
-    // A 4K HDR frame is about 66 MB, so the spare ones are kept only while the divider is being dragged.
+    // A 4K HDR frame is about 66 MB, so the spare ones go when a drag of the divider or the comparison ends.
     internal void ReleaseComparisonSplits()
     {
         lock (_effectComparisonLock)
