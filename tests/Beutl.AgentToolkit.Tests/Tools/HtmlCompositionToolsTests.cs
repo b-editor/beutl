@@ -153,6 +153,37 @@ public sealed class HtmlCompositionToolsTests
         }
     }
 
+    private static Dictionary<string, int> Layers(FileEditingSession session)
+        => session.Scene.Children.ToDictionary(e => e.Name.Value, e => e.ZIndex.Value);
+
+    [TestCase("""data-track-index="2">Title""", """data-track-index="5">Title""", "title", 6)]
+    [TestCase("""data-track-index="1">Intro""", """data-track-index="1" style="z-index: 1">Intro""", "intro", 4)]
+    public void An_opened_project_keeps_its_layers_and_reload_from_disk_moves_the_element_whose_layer_the_composition_changes(
+        string before, string after, string clip, int above)
+    {
+        Place();
+        // A move of the page element writes nothing to the composition, so the lanes of the clips are the ones from before it.
+        _session.Invoke(() => Named("film").ZIndex.Value++);
+        _session.Save(skipConflictCheck: false);
+        Dictionary<string, int> saved = Layers(_session);
+
+        FileEditingSession opened = _source.OpenProject(_session.Project.Uri!.LocalPath);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layers(opened), Is.EqualTo(saved), "opening the project moves nothing");
+            Assert.That(opened.IsDirty, Is.False, "and leaves nothing to save");
+        }
+
+        File.WriteAllText(_file, Composition.Replace(before, after, StringComparison.Ordinal));
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        saved[clip] = saved["film"] + above;
+        Assert.That(Layers(opened), Is.EqualTo(saved));
+        Assert.That(result.Value!.Compositions!.Single().Updated, Is.EqualTo(new[] { clip }));
+    }
+
     [Test]
     public void Reload_from_disk_reads_the_compositions_again_and_says_what_was_lost_with_the_clips_that_went()
     {

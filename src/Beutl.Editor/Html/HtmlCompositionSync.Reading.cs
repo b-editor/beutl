@@ -279,6 +279,16 @@ internal sealed partial class HtmlCompositionSync
                 ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
                 : FoldDirty(touched, FindFollowingElements(plan, tied));
 
+            // The first reading has nothing to compare the lanes with, and the page element may have been moved since they were written,
+            // so an element that the scene has keeps the layer it was saved on, as one that a person has just moved does.
+            if (placement.LastText is null)
+            {
+                foreach (string id in plan.Elements.Select(item => item.ClipId))
+                {
+                    dirty[id] = dirty.GetValueOrDefault(id) | DirtyKinds.Layer;
+                }
+            }
+
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
             var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
             foreach (HtmlPlannedElement item in plan.Elements)
