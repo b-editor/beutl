@@ -8,14 +8,15 @@ namespace Beutl.CefWorker.Hosting;
 /// a GIF with several frames, an animated WebP, an APNG or an animated AVIF.
 /// </summary>
 /// <remarks>
-/// A page that shows such a picture needs care that other pages do not (#5826), and the page can only get one from its own files, which
-/// the worker serves: a page reaches nothing else but data that it carries itself. A browser tells the format from the bytes and not
-/// from the name of the file, so the bytes are what is read.
+/// A page draws such a picture at the time of the seek and not by the browser's clock, so its helper asks which of its files are
+/// (a <c>HEAD</c> request, answered by <see cref="FileResourceHandler"/>) and does not read the others a second time. One that the page
+/// holds in another way than the src of an &lt;img&gt; the browser still animates, and a page that is served one is looked after for it
+/// (#5826). A browser tells the format from the bytes and not from the name of the file, so the bytes are what is read.
 /// </remarks>
 internal static class MovingPicture
 {
     // How much of a GIF is read to count its frames, whatever the blocks of it say: a file that is not through by then is taken for one
-    // that moves, as one whose first frame is as large as this. A request of the page waits for the answer while it is served.
+    // that moves, as one whose first frame is as large as this. A request of the page waits for the answer.
     internal const long MaxGifBytes = 16 * 1024 * 1024;
 
     // What the other formats are told from: the header of a WebP, the chunks of a PNG that come before its picture, the header of an AVIF.
@@ -24,22 +25,22 @@ internal static class MovingPicture
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>Whether the file at <paramref name="path"/> is such a picture. A file that cannot be read is not.</summary>
-    public static bool IsMoving(string path)
+    /// <summary>The media type of the file at <paramref name="path"/> where it is such a picture; null for another one, or one that cannot be read.</summary>
+    public static string? MovingType(string path)
     {
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return IsMoving(stream);
+            return MovingType(stream);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return false;
+            return null;
         }
     }
 
-    /// <summary>Whether the stream, which has to be seekable and is read from its start, holds such a picture.</summary>
-    public static bool IsMoving(Stream stream)
+    /// <summary>The media type of the stream, which has to be seekable and is read from its start, where it holds such a picture.</summary>
+    public static string? MovingType(Stream stream)
     {
         byte[] buffer = ArrayPool<byte>.Shared.Rent(HeadBytes);
         try
@@ -60,20 +61,20 @@ internal static class MovingPicture
             if (head.StartsWith("GIF8"u8))
             {
                 stream.Position = 0;
-                return HasSeveralGifFrames(stream);
+                return HasSeveralGifFrames(stream) ? "image/gif" : null;
             }
 
             if (head.StartsWith("RIFF"u8))
             {
-                return IsAnimatedWebP(head);
+                return IsAnimatedWebP(head) ? "image/webp" : null;
             }
 
             if (head.StartsWith(PngSignature))
             {
-                return IsApng(head);
+                return IsApng(head) ? "image/png" : null;
             }
 
-            return IsAvifSequence(head);
+            return IsAvifSequence(head) ? "image/avif" : null;
         }
         finally
         {

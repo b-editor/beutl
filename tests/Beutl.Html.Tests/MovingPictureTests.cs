@@ -17,7 +17,7 @@ public class MovingPictureTests
     private static bool IsMoving(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes);
-        return MovingPicture.IsMoving(stream);
+        return MovingPicture.MovingType(stream) is not null;
     }
 
     private static byte[] Gif(int frames)
@@ -127,7 +127,7 @@ public class MovingPictureTests
         Assert.That(bytes.Length, Is.GreaterThan(2 * (MovingPicture.MaxGifBytes + MovingPicture.HeadBytes)), "the file is much larger than what is read");
 
         using var stream = new CountingStream(bytes);
-        Assert.That(MovingPicture.IsMoving(stream), Is.True);
+        Assert.That(MovingPicture.MovingType(stream), Is.EqualTo("image/gif"));
 
         // The head that the other formats are told from, and the walk through the GIF from its start, which the budget limits wherever the
         // blocks go: a request of the page waits for it while the file is served.
@@ -216,19 +216,19 @@ public class MovingPictureTests
         Assert.That(IsMoving(new byte[100]), Is.False);
     }
 
-    [TestCase("anim.gif", true)]
-    [TestCase("anim.webp", true)]
-    [TestCase("still.webp", false)]
-    [TestCase("index.html", false)]
-    public void The_pictures_of_the_fixture_page_are_told_apart(string name, bool moves)
+    [TestCase("anim.gif", "image/gif")]
+    [TestCase("anim.webp", "image/webp")]
+    [TestCase("still.webp", null)]
+    [TestCase("index.html", null)]
+    public void The_pictures_of_the_fixture_page_are_told_apart(string name, string? type)
     {
         string path = Path.Combine(CefTestEnvironment.PageFolder("animated-picture"), name);
-        Assert.That(MovingPicture.IsMoving(path), Is.EqualTo(moves));
+        Assert.That(MovingPicture.MovingType(path), Is.EqualTo(type));
     }
 
     [Test]
     public void A_file_that_is_not_there_does_not_move()
     {
-        Assert.That(MovingPicture.IsMoving(Path.Combine(CefTestEnvironment.PageFolder("animated-picture"), "missing.gif")), Is.False);
+        Assert.That(MovingPicture.MovingType(Path.Combine(CefTestEnvironment.PageFolder("animated-picture"), "missing.gif")), Is.Null);
     }
 }

@@ -5,12 +5,11 @@
 <style>
   html, body { margin: 0; background: transparent; }
   /* The picture is 40 by 40 pixels, red and blue in turn, and sits where nothing else of the page does. */
-  #picture { position: absolute; left: 40px; top: 10px; width: 40px; height: 40px; }
+  #picture { position: absolute; left: 40px; top: 10px; width: 40px; height: 40px; border: 0; background-size: 100% 100%; }
   #box { position: absolute; left: 0; top: 70px; width: 20px; height: 20px; background: rgb(255, 0, 0); }
 </style>
 </head>
 <body>
-<img id="picture">
 <div id="box"></div>
 <script>
   // picture: the file that is shown (anim.webp or anim.gif, two frames that go on for ever; still.webp is one that does not move).
@@ -18,9 +17,19 @@
   // ticker (as seek, and the page has a loop of animation frames of its own that changes nothing: a frame is pending between two
   // frames of the worker, so every begin frame carries one for the page), slow (as seek, and the two animation frames after a seek take
   // 300 ms each, so that a frame of the page is a slow one, which is not one that is stuck).
+  // embed: how the page holds the picture: img (the src of an <img>, which is the default), or a way that the browser animates it
+  // by itself: background, picture, srcset, svg or iframe.
   var v = window.__hyperframes.getVariables();
   var box = document.getElementById('box');
-  document.getElementById('picture').src = v.picture;
+  var embeds = {
+    img: '<img id="picture" src="' + v.picture + '">',
+    background: '<div id="picture" style="background-image: url(' + v.picture + ')"></div>',
+    picture: '<picture><source srcset="' + v.picture + '"><img id="picture" src="still.webp"></picture>',
+    srcset: '<img id="picture" srcset="' + v.picture + ' 1x">',
+    svg: '<svg id="picture" viewBox="0 0 40 40"><image href="' + v.picture + '" width="40" height="40"/></svg>',
+    iframe: '<iframe id="picture" scrolling="no" src="frame.html?' + v.picture + '"></iframe>'
+  };
+  document.body.insertAdjacentHTML('afterbegin', embeds[v.embed || 'img']);
   window.__hf = {
     duration: 10,
     seek: function (t) { if (v.mode !== 'still') box.style.left = (t * 40) + 'px'; }

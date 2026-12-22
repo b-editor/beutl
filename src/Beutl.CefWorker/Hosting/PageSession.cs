@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Beutl.CefWorker.Interop;
-using SkiaSharp;
 
 namespace Beutl.CefWorker.Hosting;
 
@@ -203,6 +202,109 @@ internal sealed class PageSession : IPageEvents
             }
             return found;
           };
+          // A picture that moves is drawn at the time of the seek and never by the browser's own clock: an <img> that holds such a file
+          // is given a still picture of it, which is made when a time first asks for it.
+          var files = new Map();     // the address of a file -> a promise of its pictures, or of null where it does not move
+          var shown = new WeakMap(); // an <img> -> the file it holds, and the src it was last seen or left with
+          var made = new Map();      // a file and an index -> the still picture, the one used least lately first
+          var madeBytes = 0;
+          var read = async function (url) {
+            try {
+              var type = '';
+              if (!/^(data|blob):/.test(url)) {
+                // The worker says of a file whether it is a picture that moves, without sending it.
+                if (url.indexOf(location.origin + '/') !== 0) return null;
+                type = (await fetch(url, { method: 'HEAD' })).headers.get('x-beutl-moving-picture');
+                if (!type) return null;
+              }
+              var blob = await (await fetch(url)).blob();
+              type = type || blob.type;
+              if (!/^image\/(gif|a?png|webp|avif)$/.test(type)) return null;
+              var decoder = new ImageDecoder({ data: await blob.arrayBuffer(), type: type });
+              await decoder.tracks.ready;
+              await decoder.completed;
+              var track = decoder.tracks.selectedTrack;
+              if (!track || !track.animated || track.frameCount < 2) { decoder.close(); return null; }
+              return { url: url, decoder: decoder, count: track.frameCount, plays: track.repetitionCount + 1, ends: [] };
+            } catch (e) { return null; }
+          };
+          // The index of the picture that shows after that many microseconds; ends[i] is when picture i of a round makes way for the next.
+          // The file is decoded no further than the time has got.
+          var indexAt = async function (file, time) {
+            var ends = file.ends;
+            while (ends.length < file.count && !(time < ends[ends.length - 1])) {
+              var frame = (await file.decoder.decode({ frameIndex: ends.length })).image;
+              // A picture that asks for 10 ms or less stays 100 ms, as the browser shows it.
+              var stays = frame.duration > 10000 ? frame.duration : 100000;
+              frame.close();
+              ends.push((ends.length ? ends[ends.length - 1] : 0) + stays);
+            }
+            var round = ends[ends.length - 1];
+            if (ends.length === file.count) {
+              if (time >= round * file.plays) return file.count - 1;
+              time %= round;
+            }
+            return ends.findIndex(function (end) { return time < end; });
+          };
+          // The address of the still picture. Those used lately are kept, up to 64 MiB of them, so that a loop does not make them again.
+          var still = async function (file, index) {
+            var key = index + ' ' + file.url;
+            var one = made.get(key);
+            if (one) {
+              made.delete(key);
+            } else {
+              var frame = (await file.decoder.decode({ frameIndex: index })).image;
+              var canvas = document.createElement('canvas');
+              canvas.width = frame.displayWidth;
+              canvas.height = frame.displayHeight;
+              canvas.getContext('2d').drawImage(frame, 0, 0);
+              frame.close();
+              // toDataURL encodes at once. convertToBlob and toBlob wait for the browser to be idle, which a page that is drawn frame by
+              // frame never is, and then take a second each. The blob keeps the src of the <img> short.
+              var blob = await (await fetch(canvas.toDataURL())).blob();
+              one = { url: URL.createObjectURL(blob), bytes: blob.size };
+              madeBytes += blob.size;
+            }
+            made.set(key, one);
+            while (madeBytes > 64 * 1048576 && made.size > 1) {
+              var oldest = made.keys().next().value;
+              madeBytes -= made.get(oldest).bytes;
+              URL.revokeObjectURL(made.get(oldest).url);
+              made.delete(oldest);
+            }
+            return one.url;
+          };
+          // Gives each such <img> the picture of the time, counted from the start of the closest clip that holds it.
+          var pictures = async function (t) {
+            var images = Array.from(document.images);
+            // Each file is asked about once, all of them together.
+            var found = await Promise.all(images.map(function (img) {
+              var src = img.getAttribute('src');
+              var record = shown.get(img);
+              if (!record || src !== record.src) {
+                // The page gave it this one.
+                record = { url: src ? img.src : '', src: src };
+                shown.set(img, record);
+              }
+              if (!record.url) return null;
+              var file = files.get(record.url);
+              if (!file) files.set(record.url, file = read(record.url));
+              return file;
+            }));
+            for (var i = 0; i < images.length; i++) {
+              if (!found[i]) continue;
+              try {
+                var timed = images[i].closest('[data-start]');
+                var start = timed ? Number(timed.getAttribute('data-start')) || 0 : 0;
+                var url = await still(found[i], await indexAt(found[i], Math.round((t - start) * 1e6)));
+                var held = shown.get(images[i]);
+                if (url === held.src) continue;
+                held.src = url;
+                images[i].src = url;
+                await images[i].decode();
+              } catch (e) { }
+            }
+          };
           var seek = async function (t) {
             var failure = null;
             var hf = window.__hf;
@@ -214,6 +316,7 @@ internal sealed class PageSession : IPageEvents
               if (typeof window.__hfWaitForSeekCompletion === 'function') await window.__hfWaitForSeekCompletion();
             } catch (e) { failure = String((e && e.stack) || e); }
             try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+            try { await pictures(t); } catch (e) { }
             var pending = [];
             var images = document.images || [];
             for (var i = 0; i < images.length; i++) {
@@ -1070,10 +1173,6 @@ internal sealed class PageSession : IPageEvents
     private static readonly int s_dropRefreshes =
         int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_TEST_DROP_REFRESHES"), out int drops) && drops > 0 ? drops : 0;
 
-    // The interval before the extra begin frame on pages with animated images. Tests can extend it to close a page mid-frame.
-    private static readonly long s_captureGapTicks =
-        (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
-
     private static readonly Stopwatch s_clock = Stopwatch.StartNew();
     private readonly PageOptions _options;
     private readonly PageFiles _files;
@@ -1112,11 +1211,9 @@ internal sealed class PageSession : IPageEvents
     private string? _fault;
     private bool _closing;
     private bool _restartLogged;
-    // Whether the page shows a picture that moves (see MovingPicture): a page that does not is spared what is done for one. A file is
-    // served on another thread than the one that draws.
+    // Whether the page has a picture that moves among its files (see MovingPicture): only such a page is got going again where its
+    // browser is stuck. A file is served on another thread than the one that draws.
     private volatile bool _movingPicture;
-    // The next seek waits for the extra begin frame requested by PrepareNextFrameAsync.
-    private long _quietAt;
     // While positive, frames that come are ignored, as CEF sends none when it drops a request for the frame (see s_dropRefreshes).
     private int _testDropPaints;
     private long _slowestBarrierMilliseconds;
@@ -1407,7 +1504,6 @@ internal sealed class PageSession : IPageEvents
         QuerySeekState? reusedQuery = _lastQuerySeek;
         _lastQuerySeek = null;
 
-        await WaitUntilAsync(_quietAt);
         bool reloaded = await EnsureVariablesLoadedAsync(variablesJson, ct);
         // A reload for new variables captured its own load warnings; the renders after this one must not keep what the page
         // reported while this one was drawn.
@@ -1476,16 +1572,13 @@ internal sealed class PageSession : IPageEvents
         try
         {
             await PaintAsync(ct);
-            await PrepareNextFrameAsync();
         }
         finally
         {
             _target = 0;
             if (backdrop is not null)
             {
-                // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again. The
-                // picture is taken away once the begin frame that follows the frame is over: the page has nothing to commit for that one.
-                await WaitUntilAsync(_quietAt);
+                // What is behind the clips of one frame is not behind those of the next, and the page is asked for the same time again.
                 await RemoveBackdropAsync();
             }
         }
@@ -1612,8 +1705,6 @@ internal sealed class PageSession : IPageEvents
     // Puts the page at the time, with the variables, and waits for what the seek leaves pending.
     private async Task SeekAsync(double seconds, string? variablesJson, CancellationToken ct)
     {
-        // The begin frame that went out after the last frame is over before the page is changed again (see PrepareNextFrameAsync).
-        await WaitUntilAsync(_quietAt);
         await EnsureVariablesLoadedAsync(variablesJson, ct);
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
@@ -1675,7 +1766,6 @@ internal sealed class PageSession : IPageEvents
 
         _warnings.BeginAuxiliaryQuery();
         _lastQuerySeek = null;
-        await WaitUntilAsync(_quietAt);
         await EnsureVariablesLoadedAsync(variablesJson, ct);
         // A reload for new variables leaves its own load warnings for the next frame; what the query said is not the frame's.
         _warnings.ClearAfterLoad();
@@ -1950,14 +2040,7 @@ internal sealed class PageSession : IPageEvents
             await RunBarrierAsync(deadline, ct);
         }
 
-        if (_movingPicture)
-        {
-            await CaptureFrameAsync(ct);
-            return;
-        }
-
-        // A page that does not show a picture that moves has no begin frame after its frame,
-        // so asking for the frame it holds gives its current pixels. A dropped request is retried.
+        // A page has no begin frame after its frame, so asking for the frame it holds gives its current pixels. A dropped request is retried.
         // The capture request of a page can be dropped soon after another capture, so the first wait is short
         // and each one after it twice as long, up to a quarter of a second, for every page that refreshes.
         double wait = 25;
@@ -2014,92 +2097,12 @@ internal sealed class PageSession : IPageEvents
         }
     }
 
-    // A paint from the previous seek can arrive after this seek's barrier. The DevTools reply
-    // belongs to one capture id, so a late OnPaint cannot supply or overwrite these pixels.
-    // Keep sending external frames while Chromium is waiting for a compositor commit.
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
-    private async Task CaptureFrameAsync(CancellationToken ct)
-    {
-        Task<JsonDocument> shot = CallAsync("Page.captureScreenshot", """{"format":"png","optimizeForSpeed":true}""", ct);
-        while (!shot.IsCompleted && !_closing && !ct.IsCancellationRequested)
-        {
-            RequestFrame();
-            await Task.WhenAny(shot, Task.Delay(5));
-        }
-
-        using JsonDocument capture = await shot;
-        if (_closing || _target == 0)
-        {
-            throw new OperationCanceledException("The page was closed.");
-        }
-
-        byte[] png = capture.RootElement.GetProperty("result").GetProperty("data").GetBytesFromBase64();
-        using var stream = new MemoryStream(png, writable: false);
-        using SKCodec codec = SKCodec.Create(stream) ?? throw new InvalidOperationException("The page returned an invalid frame.");
-        var layout = new SKImageInfo(PixelWidth, PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
-        if (codec.Info.Width != PixelWidth || codec.Info.Height != PixelHeight || layout.BytesSize > _targetCapacity)
-        {
-            throw new InvalidOperationException($"The page returned a frame of {codec.Info.Width}x{codec.Info.Height}, expected {PixelWidth}x{PixelHeight}.");
-        }
-
-        if (codec.GetPixels(layout, _target) != SKCodecResult.Success)
-        {
-            throw new InvalidOperationException("The page's captured frame could not be decoded.");
-        }
-
-        _paintedWidth = PixelWidth;
-        _paintedHeight = PixelHeight;
-    }
-
-    // Animated GIF and WebP pages need a compositor turn between seeks (#5826). Leave enough
-    // time for the capture to finish so the browser does not drop this external begin frame.
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
-    private async Task PrepareNextFrameAsync()
-    {
-        if (!_movingPicture)
-        {
-            return;
-        }
-
-        await WaitUntilAsync(Stopwatch.GetTimestamp() + s_captureGapTicks);
-        if (_closing)
-        {
-            // The frame is taken, and a page that is closed has no use for the begin frame that follows it. The worker closes a page without
-            // waiting for the render that is under way, and a close takes the browser's host with it.
-            return;
-        }
-
-        RequestFrame();
-        long now = Stopwatch.GetTimestamp();
-        _quietAt = now + Stopwatch.Frequency / 1000;
-        if (s_trace)
-        {
-            _warnings.Add("a begin frame follows the frame: the page shows a picture that moves");
-        }
-    }
-
-    // Lets the milliseconds go by until the time that Stopwatch.GetTimestamp gives; where it is past, it does not wait. The loop turns as
-    // fast as it can meanwhile, and gives CEF its turns (a loop that is not busy leaves CEF to its own timer, which is far too long).
-    private static async Task WaitUntilAsync(long timestamp)
-    {
-        if (Stopwatch.GetTimestamp() >= timestamp)
-        {
-            return;
-        }
-
-        using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
-        while (Stopwatch.GetTimestamp() < timestamp)
-        {
-            await Task.Yield();
-        }
-    }
-
     // Run the page's animation callbacks before requesting the compositor capture. A restarted
     // browser can drop an in-flight update, so its caller repeats the barrier after recovery.
     private async Task<bool> RunBarrierAsync(Stopwatch deadline, CancellationToken ct)
     {
         Task<JsonElement> barrier = EvaluateAsync(BarrierScript, awaitPromise: true, ct);
-        // Only a page that shows a picture that moves can be stuck by it (see PrepareNextFrameAsync), and only that page is looked after: a frame
+        // Only a page with a picture that moves can be stuck by one that the browser animates, and only that page is looked after: a frame
         // of any other page that takes long is a slow one, which no restart would help. A frame of a page takes milliseconds, so one that is
         // not over by now is stuck, unless the page is a slow one, which shows in the longest barrier it has had.
         long stuckAfter = !_movingPicture || s_stuckAfterMilliseconds == 0
@@ -2311,7 +2314,7 @@ internal sealed class PageSession : IPageEvents
     private unsafe void CreateBrowser()
     {
         // Frames as textures of the GPU, where the host wants them and this system has a way to share them. Without a way CEF is not
-        // told to make them; ordinary pages come to OnPaint, and pages with moving pictures are captured through DevTools.
+        // told to make them, and the frames come to OnPaint.
         if (_options.SharedTextures)
         {
             _exporter = SharedTextureExporters.TryCreate(out _sharedTextureNote);
@@ -2631,12 +2634,12 @@ internal sealed class PageSession : IPageEvents
         string mime = PageFiles.GetMimeType(path);
         if (_movingPicture
             || !(mime.StartsWith("image/", StringComparison.Ordinal) || mime == "application/octet-stream")
-            || !MovingPicture.IsMoving(path))
+            || MovingPicture.MovingType(path) is null)
         {
             return;
         }
 
         _movingPicture = true;
-        WorkerLog.Information($"The page shows a picture that moves ({Path.GetFileName(path)}): its frames are drawn with the care that one needs (#5826).");
+        WorkerLog.Information($"The page has a picture that moves ({Path.GetFileName(path)}): its browser is got going again where it gets stuck (#5826).");
     }
 }

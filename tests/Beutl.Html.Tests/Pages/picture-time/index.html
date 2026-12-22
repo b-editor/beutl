@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  img { position: absolute; top: 0; width: 20px; height: 20px; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<!-- Each picture is a solid color that goes on to the next after its own time; the letters and milliseconds are:
+     clip.gif R100 G200 B100 Y300 M100, two rounds; clip.webp R100 G100 B100, three rounds; clip.png (APNG) G150 B150 R150, for ever;
+     zero.gif R G B, which ask for 0, 10 and 0 ms, for ever; other.gif C100 W100, for ever; the data: one W100 C100, for ever. -->
+<img id="gif" src="clip.gif" style="left: 0">
+<div data-start="1"><img src="clip.gif" style="left: 20px"></div>
+<div data-start="0.5"><p><img src="clip.webp" style="left: 40px"></p></div>
+<img data-start="0.2" src="clip.png" style="left: 60px">
+<img src="data:image/gif;base64,R0lGODlhBAAEAIEAAP///wAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAABAAEAAAICQABCBxIsCCAgAAh+QQBCgABACwAAAAABAAEAIEA//8AAAAAAAAAAAAICQABCBxIsCCAgAA7" style="left: 80px">
+<img src="still.png" style="left: 100px">
+<img src="zero.gif" style="left: 120px">
+<script>
+  // mode: what the seek does besides nothing: change (the first picture gets another src as the time goes on, and is set at every seek).
+  var mode = window.__hyperframes.getVariables().mode;
+  var gif = document.getElementById('gif');
+  // What the worker asks for the files of the page: a seek says so in the console, which a frame reports.
+  var asked = [];
+  var ask = window.fetch;
+  window.fetch = function (url, options) {
+    var text = String(url);
+    var name = text.indexOf('data:') === 0 ? text.split(';')[0] : text.split('/').pop();
+    // The still pictures that the worker makes are PNGs of its own, which are not files of the page.
+    if (name !== 'data:image/png') asked.push(((options && options.method) || 'GET') + ' ' + name);
+    return ask.apply(this, arguments);
+  };
+  window.__hf = {
+    duration: 100,
+    seek: function (t) {
+      if (mode === 'change') gif.src = t < 1 ? 'clip.gif' : t < 2 ? 'other.gif' : 'still.png';
+      if (asked.length) console.error('asked: ' + asked.join(', '));
+    }
+  };
+</script>
+</body>
+</html>

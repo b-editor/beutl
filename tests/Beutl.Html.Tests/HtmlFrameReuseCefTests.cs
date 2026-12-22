@@ -112,8 +112,8 @@ public sealed class HtmlFrameReuseCefTests
             if (mode === 'observer') {
               new ResizeObserver(function () { }).observe(box);
             }
-            // A picture that may move by its own clock, whichever way the page names it. It is named and not drawn: a page that draws one
-            // is held by the browser, which does not run an animation frame for a picture that moves after the page has been left alone.
+            // A picture that may move, whichever way the page names it. An <img> of one is given the still picture of the time, so that it can
+            // be told; named in another way it is the browser's to animate, by its own clock.
             var ghost = document.getElementById('ghost');
             var picture = function (html) { ghost.insertAdjacentHTML('beforeend', html); };
             var sheetOf = function (css, media) {
@@ -124,6 +124,7 @@ public sealed class HtmlFrameReuseCefTests
               return style;
             };
             if (mode === 'webp') picture('<img src="anim.webp" width="40" height="40">');
+            if (mode === 'shown') root.insertAdjacentHTML('beforeend', '<img src="anim.webp" width="40" height="40" style="position:absolute;left:60px;top:40px">');
             if (mode === 'avif') picture('<img src="still.avif" width="40" height="40">');
             if (mode === 'srcset') picture('<img srcset="anim.webp 1x" width="40" height="40">');
             if (mode === 'picture') picture('<picture><source srcset="anim.webp" type="image/webp"><img src="still.png" width="40" height="40"></picture>');
@@ -247,8 +248,11 @@ public sealed class HtmlFrameReuseCefTests
         yield return new Case("target", [0, 0.1, 0.2, 0.3], 2);
         // A loop of animation frames that puts the time that the seek stored into the document: moving, holding, moving again.
         yield return new Case("loop", [0, 0.5, 1, 1.1, 1.2, 1.4, 1.6], 0);
-        // A picture that may be animated, named in every way a page can name one: its frames are drawn every time.
-        foreach (string mode in new[] { "webp", "avif", "srcset", "picture", "svgimage", "cssurl", "inlineurl", "importurl" })
+        // A picture that moves in the src of an <img> (two of 50 ms) is a still one of the time, so the page is as it was while that one stays.
+        yield return new Case("webp", [0, 0.2, 0.4], 2);
+        yield return new Case("shown", [0, 0.02, 0.06, 0.08, 0.1], 2);
+        // A picture that may be animated, named in every other way a page can name one: its frames are drawn every time.
+        foreach (string mode in new[] { "avif", "srcset", "picture", "svgimage", "cssurl", "inlineurl", "importurl" })
         {
             yield return new Case(mode, [0, 0.2, 0.4], 0, OwnClock: true);
         }

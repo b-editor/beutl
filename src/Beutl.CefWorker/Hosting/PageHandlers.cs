@@ -541,13 +541,15 @@ internal sealed unsafe class PageResourceRequestHandler : CefHandler<cef_resourc
             }
             else
             {
+                // A HEAD asks what a file is, as the helper of PageSession does of a picture, and is answered without its bytes.
+                bool head = CefObjects.Consume(request->get_method(request)) == "HEAD";
                 string? path = events.Files.Resolve(url!);
-                if (path is not null)
+                if (path is not null && !head)
                 {
                     events.OnFileServed(path);
                 }
 
-                handler = new FileResourceHandler(path);
+                handler = new FileResourceHandler(path, head);
             }
 
             // The handler lives as long as CEF keeps its reference; the one it started with is handed over.

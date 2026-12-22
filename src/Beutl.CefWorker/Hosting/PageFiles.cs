@@ -200,14 +200,18 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         "frame-src 'self' data: blob:; worker-src 'self' blob:; form-action 'none'; base-uri 'self'";
 
     private readonly string? _path;
+    private readonly bool _head;
     private readonly PageBackdrop? _backdrop;
     private Stream? _stream;
     private long _length;
     private int _status = 200;
+    // The media type of a file that is a picture that moves, which the answer to a HEAD says.
+    private string? _movingPictureType;
 
-    public FileResourceHandler(string? path)
+    public FileResourceHandler(string? path, bool head = false)
     {
         _path = path;
+        _head = head;
     }
 
     /// <summary>Answers with the picture that was handed over as what is behind the clips, which is read where it lies in memory.</summary>
@@ -247,6 +251,12 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
 
         if (_path is not null && File.Exists(_path))
         {
+            if (_head)
+            {
+                _movingPictureType = MovingPicture.MovingType(_path);
+                return;
+            }
+
             try
             {
                 _stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -283,6 +293,11 @@ internal sealed unsafe class FileResourceHandler : CefHandler<cef_resource_handl
         Header(response, "Content-Security-Policy", ContentSecurityPolicy);
         Header(response, "Cache-Control", "no-store");
         Header(response, "X-Content-Type-Options", "nosniff");
+        if (handler._movingPictureType is { } moving)
+        {
+            Header(response, "X-Beutl-Moving-Picture", moving);
+        }
+
         *responseLength = handler._length;
         CefObjects.Release(response);
     }
