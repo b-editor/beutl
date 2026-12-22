@@ -1065,6 +1065,11 @@ internal sealed class PageSession : IPageEvents
     private static readonly int s_stuckAfterMilliseconds =
         int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_STUCK_MS"), out int stuckAfter) && stuckAfter >= 0 ? stuckAfter : 250;
 
+    // BEUTL_CEF_TEST_DROP_REFRESHES=<n> makes the frames that answer the first n requests for the browser's frame of each render be
+    // ignored, as CEF sends none when it drops a request; the tests use it to tell how the worker waits again.
+    private static readonly int s_dropRefreshes =
+        int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_TEST_DROP_REFRESHES"), out int drops) && drops > 0 ? drops : 0;
+
     // The interval before the extra begin frame on pages with animated images. Tests can extend it to close a page mid-frame.
     private static readonly long s_captureGapTicks =
         (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
@@ -1112,6 +1117,8 @@ internal sealed class PageSession : IPageEvents
     private volatile bool _movingPicture;
     // The next seek waits for the extra begin frame requested by PrepareNextFrameAsync.
     private long _quietAt;
+    // While positive, frames that come are ignored, as CEF sends none when it drops a request for the frame (see s_dropRefreshes).
+    private int _testDropPaints;
     private long _slowestBarrierMilliseconds;
 
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
@@ -1951,25 +1958,59 @@ internal sealed class PageSession : IPageEvents
 
         // A page that does not show a picture that moves has no begin frame after its frame,
         // so asking for the frame it holds gives its current pixels. A dropped request is retried.
-        while (true)
+        // The capture request of a page can be dropped soon after another capture, so the first wait is short
+        // and each one after it twice as long, up to a quarter of a second, for every page that refreshes.
+        double wait = 25;
+        int drop = s_dropRefreshes;
+        try
         {
-            _paint = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            RequestRefresh();
-            try
+            while (true)
             {
-                await WaitAsync(_paint.Task, ct, TimeSpan.FromMilliseconds(250), "a frame");
-                // The frames that come now are not for anybody: they are lent and gone.
-                _paint = null;
-                return;
+                var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _paint = waiter;
+                _testDropPaints = drop;
+                if (drop > 0)
+                {
+                    drop--;
+                }
+
+                RequestRefresh();
+                try
+                {
+                    await WaitAsync(waiter.Task, ct, TimeSpan.FromMilliseconds(wait), "a frame");
+                    // The frames that come now are not for anybody: they are lent and gone.
+                    _paint = null;
+                    return;
+                }
+                catch (TimeoutException) when (deadline.Elapsed < _options.FrameTimeout)
+                {
+                    // A capture that is slow and not dropped can have answered after the wait ran out and before this code ran. That answer
+                    // is the frame that was asked for: take it instead of asking again, which would copy two frames for one render into textures.
+                    if (waiter.Task.IsCompleted)
+                    {
+                        await waiter.Task;
+                        _paint = null;
+                        return;
+                    }
+
+                    _paint = null;
+                    RequestFrame();
+                    if (s_trace)
+                    {
+                        _warnings.Add($"the browser's frame did not come within {wait} ms; it was asked for again");
+                    }
+
+                    wait = Math.Min(250, wait * 2);
+                }
+                catch (TimeoutException)
+                {
+                    throw new TimeoutException($"The page did not paint within {_options.FrameTimeout.TotalSeconds:0.#} seconds.");
+                }
             }
-            catch (TimeoutException) when (deadline.Elapsed < _options.FrameTimeout)
-            {
-                RequestFrame();
-            }
-            catch (TimeoutException)
-            {
-                throw new TimeoutException($"The page did not paint within {_options.FrameTimeout.TotalSeconds:0.#} seconds.");
-            }
+        }
+        finally
+        {
+            _testDropPaints = 0;
         }
     }
 
@@ -2397,7 +2438,7 @@ internal sealed class PageSession : IPageEvents
 
         // A second callback can arrive before the continuation of the first one clears _paint.
         // Leave a completed frame alone, just as OnAcceleratedPaint does.
-        if (_target == 0 || _paint is not { Task.IsCompleted: false })
+        if (_testDropPaints > 0 || _target == 0 || _paint is not { Task.IsCompleted: false })
         {
             return;
         }
@@ -2424,7 +2465,7 @@ internal sealed class PageSession : IPageEvents
 
         // The frames that come while nobody waits (the begin frames of the barrier, a repeat of the one that was taken, an extra one at the
         // start) are lent and gone: nothing to keep, and copying them would make a texture each for nothing.
-        if (_target == 0 || _paint is not { Task.IsCompleted: false } || _exporter is not { } exporter)
+        if (_testDropPaints > 0 || _target == 0 || _paint is not { Task.IsCompleted: false } || _exporter is not { } exporter)
         {
             return;
         }

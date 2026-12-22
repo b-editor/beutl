@@ -161,8 +161,9 @@ The worker looks after a page that shows such a picture, and only that page. It 
 but its own files and data it carries itself, so a picture that moves is one of the files, and its format says so (a GIF with a second
 picture, a WebP with the animation flag of its header, a PNG with an animation control before its data, an AVIF with the brand `avis`).
 A picture that a page builds as it runs, or that it carries as a `data:` URL, is not told, and its page is drawn as every other is. Every
-other page is left as it was, because what is done for a picture costs a page without one: with the extra begin frame and the waits below
-on every page, frames drawn in a row (1280x720, Apple M3) took 50 % longer on average for a page whose seek moves a box (4.8 ms to
+other page is left as it was for the begin frame, the waits before the next render and the restart, because what is done for a picture
+costs a page without one: with the extra begin frame and the waits below on every page, frames drawn in a row (1280x720, Apple M3)
+took 50 % longer on average for a page whose seek moves a box (4.8 ms to
 7.2 ms, and the 95th percentile of a frame went from 5 ms to 30 ms, for a begin frame with nothing to draw makes the next ones wait for
 the browser's pacing), 2.3 times as long for a page of gradients and shadows, and 7.9 times for a page with a loop of animation frames of
 its own (4.8 ms to 38 ms).
@@ -189,13 +190,15 @@ page. That happens once for a barrier, and the time the barrier then takes is re
 on). The page sees its visibility change. `BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off, which `HtmlAnimatedPictureCefTests` use
 to tell the two apart.
 
-The request for the pixels (`Invalidate`) is the other thing the picture changes. The capture of the browser's frames can drop a request
+The request for the pixels (`Invalidate`) is another care that every page gets. The capture of the browser's frames can drop a request
 that comes soon after another capture, and then sends nothing until a begin frame has drawn something, which made one frame in thirty wait
 a quarter of a second for a page with a picture that moves (and one in a hundred for a page with a loop of animation frames of its own).
-For a page with a picture that moves the wait now starts at 25 ms and doubles up to 250 ms; every other page waits 250 ms, as it always did,
-because a capture that is slow and not dropped answers a request that was made twice with two frames, which a page that is drawn to
-textures copies twice. A capture that is still on its way when the next request is made comes back as the frame before (about once in
-three thousand frames drawn in a row, before the render waited for it), which is what the 4 ms are for.
+The wait for a capture now starts at 25 ms for every page that refreshes its frame and doubles up to 250 ms. A capture that is slow and not dropped can answer
+after the wait has run out and before the worker retries; that frame is taken as the one that was asked for instead of asking again,
+which would copy two frames for one render into textures (a test of the shared textures counts the copies, and failed now and then on
+Windows). A capture that is still on its way when the next request is made comes back as the frame before (about once in three thousand
+frames drawn in a row, before the render waited for it), which is what the 4 ms are for. `BEUTL_CEF_TEST_DROP_REFRESHES=<n>` makes the
+worker ignore the frames that answer the first n requests of each render, which `HtmlRefreshBackoffCefTests` use to tell the waits apart.
 
 ### Several renders at once
 

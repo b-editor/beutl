@@ -7,7 +7,8 @@ namespace Beutl.Html.Tests;
 /// A page that shows a GIF or a WebP that moves is drawn in the time of any other page, whether or not the page was left alone before the
 /// frame (#5826): its browser used to wait for the whole frame timeout for the first frame after a pause. What keeps the browser from
 /// getting stuck, and what gets it going again where it is stuck anyway, are tested apart, with <c>BEUTL_CEF_STUCK_MS=0</c> turning the
-/// second off for the first. Only a page that shows such a picture is looked after: every other page is drawn as it always was.
+/// second off for the first. Only a page that shows such a picture gets the begin frame, the waits and the restart: every other page is
+/// drawn as it always was, except that a request for its frame also waits 25 ms first (#5881).
 /// </summary>
 [TestFixture]
 [NonParallelizable]
