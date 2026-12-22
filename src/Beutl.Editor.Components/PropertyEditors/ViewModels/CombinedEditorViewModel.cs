@@ -14,9 +14,9 @@ using Reactive.Bindings.Extensions;
 namespace Beutl.Editor.Components.PropertyEditors.ViewModels;
 
 // The row of the two or three properties that CombinedEditorAttribute joins, shown as the one TValue they make and edited
-// as TEdit. Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's keyframe
-// commands run on all of them. While PropertyPair says they stand apart the row cannot stand for them, so each takes a row
-// of its own.
+// as TEdit. Each property keeps its own value and keyframes: an editor of each reads and writes the values, and the row's
+// keyframe commands run on all of them. While PropertyPair says they stand apart the row cannot stand for them, so each
+// takes a row of its own.
 public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorViewModel<TValue, T, TEdit>
     where T : struct, INumber<T>
     where TValue : struct

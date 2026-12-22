@@ -460,9 +460,9 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair
     private static Easing CopyOf(Easing easing)
         => easing.Copy();
 
-    // The joined value of the properties' values, in the order of the properties.
     public static T Component(TValue value, int index) => s_set.Components[index].Get(value);
 
+    // The joined value of the properties' values, in the order of the properties.
     public static TValue Compose(T[] values)
     {
         TValue value = default;
