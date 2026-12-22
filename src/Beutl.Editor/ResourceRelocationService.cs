@@ -280,6 +280,8 @@ public class ResourceRelocationService
             // Keep the original fingerprint until the whole scene graph is pruned;
             // other media kinds can still refer to the old URI while remaining offline.
             scene.RemoveMediaFingerprint(newUri.AbsoluteUri);
+            // What the scene remembers of the parts of the file goes with it.
+            scene.SourceParts.Move(originalUri, newUri);
         }
     }
 

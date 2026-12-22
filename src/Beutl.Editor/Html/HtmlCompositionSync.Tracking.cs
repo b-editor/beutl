@@ -94,6 +94,12 @@ internal sealed partial class HtmlCompositionSync
             {
                 _placements.Remove(path, out retired);
                 _reloadPaths.Remove(path);
+                // What the scene remembers of the composition goes with its last element, so that adding it again gives all of its
+                // clips. It is set aside for the elements that undo or redo may bring back.
+                if (_scene.SourceParts.Remove(path) is { } parts)
+                {
+                    _retiredParts[path] = parts;
+                }
             }
 
             retired?.Watcher?.Dispose();
@@ -131,6 +137,12 @@ internal sealed partial class HtmlCompositionSync
         Placement placement = EnsurePlacement(path);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
+        // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
+        if (placement.LastText is null)
+        {
+            _scene.SourceParts.Add(path, PartOf(tie.ClipId.Value!, HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound));
+        }
+
         void Start(object? sender, EventArgs e) => Mark(element, DirtyKinds.Start);
         void Length(object? sender, EventArgs e) => Mark(element, DirtyKinds.Length);
         void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
@@ -329,6 +341,13 @@ internal sealed partial class HtmlCompositionSync
 
             var placement = new Placement(path);
             _placements[path] = placement;
+            // What was remembered of a composition comes back with the elements that undo or redo puts back; a composition that
+            // is added otherwise is new to the scene.
+            if (_retiredParts.Remove(path, out IReadOnlyCollection<string>? parts) && HistoryReplay.IsReplaying)
+            {
+                _scene.SourceParts.Set(path, parts);
+            }
+
             if (Watches)
             {
                 placement.Watcher = TryWatch(path);

@@ -182,14 +182,16 @@ public sealed partial class Reconciler(Media.FontManager fonts)
     }
 
     // readFromFiles says the desired document was read from the scene's own files; see DocumentAdapter.Write. honorLocks false
-    // lets the user's own reload change locked elements, which no agent edit may.
+    // lets the user's own reload change locked elements, which no agent edit may. written runs once the document is in the scene,
+    // for what comes from the files and is no part of the document.
     internal ReconcileResult ApplyFromCurrent(
         IEditingSession session,
         Func<(JsonObject Desired, IReadOnlySet<Guid>? KnownNewIds)> resolve,
         string historyName,
         CancellationToken cancellationToken,
         bool readFromFiles = false,
-        bool honorLocks = true)
+        bool honorLocks = true,
+        Action? written = null)
     {
         return session.EditOnSession(() =>
         {
@@ -197,7 +199,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
             {
                 (JsonObject desired, IReadOnlySet<Guid>? knownNewIds) = resolve();
                 return ApplyCore(
-                    session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks);
+                    session, desired, knownNewIds, historyName: historyName, readFromFiles: readFromFiles, honorLocks: honorLocks,
+                    written: written);
             }
         }, cancellationToken);
     }
@@ -232,7 +235,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
         string historyName = DefaultHistoryName,
         bool readFromFiles = false,
         bool honorLocks = true,
-        bool keepIdsByName = false)
+        bool keepIdsByName = false,
+        Action? written = null)
     {
         JsonObject desiredDocument;
         ReconcilePlan plan;
@@ -259,6 +263,8 @@ public sealed partial class Reconciler(Media.FontManager fonts)
                 {
                     session.Documents.Write(session.Root, desiredDocument, readFromFiles);
                 }
+
+                written?.Invoke();
 
                 if (splitsCompositions && session.Root is Scene composed)
                 {

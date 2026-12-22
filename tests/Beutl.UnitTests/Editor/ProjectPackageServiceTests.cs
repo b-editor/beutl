@@ -99,6 +99,41 @@ public class ProjectPackageServiceTests
         });
     }
 
+    // A page whose clips are elements is remembered by its path, which the package must give as its own.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ExportAsync_KeepsWhatTheSceneRemembersOfAPageUnderThePackagedPath(bool pageOutsideProject)
+    {
+        string pageDirectory = pageOutsideProject ? Path.Combine(_testDir, "elsewhere") : _projectDir;
+        Directory.CreateDirectory(pageDirectory);
+        string page = Path.Combine(pageDirectory, "film.html");
+        File.WriteAllText(page, "<!doctype html><html><body></body></html>");
+        Project project = CreateAndSaveTestProjectWithItems();
+        Scene scene = project.Items.OfType<Scene>().Single();
+        var element = new Element { Uri = new Uri(Path.Combine(_projectDir, "page.belm")), Length = { Value = MediaTime.FromSeconds(1) } };
+        element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(page) }, ClipId = { Value = string.Empty } });
+        scene.Children.Add(element);
+        scene.SourceParts.Set(page, [string.Empty, "deleted"]);
+        // What no element of the scene is tied to any longer, which names a folder of this machine.
+        scene.SourceParts.Set(Path.Combine(_testDir, "gone", "old.html"), [string.Empty]);
+        CoreSerializer.StoreToUri(project, project.Uri!);
+        string package = Path.Combine(_exportDir, "test.zip");
+
+        ExportResult result = await ProjectPackageService.Current.ExportAsync(project, TestFonts.Manager, new Beutl.Media.Decoding.DecoderRegistry(new()), package);
+
+        ZipFile.ExtractToDirectory(package, _importDir);
+        Project opened = CoreSerializer.RestoreFromUri<Project>(new Uri(Path.Combine(_importDir, "test_with_items.bep")));
+        Scene openedScene = opened.Items.OfType<Scene>().Single();
+        string openedPage = openedScene.Children.Single().Objects.OfType<HtmlClip>().Single().Source.Value!.Uri.LocalPath;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Success, Is.True);
+            Assert.That(openedPage, Does.StartWith(_importDir));
+            Assert.That(openedScene.SourceParts.Paths, Is.EqualTo(new[] { openedPage }));
+            Assert.That(openedScene.SourceParts.Contains(openedPage, "deleted"), Is.True);
+        }
+    }
+
     [Test]
     public async Task ExportAsync_WithCancellation_ThrowsOperationCanceledException()
     {

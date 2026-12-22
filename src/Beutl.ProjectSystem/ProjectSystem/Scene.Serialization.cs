@@ -54,6 +54,9 @@ public partial class Scene
     private Uri? GetMediaFingerprintFileUri()
         => Uri is { IsFile: true } uri ? UriHelper.CreateFromPath(MediaFingerprintFile.GetPath(uri.LocalPath)) : null;
 
+    // What the scene remembers of the source files whose parts are elements, so that a deleted part is not made again.
+    internal SourcePartMemory SourceParts { get; } = new();
+
     // A file session can restrict a project save to changed sidecars. Other saves, including copies, write all.
     internal Func<Element, bool>? ShouldSaveElement { get; set; }
 
@@ -72,6 +75,12 @@ public partial class Scene
         }
 
         Recovery.WriteMetadata(context);
+
+        // A document that holds the elements too, such as the one an agent reads and edits, is not the scene's file.
+        if (!context.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects))
+        {
+            SourceParts.Write(context);
+        }
 
         if (context.Mode.HasFlag(CoreSerializationMode.SaveReferencedObjects))
         {
@@ -179,6 +188,11 @@ public partial class Scene
         }
 
         Recovery.ReadMetadata(context);
+        if (!context.Mode.HasFlag(CoreSerializationMode.EmbedReferencedObjects))
+        {
+            SourceParts.Read(context);
+        }
+
         // Read here rather than by the serializer, which would fail the whole scene on a missing or unreadable file.
         MediaFingerprintFile = MediaFingerprintFile.Load(
             context.GetValue<JsonNode>(MediaFingerprintFile.SceneProperty), context.BaseUri);
