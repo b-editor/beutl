@@ -428,9 +428,9 @@ internal sealed partial class CloudStorageViewModel : IFileBrowserStorageDropTar
 
     internal static string SafeTransferName(string name)
     {
-        string safe = string.Concat(name.Select(c => c < 32 || "<>:\"/\\|?*".Contains(c) ? '_' : c)).Trim().TrimEnd('.');
+        string safe = string.Concat(name.Select(c => PortableFileName.IsInvalidCharacter(c) ? '_' : c)).Trim().TrimEnd('.');
         if (safe.Length == 0 || safe is "." or "..") safe = "file";
-        if (new[] { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" }.Contains(Path.GetFileNameWithoutExtension(safe), StringComparer.OrdinalIgnoreCase)) safe = "_" + safe;
+        if (PortableFileName.IsWindowsReservedName(safe)) safe = "_" + safe;
         if (Encoding.UTF8.GetByteCount(safe) <= 200) return safe;
         string extension = Path.GetExtension(safe);
         if (Encoding.UTF8.GetByteCount(extension) > 30) extension = "";
