@@ -267,7 +267,7 @@ public sealed class CombinedEditorTests
         history.History.Commit();
         int before = history.History.UndoCount;
 
-        Assert.That(combined.PreviewEdit((10, 20)), Is.EqualTo((10f, 20f)));
+        Assert.That(combined.PreviewEdit((10, 20), new ValueEditRequest { Relative = true }), Is.EqualTo((10f, 20f)));
         combined.ConfirmEdit((1, 2), (10, 20));
 
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((10f, 20f)));
@@ -313,7 +313,7 @@ public sealed class CombinedEditorTests
         using CombinedEditorViewModel<float, (float, float)> combined = CreateCombined(shape);
         combined.Accept(Services(history.History));
 
-        Assert.That(combined.PreviewEdit((-5, 7)), Is.EqualTo((0f, 7f)));
+        Assert.That(combined.PreviewEdit((-5, 7), new ValueEditRequest { Relative = true }), Is.EqualTo((0f, 7f)));
         Assert.That((shape.Width.Value, shape.Height.Value), Is.EqualTo((0f, 7f)));
     }
 
@@ -435,7 +435,7 @@ public sealed class CombinedEditorTests
 
         scope.Time.Value = MediaTime.FromSeconds(2);
         Assert.That(combined.IsAtKeyFrame.Value, Is.True);
-        combined.PreviewEdit((7, 8));
+        combined.PreviewEdit((7, 8), new ValueEditRequest { Relative = true });
 
         Assert.That(transform.X.GetKeyFrameAnimation()!.KeyFrames.Select(k => k.Value), Is.EqualTo(new[] { 0f, 7f }));
         Assert.That(transform.Y.GetKeyFrameAnimation()!.KeyFrames.Select(k => k.Value), Is.EqualTo(new[] { 0f, 8f }));
@@ -460,7 +460,7 @@ public sealed class CombinedEditorTests
 
         Assert.That(scope.Time.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
         Assert.That(combined.IsAtKeyFrame.Value, Is.True);
-        combined.PreviewEdit((7, 8));
+        combined.PreviewEdit((7, 8), new ValueEditRequest { Relative = true });
         Assert.That(transform.Y.GetKeyFrameAnimation()!.KeyFrames.Select(k => k.Value), Is.EqualTo(new[] { 0f, 8f }));
     }
 
@@ -1296,7 +1296,7 @@ public sealed class CombinedEditorTests
         history.History.Commit();
         int before = history.History.UndoCount;
 
-        Assert.That(combined.PreviewEdit((10, 20, 30)), Is.EqualTo((10f, 20f, 30f)));
+        Assert.That(combined.PreviewEdit((10, 20, 30), new ValueEditRequest { Relative = true }), Is.EqualTo((10f, 20f, 30f)));
         combined.ConfirmEdit((1, 2, 3), (10, 20, 30));
 
         Assert.That(Rotation(transform), Is.EqualTo((10f, 20f, 30f)));

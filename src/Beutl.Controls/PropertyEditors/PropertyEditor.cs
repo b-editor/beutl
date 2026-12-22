@@ -140,7 +140,8 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         CompositeDisposable connection = ConnectConfirmedValue(context, valueProperty);
         this.AddDisposableHandler(
                 ValueChangedEvent,
-                (_, _) => SetValue(valueProperty, PreviewEdit(context, AvaloniaObjectExtensions.GetValue(this, valueProperty), relative?.Invoke() ?? false)))
+                (_, _) => SetValue(valueProperty, PreviewEdit(context, AvaloniaObjectExtensions.GetValue(this, valueProperty),
+                    new ValueEditRequest { Relative = relative?.Invoke() ?? false })))
             .DisposeWith(connection);
         return connection;
     }
@@ -203,25 +204,11 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
             drag.Pointer.Capture(null);
     }
 
-    private protected TEdit PreviewEdit<TEdit>(IValueEditorContext<TEdit> context, TEdit value, bool relative)
+    private protected TEdit PreviewEdit<TEdit>(IValueEditorContext<TEdit> context, TEdit value, ValueEditRequest request)
     {
         using var drag = _dragSession?.Enter();
         HasUnconfirmedEdit = true;
-        return context.PreviewEdit(value, relative);
-    }
-
-    private protected TEdit PreviewEdit<TEdit>(IValueEditorContext<TEdit> context, TEdit value, bool relative, int editedComponents)
-    {
-        using var drag = _dragSession?.Enter();
-        HasUnconfirmedEdit = true;
-        return context.PreviewEdit(value, relative, editedComponents);
-    }
-
-    private protected TEdit PreviewFocusedEdit<TEdit>(IValueEditorContext<TEdit> context, TEdit value)
-    {
-        using var drag = _dragSession?.Enter();
-        HasUnconfirmedEdit = true;
-        return context.PreviewFocusedEdit(value);
+        return context.PreviewEdit(value, request);
     }
 
     // Hands the edits this editor confirms to the context, then runs afterConfirm.

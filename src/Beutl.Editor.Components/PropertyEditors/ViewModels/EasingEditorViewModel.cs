@@ -16,13 +16,11 @@ public sealed class EasingEditorViewModel<T>(IPropertyAdapter<T?> property) : Pr
 
     protected override T? FromEdit(Easing? edit) => edit as T;
 
-    public override Easing? PreviewEdit(Easing? value)
+    public override Easing? PreviewEdit(Easing? value, ValueEditRequest request)
     {
         // A validator may keep the current value, which raises no change to refresh the graph.
         return !IsDisposed && value is T newValue ? SetCurrentValueAndGetCoerced(newValue) : value;
     }
-
-    public override Easing? PreviewEdit(Easing? value, bool relative) => PreviewEdit(value);
 
     public override void ConfirmEdit(Easing? oldValue, Easing? newValue)
     {

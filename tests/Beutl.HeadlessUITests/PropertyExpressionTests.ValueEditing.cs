@@ -1,4 +1,5 @@
-﻿using System.Reactive.Linq;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reactive.Linq;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -128,9 +129,9 @@ public partial class PropertyExpressionTests
         using var scope = new ValueEditScope<Point>(new(100, 200), "new Point(Value.X * 12, Value.Y)");
         var context = (IValueEditorContext<(float, float)>)scope.Model;
 
-        Assert.That(context.PreviewEdit((1, 200), relative: false, editedComponents: 0b01), Is.EqualTo((12f, 200f)));
+        Assert.That(context.PreviewEdit((1, 200), new ValueEditRequest { EditedComponents = 0b01 }), Is.EqualTo((12f, 200f)));
         Assert.That(scope.Property.Value, Is.EqualTo(new Point(1, 200)));
-        var shown = context.PreviewEdit((12, 200), relative: false, editedComponents: 0b01);
+        var shown = context.PreviewEdit((12, 200), new ValueEditRequest { EditedComponents = 0b01 });
         Assert.That(shown, Is.EqualTo((144f, 200f)));
         Assert.That(scope.Property.Value, Is.EqualTo(new Point(12, 200)));
         Assert.That(scope.History.UndoCount, Is.Zero);
@@ -245,7 +246,7 @@ public partial class PropertyExpressionTests
         using var scope = new ValueEditScope<RelativePoint>(initial, "new RelativePoint(150, 250, RelativeUnit.Absolute)");
         var context = (IValueEditorContext<RelativePoint>)scope.Model;
 
-        var shown = context.PreviewEdit(new(150, 250, unit), relative: false, editedComponents: 0b01);
+        var shown = context.PreviewEdit(new(150, 250, unit), new ValueEditRequest { EditedComponents = 0b01 });
         Assert.That(scope.Property.Value, Is.EqualTo(new RelativePoint(150, 200, unit)));
         context.ConfirmEdit(shown, shown);
         Assert.That(scope.History.UndoCount, Is.EqualTo(1));
@@ -262,7 +263,7 @@ public partial class PropertyExpressionTests
         using var scope = new ValueEditScope<RelativeRect>(initial, "new RelativeRect(150, 250, 350, 450, RelativeUnit.Absolute)");
         var context = (IValueEditorContext<RelativeRect>)scope.Model;
 
-        var shown = context.PreviewEdit(new(150, 250, 350, 450, unit), relative: false, editedComponents: 0b1010);
+        var shown = context.PreviewEdit(new(150, 250, 350, 450, unit), new ValueEditRequest { EditedComponents = 0b1010 });
         Assert.That(scope.Property.Value, Is.EqualTo(new RelativeRect(100, 250, 300, 450, unit)));
         context.ConfirmEdit(shown, shown);
         Assert.That(scope.History.UndoCount, Is.EqualTo(1));
@@ -802,7 +803,7 @@ public partial class PropertyExpressionTests
         model.Accept(PropertyEditorTestHost.ServiceVisitor.For(history.History));
         Assert.That(model.SetExpression("new Point(150, 250)", out string? error), Is.True, error);
         int before = history.History.UndoCount;
-        Assert.That(model.PreviewEdit((155, 260)), Is.EqualTo((150f, 250f)));
+        Assert.That(model.PreviewEdit((155, 260), new ValueEditRequest { Relative = true }), Is.EqualTo((150f, 250f)));
         model.ConfirmEdit((150, 250), (150, 250));
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((105f, 210f)));
         Assert.That(history.History.UndoCount, Is.EqualTo(before + 1));
@@ -821,7 +822,7 @@ public partial class PropertyExpressionTests
         Assert.That(model.SetExpression("new Point(150, 250)", out string? error), Is.True, error);
         int before = history.History.UndoCount;
 
-        var shown = model.PreviewEdit((250, 250), relative: false, editedComponents: 0b11);
+        var shown = model.PreviewEdit((250, 250), new ValueEditRequest { EditedComponents = 0b11 });
         Assert.That(shown, Is.EqualTo((150f, 250f)));
         Assert.That((transform.X.Value, transform.Y.Value), Is.EqualTo((250f, 250f)));
         Assert.That(history.History.UndoCount, Is.EqualTo(before));
@@ -964,18 +965,8 @@ public partial class PropertyExpressionTests
         editor.Connect(context);
 
         editor.RaiseValueChanged(outer, 0b01);
-        Assert.That(context.LegacyPreview, Is.EqualTo(((10f, 50f), true)));
+        Assert.That(context.UnmaskedPreview, Is.EqualTo(((10f, 50f), true)));
         Assert.That(context.Previews, Is.EqualTo(new[] { (true, 0b10), (true, 0b01) }));
-    }
-
-    [Test]
-    public void The_default_component_preview_delegates_to_the_earlier_overload()
-    {
-        using var legacy = new LegacyValueContext<int>(Observable.Return(10));
-        IValueEditorContext<int> context = legacy;
-
-        Assert.That(context.PreviewEdit(20, relative: true, editedComponents: 0b01), Is.EqualTo(20));
-        Assert.That(legacy.LegacyPreview, Is.EqualTo((20, true)));
     }
 
     [AvaloniaTest]
@@ -992,7 +983,7 @@ public partial class PropertyExpressionTests
         box.SelectAll();
         host.Window.KeyTextInput("120");
         Assert.That(context.FocusedPreview, Is.EqualTo((120f, 200f)));
-        Assert.That(context.LegacyPreview, Is.Null);
+        Assert.That(context.UnmaskedPreview, Is.Null);
     }
 
     private static TextBox ComponentBox(Control editor, string part)
@@ -1043,20 +1034,26 @@ public partial class PropertyExpressionTests
     private static RecordingValueContext<TEdit> ShowExpressionWhileFocused<TEdit>(IValueEditorContext<TEdit> context)
         => new(context.EditValue, context.PreviewEdit, context.ConfirmEdit);
 
-    private class LegacyValueContext<TEdit>(IObservable<TEdit> editValue) : IValueEditorContext<TEdit>
+    private class TestValueContext<TEdit>(IObservable<TEdit> editValue) : IValueEditorContext<TEdit>
     {
         public IObservable<TEdit> EditValue => editValue;
         public PropertyEditorExtension Extension => PropertyEditorExtension.Instance;
-        public (TEdit Value, bool Relative)? LegacyPreview { get; private set; }
+        public (TEdit Value, bool Relative)? UnmaskedPreview { get; private set; }
         public int ConfirmCount { get; private set; }
 
-        public TEdit PreviewEdit(TEdit value) => PreviewEdit(value, relative: false);
-
-        public TEdit PreviewEdit(TEdit value, bool relative)
+        public virtual TEdit PreviewEdit(TEdit value, ValueEditRequest request)
         {
-            LegacyPreview = (value, relative);
+            UnmaskedPreview = (value, request.Relative);
             return value;
         }
+
+        public virtual bool TryGetFocusedEditValue([MaybeNullWhen(false)] out TEdit value)
+        {
+            value = default;
+            return false;
+        }
+
+        public TEdit GetIncrementValue(TEdit shown) => shown;
 
         public virtual void ConfirmEdit(TEdit oldValue, TEdit newValue) => ConfirmCount++;
 
@@ -1066,16 +1063,19 @@ public partial class PropertyExpressionTests
         public void WriteToJson(JsonObject json) { }
     }
 
+    // Records the previews that carry the edited components, and hands them to preview when given.
     private sealed class RecordingValueContext<TEdit>(
-        IObservable<TEdit> editValue, Func<TEdit, bool, int, TEdit>? preview = null, Action<TEdit, TEdit>? confirm = null)
-        : LegacyValueContext<TEdit>(editValue), IValueEditorContext<TEdit>
+        IObservable<TEdit> editValue, Func<TEdit, ValueEditRequest, TEdit>? preview = null, Action<TEdit, TEdit>? confirm = null)
+        : TestValueContext<TEdit>(editValue)
     {
         public List<(bool Relative, int Mask)> Previews { get; } = [];
 
-        public TEdit PreviewEdit(TEdit value, bool relative, int editedComponents)
+        public override TEdit PreviewEdit(TEdit value, ValueEditRequest request)
         {
-            Previews.Add((relative, editedComponents));
-            return preview is null ? value : preview(value, relative, editedComponents);
+            if (request.EditedComponents is not { } mask) return base.PreviewEdit(value, request);
+
+            Previews.Add((request.Relative, mask));
+            return preview is null ? value : preview(value, request);
         }
 
         public override void ConfirmEdit(TEdit oldValue, TEdit newValue)
@@ -1085,20 +1085,20 @@ public partial class PropertyExpressionTests
         }
     }
 
-    private sealed class FocusedPointContext : LegacyValueContext<(float, float)>, IValueEditorContext<(float, float)>
+    private sealed class FocusedPointContext() : TestValueContext<(float, float)>(Observable.Return((150f, 250f)))
     {
-        public FocusedPointContext() : base(Observable.Return((150f, 250f))) { }
-
         public (float, float) FocusedPreview { get; private set; } = (100, 200);
 
-        public bool TryGetFocusedEditValue(out (float, float) value)
+        public override bool TryGetFocusedEditValue(out (float, float) value)
         {
             value = FocusedPreview;
             return true;
         }
 
-        public (float, float) PreviewFocusedEdit((float, float) value)
+        public override (float, float) PreviewEdit((float, float) value, ValueEditRequest request)
         {
+            if (!request.Focused) return base.PreviewEdit(value, request);
+
             FocusedPreview = value;
             return (150, 250);
         }
