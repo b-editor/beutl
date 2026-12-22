@@ -333,7 +333,8 @@ internal sealed class HeadlessExtensionLoader : IAsyncDisposable
             bool isLibraryType;
             try
             {
-                isLibraryType = type.IsClass
+                isLibraryType = type.IsVisible
+                                && type.IsClass
                                 && !type.IsAbstract
                                 && !type.ContainsGenericParameters
                                 && type.GetConstructor(Type.EmptyTypes) is not null

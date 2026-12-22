@@ -81,6 +81,52 @@ public sealed class HeadlessExtensionTypesTests
     }
 
     [Test]
+    public async Task Throwing_constructors_and_internal_helpers_do_not_break_schema_or_effect_discovery()
+    {
+        const string assembly = "TypesTestDescribeFailures";
+        InstallCharacterPackage("Test.DescribeFailures", assembly, """
+            public sealed class ThrowingDrawable : TextBlock
+            {
+                public ThrowingDrawable() => throw new System.InvalidOperationException("needs the editor");
+            }
+
+            public sealed class ThrowingEffect : Beutl.Graphics.Effects.FilterEffect
+            {
+                public ThrowingEffect() => throw new System.InvalidOperationException("needs the editor");
+
+                public override Resource ToResource(Beutl.Composition.CompositionContext context) => new Resource();
+
+                public new sealed class Resource : Beutl.Graphics.Effects.FilterEffect.Resource
+                {
+                    protected override void ApplyTo(Beutl.Graphics.Effects.FilterEffectContext context) { }
+                }
+            }
+
+            internal sealed class HiddenDrawable : TextBlock
+            {
+                public HiddenDrawable() => ScanProperties<HiddenDrawable>();
+            }
+            """);
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        CapabilitySchema schema = (await CallAsync<CapabilitySchema>(server, "get_schema", new())).Value!;
+        ListEffectsResponse effects = (await CallAsync<ListEffectsResponse>(server, "list_effects", new())).Value!;
+        IInstalledExtensionPackages packages = server.Services.GetRequiredService<IInstalledExtensionPackages>();
+        TypeDescriptor drawable = schema.Types.Single(type => type.Type == "FakeCharacters.ThrowingDrawable");
+        TypeDescriptor effect = schema.Types.Single(type => type.Type == "FakeCharacters.ThrowingEffect");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(packages.Packages.Single().LoadFailure, Is.Null);
+            Assert.That(drawable.Properties, Is.Empty);
+            Assert.That(drawable.BaseFields, Is.Empty);
+            Assert.That(effect.Properties, Is.Empty);
+            Assert.That(effects.Effects.Select(item => item.Discriminator), Does.Contain(effect.Discriminator));
+            Assert.That(schema.Types.Select(type => type.Type), Has.None.EqualTo("FakeCharacters.HiddenDrawable"));
+        });
+    }
+
+    [Test]
     public async Task A_drawable_of_a_package_without_tools_opens_without_incidents_draws_and_round_trips()
     {
         // An extension that only adds a drawable, as PSD characters and focus lines do: no McpToolExtension in it.

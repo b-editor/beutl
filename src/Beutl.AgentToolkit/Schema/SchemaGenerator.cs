@@ -261,14 +261,36 @@ public sealed partial class SchemaGenerator
             }
         }
 
+        IReadOnlyList<FieldDescriptor> baseFields = [];
+        IReadOnlyList<PropertyDescriptor> properties = [];
+        if (includeProperties)
+        {
+            baseFields = TryInspect(() => CreateBaseFields(type));
+            properties = TryInspect(() => CreateProperties(type, concreteTypes));
+        }
+
         return new TypeDescriptor(
             type.FullName ?? type.Name,
             discriminator,
             category,
-            includeProperties ? CreateBaseFields(type) : [],
-            includeProperties ? CreateProperties(type, concreteTypes) : [],
+            baseFields,
+            properties,
             item?.DisplayName ?? (TypeRegistration.Types.Any(entry => entry.Type == type) ? type.Name : null),
             description);
+    }
+
+    // A package's constructor can need editor services that the host does not have; keep the type's
+    // metadata even when its fields and properties cannot be inspected here.
+    private static IReadOnlyList<T> TryInspect<T>(Func<IReadOnlyList<T>> inspect)
+    {
+        try
+        {
+            return inspect();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<FieldDescriptor> CreateBaseFields(Type type)
