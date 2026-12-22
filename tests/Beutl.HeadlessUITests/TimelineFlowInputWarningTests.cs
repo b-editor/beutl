@@ -247,6 +247,36 @@ public class TimelineFlowInputWarningTests
     }
 
     [AvaloniaTest]
+    public async Task ExtensionFlowOperatorWarning_MalformedMessageFallsBackSafely()
+    {
+        CultureInfo originalCulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+        try
+        {
+            using TimelineTestHost host = await TimelineTestHost.CreateAsync("flow-warning-extension-format",
+                MediaTime.FromSeconds(12));
+            var added = await host.Model.AddElementWithResultAsync(LibraryElementDescription.Create(
+                typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
+            Assert.That(added.IsSuccess, Is.True);
+            Element receiver = added.Items.Single().PrimaryElement;
+            ExtensionFlowOperator extension = receiver.Objects.OfType<ExtensionFlowOperator>().Single();
+            string fallback = string.Format(
+                CultureInfo.CurrentCulture,
+                MessageStrings.FlowInputMissingExtension,
+                TypeDisplayHelpers.GetLocalizedName(typeof(ExtensionFlowOperator)));
+
+            extension.MissingInputMessage = "Needs {1}";
+            Border clip = AssertWarning(host, receiver, fallback);
+
+            Assert.That(ToolTip.GetTip(clip), Is.EqualTo(fallback));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalCulture;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task ExtensionFlowOperatorWarning_FollowsModePropertyChanges()
     {
         CultureInfo originalCulture = CultureInfo.CurrentUICulture;
@@ -401,7 +431,7 @@ internal sealed partial class ExtensionFlowOperator : Beutl.Graphics.Drawable, I
 
     public FlowInputKind RequiredInput => Mode.Value == 0 ? FlowInputKind.None : FlowInputKind.Drawable;
 
-    public string MissingInputMessage => WarningMessage;
+    public string MissingInputMessage { get; set; } = WarningMessage;
 
     public new partial class Resource : Beutl.Graphics.Drawable.Resource
     {

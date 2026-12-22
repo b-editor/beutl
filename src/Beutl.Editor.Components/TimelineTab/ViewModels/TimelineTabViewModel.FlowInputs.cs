@@ -6,6 +6,7 @@ using Beutl.Graphics.Transitions;
 using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -26,8 +27,8 @@ public sealed partial class TimelineTabViewModel
         else if (element.Objects.Any(obj => obj is IFlowInputOperator))
         {
             IReadOnlyList<EngineObject> missing = FlowInputDiagnostics.FindMissingInputs(Scene, element);
-            warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj => string.Format(CultureInfo.CurrentCulture,
-                ((IFlowInputOperator)obj).MissingInputMessage, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
+            warning = missing.Count == 0 ? null : string.Join("\n\n", missing.Select(obj =>
+                FormatMissingInputMessage((IFlowInputOperator)obj, TypeDisplayHelpers.GetLocalizedName(obj.GetType()))));
             _flowInputWarnings.Add(element, warning);
         }
 
@@ -39,6 +40,25 @@ public sealed partial class TimelineTabViewModel
 
         string backendUnavailable = MessageStrings.Scene3DBackendUnavailable;
         return warning is null ? backendUnavailable : string.Join("\n\n", backendUnavailable, warning);
+    }
+
+    private string FormatMissingInputMessage(IFlowInputOperator inputOperator, string localizedName)
+    {
+        try
+        {
+            return string.Format(CultureInfo.CurrentCulture, inputOperator.MissingInputMessage, localizedName);
+        }
+        catch (FormatException ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Could not format the missing input message for {OperatorType}.",
+                inputOperator.GetType());
+            return string.Format(
+                CultureInfo.CurrentCulture,
+                MessageStrings.FlowInputMissingExtension,
+                localizedName);
+        }
     }
 
     private void TrackFlowInputWarnings()

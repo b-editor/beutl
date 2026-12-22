@@ -666,4 +666,7 @@ Kopie lokalne nadal można otworzyć.</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Eksport, zapis lub operacja kontroli wersji nadal używa plików projektu. Poczekaj na jej zakończenie i spróbuj ponownie.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} wymaga zgodnego wejścia.</value>
+  </data>
 </root>

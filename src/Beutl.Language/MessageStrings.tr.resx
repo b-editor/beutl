@@ -666,4 +666,7 @@ Yerel kopyaları yine de açabilirsiniz.</value>
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Bir dışa aktarma, kaydetme veya sürüm kontrolü işlemi hâlâ proje dosyalarını kullanıyor. Bitmesini bekleyin ve yeniden deneyin.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>{0} uyumlu bir girdi gerektirir.</value>
+  </data>
 </root>
