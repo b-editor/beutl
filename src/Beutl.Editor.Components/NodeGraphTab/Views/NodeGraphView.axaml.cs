@@ -287,7 +287,7 @@ public partial class NodeGraphView : UserControl
         if (DataContext is not NodeGraphViewModel viewModel)
             return;
 
-        Func<Type, bool> isAvailable = NodeGraphViewModel.GetNodeTypeFilter(viewModel.NodeGraph);
+        Func<Type, bool> isAvailable = NodeGraphMutationService.GetNodeTypeFilter(viewModel.NodeGraph);
         LibraryService? library = viewModel.EditorContext.GetService<LibraryService>();
         foreach (GraphNodeRegistry.BaseRegistryItem registry in NodeMenuCatalog.GetItems(library))
         {

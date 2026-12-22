@@ -6,13 +6,13 @@ namespace Beutl.Editor.Services;
 /// Mutation operations on a <see cref="GraphModel"/>: add/remove/move/rename
 /// nodes, connect/disconnect ports, and the dynamic-port flow unique to
 /// <see cref="GroupInput"/> / <see cref="GroupOutput"/>. Centralizes the
-/// validation branches (GroupInput uniqueness, cascade disconnects).
+/// validation branches (which nodes a graph takes, cascade disconnects).
 /// </summary>
 public interface INodeGraphMutationService
 {
     /// <summary>Adds <paramref name="node"/> at the given position. Returns false
-    /// (no commit) for a duplicate <see cref="GroupInput"/> / <see cref="GroupOutput"/>
-    /// in a <see cref="GraphGroup"/>; commits <c>AddNode</c> on success.</summary>
+    /// (no commit) for a node the graph does not take, such as a second <see cref="GroupInput"/>
+    /// in a <see cref="GraphGroup"/> or one outside a group; commits <c>AddNode</c> on success.</summary>
     bool AddNode(GraphModel graph, GraphNode node, double x, double y);
 
     /// <summary>Cascade-disconnects every connection touching
