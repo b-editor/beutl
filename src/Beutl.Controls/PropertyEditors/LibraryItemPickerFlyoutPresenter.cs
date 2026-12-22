@@ -49,7 +49,7 @@ public class PinnableLibraryItem(string displayName, bool isPinned, object userD
 public partial class LibraryItemPickerFlyoutPresenter : DraggablePickerFlyoutPresenter
 {
     // How many tiles a row of the tile view holds, which the arrow keys move by.
-    internal const int TileColumns = 2;
+    public const int TileColumns = 2;
 
     private const string SearchBoxPseudoClass = ":search-box";
     private const string IsBusyPseudoClass = ":busy";

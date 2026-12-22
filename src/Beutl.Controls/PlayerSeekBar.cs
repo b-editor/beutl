@@ -109,8 +109,7 @@ public sealed partial class PlayerSeekBar : Slider
         {
             IReadOnlyList<PlayerMarkerEntry> entries = change.GetNewValue<IReadOnlyList<PlayerMarkerEntry>?>() ?? [];
             _marks = [.. entries
-                .Where(entry => entry.Time.HasValue)
-                .Select(entry => new Mark(entry, entry.Time!.Value.ToSeconds(), new ImmutableSolidColorBrush(entry.Color)))];
+                .Select(entry => new Mark(entry, entry.Time.ToSeconds(), new ImmutableSolidColorBrush(entry.Color)))];
             _heldMarker = null;
             _hoveredMarker = null;
             RefreshTip();
@@ -222,7 +221,7 @@ public sealed partial class PlayerSeekBar : Slider
     {
         PlayerMarkerEntry? marker = FindMarker(x);
         SetHoveredMarker(marker);
-        double value = marker?.Time?.ToSeconds() ?? ValueAt(x);
+        double value = marker?.Time.ToSeconds() ?? ValueAt(x);
         if (!double.IsFinite(value))
             return;
 
@@ -245,7 +244,7 @@ public sealed partial class PlayerSeekBar : Slider
         // the bar.
         _reopenTip = true;
         PointerPoint point = e.GetCurrentPoint(this);
-        if (point.Properties.IsLeftButtonPressed && FindMarker(point.Position.X) is { Time: { } time } marker)
+        if (point.Properties.IsLeftButtonPressed && FindMarker(point.Position.X) is { Time: var time } marker)
         {
             _heldMarker = marker;
             SetHoveredMarker(marker);
@@ -262,7 +261,7 @@ public sealed partial class PlayerSeekBar : Slider
         {
             // A press on a mark keeps its marker's time until the pointer leaves the mark, so a click that slips a
             // pixel still lands on the marker.
-            if (_heldMarker is { Time: { } time } held && IsDragging && IsWithinReach(held, x))
+            if (_heldMarker is { Time: var time } held && IsDragging && IsWithinReach(held, x))
             {
                 SetCurrentValue(ValueProperty, time.ToSeconds());
             }

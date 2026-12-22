@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -66,6 +67,7 @@ public class LibraryItemPickerTileTests
                 Assert.That(tiles.IsEffectivelyVisible, Is.True);
                 Assert.That(Find(presenter, "PART_ListBox").IsEffectivelyVisible, Is.False);
                 Assert.That(FindToggle(presenter)!.IsEffectivelyVisible, Is.True);
+                Assert.That(((UniformGrid)tiles.ItemsPanelRoot!).Columns, Is.EqualTo(PickerColumns));
             });
 
             presenter.FocusInitialElement();
