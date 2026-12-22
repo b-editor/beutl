@@ -765,22 +765,24 @@ internal sealed partial class HtmlCompositionSync
         }
 
         foreach (var item in tied.Where(t => t.Content is HtmlElementContent.Page or HtmlElementContent.Drawn))
-        foreach (HtmlClip clip in item.Element.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value))
         {
-            var defaults = placement.Deferred.GetValueOrDefault(item.Element.Id.Value)?.Defaults ?? placement.Defaults;
-            // A variable whose value is still the default that the file had adopts the default it has now.
-            foreach (HtmlVariable variable in clip.Variables.ToArray())
+            foreach (HtmlClip clip in item.Element.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value))
             {
-                if (defaults.TryGetValue(variable.Name.Value, out JsonElement previous)
-                    && newDefaults.TryGetValue(variable.Name.Value, out JsonElement now)
-                    && !JsonEquals(previous, now)
-                    && Matches(variable, previous))
+                var defaults = placement.Deferred.GetValueOrDefault(item.Element.Id.Value)?.Defaults ?? placement.Defaults;
+                // A variable whose value is still the default that the file had adopts the default it has now.
+                foreach (HtmlVariable variable in clip.Variables.ToArray())
                 {
-                    clip.Variables.Remove(variable);
+                    if (defaults.TryGetValue(variable.Name.Value, out JsonElement previous)
+                        && newDefaults.TryGetValue(variable.Name.Value, out JsonElement now)
+                        && !JsonEquals(previous, now)
+                        && Matches(variable, previous))
+                    {
+                        clip.Variables.Remove(variable);
+                    }
                 }
-            }
 
-            clip.SyncVariables(declarations, removeUndeclared: true);
+                clip.SyncVariables(declarations, removeUndeclared: true);
+            }
         }
 
         // Deferred elements retain their previous dictionary until they accept the file.
