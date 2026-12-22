@@ -5,9 +5,11 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Extensibility;
+using Beutl.ViewModels;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using RectShape = Beutl.Graphics.Shapes.RectShape;
@@ -78,6 +80,47 @@ public sealed class LayerHeaderLayoutTests
         }
 
         menu.Hide();
+    }
+
+    // The narrow header's menu opens the color button's picker, so the color changes in one step and is remembered.
+    [AvaloniaTest]
+    public async Task A_color_from_the_handle_menu_takes_one_undo_step_and_joins_the_recent_colors()
+    {
+        await TestReset.ResetShellAsync();
+        using var host = await TimelineTestHost.CreateAsync(
+            "layer-header-color", MediaTime.FromSeconds(10),
+            [new ElementDescription(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2), 0,
+                new ElementSource.EngineObject(() => new RectShape()))]);
+        var palettes = new ColorPaletteService(new ColorPaletteServiceTests.TestPreferences());
+        ColorPaletteService.SetService(host.Window, palettes);
+        host.View.FindControl<Grid>("grid")!.ColumnDefinitions[0].Width = new GridLength(120);
+        HeadlessTestHelpers.Render(3);
+        LayerHeader header = host.View.GetVisualDescendants().OfType<LayerHeader>()
+            .First(h => h.DataContext is LayerHeaderViewModel { Number: 0 });
+        var model = (LayerHeaderViewModel)header.DataContext!;
+        HistoryManager history = ((EditViewModel)host.Model.EditorContext).HistoryManager;
+        int undoCount = history.UndoCount;
+        Border handle = header.FindControl<Border>("border")!;
+        var menu = (FAMenuFlyout)handle.ContextFlyout!;
+        menu.ShowAt(handle);
+        HeadlessTestHelpers.Render(2);
+
+        HeadlessTestHelpers.Click(
+            menu.Items.OfType<FAMenuFlyoutItem>().Single(item => item.Name == "ColorMenuItem"), move: true);
+        HeadlessTestHelpers.Render(2);
+        SimpleColorPickerFlyoutPresenter presenter = host.Window.OpenedPopups
+            .Select(popup => popup.Child).OfType<SimpleColorPickerFlyoutPresenter>().Single();
+        ((SimpleColorPicker)presenter.Content!).Color = Avalonia.Media.Colors.Teal;
+        HeadlessTestHelpers.Render(2);
+        HeadlessTestHelpers.Click(presenter.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AcceptButton"));
+        HeadlessTestHelpers.Render(2);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Color.Value, Is.EqualTo(Avalonia.Media.Colors.Teal));
+            Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1));
+            Assert.That(palettes.RecentColors, Is.EqualTo(new[] { Avalonia.Media.Colors.Teal }));
+        });
     }
 
     [AvaloniaTest]

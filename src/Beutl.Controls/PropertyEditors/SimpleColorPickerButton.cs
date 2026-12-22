@@ -10,7 +10,7 @@ namespace Beutl.Controls.PropertyEditors;
 
 // A swatch that edits its color with SimpleColorPicker, palettes included, for a color that is not a property of an
 // object, such as a layer's or a setting's. The picker applies its color when it is confirmed, and ColorConfirmed
-// reports a change, which also joins the recent colors.
+// reports a change.
 public partial class SimpleColorPickerButton : TemplatedControl
 {
     public static readonly DirectProperty<SimpleColorPickerButton, IBrush> PreviewBrushProperty =
@@ -63,9 +63,12 @@ public partial class SimpleColorPickerButton : TemplatedControl
         }
     }
 
-    private void OnButtonClick(object? sender, RoutedEventArgs e)
+    private void OnButtonClick(object? sender, RoutedEventArgs e) => OpenPicker(this);
+
+    // Opens the picker under another control, for a host that offers the color while the button is hidden.
+    internal void OpenPicker(Control target)
     {
-        // The picker does not light-dismiss, so the button that opened it closes it again.
+        // The picker does not light-dismiss, so what opened it closes it again.
         if (_flyout is { IsOpen: true })
         {
             _flyout.Hide();
@@ -80,7 +83,7 @@ public partial class SimpleColorPickerButton : TemplatedControl
 
         _flyout.ColorPicker.IsAlphaEnabled = IsAlphaEnabled;
         _flyout.ColorPicker.Color = Color;
-        _flyout.ShowAt(this);
+        _flyout.ShowAt(target);
     }
 
     private void OnFlyoutConfirmed(DraggablePickerFlyout<SimpleColorPicker> sender, EventArgs args)
@@ -92,7 +95,6 @@ public partial class SimpleColorPickerButton : TemplatedControl
             // A bound color keeps its binding, which a one-way binding would lose to a local value.
             SetCurrentValue(ColorProperty, newColor);
             ColorConfirmed?.Invoke(this, (oldColor, newColor));
-            ColorPaletteService.GetService(this)?.AddRecentColor(newColor);
         }
     }
 }
