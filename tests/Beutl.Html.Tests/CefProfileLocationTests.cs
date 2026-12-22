@@ -52,10 +52,7 @@ public class CefProfileLocationTests
         }
 
         string folder = MakeFolder();
-        string? system = DarwinPaths.GetUserTemporaryDirectory();
-        string[] roots = system is null || system == folder ? [folder] : [folder, system];
-        string[] before = [.. roots.Where(Directory.Exists).SelectMany(root => Directory.GetDirectories(root, "bc-*"))];
-        string[] created = [];
+        string? profile = null;
         try
         {
             using var scope = new TemporaryFolderScope(folder);
@@ -73,11 +70,9 @@ public class CefProfileLocationTests
                 using HtmlPageFrame frame = await page.RenderAsync(0.5);
             }
 
-            created = [.. roots.Where(Directory.Exists)
-                .SelectMany(root => Directory.GetDirectories(root, "bc-*"))
-                .Where(path => !before.Contains(path, StringComparer.Ordinal))];
-            Assert.That(created, Has.Length.EqualTo(1), "The worker did not make a profile folder.");
             int pid = process.ProcessId;
+            profile = OpenProfileDirectory(pid);
+            Assert.That(profile, Is.Not.Null, "The worker's profile folder could not be found.");
             using Process worker = Process.GetProcessById(pid);
             process.Dispose();
 
@@ -85,21 +80,79 @@ public class CefProfileLocationTests
             Assert.Multiple(() =>
             {
                 Assert.That(worker.ExitCode, Is.EqualTo(0), "The worker was killed instead of exiting cleanly.");
-                Assert.That(Directory.Exists(created[0]), Is.False, "The profile folder was left behind.");
+                Assert.That(Directory.Exists(profile), Is.False, "The profile folder was left behind.");
             });
         }
         finally
         {
-            foreach (string path in created)
+            if (profile is not null && Directory.Exists(profile))
             {
-                if (Directory.Exists(path))
-                {
-                    Directory.Delete(path, recursive: true);
-                }
+                Directory.Delete(profile, recursive: true);
             }
 
             Directory.Delete(folder, recursive: true);
         }
+    }
+
+    // The profile folder this worker holds open, found by the marker file it keeps while the worker runs.
+    private static string? OpenProfileDirectory(int pid)
+    {
+        const string marker = ".beutl-cef-profile";
+        if (OperatingSystem.IsLinux())
+        {
+            string fds = $"/proc/{pid}/fd";
+            if (!Directory.Exists(fds))
+            {
+                return null;
+            }
+
+            foreach (string fd in Directory.EnumerateFiles(fds))
+            {
+                try
+                {
+                    FileSystemInfo? target = File.ResolveLinkTarget(fd, returnFinalTarget: true);
+                    if (target is not null && Path.GetFileName(target.FullName) == marker)
+                    {
+                        return Path.GetDirectoryName(target.FullName);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            return null;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            var info = new ProcessStartInfo("/usr/sbin/lsof")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            info.ArgumentList.Add("-p");
+            info.ArgumentList.Add(pid.ToString());
+            info.ArgumentList.Add("-Fn");
+            using Process? lsof = Process.Start(info);
+            if (lsof is null)
+            {
+                return null;
+            }
+
+            string output = lsof.StandardOutput.ReadToEnd();
+            lsof.WaitForExit(5000);
+            foreach (string line in output.Split('\n'))
+            {
+                if (line.StartsWith('n') && line.EndsWith("/" + marker, StringComparison.Ordinal))
+                {
+                    return Path.GetDirectoryName(line[1..]);
+                }
+            }
+        }
+
+        return null;
     }
 
     [Test]

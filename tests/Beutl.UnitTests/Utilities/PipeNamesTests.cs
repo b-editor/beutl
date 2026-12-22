@@ -109,10 +109,11 @@ public class PipeNamesTests
     {
         string folder = "/" + new string('t', 69);
         string? previous = Environment.GetEnvironmentVariable("TMPDIR");
+        string? path = null;
         Environment.SetEnvironmentVariable("TMPDIR", folder);
-        string path = PipeNames.ForWorker("beutl-test-");
         try
         {
+            path = PipeNames.ForWorker("beutl-test-");
             Assert.That(Path.IsPathRooted(path), Is.True);
             Assert.That(Path.GetDirectoryName(path), Is.Not.EqualTo(folder));
 
@@ -124,7 +125,10 @@ public class PipeNamesTests
         finally
         {
             Environment.SetEnvironmentVariable("TMPDIR", previous);
-            File.Delete(path);
+            if (path is not null)
+            {
+                File.Delete(path);
+            }
         }
     }
 
