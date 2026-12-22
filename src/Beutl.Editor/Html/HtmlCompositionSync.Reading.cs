@@ -198,6 +198,7 @@ internal sealed partial class HtmlCompositionSync
 
         Placement placement;
         HashSet<string> known;
+        Dictionary<string, string?> rawSources;
         lock (_gate)
         {
             if (!_placements.TryGetValue(path, out Placement? found))
@@ -213,6 +214,7 @@ internal sealed partial class HtmlCompositionSync
 
             placement = found;
             known = [.. placement.KnownClipIds];
+            rawSources = placement.Raw.ToDictionary(raw => raw.Key, raw => raw.Value.Source, StringComparer.Ordinal);
         }
 
         try
@@ -224,12 +226,12 @@ internal sealed partial class HtmlCompositionSync
             }
 
             HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
-            if (!plan.Elements.Any(item => NeedsLayout(item, placement, known)))
+            if (!plan.Elements.Any(item => NeedsLayout(item, known, rawSources)))
             {
                 return;
             }
 
-            HtmlCompositionPlan laid = HtmlMediaLayouts.Apply(plan, services, include: item => NeedsLayout(item, placement, known));
+            HtmlCompositionPlan laid = HtmlMediaLayouts.Apply(plan, services, include: item => NeedsLayout(item, known, rawSources));
             lock (_gate)
             {
                 placement.Prepared = (text, laid);
@@ -247,11 +249,11 @@ internal sealed partial class HtmlCompositionSync
 
     // What the scene has is laid out when it is new, and when the file names another file for it: the element keeps the transform
     // that was worked out for the size of the old picture, and the new one is asked of the browser (issue #5957).
-    private static bool NeedsLayout(HtmlPlannedElement item, Placement placement, HashSet<string> known)
+    private static bool NeedsLayout(HtmlPlannedElement item, HashSet<string> known, Dictionary<string, string?> rawSources)
         => IsNewMedia(item, known)
            || (item.Role == HtmlElementRole.Clip
                && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video }
-               && (!placement.Raw.TryGetValue(item.ClipId, out ClipRaw raw) || raw.Source != item.Clip.Source));
+               && rawSources.TryGetValue(item.ClipId, out string? source) && source != item.Clip.Source);
 
     private HtmlCompositionChanges ApplyText(Placement placement, string text)
     {
