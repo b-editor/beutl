@@ -269,7 +269,7 @@ internal sealed class HtmlStyles
         return rules;
     }
 
-    internal static string StripComments(string css)
+    private static string StripComments(string css)
     {
         var builder = new StringBuilder(css.Length);
         int i = 0;

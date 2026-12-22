@@ -105,6 +105,7 @@ public sealed class HtmlVariableUsageTests
     [TestCase("body .title, html h1 { color: var(--x) }")]
     [TestCase("h1[data-n^=\"1\"] { color: var(--x) }")]
     [TestCase("/* a comment with var(--y) */ .title { color: var(--x) }")]
+    [TestCase(".title { content: \"/*\"; color: var(--x) }")]
     public void A_style_rule_ties_the_variable_to_the_clips_of_the_elements_it_matches(string css)
     {
         string html = Page(css: css, a: """<p></p><h1 class="title" data-n="12">One</h1>""", b: "<h2>Two</h2>");
@@ -201,6 +202,7 @@ public sealed class HtmlVariableUsageTests
     [TestCase("""el.textContent = `Hello ${variables.x}`;""")]
     [TestCase("""el.style.color = 'var(--x)';""")]
     [TestCase("""getComputedStyle(el).getPropertyValue('--x');""")]
+    [TestCase("""el.style.cssText = `color: var(--x); width: ${w}px`;""")]
     [TestCase("""el.textContent = `${JSON.stringify({ value: variables.x })}`;""")]
     [TestCase("""list.innerHTML = `<ul>${items.map(i => `<li>${i}</li>`).join(variables.x)}</ul>`;""")]
     [TestCase("""el.textContent = `It's ${variables.x}'s`;""")]
@@ -215,6 +217,8 @@ public sealed class HtmlVariableUsageTests
     [TestCase("""document.querySelector('.x');""")]
     [TestCase("""// reads variables.x""")]
     [TestCase("""/* variables.x */""")]
+    [TestCase("""// el.style.color = 'var(--x)';""")]
+    [TestCase("""/* var(--x) */""")]
     [TestCase("""const xs = [...x];""")]
     [TestCase("""const t = variables.xx + variables.x2 + 'x y';""")]
     [TestCase("""el.textContent = `see variables.x ${1 + 2}`;""")]

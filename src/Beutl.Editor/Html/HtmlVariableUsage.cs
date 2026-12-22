@@ -128,8 +128,8 @@ internal sealed partial class HtmlVariableUsage
 
     // Splits a script into its code, where members are named, and its strings, each of which names a variable when it is the id.
     // Comments are neither, and the ${} of a template literal is code, so that a selector such as '.title' in a string is not read
-    // as a member.
-    private sealed class ScriptReader(string script, StringBuilder code, Action<string> read)
+    // as a member. read is given each string, and each piece of text of a template literal, with whether it is the whole of one.
+    private sealed class ScriptReader(string script, StringBuilder code, Action<string, bool> read)
     {
         // Up to where no " or ' closes a string, so that a long line of unclosed quotes is looked through once.
         private int _unclosedDouble;
@@ -149,7 +149,7 @@ internal sealed partial class HtmlVariableUsage
                 }
                 else if (c is '"' or '\'' && FindClosingQuote(i) is var close && close > i)
                 {
-                    read(script[(i + 1)..close]);
+                    read(script[(i + 1)..close], true);
                     i = close;
                     code.Append(' ');
                 }
@@ -175,7 +175,8 @@ internal sealed partial class HtmlVariableUsage
         // Reads a template literal from after its opening quote and returns where its closing one is.
         private int ReadTemplate(int start, int templates)
         {
-            bool hasExpression = false;
+            int text = start;
+            bool whole = true;
             for (int i = start; i < script.Length; i++)
             {
                 char c = script[i];
@@ -185,18 +186,16 @@ internal sealed partial class HtmlVariableUsage
                 }
                 else if (c == '`')
                 {
-                    if (!hasExpression)
-                    {
-                        read(script[start..i]);
-                    }
-
+                    read(script[text..i], whole);
                     return i;
                 }
                 else if (c == '$' && i + 1 < script.Length && script[i + 1] == '{')
                 {
-                    hasExpression = true;
+                    read(script[text..i], false);
+                    whole = false;
                     code.Append(' ');
                     i = ReadCode(i + 2, inExpression: true, templates);
+                    text = i + 1;
                 }
             }
 
@@ -271,7 +270,7 @@ internal sealed partial class HtmlVariableUsage
                 }
                 else if (element.Name == "style" && !element.IsInert)
                 {
-                    ReadBlock(HtmlStyles.StripComments(element.InnerText), selectors: null, depth: 0);
+                    ReadBlock(StripComments(element.InnerText), selectors: null, depth: 0);
                 }
             }
         }
@@ -339,15 +338,22 @@ internal sealed partial class HtmlVariableUsage
             }
         }
 
+        // A var() is looked for in the strings alone: a script has none elsewhere, but for what is commented out.
         private void ReadScript(string script, string clip)
         {
-            foreach (string id in ReferencedIds(script))
-            {
-                Tie(id, clip);
-            }
-
             var code = new StringBuilder(script.Length);
-            new ScriptReader(script, code, content => TieNamed(content.StartsWith("--", StringComparison.Ordinal) ? content[2..] : content, clip))
+            new ScriptReader(script, code, (text, whole) =>
+                {
+                    foreach (string id in ReferencedIds(text))
+                    {
+                        Tie(id, clip);
+                    }
+
+                    if (whole)
+                    {
+                        TieNamed(text.StartsWith("--", StringComparison.Ordinal) ? text[2..] : text, clip);
+                    }
+                })
                 .ReadCode(0, inExpression: false, templates: 0);
             string rest = code.ToString();
 
@@ -612,6 +618,43 @@ internal sealed partial class HtmlVariableUsage
             }
 
             return nested;
+        }
+
+        // The style sheet without its comments. A /* in a string, as in content: "/*", opens none.
+        private static string StripComments(string css)
+        {
+            var stripped = new StringBuilder(css.Length);
+            char quote = '\0';
+            for (int i = 0; i < css.Length; i++)
+            {
+                char c = css[i];
+                if (c == '\\' && i + 1 < css.Length)
+                {
+                    stripped.Append(c).Append(css[++i]);
+                    continue;
+                }
+
+                if (quote != '\0')
+                {
+                    // A string that is not closed on its line ends there.
+                    quote = c == quote || c is '\n' or '\r' ? '\0' : quote;
+                }
+                else if (c is '"' or '\'')
+                {
+                    quote = c;
+                }
+                else if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
+                {
+                    int end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                    i = end < 0 ? css.Length : end + 1;
+                    stripped.Append(' ');
+                    continue;
+                }
+
+                stripped.Append(c);
+            }
+
+            return stripped.ToString();
         }
 
         // The ';' or '{' that ends what starts at from, outside quotes and parentheses; the length of the text when there is none.
