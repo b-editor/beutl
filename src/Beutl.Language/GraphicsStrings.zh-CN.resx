@@ -3263,6 +3263,12 @@
   <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
     <value>此页面未声明任何变量。</value>
   </data>
+  <data name="HtmlClip_OtherClipVariablesFormat" xml:space="preserve">
+    <value>其他剪辑的变量 ({0})</value>
+  </data>
+  <data name="HtmlClip_UsesNoVariables" xml:space="preserve">
+    <value>此剪辑未使用页面的任何变量。</value>
+  </data>
   <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
     <value>(未命名)</value>
   </data>

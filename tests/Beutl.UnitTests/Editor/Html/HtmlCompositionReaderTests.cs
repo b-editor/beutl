@@ -182,6 +182,22 @@ public sealed class HtmlCompositionReaderTests
         }
     }
 
+    [Test]
+    public void A_comment_mark_in_a_string_of_a_style_sheet_hides_no_rule()
+    {
+        const string html = """
+            <style>
+              .a::after { content: "/*" }
+              #a { z-index: 5 } /* a real comment */
+            </style>
+            <div id="r" data-composition-id="c" data-start="0">
+              <div id="a" data-start="0" data-duration="1"></div>
+            </div>
+            """;
+
+        Assert.That(HtmlCompositionReader.Read(html).Clips.Single().ZIndex, Is.EqualTo(5));
+    }
+
     [TestCase("12.5", null, 12.5)]
     [TestCase("  3 ", null, 3)]
     [TestCase("intro", "intro", 0)]

@@ -3259,6 +3259,12 @@
   <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
     <value>このページに宣言された変数はありません。</value>
   </data>
+  <data name="HtmlClip_OtherClipVariablesFormat" xml:space="preserve">
+    <value>ほかのクリップの変数 ({0})</value>
+  </data>
+  <data name="HtmlClip_UsesNoVariables" xml:space="preserve">
+    <value>このクリップで使われている変数はありません</value>
+  </data>
   <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
     <value>(無題)</value>
   </data>

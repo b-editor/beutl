@@ -167,6 +167,7 @@ internal sealed partial class HtmlCompositionSync
             _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.ClipsRemoved, changes.LostAdditions));
         }
 
+        Reconciled?.Invoke(this, EventArgs.Empty);
         return changes;
     }
 

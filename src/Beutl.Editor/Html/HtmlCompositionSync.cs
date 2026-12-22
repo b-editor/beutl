@@ -85,6 +85,9 @@ internal sealed partial class HtmlCompositionSync : IDisposable
         return s_bySceneTable.TryGetValue(scene, out HtmlCompositionSync? sync) ? sync : null;
     }
 
+    /// <summary>Raised each time the text of a file of the scene has been brought to the elements, where the scene may be changed.</summary>
+    internal event EventHandler? Reconciled;
+
     /// <summary>
     /// What reading the files changed in the scene since this was last asked, oldest first, for the compositions whose elements changed
     /// or whose clips left with something of Beutl's own on them. What is returned is forgotten.

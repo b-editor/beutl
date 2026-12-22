@@ -1,7 +1,9 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.Globalization;
+using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -487,6 +489,15 @@ public sealed class HtmlClipPropertiesEditorTests
         }
     }
 
+    // A scene that does not follow the compositions of its clips: some time after they are added it would add an element for
+    // each of their other clips, under the test.
+    private static async Task<EditViewModel> OpenSceneWithoutCompositionSyncAsync(string name)
+    {
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync(name);
+        editor.HtmlCompositions?.Dispose();
+        return editor;
+    }
+
     private static ElementPropertyTabViewModel OpenMultiSelectionTab(EditViewModel editor, Element[] elements)
     {
         var selection = (IEditorSelection)editor.GetService(typeof(IEditorSelection))!;
@@ -795,6 +806,453 @@ public sealed class HtmlClipPropertiesEditorTests
             Assert.That(firstClip.Variables, Is.Empty);
             Assert.That(secondClip.Variables.Select(v => v.Name.Value), Is.EqualTo(new[] { "size" }));
             Assert.That(((HtmlNumberVariable)secondClip.Variables.Single()).Value.Value, Is.EqualTo(123f));
+        }
+    }
+
+    private const string PromoVariables =
+        """[{"id":"headline","type":"string","label":"Headline","default":"Spring sale"},{"id":"subtitle","type":"string","label":"Subtitle","default":"This week only"},{"id":"price","type":"number","label":"Price","default":24},{"id":"accent","type":"color","label":"Accent color","default":"#ff8800"},{"id":"badge","type":"boolean","label":"Show badge","default":true}]""";
+
+    // Five variables, each tied to one clip: "title" uses one, "card" two, and "outro" none.
+    private const string PromoClips = """
+        <h1 id="title" data-start="0" data-duration="2" data-var-text="headline">Spring sale</h1>
+        <p id="sub" data-start="2" data-duration="2" data-var-text="subtitle">This week only</p>
+        <div id="cost" data-start="4" data-duration="2"><span data-var-text="price">24</span></div>
+        <div id="card" data-start="6" data-duration="1" style="border-color: var(--accent)"><b data-var="badge">NEW</b></div>
+        <div id="outro" data-start="7" data-duration="1">Thanks</div>
+        """;
+
+    private const string Header = "[others]";
+
+    private string WritePromo(string clips = PromoClips, string declarations = PromoVariables, string name = "promo")
+    {
+        string folder = Path.Combine(_directory, name);
+        Directory.CreateDirectory(folder);
+        string path = Path.Combine(folder, "index.html");
+        File.WriteAllText(path, $$"""
+            <!doctype html>
+            <html data-composition-variables='{{declarations}}'>
+            <body data-composition-id="promo" data-width="1920" data-height="1080" data-duration="8">
+            {{clips}}
+            </body>
+            </html>
+            """);
+        return path;
+    }
+
+    private static HtmlClip ClipOf(string path, string? clipId)
+    {
+        var clip = new HtmlClip { Source = { Value = HtmlSource.Open(path) }, ClipId = { Value = clipId } };
+        clip.SyncVariables(HtmlVariableDeclaration.ReadFile(path));
+        return clip;
+    }
+
+    // The rows of the two lists and the header of the other clips' variables as the panel has them, a row that is not shown
+    // marked with '~'.
+    private static string[] Layout(HtmlClipPropertiesEditor editor)
+        =>
+        [
+            .. NamesIn(editor.FindControl<ItemsControl>("variablesList")!),
+            .. OthersToggle(editor).IsVisible ? new[] { Header } : [],
+            .. NamesIn(editor.FindControl<ItemsControl>("otherClipVariablesList")!),
+        ];
+
+    // A list that is not shown has made no rows, so it is asked what it holds.
+    private static IEnumerable<string> NamesIn(ItemsControl list)
+        => list.IsEffectivelyVisible
+            ? list.GetVisualDescendants().OfType<HtmlVariableItemView>().Select(row => ((HtmlVariableItemViewModel)row.DataContext!).Name)
+            : list.Items.Cast<HtmlVariableItemViewModel>().Select(item => "~" + item.Name);
+
+    private static ToggleButton OthersToggle(HtmlClipPropertiesEditor editor)
+        => editor.FindControl<ToggleButton>("otherClipVariablesToggle")!;
+
+    private static HtmlVariableItemView Row(HtmlClipPropertiesEditor editor, string name)
+        => editor.GetVisualDescendants().OfType<HtmlVariableItemView>()
+            .Single(row => ((HtmlVariableItemViewModel)row.DataContext!).Name == name);
+
+    private static TextBox TextBoxOf(HtmlClipPropertiesEditor editor, string name)
+        => Row(editor, name).GetVisualDescendants().OfType<TextBox>().First(box => box.IsEffectivelyVisible);
+
+    private static HtmlVariableItemViewModel ItemOf(HtmlClipPropertiesEditor editor, string name)
+        => (HtmlVariableItemViewModel)Row(editor, name).DataContext!;
+
+    private static void Open(HtmlClipPropertiesEditor editor)
+    {
+        OthersToggle(editor).IsChecked = true;
+        HeadlessTestHelpers.Render(3);
+    }
+
+    [AvaloniaTest]
+    public void A_clip_of_a_composition_shows_its_variables_and_folds_those_of_the_other_clips()
+    {
+        using var host = new EditorHost(ClipOf(WritePromo(), "title"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "headline", Header, "~subtitle", "~price", "~accent", "~badge" }));
+            Assert.That(
+                host.ViewModel.OtherClipVariables.Select(v => v.Name),
+                Is.EqualTo(new[] { "subtitle", "price", "accent", "badge" }));
+            Assert.That(OthersToggle(host.Editor).IsChecked, Is.False, "The group starts collapsed.");
+            Assert.That(
+                OthersToggle(host.Editor).Content,
+                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 4)));
+            Assert.That(host.Editor.FindControl<TextBlock>("usesNoVariablesText")!.IsVisible, Is.False);
+            Assert.That(host.Editor.FindControl<TextBlock>("emptyVariablesText")!.IsVisible, Is.False);
+            Assert.That(host.Clip.Variables, Has.Count.EqualTo(5), "Only the panel changes what a clip shows.");
+        }
+    }
+
+    [TestCase("outro", TestName = "A_clip_that_uses_none_of_the_variables_says_so_before_the_others")]
+    [TestCase("", TestName = "The_page_element_folds_the_variables_that_only_its_clips_use")]
+    [AvaloniaTest]
+    public void A_clip_that_uses_none_of_the_variables_says_so(string clipId)
+    {
+        using var host = new EditorHost(ClipOf(WritePromo(), clipId));
+
+        TextBlock usesNone = host.Editor.FindControl<TextBlock>("usesNoVariablesText")!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { Header, "~headline", "~subtitle", "~price", "~accent", "~badge" }));
+            Assert.That(usesNone.IsVisible, Is.True);
+            Assert.That(usesNone.Text, Is.EqualTo(GraphicsStrings.HtmlClip_UsesNoVariables));
+            Assert.That(
+                OthersToggle(host.Editor).Content,
+                Is.EqualTo(string.Format(GraphicsStrings.HtmlClip_OtherClipVariablesFormat, 5)));
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_page_that_is_one_element_has_no_group()
+    {
+        using var host = new EditorHost(ClipOf(WritePromo(), null));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "headline", "subtitle", "price", "accent", "badge" }));
+            Assert.That(OthersToggle(host.Editor).IsVisible, Is.False);
+            Assert.That(host.Editor.FindControl<TextBlock>("usesNoVariablesText")!.IsVisible, Is.False);
+        }
+    }
+
+    [AvaloniaTest]
+    public void Variables_that_the_page_ties_to_no_clip_and_ones_added_by_hand_stay_above()
+    {
+        string path = WritePromo(
+            PromoClips + "<script>document.body.style.color = window.__hyperframes.getVariables().theme;</script>",
+            PromoVariables[..^1] + """,{"id":"theme","type":"color","default":"#000000"}]""");
+        HtmlClip clip = ClipOf(path, "title");
+        // Its name is a variable of the page, but its type is not the one the page declares.
+        clip.Variables.Remove(clip.Variables.Single(v => v.Name.Value == "price"));
+        clip.Variables.Add(new HtmlTextVariable { Name = { Value = "price" } });
+        using var host = new EditorHost(clip);
+
+        host.ViewModel.AddVariable(typeof(HtmlNumberVariable));
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(
+            Layout(host.Editor),
+            Is.EqualTo(new[] { "headline", "theme", "price", "variable1", Header, "~subtitle", "~accent", "~badge" }));
+    }
+
+    [AvaloniaTest]
+    public async Task The_group_opens_and_closes_and_is_remembered()
+    {
+        string path = WritePromo();
+        HtmlClip clip = ClipOf(path, "title");
+        var saved = new JsonObject();
+        using (var host = new EditorHost(clip))
+        {
+            HeadlessTestHelpers.Click(OthersToggle(host.Editor));
+            Assert.That(host.ViewModel.IsOtherClipVariablesExpanded.Value, Is.True);
+            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" }));
+
+            HeadlessTestHelpers.Click(OthersToggle(host.Editor));
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Layout(host.Editor).SequenceEqual(["headline", Header, "~subtitle", "~price", "~accent", "~badge"]);
+            });
+
+            HeadlessTestHelpers.Click(OthersToggle(host.Editor));
+            host.ViewModel.WriteToJson(saved);
+        }
+
+        using var restored = new EditorHost(clip);
+        Assert.That(restored.ViewModel.IsOtherClipVariablesExpanded.Value, Is.False);
+        restored.ViewModel.ReadFromJson(JsonNode.Parse(saved.ToJsonString())!.AsObject());
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Layout(restored.Editor), Is.EqualTo(new[] { "headline", Header, "subtitle", "price", "accent", "badge" }));
+
+        foreach (string bad in new[] { "{}", "{\"IsOtherClipVariablesExpanded\":null}", "{\"IsOtherClipVariablesExpanded\":1}" })
+        {
+            restored.ViewModel.ReadFromJson(JsonNode.Parse(bad)!.AsObject());
+            Assert.That(restored.ViewModel.IsOtherClipVariablesExpanded.Value, Is.True);
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_folded_row_is_edited_reset_and_undone()
+    {
+        HtmlClip clip = ClipOf(WritePromo(), "title");
+        using var host = new EditorHost(clip);
+        Open(host.Editor);
+        var subtitle = (HtmlTextVariable)clip.Variables.Single(v => v.Name.Value == "subtitle");
+        TextBox box = TextBoxOf(host.Editor, "subtitle");
+
+        box.Focus();
+        box.SelectAll();
+        host.Window.KeyTextInput("Last day");
+        OthersToggle(host.Editor).Focus();
+        HeadlessTestHelpers.Render(2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(subtitle.Value.Value, Is.EqualTo("Last day"));
+            Assert.That(host.History.UndoCount, Is.EqualTo(1));
+        }
+
+        Assert.That(host.History.Undo(), Is.True);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(subtitle.Value.Value, Is.EqualTo("This week only"));
+        Assert.That(TextBoxOf(host.Editor, "subtitle").Text, Is.EqualTo("This week only"));
+
+        subtitle.Value.Value = "Changed";
+        ItemOf(host.Editor, "subtitle").Editor!.Reset();
+        Assert.That(subtitle.Value.Value, Is.EqualTo("This week only"));
+        Assert.That(host.ViewModel.OtherClipVariables.Single(v => v.Name == "subtitle").CanDelete, Is.False);
+    }
+
+    [AvaloniaTest]
+    public void Rows_move_between_the_groups_when_the_clip_id_changes()
+    {
+        HtmlClip clip = ClipOf(WritePromo(), "title");
+        using var host = new EditorHost(clip);
+        Open(host.Editor);
+        HtmlVariableItemView price = Row(host.Editor, "price");
+
+        clip.ClipId.Value = "sub";
+        HeadlessTestHelpers.Render(2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layout(host.Editor), Is.EqualTo(new[] { "subtitle", Header, "headline", "price", "accent", "badge" }));
+            Assert.That(Row(host.Editor, "price"), Is.SameAs(price), "A row that stays where it is keeps its control.");
+        }
+
+        clip.ClipId.Value = "gone";
+        HeadlessTestHelpers.Render(2);
+        Assert.That(
+            Layout(host.Editor),
+            Is.EqualTo(new[] { "headline", "subtitle", "price", "accent", "badge" }),
+            "A clip that the page does not have folds nothing.");
+    }
+
+    // The subtitle moves into the first clip.
+    private const string PromoClipsWithTheSubtitleInTheTitle = """
+        <h1 id="title" data-start="0" data-duration="2" data-var-text="headline"><i data-var-text="subtitle"></i></h1>
+        <p id="sub" data-start="2" data-duration="2">This week only</p>
+        <div id="cost" data-start="4" data-duration="2"><span data-var-text="price">24</span></div>
+        <div id="card" data-start="6" data-duration="1" style="border-color: var(--accent)"><b data-var="badge">NEW</b></div>
+        <div id="outro" data-start="7" data-duration="1">Thanks</div>
+        """;
+
+    [AvaloniaTest]
+    public async Task Rows_move_when_the_sync_reads_a_change_of_the_file()
+    {
+        await TestReset.ResetShellAsync();
+        string path = WritePromo();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"html-clip-file-change-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => ClipOf(path, "title"), MediaTime.Zero, MediaTime.FromSeconds(2));
+        using var tab = new ElementPropertyTabViewModel(editor);
+        tab.Element.Value = editor.Scene.Children.First();
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+
+        WritePromo(PromoClipsWithTheSubtitleInTheTitle);
+        editor.HtmlCompositions!.Reconcile(path);
+
+        Assert.That(vm.OtherClipVariables.Select(v => v.Name), Is.EqualTo(new[] { "price", "accent", "badge" }));
+
+        // The sync writes a value to the file and reads it back, which changes the default that the page declares.
+        var view = new HtmlClipPropertiesEditor { DataContext = vm };
+        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        HeadlessTestHelpers.Render(3);
+        TextBox headline = TextBoxOf(view, "headline");
+        ((HtmlTextVariable)vm.Clip.Variables.Single(v => v.Name.Value == "headline")).Value.Value = "Summer sale";
+        editor.HtmlCompositions.Flush();
+        HeadlessTestHelpers.Render(2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(path), Does.Contain("Summer sale"));
+            Assert.That(TextBoxOf(view, "headline"), Is.SameAs(headline), "The row's editor stays when the file is read again.");
+        }
+    }
+
+    // Opening a project restores its selection, and so makes its panel, before it follows the compositions.
+    [AvaloniaTest]
+    public async Task A_panel_of_a_restored_selection_follows_the_file_once_it_is_shown()
+    {
+        (Project project, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("html-clip-restored");
+        string path = WritePromo();
+        await TestShell.AddElementAsync(editor, () => ClipOf(path, "title"), MediaTime.Zero, MediaTime.FromSeconds(2));
+        ((IEditorSelection)editor.GetService(typeof(IEditorSelection))!).Select(editor.Scene.Children.First());
+        HeadlessTestHelpers.Settle();
+        Assert.That(await editor.SaveAsync(), Is.True);
+
+        editor = await TestShell.ReopenAsync(project.Uri!.LocalPath);
+        HtmlClipPropertiesViewModel vm = editor.FindToolTab<ElementPropertyTabViewModel>()!
+            .Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        var view = new HtmlClipPropertiesEditor { DataContext = vm };
+        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        HeadlessTestHelpers.Render(3);
+
+        WritePromo(PromoClipsWithTheSubtitleInTheTitle);
+        editor.HtmlCompositions!.Reconcile(path);
+        HeadlessTestHelpers.Render(2);
+
+        Assert.That(Layout(view), Is.EqualTo(new[] { "headline", "subtitle", Header, "~price", "~accent", "~badge" }));
+    }
+
+    [AvaloniaTest]
+    public void The_file_is_read_once_for_each_change()
+    {
+        string path = WritePromo();
+        int reads = 0;
+        Func<string, string> read = HtmlClipPropertiesViewModel.ReadFileText;
+        try
+        {
+            HtmlClipPropertiesViewModel.ReadFileText = file =>
+            {
+                reads += file == path ? 1 : 0;
+                return read(file);
+            };
+            HtmlClip clip = ClipOf(path, "title");
+            using (var first = new EditorHost(clip))
+            {
+                Assert.That(reads, Is.EqualTo(1));
+            }
+
+            using (var second = new EditorHost(clip))
+            {
+                clip.ClipId.Value = "sub";
+                clip.ClipId.Value = "title";
+                HeadlessTestHelpers.Render(2);
+                Assert.That(reads, Is.EqualTo(1), "Another selection of an unchanged file, and another clip of it, read nothing.");
+            }
+
+            WritePromo(declarations: PromoVariables.Replace("Headline", "Main headline"));
+            using var third = new EditorHost(clip);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ItemOf(third.Editor, "headline").DisplayHeader, Is.EqualTo("Main headline"));
+                Assert.That(reads, Is.EqualTo(2), "A changed file is read once more.");
+            }
+        }
+        finally
+        {
+            HtmlClipPropertiesViewModel.ReadFileText = read;
+        }
+    }
+
+    [TestCase("sub", new[] { "headline", "subtitle" }, false)]
+    [TestCase("sub", new[] { "headline", "subtitle" }, true)]
+    [TestCase(null, new[] { "headline", "subtitle", "price", "accent", "badge" }, false)]
+    [AvaloniaTest]
+    public async Task Several_selected_clips_show_what_any_of_them_uses(string? secondClipId, string[] above, bool lockSecond)
+    {
+        await TestReset.ResetShellAsync();
+        string path = WritePromo();
+        HtmlClip first = ClipOf(path, "title");
+        HtmlClip second = ClipOf(path, secondClipId);
+
+        EditViewModel editor = await OpenSceneWithoutCompositionSyncAsync($"html-clip-multi-folded-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => first, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => second, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+        Element[] elements = [.. editor.Scene.Children];
+        elements[1].IsLocked.Value = lockSecond;
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, elements);
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        var view = new HtmlClipPropertiesEditor { DataContext = vm };
+        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        HeadlessTestHelpers.Render(3);
+
+        string[] folded = [.. new[] { "headline", "subtitle", "price", "accent", "badge" }.Except(above)];
+        Assert.That(
+            Layout(view),
+            Is.EqualTo(folded.Length == 0 ? above : [.. above, Header, .. folded.Select(name => "~" + name)]));
+    }
+
+    [AvaloniaTest]
+    public async Task Changing_the_clip_id_of_several_selected_clips_moves_their_rows()
+    {
+        await TestReset.ResetShellAsync();
+        string path = WritePromo();
+        HtmlClip first = ClipOf(path, "title");
+        HtmlClip second = ClipOf(path, "sub");
+
+        EditViewModel editor = await OpenSceneWithoutCompositionSyncAsync($"html-clip-multi-move-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => first, MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => second, MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, [.. editor.Scene.Children]);
+        HtmlClipPropertiesViewModel vm = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single();
+        Assert.That(vm.OtherClipVariables.Select(v => v.Name), Is.EqualTo(new[] { "price", "accent", "badge" }));
+
+        vm.Clip.ClipId.Value = "cost";
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.ClipId.Value, Is.EqualTo("cost"), "The edit reaches the selected clips first.");
+            Assert.That(vm.OtherClipVariables.Select(v => v.Name), Is.EqualTo(new[] { "headline", "subtitle", "accent", "badge" }));
+        }
+    }
+
+    [TestCase("en-US", false)]
+    [TestCase("en-US", true)]
+    [TestCase("ja-JP", false)]
+    [TestCase("ja-JP", true)]
+    [AvaloniaTest]
+    public async Task Capture_folded_HtmlClip_variables_for_visual_review(string language, bool light)
+    {
+        if (!HeadlessCapture.IsRequested) return;
+
+        CultureInfo culture = CultureInfo.CurrentUICulture;
+        ThemeVariant? variant = Application.Current!.RequestedThemeVariant;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(language);
+            ThemeCaptureTests.UseCaptureTheme(
+                light ? ThemeVariant.Light : ThemeVariant.Dark, light ? null : BeutlDarkBorderTheme.AccentColor);
+            string path = WritePromo(declarations: language == "ja-JP"
+                ? PromoVariables
+                    .Replace("Headline", "見出し").Replace("Subtitle", "副題").Replace("Price", "価格")
+                    .Replace("Accent color", "強調色").Replace("Show badge", "バッジを表示")
+                : PromoVariables);
+
+            foreach ((string name, string? clipId, bool open) in new[]
+                     {
+                         ("uses-one", "title", false),
+                         ("uses-none", "outro", false),
+                         ("group-open", "title", true),
+                         ("ordinary-page", (string?)null, false),
+                     })
+            {
+                using var host = new EditorHost(ClipOf(path, clipId), width: 360, height: open || clipId is null ? 480 : 300);
+                // The source row shows the path of the page on this machine.
+                host.Editor.FindControl<ContentControl>("sourceEditorHost")!.IsVisible = false;
+                if (open)
+                {
+                    Open(host.Editor);
+                }
+
+                await Task.Delay(400);
+                HeadlessTestHelpers.Render(5);
+                HeadlessCapture.SaveIfRequested(host.Window, "HtmlClipVariables", $"{name}-{language}-{(light ? "light" : "dark")}");
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = culture;
+            ThemeCaptureTests.UseCaptureTheme(variant ?? ThemeVariant.Default, null);
         }
     }
 

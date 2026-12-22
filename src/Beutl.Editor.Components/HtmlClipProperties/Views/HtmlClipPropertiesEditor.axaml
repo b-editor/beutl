@@ -121,9 +121,32 @@
                            Text="{Binding EmptyVariablesMessage.Value}"
                            TextWrapping="Wrap" />
 
+                <TextBlock x:Name="usesNoVariablesText"
+                           Margin="8,2,8,6"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                           IsVisible="{Binding UsesNoVariables.Value}"
+                           Text="{x:Static lang:GraphicsStrings.HtmlClip_UsesNoVariables}"
+                           TextWrapping="Wrap" />
+
                 <ItemsControl x:Name="variablesList"
                               IsVisible="{Binding HasAnyVariables.Value}"
                               ItemsSource="{Binding Variables}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
+                            <local:HtmlVariableItemView />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <ToggleButton x:Name="otherClipVariablesToggle"
+                              Margin="8,4"
+                              Content="{Binding OtherClipVariablesHeader.Value}"
+                              IsChecked="{Binding IsOtherClipVariablesExpanded.Value}"
+                              IsVisible="{Binding HasOtherClipVariables.Value}"
+                              Theme="{DynamicResource PropertyEditorMiniExpanderToggleButton}" />
+
+                <ItemsControl x:Name="otherClipVariablesList" ItemsSource="{Binding OtherClipVariables}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:HtmlVariableItemViewModel">
                             <local:HtmlVariableItemView />

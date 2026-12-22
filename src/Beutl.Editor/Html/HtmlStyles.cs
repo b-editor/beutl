@@ -84,6 +84,10 @@ internal sealed class HtmlStyles
         return best is { Important: true };
     }
 
+    /// <summary>What tells whether an element matches the selector, or null for a selector with a part that is not read.</summary>
+    internal static Func<HtmlElement, bool>? ReadSelector(string text)
+        => Selector.TryParse(text, out Selector? selector) && selector is not null ? selector.Matches : null;
+
     /// <summary>Reads the last <c>z-index</c> of a list of declarations; <c>auto</c> is a declaration with no value.</summary>
     internal static bool TryReadZIndex(string declarations, out Declaration declaration)
     {
@@ -254,13 +258,32 @@ internal sealed class HtmlStyles
         return rules;
     }
 
-    private static string StripComments(string css)
+    /// <summary>The style sheet without its comments. A <c>/*</c> in a string, as in <c>content: "/*"</c>, opens none.</summary>
+    internal static string StripComments(string css)
     {
         var builder = new StringBuilder(css.Length);
+        char quote = '\0';
         int i = 0;
         while (i < css.Length)
         {
-            if (i + 1 < css.Length && css[i] == '/' && css[i + 1] == '*')
+            char c = css[i];
+            if (c == '\\' && i + 1 < css.Length)
+            {
+                builder.Append(c).Append(css[i + 1]);
+                i += 2;
+                continue;
+            }
+
+            if (quote != '\0')
+            {
+                // A string that is not closed on its line ends there.
+                quote = c == quote || c is '\n' or '\r' ? '\0' : quote;
+            }
+            else if (c is '"' or '\'')
+            {
+                quote = c;
+            }
+            else if (c == '/' && i + 1 < css.Length && css[i + 1] == '*')
             {
                 int end = css.IndexOf("*/", i + 2, StringComparison.Ordinal);
                 i = end < 0 ? css.Length : end + 2;
@@ -268,14 +291,14 @@ internal sealed class HtmlStyles
                 continue;
             }
 
-            builder.Append(css[i]);
+            builder.Append(c);
             i++;
         }
 
         return builder.ToString();
     }
 
-    private static int FindBlockEnd(string text, int open)
+    internal static int FindBlockEnd(string text, int open)
     {
         int depth = 0;
         char quote = '\0';
@@ -344,7 +367,7 @@ internal sealed class HtmlStyles
         return builder.ToString();
     }
 
-    private static IEnumerable<string> SplitSelectorList(string prelude)
+    internal static IEnumerable<string> SplitSelectorList(string prelude)
     {
         int depth = 0;
         int start = 0;

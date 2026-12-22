@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Beutl.Controls.Converters;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
@@ -14,9 +15,16 @@ public sealed partial class HtmlClipPropertiesEditor : UserControl
         Resources["ViewModelToViewConverter"] = PropertyEditorContextToViewConverter.Instance;
         InitializeComponent();
         ExpandTransitionHelper.Attach(variablesToggle, variablesContent);
+        ExpandTransitionHelper.Attach(otherClipVariablesToggle, otherClipVariablesList);
     }
 
     private HtmlClipPropertiesViewModel? ViewModel => DataContext as HtmlClipPropertiesViewModel;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ViewModel?.FollowCompositions();
+    }
 
     private void SyncVariables_Click(object? sender, RoutedEventArgs e)
         => ViewModel?.SyncVariables();
