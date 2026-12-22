@@ -928,7 +928,7 @@ public class VersionControlTabViewTests
                     cancellation.Token)
                 : flyout.ShowTextInputAsync(
                     anchor,
-                    Strings.VersionControl_SetRemoteTitle,
+                    "Set remote",
                     Strings.VersionControl_RemoteUrl,
                     "https://example.invalid/old.git",
                     cancellation.Token);

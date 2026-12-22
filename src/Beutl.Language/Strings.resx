@@ -3222,9 +3222,6 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Set Remote…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Set Remote</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Up to date</value>
   </data>
@@ -3924,9 +3921,6 @@ when history recording is enabled.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>This Device</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Storage locations</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Could not open this storage service. Please try again.</value>

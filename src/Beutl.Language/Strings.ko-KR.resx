@@ -3483,9 +3483,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>원격 설정…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>원격 설정</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>최신 상태</value>
   </data>
@@ -3903,9 +3900,6 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>이 장치</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>저장소 위치</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>이 저장소 서비스를 열지 못했습니다. 다시 시도하세요.</value>

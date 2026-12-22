@@ -3221,9 +3221,6 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Đặt kho từ xa…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Đặt kho từ xa</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Đã cập nhật</value>
   </data>
@@ -3923,9 +3920,6 @@ khi bật ghi lịch sử.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Thiết bị này</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Vị trí lưu trữ</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>Không thể mở dịch vụ lưu trữ này. Vui lòng thử lại.</value>

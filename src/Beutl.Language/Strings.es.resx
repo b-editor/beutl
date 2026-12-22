@@ -3483,9 +3483,6 @@ Resuelve los conflictos con una herramienta externa de Git antes de editar. Es p
   <data name="VersionControl_SetRemote" xml:space="preserve">
     <value>Configurar remoto…</value>
   </data>
-  <data name="VersionControl_SetRemoteTitle" xml:space="preserve">
-    <value>Configurar remoto</value>
-  </data>
   <data name="VersionControl_UpToDate" xml:space="preserve">
     <value>Actualizado</value>
   </data>
@@ -3903,9 +3900,6 @@ cuando el registro del historial está activado.</value>
   </data>
   <data name="LocalFiles" xml:space="preserve">
     <value>Este dispositivo</value>
-  </data>
-  <data name="StorageLocations" xml:space="preserve">
-    <value>Ubicaciones de almacenamiento</value>
   </data>
   <data name="StorageProviderOpenFailed" xml:space="preserve">
     <value>No se pudo abrir este servicio de almacenamiento. Inténtalo de nuevo.</value>
