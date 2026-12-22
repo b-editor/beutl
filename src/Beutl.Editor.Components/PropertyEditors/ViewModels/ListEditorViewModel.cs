@@ -92,6 +92,8 @@ public interface IListEditorViewModel
     void Delete();
 
     void AddItem(Type type);
+
+    void AddItem(Type type, string? libraryItemId);
 }
 
 public sealed class ListItemEditorViewModel<TItem> : IDisposable, IListItemEditorViewModel
@@ -344,8 +346,12 @@ public sealed class ListEditorViewModel<TItem> : PropertyEditorViewModel, IListE
     }
 
     public void AddItem(Type type)
+        => AddItem(type, null);
+
+    public void AddItem(Type type, string? libraryItemId)
     {
-        if (Activator.CreateInstance(type) is TItem item)
+        if (LibraryItemFactory.CreateInstance(
+                this.GetService<Beutl.Services.LibraryService>(), libraryItemId, type) is TItem item)
         {
             AddItem(item);
         }

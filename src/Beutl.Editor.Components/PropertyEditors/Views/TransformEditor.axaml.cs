@@ -84,13 +84,22 @@ public partial class TransformEditor : UserControl
                 BeutlDataFormats.Transform,
                 tryPasteJson: viewModel.TryPasteJson,
                 onTemplateInstance: instance => viewModel.AddItem(instance),
-                onTypePayload: type =>
+                onTypePayload: (type, libraryItemId) =>
                 {
-                    KnownTransformType knownType = TransformEditorViewModel.FromDroppedType(type);
-                    if (knownType == KnownTransformType.Unknown)
+                    LibraryService? library = viewModel.GetService<LibraryService>();
+                    SingleTypeLibraryItem? configuredItem = !string.IsNullOrWhiteSpace(libraryItemId)
+                        ? library?.FindItem(libraryItemId) as SingleTypeLibraryItem
+                        : null;
+                    bool configured = configuredItem is { IsConfigured: true }
+                        && type.IsAssignableFrom(configuredItem.ImplementationType);
+                    if (!configured && TransformEditorViewModel.FromDroppedType(type) == KnownTransformType.Unknown)
                         return false;
 
-                    viewModel.AddItem(knownType);
+                    if (LibraryItemFactory.CreateInstance(
+                            configured ? configuredItem : null, type) is not Transform instance)
+                        return false;
+
+                    viewModel.AddItem(instance);
                     return true;
                 }))
         {

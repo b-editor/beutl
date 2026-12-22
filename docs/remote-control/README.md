@@ -448,6 +448,7 @@ the form the desktop stores them (`src/Beutl.Agents/AgentTimeline.cs`), each wra
 | `threads/subscribe` | client → host | `RemoteThreadParams` | `RemoteThreadSubscribed` |
 | `threads/unsubscribe` | client → host | `RemoteThreadParams` | none |
 | `threads/event` | host → client notification | `RemoteThreadEvents` | |
+| `threads/rewound` | host → client notification | `RemoteThreadRewound` | (needs `threads.rewind`) |
 | `threads/toolOutput` | client → host | `RemoteToolOutputParams` | `RemoteToolOutput` |
 
 Negotiate `threads.paging` alongside `threads` in `initialize` for list pagination and history anchors.
@@ -472,6 +473,10 @@ so compaction can move its position undetected.
   message goes on in the next ones, without `replace`. Every later event of the thread follows,
   in order, none twice. Text and reasoning deltas that arrive within about 100 ms are joined into one. The desktop's
   own Agent tab is unaffected.
+- **Rewinds:** negotiate `threads.rewind` alongside `threads` in `initialize` to be notified when the desktop rewinds
+  a subscribed thread. `threads/rewound` carries `threadId`, `rewoundTurnId` and `throughTurnId` (absent when no turn
+  remains in the transcript). Drop `rewoundTurnId` and every later turn before applying subsequent events. Hosts do
+  not send `threads/rewound` to clients that did not negotiate `threads.rewind`.
 - **Size:** an event over 16 KiB has its large parts cut, such as a tool's input or outputs or a long text, and is
   marked `isCut`. `threads/toolOutput` returns a tool call's whole input and outputs, cut only where one message
   cannot hold them (`isComplete: false`).

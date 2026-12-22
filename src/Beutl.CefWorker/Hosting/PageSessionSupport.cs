@@ -2,7 +2,8 @@
 
 namespace Beutl.CefWorker.Hosting;
 
-internal sealed partial class PageSession
+// The parts of a page session that ordinary tests exercise without CEF; the session itself is covered by the real-CEF tests.
+internal static class PageSessionSupport
 {
     // Defines what a HyperFrames page reads before its own scripts run: the values of the variables, and a getVariables()
     // that merges them over the declared defaults, as HyperFrames' runtime does. A page that brings its own runtime replaces
@@ -35,7 +36,6 @@ internal sealed partial class PageSession
         })();
         """;
 
-    /// <summary>
     /// Ranks the clips <paramref name="ids"/> by where the browser paints them, from a DOM snapshot: a clip is where the first of the boxes
     /// of the element that has the <c>id</c>, and of everything in it, is painted, which counts the page's stacking contexts and
     /// z-indexes; clips that are in one stacking context, such as boxes in the flow of the page, are painted in the order of the document.

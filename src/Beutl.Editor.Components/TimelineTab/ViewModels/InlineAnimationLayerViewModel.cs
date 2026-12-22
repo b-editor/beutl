@@ -254,7 +254,9 @@ public sealed class InlineAnimationLayerViewModel : IDisposable
 
     public bool HandleDrop(DragEventArgs e, double positionX)
     {
-        if (!KeyFrameClipboardCommands.TryCreateDroppedEasing(e.DataTransfer, out Easing? easing)) return false;
+        if (!KeyFrameClipboardCommands.TryCreateDroppedEasing(
+                e.DataTransfer, Timeline.EditorContext.GetService<LibraryService>(), out Easing? easing))
+            return false;
 
         float scale = Timeline.Options.Value.Scale;
         MediaTime time = positionX.PixelToTime(scale);

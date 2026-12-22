@@ -14,28 +14,46 @@ public sealed partial class FrameCacheManager : IDisposable
     internal const int RecentInvalidationCount = 64;
 
     private readonly SortedDictionary<int, CacheEntry> _entries = [];
+    private readonly SortedSet<(long Sequence, int Frame)> _evictionOrder = [];
     private readonly object _lock = new();
     private readonly Lock _pendingAddsLock = new();
     private readonly Queue<PendingCacheAdd> _pendingAdds = new(MaxPendingBackgroundAdds);
     private bool _backgroundWorkerRunning;
     private readonly ReadOnlyReactivePropertySlim<long> _maxSize;
+    private readonly FrameCacheBudget? _budget;
     private long _size;
+    private long _totalSize;
     private FrameCacheOptions _options;
     // How often frames were dropped because what they show has changed, and not to make room.
     private int _invalidations;
     // The latest invalidations, each in the slot of its count modulo the length.
     private readonly Invalidation[] _recentInvalidations = new Invalidation[RecentInvalidationCount];
+    private long _blocksVersion;
 
     public event Action<ImmutableArray<CacheBlock>>? BlocksUpdated;
 
+    internal event Action<BlocksUpdate>? BlocksUpdatedWithVersion;
+
+    internal readonly record struct BlocksUpdate(ImmutableArray<CacheBlock> Blocks, long Version);
+
     /// <summary>Creates a frame cache for frames of <paramref name="frameSize"/>.</summary>
     /// <param name="maxSize">Cache budget in bytes. Must publish a value on subscribe.</param>
-    public FrameCacheManager(PixelSize frameSize, FrameCacheOptions options, IObservable<long> maxSize)
+    /// <param name="budget">
+    /// The process-wide budget this cache belongs to, or <see langword="null"/> for a cache with a
+    /// budget of its own.
+    /// </param>
+    public FrameCacheManager(
+        PixelSize frameSize,
+        FrameCacheOptions options,
+        IObservable<long> maxSize,
+        FrameCacheBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(maxSize);
         FrameSize = frameSize;
         _options = options;
+        _budget = budget;
         _maxSize = maxSize.ToReadOnlyReactivePropertySlim();
+        budget?.Register(this);
     }
 
     /// <summary>
@@ -48,7 +66,10 @@ public sealed partial class FrameCacheManager : IDisposable
         set
         {
             // One lock: releasing it between the assignment and the invalidation lets a concurrent
-            // TryGet return an entry encoded with the options it just replaced.
+            // TryGet return an entry encoded with the options it just replaced. The files are
+            // dropped under the lock, but notifications are raised after releasing it.
+            bool cleared = false;
+            long version = 0;
             lock (_lock)
             {
                 FrameCacheOptions old = _options;
@@ -56,8 +77,16 @@ public sealed partial class FrameCacheManager : IDisposable
 
                 if (!old.ProducesSameCacheData(value))
                 {
-                    Clear();
+                    ClearEntriesLocked();
+                    version = ++_blocksVersion;
+                    cleared = true;
                 }
+            }
+
+            if (cleared)
+            {
+                NotifyBudgetChanged();
+                PublishBlocks([], version);
             }
         }
     }
@@ -68,6 +97,15 @@ public sealed partial class FrameCacheManager : IDisposable
     public bool IsEnabled { get; set; }
 
     public PixelSize FrameSize { get; }
+
+    internal long TotalByteCount
+    {
+        get
+        {
+            lock (_lock)
+                return _totalSize;
+        }
+    }
 
     internal int Invalidations
     {
@@ -101,6 +139,7 @@ public sealed partial class FrameCacheManager : IDisposable
         // Run CPU format conversion and YUV compression outside _lock so TryGet/Clear/Delete never block on it.
         CachePayload payload = CacheEntry.Encode(bitmap, options);
         CachePayload? replacedPayload = null;
+        bool notifyBudget = false;
         bool shouldAutoDelete = false;
         lock (_lock)
         {
@@ -113,6 +152,8 @@ public sealed partial class FrameCacheManager : IDisposable
             }
             else if (_entries.TryGetValue(frame, out CacheEntry? old))
             {
+                long oldBytes = old.ByteCount;
+                long oldSequence = old.AccessSequence;
                 if (old.IsLocked)
                 {
                     // Locked pins an entry against eviction and deletion; it does not freeze the
@@ -121,24 +162,37 @@ public sealed partial class FrameCacheManager : IDisposable
                 }
                 else
                 {
-                    _size -= old.ByteCount;
+                    _size -= oldBytes;
                     replacedPayload = old.ReplacePayload(payload, diagnostics);
                     _size += old.ByteCount;
+                    _evictionOrder.Remove((oldSequence, frame));
+                    _evictionOrder.Add((old.AccessSequence, frame));
                 }
-                shouldAutoDelete = _size > _maxSize.Value;
+
+                long newBytes = old.ByteCount;
+                _totalSize += newBytes - oldBytes;
+                notifyBudget = _budget is not null;
+                shouldAutoDelete = _budget is null && _size > _maxSize.Value;
             }
             else
             {
                 var entry = new CacheEntry(payload, diagnostics);
                 _size += entry.ByteCount;
+                _totalSize += entry.ByteCount;
                 _entries.Add(frame, entry);
-                shouldAutoDelete = _size > _maxSize.Value;
+                _evictionOrder.Add((entry.AccessSequence, frame));
+                notifyBudget = _budget is not null;
+                shouldAutoDelete = _budget is null && _size > _maxSize.Value;
             }
         }
 
         replacedPayload?.Release();
 
-        if (shouldAutoDelete)
+        if (notifyBudget)
+        {
+            _budget!.NotifyChanged(this);
+        }
+        else if (shouldAutoDelete)
         {
             Task.Run(AutoDelete);
         }
@@ -267,10 +321,16 @@ public sealed partial class FrameCacheManager : IDisposable
         {
             if (_entries.TryGetValue(frame, out CacheEntry? e))
             {
+                long oldSequence = e.AccessSequence;
                 payload = e.AcquirePayload();
                 if (payload is not null)
                 {
                     diagnostics = e.Diagnostics;
+                    if (!e.IsLocked)
+                    {
+                        _evictionOrder.Remove((oldSequence, frame));
+                        _evictionOrder.Add((e.AccessSequence, frame));
+                    }
                 }
             }
         }
@@ -297,29 +357,46 @@ public sealed partial class FrameCacheManager : IDisposable
 
     private bool DeleteRange(int start, int end, bool invalidateLocked)
     {
+        long removedBytes = 0;
+        bool removedAny;
         lock (_lock)
         {
-            KeyValuePair<int, CacheEntry>[] items = GetRange(_entries, start, end).ToArray();
-            bool removedAny = false;
-            foreach ((int key, CacheEntry e) in items)
-            {
-                if (e.IsLocked)
-                {
-                    // Keep the pin (and its timeline block), but do not use an invalidated picture.
-                    // Add replaces this payload in place without dropping the lock.
-                    if (invalidateLocked)
-                        e.IsStale = true;
-                    continue;
-                }
+            removedAny = DeleteRangeLocked(start, end, invalidateLocked, out removedBytes);
+        }
 
-                _entries.Remove(key);
-                _size -= e.ByteCount;
-                e.Dispose();
-                removedAny = true;
+        if (removedBytes != 0)
+            NotifyBudgetChanged();
+        return removedAny;
+    }
+
+    // Under _lock.
+    private bool DeleteRangeLocked(int start, int end, bool invalidateLocked, out long removedBytes)
+    {
+        removedBytes = 0;
+        var items = GetRange(_entries, start, end).ToArray();
+        bool removedAny = false;
+        foreach ((int key, CacheEntry e) in items)
+        {
+            if (e.IsLocked)
+            {
+                // Keep the pin (and its timeline block), but do not use an invalidated picture.
+                // Add replaces this payload in place without dropping the lock.
+                if (invalidateLocked)
+                    e.IsStale = true;
+                continue;
             }
 
-            return removedAny;
+            long bytes = e.ByteCount;
+            _entries.Remove(key);
+            _evictionOrder.Remove((e.AccessSequence, key));
+            _size -= bytes;
+            _totalSize -= bytes;
+            removedBytes += bytes;
+            e.Dispose();
+            removedAny = true;
         }
+
+        return removedAny;
     }
 
     public void Lock(int start, int end)
@@ -331,6 +408,7 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (!item.Value.IsLocked)
                 {
                     _size -= item.Value.ByteCount;
+                    _evictionOrder.Remove((item.Value.AccessSequence, item.Key));
                 }
 
                 item.Value.IsLocked = true;
@@ -340,6 +418,7 @@ public sealed partial class FrameCacheManager : IDisposable
 
     public void Unlock(int start, int end)
     {
+        bool unlockedAny = false;
         lock (_lock)
         {
             foreach (KeyValuePair<int, CacheEntry> item in GetRange(_entries, start, end))
@@ -347,11 +426,16 @@ public sealed partial class FrameCacheManager : IDisposable
                 if (item.Value.IsLocked)
                 {
                     _size += item.Value.ByteCount;
+                    _evictionOrder.Add((item.Value.AccessSequence, item.Key));
+                    unlockedAny = true;
                 }
 
                 item.Value.IsLocked = false;
             }
         }
+
+        if (unlockedAny)
+            NotifyBudgetChanged();
     }
 
     public long CalculateByteCount(int start, int end)
@@ -370,6 +454,9 @@ public sealed partial class FrameCacheManager : IDisposable
 
     private void DeleteAndUpdateBlocks(IEnumerable<(int Start, int End)> timeRanges, bool invalidateLocked)
     {
+        ImmutableArray<CacheBlock>? blocks = null;
+        long version = 0;
+        long removedBytes = 0;
         lock (_lock)
         {
             (int Start, int End)[] ranges = [.. timeRanges];
@@ -378,14 +465,21 @@ public sealed partial class FrameCacheManager : IDisposable
 
             foreach ((int Start, int End) in ranges)
             {
-                removedAnyCache |= DeleteRange(Start, End, invalidateLocked);
+                removedAnyCache |= DeleteRangeLocked(Start, End, invalidateLocked, out long removed);
+                removedBytes += removed;
             }
 
             if (removedAnyCache)
             {
-                UpdateBlocks();
+                blocks = CalculateBlocksCore(int.MinValue, int.MaxValue);
+                version = ++_blocksVersion;
             }
         }
+
+        if (removedBytes != 0)
+            NotifyBudgetChanged();
+        if (blocks is { } updated)
+            PublishBlocks(updated, version);
     }
 
     // Under _lock. ranges is null when every frame was dropped.
@@ -436,32 +530,132 @@ public sealed partial class FrameCacheManager : IDisposable
                 _pendingAdds.Dequeue().Bitmap.Dispose();
         }
 
+        _budget?.Unregister(this);
         Clear();
         _maxSize.Dispose();
     }
 
     public void Clear()
     {
+        long version;
         lock (_lock)
         {
-            RecordInvalidation(null);
-            foreach (CacheEntry item in _entries.Values)
+            ClearEntriesLocked();
+            version = ++_blocksVersion;
+        }
+
+        NotifyBudgetChanged();
+        PublishBlocks([], version);
+    }
+
+    // Under _lock.
+    private void ClearEntriesLocked()
+    {
+        RecordInvalidation(null);
+        foreach (CacheEntry item in _entries.Values)
+        {
+            item.Dispose();
+        }
+
+        _size = 0;
+        _totalSize = 0;
+        _entries.Clear();
+        _evictionOrder.Clear();
+    }
+
+    private void NotifyBudgetChanged()
+    {
+        _budget?.NotifyChanged(this);
+    }
+
+    internal void AppendEvictionCandidates(List<EvictionCandidate> candidates, bool onScreen)
+    {
+        lock (_lock)
+        {
+            if (_isDisposed)
+                return;
+
+            foreach (KeyValuePair<int, CacheEntry> item in _entries)
             {
-                item.Dispose();
+                if (!item.Value.IsLocked)
+                    candidates.Add(new EvictionCandidate(this, item.Key, item.Value.AccessSequence, item.Value.ByteCount, onScreen));
+            }
+        }
+    }
+
+    internal readonly record struct EvictionCandidate(
+        FrameCacheManager Manager,
+        int Frame,
+        long AccessSequence,
+        int ByteCount,
+        bool OnScreen);
+
+    internal bool TryGetOldestEvictionCandidate(out EvictionCandidate candidate)
+    {
+        lock (_lock)
+        {
+            while (!_isDisposed && _evictionOrder.Count > 0)
+            {
+                (long sequence, int frame) = _evictionOrder.Min;
+                if (_entries.TryGetValue(frame, out CacheEntry? entry)
+                    && !entry.IsLocked
+                    && entry.AccessSequence == sequence)
+                {
+                    candidate = new EvictionCandidate(this, frame, sequence, entry.ByteCount, true);
+                    return true;
+                }
+
+                _evictionOrder.Remove((sequence, frame));
             }
 
-            _size = 0;
-            _entries.Clear();
-            BlocksUpdated?.Invoke([]);
+            candidate = default;
+            return false;
         }
+    }
+
+    internal long EvictFrame(int frame, long accessSequence)
+    {
+        lock (_lock)
+        {
+            if (_isDisposed
+                || !_entries.TryGetValue(frame, out CacheEntry? entry)
+                || entry.IsLocked
+                || entry.AccessSequence != accessSequence)
+            {
+                return 0;
+            }
+
+            long bytes = entry.ByteCount;
+            _entries.Remove(frame);
+            _evictionOrder.Remove((accessSequence, frame));
+            _size -= bytes;
+            _totalSize -= bytes;
+            entry.Dispose();
+            return bytes;
+        }
+    }
+
+    internal void RaiseBlocksUpdated()
+    {
+        ImmutableArray<CacheBlock> blocks;
+        long version;
+        lock (_lock)
+        {
+            blocks = CalculateBlocksCore(int.MinValue, int.MaxValue);
+            version = ++_blocksVersion;
+        }
+
+        PublishBlocks(blocks, version);
     }
 
     private void AutoDelete()
     {
         // Queued by Add via Task.Run, so it can still be scheduled after Dispose released _maxSize.
-        if (_isDisposed) return;
+        if (_isDisposed || _budget is not null) return;
 
         int currentFrame = CurrentFrame;
+        ImmutableArray<CacheBlock>? blocks = null;
+        long version = 0;
         lock (_lock)
         {
             int countBefore = _entries.Count;
@@ -478,7 +672,7 @@ public sealed partial class FrameCacheManager : IDisposable
                         strategy = FrameCacheDeletionStrategy.Far;
                         if (_size <= _maxSize.Value)
                         {
-                            return;
+                            break;
                         }
                     }
 
@@ -503,10 +697,14 @@ public sealed partial class FrameCacheManager : IDisposable
                 // so without this the timeline keeps painting evicted ranges as cached.
                 if (_entries.Count != countBefore)
                 {
-                    UpdateBlocks();
+                    blocks = CalculateBlocksCore(int.MinValue, int.MaxValue);
+                    version = ++_blocksVersion;
                 }
             }
         }
+
+        if (blocks is { } updated)
+            PublishBlocks(updated, version);
     }
 
     // The eviction steps below run under the caller's _lock.
@@ -535,21 +733,30 @@ public sealed partial class FrameCacheManager : IDisposable
             if (_size <= _maxSize.Value)
                 break;
 
-            _size -= item.Value.ByteCount;
+            long bytes = item.Value.ByteCount;
+            _size -= bytes;
+            _totalSize -= bytes;
+            _evictionOrder.Remove((item.Value.AccessSequence, item.Key));
             item.Value.Dispose();
             _entries.Remove(item.Key);
         }
     }
 
+    private void PublishBlocks(ImmutableArray<CacheBlock> blocks, long version)
+    {
+        BlocksUpdated?.Invoke(blocks);
+        BlocksUpdatedWithVersion?.Invoke(new BlocksUpdate(blocks, version));
+    }
+
     private void DeleteBackwardBlocks(int currentFrame)
     {
-        ImmutableArray<CacheBlock> blocks = CalculateBlocks(int.MinValue, currentFrame);
+        ImmutableArray<CacheBlock> blocks = CalculateBlocksCore(int.MinValue, currentFrame);
 
         foreach (CacheBlock? item in blocks.Where(v => !v.IsLocked)
             .OrderByDescending(b => b.Length)
             .ToArray())
         {
-            DeleteRange(item.Start, item.Start + item.Length);
+            DeleteRangeLocked(item.Start, item.Start + item.Length, invalidateLocked: false, out _);
             if (_size <= _maxSize.Value)
                 return;
         }

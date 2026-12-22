@@ -3,9 +3,12 @@
 using Beutl.Controls;
 using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Services.LibraryThumbnails;
+using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
+using Beutl.Services;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -173,6 +176,84 @@ public class LibraryThumbnailSetTests
             Assert.That(set.GetSource(typeof(FilterEffect)), Is.Null, "An abstract type cannot be drawn.");
             Assert.That(set.GetSource(typeof(Blur)), Is.SameAs(set.GetSource(typeof(Blur))));
         });
+    }
+
+    [AvaloniaTest]
+    public async Task Configured_items_pass_their_factory_and_get_their_own_source()
+    {
+        var calls = new List<(Type Type, object? Instance)>();
+        using var set = new LibraryThumbnailSet(null, (type, factory, subject, stillOnly, cancellationToken) =>
+        {
+            object? instance = factory?.Invoke();
+            calls.Add((type, instance));
+            LibraryThumbnailLayout layout = LibraryThumbnailRenderer.GetLayout(
+                type, hasInstanceFactory: factory != null)!;
+            PixelSize size = stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize;
+            var bitmap = new Bitmap(size.Width, size.Height, BitmapColorType.Bgra8888, BitmapAlphaType.Premul);
+            return Task.FromResult<LibraryThumbnailSheet?>(new LibraryThumbnailSheet(bitmap, layout));
+        });
+        var first = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(Blur),
+            "Configured blur",
+            null,
+            "Beutl.HeadlessUITests.Configured.Blur",
+            () => new Blur { Sigma = { Value = new Size(12, 34) } });
+        var second = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect,
+            typeof(Blur),
+            "Other configured blur",
+            null,
+            "Beutl.HeadlessUITests.Configured.OtherBlur",
+            () => new Blur { Sigma = { Value = new Size(5, 6) } });
+
+        IAnimatedThumbnailSource? source = set.GetSource(first, typeof(Blur));
+        IAnimatedThumbnailSource? otherSource = set.GetSource(second, typeof(Blur));
+        using var request = source!.RequestStill();
+        await HeadlessTestHelpers.WaitUntilAsync(() => source.Still != null);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(otherSource, Is.Not.Null);
+            Assert.That(otherSource, Is.Not.SameAs(source));
+            Assert.That(set.GetSource(first, typeof(Blur)), Is.SameAs(source));
+            Assert.That(calls, Has.Count.EqualTo(1));
+            Assert.That(calls[0].Type, Is.EqualTo(typeof(Blur)));
+            Assert.That(((Blur)calls[0].Instance!).Sigma.Value, Is.EqualTo(new Size(12, 34)));
+
+            var rect = new SingleTypeLibraryItem(
+                KnownLibraryItemFormats.EngineObject,
+                typeof(RectShape),
+                "Rect",
+                null,
+                "Beutl.HeadlessUITests.Configured.Rect",
+                () => new RectShape());
+            Assert.That(set.GetSource(rect, typeof(RectShape)), Is.Null);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Retaining_library_items_releases_sources_for_removed_configured_items()
+    {
+        var renderer = new FakeRenderer();
+        using var set = new LibraryThumbnailSet(null, renderer.Render);
+        var kept = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Kept", null, "Beutl.Tests.Kept", () => new Blur());
+        var removed = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Removed", null, "Beutl.Tests.Removed", () => new Blur());
+        IAnimatedThumbnailSource keptSource = set.GetSource(kept, typeof(Blur))!;
+        IAnimatedThumbnailSource removedSource = set.GetSource(removed, typeof(Blur))!;
+        using var request = removedSource.RequestStill();
+        await HeadlessTestHelpers.WaitUntilAsync(() => removedSource.Still != null);
+
+        set.RetainItems([kept]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(set.GetSource(kept, typeof(Blur)), Is.SameAs(keptSource));
+            Assert.That(removedSource.Still, Is.Null, "Releasing frees the removed preset's cached still.");
+            Assert.That(set.GetSource(removed, typeof(Blur)), Is.Not.SameAs(removedSource));
+        }
     }
 
     [AvaloniaTest]

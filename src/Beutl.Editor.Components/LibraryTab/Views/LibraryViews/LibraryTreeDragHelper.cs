@@ -56,16 +56,28 @@ internal static class LibraryTreeDragHelper
 
     internal static async Task StartDragAsync(PointerPressedEventArgs e, LibraryItemViewModel item)
     {
-        (DataFormat<string>, Type)[] arr = item.TryDragDrop().ToArray();
-        if (arr.Length > 0)
+        if (CreateDragData(item) is { } data)
         {
-            var data = new DataTransfer();
-            foreach ((DataFormat<string> format, Type type) in arr)
-            {
-                data.Add(DataTransferItem.Create(format, TypeFormat.ToString(type)));
-            }
-
             await DragDrop.DoDragDropAsync(e, data, DragDropEffects.Copy);
         }
+    }
+
+    internal static DataTransfer? CreateDragData(LibraryItemViewModel item)
+    {
+        (DataFormat<string> Format, Type Type, string? LibraryItemId)[] arr = item.TryDragDrop().ToArray();
+        if (arr.Length == 0)
+            return null;
+
+        var data = new DataTransfer();
+        foreach ((DataFormat<string> format, Type type, string? libraryItemId) in arr)
+        {
+            data.Add(DataTransferItem.Create(format, TypeFormat.ToString(type)));
+            if (libraryItemId != null)
+            {
+                data.Add(DataTransferItem.Create(BeutlDataFormats.LibraryItemId, libraryItemId));
+            }
+        }
+
+        return data;
     }
 }

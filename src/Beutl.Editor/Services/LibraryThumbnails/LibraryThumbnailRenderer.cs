@@ -83,10 +83,13 @@ internal static class LibraryThumbnailRenderer
     private static readonly ILogger s_logger = Log.CreateLogger(typeof(LibraryThumbnailRenderer));
 
     public static bool CanRender(Type type)
+        => CanRender(type, hasInstanceFactory: false);
+
+    public static bool CanRender(Type type, bool hasInstanceFactory)
     {
         return type is { IsAbstract: false, ContainsGenericParameters: false }
                && (type.IsAssignableTo(typeof(FilterEffect)) || type.IsAssignableTo(typeof(ClipTransition)))
-               && type.GetConstructor(Type.EmptyTypes) != null;
+               && (hasInstanceFactory || type.GetConstructor(Type.EmptyTypes) != null);
     }
 
     // Whether the types a picker lists under baseType have thumbnails.
@@ -98,8 +101,11 @@ internal static class LibraryThumbnailRenderer
     // A transition rests a third of the way through going out, where a dip or a fade still shows the side it hides by
     // half way.
     public static LibraryThumbnailLayout? GetLayout(Type type)
+        => GetLayout(type, hasInstanceFactory: false);
+
+    public static LibraryThumbnailLayout? GetLayout(Type type, bool hasInstanceFactory)
     {
-        if (!CanRender(type))
+        if (!CanRender(type, hasInstanceFactory))
             return null;
 
         if (type.IsAssignableTo(typeof(ClipTransition)))
@@ -139,15 +145,16 @@ internal static class LibraryThumbnailRenderer
         LibraryThumbnailSubject? subject = null,
         bool stillOnly = false,
         Action<FilterEffect>? configureEffect = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Func<object>? createInstance = null)
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        if (GetLayout(type) is not { } layout)
+        if (GetLayout(type, hasInstanceFactory: createInstance != null) is not { } layout)
             return null;
 
         Session? session = await RenderThread.Dispatcher.InvokeAsync(
-            () => Session.TryCreate(services, type, layout, subject, stillOnly, configureEffect),
+            () => Session.TryCreate(services, type, layout, subject, stillOnly, configureEffect, createInstance),
             DispatchPriority.Low,
             cancellationToken);
         if (session == null)
@@ -181,9 +188,16 @@ internal static class LibraryThumbnailRenderer
         }
     }
 
-    private static Scene CreateEffectScene(Type type, LibraryThumbnailSubject? subject, Action<FilterEffect>? configure)
+    private static Scene CreateEffectScene(
+        Type type,
+        LibraryThumbnailSubject? subject,
+        Action<FilterEffect>? configure,
+        Func<object>? createInstance)
     {
-        var effect = (FilterEffect)Activator.CreateInstance(type)!;
+        object created = createInstance?.Invoke()
+                         ?? Activator.CreateInstance(type)
+                         ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+        var effect = (FilterEffect)created;
         LibraryThumbnailRecipes.Recipe? recipe = LibraryThumbnailRecipes.Find(type);
         // The effect goes on a group around the picture, so a recipe can move the picture as a whole.
         DrawableGroup target;
@@ -204,7 +218,8 @@ internal static class LibraryThumbnailRenderer
         }
 
         target.FilterEffect.Value = effect;
-        recipe?.Apply(effect, new LibraryThumbnailContext(target, EffectLength, content));
+        if (createInstance == null)
+            recipe?.Apply(effect, new LibraryThumbnailContext(target, EffectLength, content));
         configure?.Invoke(effect);
 
         return CreateScene(
@@ -219,11 +234,11 @@ internal static class LibraryThumbnailRenderer
     // back the returning side's enter transition, so no element transitions at both ends, which would halve both
     // transitions. Returns the time of the scene each frame of the thumbnail shows, or null for frame by frame.
     private static (Scene Scene, Func<int, MediaTime>? TimeOf) CreateTransitionScene(
-        Type type, LibraryThumbnailSubject? subject)
+        Type type, LibraryThumbnailSubject? subject, Func<object>? createInstance)
     {
         MediaTime loop = TransitionHold + TransitionLength + TransitionHold + TransitionLength;
         if (subject is { HasTransitionSides: true } && (subject.TransitionFrom == null || subject.TransitionTo == null))
-            return CreateOneSideScene(type, subject, loop);
+            return CreateOneSideScene(type, subject, loop, createInstance);
 
         Func<Drawable> createFirst, createOther;
         PixelSize frame;
@@ -241,9 +256,9 @@ internal static class LibraryThumbnailRenderer
         }
 
         Element outgoing = CreateElement(createFirst(), MediaTime.Zero, TransitionHold + TransitionLength, 1);
-        outgoing.ExitTransition.Value = CreateTransition(type, loop, frame);
+        outgoing.ExitTransition.Value = CreateTransition(type, loop, frame, createInstance);
         Element returning = CreateElement(createFirst(), loop - TransitionLength, TransitionLength, 1);
-        returning.EnterTransition.Value = CreateTransition(type, loop, frame);
+        returning.EnterTransition.Value = CreateTransition(type, loop, frame, createInstance);
         Scene scene = CreateScene(
             frame,
             loop,
@@ -258,7 +273,7 @@ internal static class LibraryThumbnailRenderer
     // nothing at its end, and that is played backwards for the other way. Going out to nothing by a slide, which moves
     // the incoming side over a still outgoing one, the side would otherwise only vanish.
     private static (Scene Scene, Func<int, MediaTime>? TimeOf) CreateOneSideScene(
-        Type type, LibraryThumbnailSubject subject, MediaTime loop)
+        Type type, LibraryThumbnailSubject subject, MediaTime loop, Func<object>? createInstance)
     {
         bool entering = subject.TransitionFrom == null;
         LibraryThumbnailSubject.Picture side = (subject.TransitionFrom ?? subject.TransitionTo)!;
@@ -272,9 +287,9 @@ internal static class LibraryThumbnailRenderer
             ? CreateElement(CreateImage(side), start, duration - start, 1)
             : CreateElement(CreateImage(side), MediaTime.Zero, after, 1);
         if (entering)
-            element.EnterTransition.Value = CreateTransition(type, loop, frame);
+            element.EnterTransition.Value = CreateTransition(type, loop, frame, createInstance);
         else
-            element.ExitTransition.Value = CreateTransition(type, loop, frame);
+            element.ExitTransition.Value = CreateTransition(type, loop, frame, createInstance);
 
         Scene scene = CreateScene(
             frame,
@@ -304,10 +319,15 @@ internal static class LibraryThumbnailRenderer
     }
 
     // One of a thumbnail's two transitions; an element holds only its own.
-    private static ClipTransition CreateTransition(Type type, MediaTime loop, PixelSize frame)
+    private static ClipTransition CreateTransition(
+        Type type, MediaTime loop, PixelSize frame, Func<object>? createInstance)
     {
-        var transition = (ClipTransition)Activator.CreateInstance(type)!;
-        LibraryThumbnailRecipes.Find(type)?.Apply(transition, new LibraryThumbnailContext(null, loop, frame.ToSize(1)));
+        object created = createInstance?.Invoke()
+                         ?? Activator.CreateInstance(type)
+                         ?? throw new InvalidOperationException($"Could not create an instance of {type}.");
+        var transition = (ClipTransition)created;
+        if (createInstance == null)
+            LibraryThumbnailRecipes.Find(type)?.Apply(transition, new LibraryThumbnailContext(null, loop, frame.ToSize(1)));
         // The frames are laid out for this length, whatever a recipe set.
         transition.Duration.Value = TransitionLength;
         return transition;
@@ -413,13 +433,14 @@ internal static class LibraryThumbnailRenderer
             LibraryThumbnailLayout layout,
             LibraryThumbnailSubject? subject,
             bool stillOnly,
-            Action<FilterEffect>? configureEffect)
+            Action<FilterEffect>? configureEffect,
+            Func<object>? createInstance)
         {
             try
             {
                 (Scene scene, Func<int, MediaTime>? timeOf) = type.IsAssignableTo(typeof(ClipTransition))
-                    ? CreateTransitionScene(type, subject)
-                    : (CreateEffectScene(type, subject, configureEffect), null);
+                    ? CreateTransitionScene(type, subject, createInstance)
+                    : (CreateEffectScene(type, subject, configureEffect, createInstance), null);
                 return new Session(services, type, scene, timeOf, stillOnly ? LibraryThumbnailLayout.FrameSize : layout.SheetSize);
             }
             catch (Exception ex)

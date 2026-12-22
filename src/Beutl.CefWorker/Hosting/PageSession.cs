@@ -1,7 +1,9 @@
 ﻿using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using Beutl.CefWorker.Interop;
+using SkiaSharp;
 
 namespace Beutl.CefWorker.Hosting;
 
@@ -119,7 +121,8 @@ internal sealed record PageFrameResult(
 /// </para>
 /// <para>Everything here runs on the CEF thread; <see cref="CefMainThread"/> is the scheduler.</para>
 /// </remarks>
-internal sealed partial class PageSession : IPageEvents
+[ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
+internal sealed class PageSession : IPageEvents
 {
     private const int PaintElementView = 0;
 
@@ -161,16 +164,230 @@ internal sealed partial class PageSession : IPageEvents
           // The length that the page has by now: a page reads its variables while it loads, so a seek after a load for new values is the
           // first moment that the length that comes from them can be read. The page's own object is read again, as a page can replace it.
           var duration = null;
+          var hasSeek = false;
           try {
             var latest = window.__hf;
+            hasSeek = !!(latest && typeof latest.seek === 'function');
             if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
           } catch (e) { }
-          return { failure: failure, duration: duration };
+          return { failure: failure, duration: duration, hasSeek: hasSeek };
         })(
         """;
 
     // Two animation frames of the worker's own: the page's are the ones its scripts ask for, which the watch of the document counts.
-    private const string BarrierScript = "new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); })";
+    private const string BarrierScript = "(function () { var b = window.__beutl; if (b) return b.barrier(); return new Promise(function (resolve) { var w = window.__beutlChangeWatch; var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); }; raf(function () { raf(function () { resolve(true); }); }); }); })()";
+
+    // Pre-installed helpers for seeking, clip isolation, style inspection and frame barriers: compiled once per document so a frame
+    // does not re-send and re-parse thousands of bytes of JavaScript, and collapses seek + isolation + change probe into one CDP call.
+    private const string PageHelpersScript = """
+        (function () {
+          var name = '__beutl';
+          if (Object.prototype.hasOwnProperty.call(window, name)) return;
+          var findClips = function () {
+            var root = document.querySelector('[data-composition-id]') || document.body;
+            var found = [];
+            if (!root) return found;
+            var seen = {};
+            var all = root.querySelectorAll('[data-start]');
+            for (var i = 0; i < all.length; i++) {
+              var el = all[i];
+              var id = el.getAttribute('id');
+              if (el === root || !id || seen[id] === true) continue;
+              var nested = false;
+              for (var p = el.parentElement; p && p !== root; p = p.parentElement) {
+                if (p.hasAttribute('data-start') || p.hasAttribute('data-composition-id')) { nested = true; break; }
+              }
+              if (nested) continue;
+              seen[id] = true;
+              found.push({ id: id, element: el });
+            }
+            return found;
+          };
+          var seek = async function (t) {
+            var failure = null;
+            var hf = window.__hf;
+            try {
+              if (hf && typeof hf.seek === 'function') {
+                var r = hf.seek(t);
+                if (r && typeof r.then === 'function') await r;
+              }
+              if (typeof window.__hfWaitForSeekCompletion === 'function') await window.__hfWaitForSeekCompletion();
+            } catch (e) { failure = String((e && e.stack) || e); }
+            try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) { }
+            var pending = [];
+            var images = document.images || [];
+            for (var i = 0; i < images.length; i++) {
+              var img = images[i];
+              if (!img.complete) {
+                pending.push(new Promise(function (resolve) {
+                  img.addEventListener('load', resolve, { once: true });
+                  img.addEventListener('error', resolve, { once: true });
+                }));
+              } else if (img.decode) {
+                pending.push(img.decode().catch(function () { }));
+              }
+            }
+            var media = document.querySelectorAll('video,audio');
+            for (var j = 0; j < media.length; j++) {
+              var m = media[j];
+              if (m.seeking) {
+                pending.push(new Promise(function (resolve) { m.addEventListener('seeked', resolve, { once: true }); setTimeout(resolve, 2000); }));
+              }
+            }
+            if (pending.length) await Promise.all(pending);
+            var duration = null;
+            var hasSeek = false;
+            try {
+              var latest = window.__hf;
+              hasSeek = !!(latest && typeof latest.seek === 'function');
+              if (latest && typeof latest.duration === 'number' && isFinite(latest.duration)) duration = latest.duration;
+            } catch (e) { }
+            return { failure: failure, duration: duration, hasSeek: hasSeek };
+          };
+          var quote = function (s) { return '[id="' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]'; };
+          var isolate = function (spec) {
+            var w = window.__beutlChangeWatch;
+            if (w) w.begin();
+            try {
+              var id = 'hf-clip-isolation';
+              var old = document.getElementById(id);
+              if (old) old.remove();
+              if (spec === null) return false;
+              var clips = findClips();
+              var named = {};
+              for (var n = 0; n < spec.clips.length; n++) named[spec.clips[n]] = true;
+              var css;
+              if (spec.page) {
+                var hidden = clips.filter(function (c) { return named[c.id] !== true; });
+                if (hidden.length === 0) return false;
+                css = hidden.map(function (c) { return quote(c.id) + ', ' + quote(c.id) + ' *'; }).join(', ') + ' { visibility: hidden !important; }';
+              } else {
+                var shown = clips.filter(function (c) { return named[c.id] === true; });
+                var except = shown.map(function (c) { var q = quote(c.id); return ':not(' + q + '):not(' + q + ' *)'; }).join('');
+                css = 'html, html *' + except + ' { visibility: hidden !important; } html, body { background: transparent !important; }';
+                for (var k = 0; k < shown.length; k++) {
+                  css += ' ' + quote(shown[k].id) + ' { visibility: ' + getComputedStyle(shown[k].element).visibility + ' !important; }';
+                }
+              }
+              var style = document.createElement('style');
+              style.id = id;
+              style.textContent = css;
+              (document.head || document.documentElement).appendChild(style);
+              return true;
+            } finally {
+              if (w) w.end();
+            }
+          };
+          var styles = function (ids) {
+            var none = function (v) { return v === undefined || v === null || v === '' || v === 'none'; };
+            var scrollX = window.scrollX || 0;
+            var scrollY = window.scrollY || 0;
+            var radius = function (value, width, height) {
+              var parts = String(value || '0').split(/\s+/);
+              var one = function (text, basis) {
+                var n = parseFloat(text);
+                if (!isFinite(n)) return 0;
+                return /%$/.test(text) ? n * basis / 100 : n;
+              };
+              return [one(parts[0], width), one(parts.length > 1 ? parts[1] : parts[0], height)];
+            };
+            var one = function (text) { return Math.abs(parseFloat(text) - 1) < 1e-6; };
+            var turned = function (cs) {
+              if (!none(cs.rotate) || !none(cs.perspective) || cs.transformStyle === 'preserve-3d') return true;
+              if (!none(cs.scale) && !String(cs.scale).split(/\s+/).every(one)) return true;
+              if (cs.zoom !== undefined && !one(cs.zoom)) return true;
+              if (none(cs.transform)) return false;
+              var m = /^matrix\(([^)]*)\)$/.exec(cs.transform);
+              if (!m) return true;
+              var v = m[1].split(',').map(parseFloat);
+              return Math.abs(v[1]) > 1e-6 || Math.abs(v[2]) > 1e-6 || !one(v[0]) || !one(v[3]);
+            };
+            var out = [];
+            for (var i = 0; i < ids.length; i++) {
+              var el = document.getElementById(ids[i]);
+              if (!el) continue;
+              var cs = getComputedStyle(el);
+              var r = el.getBoundingClientRect();
+              var backdrop = cs.backdropFilter;
+              if (none(backdrop)) backdrop = cs.webkitBackdropFilter;
+              var radii = [];
+              var corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius];
+              for (var c = 0; c < corners.length; c++) {
+                var pair = radius(corners[c], r.width, r.height);
+                radii.push(pair[0], pair[1]);
+              }
+              var opacity = 1;
+              var shaped = false;
+              for (var up = el; up && up.nodeType === 1; up = up.parentElement) {
+                var ucs = up === el ? cs : getComputedStyle(up);
+                var o = parseFloat(ucs.opacity);
+                if (isFinite(o)) opacity *= o;
+                if (turned(ucs)) shaped = true;
+                if (up === el && (!none(ucs.clipPath) || !none(ucs.maskImage) || !none(ucs.webkitMaskImage))) shaped = true;
+              }
+              var will = cs.willChange || '';
+              var root = parseFloat(cs.opacity) < 1 || !none(cs.filter) || !none(cs.maskImage) || !none(cs.webkitMaskImage) || !none(cs.clipPath)
+                || !none(backdrop) || cs.mixBlendMode !== 'normal' || /opacity|filter|mask|clip-path|backdrop-filter|mix-blend-mode/.test(will);
+              var blend = false;
+              var deep = false;
+              var all = el.getElementsByTagName('*');
+              for (var k = 0; k < all.length && !(blend && deep); k++) {
+                var d = getComputedStyle(all[k]);
+                if (d.mixBlendMode !== 'normal') blend = true;
+                if (!none(d.backdropFilter) || !none(d.webkitBackdropFilter)) deep = true;
+              }
+              out.push({
+                id: ids[i], blend: cs.mixBlendMode || 'normal', backdrop: none(backdrop) ? '' : String(backdrop), opacity: opacity,
+                box: [r.left + scrollX, r.top + scrollY, r.width, r.height], radii: radii, backdropRoot: root, shaped: shaped,
+                descendantBlend: blend, descendantBackdrop: deep
+              });
+            }
+            return out;
+          };
+          var api = {
+            seek: seek,
+            isolate: isolate,
+            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe, expectedDoc, expectedEpoch, expectedTimeoutTicks) {
+              var w = window.__beutlChangeWatch;
+              var reused = false;
+              var preProbe = null;
+              if (!doSeek && w && typeof expectedDoc === 'string' && typeof expectedEpoch === 'number' && typeof expectedTimeoutTicks === 'number') {
+                preProbe = w.probe();
+                if (preProbe && preProbe.stable && preProbe.doc === expectedDoc && preProbe.epoch === expectedEpoch && w.timeoutTicks() === expectedTimeoutTicks) {
+                  reused = true;
+                } else {
+                  doSeek = true;
+                  preProbe = null;
+                }
+              } else if (!doSeek) {
+                doSeek = true;
+              }
+              var s = doSeek ? await seek(t) : null;
+              var isolated = applyIsolation ? isolate(spec) : null;
+              var probe = doProbe && w ? (reused ? preProbe : w.probe()) : null;
+              return { failure: s ? s.failure : null, duration: s ? s.duration : null, hasSeek: s ? s.hasSeek : false, sought: doSeek, isolated: isolated, probe: probe };
+            },
+            prepareQuery: async function (t, clearIsolation, includeStyles, doProbe) {
+              var s = await seek(t);
+              if (clearIsolation) isolate(null);
+              var ids = findClips().map(function (c) { return c.id; });
+              var st = includeStyles && ids.length ? styles(ids) : null;
+              var w = window.__beutlChangeWatch;
+              var probe = doProbe && w ? w.probe() : null;
+              var timeoutTicks = doProbe && w ? w.timeoutTicks() : -1;
+              return { failure: s.failure, duration: s.duration, hasSeek: s.hasSeek, ids: ids, styles: st, probe: probe, timeoutTicks: timeoutTicks };
+            },
+            barrier: function () {
+              return new Promise(function (resolve) {
+                var w = window.__beutlChangeWatch;
+                var raf = w ? w.frame : function (f) { return requestAnimationFrame(f); };
+                raf(function () { raf(function () { resolve(true); }); });
+              });
+            }
+          };
+          Object.defineProperty(window, name, { value: api, writable: false, configurable: false, enumerable: false });
+        })();
+        """;
 
     private const string ReadyScript = """
         (function () {
@@ -515,6 +732,7 @@ internal sealed partial class PageSession : IPageEvents
           var opaque = '';
           var previous = null;
           var shadowsLooked = false;
+          var dynamicClean = false;
           var observer = null;
           var absorb = function (list) {
             for (var i = 0; i < list.length; i++) queue.push(list[i]);
@@ -571,6 +789,42 @@ internal sealed partial class PageSession : IPageEvents
               return nativeCancel.call(window, handle);
             };
           }
+          // The next tick may fall between this probe and the paint even if no tick fell between probes.
+          // Browser interval and timeout ids share a pool, so either clear function can cancel an interval.
+          var intervals = new Set();
+          var setIntervalNative = window.setInterval;
+          window.setInterval = function () {
+            var id = setIntervalNative.apply(this, arguments);
+            intervals.add(id);
+            return id;
+          };
+          var setTimeoutNative = window.setTimeout;
+          var timeoutTicks = 0;
+          window.setTimeout = function (cb) {
+            if (typeof cb === 'function') {
+              var args = Array.prototype.slice.call(arguments, 2);
+              return setTimeoutNative.call(window, function () {
+                timeoutTicks++;
+                return cb.apply(this, args);
+              }, arguments[1]);
+            }
+            if (typeof cb === 'string') {
+              var code = cb;
+              return setTimeoutNative.call(window, function () {
+                timeoutTicks++;
+                return (0, eval)(code);
+              }, arguments[1]);
+            }
+            return setTimeoutNative.apply(this, arguments);
+          };
+          ['clearInterval', 'clearTimeout'].forEach(function (key) {
+            var clear = window[key];
+            window[key] = function (id) {
+              var result = clear.apply(this, arguments);
+              intervals.delete(id);
+              return result;
+            };
+          });
           // A box that is observed is laid out again after a seek in a callback that runs in the frame, so a page that observes boxes cannot
           // be told either.
           ['ResizeObserver', 'IntersectionObserver'].forEach(function (key) {
@@ -668,6 +922,7 @@ internal sealed partial class PageSession : IPageEvents
               var all = document.getElementsByTagName('*');
               for (var a = 0; a < all.length; a++) if (all[a].shadowRoot) { opaque = 'shadow tree'; return { why: opaque }; }
             }
+            if (intervals.size > 0) return { why: 'the page has a running interval' };
             if (pendingFrames.size > 0) return { why: 'an animation frame of the page is pending' };
             if (document.fonts && document.fonts.status !== 'loaded') return { why: 'fonts' };
             var images = document.images;
@@ -676,12 +931,15 @@ internal sealed partial class PageSession : IPageEvents
               // What srcset and picture chose is the current source.
               if (animatedPicture.test(urlOf(images[i].currentSrc || images[i].src))) return { why: 'animated picture' };
             }
-            // The pictures of an SVG are not in document.images.
-            var drawn = document.getElementsByTagName('image');
-            for (var v = 0; v < drawn.length; v++) {
-              if (animatedPicture.test(urlOf(drawn[v].getAttribute('href') || drawn[v].getAttribute('xlink:href') || ''))) return { why: 'animated picture' };
+            if (!dynamicClean) {
+              // The pictures of an SVG are not in document.images.
+              var drawn = document.getElementsByTagName('image');
+              for (var v = 0; v < drawn.length; v++) {
+                if (animatedPicture.test(urlOf(drawn[v].getAttribute('href') || drawn[v].getAttribute('xlink:href') || ''))) return { why: 'animated picture' };
+              }
+              if (document.querySelector(dynamic)) return { why: 'dynamic element' };
+              dynamicClean = true;
             }
-            if (document.querySelector(dynamic)) return { why: 'dynamic element' };
             var h = 2166136261;
             var animations = document.getAnimations ? document.getAnimations() : [];
             var scripted = 0;
@@ -754,6 +1012,8 @@ internal sealed partial class PageSession : IPageEvents
           var api = {
             // The animation frame of the worker, which is not the page's: it is not told to the page.
             frame: function (callback) { return nativeFrame.call(window, callback); },
+            // Count of page timeout callbacks that have executed, so query-seek reuse invalidates even if a timeout only mutates JS state.
+            timeoutTicks: function () { return timeoutTicks; },
             // The writes of the page that are waiting are the page's, and are kept; what the worker writes next is not.
             begin: function () { if (observer) absorb(observer.takeRecords()); },
             end: function () { if (observer) observer.takeRecords(); },
@@ -761,6 +1021,7 @@ internal sealed partial class PageSession : IPageEvents
               if (observer) absorb(observer.takeRecords());
               var records = queue;
               queue = [];
+              if (records.length > 0 || touched || previous === null) dynamicClean = false;
               var seen = look();
               var cause = touched ? 'a script scrolled'
                 : previous === null ? 'first question'
@@ -785,6 +1046,7 @@ internal sealed partial class PageSession : IPageEvents
 
     private const string ProbeScript = "(function () { var w = window.__beutlChangeWatch; return w ? w.probe() : null; })()";
 
+
     private static readonly bool s_trace = Environment.GetEnvironmentVariable("BEUTL_CEF_TRACE") == "1";
 
     // BEUTL_HTML_REUSE=0 turns off what lets a frame that the page would draw again stand for the one before it: the page is then drawn
@@ -808,9 +1070,7 @@ internal sealed partial class PageSession : IPageEvents
     private static readonly int s_dropRefreshes =
         int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_TEST_DROP_REFRESHES"), out int drops) && drops > 0 ? drops : 0;
 
-    // How long the browser is given after a capture, in ticks of Stopwatch.GetTimestamp, before the begin frame that follows it is sent and
-    // before the next capture is asked for (see PrepareNextFrameAsync): 4 ms. BEUTL_CEF_FRAME_GAP_MS sets it, which is how the tests hold
-    // a render in that wait to close its page there.
+    // The interval before the extra begin frame on pages with animated images. Tests can extend it to close a page mid-frame.
     private static readonly long s_captureGapTicks =
         (int.TryParse(Environment.GetEnvironmentVariable("BEUTL_CEF_FRAME_GAP_MS"), out int gap) && gap >= 0 ? gap : 4) * Stopwatch.Frequency / 1000;
 
@@ -842,6 +1102,9 @@ internal sealed partial class PageSession : IPageEvents
     private string? _sharedTextureNote;
     private string? _loadedVariablesJson;
     private bool _isolationApplied;
+    // The page state left by an immediately preceding QueryAsync, so a RenderAsync at the exact same time and variables
+    // can skip a duplicate seek while replaying any warnings that seek reported.
+    private QuerySeekState? _lastQuerySeek;
     // What the page was when each part of it was last drawn: the frame's stamp, and the state that the watch of the document gave then.
     private readonly Dictionary<string, PaintRecord> _paints = [];
     private long _nextStamp;
@@ -852,18 +1115,17 @@ internal sealed partial class PageSession : IPageEvents
     // Whether the page shows a picture that moves (see MovingPicture): a page that does not is spared what is done for one. A file is
     // served on another thread than the one that draws.
     private volatile bool _movingPicture;
-    // When the begin frame that follows a frame is over, and when what it draws has been delivered (see PrepareNextFrameAsync).
+    // The next seek waits for the extra begin frame requested by PrepareNextFrameAsync.
     private long _quietAt;
-    private long _capturesLandBy;
     // While positive, frames that come are ignored, as CEF sends none when it drops a request for the frame (see s_dropRefreshes).
     private int _testDropPaints;
-    // How long the last request for the browser's frame took to be answered, in ticks of Stopwatch.GetTimestamp.
-    private long _refreshTicks;
     private long _slowestBarrierMilliseconds;
 
     private readonly record struct PaintRecord(long Stamp, string Doc, long Epoch);
 
     private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
+
+    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings, WatchState Watch, long TimeoutTicks);
 
     public PageSession(PageOptions options)
     {
@@ -909,6 +1171,8 @@ internal sealed partial class PageSession : IPageEvents
     /// </summary>
     public double? Duration { get; private set; }
 
+    public bool HasFrameContract { get; private set; }
+
     // ---- opening and closing ----
 
     public async Task<PageInfo> OpenAsync(CancellationToken ct)
@@ -939,15 +1203,18 @@ internal sealed partial class PageSession : IPageEvents
             await AddScriptAsync(ChangeWatchScript, ct);
         }
 
+        await AddScriptAsync(PageHelpersScript, ct);
         await InstallBootstrapAsync(_options.VariablesJson, ct);
 
         PageInfo info = await LoadAsync(ct);
         Duration = info.Duration;
+        HasFrameContract = info.HasFrameContract;
         return info with { LoadMilliseconds = watch.Elapsed.TotalMilliseconds, SharedTextureKind = _exporter?.Kind };
     }
 
     private async Task<PageInfo> LoadAsync(CancellationToken ct)
     {
+        _warnings.BeginLoad();
         _load = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         await CallAsync("Page.navigate", $"{{\"url\":{JsonSerializer.Serialize(_files.EntryUrl)}}}", ct);
         bool loaded = await WaitAsync(_load.Task, ct, _options.ReadyTimeout, "the page to load");
@@ -956,7 +1223,10 @@ internal sealed partial class PageSession : IPageEvents
             throw new InvalidOperationException($"The page could not be loaded: {_fault ?? "unknown error"}.");
         }
 
-        return await WaitForFrameContractAsync(ct);
+        PageInfo info = await WaitForFrameContractAsync(ct);
+        // What the page said while it loaded, and what its frame contract was missing: both are said once with the first frame that
+        // draws the page, and in that order, so that the cause is before the symptom.
+        return info with { Warnings = _warnings.CompleteLoad(info.Warnings) };
     }
 
     private async Task<PageInfo> WaitForFrameContractAsync(CancellationToken ct)
@@ -989,7 +1259,9 @@ internal sealed partial class PageSession : IPageEvents
             bool complete = state.TryGetProperty("complete", out JsonElement cp) && cp.GetBoolean()
                 && state.TryGetProperty("url", out JsonElement url) && _files.IsPageUrl(url.GetString());
             TimeSpan limit = hasSeek ? _options.ReadyTimeout : grace;
-            if (complete && watch.Elapsed >= limit)
+            // After the document loaded, an explicit zero can be the result of the supplied variables.
+            // A missing duration can still arrive from an asynchronous setup.
+            if (complete && (watch.Elapsed >= limit || (hasSeek && duration == 0)))
             {
                 warnings.Add(hasSeek
                     ? "window.__hf.duration did not become greater than 0; the page is drawn as it is."
@@ -1128,23 +1400,35 @@ internal sealed partial class PageSession : IPageEvents
             throw new ArgumentOutOfRangeException(nameof(capacity), $"The frame needs {needed} bytes.");
         }
 
-        _warnings.Clear();
+        _warnings.BeginRender();
         // The host has opened the texture of the last frame before it asks for this one, and has a reference of its own to it.
         _exporter?.ReleaseExported();
         var watch = Stopwatch.StartNew();
-        await SeekAsync(seconds, variablesJson, ct);
+        QuerySeekState? reusedQuery = _lastQuerySeek;
+        _lastQuerySeek = null;
+
+        await WaitUntilAsync(_quietAt);
+        bool reloaded = await EnsureVariablesLoadedAsync(variablesJson, ct);
+        // A reload for new variables captured its own load warnings; the renders after this one must not keep what the page
+        // reported while this one was drawn.
+        _warnings.ClearAfterLoad();
+        bool reuseSeek = s_watchChanges
+            && !reloaded
+            && reusedQuery is not null
+            && BitConverter.DoubleToInt64Bits(reusedQuery.Time) == BitConverter.DoubleToInt64Bits(seconds)
+            && string.Equals(reusedQuery.Variables, EffectiveVariables(variablesJson), StringComparison.Ordinal);
 
         string selected = SerializeSelection(selection);
-        // After the seek, which can build the clips of the page, and before the paint that shows them.
-        if (selection is not null || _isolationApplied)
-        {
-            await EvaluateAsync(WatchBegin + IsolationStyleScript + selected + ")" + WatchEnd, awaitPromise: false, ct);
-            _isolationApplied = selection is not null;
-        }
+        bool applyIsolation = selection is not null || _isolationApplied;
+        bool shouldProbe = backdrop is null && s_watchChanges;
+        WatchState? state = await PrepareFrameAsync(
+            seconds,
+            applyIsolation,
+            selected,
+            shouldProbe,
+            reuseSeek ? reusedQuery : null,
+            ct);
 
-        // Is the page as it was when this part of it was drawn? A render over a picture is the page over what was behind it, which is
-        // not the page.
-        WatchState? state = backdrop is null && s_watchChanges ? await ProbeAsync(ct) : null;
         if (state is { Stable: true } stable
             && since != 0
             && _paints.TryGetValue(selected, out PaintRecord record)
@@ -1153,7 +1437,7 @@ internal sealed partial class PageSession : IPageEvents
             && string.Equals(record.Doc, stable.Doc, StringComparison.Ordinal))
         {
             return new PageFrameResult(
-                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.ToArray(), Stamp: since, Unchanged: true);
+                PixelWidth, PixelHeight, watch.Elapsed.TotalMilliseconds, 0, _warnings.TakeFrameWarnings(), Stamp: since, Unchanged: true);
         }
 
         if (backdrop is not null)
@@ -1219,7 +1503,68 @@ internal sealed partial class PageSession : IPageEvents
             _paints[selected] = new PaintRecord(stamp, painted.Doc, painted.Epoch);
         }
 
-        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.ToArray(), _exported, stamp);
+        return new PageFrameResult(_paintedWidth, _paintedHeight, seekMs, paintMs, _warnings.TakeFrameWarnings(), _exported, stamp);
+    }
+
+    private string EffectiveVariables(string? variablesJson) => variablesJson ?? _loadedVariablesJson ?? "";
+
+    private async Task<bool> EnsureVariablesLoadedAsync(string? variablesJson, CancellationToken ct)
+    {
+        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
+        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
+        {
+            // A page reads its variables while it starts, so a new set starts it again.
+            await ReloadAsync(variablesJson, ct);
+            return true;
+        }
+
+        return false;
+    }
+
+    // Runs seek (or validates and reuses a saved QueryAsync seek when page state is unchanged), optional clip isolation
+    // and optional change probe in a single CDP evaluation via the pre-installed __beutl helper.
+    private async Task<WatchState?> PrepareFrameAsync(
+        double seconds, bool applyIsolation, string selectedJson, bool shouldProbe, QuerySeekState? candidateReuse, CancellationToken ct)
+    {
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        string expr = candidateReuse is not null
+            ? $"window.__beutl?window.__beutl.prepareFrame({t},false,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch},{candidateReuse.TimeoutTicks}):null"
+            : $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},null,null,null):null";
+        JsonElement result = await EvaluateAsync(expr, awaitPromise: true, ct);
+        if (result.ValueKind == JsonValueKind.Object)
+        {
+            bool sought = !result.TryGetProperty("sought", out JsonElement soughtProp) || soughtProp.ValueKind != JsonValueKind.False;
+            if (sought)
+            {
+                ReadSeek(result);
+            }
+            else if (candidateReuse is not null)
+            {
+                foreach (string warning in candidateReuse.Warnings)
+                {
+                    _warnings.Add(warning);
+                }
+
+                Duration = candidateReuse.Duration;
+            }
+
+            if (applyIsolation)
+            {
+                _isolationApplied = result.TryGetProperty("isolated", out JsonElement iso) && iso.ValueKind == JsonValueKind.True;
+            }
+
+            return shouldProbe && result.TryGetProperty("probe", out JsonElement probe) ? ReadProbe(probe) : null;
+        }
+
+        // Fallback if the pre-installed helper is absent.
+        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+        if (applyIsolation)
+        {
+            await EvaluateAsync(WatchBegin + IsolationStyleScript + selectedJson + ")" + WatchEnd, awaitPromise: false, ct);
+            _isolationApplied = selectedJson != "null";
+        }
+
+        return shouldProbe ? await ProbeAsync(ct) : null;
     }
 
     // The watch of the document says whether it is as it was at the question before. Null where there is no watch, which is a page
@@ -1229,11 +1574,23 @@ internal sealed partial class PageSession : IPageEvents
         try
         {
             JsonElement answer = await EvaluateAsync(ProbeScript, awaitPromise: false, ct);
-            if (answer.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
+            return ReadProbe(answer);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        {
+            return null;
+        }
+    }
 
+    private WatchState? ReadProbe(JsonElement answer)
+    {
+        if (answer.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        try
+        {
             bool stable = answer.GetProperty("stable").GetBoolean();
             if (s_trace)
             {
@@ -1246,7 +1603,7 @@ internal sealed partial class PageSession : IPageEvents
 
             return new WatchState(answer.GetProperty("doc").GetString() ?? "", answer.GetProperty("epoch").GetInt64(), stable);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException)
+        catch (KeyNotFoundException)
         {
             return null;
         }
@@ -1257,16 +1614,10 @@ internal sealed partial class PageSession : IPageEvents
     {
         // The begin frame that went out after the last frame is over before the page is changed again (see PrepareNextFrameAsync).
         await WaitUntilAsync(_quietAt);
-
-        // No variables in the request leaves the page as it is; an empty object sets every variable to its default.
-        if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
-        {
-            // A page reads its variables while it starts, so a new set starts it again.
-            await ReloadAsync(variablesJson, ct);
-        }
+        await EnsureVariablesLoadedAsync(variablesJson, ct);
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+        ReadSeek(await EvaluateAsync($"window.__beutl?window.__beutl.seek({t}):{SeekScript}{t})", awaitPromise: true, ct));
     }
 
     // What a seek says: that the page's seek threw, and the length that the page has when it is over.
@@ -1285,6 +1636,7 @@ internal sealed partial class PageSession : IPageEvents
         Duration = seek.TryGetProperty("duration", out JsonElement duration) && duration.ValueKind == JsonValueKind.Number
             ? duration.GetDouble()
             : null;
+        HasFrameContract = Duration > 0 && seek.TryGetProperty("hasSeek", out JsonElement hasSeek) && hasSeek.GetBoolean();
     }
 
     private static string SerializeSelection(ClipSelection? selection)
@@ -1321,37 +1673,95 @@ internal sealed partial class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _warnings.Clear();
-        await SeekAsync(seconds, variablesJson, ct);
+        _warnings.BeginAuxiliaryQuery();
+        _lastQuerySeek = null;
+        await WaitUntilAsync(_quietAt);
+        await EnsureVariablesLoadedAsync(variablesJson, ct);
+        // A reload for new variables leaves its own load warnings for the next frame; what the query said is not the frame's.
+        _warnings.ClearAfterLoad();
 
-        // The page as it is, and not as a render left it: the clips that the last render hid are not painted, and have no order.
-        if (_isolationApplied)
-        {
-            await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
-            _isolationApplied = false;
-        }
+        string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        bool clearIsolation = _isolationApplied;
+        string expr = $"window.__beutl?window.__beutl.prepareQuery({t},{(clearIsolation ? "true" : "false")},{(includeStyles ? "true" : "false")},{(s_watchChanges ? "true" : "false")}):null";
+        JsonElement prepared = await EvaluateAsync(expr, awaitPromise: true, ct);
 
-        JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
-        if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
+        List<string> ids;
+        JsonElement stylesElement = default;
+        bool hasStylesElement = false;
+        if (prepared.ValueKind == JsonValueKind.Object)
         {
-            return [];
-        }
-
-        var ids = new List<string>(found.GetArrayLength());
-        foreach (JsonElement id in found.EnumerateArray())
-        {
-            if (id.GetString() is { Length: > 0 } text)
+            ReadSeek(prepared);
+            if (clearIsolation)
             {
-                ids.Add(text);
+                _isolationApplied = false;
+            }
+
+            if (s_watchChanges
+                && prepared.TryGetProperty("probe", out JsonElement queryProbe)
+                && ReadProbe(queryProbe) is { Stable: true } stableQuery
+                && prepared.TryGetProperty("timeoutTicks", out JsonElement ticksProp)
+                && ticksProp.TryGetInt64(out long timeoutTicks)
+                && timeoutTicks >= 0)
+            {
+                _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray(), stableQuery, timeoutTicks);
+            }
+
+            if (!prepared.TryGetProperty("ids", out JsonElement foundIds) || foundIds.ValueKind != JsonValueKind.Array || foundIds.GetArrayLength() == 0)
+            {
+                return [];
+            }
+
+            ids = new List<string>(foundIds.GetArrayLength());
+            foreach (JsonElement id in foundIds.EnumerateArray())
+            {
+                if (id.GetString() is { Length: > 0 } text)
+                {
+                    ids.Add(text);
+                }
+            }
+
+            if (includeStyles && prepared.TryGetProperty("styles", out JsonElement st) && st.ValueKind == JsonValueKind.Array)
+            {
+                stylesElement = st;
+                hasStylesElement = true;
+            }
+        }
+        else
+        {
+            ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
+            if (_isolationApplied)
+            {
+                await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
+                _isolationApplied = false;
+            }
+
+            JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
+            if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
+            {
+                return [];
+            }
+
+            ids = new List<string>(found.GetArrayLength());
+            foreach (JsonElement id in found.EnumerateArray())
+            {
+                if (id.GetString() is { Length: > 0 } text)
+                {
+                    ids.Add(text);
+                }
             }
         }
 
         using JsonDocument snapshot = await CallAsync(
             "DOMSnapshot.captureSnapshot", "{\"computedStyles\":[],\"includePaintOrder\":true}", ct);
-        IReadOnlyList<PageClipFact> facts = ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
+        IReadOnlyList<PageClipFact> facts = PageSessionSupport.ReadPaintOrder(snapshot.RootElement.GetProperty("result"), ids);
         if (!includeStyles || facts.Count == 0)
         {
             return facts;
+        }
+
+        if (hasStylesElement)
+        {
+            return WithStyles(facts, stylesElement);
         }
 
         JsonElement styles = await EvaluateAsync(ClipStylesScript + JsonSerializer.Serialize(ids) + ")", awaitPromise: false, ct);
@@ -1414,6 +1824,7 @@ internal sealed partial class PageSession : IPageEvents
     }
 
     /// <summary>
+    /// <summary>
     /// Says where the browser lays out some elements of the page at <paramref name="seconds"/>, and what it does to them, without
     /// drawing the page.
     /// </summary>
@@ -1425,10 +1836,13 @@ internal sealed partial class PageSession : IPageEvents
             throw new InvalidOperationException($"The page is no longer usable: {_fault}");
         }
 
-        _warnings.Clear();
+        _warnings.BeginAuxiliaryQuery();
+        _lastQuerySeek = null;
         if (variablesJson is not null && !string.Equals(variablesJson, _loadedVariablesJson ?? "", StringComparison.Ordinal))
         {
             await ReloadAsync(variablesJson, ct);
+            // A reload for new variables leaves its own load warnings for the next frame; what the measure said is not the frame's.
+            _warnings.ClearAfterLoad();
         }
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
@@ -1486,9 +1900,15 @@ internal sealed partial class PageSession : IPageEvents
     private async Task ReloadAsync(string? variablesJson, CancellationToken ct)
     {
         await InstallBootstrapAsync(variablesJson, ct);
-        await LoadAsync(ct);
+        PageInfo page = await LoadAsync(ct);
+        foreach (string warning in page.Warnings)
+        {
+            _warnings.Add(warning);
+        }
+
         // A new document has none of the style the old one had, and is none of the states that frames were drawn for.
         _isolationApplied = false;
+        _lastQuerySeek = null;
         _paints.Clear();
     }
 
@@ -1496,7 +1916,7 @@ internal sealed partial class PageSession : IPageEvents
     private async Task InstallBootstrapAsync(string? variablesJson, CancellationToken ct)
     {
         // Built first: values that are not an object leave the page as it was.
-        string source = BuildBootstrap(variablesJson);
+        string source = PageSessionSupport.BuildBootstrap(variablesJson);
         if (_bootstrapId is not null)
         {
             using JsonDocument removed = await CallAsync(
@@ -1514,13 +1934,13 @@ internal sealed partial class PageSession : IPageEvents
         return added.RootElement.GetProperty("result").GetProperty("identifier").GetString();
     }
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PaintAsync(CancellationToken ct)
     {
         var deadline = Stopwatch.StartNew();
         using CefMainThread.BusyScope busy = CefMainThread.Current!.Busy();
 
-        // Nothing is waited for until the refresh below asks: the begin frames of the barrier draw frames that the refresh replaces, and
-        // a frame that nobody waits for is lent and gone (it is not copied, and it is not kept).
+        // Paint callbacks have no request id. Ignore the barrier's paints until a frame is asked for.
         _paint = null;
 
         // A browser that was got going again has dropped the frame it was drawing, and the barrier can be over before the frame of the
@@ -1530,22 +1950,17 @@ internal sealed partial class PageSession : IPageEvents
             await RunBarrierAsync(deadline, ct);
         }
 
-        // Now the frame that the browser holds is the page as the seek left it; asking for it again gives the pixels. The capture of the
-        // browser's frames does not always answer: it can drop a request that comes soon after another capture, and then it sends nothing
-        // until a begin frame has drawn something. That was one frame in thirty for a page with a picture that moves, and one in a hundred
-        // for a page with a loop of animation frames of its own, which waited a quarter of a second. So the first wait is short, and each
-        // one after it twice as long, up to a quarter of a second, for every page.
-        double wait = 25;
-        // A capture that the last render asked for, or that its last begin frame drew (see PrepareNextFrameAsync), can still be on its way when
-        // this one asks for its own (a capture takes a few milliseconds), and would be taken for it.
-        await WaitUntilAsync(_capturesLandBy);
-        if (_closing)
+        if (_movingPicture)
         {
-            // Nothing waits for a paint that is asked for now, so a close that came during the wait would not end it, and the browser's
-            // host is gone.
-            throw new OperationCanceledException("The page was closed.");
+            await CaptureFrameAsync(ct);
+            return;
         }
 
+        // A page that does not show a picture that moves has no begin frame after its frame,
+        // so asking for the frame it holds gives its current pixels. A dropped request is retried.
+        // The capture request of a page can be dropped soon after another capture, so the first wait is short
+        // and each one after it twice as long, up to a quarter of a second, for every page that refreshes.
+        double wait = 25;
         int drop = s_dropRefreshes;
         try
         {
@@ -1553,7 +1968,6 @@ internal sealed partial class PageSession : IPageEvents
             {
                 var waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _paint = waiter;
-                long asked = Stopwatch.GetTimestamp();
                 _testDropPaints = drop;
                 if (drop > 0)
                 {
@@ -1564,7 +1978,6 @@ internal sealed partial class PageSession : IPageEvents
                 try
                 {
                     await WaitAsync(waiter.Task, ct, TimeSpan.FromMilliseconds(wait), "a frame");
-                    _refreshTicks = Stopwatch.GetTimestamp() - asked;
                     // The frames that come now are not for anybody: they are lent and gone.
                     _paint = null;
                     return;
@@ -1576,7 +1989,6 @@ internal sealed partial class PageSession : IPageEvents
                     if (waiter.Task.IsCompleted)
                     {
                         await waiter.Task;
-                        _refreshTicks = Stopwatch.GetTimestamp() - asked;
                         _paint = null;
                         return;
                     }
@@ -1602,23 +2014,46 @@ internal sealed partial class PageSession : IPageEvents
         }
     }
 
-    // The frame is taken, and the page is as the render leaves it. For a page that shows a picture that moves, one more begin frame goes
-    // out now, while the page has nothing for its main thread to commit. A compositor that runs all stages before it draws keeps in mind
-    // that the commit of its last frame had no updates (the barrier's own last frame is such a one), and what it does with a picture that
-    // moves depends on it: a GIF or a WebP that is shown asks for a tree of its own when its next frame is due, and the compositor merges
-    // that tree with the commit that is coming, unless the last commit was one without updates. Then it makes the tree at once, the commit
-    // of the seek makes a second one before the first is drawn, the second cannot be activated before the first is drawn, and the first is
-    // drawn at the end of the frame, which is held back until no tree waits: the frame never ends, CEF drops every begin frame that is sent
-    // while one is unfinished, and the page never runs another animation frame (#5826). A picture is due after any pause, so the first
-    // frame after one was the one that stalled. A frame with nothing to commit forgets the commit that had no updates, and the next one
-    // merges. The next render therefore does not change the page until this frame is over, which would give it a commit, and does not ask
-    // for its pixels until what the frame drew has been delivered, which would be taken for them.
-    // The begin frame goes out a moment after the frame is taken: the browser has not always finished the frame that the pixels were taken
-    // from (a compositor that draws in software, as on Linux, takes longer), and CEF drops a begin frame that is sent before it has, so
-    // that the one that comes right after the capture did nothing there (every frame after a pause stalled, as before). In a Linux container
-    // (1,150 frames after pauses of 5 to 150 ms) 1 ms was not enough for 6 of them, 2 ms for 1, and 4 ms and 8 ms for none.
-    // Every other page is left as it is: the begin frame and the waits cost it a good part of a frame in a row (an extra begin frame with
-    // nothing to draw makes the next ones wait for the browser's pacing), and it has no picture for the compositor to get stuck on.
+    // A paint from the previous seek can arrive after this seek's barrier. The DevTools reply
+    // belongs to one capture id, so a late OnPaint cannot supply or overwrite these pixels.
+    // Keep sending external frames while Chromium is waiting for a compositor commit.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
+    private async Task CaptureFrameAsync(CancellationToken ct)
+    {
+        Task<JsonDocument> shot = CallAsync("Page.captureScreenshot", """{"format":"png","optimizeForSpeed":true}""", ct);
+        while (!shot.IsCompleted && !_closing && !ct.IsCancellationRequested)
+        {
+            RequestFrame();
+            await Task.WhenAny(shot, Task.Delay(5));
+        }
+
+        using JsonDocument capture = await shot;
+        if (_closing || _target == 0)
+        {
+            throw new OperationCanceledException("The page was closed.");
+        }
+
+        byte[] png = capture.RootElement.GetProperty("result").GetProperty("data").GetBytesFromBase64();
+        using var stream = new MemoryStream(png, writable: false);
+        using SKCodec codec = SKCodec.Create(stream) ?? throw new InvalidOperationException("The page returned an invalid frame.");
+        var layout = new SKImageInfo(PixelWidth, PixelHeight, SKColorType.Bgra8888, SKAlphaType.Premul);
+        if (codec.Info.Width != PixelWidth || codec.Info.Height != PixelHeight || layout.BytesSize > _targetCapacity)
+        {
+            throw new InvalidOperationException($"The page returned a frame of {codec.Info.Width}x{codec.Info.Height}, expected {PixelWidth}x{PixelHeight}.");
+        }
+
+        if (codec.GetPixels(layout, _target) != SKCodecResult.Success)
+        {
+            throw new InvalidOperationException("The page's captured frame could not be decoded.");
+        }
+
+        _paintedWidth = PixelWidth;
+        _paintedHeight = PixelHeight;
+    }
+
+    // Animated GIF and WebP pages need a compositor turn between seeks (#5826). Leave enough
+    // time for the capture to finish so the browser does not drop this external begin frame.
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     private async Task PrepareNextFrameAsync()
     {
         if (!_movingPicture)
@@ -1626,7 +2061,7 @@ internal sealed partial class PageSession : IPageEvents
             return;
         }
 
-        await WaitUntilAsync(Stopwatch.GetTimestamp() + Math.Max(s_captureGapTicks, _refreshTicks));
+        await WaitUntilAsync(Stopwatch.GetTimestamp() + s_captureGapTicks);
         if (_closing)
         {
             // The frame is taken, and a page that is closed has no use for the begin frame that follows it. The worker closes a page without
@@ -1637,9 +2072,6 @@ internal sealed partial class PageSession : IPageEvents
         RequestFrame();
         long now = Stopwatch.GetTimestamp();
         _quietAt = now + Stopwatch.Frequency / 1000;
-        // What it draws is delivered about as late as the frame that was asked for was: a capture takes milliseconds, and more where the
-        // machine is busy.
-        _capturesLandBy = now + Math.Max(s_captureGapTicks, 2 * _refreshTicks);
         if (s_trace)
         {
             _warnings.Add("a begin frame follows the frame: the page shows a picture that moves");
@@ -1662,9 +2094,8 @@ internal sealed partial class PageSession : IPageEvents
         }
     }
 
-    // The browser draws only when it is sent a begin frame, and a begin frame commits what the page changed and draws it in one step. The
-    // page runs animation frames on those, so asking for two of them and waiting until the page has run both says that whatever the seek
-    // changed is committed and drawn. True where the browser did not finish a frame for so long that it was got going again.
+    // Run the page's animation callbacks before requesting the compositor capture. A restarted
+    // browser can drop an in-flight update, so its caller repeats the barrier after recovery.
     private async Task<bool> RunBarrierAsync(Stopwatch deadline, CancellationToken ct)
     {
         Task<JsonElement> barrier = EvaluateAsync(BarrierScript, awaitPromise: true, ct);
@@ -1678,13 +2109,21 @@ internal sealed partial class PageSession : IPageEvents
         // from the last time that it was made.
         long started = Stopwatch.GetTimestamp();
         long checkedAt = started;
+        long nextBeginFrameAt = 0;
+        long beginFrameInterval = Math.Max(1, Stopwatch.Frequency / 4000); // 0.25 ms
         bool restarted = false;
         int turns = 0;
         while (!barrier.IsCompleted)
         {
             turns++;
-            // A begin frame that is sent while the last one is unfinished is dropped, so this does not pile them up.
-            RequestFrame();
+            // A begin frame that is sent while the last one is unfinished is dropped; pacing avoids hammering CEF thousands of times per frame.
+            long now = Stopwatch.GetTimestamp();
+            if (now >= nextBeginFrameAt)
+            {
+                RequestFrame();
+                nextBeginFrameAt = now + beginFrameInterval;
+            }
+
             await Task.Yield();
             if (deadline.Elapsed >= _options.FrameTimeout)
             {
@@ -1872,7 +2311,7 @@ internal sealed partial class PageSession : IPageEvents
     private unsafe void CreateBrowser()
     {
         // Frames as textures of the GPU, where the host wants them and this system has a way to share them. Without a way CEF is not
-        // told to make them, so every frame comes to OnPaint, as it always did.
+        // told to make them; ordinary pages come to OnPaint, and pages with moving pictures are captured through DevTools.
         if (_options.SharedTextures)
         {
             _exporter = SharedTextureExporters.TryCreate(out _sharedTextureNote);
@@ -1989,6 +2428,7 @@ internal sealed partial class PageSession : IPageEvents
 
     // ---- events from CEF, on the CEF thread ----
 
+    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs run without CEF.")]
     unsafe void IPageEvents.OnPaint(int type, void* buffer, int width, int height)
     {
         if (s_trace)
@@ -1996,7 +2436,9 @@ internal sealed partial class PageSession : IPageEvents
             WorkerLog.Information($"[{s_clock.Elapsed.TotalMilliseconds:0.0}] OnPaint {width}x{height} target={(_target != 0)} waiting={(_paint is { Task.IsCompleted: false })}");
         }
 
-        if (_testDropPaints > 0 || _target == 0 || _paint is null)
+        // A second callback can arrive before the continuation of the first one clears _paint.
+        // Leave a completed frame alone, just as OnAcceleratedPaint does.
+        if (_testDropPaints > 0 || _target == 0 || _paint is not { Task.IsCompleted: false })
         {
             return;
         }
@@ -2096,7 +2538,7 @@ internal sealed partial class PageSession : IPageEvents
         // CEF's log severities: 3 is a warning, 4 an error.
         if (level >= 4 && message is not null)
         {
-            _warnings.Add("console: " + message);
+            _warnings.AddConsoleError(message, source, line);
         }
     }
 
@@ -2114,6 +2556,13 @@ internal sealed partial class PageSession : IPageEvents
 
     void IPageEvents.OnDevToolsMessage(ReadOnlySpan<byte> message)
     {
+        if (_pending.Count == 0
+            || !TryPeekResponseId(message, out int number)
+            || !_pending.TryGetValue(number, out TaskCompletionSource<JsonDocument>? waiter))
+        {
+            return;
+        }
+
         JsonDocument document;
         try
         {
@@ -2124,14 +2573,53 @@ internal sealed partial class PageSession : IPageEvents
             return;
         }
 
-        if (document.RootElement.TryGetProperty("id", out JsonElement id) && id.TryGetInt32(out int number)
-            && _pending.TryGetValue(number, out TaskCompletionSource<JsonDocument>? waiter))
+        waiter.TrySetResult(document);
+    }
+
+    // Skips unsolicited DevTools events without copying or parsing their JSON into a JsonDocument.
+    private static bool TryPeekResponseId(ReadOnlySpan<byte> message, out int id)
+    {
+        id = 0;
+        try
         {
-            waiter.TrySetResult(document);
-            return;
+            var reader = new Utf8JsonReader(message);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return false;
+            }
+
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndObject)
+                {
+                    return false;
+                }
+
+                if (reader.TokenType == JsonTokenType.PropertyName)
+                {
+                    if (reader.ValueTextEquals("id"u8))
+                    {
+                        return reader.Read() && reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out id);
+                    }
+
+                    // Events carry "method" first and no "id"; bail out immediately without scanning the event payload.
+                    if (reader.ValueTextEquals("method"u8))
+                    {
+                        return false;
+                    }
+
+                    if (!reader.TrySkip())
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
         }
 
-        document.Dispose();
+        return false;
     }
 
     // On the IO thread of CEF for a request, on its main thread for a navigation; the list takes its own lock.

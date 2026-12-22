@@ -775,8 +775,8 @@ internal sealed class AppRemoteProjectSources
         => _agents.LoadTimelineAsync(projectFile, threadId, cancellationToken);
 
     public Task<AgentThreadObservation> ObserveThreadAsync(string projectFile, Guid threadId, Action<AgentTimelineEvent> observer,
-        CancellationToken cancellationToken)
-        => _agents.ObserveThreadAsync(projectFile, threadId, observer, cancellationToken);
+        Action<AgentThreadRewound>? onRewound, CancellationToken cancellationToken)
+        => _agents.ObserveThreadAsync(projectFile, threadId, observer, onRewound, cancellationToken);
 
     // Loads the project as an agent's open_project does while the window shows another one: in the background, so the
     // window, its tabs and the last opened project stay as they are. A project the window shows nothing of is loaded in

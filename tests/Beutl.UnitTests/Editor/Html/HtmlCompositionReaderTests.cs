@@ -297,6 +297,21 @@ public sealed class HtmlCompositionReaderTests
     }
 
     [Test]
+    public void Clips_that_overlap_by_a_millisecond_or_less_share_a_row()
+    {
+        var clips = new[]
+        {
+            new HtmlClipLayerInput("a", 0, 1.0005, null, 0, null),
+            new HtmlClipLayerInput("b", 1, 2.002, null, 1, null),
+            new HtmlClipLayerInput("c", 2, 3, null, 2, null),
+        };
+
+        IReadOnlyDictionary<string, int> layers = HtmlClipLayers.Assign(clips);
+
+        Assert.That((layers["a"], layers["b"], layers["c"]), Is.EqualTo((1, 1, 2)), "b and c overlap by 2 ms");
+    }
+
+    [Test]
     public void A_lane_is_the_layer_where_the_paint_order_allows_it_and_is_raised_where_it_does_not()
     {
         var clips = new[]

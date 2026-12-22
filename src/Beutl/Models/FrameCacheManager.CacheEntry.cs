@@ -90,6 +90,7 @@ public partial class FrameCacheManager
 
     private class CacheEntry : IDisposable
     {
+        private static long s_nextAccessSequence;
         private CachePayload? _payload;
 
         public CacheEntry(CachePayload payload, PreviewRenderDiagnostics diagnostics)
@@ -97,9 +98,12 @@ public partial class FrameCacheManager
             _payload = payload;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
+            AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
         }
 
         public DateTime LastAccessTime { get; private set; }
+
+        public long AccessSequence { get; private set; }
 
         public int ByteCount => _payload?.DataLength ?? 0;
 
@@ -116,6 +120,7 @@ public partial class FrameCacheManager
             IsStale = false;
             Diagnostics = diagnostics;
             LastAccessTime = DateTime.UtcNow;
+            AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
             return old;
         }
 
@@ -123,7 +128,11 @@ public partial class FrameCacheManager
         {
             LastAccessTime = DateTime.UtcNow;
             CachePayload? payload = _payload;
-            return !IsStale && payload is not null && payload.TryAddRef() ? payload : null;
+            if (IsStale || payload is null || !payload.TryAddRef())
+                return null;
+
+            AccessSequence = Interlocked.Increment(ref s_nextAccessSequence);
+            return payload;
         }
 
         public static unsafe CachePayload Encode(Ref<Bitmap> bitmapRef, FrameCacheOptions options)

@@ -185,6 +185,9 @@ public sealed class HtmlRenderFrameResponse
     /// the page was opened with. Every request that seeks the page says it, one that draws nothing as well.
     /// </summary>
     public double? Duration { get; set; }
+
+    /// <summary>Whether the page still offers a seek and a positive duration. Older workers omit this.</summary>
+    public bool? HasFrameContract { get; set; }
 }
 
 /// <summary>Asks where the browser lays out some clips of a composition at one time, without drawing anything.</summary>
@@ -212,6 +215,9 @@ public sealed class HtmlMeasureClipsResponse
 
     /// <summary>The page's own length after the seek of this request, as <see cref="HtmlRenderFrameResponse.Duration"/> says it.</summary>
     public double? Duration { get; set; }
+
+    /// <summary>Whether the page still offers a seek and a positive duration. Older workers omit this.</summary>
+    public bool? HasFrameContract { get; set; }
 }
 
 /// <summary>Where the browser puts one element, and what it does to it that a timeline cannot do.</summary>
@@ -292,6 +298,9 @@ public sealed class HtmlQueryPageResponse
 
     /// <summary>The page's own length after the seek of this request, as <see cref="HtmlRenderFrameResponse.Duration"/> says it.</summary>
     public double? Duration { get; set; }
+
+    /// <summary>Whether the page still offers a seek and a positive duration. Older workers omit this.</summary>
+    public bool? HasFrameContract { get; set; }
 }
 
 /// <summary>What a page says of one of its top-level timed clips.</summary>

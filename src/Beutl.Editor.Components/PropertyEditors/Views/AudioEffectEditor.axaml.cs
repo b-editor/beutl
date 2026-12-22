@@ -47,12 +47,20 @@ public partial class AudioEffectEditor : UserControl
     {
         if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        Type? type = await SelectType(sender as Control);
-        if (type != null)
+        object? result = await SelectType(sender as Control);
+        if (result is not null)
         {
             try
             {
-                viewModel.AddItem(type);
+                switch (result)
+                {
+                    case Type type:
+                        viewModel.AddItem(type);
+                        break;
+                    case SingleTypeLibraryItem item:
+                        viewModel.AddItem(item.ImplementationType, item.Id);
+                        break;
+                }
             }
             catch (Exception ex)
             {
@@ -61,22 +69,30 @@ public partial class AudioEffectEditor : UserControl
         }
     }
 
-    private Task<Type?> SelectType(Control? button)
+    private Task<object?> SelectType(Control? button)
     {
         return PickerGuard.RunAsync(this, button, async () => await CoreObjectPickerHelper.ShowTypeOrReferenceAsync(
-            this, DataContext, KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect), captureThumbnails: false) as Type);
+            this, DataContext, KnownLibraryItemFormats.AudioEffect, typeof(AudioEffect), captureThumbnails: false));
     }
 
     private async void ChangeEffectTypeClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not AudioEffectEditorViewModel { IsDisposed: false } viewModel) return;
 
-        Type? type = await SelectType(null);
-        if (type != null)
+        object? result = await SelectType(null);
+        if (result is not null)
         {
             try
             {
-                viewModel.ChangeType(type);
+                switch (result)
+                {
+                    case Type type:
+                        viewModel.ChangeType(type);
+                        break;
+                    case SingleTypeLibraryItem item:
+                        viewModel.ChangeType(item.ImplementationType, item.Id);
+                        break;
+                }
             }
             catch (Exception ex)
             {

@@ -90,17 +90,19 @@ public partial class PlayerView
                 editorSelection?.Select(element);
             }
 
+            LibraryService? library = editViewModel.GetService<LibraryService>();
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             if (containsFe
                 && e.DataTransfer.TryGetValue(BeutlDataFormats.FilterEffect) is { } feTypeName
                 && TypeFormat.ToType(feTypeName) is { } feType
-                && Activator.CreateInstance(feType) is FilterEffect newFe)
+                && LibraryItemFactory.CreateInstance(library, libraryItemId, feType) is FilterEffect newFe)
             {
                 AddToGroupHelper.Add(drawable.FilterEffect, newFe);
             }
             else if (containsTra
                      && e.DataTransfer.TryGetValue(BeutlDataFormats.Transform) is { } traTypeName
                      && TypeFormat.ToType(traTypeName) is { } traType
-                     && Activator.CreateInstance(traType) is Transform newTra)
+                     && LibraryItemFactory.CreateInstance(library, libraryItemId, traType) is Transform newTra)
             {
                 CanonicalTransformLayout.Insert(drawable.Transform, newTra);
             }
@@ -119,7 +121,14 @@ public partial class PlayerView
         if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } type)
         {
-            if (LibraryElementDescription.Create(type, frame, MediaTime.FromSeconds(5), PlayheadPlacement.FindLayer(scene, frame),
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
+            if (LibraryElementDescription.Create(
+                    editViewModel.GetService<LibraryService>(),
+                    libraryItemId,
+                    type,
+                    frame,
+                    MediaTime.FromSeconds(5),
+                    PlayheadPlacement.FindLayer(scene, frame),
                     centeredPosition) is { } description)
             {
                 e.Handled = true;

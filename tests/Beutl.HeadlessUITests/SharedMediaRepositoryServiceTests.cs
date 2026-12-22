@@ -435,6 +435,12 @@ public sealed class SharedMediaRepositoryServiceTests
         return head;
     }
 
+    internal static async Task SetUpstreamAsync(string gitExe, string folder)
+    {
+        await RunGitAsync(gitExe, folder, "config", "--local", "branch.main.remote", "origin");
+        await RunGitAsync(gitExe, folder, "config", "--local", "branch.main.merge", "refs/heads/main");
+    }
+
     internal static async Task CommitAndPushFileAsync(
         string gitExe,
         string folder,

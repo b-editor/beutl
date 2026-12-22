@@ -4615,6 +4615,32 @@
         "threadId"
       ]
     },
+    "RemoteThreadRewound": {
+      "description": "The parameters of threads/rewound: the desktop rewound a subscribed thread, removing rewoundTurnId and every later turn. Drop rewoundTurnId and every later turn before applying later events.",
+      "type": "object",
+      "properties": {
+        "threadId": {
+          "description": "The thread's ID.",
+          "type": "string"
+        },
+        "rewoundTurnId": {
+          "description": "The turn ID that was rewound; drop this turn and every turn after it.",
+          "type": "string"
+        },
+        "throughTurnId": {
+          "description": "The last turn ID that remains in the transcript, or absent when no turn remains.",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "threadId",
+        "rewoundTurnId"
+      ]
+    },
     "RemoteThreadSendParams": {
       "description": "The parameters of threads/send.",
       "type": "object",

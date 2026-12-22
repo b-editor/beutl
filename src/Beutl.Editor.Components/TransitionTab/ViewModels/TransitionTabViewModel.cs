@@ -134,6 +134,9 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
     // Changes the type through the element service, so both sides of the boundary change together as
     // one history entry; null removes the transition.
     public void ChangeType(Type? type)
+        => ChangeType(type, null);
+
+    public void ChangeType(Type? type, string? libraryItemId)
     {
         if (_element is not { } element || !ElementEditability.IsEditable(element)) return;
 
@@ -142,9 +145,9 @@ public sealed class TransitionTabViewModel : IPinnableToolContext
         {
             service.RemoveTransition(element, _edge);
         }
-        else if (type != Transition.Value?.GetType())
+        else if (!string.IsNullOrWhiteSpace(libraryItemId) || type != Transition.Value?.GetType())
         {
-            service.ApplyTransition(element, _edge, type);
+            service.ApplyTransition(element, _edge, type, libraryItemId);
         }
 
         Refresh();

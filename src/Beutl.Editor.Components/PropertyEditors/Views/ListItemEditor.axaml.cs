@@ -61,6 +61,7 @@ public partial class ListItemEditor : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == ContentProperty)
         {
+            _behavior.CancelPendingGesture();
             BehaviorCollection behaviors = Interaction.GetBehaviors(this);
             behaviors.Clear();
             if (change.NewValue is IListItemEditor newControl)
@@ -87,6 +88,7 @@ public partial class ListItemEditor : UserControl
         if (e.PropertyName is nameof(IListItemEditor.ReorderHandle)
             && sender is IListItemEditor typedSender)
         {
+            _behavior.CancelPendingGesture();
             BehaviorCollection behaviors = Interaction.GetBehaviors(this);
             behaviors.Clear();
             _behavior.DragControl = typedSender.ReorderHandle!;

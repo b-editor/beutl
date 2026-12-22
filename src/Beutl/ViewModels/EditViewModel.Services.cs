@@ -134,7 +134,8 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
                 this.GetRequiredService<SceneFileImporter>(),
                 new CaptionTemplateChooser(this).ChooseForPasteAsync), _autoSaveCancellation.Token))
         .AddOwned<IElementStructureService>(() => new ElementStructureService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
-        .AddOwned<IElementAttributeService>(() => new ElementAttributeService(HistoryManager))
+        .AddOwned<IElementAttributeService>(() => new ElementAttributeService(
+            HistoryManager, this.GetRequiredService<LibraryService>()))
         .AddOwned<ITransitionEditorService>(() => new Beutl.Editor.Components.TransitionTab.TransitionEditorService(this))
         .AddOwned<IElementNudgeService>(() => _elementNudgeService = CreateNudgeService())
         .AddOwned<ILayerMoveService>(() => new LayerMoveService(HistoryManager))

@@ -87,6 +87,7 @@ public sealed partial class EngineObjectPropertyView : UserControl
             && TypeFormat.ToType(typeName) is { } item2
             && DataContext is EngineObjectPropertyViewModel { CanEdit.Value: true } viewModel2)
         {
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             EngineObject obj = viewModel2.Model;
             Element element = obj.FindRequiredHierarchicalParent<Element>();
             Rect bounds = Bounds;
@@ -96,7 +97,8 @@ public sealed partial class EngineObjectPropertyView : UserControl
 
             int insertIndex = half < position.Y ? index + 1 : index;
             viewModel2.GetRequiredService<IElementObjectService>()
-                .InsertAt(element, insertIndex, (EngineObject)Activator.CreateInstance(item2)!);
+                .InsertAt(element, insertIndex, (EngineObject)LibraryItemFactory.CreateInstance(
+                    viewModel2.GetService<LibraryService>(), libraryItemId, item2));
 
             e.Handled = true;
         }

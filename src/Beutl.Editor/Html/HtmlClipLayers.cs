@@ -61,7 +61,10 @@ internal static class HtmlClipLayers
         return layers;
     }
 
-    /// <summary>Whether two clips play at the same time for longer than an instant.</summary>
+    /// <summary>
+    /// Whether two clips play at the same time for longer than a millisecond. Times are written with six decimals, so clips that touch can
+    /// overlap by under a microsecond.
+    /// </summary>
     public static bool Overlaps(HtmlClipLayerInput a, HtmlClipLayerInput b)
-        => a.Start < b.End && b.Start < a.End;
+        => Math.Min(a.End, b.End) - Math.Max(a.Start, b.Start) > 0.001;
 }

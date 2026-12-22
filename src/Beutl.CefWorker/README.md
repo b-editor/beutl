@@ -193,7 +193,7 @@ to tell the two apart.
 The request for the pixels (`Invalidate`) is another care that every page gets. The capture of the browser's frames can drop a request
 that comes soon after another capture, and then sends nothing until a begin frame has drawn something, which made one frame in thirty wait
 a quarter of a second for a page with a picture that moves (and one in a hundred for a page with a loop of animation frames of its own).
-The wait for a capture now starts at 25 ms for every page and doubles up to 250 ms. A capture that is slow and not dropped can answer
+The wait for a capture now starts at 25 ms for every page that refreshes its frame and doubles up to 250 ms. A capture that is slow and not dropped can answer
 after the wait has run out and before the worker retries; that frame is taken as the one that was asked for instead of asking again,
 which would copy two frames for one render into textures (a test of the shared textures counts the copies, and failed now and then on
 Windows). A capture that is still on its way when the next request is made comes back as the frame before (about once in three thousand

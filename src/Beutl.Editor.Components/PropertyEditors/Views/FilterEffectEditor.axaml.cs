@@ -89,6 +89,9 @@ public partial class FilterEffectEditor : UserControl
                 case Type type:
                     viewModel.AddItem(type);
                     break;
+                case SingleTypeLibraryItem item:
+                    viewModel.AddItem(item.ImplementationType, item.Id);
+                    break;
                 case FilterEffect fe:
                     viewModel.AddTarget(fe);
                     break;
@@ -119,6 +122,9 @@ public partial class FilterEffectEditor : UserControl
             {
                 case Type type:
                     viewModel.ChangeType(type);
+                    break;
+                case SingleTypeLibraryItem item:
+                    viewModel.ChangeType(item.ImplementationType, item.Id);
                     break;
                 case FilterEffect target:
                     viewModel.ChangeType(typeof(FilterEffectPresenter));

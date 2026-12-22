@@ -1,4 +1,5 @@
-﻿using System.Collections.ObjectModel;
+﻿using System.Collections.Frozen;
+using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Beutl.Serialization;
@@ -24,6 +25,8 @@ public sealed class SharedMediaFolders
     private static readonly AsyncLocal<ScopeState?> s_current = new();
     private static readonly IReadOnlyDictionary<string, string> s_emptyRemotes =
         new ReadOnlyDictionary<string, string>(new Dictionary<string, string>(StringComparer.Ordinal));
+    private static readonly IReadOnlySet<string> s_emptyUnpublishedHostedFolders =
+        Array.Empty<string>().ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>
     /// Initializes shared media folders with the named locations of this computer and its default root.
@@ -34,14 +37,15 @@ public sealed class SharedMediaFolders
     /// A name is not valid, a path is not fully qualified, or a name is repeated.
     /// </exception>
     public SharedMediaFolders(IEnumerable<KeyValuePair<string, string>> locations, string defaultRoot)
-        : this(locations, defaultRoot, remotes: null)
+        : this(locations, defaultRoot, remotes: null, unpublishedHostedFolders: null)
     {
     }
 
     private SharedMediaFolders(
         IEnumerable<KeyValuePair<string, string>> locations,
         string defaultRoot,
-        IReadOnlyDictionary<string, string>? remotes)
+        IReadOnlyDictionary<string, string>? remotes,
+        IReadOnlySet<string>? unpublishedHostedFolders)
     {
         ArgumentNullException.ThrowIfNull(locations);
         if (!IsFullyQualified(defaultRoot))
@@ -74,6 +78,9 @@ public sealed class SharedMediaFolders
             ? s_emptyRemotes
             : new ReadOnlyDictionary<string, string>(
                 new Dictionary<string, string>(remotes, StringComparer.Ordinal));
+        UnpublishedHostedFolders = unpublishedHostedFolders is null
+            ? s_emptyUnpublishedHostedFolders
+            : unpublishedHostedFolders.ToFrozenSet(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -92,6 +99,12 @@ public sealed class SharedMediaFolders
     /// repository with an origin.
     /// </summary>
     public IReadOnlyDictionary<string, string> Remotes { get; }
+
+    /// <summary>
+    /// Gets the names of the folders whose origin is a Beutl Hosted Git repository whose current branch has never
+    /// been pushed, so their first upload has not finished.
+    /// </summary>
+    public IReadOnlySet<string> UnpublishedHostedFolders { get; }
 
     /// <summary>
     /// Gets the normalized folder under which a name without a location of its own is kept.
@@ -208,8 +221,14 @@ public sealed class SharedMediaFolders
     /// <paramref name="remotes"/> as the remotes of the folders this computer keeps.
     /// </summary>
     public SharedMediaFolders WithRemotes(IEnumerable<KeyValuePair<string, string>> remotes)
+        => WithRemotes(remotes, []);
+
+    internal SharedMediaFolders WithRemotes(
+        IEnumerable<KeyValuePair<string, string>> remotes,
+        IEnumerable<string> unpublishedHostedFolders)
     {
         ArgumentNullException.ThrowIfNull(remotes);
+        ArgumentNullException.ThrowIfNull(unpublishedHostedFolders);
         var normalized = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach ((string name, string remote) in remotes)
         {
@@ -219,7 +238,16 @@ public sealed class SharedMediaFolders
             }
         }
 
-        return new SharedMediaFolders(Locations, DefaultRoot, normalized);
+        var unpublished = new HashSet<string>(StringComparer.Ordinal);
+        foreach (string name in unpublishedHostedFolders)
+        {
+            if (normalized.ContainsKey(name))
+            {
+                unpublished.Add(name);
+            }
+        }
+
+        return new SharedMediaFolders(Locations, DefaultRoot, normalized, unpublished);
     }
 
     /// <summary>

@@ -100,6 +100,11 @@ public sealed class HtmlFrameReuseCefTests
               var n = 0;
               (function loop() { box.style.left = (n++ % 100) + 'px'; requestAnimationFrame(loop); })();
             }
+            // A long interval does not tick during the test, so the probe cannot rely on observing a write.
+            if (mode === 'slowTimer' || mode === 'cancelledTimer') {
+              var interval = setInterval(function () { box.style.left = '1px'; }, 60000);
+              if (mode === 'cancelledTimer') clearTimeout(interval);
+            }
             if (mode === 'timer') {
               var k = 0;
               setInterval(function () { box.style.left = (k++ % 100) + 'px'; }, 4);
@@ -255,6 +260,8 @@ public sealed class HtmlFrameReuseCefTests
         yield return new Case("delayed", [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], 0, OwnClock: true);
         yield return new Case("smil", [0, 0.2, 0.4], 0, OwnClock: true);
         yield return new Case("raf", [0, 0.2, 0.4, 0.6], 0, OwnClock: true);
+        yield return new Case("cancelledTimer", [0, 0.2, 0.4, 0.6], 3);
+        yield return new Case("slowTimer", [0, 0.2, 0.4, 0.6], 0, OwnClock: true);
         yield return new Case("timer", [0, 0.2, 0.4, 0.6], 0, OwnClock: true);
     }
 

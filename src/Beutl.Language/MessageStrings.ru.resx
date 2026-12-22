@@ -666,4 +666,7 @@
   <data name="ProjectBusyCannotRename" xml:space="preserve">
     <value>Экспорт, сохранение или операция контроля версий всё ещё использует файлы проекта. Дождитесь завершения и повторите попытку.</value>
   </data>
+  <data name="FlowInputMissingExtension" xml:space="preserve">
+    <value>Для {0} нужен совместимый вход.</value>
+  </data>
 </root>

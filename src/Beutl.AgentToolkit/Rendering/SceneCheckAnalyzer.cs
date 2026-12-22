@@ -664,17 +664,13 @@ public sealed partial class SceneCheckAnalyzer(DecoderRegistry decoders)
                                  element, context, ignoreIds, result.Unmeasured))
                     {
                         result.VisibleTexts.Add(key);
-                        if (renderer.GetBoundary(textBlock) is not { } bounds || !HasArea(bounds))
+                        if (renderer.GetBoundary(textBlock, out bool unknown) is not { } bounds || !HasArea(bounds))
                         {
-                            continue;
-                        }
-
-                        // Bounds as large as the frame would read as text leaving the title-safe area and
-                        // overlapping every other text.
-                        if (renderer.IsBoundarySizedByFrame(textBlock))
-                        {
-                            result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
-                                key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
+                            if (unknown)
+                            {
+                                result.Unmeasured.Add(new SceneCheckUnmeasuredObject(
+                                    key.ElementId, key.ObjectId, nameof(TextBlock), FrameSizedReason));
+                            }
                             continue;
                         }
 

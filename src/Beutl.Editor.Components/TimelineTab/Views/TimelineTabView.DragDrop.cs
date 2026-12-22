@@ -59,12 +59,14 @@ public sealed partial class TimelineTabView
         else if (e.DataTransfer.Contains(BeutlDataFormats.ClipTransition))
         {
             // A transition dropped on an element goes to the edge nearer the pointer.
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             if (e.DataTransfer.TryGetValue(BeutlDataFormats.ClipTransition) is { } transitionTypeName
                 && TypeFormat.ToType(transitionTypeName) is { } transitionType
-                && ElementTransitionEdits.IsTransitionType(transitionType)
+                && ElementTransitionEdits.IsTransitionType(
+                    transitionType, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId)
                 && FindTransitionDropTarget(viewModel, e, pt) is { } target)
             {
-                target.Element.ApplyTransition(target.Edge, transitionType);
+                target.Element.ApplyTransition(target.Edge, transitionType, libraryItemId);
             }
 
             e.Handled = true;
@@ -72,7 +74,9 @@ public sealed partial class TimelineTabView
         else if (e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject) is { } typeName
             && TypeFormat.ToType(typeName) is { } type)
         {
-            AddEngineObjectAtClick(viewModel, type);
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
+            AddEngineObjectAtClick(
+                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type);
 
             e.Handled = true;
         }

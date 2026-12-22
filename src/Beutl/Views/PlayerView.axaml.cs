@@ -679,8 +679,8 @@ public partial class PlayerView : UserControl
         SceneRenderer renderer, BtlDrawable target, BtlSize availableSize, MediaTime ctxTime, bool allowLayoutFallback)
     {
         if (renderer.IsDisposed) return null;
-        BtlRect? bounds = renderer.GetBoundary(target);
-        if (!allowLayoutFallback && bounds is not { Width: > 0, Height: > 0 }) return null;
+        if (!PlayerViewModel.TryGetOverlayBounds(renderer, target, allowLayoutFallback, out BtlRect? bounds))
+            return null;
 
         BtlDrawable.Resource? resource = renderer.Time == ctxTime
             ? renderer.TryGetRenderedDrawableResource(target)
