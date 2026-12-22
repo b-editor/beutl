@@ -743,6 +743,42 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_variable_that_names_the_file_of_a_clip_gives_its_element_the_new_file_and_undo_takes_it_back()
+    {
+        WriteMediaFiles();
+        string file = Path.Combine(_folder, "bound.html");
+        File.WriteAllText(file, """
+            <html data-composition-variables='[{"id":"picture","type":"image","default":"a.png"},{"id":"movie","type":"string","default":"a.mp4"}]'>
+            <body>
+            <div data-composition-id="main" data-duration="10">
+              <video id="demo" data-var-src="movie" src="a.mp4" data-start="0" data-duration="4" data-track-index="1"></video>
+              <img id="logo" data-var-src="picture" src="a.png" data-start="0" data-duration="4" data-track-index="2">
+            </div>
+            </body>
+            </html>
+            """);
+        HtmlCompositionSync sync = Place(file: file);
+        using var history = new HistoryHarness(_scene);
+        HtmlTextVariable Named(string name) => (HtmlTextVariable)PageOf(At("bound")).Variables.Single(v => v.Name.Value == name);
+        string[] Files() =>
+        [
+            At("logo").Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath,
+            At("demo").Objects.OfType<SourceVideo>().Single().Source.Value!.Uri.LocalPath,
+        ];
+
+        Named("picture").Value.Value = "b.png";
+        Named("movie").Value.Value = "b.mp4";
+        history.History.Commit();
+        sync.Flush();
+        Assert.That(Files(), Is.EqualTo(new[] { Path.Combine(_folder, "b.png"), Path.Combine(_folder, "b.mp4") }));
+
+        history.History.Undo();
+        sync.Flush();
+
+        Assert.That(Files(), Is.EqualTo(new[] { Path.Combine(_folder, "a.png"), Path.Combine(_folder, "a.mp4") }));
+    }
+
+    [Test]
     public void A_video_that_loses_its_data_volume_goes_back_to_full_gain()
     {
         HtmlCompositionSync sync = PlaceMedia();

@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- The test reads the boxes at the top: each takes the color that the page finds in the document, or says that a check passed
+     (green) or not (red). -->
+<html data-composition-variables='[
+  {"id":"text","type":"string","default":"rgb(0, 255, 0)"},
+  {"id":"mixed","type":"string","default":"rgb(0, 0, 255)"},
+  {"id":"front","type":"string","default":"rgb(255, 255, 0)"},
+  {"id":"word","type":"string","default":"split"},
+  {"id":"empty","type":"string","default":""},
+  {"id":"count","type":"number","default":7},
+  {"id":"on","type":"boolean","default":true},
+  {"id":"picture","type":"image","default":"green.png"},
+  {"id":"video","type":"string","default":"first.webm"},
+  {"id":"audio","type":"string","default":"first.ogg"},
+  {"id":"size","type":"number","default":20},
+  {"id":"page","type":"color","default":"#202020"},
+  {"id":"accent","type":"color","default":"#ff00ff"},
+  {"id":"dirty","type":"string","default":"a;b{c}d<e>f\ng\rh"},
+  {"id":"clean","type":"string","default":"abcdefgh"}
+]'>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; }
+  body { width: 640px; height: 360px; background: var(--page, rgb(255, 0, 0)); }
+  .check { position: absolute; top: 10px; width: 20px; height: 20px; }
+  .box, img { position: absolute; top: 100px; width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<div hidden>
+  <span id="text" data-var-text="text">rgb(255, 0, 0)</span>
+  <p id="mixed" data-var-text="mixed">rgb(255, 0, 0)<em>kept</em> tail</p>
+  <div id="front" data-var-text="front"><i>kept</i></div>
+  <span id="unbound" data-var-text="nothing">rgb(0, 255, 0)</span>
+  <span id="empty" data-var-text="empty">authored</span>
+  <span id="count" data-var-text="count">authored</span>
+  <span id="on" data-var-text="on">authored</span>
+  <video muted><source data-var-src="video" src="authored.webm"></video>
+  <audio data-var-src="audio" src="authored.ogg"></audio>
+  <iframe id="frame" data-var-src="picture"></iframe>
+  <h2 id="split" data-var-text="word">authored</h2>
+  <span id="rewritten" data-var-text="text">rgb(255, 0, 0)</span>
+  <img id="relinked" data-var-src="picture" src="red.png">
+</div>
+<img id="picture" data-var-src="picture" src="red.png" style="left: 100px">
+<img data-var-src="nothing" src="green.png" style="left: 150px">
+<div data-composition-id="main">
+  <div class="box" style="left: 200px; background: var(--accent)"></div>
+  <div class="box" style="left: 260px; width: calc(var(--size) * 1px); background: rgb(255, 255, 255)"></div>
+  <div class="box" style="left: 320px; background: var(--nothing, rgb(0, 255, 0))"></div>
+  <div id="own" data-composition-id="own"><div class="box" style="left: 380px; background: var(--accent)"></div></div>
+</div>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  // What a script finds is bound already: it splits the title into letters, which is not written over afterwards. The same
+  // goes for the text, the picture and the property that the scripts set.
+  var split = $('split');
+  split.innerHTML = Array.from(split.textContent, function (c) { return '<b>' + c + '</b>'; }).join('');
+  $('rewritten').textContent = 'rgb(255, 0, 255)';
+  $('relinked').setAttribute('src', 'red.png');
+  $('own').style.setProperty('--accent', 'rgb(128, 128, 128)');
+  var read = [$('text').textContent, $('picture').getAttribute('src')];
+  // Elements that a script makes, while the document is read and in a handler of DOMContentLoaded.
+  document.body.insertAdjacentHTML('beforeend', '<span id="made" data-var-text="text" hidden>rgb(255, 0, 0)</span>');
+  document.addEventListener('DOMContentLoaded', function () {
+    document.body.insertAdjacentHTML('beforeend', '<span id="late" data-var-text="text" hidden>rgb(255, 0, 0)</span>');
+  });
+  var checks = [];
+  for (var i = 0; i < 16; i++) {
+    var check = document.createElement('div');
+    check.className = 'check';
+    check.style.left = (10 + i * 30) + 'px';
+    document.body.appendChild(check);
+    checks.push(check);
+  }
+  window.__hf = {
+    duration: 1,
+    seek: function (t) {
+      var v = window.__hyperframes.getVariables();
+      var pass = function (ok) { return ok ? 'rgb(0, 255, 0)' : 'rgb(255, 0, 0)'; };
+      // The element's own text is its first text node; what its child holds is kept, and its other text is gone.
+      var own = function (element) {
+        var first = element.firstChild;
+        return first.nodeType === 3 && element.textContent === first.nodeValue + 'kept' ? first.nodeValue : pass(false);
+      };
+      var media = document.querySelectorAll('video, audio');
+      [
+        $('text').textContent,
+        own($('mixed')),
+        own($('front')),
+        $('unbound').textContent,
+        pass($('empty').textContent === v.empty),
+        pass($('count').textContent === String(v.count) && $('on').textContent === String(v.on)),
+        pass(media[0].currentSrc.endsWith('/' + v.video)),
+        pass(media[1].currentSrc.endsWith('/' + v.audio)),
+        pass($('frame').getAttribute('src') === null),
+        pass(split.children.length === v.word.length && split.textContent === v.word),
+        $('rewritten').textContent,
+        $('made').textContent,
+        $('late').textContent,
+        pass(read[0] === v.text && read[1] === v.picture),
+        pass($('relinked').getAttribute('src') === 'red.png'),
+        pass(getComputedStyle(document.documentElement).getPropertyValue('--dirty') === v.clean),
+      ].forEach(function (color, index) { checks[index].style.background = color; });
+    }
+  };
+</script>
+</body>
+</html>
