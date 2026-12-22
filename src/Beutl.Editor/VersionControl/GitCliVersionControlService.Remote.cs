@@ -380,10 +380,10 @@ internal sealed partial class GitCliVersionControlService
         // Read the branch's configured remote and merge ref directly. for-each-ref derives its upstream
         // fields from remote.<remote>.fetch, which can be missing while the branch still tracks its upstream.
         string branchName = GetBranchShortName(localBranchRef);
-        string? remoteName = await GetLocalConfigValueAsync(
+        string? remoteName = await GetConfigValueAsync(
                 repository, runner, $"branch.{branchName}.remote", cancellationToken)
             .ConfigureAwait(false);
-        string? remoteRef = await GetLocalConfigValueAsync(
+        string? remoteRef = await GetConfigValueAsync(
                 repository, runner, $"branch.{branchName}.merge", cancellationToken)
             .ConfigureAwait(false);
         if (string.IsNullOrEmpty(remoteName) && string.IsNullOrEmpty(remoteRef))
@@ -394,7 +394,7 @@ internal sealed partial class GitCliVersionControlService
         return new BranchUpstreamConfiguration(remoteName ?? string.Empty, remoteRef ?? string.Empty);
     }
 
-    private static async Task<string?> GetLocalConfigValueAsync(
+    private static async Task<string?> GetConfigValueAsync(
         RepositoryInfo repository,
         IGitCliRunner runner,
         string key,
@@ -404,7 +404,7 @@ internal sealed partial class GitCliVersionControlService
         {
             GitCommandResult result = await runner.RunAsync(
                 repository,
-                ["config", "--local", "--get", key],
+                ["config", "--get", key],
                 GitCommandOptions.Local,
                 cancellationToken).ConfigureAwait(false);
             return result.Stdout.Trim();
