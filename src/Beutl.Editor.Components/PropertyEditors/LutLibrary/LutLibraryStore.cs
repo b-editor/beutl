@@ -225,8 +225,7 @@ internal sealed class LutLibraryStore
         return error;
     }
 
-    // Whether the file can be read as a LUT.
-    internal static bool CanRead(string path)
+    private static bool CanRead(string path)
     {
         try
         {
