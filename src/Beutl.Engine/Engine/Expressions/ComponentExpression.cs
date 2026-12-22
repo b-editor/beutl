@@ -269,7 +269,7 @@ public sealed class CombinedValueExpression<TValue, TComponent>
     [JsonIgnore]
     public IExpression<TComponent>? Replaced { get; }
 
-    public static bool TryParse(
+    private static bool TryParse(
         string expressionString,
         [NotNullWhen(true)] out CombinedValueExpression<TValue, TComponent>? expression,
         [NotNullWhen(false)] out string? error)
