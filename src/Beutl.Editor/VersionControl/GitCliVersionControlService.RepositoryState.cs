@@ -91,7 +91,7 @@ internal sealed partial class GitCliVersionControlService
         {
             if (component.Length == 0
                 || component.StartsWith(".", StringComparison.Ordinal)
-                || component.EndsWith(".lock", StringComparison.OrdinalIgnoreCase))
+                || component.EndsWith(".lock", StringComparison.Ordinal))
             {
                 return false;
             }

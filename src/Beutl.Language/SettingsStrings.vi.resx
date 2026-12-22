@@ -1271,4 +1271,16 @@
   <data name="SharedMediaFolder_PublishFailed" xml:space="preserve">
     <value>Không thể tải lên {0}: {1}</value>
   </data>
+  <data name="SharedMediaFolder_NotPublished" xml:space="preserve">
+    <value>Chưa tải lên Beutl Hosted Git</value>
+  </data>
+  <data name="SharedMediaFolder_FinishPublishing" xml:space="preserve">
+    <value>Hoàn tất tải lên</value>
+  </data>
+  <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
+    <value>{0} đã có một kho từ xa, vì vậy Beutl không tải lên: {1}</value>
+  </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>Các tệp đã được tải lên nhưng không thể đặt upstream cho nhánh. Chọn "Hoàn tất tải lên" để thử lại.</value>
+  </data>
 </root>
