@@ -79,6 +79,7 @@ internal sealed partial class AgentComposerView
 
             if (await data.TryGetBitmapAsync() is { } bitmap)
             {
+                using var release = await ClipboardHelper.ToDisposeAfterReadingAsync(clipboard, bitmap);
                 if (CanApplyPaste())
                     await model.PasteImageAsync(bitmap);
                 return;
