@@ -386,7 +386,9 @@ public sealed class AgentEmbeddedToolCardTests
             window.Show();
             AgentEmbeddedToolCard[] cards = await WaitForCardsAsync(view, 2, card => card.IsLive);
             HeadlessCapture.SaveIfRequested(view, CaptureFixture, "side-by-side-420");
-            Assert.That(cards.Select(card => card.Bounds.Width), Has.All.GreaterThan(300));
+            double offered = cards[0].GetVisualParent()!.Bounds.Width;
+            Assert.That(cards.Select(card => card.Bounds.Width), Has.All.EqualTo(offered).Within(0.5));
+            Assert.That(cards[1].Bounds.Top, Is.GreaterThanOrEqualTo(cards[0].Bounds.Bottom), "one under the other");
         }
         finally
         {
