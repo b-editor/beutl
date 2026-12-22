@@ -9,6 +9,60 @@ namespace Beutl.UnitTests.Editor.Services;
 public sealed class AudioRhythmAnalyzerTests
 {
     [Test]
+    public void AnalyzeFileAsync_leaves_the_callers_thread_to_the_caller()
+    {
+        const int sampleRate = 44100;
+        string path = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"rhythm-thread-{Guid.NewGuid():N}.wav");
+        using (var writer = new WaveFileWriter(path, WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, 1)))
+        {
+            float[] samples = CreateClickTrack(sampleRate, durationSeconds: 8, 120);
+            writer.WriteSamples(samples, 0, samples.Length);
+        }
+
+        try
+        {
+            var decoder = new RecordingDecoder();
+            var decoders = new DecoderRegistry(new());
+            decoders.Register(decoder);
+            int caller = 0;
+            Task<AudioRhythmAnalysis>? analysis = null;
+            var thread = new Thread(() =>
+            {
+                caller = Environment.CurrentManagedThreadId;
+                analysis = new AudioRhythmAnalyzer(decoders)
+                    .AnalyzeFileAsync(path, null, null, null, null, CancellationToken.None)
+                    .AsTask();
+            });
+            thread.Start();
+            thread.Join();
+
+            Assert.That(analysis!.GetAwaiter().GetResult().EstimatedBpm, Is.EqualTo(120).Within(1));
+            Assert.That(decoder.OpenedOn, Is.Not.Zero.And.Not.EqualTo(caller));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class RecordingDecoder : IDecoderInfo
+    {
+        public int OpenedOn { get; private set; }
+
+        public string Name => "Recording wave decoder";
+
+        public MediaReader? Open(string file, MediaOptions options)
+        {
+            OpenedOn = Environment.CurrentManagedThreadId;
+            return BuiltInDecoders.Wave.Open(file, options);
+        }
+
+        public IEnumerable<string> VideoExtensions() => [];
+
+        public IEnumerable<string> AudioExtensions() => BuiltInDecoders.Wave.AudioExtensions();
+    }
+
+    [Test]
     public void AnalyzePcm_ClickTrackAt120Bpm_DetectsBeatGrid()
     {
         const int sampleRate = 44100;
