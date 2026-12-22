@@ -248,7 +248,9 @@ public class InstalledPackageRepository : IBeutlApiResource
         string backup = fileName + ".bak";
         try
         {
-            File.Copy(fileName, backup, overwrite: true);
+            // The registry is read again for every question about it, so one copy of its contents is enough.
+            if (!File.Exists(backup) || !File.ReadAllBytes(backup).AsSpan().SequenceEqual(File.ReadAllBytes(fileName)))
+                File.Copy(fileName, backup, overwrite: true);
             return backup;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -48,6 +48,7 @@ public partial class PackageInstaller
             }
             if (Directory.Exists(ready)) return await FinishStagingAsync(ready).ConfigureAwait(false);
 
+            RemoveAbandonedDrafts(installed);
             // Publish the whole local feed together. Startup never selects a partially downloaded graph.
             string draft = Directory.CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}")).FullName;
             try
@@ -104,6 +105,18 @@ public partial class PackageInstaller
                 return ExtensionUpdateStageResult.Ready;
             }
         });
+
+    // A Beutl that quit while preparing left its draft behind. A recent one can belong to another Beutl still at work.
+    private void RemoveAbandonedDrafts(PackageIdentity installed)
+    {
+        string package = Path.GetDirectoryName(ExtensionUpdateDirectory(installed))!;
+        if (!Directory.Exists(package)) return;
+        DateTime abandoned = DateTime.UtcNow.AddDays(-1);
+        foreach (string draft in Directory.GetDirectories(package, ".preparing-*", SearchOption.AllDirectories))
+        {
+            if (Directory.GetLastWriteTimeUtc(draft) < abandoned) DeleteIfExists(draft);
+        }
+    }
 
     private bool AreExtensionLicensesAccepted(IEnumerable<string> archives, CancellationToken token)
     {

@@ -264,6 +264,47 @@ public sealed class AutomaticExtensionUpdateTests
     }
 
     [AvaloniaTest]
+    public async Task Preparing_an_update_removes_the_drafts_an_earlier_run_left()
+    {
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        var installed = new PackageIdentity($"Drafts.{Guid.NewGuid():N}", new NuGetVersion(1, 0, 0));
+        var candidate = new PackageIdentity(installed.Id, new NuGetVersion(2, 0, 0));
+        var host = NuGetVersion.Parse(BeutlApplication.Version);
+        string updates = Path.Combine(Helper.AppRoot, "extensionUpdates", installed.Id.ToLowerInvariant());
+        using var store = new UpdateStore(candidate, TestPackages.CreateExtensionNupkg(candidate));
+        using var http = new HttpClient(store, false);
+        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false));
+        var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
+        var previous = setting.Value;
+        try
+        {
+            setting.Value = ExtensionUpdateMode.Always;
+            app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(installed)();
+            string left = Draft("0.9.0", "left");
+            Directory.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddDays(-2));
+            // Another Beutl may be preparing this one right now.
+            string recent = Draft("1.0.0", "recent");
+
+            await app.GetResource<PackageManager>().StageExtensionUpdatesAsync(host, false, default, [installed]);
+
+            Assert.That(Directory.Exists(left), Is.False);
+            Assert.That(Directory.Exists(recent), Is.True);
+        }
+        finally
+        {
+            setting.Value = previous;
+            TestPackages.Delete([updates]);
+        }
+
+        string Draft(string version, string name)
+        {
+            string draft = Directory.CreateDirectory(Path.Combine(updates, version, host.ToNormalizedString(), $".preparing-{name}")).FullName;
+            File.WriteAllText(Path.Combine(draft, "partial.nupkg"), "partial");
+            return draft;
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
     public async Task Background_update_checks_respect_concurrent_package_changes(bool duringStoreQuery)

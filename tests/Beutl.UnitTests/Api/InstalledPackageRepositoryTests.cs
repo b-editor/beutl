@@ -35,6 +35,25 @@ public class InstalledPackageRepositoryTests
         File.Delete(BackupFile);
     }
 
+    // The registry is read again for every question about it.
+    [Test]
+    public void An_unreadable_registry_is_backed_up_once_for_its_contents()
+    {
+        File.WriteAllText(InstalledPackagesFile, "{ this is not a package array");
+        var repo = new InstalledPackageRepository();
+        var copied = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(BackupFile, copied);
+
+        repo.GetProfilePackages();
+
+        Assert.That(File.GetLastWriteTimeUtc(BackupFile), Is.EqualTo(copied));
+
+        File.WriteAllText(InstalledPackagesFile, "{ another unreadable registry");
+        repo.GetProfilePackages();
+
+        Assert.That(File.ReadAllText(BackupFile), Is.EqualTo("{ another unreadable registry"));
+    }
+
     [Test]
     public void Restore_SkipsOnlyTheInvalidEntryAndKeepsTheFileIntact()
     {
