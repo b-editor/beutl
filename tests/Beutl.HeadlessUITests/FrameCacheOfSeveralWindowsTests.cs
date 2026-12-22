@@ -113,6 +113,11 @@ public sealed class FrameCacheOfSeveralWindowsTests
         EditViewModel second = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
         Assert.That(second, Is.Not.SameAs(first));
         Assert.That(CachedFrames(first.FrameCacheManager.Value), Is.Zero, "The background tab kept its frames.");
+        await first.Player.Pause();
+        HeadlessTestHelpers.Render(3);
+        HeadlessTestHelpers.Settle();
+        Assert.That(CachedFrames(first.FrameCacheManager.Value), Is.Zero,
+            "The post-pause preview must not refill an inactive tab's cache.");
 
         AddCachedFrame(second, 0);
         Assert.That(Contains(second.FrameCacheManager.Value, 0), Is.True);

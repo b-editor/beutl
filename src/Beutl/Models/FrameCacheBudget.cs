@@ -29,6 +29,7 @@ public sealed class FrameCacheBudget : IDisposable
     private readonly IDisposable? _maxSizeSubscription;
     private long _limit;
     private bool _disposed;
+    private bool _retryScheduled;
 
     public FrameCacheBudget(long maxSizeBytes)
     {
@@ -140,15 +141,18 @@ public sealed class FrameCacheBudget : IDisposable
     {
         ArgumentNullException.ThrowIfNull(manager);
         var changed = new List<FrameCacheManager>();
+        bool completed;
         lock (_lock)
         {
             if (_disposed || Find(manager) is null)
                 return;
 
-            EnforceUnderLock(changed);
+            completed = EnforceUnderLock(changed);
         }
 
         Publish(changed);
+        if (!completed)
+            ScheduleEnforcementRetry();
     }
 
     public void ClearAllEditorCaches()
@@ -200,70 +204,89 @@ public sealed class FrameCacheBudget : IDisposable
     private void Enforce()
     {
         var changed = new List<FrameCacheManager>();
+        bool completed;
         lock (_lock)
         {
             if (_disposed)
                 return;
 
-            EnforceUnderLock(changed);
+            completed = EnforceUnderLock(changed);
         }
 
         Publish(changed);
+        if (!completed)
+            ScheduleEnforcementRetry();
     }
 
     // Under _lock. Managers are locked one at a time inside their methods, never the other way around.
-    private void EnforceUnderLock(List<FrameCacheManager> changed)
+    // Returns false when concurrent accesses kept invalidating candidates and another pass is needed.
+    private bool EnforceUnderLock(List<FrameCacheManager> changed)
     {
-        for (int attempt = 0; attempt < MaxEvictionAttempts; attempt++)
+        long total = CalculateByteCountUnderLock();
+        if (total <= _limit)
+            return true;
+
+        bool removedAny = false;
+        total = EvictOffScreenUnderLock(total, changed, ref removedAny);
+        if (total <= _limit)
+            return true;
+
+        int staleRetries = 0;
+        while (total > _limit)
         {
-            long total = CalculateByteCountUnderLock();
-            if (total <= _limit)
-                return;
-
-            bool removedAny = false;
-            total = EvictOffScreenUnderLock(total, changed, ref removedAny);
-            if (total <= _limit)
-                return;
-
-            while (total > _limit)
+            FrameCacheManager? selectedManager = null;
+            FrameCacheManager.EvictionCandidate selected = default;
+            foreach (Registration registration in _registrations)
             {
-                FrameCacheManager? selectedManager = null;
-                FrameCacheManager.EvictionCandidate selected = default;
-                foreach (Registration registration in _registrations)
+                if (!registration.OnScreen)
+                    continue;
+
+                if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
+                    continue;
+
+                if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
                 {
-                    if (!registration.OnScreen)
-                        continue;
-
-                    if (!registration.Manager.TryGetOldestEvictionCandidate(out FrameCacheManager.EvictionCandidate candidate))
-                        continue;
-
-                    if (selectedManager is null || candidate.AccessSequence < selected.AccessSequence)
-                    {
-                        selected = candidate;
-                        selectedManager = candidate.Manager;
-                    }
+                    selected = candidate;
+                    selectedManager = candidate.Manager;
                 }
-
-                if (selectedManager is null)
-                    return;
-
-                long removed = selectedManager.EvictFrame(selected.Frame, selected.AccessSequence);
-                if (removed <= 0)
-                    break;
-
-                total -= removed;
-                removedAny = true;
-                changed.Add(selectedManager);
             }
 
-            if (total <= _limit)
-                return;
+            if (selectedManager is null)
+                return true;
 
-            // A concurrent access or replacement can make a snapshot stale. Try once more with a new
-            // one, unless nothing could be removed at all.
-            if (!removedAny)
-                return;
+            long removed = selectedManager.EvictFrame(selected.Frame, selected.AccessSequence);
+            if (removed <= 0)
+            {
+                // A concurrent cache read refreshed or replaced the candidate; select again.
+                if (++staleRetries >= MaxEvictionAttempts)
+                    return false;
+                continue;
+            }
+
+            staleRetries = 0;
+            total -= removed;
+            removedAny = true;
+            changed.Add(selectedManager);
         }
+
+        return true;
+    }
+
+    private void ScheduleEnforcementRetry()
+    {
+        lock (_lock)
+        {
+            if (_disposed || _retryScheduled)
+                return;
+            _retryScheduled = true;
+        }
+
+        _ = Task.Run(() =>
+        {
+            lock (_lock)
+                _retryScheduled = false;
+            Enforce();
+        });
     }
 
     // Off-screen editors go before on-screen ones: their unlocked frames are all dropped first.
