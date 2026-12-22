@@ -41,14 +41,21 @@ internal abstract class AgentLiveCard : Border
         _watched.Add(item);
     }
 
-    // After each change, builds the card again once canResolve finds the missing target.
+    // After changes, builds the card again once canResolve finds the missing target. One search waits at a time, since
+    // adding many elements at once reports each of them.
     protected void RetryOn(IObservable<System.Reactive.Unit> changes, Func<bool> canResolve)
     {
-        _retries.Add(changes.Subscribe(_ => Dispatcher.UIThread.Post(() =>
+        int waiting = 0;
+        _retries.Add(changes.Subscribe(_ =>
         {
-            if (this.IsAttachedToVisualTree() && canResolve())
-                ScheduleRebuild();
-        }, DispatcherPriority.Background)));
+            if (Interlocked.Exchange(ref waiting, 1) != 0) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                Interlocked.Exchange(ref waiting, 0);
+                if (this.IsAttachedToVisualTree() && canResolve())
+                    ScheduleRebuild();
+            }, DispatcherPriority.Background);
+        }));
     }
 
     protected void Unwatch()

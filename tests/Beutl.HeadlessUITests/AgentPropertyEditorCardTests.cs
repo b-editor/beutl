@@ -280,6 +280,59 @@ public sealed class AgentPropertyEditorCardTests
         }
     }
 
+    // The elements of a scene report one by one, such as when subtitles are imported.
+    [AvaloniaTest]
+    public async Task Adding_many_elements_at_once_looks_for_a_missing_target_once()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Many clips", 640, 360, duration: MediaTime.FromSeconds(10));
+        await using var workspace = new AgentEditorTestWorkspace("agent-property-many");
+        using var model = workspace.Host.CreateWorkspace(editor)!;
+        await model.InitializeAsync();
+        var card = new SearchCountingCard(new AgentUiPropertyTarget(Guid.NewGuid().ToString("D"), "Opacity"));
+        var window = new Window { Content = new Border { DataContext = model, Child = card }, Width = 320, Height = 240 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Settle();
+
+            for (int i = 0; i < 20; i++)
+            {
+                scene.Children.Add(new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(i) },
+                    Length = { Value = MediaTime.FromSeconds(1) },
+                    Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+                });
+            }
+
+            HeadlessTestHelpers.Settle();
+            Assert.That(card.Searches, Is.EqualTo(1));
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private sealed class SearchCountingCard(AgentUiPropertyTarget target) : AgentLiveCard
+    {
+        public int Searches { get; private set; }
+
+        protected override void Build(AgentTabViewModel? owner)
+        {
+            Unwatch();
+            if (owner?.RetryChangesFor(target) is { } changes)
+            {
+                RetryOn(changes, () =>
+                {
+                    Searches++;
+                    return false;
+                });
+            }
+        }
+    }
+
     private static async Task<AgentPropertyEditorCard> WaitForCardAsync(AgentTabView view, int live)
     {
         AgentPropertyEditorCard? found = null;
