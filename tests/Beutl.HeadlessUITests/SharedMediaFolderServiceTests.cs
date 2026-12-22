@@ -381,6 +381,12 @@ public sealed class SharedMediaFolderServiceTests
                 connectCalls++;
                 return Task.CompletedTask;
             };
+            int reconnectCalls = 0;
+            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _) =>
+            {
+                reconnectCalls++;
+                return Task.CompletedTask;
+            };
             int identityCalls = 0;
             var identity = new GitIdentity("Shared Media Test", "shared-media@example.invalid");
 
@@ -425,6 +431,7 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(result, Is.TypeOf<SharedMediaPublishResult.Published>());
                 Assert.That(((SharedMediaPublishResult.Published)result).Remote, Is.EqualTo(hostedRemote));
                 Assert.That(connectCalls, Is.Zero);
+                Assert.That(reconnectCalls, Is.EqualTo(1));
                 Assert.That(identityCalls, Is.Zero);
                 Assert.That(remoteHead, Is.EqualTo(initialHead));
                 Assert.That(configuredRemoteName, Is.EqualTo("origin"));
@@ -435,6 +442,7 @@ public sealed class SharedMediaFolderServiceTests
                 Assert.That(second, Is.TypeOf<SharedMediaPublishResult.AlreadyHasRemote>());
                 Assert.That(((SharedMediaPublishResult.AlreadyHasRemote)second).Remote, Is.EqualTo(hostedRemote));
                 Assert.That(connectCalls, Is.Zero);
+                Assert.That(reconnectCalls, Is.EqualTo(1));
                 Assert.That(identityCalls, Is.Zero);
             });
         }
@@ -522,6 +530,7 @@ public sealed class SharedMediaFolderServiceTests
             var config = new EditorConfig();
             config.SharedMediaFolders["footage"] = footage;
             using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            service.ReconnectHostedRemoteForTesting = (_, _, _, _, _) => Task.CompletedTask;
             string lockPath = Path.Combine(footage, ".git", "config.lock");
             await File.WriteAllTextAsync(lockPath, string.Empty);
             SharedMediaPublishResult first;

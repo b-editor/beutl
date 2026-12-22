@@ -89,6 +89,11 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
         ConnectHostedRemoteForTesting
     { get; set; }
 
+    // Test seam: replaces validating and reconnecting an existing hosted repository when a publish is retried.
+    internal Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>?
+        ReconnectHostedRemoteForTesting
+    { get; set; }
+
     // Test seam: replaces the Git runner of the cloner, so tests can hold a download or observe the clone command.
     internal Func<string, IGitCliRunner>? CloneRunnerForTesting { get; set; }
 
@@ -546,6 +551,9 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
 
                     // The first push to this hosted repository did not finish, so the origin it kept is pushed
                     // again rather than creating another repository or reporting AlreadyHasRemote.
+                    Func<string, BeutlApiApplication, AuthenticatedUser, SharedMediaRepository, CancellationToken, Task>
+                        reconnect = ReconnectHostedRemoteForTesting ?? ReconnectHostedRemoteAsync;
+                    await reconnect(existingRemote, api, owner, media, ct).ConfigureAwait(false);
                     alreadyLinkedToHostedRemote = true;
                 }
             }
@@ -676,6 +684,28 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             if (_creationIds.TryGetValue(key, out Guid current) && current == creationId)
                 _creationIds.Remove(key);
         }
+    }
+
+    // Reuses the signed-in owner's hosted repository when a first push is retried: verifies the repository and its
+    // configured origin, obtains a fresh desktop token under this owner, and checks that every push destination
+    // stays on that same hosted repository before pushing.
+    private async Task ReconnectHostedRemoteAsync(
+        string remote,
+        BeutlApiApplication api,
+        AuthenticatedUser owner,
+        SharedMediaRepository media,
+        CancellationToken cancellationToken)
+    {
+        if (!HostedGitRemoteUrl.TryGetRepositoryId(remote, out Guid id))
+            throw new InvalidOperationException(Strings.HostedGit_InvalidRepositoryUrl);
+
+        HostedGitRepositoryService service = api.GetResource<HostedGitRepositoryService>();
+        GitRepositorySummary repository = await service.GetAsync(id, cancellationToken, owner).ConfigureAwait(false);
+        if (!HostedGitRemoteUrl.TryParseAdvertised(remote, repository, out _))
+            throw new InvalidOperationException(Strings.HostedGit_PushDestinationMismatch);
+
+        await HostedGitRepositoryConnection.ConfigureAsync(service, owner, repository, media.SetRemoteAsync, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     // Starts a remote refresh, canceling one still going, and awaits the new run. Later stages call it after a clone
