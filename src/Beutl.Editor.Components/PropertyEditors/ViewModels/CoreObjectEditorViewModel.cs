@@ -5,6 +5,7 @@ using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Serialization;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -38,6 +39,8 @@ public interface ICoreObjectEditorViewModel : IServiceProvider, IPresenterEditor
     IPropertyAdapter PropertyAdapter { get; }
 
     void SetNewInstance(Type type);
+
+    void SetNewInstance(Type type, string? libraryItemId);
 
     void SetNull();
 }
@@ -130,8 +133,11 @@ public sealed class CoreObjectEditorViewModel<T> : PropertyEditorViewModel<T>, I
     }
 
     public void SetNewInstance(Type type)
+        => SetNewInstance(type, null);
+
+    public void SetNewInstance(Type type, string? libraryItemId)
     {
-        if (Activator.CreateInstance(type) is T typed)
+        if (LibraryItemFactory.CreateInstance(this.GetService<LibraryService>(), libraryItemId, type) is T typed)
         {
             SetValue(Value.Value, typed);
         }

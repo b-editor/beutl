@@ -21,6 +21,12 @@ public class LibraryItemViewModel
 
     public object? Data { get; init; }
 
+    public string? LibraryItemId => (Data as LibraryItem) switch
+    {
+        SingleTypeLibraryItem { Id: { } id } => id,
+        _ => null,
+    };
+
     internal LibraryCategoryKey? NodeGroupKey { get; init; }
 
     public string? Type { get; init; }
@@ -88,24 +94,24 @@ public class LibraryItemViewModel
             : displayName;
     }
 
-    public IEnumerable<(DataFormat<string>, Type)> TryDragDrop()
+    public IEnumerable<(DataFormat<string> Format, Type Type, string? LibraryItemId)> TryDragDrop()
     {
         if (Data is LibraryItem libitem)
         {
             if (libitem is SingleTypeLibraryItem single)
-                yield return (DataFormat.CreateStringApplicationFormat(single.Format), single.ImplementationType);
+                yield return (DataFormat.CreateStringApplicationFormat(single.Format), single.ImplementationType, single.Id);
 
             if (libitem is MultipleTypeLibraryItem multi)
             {
                 foreach ((string s, Type t) in multi.Types)
                 {
-                    yield return (DataFormat.CreateStringApplicationFormat(s), t);
+                    yield return (DataFormat.CreateStringApplicationFormat(s), t, null);
                 }
             }
         }
         else if (Data is GraphNodeRegistry.RegistryItem regitem)
         {
-            yield return (BeutlDataFormats.GraphNode, regitem.Type);
+            yield return (BeutlDataFormats.GraphNode, regitem.Type, null);
         }
     }
 

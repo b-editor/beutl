@@ -9,7 +9,10 @@ namespace Beutl.Editor.Components.LibraryThumbnails;
 // The moving thumbnail of one library type in a set, as the views see it. It counts who asks for its still and its
 // frames, and its set draws what is asked for and drops the frames no one plays. Once the set's content changes it
 // keeps showing what it has until it is drawn again. Used on the UI thread.
-internal sealed class LibraryThumbnailSource(LibraryThumbnailSet set, Type type)
+internal sealed class LibraryThumbnailSource(
+    LibraryThumbnailSet set,
+    Type type,
+    Func<object>? instanceFactory)
     : IAnimatedThumbnailSource
 {
     private int _stillRequests;
@@ -22,6 +25,9 @@ internal sealed class LibraryThumbnailSource(LibraryThumbnailSet set, Type type)
     private int _failedGeneration = -1;
 
     public Type Type => type;
+
+    // Creates the configured instance the thumbnail shows, or null for a type the default constructor creates.
+    public Func<object>? InstanceFactory => instanceFactory;
 
     public IImage? Still => _still;
 

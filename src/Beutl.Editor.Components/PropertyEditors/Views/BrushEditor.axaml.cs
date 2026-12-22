@@ -266,6 +266,9 @@ public sealed partial class BrushEditor : UserControl
             case Type type:
                 viewModel.ChangeDrawableType(type);
                 break;
+            case SingleTypeLibraryItem item:
+                viewModel.ChangeDrawableType(item.ImplementationType, item.Id);
+                break;
             case Drawable target:
                 viewModel.SetDrawableTarget(target);
                 break;

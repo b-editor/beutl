@@ -9,6 +9,7 @@ using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
+using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.Views;
@@ -74,8 +75,10 @@ public sealed partial class ElementPropertyTabView : UserControl
             && DataContext is ElementPropertyTabViewModel { CanEdit.Value: true } vm
             && vm.DisplayedElement.Value is Element element)
         {
+            string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             vm.GetRequiredService<IElementObjectService>()
-                .Add(element, (EngineObject)Activator.CreateInstance(item)!);
+                .Add(element, (EngineObject)LibraryItemFactory.CreateInstance(
+                    vm.GetService<LibraryService>(), libraryItemId, item));
 
             e.Handled = true;
         }

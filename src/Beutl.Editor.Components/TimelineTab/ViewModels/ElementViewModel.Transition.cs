@@ -57,10 +57,14 @@ public sealed partial class ElementViewModel
     }
 
     public void ApplyTransition(ElementEdge edge, Type transitionType)
+        => ApplyTransition(edge, transitionType, null);
+
+    public void ApplyTransition(ElementEdge edge, Type transitionType, string? libraryItemId)
     {
         if (!IsEditable.Value) return;
 
-        Timeline.EditorContext.GetRequiredService<IElementAttributeService>().ApplyTransition(Model, edge, transitionType);
+        Timeline.EditorContext.GetRequiredService<IElementAttributeService>().ApplyTransition(
+            Model, edge, transitionType, libraryItemId);
     }
 
     // Opens the transition at edge in the property tab, first adding the default one when the edge has

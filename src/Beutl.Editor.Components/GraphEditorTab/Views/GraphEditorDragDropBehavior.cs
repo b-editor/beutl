@@ -3,6 +3,8 @@ using Avalonia.Xaml.Interactivity;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.GraphEditorTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Editor.Components.GraphEditorTab.Views;
 
@@ -31,7 +33,9 @@ public class GraphEditorDragDropBehavior : Behavior<GraphEditorView>
         if (AssociatedObject?.DataContext is not GraphEditorViewModel { Options.Value.Scale: var scale } viewModel)
             return;
 
-        if (!KeyFrameClipboardCommands.TryCreateDroppedEasing(e.DataTransfer, out Easing? easing)) return;
+        if (!KeyFrameClipboardCommands.TryCreateDroppedEasing(
+                e.DataTransfer, viewModel.EditorContext.GetService<LibraryService>(), out Easing? easing))
+            return;
 
         MediaTime time = e.GetPosition(AssociatedObject.graphPanel).X.PixelToTime(scale);
         viewModel.DropEasing(easing, time);

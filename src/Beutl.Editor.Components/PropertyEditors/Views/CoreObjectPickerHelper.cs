@@ -81,6 +81,9 @@ internal static class CoreObjectPickerHelper
             case Type selectedType:
                 viewModel.SetNewInstance(selectedType);
                 break;
+            case SingleTypeLibraryItem { InstanceFactory: not null } item:
+                viewModel.SetNewInstance(item.ImplementationType, item.Id);
+                break;
             case CoreObject target:
                 viewModel.SetTarget(target);
                 break;

@@ -58,6 +58,65 @@ public class LibraryThumbnailTests
         Assert.That(failed, Is.Empty);
     }
 
+    [Test]
+    public async Task A_configured_effect_draws_with_its_factory_and_a_broken_factory_falls_back()
+    {
+        TestGpu.RequireAnyDevice();
+        int calls = 0;
+        using LibraryThumbnailSheet? still = await LibraryThumbnailRenderer.RenderAsync(
+            TestFonts.RenderServices,
+            typeof(Blur),
+            null,
+            stillOnly: true,
+            createInstance: () =>
+            {
+                calls++;
+                return new Blur { Sigma = { Value = new Size(16, 16) } };
+            });
+        int configuredOnlyCalls = 0;
+        using LibraryThumbnailSheet? configuredOnly = await LibraryThumbnailRenderer.RenderAsync(
+            TestFonts.RenderServices,
+            typeof(ConfiguredOnlyThumbnailEffect),
+            null,
+            stillOnly: true,
+            createInstance: () =>
+            {
+                configuredOnlyCalls++;
+                return new ConfiguredOnlyThumbnailEffect(3);
+            });
+        LibraryThumbnailSheet? failed = await LibraryThumbnailRenderer.RenderAsync(
+            TestFonts.RenderServices,
+            typeof(Blur),
+            null,
+            stillOnly: true,
+            createInstance: () => throw new InvalidOperationException("Broken configured item."));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(still, Is.Not.Null);
+            Assert.That(calls, Is.EqualTo(1));
+            Assert.That(configuredOnly, Is.Not.Null,
+                "A configured item can use a type without a public parameterless constructor.");
+            Assert.That(configuredOnlyCalls, Is.EqualTo(1));
+            Assert.That(failed, Is.Null, "A factory that cannot create the instance leaves the item without a thumbnail.");
+        });
+    }
+
+    [Test]
+    public void Configured_thumbnails_need_a_thumbnailable_type()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(Blur), hasInstanceFactory: true), Is.True);
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(ConfiguredOnlyThumbnailEffect)), Is.False);
+            Assert.That(LibraryThumbnailRenderer.CanRender(
+                typeof(ConfiguredOnlyThumbnailEffect), hasInstanceFactory: true), Is.True);
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(FilterEffect), hasInstanceFactory: true), Is.False);
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(Beutl.Audio.Effects.DelayEffect), hasInstanceFactory: true), Is.False);
+            Assert.That(LibraryThumbnailRenderer.CanRender(typeof(RectShape), hasInstanceFactory: true), Is.False);
+        });
+    }
+
     // Every sample picture is in the assembly and decodes: a photograph or a clip covers the whole 1920 x 1080 frame at
     // two thirds of its size, and a cut-out fits in it, clear at its corners.
     [Test]
@@ -670,6 +729,18 @@ public sealed partial class LibraryThumbnailTestEffect : FilterEffect
     }
 
     public IExpressionProperty<float> Amount { get; } = Property.CreateAnimatable(0f);
+
+    public partial class Resource
+    {
+        protected override void ApplyTo(FilterEffectContext context)
+        {
+        }
+    }
+}
+
+public sealed partial class ConfiguredOnlyThumbnailEffect(int value) : FilterEffect
+{
+    public int Value { get; } = value;
 
     public partial class Resource
     {
