@@ -59,11 +59,25 @@ internal static class EasingItems
     // Built at each Accept so easings registered by extensions loaded later are offered too.
     public static EasingItem[] CreateEditorItems(Type baseType, LibraryService library)
     {
-        return CreateEditorItems(
+        EasingItem[] typeItems = CreateEditorItems(
             baseType,
             library.GetTypesFromFormat(KnownLibraryItemFormats.Easing),
-            library.FindItem,
-            type => CanCreate(type, library.FindItem(type)));
+            type => FindTypeBasedItem(type, library),
+            type => type.GetConstructor(Type.EmptyTypes) != null);
+        var configuredItems = new List<EasingItem>();
+        foreach (LibraryItem item in library.GetItemsFromFormat(KnownLibraryItemFormats.Easing))
+        {
+            if (item is SingleTypeLibraryItem { IsConfigured: true } configured
+                && configured.ImplementationType.IsAssignableTo(baseType)
+                && !configured.ImplementationType.IsAbstract
+                && !configured.ImplementationType.ContainsGenericParameters
+                && TryCreateItem(configured.ImplementationType, configured) is { } configuredItem)
+            {
+                configuredItems.Add(configuredItem);
+            }
+        }
+
+        return [.. typeItems, .. configuredItems];
     }
 
     internal static EasingItem[] CreateEditorItems(Type baseType, IEnumerable<Type> registeredTypes, Func<Type, LibraryItem?> findItem)
@@ -88,16 +102,15 @@ internal static class EasingItems
                 typeof(Easing),
                 s_libraryBuiltInTypes,
                 library.GetTypesFromFormat(KnownLibraryItemFormats.Easing),
-                type => CanCreate(type, library.FindItem(type)))
+                type => type.GetConstructor(Type.EmptyTypes) != null)
             .Where(type => type != typeof(SplineEasing));
     }
 
-    private static bool CanCreate(Type type, LibraryItem? libraryItem)
-    {
-        return type.GetConstructor(Type.EmptyTypes) != null
-               || libraryItem is SingleTypeLibraryItem { IsConfigured: true } configured
-               && configured.ImplementationType == type;
-    }
+    // The type-oriented Easings tab transfers only the type, so its tiles need a parameterless constructor.
+    internal static LibraryItem? FindTypeBasedItem(Type type, LibraryService library)
+        => library.GetItemsFromFormat(KnownLibraryItemFormats.Easing)
+            .OfType<SingleTypeLibraryItem>()
+            .FirstOrDefault(item => !item.IsConfigured && item.ImplementationType == type);
 
     private static IEnumerable<Type> GetTypes(
         Type baseType,

@@ -72,19 +72,22 @@ public static class ElementTransitionEdits
     public static bool IsTransitionType(Type type, LibraryService? library, string? libraryItemId)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (IsTransitionType(type))
-        {
-            return true;
-        }
-
-        return type.IsAssignableTo(typeof(ClipTransition))
-               && !type.IsAbstract
-               && !type.ContainsGenericParameters
-               && !type.IsAssignableTo(typeof(IFallback))
-               && !string.IsNullOrWhiteSpace(libraryItemId)
-               && library?.FindItem(libraryItemId) is SingleTypeLibraryItem { InstanceFactory: not null } item
-               && item.ImplementationType == type;
+        return IsTransitionType(type)
+               || IsConfiguredTransitionType(type, ResolveConfiguredItem(library, libraryItemId));
     }
+
+    private static SingleTypeLibraryItem? ResolveConfiguredItem(LibraryService? library, string? libraryItemId)
+        => string.IsNullOrWhiteSpace(libraryItemId)
+            ? null
+            : library?.FindItem(libraryItemId) as SingleTypeLibraryItem;
+
+    private static bool IsConfiguredTransitionType(Type type, SingleTypeLibraryItem? item)
+        => type.IsAssignableTo(typeof(ClipTransition))
+           && !type.IsAbstract
+           && !type.ContainsGenericParameters
+           && !type.IsAssignableTo(typeof(IFallback))
+           && item is { InstanceFactory: not null }
+           && item.ImplementationType == type;
 
     /// <summary>Creates a transition of <paramref name="transitionType"/> lasting <paramref name="duration"/>.</summary>
     public static ClipTransition CreateTransition(Type transitionType, MediaTime duration)
@@ -93,12 +96,20 @@ public static class ElementTransitionEdits
     public static ClipTransition CreateTransition(
         Type transitionType, MediaTime duration, LibraryService? library, string? libraryItemId)
     {
-        if (!IsTransitionType(transitionType, library, libraryItemId))
+        ArgumentNullException.ThrowIfNull(transitionType);
+        SingleTypeLibraryItem? configured = ResolveConfiguredItem(library, libraryItemId);
+        if (!IsTransitionType(transitionType) && !IsConfiguredTransitionType(transitionType, configured))
         {
             throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
         }
 
-        object instance = LibraryItemFactory.CreateInstance(library, libraryItemId, transitionType);
+        return CreateTransitionFromItem(transitionType, duration, configured);
+    }
+
+    private static ClipTransition CreateTransitionFromItem(
+        Type transitionType, MediaTime duration, SingleTypeLibraryItem? configured)
+    {
+        object instance = LibraryItemFactory.CreateInstance(configured, transitionType);
         if (instance is not ClipTransition transition)
         {
             throw new InvalidOperationException($"Could not create a {typeof(ClipTransition)} from '{transitionType}'.");
@@ -119,9 +130,16 @@ public static class ElementTransitionEdits
         ClipTransition source, Type transitionType, LibraryService? library, string? libraryItemId)
     {
         ArgumentNullException.ThrowIfNull(source);
-        ClipTransition transition = CreateTransition(transitionType, source.Duration.Value, library, libraryItemId);
-        if (string.IsNullOrWhiteSpace(libraryItemId)
-            || library?.FindItem(libraryItemId) is not SingleTypeLibraryItem { InstanceFactory: not null })
+        SingleTypeLibraryItem? configured = ResolveConfiguredItem(library, libraryItemId);
+        bool useFactory = IsConfiguredTransitionType(transitionType, configured);
+        if (!IsTransitionType(transitionType) && !useFactory)
+        {
+            throw new ArgumentException($"'{transitionType}' is not a transition type that can be created.", nameof(transitionType));
+        }
+
+        ClipTransition transition = CreateTransitionFromItem(
+            transitionType, source.Duration.Value, useFactory ? configured : null);
+        if (!useFactory)
         {
             transition.Easing.Value = source.Easing.Value;
             transition.Easing.Expression = source.Easing.Expression;

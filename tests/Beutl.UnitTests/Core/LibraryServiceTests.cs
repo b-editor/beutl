@@ -306,10 +306,68 @@ public class LibraryServiceTests
         registration.Remove();
     }
 
+    [Test]
+    public void Replacing_with_reused_items_and_groups_preserves_their_types_and_children()
+    {
+        using var library = new LibraryService();
+        const string itemId = "Beutl.UnitTests.Reused.Item";
+        const string groupId = "Beutl.UnitTests.Reused.Group";
+        const string childId = "Beutl.UnitTests.Reused.Child";
+        var item = new SingleTypeLibraryItem(
+            Format, typeof(SnapshotItem), "Reused item", null, itemId, () => new SnapshotItem { Value = 4 });
+        var group = new GroupLibraryItem("Reused group", null, groupId)
+            .AddConfigured(childId, Format, typeof(SnapshotItem), "Reused child", () => new SnapshotItem { Value = 9 });
+        var registration = library.RegisterItems([item, group]);
+
+        registration.Replace([item, group]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(library.FindItem(itemId), Is.SameAs(item));
+            Assert.That(library.FindItem(childId), Is.Not.Null);
+            Assert.That(item.CreateInstance(), Is.TypeOf<SnapshotItem>());
+            Assert.That(library.GetTypesFromFormat(Format), Is.EquivalentTo(new[] { typeof(SnapshotItem) }));
+            Assert.That(library.GetItemsFromFormat(Format).OfType<SingleTypeLibraryItem>()
+                .Select(single => single.Id), Is.EquivalentTo(new[] { itemId, childId }));
+        }
+
+        registration.Remove();
+        registration.Remove();
+        Assert.Multiple(() =>
+        {
+            Assert.That(library.FindItem(itemId), Is.Null);
+            Assert.That(library.FindItem(childId), Is.Null);
+            Assert.That(library.GetTypesFromFormat(Format), Is.Empty);
+            Assert.That(library.Items, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void A_stale_configured_id_for_another_type_falls_back_to_the_requested_type()
+    {
+        using var library = new LibraryService();
+        const string id = "Beutl.UnitTests.StaleType";
+        LibraryItemRegistration registration = library.RegisterItems([
+            new SingleTypeLibraryItem(
+                Format, typeof(SnapshotItem), "Configured", null, id, () => new SnapshotItem { Value = 3 }),
+        ]);
+
+        object created = LibraryItemFactory.CreateInstance(library, id, typeof(OtherSnapshotItem));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(created, Is.TypeOf<OtherSnapshotItem>());
+            Assert.That(((SnapshotItem)library.CreateInstance(id, typeof(SnapshotItem))).Value, Is.EqualTo(3));
+        });
+        registration.Remove();
+    }
+
     private sealed class SnapshotItem
     {
         public int Value { get; set; }
     }
+
+    private sealed class OtherSnapshotItem;
 
     private sealed class UnloadableItem;
 }

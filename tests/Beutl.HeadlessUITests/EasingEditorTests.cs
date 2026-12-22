@@ -90,6 +90,40 @@ public sealed class EasingEditorTests
     }
 
     [Test]
+    public void Configured_easing_presets_each_get_a_choice_beside_the_type_based_fallback()
+    {
+        using var library = new LibraryService();
+        const string firstId = "Beutl.HeadlessUITests.Easing.First";
+        const string secondId = "Beutl.HeadlessUITests.Easing.Second";
+        var first = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.Easing,
+            typeof(SplineEasing),
+            "First spline preset",
+            null,
+            firstId,
+            () => new SplineEasing(0.2f, 0f, 0.4f, 1f));
+        var second = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.Easing,
+            typeof(SplineEasing),
+            "Second spline preset",
+            null,
+            secondId,
+            () => new SplineEasing(0.8f, 0f, 0.9f, 1f));
+        using var registration = library.RegisterItems([first, second]);
+
+        EasingItem[] items = EasingItems.CreateEditorItems(typeof(Easing), library);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items.Count(item => item.DisplayName == "First spline preset"), Is.EqualTo(1));
+            Assert.That(items.Count(item => item.DisplayName == "Second spline preset"), Is.EqualTo(1));
+            Assert.That(items.Count(item => item.Type == typeof(SplineEasing)
+                                             && item.DisplayName is not ("First spline preset" or "Second spline preset")),
+                Is.EqualTo(1), "The built-in SplineEasing type choice stays once beside the configured presets.");
+        }
+    }
+
+    [Test]
     public void Library_registered_names_take_precedence_over_display_attributes()
     {
         var registration = new SingleTypeLibraryItem(

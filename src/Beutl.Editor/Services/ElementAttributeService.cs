@@ -121,20 +121,17 @@ internal sealed class ElementAttributeService : IElementAttributeService
         {
             // An existing boundary keeps its timing and changes how it blends on both sides at once, so
             // the side that decides never disagrees with the other.
+            ClipTransition? replacementOwn = own != null && (isConfigured || own.GetType() != transitionType)
+                ? ElementTransitionEdits.ChangeType(own, transitionType, _libraryService, libraryItemId)
+                : null;
+            ClipTransition? replacementAcross = across != null && (isConfigured || across.GetType() != transitionType)
+                ? ElementTransitionEdits.ChangeType(across, transitionType, _libraryService, libraryItemId)
+                : null;
             bool changed = false;
-            if (own != null && (isConfigured || own.GetType() != transitionType))
-            {
-                changed |= ElementTransitionEdits.SetTransition(
-                    element, edge, ElementTransitionEdits.ChangeType(
-                        own, transitionType, _libraryService, libraryItemId));
-            }
-
-            if (across != null && (isConfigured || across.GetType() != transitionType))
-            {
-                changed |= ElementTransitionEdits.SetTransition(
-                    partner!, Opposite(edge), ElementTransitionEdits.ChangeType(
-                        across, transitionType, _libraryService, libraryItemId));
-            }
+            if (replacementOwn != null)
+                changed |= ElementTransitionEdits.SetTransition(element, edge, replacementOwn);
+            if (replacementAcross != null)
+                changed |= ElementTransitionEdits.SetTransition(partner!, Opposite(edge), replacementAcross);
 
             if (changed)
             {
@@ -148,18 +145,18 @@ internal sealed class ElementAttributeService : IElementAttributeService
         if (partner != null)
         {
             MediaTime half = new MediaTime(ClipTransition.DefaultDuration.Flicks / 2);
-            ElementTransitionEdits.SetTransition(
-                element, edge, ElementTransitionEdits.CreateTransition(
-                    transitionType, half, _libraryService, libraryItemId));
-            ElementTransitionEdits.SetTransition(
-                partner, Opposite(edge), ElementTransitionEdits.CreateTransition(
-                    transitionType, half, _libraryService, libraryItemId));
+            ClipTransition first = ElementTransitionEdits.CreateTransition(
+                transitionType, half, _libraryService, libraryItemId);
+            ClipTransition second = ElementTransitionEdits.CreateTransition(
+                transitionType, half, _libraryService, libraryItemId);
+            ElementTransitionEdits.SetTransition(element, edge, first);
+            ElementTransitionEdits.SetTransition(partner, Opposite(edge), second);
         }
         else
         {
-            ElementTransitionEdits.SetTransition(
-                element, edge, ElementTransitionEdits.CreateTransition(
-                    transitionType, ClipTransition.DefaultDuration, _libraryService, libraryItemId));
+            ClipTransition transition = ElementTransitionEdits.CreateTransition(
+                transitionType, ClipTransition.DefaultDuration, _libraryService, libraryItemId);
+            ElementTransitionEdits.SetTransition(element, edge, transition);
         }
 
         _historyManager.Commit(CommandNames.AddTransition);

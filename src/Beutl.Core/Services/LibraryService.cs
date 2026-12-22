@@ -472,11 +472,14 @@ public sealed class LibraryService : IDisposable
     {
         ArgumentNullException.ThrowIfNull(items);
         LibraryItem[] array = items.ToArray();
+        var groupSnapshots = new List<(GroupLibraryItem Group, LibraryItem[] Children)>();
         bool removed;
         lock (_lock)
         {
             ValidateIncomingItems(array, registration);
+            CaptureGroups(array, groupSnapshots);
             removed = RemoveOwnedLocked(registration);
+            RestoreGroups(groupSnapshots);
             foreach (LibraryItem item in array)
             {
                 InsertItemLocked(_items, item, registration);
@@ -486,6 +489,33 @@ public sealed class LibraryService : IDisposable
         if (removed || array.Length > 0)
         {
             ItemsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private static void CaptureGroups(
+        IEnumerable<LibraryItem> items,
+        List<(GroupLibraryItem Group, LibraryItem[] Children)> snapshots)
+    {
+        foreach (LibraryItem item in items)
+        {
+            if (item is GroupLibraryItem group)
+            {
+                LibraryItem[] children = [.. group.Items];
+                snapshots.Add((group, children));
+                CaptureGroups(children, snapshots);
+            }
+        }
+    }
+
+    private static void RestoreGroups(List<(GroupLibraryItem Group, LibraryItem[] Children)> snapshots)
+    {
+        foreach ((GroupLibraryItem group, LibraryItem[] children) in snapshots)
+        {
+            group.MutateItems(list =>
+            {
+                list.Clear();
+                list.AddRange(children);
+            });
         }
     }
 
@@ -583,6 +613,8 @@ public sealed class LibraryService : IDisposable
     private void InsertItemLocked(List<LibraryItem> target, LibraryItem item, LibraryItemRegistration? owner)
     {
         item.SetLibraryService(this);
+        // A retained item already has this library, so SetLibraryService skips Accepts; add its types on every insert.
+        AcceptItemTree(item);
         if (item is GroupLibraryItem group)
         {
             GroupLibraryItem? existing = group.Id == null
@@ -593,6 +625,13 @@ public sealed class LibraryService : IDisposable
 
             if (existing != null)
             {
+                if (ReferenceEquals(existing, group))
+                {
+                    if (owner != null)
+                        TrackOwner(group, owner);
+                    return;
+                }
+
                 existing.SetIdIfUnset(group.Id);
                 existing.MutateItems(list =>
                 {
@@ -617,6 +656,19 @@ public sealed class LibraryService : IDisposable
         if (owner != null)
         {
             _owners[item] = owner;
+        }
+    }
+
+    private void AcceptItemTree(LibraryItem item)
+    {
+        if (item is GroupLibraryItem group)
+        {
+            foreach (LibraryItem child in group.Items)
+                AcceptItemTree(child);
+        }
+        else
+        {
+            Accepts(item);
         }
     }
 
@@ -911,11 +963,17 @@ public static class LibraryItemFactory
     public static object CreateInstance(LibraryService? library, string? itemId, Type type)
     {
         ArgumentNullException.ThrowIfNull(type);
-        if (!string.IsNullOrWhiteSpace(itemId)
-            && library?.FindItem(itemId) is SingleTypeLibraryItem item)
-        {
+        SingleTypeLibraryItem? item = string.IsNullOrWhiteSpace(itemId)
+            ? null
+            : library?.FindItem(itemId) as SingleTypeLibraryItem;
+        return CreateInstance(item, type);
+    }
+
+    internal static object CreateInstance(SingleTypeLibraryItem? item, Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        if (item is { IsConfigured: true } && type.IsAssignableFrom(item.ImplementationType))
             return item.CreateInstance();
-        }
 
         return Activator.CreateInstance(type)
             ?? throw new InvalidOperationException($"Could not create an instance of {type}.");

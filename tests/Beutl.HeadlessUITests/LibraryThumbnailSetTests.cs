@@ -233,6 +233,30 @@ public class LibraryThumbnailSetTests
     }
 
     [AvaloniaTest]
+    public async Task Retaining_library_items_releases_sources_for_removed_configured_items()
+    {
+        var renderer = new FakeRenderer();
+        using var set = new LibraryThumbnailSet(null, renderer.Render);
+        var kept = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Kept", null, "Beutl.Tests.Kept", () => new Blur());
+        var removed = new SingleTypeLibraryItem(
+            KnownLibraryItemFormats.FilterEffect, typeof(Blur), "Removed", null, "Beutl.Tests.Removed", () => new Blur());
+        IAnimatedThumbnailSource keptSource = set.GetSource(kept, typeof(Blur))!;
+        IAnimatedThumbnailSource removedSource = set.GetSource(removed, typeof(Blur))!;
+        using var request = removedSource.RequestStill();
+        await HeadlessTestHelpers.WaitUntilAsync(() => removedSource.Still != null);
+
+        set.RetainItems([kept]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(set.GetSource(kept, typeof(Blur)), Is.SameAs(keptSource));
+            Assert.That(removedSource.Still, Is.Null, "Releasing frees the removed preset's cached still.");
+            Assert.That(set.GetSource(removed, typeof(Blur)), Is.Not.SameAs(removedSource));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task Disposing_frees_what_was_drawn()
     {
         var renderer = new FakeRenderer();

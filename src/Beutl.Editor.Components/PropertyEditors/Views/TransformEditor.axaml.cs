@@ -86,12 +86,14 @@ public partial class TransformEditor : UserControl
                 onTemplateInstance: instance => viewModel.AddItem(instance),
                 onTypePayload: (type, libraryItemId) =>
                 {
-                    KnownTransformType knownType = TransformEditorViewModel.FromDroppedType(type);
-                    if (knownType == KnownTransformType.Unknown)
+                    LibraryService? library = viewModel.GetService<LibraryService>();
+                    bool configured = !string.IsNullOrWhiteSpace(libraryItemId)
+                        && library?.FindItem(libraryItemId) is SingleTypeLibraryItem { IsConfigured: true };
+                    if (!configured && TransformEditorViewModel.FromDroppedType(type) == KnownTransformType.Unknown)
                         return false;
 
                     if (LibraryItemFactory.CreateInstance(
-                            viewModel.GetService<LibraryService>(), libraryItemId, type) is not Transform instance)
+                            library, libraryItemId, type) is not Transform instance)
                         return false;
 
                     viewModel.AddItem(instance);

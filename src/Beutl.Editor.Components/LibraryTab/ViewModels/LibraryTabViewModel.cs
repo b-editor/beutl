@@ -173,6 +173,7 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
         AllItems.Replace(CreateAllItems(AllItems.Count));
         UpdateGalleries(registeredItems);
         UpdateEasings();
+        Thumbnails.RetainItems(registeredItems);
         if (_query is { } query)
             _ = SearchCore(query, CancellationToken.None, recordUsage: false);
     }
@@ -189,7 +190,8 @@ public sealed class LibraryTabViewModel : IDisposable, IToolContext
 
             if (existingIndex == Easings.Count)
             {
-                var item = EasingItems.TryCreateItem(type, _libraryService.FindItem(type));
+                var item = EasingItems.TryCreateItem(
+                    type, EasingItems.FindTypeBasedItem(type, _libraryService));
                 if (item == null)
                     continue;
 

@@ -128,6 +128,46 @@ internal sealed class LibraryThumbnailSet : IDisposable
         }
     }
 
+    // Releases configured-item thumbnails that have left the library while keeping type-only and retained sources.
+    public void RetainItems(IEnumerable<LibraryItem> rootItems)
+    {
+        ArgumentNullException.ThrowIfNull(rootItems);
+        var current = new HashSet<LibraryItem>();
+        Collect(rootItems);
+        LibraryThumbnailSource[] released = [];
+        lock (_sources)
+        {
+            if (_disposed)
+                return;
+
+            foreach (object key in _sources.Keys
+                         .OfType<SingleTypeLibraryItem>()
+                         .Where(item => !current.Contains(item))
+                         .ToArray())
+            {
+                if (_sources.Remove(key, out LibraryThumbnailSource? source))
+                    released = [.. released, source];
+            }
+        }
+
+        foreach (LibraryThumbnailSource source in released)
+        {
+            _idleSheets.Remove(source);
+            _queue.Remove(source);
+            source.Release();
+        }
+
+        void Collect(IEnumerable<LibraryItem> items)
+        {
+            foreach (LibraryItem item in items)
+            {
+                current.Add(item);
+                if (item is GroupLibraryItem group)
+                    Collect(group.Items);
+            }
+        }
+    }
+
     /// <summary>
     /// Captures the content again, for a preview that has changed. Each thumbnail keeps what it shows until it is
     /// drawn again, which happens as soon as it is on screen.
