@@ -878,6 +878,44 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_file_that_Beutl_does_not_open_leaves_a_video_its_sound_as_well_as_its_picture()
+    {
+        WriteMediaFiles();
+        string file = Path.Combine(_folder, "bound.html");
+        File.WriteAllText(file, """
+            <html data-composition-variables='[{"id":"movie","type":"string","default":"a.mp4"}]'>
+            <body>
+            <div data-composition-id="main" data-duration="10">
+              <video id="demo" data-var-src="movie" src="a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-track-index="1"></video>
+            </div>
+            </body>
+            </html>
+            """);
+        HtmlCompositionSync sync = Place(file: file);
+        var movie = (HtmlTextVariable)PageOf(At("bound")).Variables.Single();
+        Element picture = At("demo"), sound = At("demo (audio)");
+        string[] Files() =>
+        [
+            picture.Objects.OfType<SourceVideo>().Single().Source.Value!.Uri.LocalPath,
+            sound.Objects.OfType<SourceSound>().Single().Source.Value!.Uri.LocalPath,
+        ];
+
+        // A path that a person copied from another folder.
+        movie.Value.Value = Path.Combine(Path.GetTempPath(), "elsewhere", "c.mp4");
+        sync.Flush();
+
+        Assert.That(_scene.Children, Does.Contain(picture).And.Contain(sound));
+        Assert.That(Files(), Is.All.EqualTo(Path.Combine(_folder, "a.mp4")));
+
+        movie.Value.Value = "b.mp4";
+        sync.Flush();
+
+        Assert.That(_scene.Children.Count(e => e.Name.Value.StartsWith("demo", StringComparison.Ordinal)), Is.EqualTo(2));
+        Assert.That(_scene.Children, Does.Contain(picture).And.Contain(sound));
+        Assert.That(Files(), Is.All.EqualTo(Path.Combine(_folder, "b.mp4")));
+    }
+
+    [Test]
     public void A_video_that_loses_its_data_volume_goes_back_to_full_gain()
     {
         HtmlCompositionSync sync = PlaceMedia();
