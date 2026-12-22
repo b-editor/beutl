@@ -91,6 +91,52 @@ public sealed class HtmlCompositionReaderTests
         }
     }
 
+    // A page whose variables name files, and one clip of it.
+    private static string BoundPage(string clip) => $$"""
+        <html data-composition-variables='[
+          {"id":"logo","type":"image","default":"bound.png"}, {"id":"clip","type":"string","default":"bound.mp4"},
+          {"id":"voice","type":"string","default":"bound.mp3"}, {"id":"empty","type":"string","default":""},
+          {"id":"count","type":"number","default":2}]'>
+        <body><div data-composition-id="m">{{clip}}</div></body>
+        </html>
+        """;
+
+    // The default of the variable that data-var-src names is the file, as the page gives it; with no text to give, the src is.
+    [TestCase("""<img id="a" data-start="0" data-var-src="logo" src="a.png">""", "bound.png")]
+    [TestCase("""<video id="a" data-start="0" data-var-src="clip"></video>""", "bound.mp4")]
+    [TestCase("""<audio id="a" data-start="0" data-var-src="voice" src="a.mp3"></audio>""", "bound.mp3")]
+    [TestCase("""<video id="a" data-start="0"><source data-var-src="clip" src="a.mp4"></video>""", "bound.mp4")]
+    [TestCase("""<video id="a" data-start="0"><source src="a.mp4"><source data-var-src="clip" src="b.mp4"></video>""", "a.mp4")]
+    [TestCase("""<img id="a" data-start="0" data-var-src="empty" src="a.png">""", "a.png")]
+    [TestCase("""<img id="a" data-start="0" data-var-src="count" src="a.png">""", "a.png")]
+    [TestCase("""<img id="a" data-start="0" data-var-src="undeclared" src="a.png">""", "a.png")]
+    public void A_media_clip_takes_its_file_from_the_variable_of_its_data_var_src(string clip, string file)
+    {
+        HtmlComposition composition = HtmlCompositionReader.Read(BoundPage(clip));
+
+        Assert.That(composition.Clips.Single().Source, Is.EqualTo(file));
+    }
+
+    [Test]
+    public void The_declaration_that_is_read_is_the_one_that_a_changed_value_is_written_to()
+    {
+        // A declaration that the page does not have, being in a comment, is not the one.
+        string html = "<!-- <html data-composition-variables='[{\"id\":\"logo\",\"default\":\"old.png\"}]'> -->\n"
+            + BoundPage("""<img id="a" data-start="0" data-var-src="logo" src="a.png">""");
+
+        Assert.That(HtmlCompositionReader.Read(html).Clips.Single().Source, Is.EqualTo("bound.png"));
+    }
+
+    [Test]
+    public void A_video_that_does_not_say_how_long_it_plays_lasts_as_long_as_the_file_of_its_variable()
+    {
+        string html = BoundPage("""<video id="a" data-start="0" data-var-src="clip" src="a.mp4"></video>""");
+
+        HtmlComposition composition = HtmlCompositionReader.Read(html, src => src == "bound.mp4" ? 5 : 3);
+
+        Assert.That(composition.Clips.Single().Duration, Is.EqualTo(5));
+    }
+
     [Test]
     public void A_clip_that_follows_a_clip_of_unknown_length_has_no_start()
     {

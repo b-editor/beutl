@@ -416,6 +416,13 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
+                // A video whose file is not one that Beutl opens keeps the picture it had, and so its sound.
+                if (gone.Content == HtmlElementContent.Sound
+                    && plan.Elements.Any(item => item.ClipId == gone.ClipId && item.Clip is { Kind: HtmlClipKind.Video, HasAudio: true }))
+                {
+                    continue;
+                }
+
                 if (_scene.IsElementLocked(gone.Element))
                 {
                     Skip(gone.ClipId, gone.Element);

@@ -105,8 +105,6 @@ public sealed partial class SchemaGenerator
         <h1 id="title" data-var-text="title">Launch day</h1>
         <script>
           const v = window.__hyperframes.getVariables();
-          for (const id in v) document.documentElement.style.setProperty(`--${id}`, v[id]);
-          for (const e of document.querySelectorAll("[data-var-text]")) e.textContent = v[e.dataset.varText] ?? e.textContent;
           document.getElementById("bar").style.display = v.showBar ? "" : "none";
           window.__hf = { duration: 4, seek(t) { document.getElementById("title").style.opacity = Math.min(1, t * 2); } };
         </script>
@@ -121,7 +119,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-html-clip",
-            "Minimal patch for one Element that draws an HTML page you wrote. Save the file below as card.html and set Source to its absolute path (a folder that holds index.html works too); the page follows the HyperFrames contract, window.__hf = { duration, seek(t) }, where t is in seconds from the Element's start. The page declares its variables in data-composition-variables and reads them with window.__hyperframes.getVariables(), and the clip gets a variable for each declaration. Set the Element's Length to the time the page should show: the page's own duration does not set it. What the page leaves empty is transparent, so Elements below it show through. New Elements and Objects omit Id.\n\n" + PageSketch,
+            "Minimal patch for one Element that draws an HTML page you wrote. Save the file below as card.html and set Source to its absolute path (a folder that holds index.html works too); the page follows the HyperFrames contract, window.__hf = { duration, seek(t) }, where t is in seconds from the Element's start. The page declares variables in data-composition-variables and uses them with data-var-text, data-var-src, var(--id) or getVariables(), and the clip gets one for each. Set the Element's Length to the time the page should show: the page's own duration does not set it. What the page leaves empty is transparent, so Elements below it show through. New Elements and Objects omit Id.\n\n" + PageSketch,
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject
@@ -171,8 +169,6 @@ public sealed partial class SchemaGenerator
         </div>
         <script>
           const v = window.__hyperframes.getVariables();
-          for (const id in v) document.documentElement.style.setProperty(`--${id}`, v[id]);
-          for (const e of document.querySelectorAll("[data-var-text]")) e.textContent = v[e.dataset.varText] ?? e.textContent;
           document.getElementById("logo").style.display = v.showLogo ? "" : "none";
           window.__hf = { duration: 8, seek(t) { document.getElementById("title").style.opacity = Math.min(1, Math.max(0, (t - 0.5) * 2)); } };
         </script>
@@ -187,7 +183,7 @@ public sealed partial class SchemaGenerator
 
         return new DeclarativeExample(
             "insert-html-composition",
-            "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. The page declares its variables in data-composition-variables and reads them with window.__hyperframes.getVariables(), and the page and each clip get a variable for each declaration. The markup and styles show which clip uses which variable: data-var-text and var(--id), which the script applies. A person can then move, trim and restack each clip on the timeline and change a variable, and Beutl writes that back to data-start, data-duration, data-track-index and the variable's default. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
+            "Minimal patch for a composition: one HTML file whose top-level elements carry data-start, data-duration and data-track-index, written as HyperFrames compositions are. Save the file below as film.html and add one Element whose HtmlClip has it as Source, as this patch does. When apply_edit returns, the scene holds your Element as the page without its clips, on row 10 (its background and whatever is outside the clips), and an Element for each of the four clips, at the start and length the file gives and on the row its data-track-index asks for, counted up from the row of the page: backdrop on row 12, title on row 13, logo on row 14 and caption on row 15. createdIds names them. The page declares variables in data-composition-variables and uses them with data-var-text, data-var-src, var(--id) or getVariables(), and the page and each clip get one for each. The markup and styles show which clip uses which variable: data-var-text and var(--id). A person can then move, trim and restack each clip on the timeline and change a variable, and Beutl writes that back to data-start, data-duration, data-track-index and the variable's default. The Element's Length is the page's: set it to the composition's duration. Source is the absolute path of the file. New Elements and Objects omit Id.\n\n" + CompositionSketch,
             new JsonObject
             {
                 ["Elements"] = new JsonArray(new JsonObject

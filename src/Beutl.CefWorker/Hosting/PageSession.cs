@@ -710,6 +710,74 @@ internal sealed class PageSession : IPageEvents
         })();
         """;
 
+    // Applies the variables to the elements that bind to them in the markup, as HyperFrames' runtime does: data-var-text sets an
+    // element's own text, data-var-src the src of an image, a video or a sound, and each string, number and boolean is a custom property
+    // of the root element. A composition inherits it, and with it what the page does to it there, so only one whose own style sets the
+    // property, as HyperFrames' editor writes the defaults, is given the value as well. The page's scripts find what is above them bound,
+    // since they read it (to split a title into letters, or to measure it), so the values are written while the parser reads and not only
+    // when it is done. The document is watched only until it has been read, and a value is written once, so what the page does with it
+    // afterwards stays.
+    private const string VariableBindingScript = """
+        (function () {
+          var texts = new WeakSet();
+          var sources = new WeakSet();
+          var properties = new WeakMap();
+          var isScalar = function (value) { return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'; };
+          // Whether the parser has left the element, so that no more of its own text is to come: the document has been read, or
+          // something follows the element or one that holds it.
+          var isParsed = function (element) {
+            if (document.readyState !== 'loading') return true;
+            for (var node = element; node; node = node.parentNode) if (node.nextSibling) return true;
+            return false;
+          };
+          // The element's own text: what its element children hold is theirs.
+          var setText = function (element, text) {
+            if (element.childElementCount === 0) { element.textContent = text; return; }
+            var written = false;
+            element.childNodes.forEach(function (node) {
+              if (node.nodeType !== 3) return;
+              node.nodeValue = written ? '' : text;
+              written = true;
+            });
+            if (!written) element.insertBefore(document.createTextNode(text), element.firstChild);
+          };
+          var apply = function () {
+            var values;
+            try { values = window.__hyperframes.getVariables(); } catch (e) { return; }
+            var ids = Object.keys(values || {});
+            if (ids.length === 0) return;
+            [document.documentElement].concat(Array.from(document.querySelectorAll('[data-composition-id]'))).forEach(function (root) {
+              var given = properties.get(root);
+              if (!given) properties.set(root, given = new Set());
+              ids.forEach(function (id) {
+                if (given.has(id) || !isScalar(values[id])) return;
+                given.add(id);
+                if (root !== document.documentElement && root.style.getPropertyValue('--' + id) === '') return;
+                root.style.setProperty('--' + id, String(values[id]).replace(/[;{}<>\r\n]/g, ''));
+              });
+            });
+            document.querySelectorAll('img[data-var-src],video[data-var-src],audio[data-var-src],source[data-var-src]').forEach(function (element) {
+              var value = values[element.getAttribute('data-var-src').trim()];
+              if (sources.has(element) || typeof value !== 'string' || value === '') return;
+              sources.add(element);
+              if (element.getAttribute('src') !== value) element.setAttribute('src', value);
+            });
+            document.querySelectorAll('[data-var-text]').forEach(function (element) {
+              var value = values[element.getAttribute('data-var-text').trim()];
+              if (texts.has(element) || !isScalar(value) || !isParsed(element)) return;
+              texts.add(element);
+              setText(element, String(value));
+            });
+          };
+          var observer = new MutationObserver(apply);
+          observer.observe(document, { childList: true, subtree: true });
+          // Before the deferred and module scripts run, which read the elements too.
+          document.addEventListener('readystatechange', function () { if (document.readyState === 'interactive') apply(); });
+          // For what scripts have made by then: heard on the window, which comes after the listeners of the document.
+          window.addEventListener('DOMContentLoaded', function () { apply(); observer.disconnect(); });
+        })();
+        """;
+
     // Tells whether the page is as it was at the last time it was asked, without drawing it. A frame of a page is the page's state, which a
     // seek sets, and the browser paints what that state is: so the state is what is watched, and a frame that was drawn for a state stands for
     // every time the state is the same. It is a count that goes up whenever anything that can change a pixel is seen to have changed since the
@@ -1198,6 +1266,7 @@ internal sealed class PageSession : IPageEvents
         await CallAsync("Page.enable", "{}", ct);
         await CallAsync("Runtime.enable", "{}", ct);
         await AddScriptAsync(IsolationScript, ct);
+        await AddScriptAsync(VariableBindingScript, ct);
         if (s_watchChanges)
         {
             await AddScriptAsync(ChangeWatchScript, ct);
