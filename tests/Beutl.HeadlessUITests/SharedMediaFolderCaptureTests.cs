@@ -533,8 +533,15 @@ public sealed class SharedMediaFolderCaptureTests
                     .Single(button => Equals(button.Content, MissingMediaStrings.CloneFolder));
                 Button chooseButton = ((Panel)notice.ActionButton!).Children.OfType<Button>()
                     .Single(button => Equals(button.Content, MissingMediaStrings.ChooseFolder));
-                Assert.That(downloadButton.Bounds.Height, Is.EqualTo(chooseButton.Bounds.Height),
-                    $"Notice download={downloadButton.Bounds.Height:0.##}, choose={chooseButton.Bounds.Height:0.##}");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(downloadButton.IsEffectivelyVisible, Is.True);
+                    Assert.That(chooseButton.IsEffectivelyVisible, Is.True);
+                    Assert.That(downloadButton.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(chooseButton.Bounds.Height, Is.GreaterThan(0));
+                    Assert.That(downloadButton.Bounds.Height, Is.EqualTo(chooseButton.Bounds.Height),
+                        $"Notice download={downloadButton.Bounds.Height:0.##}, choose={chooseButton.Bounds.Height:0.##}");
+                });
                 var noticeMenu = (FAMenuFlyout)downloadButton.Flyout!;
                 noticeMenu.ShowAt(downloadButton);
                 HeadlessTestHelpers.Render(5);
