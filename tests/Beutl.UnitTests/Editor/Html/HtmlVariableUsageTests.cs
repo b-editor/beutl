@@ -201,6 +201,12 @@ public sealed class HtmlVariableUsageTests
     [TestCase("""el.textContent = `Hello ${variables.x}`;""")]
     [TestCase("""el.style.color = 'var(--x)';""")]
     [TestCase("""getComputedStyle(el).getPropertyValue('--x');""")]
+    [TestCase("""el.textContent = `${JSON.stringify({ value: variables.x })}`;""")]
+    [TestCase("""list.innerHTML = `<ul>${items.map(i => `<li>${i}</li>`).join(variables.x)}</ul>`;""")]
+    [TestCase("""el.textContent = `It's ${variables.x}'s`;""")]
+    [TestCase("""el.textContent = `${format("}", variables.x)}`;""")]
+    [TestCase("""el.textContent = `${a ? `${b}` : '`'}` + variables.x;""")]
+    [TestCase("""const quoted = text.replace(/"/g, '') + variables.x;""")]
     public void A_script_inside_a_clip_ties_the_variables_it_names(string script)
     {
         Assert.That(ClipsOf(Page(a: $"<script>{script}</script>")), Is.EquivalentTo(new[] { "a" }));
@@ -211,6 +217,8 @@ public sealed class HtmlVariableUsageTests
     [TestCase("""/* variables.x */""")]
     [TestCase("""const xs = [...x];""")]
     [TestCase("""const t = variables.xx + variables.x2 + 'x y';""")]
+    [TestCase("""el.textContent = `see variables.x ${1 + 2}`;""")]
+    [TestCase("""const t = `${'.x'}`;""")]
     public void A_script_that_only_mentions_the_letters_does_not_tie_the_variable(string script)
     {
         Assert.That(ClipsOf(Page(a: $"<script>{script}</script>")), Is.Empty);
@@ -323,6 +331,8 @@ public sealed class HtmlVariableUsageTests
     [TestCase("<style>} { ; var(--x) @media</style>")]
     [TestCase("<div id=\"a\" data-start=\"0\"><script>const s = 'unterminated; /* also</script>")]
     [TestCase("<p style=\"var(--\" data-var=x></p></p></div>")]
+    [TestCase("<div id=\"a\" data-start=\"0\"><script>`${ { ` ${</script>")]
+    [TestCase("<div id=\"a\" data-start=\"0\"><script>} }} ' \\</script>")]
     public void Broken_html_is_read_as_far_as_it_goes(string html)
     {
         Assert.DoesNotThrow(() => HtmlVariableUsage.Read(html, ["x"]).IsOnlyForOtherClips("x", "a"));

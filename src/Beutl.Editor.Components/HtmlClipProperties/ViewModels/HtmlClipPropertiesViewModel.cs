@@ -827,20 +827,29 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
         return clips;
     }
 
-    private int ReadStampsOfShownFiles()
+    // The files of the clips that the panel shows.
+    private IEnumerable<string> ShownFiles()
     {
-        var stamps = new HashCode();
         if (_services?.GetService<MultiElementEditSession>() is { } session)
         {
             foreach (HtmlClip target in session.FindTargets(Clip))
             {
                 if (target.Source.Value is { HasUri: true, Uri.IsFile: true } source)
                 {
-                    stamps.Add(TryGetFileStamp(source.Uri.LocalPath));
+                    yield return source.Uri.LocalPath;
                 }
             }
         }
         else if (LocalFilePath.Value is { } path)
+        {
+            yield return path;
+        }
+    }
+
+    private int ReadStampsOfShownFiles()
+    {
+        var stamps = new HashCode();
+        foreach (string path in ShownFiles())
         {
             stamps.Add(TryGetFileStamp(path));
         }
@@ -862,8 +871,9 @@ public sealed class HtmlClipPropertiesViewModel : IPropertyEditorContext, IServi
 
         RefreshSourceState(forceReadDeclarations: false);
         ReclassifyVariables();
-        // A file that could not be read, as while another program holds it, is tried again at the next look.
-        if (LocalFilePath.Value is not { } path || _declarationsStamp != 0 || TryGetFileStamp(path) == 0)
+        // A file that could not be read, as while another program holds it, is tried again at the next look. Only what is read of
+        // a file as it is now is cached.
+        if (ShownFiles().All(path => TryGetFileStamp(path) is var stamp && (stamp == 0 || GetCachedPage(path, stamp) is not null)))
         {
             _readStamps = stamps;
         }

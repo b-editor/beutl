@@ -1267,6 +1267,65 @@ public sealed class HtmlClipPropertiesEditorTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task A_change_of_another_selected_page_that_could_not_be_read_is_read_once_it_can_be()
+    {
+        await TestReset.ResetShellAsync();
+        string first = WritePromo();
+        // Its subtitle is tied to a third clip, as in the first page.
+        const string OtherClips = """
+            <div id="b" data-start="0">b</div>
+            <div id="c" data-start="1" data-var-text="subtitle">c</div>
+            """;
+        string second = WritePromo(OtherClips, name: "second");
+
+        EditViewModel editor = await OpenSceneWithoutCompositionSyncAsync($"html-clip-multi-retry-{Guid.NewGuid():N}");
+        await TestShell.AddElementAsync(editor, () => ClipOf(first, "title"), MediaTime.Zero, MediaTime.FromSeconds(2));
+        await TestShell.AddElementAsync(editor, () => ClipOf(second, "b"), MediaTime.FromSeconds(3), MediaTime.FromSeconds(2));
+        using ElementPropertyTabViewModel tab = OpenMultiSelectionTab(editor, [.. editor.Scene.Children]);
+        var view = new HtmlClipPropertiesEditor
+        {
+            DataContext = tab.Items.Single().Properties.OfType<HtmlClipPropertiesViewModel>().Single(),
+        };
+        using var host = new ControlHost(new Window { Width = 360, Height = 760, Content = new ScrollViewer { Content = view } });
+        HeadlessTestHelpers.Render(3);
+        Assert.That(Layout(view), Is.EqualTo(new[] { "headline", "price", "accent", "badge", Header, "~subtitle" }));
+
+        int failures = 0;
+        bool locked = true;
+        Func<string, string> read = HtmlClipPropertiesViewModel.ReadFileText;
+        try
+        {
+            HtmlClipPropertiesViewModel.ReadFileText = file =>
+            {
+                if (file == second && locked)
+                {
+                    failures++;
+                    throw new IOException("Locked.");
+                }
+
+                return read(file);
+            };
+            WritePromo(OtherClips.Replace("data-start=\"0\">b", "data-start=\"0\" data-var-text=\"subtitle\">b"), name: "second");
+
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return failures >= 2;
+            });
+            locked = false;
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Layout(view).SequenceEqual(["headline", "subtitle", "price", "accent", "badge"]);
+            });
+        }
+        finally
+        {
+            HtmlClipPropertiesViewModel.ReadFileText = read;
+        }
+    }
+
     [TestCase("en-US", false)]
     [TestCase("en-US", true)]
     [TestCase("ja-JP", false)]

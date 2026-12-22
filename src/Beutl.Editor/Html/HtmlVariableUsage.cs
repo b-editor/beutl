@@ -95,14 +95,6 @@ internal sealed partial class HtmlVariableUsage
     [GeneratedRegex(@"var\(\s*--(?<id>[^\s,()]+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, 2000)]
     private static partial Regex ReferencePattern();
 
-    // The comments and the strings of a script, so that a selector such as '.title' in a string is not read as a member. A string
-    // can be long, as a data URI is, so what is not an escape is taken in one run.
-    [GeneratedRegex("""//[^\r\n]*|/\*.*?\*/|"[^"\\\r\n]*(?:\\.[^"\\\r\n]*)*"|'[^'\\\r\n]*(?:\\.[^'\\\r\n]*)*'|`[^`\\]*(?:\\.[^`\\]*)*`""", RegexOptions.Singleline | RegexOptions.CultureInvariant, 2000)]
-    private static partial Regex ScriptTokenPattern();
-
-    [GeneratedRegex(@"\$\{(?<expression>[^{}]*)\}", RegexOptions.CultureInvariant, 2000)]
-    private static partial Regex TemplateExpressionPattern();
-
     [GeneratedRegex(@"(?<!\.)\.\s*(?<name>[\p{L}_$][\p{L}\p{Nd}_$]*)", RegexOptions.CultureInvariant, 2000)]
     private static partial Regex MemberPattern();
 
@@ -133,6 +125,124 @@ internal sealed partial class HtmlVariableUsage
 
     [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_-]*", RegexOptions.CultureInvariant, 2000)]
     private static partial Regex NamePartPattern();
+
+    // Splits a script into its code, where members are named, and its strings, each of which names a variable when it is the id.
+    // Comments are neither, and the ${} of a template literal is code, so that a selector such as '.title' in a string is not read
+    // as a member.
+    private sealed class ScriptReader(string script, StringBuilder code, Action<string> read)
+    {
+        // Up to where no " or ' closes a string, so that a long line of unclosed quotes is looked through once.
+        private int _unclosedDouble;
+        private int _unclosedSingle;
+
+        // Reads from start to the end of the script, or in a ${} to the brace that closes it, and returns where it stopped.
+        public int ReadCode(int start, bool inExpression, int templates)
+        {
+            int braces = 0;
+            for (int i = start; i < script.Length; i++)
+            {
+                char c = script[i];
+                if (c == '/' && i + 1 < script.Length && script[i + 1] is '/' or '*')
+                {
+                    i = SkipComment(i);
+                    code.Append(' ');
+                }
+                else if (c is '"' or '\'' && FindClosingQuote(i) is var close && close > i)
+                {
+                    read(script[(i + 1)..close]);
+                    i = close;
+                    code.Append(' ');
+                }
+                else if (c == '`' && templates < MaxNesting)
+                {
+                    i = ReadTemplate(i + 1, templates + 1);
+                    code.Append(' ');
+                }
+                else if (c == '}' && inExpression && braces == 0)
+                {
+                    return i;
+                }
+                else
+                {
+                    braces += c == '{' ? 1 : c == '}' ? -1 : 0;
+                    code.Append(c);
+                }
+            }
+
+            return script.Length;
+        }
+
+        // Reads a template literal from after its opening quote and returns where its closing one is.
+        private int ReadTemplate(int start, int templates)
+        {
+            bool hasExpression = false;
+            for (int i = start; i < script.Length; i++)
+            {
+                char c = script[i];
+                if (c == '\\')
+                {
+                    i++;
+                }
+                else if (c == '`')
+                {
+                    if (!hasExpression)
+                    {
+                        read(script[start..i]);
+                    }
+
+                    return i;
+                }
+                else if (c == '$' && i + 1 < script.Length && script[i + 1] == '{')
+                {
+                    hasExpression = true;
+                    code.Append(' ');
+                    i = ReadCode(i + 2, inExpression: true, templates);
+                }
+            }
+
+            return script.Length;
+        }
+
+        // The last character of the comment that starts at start.
+        private int SkipComment(int start)
+        {
+            if (script[start + 1] == '/')
+            {
+                int newLine = script.IndexOf('\n', start);
+                return newLine < 0 ? script.Length - 1 : newLine;
+            }
+
+            int close = script.IndexOf("*/", start + 2, StringComparison.Ordinal);
+            return close < 0 ? script.Length - 1 : close + 1;
+        }
+
+        // Where the string that starts at start is closed, or -1 when it is not on its line.
+        private int FindClosingQuote(int start)
+        {
+            char quote = script[start];
+            ref int unclosed = ref quote == '"' ? ref _unclosedDouble : ref _unclosedSingle;
+            if (start < unclosed)
+            {
+                return -1;
+            }
+
+            int i = start + 1;
+            for (; i < script.Length && script[i] is not ('\n' or '\r'); i++)
+            {
+                if (script[i] == '\\')
+                {
+                    i++;
+                }
+                else if (script[i] == quote)
+                {
+                    return i;
+                }
+            }
+
+            unclosed = i;
+            return -1;
+        }
+    }
 
     private sealed class Reader(HtmlDocument document, HashSet<string> ids)
     {
@@ -229,33 +339,17 @@ internal sealed partial class HtmlVariableUsage
             }
         }
 
-        private void ReadScript(string code, string clip)
+        private void ReadScript(string script, string clip)
         {
-            foreach (string id in ReferencedIds(code))
+            foreach (string id in ReferencedIds(script))
             {
                 Tie(id, clip);
             }
 
-            string rest = ScriptTokenPattern().Replace(code, token =>
-            {
-                string value = token.Value;
-                if (value[0] == '/')
-                {
-                    return " ";
-                }
-
-                string content = value[1..^1];
-                TieNamed(content.StartsWith("--", StringComparison.Ordinal) ? content[2..] : content, clip);
-                if (value[0] == '`')
-                {
-                    foreach (Match expression in TemplateExpressionPattern().Matches(content))
-                    {
-                        ReadScript(expression.Groups["expression"].Value, clip);
-                    }
-                }
-
-                return " ";
-            });
+            var code = new StringBuilder(script.Length);
+            new ScriptReader(script, code, content => TieNamed(content.StartsWith("--", StringComparison.Ordinal) ? content[2..] : content, clip))
+                .ReadCode(0, inExpression: false, templates: 0);
+            string rest = code.ToString();
 
             foreach (Match member in MemberPattern().Matches(rest))
             {
