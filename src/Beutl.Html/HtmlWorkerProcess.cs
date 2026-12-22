@@ -33,6 +33,7 @@ internal sealed class HtmlWorkerExitedException(int exitCode, string message) : 
 /// that pages are drawn side by side. A crash of Chromium ends the worker and nothing else; the pages it held are
 /// gone, and the next call that needs a worker starts a new one.
 /// </remarks>
+[ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
 public sealed class HtmlWorkerProcess : IDisposable
 {
     // The socket that Chromium makes for the lock on its profile, in a folder it names after itself in the temporary folder
@@ -252,7 +253,6 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     private async Task StartWorkerAsync(string worker, string launcher, string? hostedWorker, string root, bool sandbox, CancellationToken ct)
     {
         // The pipe is a socket whose path is limited, so a temporary folder that is too long for it gets a short folder of its own
@@ -691,7 +691,6 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     private void Stop(bool shuttingDown = false)
     {
         Process? process;
@@ -725,7 +724,6 @@ public sealed class HtmlWorkerProcess : IDisposable
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "CEF pages are covered by the real-CEF tests; CI coverage jobs do not install CEF.")]
     public void Dispose()
     {
         if (_disposed.IsCancellationRequested)
