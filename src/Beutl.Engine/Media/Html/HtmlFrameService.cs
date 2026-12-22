@@ -40,7 +40,7 @@ internal sealed class HtmlFrameService
     private readonly IHtmlPageProvider _provider;
     private readonly Lock _lock = new();
     private readonly Dictionary<InstanceKey, PageEntry> _pages = [];
-    private readonly Dictionary<FrameKey, TaskCompletionSource> _drawing = [];
+    private readonly Dictionary<FrameKey, DrawingEntry> _drawing = [];
     private readonly Dictionary<DurationKey, double?> _durations = [];
     private readonly Dictionary<(string Folder, string EntryFile), double?> _knownDurations = [];
     private readonly Dictionary<InstanceKey, OpenFailure> _openFailures = [];
@@ -310,6 +310,8 @@ internal sealed class HtmlFrameService
         var lanes = new Dictionary<PageKey, int>();
         foreach ((FrameJob job, PageKey page, FrameKey key, double fps) in wanted)
         {
+            lanes.TryGetValue(page, out int taken);
+            int lane = taken % Math.Max(1, MaxLanes);
             TaskCompletionSource drawing;
             lock (_lock)
             {
@@ -319,12 +321,10 @@ internal sealed class HtmlFrameService
                 }
 
                 drawing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                _drawing[key] = drawing;
+                _drawing[key] = new DrawingEntry(drawing, lane);
             }
 
-            lanes.TryGetValue(page, out int taken);
             lanes[page] = taken + 1;
-            int lane = taken % Math.Max(1, MaxLanes);
             // A thread of its own: the render waits for the browser, and the clips that wait for it hold the threads of the pool.
             _ = Task.Factory.StartNew(
                 () => DrawInBackground(page, job, key, fps, lane, drawing, allowWin32Textures),
@@ -363,11 +363,14 @@ internal sealed class HtmlFrameService
             return;
         }
 
+        var pending = new List<(FrameJob Job, FrameKey Key)>(ahead.Count);
         bool currentNeedsLane0;
         int freshDraws;
         lock (_lock)
         {
-            if (!_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first) || !first.IsOpen)
+            if (!_pages.TryGetValue(new InstanceKey(page, 0), out PageEntry? first)
+                || !first.IsOpen
+                || !first.Page.HasFrameContract)
             {
                 return;
             }
@@ -379,12 +382,40 @@ internal sealed class HtmlFrameService
                 return;
             }
 
-            currentNeedsLane0 = !_frames.ContainsKey(currentKey) && !_drawing.ContainsKey(currentKey);
+            foreach (FrameJob job in ahead)
+            {
+                if (job.CancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+
+                double jobSeconds = Clamp(job.Seconds, knownDuration);
+                FrameKey key = MakeKey(page, jobSeconds, fps, job.VariablesJson, job.Clips);
+                if (key == currentKey)
+                {
+                    break;
+                }
+
+                if (_frames.ContainsKey(key) || _drawing.ContainsKey(key))
+                {
+                    continue;
+                }
+
+                pending.Add((job, key));
+            }
+
+            if (pending.Count == 0)
+            {
+                return;
+            }
+
+            currentNeedsLane0 = !_frames.ContainsKey(currentKey)
+                && (!_drawing.TryGetValue(currentKey, out DrawingEntry currentDraw) || currentDraw.Lane == 0);
         }
 
         // Open extra lanes asynchronously and stagger them (one new tab every 2 fresh frames) so tab startup
         // does not spike contention on short clips or playback bursts; never block the current frame waiting for them.
-        int targetLanes = Math.Min(budgetLanes, Math.Min(ahead.Count + 1, 1 + (freshDraws / 2)));
+        int targetLanes = Math.Min(budgetLanes, Math.Min(pending.Count + 1, 1 + (freshDraws / 2)));
         HtmlPageRequest openRequest = request with { VariablesJson = current.VariablesJson };
         for (int lane = 1; lane < targetLanes; lane++)
         {
@@ -392,16 +423,9 @@ internal sealed class HtmlFrameService
         }
 
         bool allowWin32Textures = OperatingSystem.IsWindows() && HtmlFrame.CanOpenSharedTextures(HtmlSharedTextureKind.Win32Handle);
-        foreach (FrameJob job in ahead)
+        foreach ((FrameJob job, FrameKey key) in pending)
         {
             if (job.CancellationToken.IsCancellationRequested)
-            {
-                break;
-            }
-
-            double jobSeconds = Clamp(job.Seconds, knownDuration);
-            FrameKey key = MakeKey(page, jobSeconds, fps, job.VariablesJson, job.Clips);
-            if (key == currentKey)
             {
                 break;
             }
@@ -427,7 +451,7 @@ internal sealed class HtmlFrameService
                         target.LastTick = Environment.TickCount64;
                         Interlocked.Increment(ref target.ActiveDraws);
                         drawing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                        _drawing[key] = drawing;
+                        _drawing[key] = new DrawingEntry(drawing, lane);
                         break;
                     }
                 }
@@ -514,18 +538,16 @@ internal sealed class HtmlFrameService
     // Whether a render of the frame was under way, which has ended when this returns.
     private bool WaitForDrawing(FrameKey key, CancellationToken cancellationToken)
     {
-        TaskCompletionSource? drawing;
+        DrawingEntry drawing;
         lock (_lock)
         {
-            _drawing.TryGetValue(key, out drawing);
+            if (!_drawing.TryGetValue(key, out drawing))
+            {
+                return false;
+            }
         }
 
-        if (drawing is null)
-        {
-            return false;
-        }
-
-        drawing.Task.Wait(cancellationToken);
+        drawing.Done.Task.Wait(cancellationToken);
         return true;
     }
 
@@ -1465,6 +1487,8 @@ internal sealed class HtmlFrameService
     }
 
     private readonly record struct OpenFailure(long At, string Message, HtmlPageFailure Kind);
+
+    private readonly record struct DrawingEntry(TaskCompletionSource Done, int Lane);
 
     private readonly record struct PageKey(string Folder, string EntryFile, int Width, int Height, float Scale, long Revision);
 

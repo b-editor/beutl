@@ -595,6 +595,33 @@ public sealed class HtmlFrameLaneTests
         service.PrefetchAhead(in current, [Job(4 / 30.0, null), Job(5 / 30.0, null)]);
         Thread.Sleep(100);
 
-        Assert.That(provider.RenderCount, Is.EqualTo(rendersAtEnd));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.RenderCount, Is.EqualTo(rendersAtEnd));
+            Assert.That(provider.Opened, Has.Count.EqualTo(1), "no extra tab was opened past the page duration");
+        }
+    }
+
+    [Test]
+    public void Sequential_lookahead_does_not_open_extra_tabs_without_frame_contract()
+    {
+        FakeHtmlPageProvider provider = Provider(delayMilliseconds: 10);
+        provider.HasFrameContract = false;
+        HtmlFrameService service = HtmlFrameService.For(provider);
+        service.MaxLanes = 3;
+
+        for (int i = 0; i < 6; i++)
+        {
+            double seconds = i / 30.0;
+            var current = Job(seconds, null);
+            service.PrefetchAhead(in current, [Job((i + 1) / 30.0, null), Job((i + 2) / 30.0, null)]);
+            Frame(service, seconds, null).Release();
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(provider.Opened, Has.Count.EqualTo(1), "a non-seeking page stays on one tab");
+            Assert.That(provider.MostDrawsAtOnce, Is.EqualTo(1));
+        }
     }
 }

@@ -340,25 +340,34 @@ internal sealed class PageSession : IPageEvents
           var api = {
             seek: seek,
             isolate: isolate,
-            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe) {
+            prepareFrame: async function (t, doSeek, applyIsolation, spec, doProbe, expectedDoc, expectedEpoch) {
+              var w = window.__beutlChangeWatch;
+              var reused = false;
+              var preProbe = null;
+              if (!doSeek && w && typeof expectedDoc === 'string' && typeof expectedEpoch === 'number') {
+                preProbe = w.probe();
+                if (preProbe && preProbe.stable && preProbe.doc === expectedDoc && preProbe.epoch === expectedEpoch) {
+                  reused = true;
+                } else {
+                  doSeek = true;
+                  preProbe = null;
+                }
+              } else if (!doSeek) {
+                doSeek = true;
+              }
               var s = doSeek ? await seek(t) : null;
               var isolated = applyIsolation ? isolate(spec) : null;
-              var w = window.__beutlChangeWatch;
-              var probe = doProbe && w ? w.probe() : null;
-              return { failure: s ? s.failure : null, duration: s ? s.duration : null, hasSeek: doSeek, isolated: isolated, probe: probe };
+              var probe = doProbe && w ? (reused ? preProbe : w.probe()) : null;
+              return { failure: s ? s.failure : null, duration: s ? s.duration : null, sought: doSeek, isolated: isolated, probe: probe };
             },
-            prepareFrameSync: function (applyIsolation, spec, doProbe) {
-              var isolated = applyIsolation ? isolate(spec) : null;
-              var w = window.__beutlChangeWatch;
-              var probe = doProbe && w ? w.probe() : null;
-              return { failure: null, duration: null, hasSeek: false, isolated: isolated, probe: probe };
-            },
-            prepareQuery: async function (t, clearIsolation, includeStyles) {
+            prepareQuery: async function (t, clearIsolation, includeStyles, doProbe) {
               var s = await seek(t);
               if (clearIsolation) isolate(null);
               var ids = findClips().map(function (c) { return c.id; });
               var st = includeStyles && ids.length ? styles(ids) : null;
-              return { failure: s.failure, duration: s.duration, ids: ids, styles: st };
+              var w = window.__beutlChangeWatch;
+              var probe = doProbe && w ? w.probe() : null;
+              return { failure: s.failure, duration: s.duration, ids: ids, styles: st, probe: probe };
             },
             barrier: function () {
               return new Promise(function (resolve) {
@@ -1115,7 +1124,7 @@ internal sealed class PageSession : IPageEvents
 
     private readonly record struct WatchState(string Doc, long Epoch, bool Stable);
 
-    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings);
+    private sealed record QuerySeekState(double Time, string Variables, double? Duration, string[] Warnings, WatchState Watch);
 
     public PageSession(PageOptions options)
     {
@@ -1397,7 +1406,8 @@ internal sealed class PageSession : IPageEvents
         // A reload for new variables captured its own load warnings; the renders after this one must not keep what the page
         // reported while this one was drawn.
         _warnings.ClearAfterLoad();
-        bool reuseSeek = !reloaded
+        bool reuseSeek = s_watchChanges
+            && !reloaded
             && reusedQuery is not null
             && BitConverter.DoubleToInt64Bits(reusedQuery.Time) == BitConverter.DoubleToInt64Bits(seconds)
             && string.Equals(reusedQuery.Variables, EffectiveVariables(variablesJson), StringComparison.Ordinal);
@@ -1405,22 +1415,13 @@ internal sealed class PageSession : IPageEvents
         string selected = SerializeSelection(selection);
         bool applyIsolation = selection is not null || _isolationApplied;
         bool shouldProbe = backdrop is null && s_watchChanges;
-        WatchState? state;
-
-        if (reuseSeek)
-        {
-            foreach (string warning in reusedQuery!.Warnings)
-            {
-                _warnings.Add(warning);
-            }
-
-            Duration = reusedQuery.Duration;
-            state = await PrepareFrameAfterReusedSeekAsync(applyIsolation, selected, shouldProbe, ct);
-        }
-        else
-        {
-            state = await PrepareFrameAsync(seconds, applyIsolation, selected, shouldProbe, ct);
-        }
+        WatchState? state = await PrepareFrameAsync(
+            seconds,
+            applyIsolation,
+            selected,
+            shouldProbe,
+            reuseSeek ? reusedQuery : null,
+            ct);
 
         if (state is { Stable: true } stable
             && since != 0
@@ -1514,16 +1515,33 @@ internal sealed class PageSession : IPageEvents
         return false;
     }
 
-    // Runs seek, optional clip isolation and optional change probe in a single CDP evaluation via the pre-installed __beutl helper.
+    // Runs seek (or validates and reuses a saved QueryAsync seek when page state is unchanged), optional clip isolation
+    // and optional change probe in a single CDP evaluation via the pre-installed __beutl helper.
     private async Task<WatchState?> PrepareFrameAsync(
-        double seconds, bool applyIsolation, string selectedJson, bool shouldProbe, CancellationToken ct)
+        double seconds, bool applyIsolation, string selectedJson, bool shouldProbe, QuerySeekState? candidateReuse, CancellationToken ct)
     {
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-        string expr = $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")}):null";
+        string expr = candidateReuse is not null
+            ? $"window.__beutl?window.__beutl.prepareFrame({t},false,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},{JsonSerializer.Serialize(candidateReuse.Watch.Doc)},{candidateReuse.Watch.Epoch}):null"
+            : $"window.__beutl?window.__beutl.prepareFrame({t},true,{(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")},null,null):null";
         JsonElement result = await EvaluateAsync(expr, awaitPromise: true, ct);
         if (result.ValueKind == JsonValueKind.Object)
         {
-            ReadSeek(result);
+            bool sought = !result.TryGetProperty("sought", out JsonElement soughtProp) || soughtProp.ValueKind != JsonValueKind.False;
+            if (sought)
+            {
+                ReadSeek(result);
+            }
+            else if (candidateReuse is not null)
+            {
+                foreach (string warning in candidateReuse.Warnings)
+                {
+                    _warnings.Add(warning);
+                }
+
+                Duration = candidateReuse.Duration;
+            }
+
             if (applyIsolation)
             {
                 _isolationApplied = result.TryGetProperty("isolated", out JsonElement iso) && iso.ValueKind == JsonValueKind.True;
@@ -1534,35 +1552,6 @@ internal sealed class PageSession : IPageEvents
 
         // Fallback if the pre-installed helper is absent.
         ReadSeek(await EvaluateAsync(SeekScript + t + ")", awaitPromise: true, ct));
-        if (applyIsolation)
-        {
-            await EvaluateAsync(WatchBegin + IsolationStyleScript + selectedJson + ")" + WatchEnd, awaitPromise: false, ct);
-            _isolationApplied = selectedJson != "null";
-        }
-
-        return shouldProbe ? await ProbeAsync(ct) : null;
-    }
-
-    private async Task<WatchState?> PrepareFrameAfterReusedSeekAsync(
-        bool applyIsolation, string selectedJson, bool shouldProbe, CancellationToken ct)
-    {
-        if (!applyIsolation && !shouldProbe)
-        {
-            return null;
-        }
-
-        string expr = $"window.__beutl?window.__beutl.prepareFrameSync({(applyIsolation ? "true" : "false")},{selectedJson},{(shouldProbe ? "true" : "false")}):null";
-        JsonElement result = await EvaluateAsync(expr, awaitPromise: false, ct);
-        if (result.ValueKind == JsonValueKind.Object)
-        {
-            if (applyIsolation)
-            {
-                _isolationApplied = result.TryGetProperty("isolated", out JsonElement iso) && iso.ValueKind == JsonValueKind.True;
-            }
-
-            return shouldProbe && result.TryGetProperty("probe", out JsonElement probe) ? ReadProbe(probe) : null;
-        }
-
         if (applyIsolation)
         {
             await EvaluateAsync(WatchBegin + IsolationStyleScript + selectedJson + ")" + WatchEnd, awaitPromise: false, ct);
@@ -1686,7 +1675,7 @@ internal sealed class PageSession : IPageEvents
 
         string t = seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
         bool clearIsolation = _isolationApplied;
-        string expr = $"window.__beutl?window.__beutl.prepareQuery({t},{(clearIsolation ? "true" : "false")},{(includeStyles ? "true" : "false")}):null";
+        string expr = $"window.__beutl?window.__beutl.prepareQuery({t},{(clearIsolation ? "true" : "false")},{(includeStyles ? "true" : "false")},{(s_watchChanges ? "true" : "false")}):null";
         JsonElement prepared = await EvaluateAsync(expr, awaitPromise: true, ct);
 
         List<string> ids;
@@ -1700,7 +1689,12 @@ internal sealed class PageSession : IPageEvents
                 _isolationApplied = false;
             }
 
-            _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray());
+            if (s_watchChanges
+                && prepared.TryGetProperty("probe", out JsonElement queryProbe)
+                && ReadProbe(queryProbe) is { Stable: true } stableQuery)
+            {
+                _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray(), stableQuery);
+            }
 
             if (!prepared.TryGetProperty("ids", out JsonElement foundIds) || foundIds.ValueKind != JsonValueKind.Array || foundIds.GetArrayLength() == 0)
             {
@@ -1730,8 +1724,6 @@ internal sealed class PageSession : IPageEvents
                 await EvaluateAsync(WatchBegin + IsolationStyleScript + "null)" + WatchEnd, awaitPromise: false, ct);
                 _isolationApplied = false;
             }
-
-            _lastQuerySeek = new QuerySeekState(seconds, EffectiveVariables(variablesJson), Duration, _warnings.ToArray());
 
             JsonElement found = await EvaluateAsync(ClipIdsScript, awaitPromise: false, ct);
             if (found.ValueKind != JsonValueKind.Array || found.GetArrayLength() == 0)
