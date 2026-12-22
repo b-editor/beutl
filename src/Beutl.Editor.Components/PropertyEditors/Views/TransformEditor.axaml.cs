@@ -96,7 +96,7 @@ public partial class TransformEditor : UserControl
                         return false;
 
                     if (LibraryItemFactory.CreateInstance(
-                            library, libraryItemId, type) is not Transform instance)
+                            configured ? configuredItem : null, type) is not Transform instance)
                         return false;
 
                     viewModel.AddItem(instance);
