@@ -131,6 +131,9 @@ internal sealed partial class HtmlVariableUsage
     // as a member. read is given each string, and each piece of text of a template literal, with whether it is the whole of one.
     private sealed class ScriptReader(string script, StringBuilder code, Action<string, bool> read)
     {
+        // A regular expression is not longer than this.
+        private const int MaxRegexLength = 1000;
+
         // Up to where no " or ' closes a string, so that a long line of unclosed quotes is looked through once.
         private int _unclosedDouble;
         private int _unclosedSingle;
@@ -139,6 +142,8 @@ internal sealed partial class HtmlVariableUsage
         public int ReadCode(int start, bool inExpression, int templates)
         {
             int braces = 0;
+            // The last character of the code that is not space, which tells a regular expression from a division.
+            char last = '\0';
             for (int i = start; i < script.Length; i++)
             {
                 char c = script[i];
@@ -147,16 +152,25 @@ internal sealed partial class HtmlVariableUsage
                     i = SkipComment(i);
                     code.Append(' ');
                 }
+                else if (c == '/' && MayStartRegex(last) && FindRegexEnd(i) is var slash && slash > i)
+                {
+                    // A quote in a regular expression opens no string.
+                    i = slash;
+                    code.Append(' ');
+                    last = ')';
+                }
                 else if (c is '"' or '\'' && FindClosingQuote(i) is var close && close > i)
                 {
                     read(script[(i + 1)..close], true);
                     i = close;
                     code.Append(' ');
+                    last = ')';
                 }
                 else if (c == '`' && templates < MaxNesting)
                 {
                     i = ReadTemplate(i + 1, templates + 1);
                     code.Append(' ');
+                    last = ')';
                 }
                 else if (c == '}' && inExpression && braces == 0)
                 {
@@ -166,10 +180,64 @@ internal sealed partial class HtmlVariableUsage
                 {
                     braces += c == '{' ? 1 : c == '}' ? -1 : 0;
                     code.Append(c);
+                    last = char.IsWhiteSpace(c) ? last : c;
                 }
             }
 
             return script.Length;
+        }
+
+        // At the start, after an operator or an opening bracket, and after a keyword that takes an expression, a / is not a division.
+        private bool MayStartRegex(char last)
+        {
+            if (last == '\0' || "([{};,=:!&|?+-*%<>~^".Contains(last))
+            {
+                return true;
+            }
+
+            if (!char.IsAsciiLetter(last))
+            {
+                return false;
+            }
+
+            int end = code.Length;
+            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
+            {
+                end--;
+            }
+
+            int begin = end;
+            while (begin > 0 && (char.IsAsciiLetterOrDigit(code[begin - 1]) || code[begin - 1] is '_' or '$' or '.'))
+            {
+                begin--;
+            }
+
+            return code.ToString(begin, end - begin) is "return" or "typeof" or "case" or "delete" or "void" or "throw" or "new"
+                or "in" or "of" or "instanceof" or "do" or "else" or "yield" or "await";
+        }
+
+        // The / that closes the regular expression that starts at start, or -1 when what follows is none.
+        private int FindRegexEnd(int start)
+        {
+            bool inClass = false;
+            for (int i = start + 1; i < script.Length && i - start <= MaxRegexLength && script[i] is not ('\n' or '\r'); i++)
+            {
+                char c = script[i];
+                if (c == '\\')
+                {
+                    i++;
+                }
+                else if (c == '/' && !inClass)
+                {
+                    return i;
+                }
+                else
+                {
+                    inClass = c == '[' || (inClass && c != ']');
+                }
+            }
+
+            return -1;
         }
 
         // Reads a template literal from after its opening quote and returns where its closing one is.
@@ -207,8 +275,8 @@ internal sealed partial class HtmlVariableUsage
         {
             if (script[start + 1] == '/')
             {
-                int newLine = script.IndexOf('\n', start);
-                return newLine < 0 ? script.Length - 1 : newLine;
+                int newLine = script.AsSpan(start).IndexOfAny('\n', '\r');
+                return newLine < 0 ? script.Length - 1 : start + newLine;
             }
 
             int close = script.IndexOf("*/", start + 2, StringComparison.Ordinal);
