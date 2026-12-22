@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
@@ -760,6 +761,13 @@ internal static partial class NativeContextMenuTestHost
 [TestFixture]
 public class NativeContextMenuIntegrationTests
 {
+    // The menus read Avalonia's internal pointer position by name, so this finds a rename without a Mac.
+    [AvaloniaTest]
+    public void The_pointer_position_of_a_window_is_readable()
+    {
+        Assert.That(() => NativeContextMenus.GetLastPointerPosition(new Window()), Throws.Nothing);
+    }
+
     [Test]
     [Explicit("Opens real menus on the screen for several seconds.")]
     [Platform("MacOSX")]
