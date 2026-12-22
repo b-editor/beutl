@@ -321,8 +321,32 @@ public sealed class ColorPaletteViewTests
             Rename(host.Window, expected: "Mine", typed: "Ours");
         HeadlessTestHelpers.Render(3);
 
-        Assert.That(Focused(host.Window), Is.SameAs(
-            HeaderButton(view, change == "renamed" ? "Ours" : "Mine", Strings.ColorPalette_PaletteActions)));
+        Button actions = HeaderButton(view, change == "renamed" ? "Ours" : "Mine", Strings.ColorPalette_PaletteActions);
+        Assert.That(Focused(host.Window), Is.SameAs(actions));
+        Assert.That(actions.Classes, Does.Contain(":focus-visible"), "The focus ring comes back too.");
+    }
+
+    // Palettes can share a name, so the one that changed is told by its place.
+    [AvaloniaTest]
+    public void The_keyboard_returns_to_the_button_whose_menu_renamed_one_of_two_palettes_of_the_same_name()
+    {
+        ColorPaletteService service = CreateService();
+        service.EditPalette(PaletteScope.Project, 0, p => p.WithName("Mine"));
+        var view = new ColorPaletteView { Service = service };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        view.GetVisualDescendants().OfType<Button>()
+            .Last(b => (string?)ToolTip.GetTip(b) == Strings.ColorPalette_AddCurrentColor).Focus(NavigationMethod.Tab);
+        Press(host.Window, Key.Apps);
+        HeadlessTestHelpers.Render(3);
+
+        ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.RenameMenu));
+        Rename(host.Window, expected: "Mine", typed: "Ours");
+        HeadlessTestHelpers.Render(3);
+
+        Button plus = HeaderButton(view, "Ours", Strings.ColorPalette_AddCurrentColor);
+        Assert.That(Focused(host.Window), Is.SameAs(plus));
+        Assert.That(plus.Classes, Does.Contain(":focus-visible"));
     }
 
     [AvaloniaTest]
@@ -346,6 +370,25 @@ public sealed class ColorPaletteViewTests
         Assert.That(Focused(host.Window), Is.SameAs(another
             ? Panels(view)[2].Children[0]
             : HeaderButton(view, "Mine", Strings.ColorPalette_AddCurrentColor)));
+    }
+
+    [AvaloniaTest]
+    public void Deleting_a_color_held_twice_moves_the_keyboard_to_the_one_in_its_place()
+    {
+        ColorPaletteService service = CreateService();
+        PaletteColor blue = service.GetPalettes(PaletteScope.User)[0].Colors.Single();
+        service.EditPalette(PaletteScope.User, 0, p => p.AddColor(new PaletteColor(s_red.ToUInt32())).AddColor(blue));
+        var view = new ColorPaletteView { Service = service };
+        using var host = new ControlHost(view, 240, 760);
+        HeadlessTestHelpers.Render(3);
+        Panels(view)[2].Children[0].Focus(NavigationMethod.Tab);
+        Press(host.Window, Key.Apps);
+        HeadlessTestHelpers.Render(3);
+
+        ClickWhenReachable(host.Window, MenuItem(host.Window, Strings.Delete));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(Focused(host.Window), Is.SameAs(Panels(view)[2].Children[0]));
     }
 
     [AvaloniaTest]

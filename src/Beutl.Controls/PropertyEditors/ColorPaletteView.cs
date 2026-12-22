@@ -26,11 +26,12 @@ namespace Beutl.Controls.PropertyEditors;
 public sealed partial class ColorPaletteView : TemplatedControl
 {
     private readonly List<ColorPaletteItem> _items = [];
+    private (PaletteScope Scope, int Index, ColorPalette Palette)[] _listed = [];
     private ColorPaletteService? _subscribedService;
     private StackPanel? _sections;
-    // A menu or name box opened from the view holds the keyboard while it changes the palettes.
-    private FlyoutBase? _flyout;
+    // Where the last menu or name box was opened, which holds the keyboard until it has made its change.
     private FocusPlace? _flyoutPlace;
+    private bool _isFlyoutChange;
     private FocusPlace? _placeToRestore;
 
     public ColorPaletteView()
@@ -126,7 +127,7 @@ public sealed partial class ColorPaletteView : TemplatedControl
     {
         if (_sections == null) return;
 
-        FocusPlace? place = PlaceOf(FocusedElement()) ?? (_flyout is { IsOpen: true } ? _flyoutPlace : null);
+        FocusPlace? place = _isFlyoutChange ? _flyoutPlace : PlaceOf(FocusedElement());
         _sections.Children.Clear();
         _items.Clear();
         ColorPaletteService? service = Service;
@@ -142,7 +143,8 @@ public sealed partial class ColorPaletteView : TemplatedControl
                 .Select((c, i) => new Swatch(SwatchKind.Recent, default, -1, i, new PaletteColor(c.ToUInt32()))));
         }
 
-        foreach ((PaletteScope scope, int index, ColorPalette palette) in GetEditablePalettes())
+        _listed = [.. GetEditablePalettes()];
+        foreach ((PaletteScope scope, int index, ColorPalette palette) in _listed)
         {
             AddEditablePalette(scope, index, palette);
         }
@@ -172,10 +174,10 @@ public sealed partial class ColorPaletteView : TemplatedControl
             {
                 case Swatch swatch:
                     var owner = new PaletteHeader(swatch.Kind, swatch.Scope, swatch.Palette);
-                    return new(owner, NameOf(owner), swatch, 0, ring);
+                    return new(owner, PaletteOf(owner), swatch, 0, ring);
                 case PaletteHeader header:
                     // A header itself takes no focus, so a menu opened on one goes back to its menu button.
-                    return new(header, NameOf(header), null, focused is Button ? Grid.GetColumn(focused) : 3, ring);
+                    return new(header, PaletteOf(header), null, focused is Button ? Grid.GetColumn(focused) : 3, ring);
                 case null when element is Button { Name: "NewPaletteButton" }:
                     return new(null, null, null, 0, ring);
             }
@@ -184,11 +186,8 @@ public sealed partial class ColorPaletteView : TemplatedControl
         return null;
     }
 
-    private string? NameOf(PaletteHeader header)
-    {
-        return FindHeader(header)?.Children.OfType<TextBlock>()
-            .FirstOrDefault(t => t.Classes.Contains("palette-name"))?.Text;
-    }
+    private ColorPalette? PaletteOf(PaletteHeader header)
+        => _listed.FirstOrDefault(p => p.Scope == header.Scope && p.Index == header.Palette).Palette;
 
     private void RestoreFocus()
     {
@@ -206,11 +205,12 @@ public sealed partial class ColorPaletteView : TemplatedControl
     {
         if (place.Header is not { } wanted) return null;
 
-        // A palette keeps its name when it moves, and its position when it is renamed.
+        // A palette stays as it is when it moves, and keeps its position when it is edited.
+        if (_listed.FirstOrDefault(p => p.Palette == place.Palette) is { Palette: not null } moved)
+            wanted = new PaletteHeader(wanted.Kind, moved.Scope, moved.Index);
         Grid? header = _sections!.Children.OfType<Grid>()
             .Where(g => g.Tag is PaletteHeader h && h.Kind == wanted.Kind)
-            .OrderByDescending(g => place.Name != null && NameOf((PaletteHeader)g.Tag!) == place.Name)
-            .ThenByDescending(g => ((PaletteHeader)g.Tag!).Scope == wanted.Scope)
+            .OrderByDescending(g => ((PaletteHeader)g.Tag!).Scope == wanted.Scope)
             .ThenBy(g => Math.Abs(((PaletteHeader)g.Tag!).Palette - wanted.Palette))
             .FirstOrDefault();
         if (header is null) return null;
@@ -226,17 +226,24 @@ public sealed partial class ColorPaletteView : TemplatedControl
             return buttons.FirstOrDefault();
         }
 
-        // The same color where it went, such as to the front of the recent ones, else the one in its place.
-        return panel.Children.OfType<ColorPaletteItem>()
-            .Where(i => ((Swatch)i.Tag!).Color == swatch.Color)
-            .MinBy(i => Math.Abs(((Swatch)i.Tag!).Index - swatch.Index))
-            ?? panel.Children[Math.Min(swatch.Index, panel.Children.Count - 1)];
+        // A picked color goes to the front of the recent ones. A palette, which can hold a color twice, keeps the order.
+        ColorPaletteItem? picked = swatch.Kind == SwatchKind.Recent
+            ? panel.Children.OfType<ColorPaletteItem>().FirstOrDefault(i => ((Swatch)i.Tag!).Color == swatch.Color)
+            : null;
+        return picked ?? panel.Children[Math.Min(swatch.Index, panel.Children.Count - 1)];
     }
 
-    private void Remember(FlyoutBase flyout, Control target)
+    private void ChangeFromFlyout(Action change)
     {
-        _flyout = flyout;
-        _flyoutPlace = PlaceOf(target);
+        _isFlyoutChange = true;
+        try
+        {
+            change();
+        }
+        finally
+        {
+            _isFlyoutChange = false;
+        }
     }
 
     private void AddEditablePalette(PaletteScope scope, int index, ColorPalette palette)
@@ -247,9 +254,8 @@ public sealed partial class ColorPaletteView : TemplatedControl
         Button actions = CreateHeaderButton(Icon.MoreHorizontal, Strings.ColorPalette_PaletteActions);
         actions.Click += (_, _) =>
         {
-            FAMenuFlyout menu = CreatePaletteMenu(header);
-            Remember(menu, actions);
-            menu.ShowAt(actions);
+            _flyoutPlace = PlaceOf(actions);
+            CreatePaletteMenu(header).ShowAt(actions);
         };
         AddHeader(palette.Name, header, scope == PaletteScope.Project, add, actions);
 
@@ -329,8 +335,11 @@ public sealed partial class ColorPaletteView : TemplatedControl
         button.Click += (_, _) =>
         {
             if (Service is { } service)
+            {
+                _flyoutPlace = PlaceOf(button);
                 AskName(button, Strings.ColorPalette_NewPalette, service.CreatePaletteName(),
                     name => service.AddPalette(PaletteScope.User, new ColorPalette(name, [])));
+            }
         };
         return button;
     }
@@ -394,7 +403,7 @@ public sealed partial class ColorPaletteView : TemplatedControl
                 if (menu.Items.Count > 0)
                 {
                     bool atPointer = e.TryGetPosition(element, out _);
-                    Remember(menu, e.Source as Control ?? element);
+                    _flyoutPlace = PlaceOf(e.Source as Control ?? element);
                     menu.ShowAt(atPointer ? element : e.Source as Control ?? element, showAtPointer: atPointer);
                 }
 
@@ -544,14 +553,13 @@ public sealed partial class ColorPaletteView : TemplatedControl
             string name = value?.Trim() ?? string.Empty;
             if (name.Length > 0 || allowEmpty)
             {
-                apply(name);
+                ChangeFromFlyout(() => apply(name));
             }
         };
-        Remember(flyout, target);
         flyout.ShowAt(target);
     }
 
-    private static FAMenuFlyoutItem CreateItem(string text, Icon? icon, Action action, bool isEnabled = true)
+    private FAMenuFlyoutItem CreateItem(string text, Icon? icon, Action action, bool isEnabled = true)
     {
         var item = new FAMenuFlyoutItem
         {
@@ -563,11 +571,11 @@ public sealed partial class ColorPaletteView : TemplatedControl
             item.IconSource = new FluentIconSource { Icon = value };
         }
 
-        item.Click += (_, _) => action();
+        item.Click += (_, _) => ChangeFromFlyout(action);
         return item;
     }
 
-    private static FAMenuFlyoutItem CreateDestinationItem(
+    private FAMenuFlyoutItem CreateDestinationItem(
         (PaletteScope Scope, int Index, ColorPalette Palette) destination, Action action)
     {
         Icon? icon = destination.Scope == PaletteScope.Project ? Icon.DocumentFolder : null;
@@ -596,5 +604,5 @@ public sealed partial class ColorPaletteView : TemplatedControl
     private sealed record PaletteHeader(SwatchKind Kind, PaletteScope Scope, int Palette);
 
     // Where the focus was: a swatch or a header's button under a header, or with no header the new palette button.
-    private sealed record FocusPlace(PaletteHeader? Header, string? Name, Swatch? Swatch, int Column, bool Ring);
+    private sealed record FocusPlace(PaletteHeader? Header, ColorPalette? Palette, Swatch? Swatch, int Column, bool Ring);
 }
