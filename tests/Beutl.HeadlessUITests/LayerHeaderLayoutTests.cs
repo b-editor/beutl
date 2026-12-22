@@ -9,8 +9,8 @@ using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Extensibility;
-using Beutl.ViewModels;
 using Beutl.Testing.Headless;
+using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using RectShape = Beutl.Graphics.Shapes.RectShape;
 
