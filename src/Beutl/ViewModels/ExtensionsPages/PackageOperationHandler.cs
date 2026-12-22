@@ -514,24 +514,6 @@ internal class PackageOperationHandler
         return !hasFallback;
     }
 
-    public async Task<bool> UninstallSinglePackageAsync(string? installedPath, PackageIdentity packageIdentity)
-    {
-        if (installedPath == null)
-            return true;
-
-        var ctx = _packageInstaller.PrepareForUninstall(installedPath);
-        await _packageInstaller.UninstallAsync(ctx, new Progress<double>());
-
-        if (ctx.FailedPackages is { Count: > 0 })
-        {
-            s_logger.LogWarning("Some files could not be deleted, falling back to queue.");
-            _queue.UninstallQueue(packageIdentity);
-            return false;
-        }
-
-        return true;
-    }
-
     public void QueueUninstallAll(string packageName)
     {
         foreach (PackageIdentity item in _installedPackageRepository.GetLocalPackages(packageName))
