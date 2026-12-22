@@ -1,5 +1,4 @@
-﻿using System.Buffers.Binary;
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 
 using Beutl.Audio;
 using Beutl.Media.Decoding;
@@ -44,9 +43,7 @@ public sealed class WaveReader : MediaReader
 
     private static AudioChannelLayout GetChannelLayout(WaveFormat format)
     {
-        uint? mask = format is WaveFormatExtraData { Encoding: WaveFormatEncoding.Extensible, ExtraSize: >= 22 } extra
-            ? BinaryPrimitives.ReadUInt32LittleEndian(extra.ExtraData.AsSpan(2, 4))
-            : null;
+        uint? mask = format is WaveFormatExtensible extensible ? (uint)extensible.ChannelMask : null;
         return AudioChannelLayout.FromChannelMask(format.Channels, mask);
     }
 
