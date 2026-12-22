@@ -43,6 +43,66 @@ public class CefProfileLocationTests
     }
 
     [Test]
+    public async Task Disposing_the_host_lets_the_worker_exit_cleanly_and_remove_its_profile()
+    {
+        CefTestEnvironment.RequireRenderer();
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Ignore("TMPDIR does not move the temporary folder on Windows.");
+        }
+
+        string folder = MakeFolder();
+        string? system = DarwinPaths.GetUserTemporaryDirectory();
+        string[] roots = system is null || system == folder ? [folder] : [folder, system];
+        string[] before = [.. roots.Where(Directory.Exists).SelectMany(root => Directory.GetDirectories(root, "bc-*"))];
+        string[] created = [];
+        try
+        {
+            using var scope = new TemporaryFolderScope(folder);
+            using var process = new HtmlWorkerProcess(() => CefTestEnvironment.Root, AppContext.BaseDirectory);
+            var client = new HtmlWorkerClient(process);
+            await using (HtmlPage page = await client.OpenPageAsync(new HtmlPageOptions
+            {
+                RootDirectory = CefTestEnvironment.PageFolder("seek-box"),
+                Width = 640,
+                Height = 360,
+                ReadyTimeout = TimeSpan.FromSeconds(20),
+                FrameTimeout = TimeSpan.FromSeconds(20),
+            }))
+            {
+                using HtmlPageFrame frame = await page.RenderAsync(0.5);
+            }
+
+            created = [.. roots.Where(Directory.Exists)
+                .SelectMany(root => Directory.GetDirectories(root, "bc-*"))
+                .Where(path => !before.Contains(path, StringComparer.Ordinal))];
+            Assert.That(created, Has.Length.EqualTo(1), "The worker did not make a profile folder.");
+            int pid = process.ProcessId;
+            using Process worker = Process.GetProcessById(pid);
+            process.Dispose();
+
+            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Multiple(() =>
+            {
+                Assert.That(worker.ExitCode, Is.EqualTo(0), "The worker was killed instead of exiting cleanly.");
+                Assert.That(Directory.Exists(created[0]), Is.False, "The profile folder was left behind.");
+            });
+        }
+        finally
+        {
+            foreach (string path in created)
+            {
+                if (Directory.Exists(path))
+                {
+                    Directory.Delete(path, recursive: true);
+                }
+            }
+
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Test]
     public void The_system_folder_for_temporary_files_comes_first_where_there_is_one()
         => Assert.That(CefHost.ProfileRoots(External, SystemTemporary), Is.EqualTo(new[] { SystemTemporary, External }));
 
