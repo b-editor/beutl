@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics.Rendering;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Graphics.Rendering;
 
 namespace Beutl.UnitTests.Engine.Graphics.Rendering.Failure;
 
@@ -234,6 +235,34 @@ public sealed class RenderResourceOwnershipTests
             Assert.That(registry.ActiveResourceCount, Is.Zero);
             Assert.That(value.DisposeCalls, Is.Zero);
         });
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void RolledBackTombstones_DoNotRetainTheirRawValue(bool owned)
+    {
+        using var registry = new RenderRequestResourceRegistry();
+        WeakReference reference = RegisterAndRollBack(registry, owned);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        Assert.That(reference.IsAlive, Is.False, "the tombstone must not keep a rolled-back raw resource alive");
+        GC.KeepAlive(registry);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference RegisterAndRollBack(
+        RenderRequestResourceRegistry registry,
+        bool owned)
+    {
+        var value = new FailureTestDisposable();
+        RenderResource<FailureTestDisposable> resource = owned
+            ? registry.RegisterOwned(value)
+            : registry.RegisterBorrowed(value);
+        registry.Rollback(resource);
+        return new WeakReference(value);
     }
 
     private static bool Read(
