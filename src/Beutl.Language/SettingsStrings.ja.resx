@@ -1444,4 +1444,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>{0} にはすでにリモートがあるため、Beutl はアップロードしませんでした: {1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>ファイルはアップロードされましたが、ブランチの上流を設定できませんでした。再試行するには「アップロードを完了」を選択してください。</value>
+  </data>
 </root>

@@ -585,12 +585,32 @@ internal sealed class SharedMediaFolderService : ISharedMediaFolderHost, IDispos
             {
                 // Connecting wrote the hosted origin; refresh even when the push fails so Settings can show that
                 // this folder still has an unfinished upload instead of leaving its old publish state.
-                await RefreshRemotesAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await RefreshRemotesAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    // Keep the original push failure if refreshing the folder state also fails.
+                }
+
                 return new SharedMediaPublishResult.Failed(
                     VersionControlTabViewModel.GetRemoteResultMessage(push));
             }
 
             await RefreshRemotesAsync(ct).ConfigureAwait(false);
+            if (Current.UnpublishedHostedFolders.Contains(name))
+            {
+                // The push transferred the files, but the upstream could not be recorded, so the folder is not
+                // publishable yet. Report a recoverable failure so Settings keeps Finish publishing visible.
+                return new SharedMediaPublishResult.Failed(
+                    SettingsStrings.SharedMediaFolder_PublishUpstreamMissing);
+            }
+
             string? remote = Current.GetRemote(name);
             if (string.IsNullOrEmpty(remote))
                 remote = await media.GetRemoteAsync(ct).ConfigureAwait(false);

@@ -502,6 +502,78 @@ public sealed class SharedMediaFolderServiceTests
     }
 
     [AvaloniaTest]
+    public async Task PublishAsync_returns_Failed_when_the_push_succeeds_but_the_upstream_cannot_be_set()
+    {
+        using var gitEnvironment = new IsolatedGitEnvironment();
+        string gitPath = GitTestSupport.FindGitOrIgnore();
+        string work = Directory.CreateTempSubdirectory("beutl-shared-publish-upstream-locked-").FullName;
+        try
+        {
+            await using FakeBeutlApi api = await FakeBeutlApi.CreateSignedInAsync();
+            string hostedId = Guid.NewGuid().ToString("D");
+            string hostedRemote = $"https://beutl.example/api/v3/git/{hostedId}.git";
+            string pushOrigin = await SharedMediaRepositoryServiceTests.CreateBareRepositoryAsync(
+                gitPath, Path.Combine(work, "push-origin.git"));
+            string footage = Path.Combine(work, "footage");
+            await SharedMediaRepositoryServiceTests.InitializeRepositoryAsync(gitPath, footage, hostedRemote);
+            await GitTestSupport.RunGitAsync(gitPath, footage, "remote", "set-url", "--push", "origin", pushOrigin);
+            string initialHead = await SharedMediaRepositoryServiceTests.CommitAsync(
+                gitPath, footage, "existing.png", "existing\n", "initial");
+            var config = new EditorConfig();
+            config.SharedMediaFolders["footage"] = footage;
+            using var service = new SharedMediaFolderService(config, CreateLocator(gitPath));
+            string lockPath = Path.Combine(footage, ".git", "config.lock");
+            await File.WriteAllTextAsync(lockPath, string.Empty);
+            SharedMediaPublishResult first;
+            try
+            {
+                first = await service.PublishAsync(
+                    "footage",
+                    api.Application,
+                    requestIdentity: null,
+                    progress: null,
+                    CancellationToken.None);
+            }
+            finally
+            {
+                File.Delete(lockPath);
+            }
+
+            string remoteHead = (await GitTestSupport.RunGitAsync(
+                gitPath, pushOrigin, "rev-parse", "main")).Trim();
+            string currentRemote = service.Current.GetRemote("footage") ?? string.Empty;
+            bool unpublished = service.Current.UnpublishedHostedFolders.Contains("footage");
+            SharedMediaPublishResult second = await service.PublishAsync(
+                "footage",
+                api.Application,
+                requestIdentity: null,
+                progress: null,
+                CancellationToken.None);
+            string configuredRemoteName = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "config", "--local", "--get", "branch.main.remote")).Trim();
+            string configuredMergeRef = (await GitTestSupport.RunGitAsync(
+                gitPath, footage, "config", "--local", "--get", "branch.main.merge")).Trim();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(first, Is.TypeOf<SharedMediaPublishResult.Failed>());
+                Assert.That(((SharedMediaPublishResult.Failed)first).Reason,
+                    Is.EqualTo(SettingsStrings.SharedMediaFolder_PublishUpstreamMissing));
+                Assert.That(remoteHead, Is.EqualTo(initialHead));
+                Assert.That(currentRemote, Is.EqualTo(hostedRemote));
+                Assert.That(unpublished, Is.True);
+                Assert.That(second, Is.TypeOf<SharedMediaPublishResult.Published>());
+                Assert.That(configuredRemoteName, Is.EqualTo("origin"));
+                Assert.That(configuredMergeRef, Is.EqualTo("refs/heads/main"));
+            });
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
     public async Task PublishAsync_returns_SignInRequired_when_signed_out_and_leaves_the_folder_unchanged(bool apiIsNull)

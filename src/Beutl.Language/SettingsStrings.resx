@@ -1448,4 +1448,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>{0} already has a remote, so Beutl did not upload it: {1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>The files were uploaded, but the branch upstream could not be set. Choose Finish publishing to retry.</value>
+  </data>
 </root>

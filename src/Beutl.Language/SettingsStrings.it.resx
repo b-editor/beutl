@@ -1280,4 +1280,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>{0} ha già un remoto, quindi Beutl non lo ha caricato: {1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>I file sono stati caricati, ma non è stato possibile impostare l'upstream del branch. Scegli "Completa il caricamento" per riprovare.</value>
+  </data>
 </root>

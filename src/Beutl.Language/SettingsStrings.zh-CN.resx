@@ -1359,4 +1359,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>{0} 已有远程仓库，因此 Beutl 未上传：{1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>文件已上传，但无法设置分支的上游。请选择“完成上传”重试。</value>
+  </data>
 </root>

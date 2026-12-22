@@ -377,39 +377,43 @@ internal sealed partial class GitCliVersionControlService
         string localBranchRef,
         CancellationToken cancellationToken)
     {
-        GitCommandResult result = await runner.RunAsync(
-            repository,
-            [
-                "for-each-ref",
-                "--format=%(refname)%00%(upstream:remotename)%00%(upstream:remoteref)",
-                localBranchRef,
-            ],
-            GitCommandOptions.Local,
-            cancellationToken).ConfigureAwait(false);
-        foreach (string record in result.Stdout
-                     .Replace("\r\n", "\n", StringComparison.Ordinal)
-                     .Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        // Read the branch's configured remote and merge ref directly. for-each-ref derives its upstream
+        // fields from remote.<remote>.fetch, which can be missing while the branch still tracks its upstream.
+        string branchName = GetBranchShortName(localBranchRef);
+        string? remoteName = await GetLocalConfigValueAsync(
+                repository, runner, $"branch.{branchName}.remote", cancellationToken)
+            .ConfigureAwait(false);
+        string? remoteRef = await GetLocalConfigValueAsync(
+                repository, runner, $"branch.{branchName}.merge", cancellationToken)
+            .ConfigureAwait(false);
+        if (string.IsNullOrEmpty(remoteName) && string.IsNullOrEmpty(remoteRef))
         {
-            string[] fields = record.Split('\0');
-            if (fields.Length != 3
-                || !string.Equals(fields[0], localBranchRef, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string remoteName = fields[1];
-            string remoteRef = fields[2];
-            if (remoteName.Length == 0 && remoteRef.Length == 0)
-            {
-                return null;
-            }
-
-            return new BranchUpstreamConfiguration(remoteName, remoteRef);
+            return null;
         }
 
-        throw new GitOperationException(
-            128,
-            $"The captured local branch '{localBranchRef}' no longer exists.");
+        return new BranchUpstreamConfiguration(remoteName ?? string.Empty, remoteRef ?? string.Empty);
+    }
+
+    private static async Task<string?> GetLocalConfigValueAsync(
+        RepositoryInfo repository,
+        IGitCliRunner runner,
+        string key,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            GitCommandResult result = await runner.RunAsync(
+                repository,
+                ["config", "--local", "--get", key],
+                GitCommandOptions.Local,
+                cancellationToken).ConfigureAwait(false);
+            return result.Stdout.Trim();
+        }
+        catch (GitOperationException)
+        {
+            // Git reports a missing key as a failed command.
+            return null;
+        }
     }
 
     private static async Task<BranchUpstreamConfiguration?> TryGetBranchUpstreamConfigurationAsync(

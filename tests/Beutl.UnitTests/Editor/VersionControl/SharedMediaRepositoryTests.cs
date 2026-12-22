@@ -377,6 +377,7 @@ public sealed class SharedMediaRepositoryTests : RealGitTestRepository
 
             await RunGitInAsync(folder, "config", "--local", "branch.main.remote", "origin");
             await RunGitInAsync(folder, "config", "--local", "branch.main.merge", "refs/heads/media");
+            await RunGitInAsync(folder, "config", "--local", "--unset-all", "remote.origin.fetch");
 
             RemoteOpResult result = await repository.PullAsync(progress: null, CancellationToken.None);
 

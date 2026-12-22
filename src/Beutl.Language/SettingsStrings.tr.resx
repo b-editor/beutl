@@ -1280,4 +1280,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>{0} zaten bir uzak deposu var, bu yüzden Beutl onu yüklemedi: {1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>Dosyalar yüklendi, ancak dalın upstream'i ayarlanamadı. Yeniden denemek için "Yüklemeyi bitir" seçeneğini seçin.</value>
+  </data>
 </root>

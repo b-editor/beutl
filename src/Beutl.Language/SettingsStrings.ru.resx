@@ -1280,4 +1280,7 @@
   <data name="SharedMediaFolder_PublishAlreadyHasRemote" xml:space="preserve">
     <value>У {0} уже есть удалённый репозиторий, поэтому Beutl не загрузил его: {1}</value>
   </data>
+  <data name="SharedMediaFolder_PublishUpstreamMissing" xml:space="preserve">
+    <value>Файлы загружены, но не удалось настроить upstream ветки. Выберите «Завершить загрузку», чтобы повторить попытку.</value>
+  </data>
 </root>
