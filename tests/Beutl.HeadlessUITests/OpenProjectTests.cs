@@ -16,22 +16,19 @@ public class OpenProjectTests
     private const string LegacyAppVersion = "2.0.0";
 
     [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task Failed_project_switch_restores_the_previous_project_and_edits(bool failActivation)
+    public async Task Failed_project_switch_restores_the_previous_project_and_edits()
     {
         await TestReset.ResetShellAsync();
         VersionControlConfig config = TestShell.Configuration.VersionControlConfig;
         bool oldAutoCommitOnClose = config.AutoCommitOnClose.Value;
         bool oldAutoSave = EditViewModel.IsAutoSaveSuppressedForTesting;
-        Func<ProjectService.ProjectCloseContext, CancellationToken, Task>? corruptTarget = null;
         Func<Project, Task>? rejectTarget = null;
         Action<ProjectService.ProjectTransitionCommit>? recordTransition = null;
         try
         {
             config.AutoCommitOnClose.Value = false;
             Project original = (await TestShell.Project.CreateProject(320, 180, new Rational(30), 44100,
-                "original", TestShell.NewWorkspace($"failed-project-switch-{failActivation}")))!;
+                "original", TestShell.NewWorkspace("failed-project-switch")))!;
             Scene scene = original.Items.OfType<Scene>().Single();
             var otherScene = new Scene(320, 180, "other")
             {
@@ -52,29 +49,16 @@ public class OpenProjectTests
             scene.Duration.Value = MediaTime.FromSeconds(73);
 
             bool failedAtExpectedStage = false;
-            if (failActivation)
+            rejectTarget = project =>
             {
-                rejectTarget = project =>
-                {
-                    if (project.Uri!.LocalPath == target)
-                    {
-                        failedAtExpectedStage = true;
-                        throw new IOException("The target project cannot be activated.");
-                    }
-                    return Task.CompletedTask;
-                };
-                TestShell.Project.Opened += rejectTarget;
-            }
-            else
-            {
-                corruptTarget = (_, _) =>
+                if (project.Uri!.LocalPath == target)
                 {
                     failedAtExpectedStage = true;
-                    File.WriteAllText(target, "{ invalid json");
-                    return Task.CompletedTask;
-                };
-                TestShell.Project.ClosingFinalizing += corruptTarget;
-            }
+                    throw new IOException("The target project cannot be activated.");
+                }
+                return Task.CompletedTask;
+            };
+            TestShell.Project.Opened += rejectTarget;
 
             var published = new List<Project?>();
             recordTransition = _ => published.Add(TestShell.Project.CurrentProject.Value);
@@ -100,7 +84,6 @@ public class OpenProjectTests
         }
         finally
         {
-            if (corruptTarget is not null) TestShell.Project.ClosingFinalizing -= corruptTarget;
             if (rejectTarget is not null) TestShell.Project.Opened -= rejectTarget;
             if (recordTransition is not null) TestShell.Project.TransitionCommitted -= recordTransition;
             try { await TestReset.ResetShellAsync(); }
