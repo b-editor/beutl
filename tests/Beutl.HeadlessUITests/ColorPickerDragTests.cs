@@ -243,6 +243,36 @@ public sealed class ColorPickerDragTests
         }
     }
 
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_brush_picker_edits_the_next_color_key_between_keys(bool separated)
+    {
+        var brush = new SolidColorBrush(Colors.Red);
+        var animation = new KeyFrameAnimation<Color>();
+        animation.KeyFrames.Add(new KeyFrame<Color> { Value = { Value = Colors.Blue } });
+        animation.KeyFrames.Add(new KeyFrame<Color> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = Colors.Lime } });
+        brush.Color.SetKeyFrameAnimation(animation);
+        if (separated) ComponentAnimations.Separate(brush.Color);
+        var shape = new RectShape { Fill = { Value = brush } };
+        using var history = new HistoryScope(shape);
+        var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(0.5));
+        var clock = new Mock<IEditorClock>();
+        clock.SetupGet(x => x.CurrentTime).Returns(time);
+        using var viewModel = new BrushEditorViewModel(
+            new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
+        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object)));
+        Color At(double seconds) => brush.Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+            viewModel.PickerBrush.Value is Avalonia.Media.SolidColorBrush picker && picker.Color == AvaColors.Lime);
+        viewModel.SetColor(Colors.Lime, Colors.White);
+        Assert.That(At(0), Is.EqualTo(Colors.Blue));
+        Assert.That(At(1), Is.EqualTo(Colors.White));
+        Assert.That(brush.Color.Value, Is.EqualTo(Colors.Red));
+        Assert.That(history.History.Undo(), Is.True);
+        Assert.That(At(1), Is.EqualTo(Colors.Lime));
+    }
+
     // The flyout's picker follows the color shown at the playhead, which must not become the brush's own color.
     [AvaloniaTest]
     public async Task Seeking_with_the_brush_flyout_open_leaves_an_animated_color_unchanged()
