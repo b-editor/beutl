@@ -26,7 +26,6 @@
     <ControlTheme x:Key="{x:Type local:ColorBalancePad}" TargetType="local:ColorBalancePad">
         <Setter Property="Background" Value="{DynamicResource ColorBalancePadCenterBrush}" />
         <Setter Property="GuideBrush" Value="{DynamicResource ColorBalancePadGuideBrush}" />
-        <Setter Property="PuckBrush" Value="White" />
         <Style Selector="^:disabled">
             <Setter Property="Opacity" Value="0.5" />
         </Style>

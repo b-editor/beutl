@@ -30,6 +30,12 @@ public partial class ColorGradingWheel : PropertyEditor
             (o, v) => o.Color = v,
             defaultBindingMode: BindingMode.TwoWay);
 
+    // The chroma, in Cb and Cr, at the edge of the pad.
+    private const double MaxChroma = 0.25;
+
+    // What a drag across the whole jog adds to R, G and B.
+    private const double MasterRange = 1.0;
+
     private readonly CompositeDisposable _partHandlers = [];
     private Grid? _layout;
     private Control? _header;
@@ -57,14 +63,6 @@ public partial class ColorGradingWheel : PropertyEditor
     // The color that changes nothing, such as (1, 1, 1) for Gain.
     [GeneratedStyledProperty]
     public partial GradingColor Neutral { get; set; }
-
-    // The chroma, in Cb and Cr, at the edge of the pad.
-    [GeneratedStyledProperty(DefaultValue = 0.25)]
-    public partial double MaxChroma { get; set; }
-
-    // What a drag across the whole jog adds to R, G and B.
-    [GeneratedStyledProperty(DefaultValue = 1.0)]
-    public partial double MasterRange { get; set; }
 
     [GeneratedStyledProperty]
     public partial bool IsSideBySide { get; set; }
@@ -160,7 +158,6 @@ public partial class ColorGradingWheel : PropertyEditor
         base.OnPropertyChanged(change);
         if (change.Property == ColorProperty
             || change.Property == NeutralProperty
-            || change.Property == MaxChromaProperty
             || change.Property == IsReadOnlyProperty)
         {
             UpdateParts();
