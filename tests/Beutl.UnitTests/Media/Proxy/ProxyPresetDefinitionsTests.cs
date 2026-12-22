@@ -65,6 +65,18 @@ public class ProxyPresetDefinitionsTests
         });
     }
 
+    [TestCase((int)ProxyPreset.Half, ProxyPreset.Half)]
+    [TestCase((int)ProxyPreset.Quarter, ProxyPreset.Quarter)]
+    [TestCase((int)ProxyPreset.Eighth, ProxyPreset.Eighth)]
+    [TestCase(0, ProxyPreset.Quarter)]
+    [TestCase(-1, ProxyPreset.Quarter)]
+    [TestCase(4, ProxyPreset.Quarter)]
+    [TestCase(999, ProxyPreset.Quarter)]
+    public void FromConfigValue_MapsDefinedValuesAndFallsBackForInvalidInts(int value, ProxyPreset expected)
+    {
+        Assert.That(ProxyPresetDefinitions.FromConfigValue(value), Is.EqualTo(expected));
+    }
+
     [Test]
     public void Get_UnknownPresetValue_Throws()
     {

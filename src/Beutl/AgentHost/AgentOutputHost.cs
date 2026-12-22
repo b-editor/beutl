@@ -24,7 +24,12 @@ internal sealed class AgentOutputHost(EditorService editorService, AgentSessionM
     public IDisposable? TryBeginOutputOperation() => Workspace.TryBeginOutputOperation();
 
     public IObservedExport Begin(Scene scene, string outputPath)
-        => new AgentExport(
+    {
+        // Agents ask from their own threads: the shared budget clears every editor's cache without
+        // needing the UI thread, before the export can take frames of its own.
+        editorService.ClearAllEditorCaches();
+        return new AgentExport(
             Workspace, scene, outputPath, editorService.AppServices.GetRequiredService<INotificationService>(),
             AgentTurnHistoryTracker.RequestTurn?.ThreadId);
+    }
 }

@@ -35,6 +35,13 @@ public static class Expression
         return new ReferenceExpression<T>(objectId, propertyPath);
     }
 
+    internal static bool TryReadObjectId(JsonNode? node, out Guid id)
+    {
+        id = default;
+        return node is JsonValue value && (value.TryGetValue(out id)
+            || (value.TryGetValue(out string? text) && Guid.TryParseExact(text, "D", out id)));
+    }
+
     public static IExpression<T>? CreateFromNode<T>(JsonNode node)
     {
         if (node is JsonValue valueNode && valueNode.TryGetValue(out string? exprString))
@@ -48,10 +55,11 @@ public static class Expression
                 return JsonSerializer.Deserialize(objNode, type) as IExpression<T>;
             }
 
-            if (objNode.TryGetPropertyValue("ObjectId", out JsonNode? objectIdNode) &&
-                objectIdNode is JsonValue objectIdValueNode &&
-                objectIdValueNode.TryGetValue(out Guid objectId))
+            if (objNode.TryGetPropertyValue("ObjectId", out JsonNode? objectIdNode))
             {
+                if (!TryReadObjectId(objectIdNode, out Guid objectId))
+                    throw new JsonException("A reference expression requires a valid Guid in ObjectId.");
+
                 string? propertyPath = null;
                 if (objNode.TryGetPropertyValue("PropertyPath", out JsonNode? propertyPathNode) &&
                     propertyPathNode is JsonValue propertyPathValueNode)

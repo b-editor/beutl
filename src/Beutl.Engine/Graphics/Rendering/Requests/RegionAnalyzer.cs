@@ -220,11 +220,14 @@ internal sealed partial class RegionAnalyzer
                 HasSymbolicMutation: false);
         }
 
+        bool hasUnknownEffectBounds = false;
         var referencesById = new RenderFragmentReference?[maxFragmentIndex];
         for (int i = 0; i < topologicalOrder.Length; i++)
         {
             RenderFragmentReference reference = topologicalOrder[i];
             referencesById[GetIndex(reference)] = reference;
+            hasUnknownEffectBounds |= reference.Kind == RenderFragmentKind.FilterEffectSegment
+                && reference.BoundsRequirement == RenderFragmentBoundsRequirement.OwningTargetDomain;
         }
 
         ImmutableArray<TargetScopePlan> scopes = targetDependencies.Scopes;
@@ -254,7 +257,7 @@ internal sealed partial class RegionAnalyzer
             backingTargetBackdropCaptures,
             targetDomains,
             metadata,
-            Measure(options, roots, queryBounds),
+            Measure(options, roots, queryBounds) with { HasUnknownEffectBounds = hasUnknownEffectBounds },
             hasSymbolicMutation);
     }
 

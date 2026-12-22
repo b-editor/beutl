@@ -15,6 +15,7 @@ using Beutl.Editor.Components.EqualizerProperties;
 using Beutl.Editor.Components.FileBrowserTab;
 using Beutl.Editor.Components.GraphEditorTab;
 using Beutl.Editor.Components.HistoryTab;
+using Beutl.Editor.Components.HtmlClipProperties;
 using Beutl.Editor.Components.LibraryTab;
 using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Components.NodeGraphTab;
@@ -77,6 +78,7 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         CompressorPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
         SoundPannerPropertiesExtension.Instance,
+        HtmlClipPropertiesExtension.Instance,
         ScriptEditorExtension.Instance,
         FileBrowserTabExtension.Instance,
         Scene3DTabExtension.Instance,

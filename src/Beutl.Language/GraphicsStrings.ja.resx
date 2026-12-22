@@ -3247,4 +3247,31 @@
   <data name="DisplacementMapEffect_InvertDepth" xml:space="preserve">
     <value>深度を反転</value>
   </data>
+  <data name="HtmlClip_SyncVariables" xml:space="preserve">
+    <value>HTMLから変数を同期</value>
+  </data>
+  <data name="HtmlClip_AddVariable" xml:space="preserve">
+    <value>変数を追加</value>
+  </data>
+  <data name="HtmlClip_NoVariables" xml:space="preserve">
+    <value>変数はありません</value>
+  </data>
+  <data name="HtmlClip_NoDeclaredVariables" xml:space="preserve">
+    <value>このページに宣言された変数はありません。</value>
+  </data>
+  <data name="HtmlClip_UnnamedVariable" xml:space="preserve">
+    <value>(無題)</value>
+  </data>
+  <data name="HtmlClip_PageBackground" xml:space="preserve">
+    <value>ページ背景</value>
+  </data>
+  <data name="HtmlClip_RenderWarningsFormat" xml:space="preserve">
+    <value>ページの警告 ({0})</value>
+  </data>
+  <data name="HtmlClip_DuplicateVariableName" xml:space="preserve">
+    <value>同じ名前の変数が既に存在します。</value>
+  </data>
+  <data name="HtmlClip_SizeHint" xml:space="preserve">
+    <value>0 の場合はシーンサイズを使用します。</value>
+  </data>
 </root>

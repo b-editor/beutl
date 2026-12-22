@@ -225,6 +225,21 @@ public sealed class StoryboardRendererTests
         });
     }
 
+    [TestCase(25)]
+    [TestCase(48)]
+    public void A_long_storyboard_keeps_its_pictures_in_the_preview(int count)
+    {
+        using var still = new SKBitmap(960, 540);
+        still.Erase(SKColors.Red);
+        var cells = Enumerable.Repeat(ContactSheetCell.Held("frame", still), count).ToArray();
+        using var preview = Decode(new StoryboardRenderer().RenderStoryboardPreview(cells));
+
+        Assert.That(preview.Height, Is.EqualTo(ImagePreviewEncoder.DefaultMaxLongEdge));
+        Assert.That(preview.Width, Is.InRange(230, 768));
+        Assert.That(preview.Pixels.Count(pixel => pixel == SKColors.Red),
+            Is.GreaterThan(preview.Width * preview.Height * 0.7));
+    }
+
     private static string WriteFrame(string directory, string fileName, int width, int height, SKColor color)
     {
         string path = Path.Combine(directory, fileName);

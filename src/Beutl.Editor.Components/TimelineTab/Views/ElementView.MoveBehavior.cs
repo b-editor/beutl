@@ -251,6 +251,11 @@ public sealed partial class ElementView
 
         private void OnBorderPointerPressed(object? sender, PointerPressedEventArgs e)
         {
+            if (TimelineHelper.IsTouchOrPen(e))
+            {
+                return;
+            }
+
             if (AssociatedObject is { _timeline: { } timeline, border: { }, ViewModel: { } viewModel } view)
             {
                 if (viewModel.Timeline.IsRazorMode.Value)

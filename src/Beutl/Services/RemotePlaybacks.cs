@@ -23,26 +23,21 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
     private readonly IRemoteSceneSource _scenes;
     private readonly RemoteProjectCatalog _catalog;
     private readonly Action<IRemoteTransport>? _acceptDataChannel;
-    private readonly object _gate = new();
-    private readonly Dictionary<(RemoteSession Session, string ProjectId), RemotePlayback> _playbacks = [];
-    private readonly HashSet<RemoteSession> _tracked = [];
-    // Counts each session's closes of a project, so a request that was still looking up the scene when the phone left
-    // starts nothing.
-    private readonly Dictionary<(RemoteSession Session, string ProjectId), long> _closes = [];
-    private bool _disposed;
+    private readonly RemoteSessionProjects<RemotePlayback> _projects;
 
     public RemotePlaybacks(IRemoteSceneSource scenes, RemoteProjectCatalog catalog, Action<IRemoteTransport>? acceptDataChannel)
     {
         _scenes = scenes;
         _catalog = catalog;
         _acceptDataChannel = acceptDataChannel;
+        _projects = new RemoteSessionProjects<RemotePlayback>(playback => playback.DisposeAsync());
         _scenes.ProjectUnloaded += OnProjectUnloaded;
     }
 
     // The playbacks now, for tests.
     internal IReadOnlyList<RemotePlayback> Active
     {
-        get { lock (_gate) return [.. _playbacks.Values]; }
+        get => _projects.Active;
     }
 
     public void Register(RemoteMethods methods)
@@ -90,8 +85,7 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         methods.Add<RemotePlaybackParams, object?>(capability, RemotePlaybackMethods.Close,
             async (session, parameters, _) =>
             {
-                RemotePlayback? playback;
-                lock (_gate) _playbacks.TryGetValue((session, parameters.ProjectId), out playback);
+                _projects.TryGet(session, parameters.ProjectId, out RemotePlayback? playback);
                 if (playback is not null) await playback.CloseStreamAsync().ConfigureAwait(false);
                 return null;
             });
@@ -100,33 +94,23 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
     // The path of the scene the session plays in the project, or null when it plays none.
     internal string? ScenePathOf(RemoteSession session, string projectId)
     {
-        RemotePlayback? playback;
-        lock (_gate) _playbacks.TryGetValue((session, projectId), out playback);
+        _projects.TryGet(session, projectId, out RemotePlayback? playback);
         return playback?.ScenePath;
     }
 
     // The phone left the project (projects/close).
     public Task CloseProjectAsync(RemoteSession session, string projectId)
     {
-        RemotePlayback? playback;
-        lock (_gate)
-        {
-            _playbacks.Remove((session, projectId), out playback);
-            if (!session.IsClosed)
-                _closes[(session, projectId)] = _closes.GetValueOrDefault((session, projectId)) + 1;
-        }
-        Track(session);
+        RemotePlayback? playback = _projects.Close(session, projectId);
         return playback?.DisposeAsync().AsTask() ?? Task.CompletedTask;
     }
 
     private async Task<RemotePlayback> GetAsync(RemoteSession session, string projectId, string? scenePath,
         CancellationToken cancellationToken)
     {
-        long closes;
-        lock (_gate) closes = _closes.GetValueOrDefault((session, projectId));
+        long closes = _projects.CloseCount(session, projectId);
         string file = await _catalog.GetFileAsync(projectId, cancellationToken).ConfigureAwait(false);
-        RemotePlayback? existing;
-        lock (_gate) _playbacks.TryGetValue((session, projectId), out existing);
+        _projects.TryGet(session, projectId, out RemotePlayback? existing);
         // Looked up on every call, so a playback never renders a project that was unloaded meanwhile.
         RemotePlaybackScene? scene = await _scenes.FindSceneAsync(file, scenePath ?? existing?.ScenePath, cancellationToken)
             .ConfigureAwait(false);
@@ -134,11 +118,7 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         {
             if (existing is not null)
             {
-                lock (_gate)
-                {
-                    if (_playbacks.TryGetValue((session, projectId), out var current) && current == existing)
-                        _playbacks.Remove((session, projectId));
-                }
+                _projects.TryRemoveIfSame(session, projectId, existing);
                 await existing.DisposeAsync().ConfigureAwait(false);
             }
             throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The project is not loaded. Open it with projects/open first.");
@@ -146,8 +126,7 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
         if (existing is not null)
         {
             // The phone may have left the project, or the desktop closed it, while the scene was looked up.
-            bool current;
-            lock (_gate) current = _playbacks.TryGetValue((session, projectId), out var now) && now == existing;
+            bool current = _projects.TryGet(session, projectId, out RemotePlayback? now) && ReferenceEquals(now, existing);
             if (!current)
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The playback ended meanwhile.");
             if (existing.ScenePath != scene.Path || scenePath is not null) existing.SetScene(scene);
@@ -158,78 +137,32 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
             state => session.NotifyAs(RemotePlaybackMethods.Changed, state),
             signal => session.NotifyAs(RemotePlaybackMethods.Signal, signal),
             _acceptDataChannel);
-        RemotePlayback? kept;
-        bool left = false;
-        lock (_gate)
-        {
-            if (_disposed || session.IsClosed)
-                kept = null;
-            else if (_closes.GetValueOrDefault((session, projectId)) != closes)
-                (kept, left) = (null, true);
-            else if (!_playbacks.TryAdd((session, projectId), created))
-                kept = _playbacks[(session, projectId)];
-            else
-                kept = created;
-        }
-        if (kept != created)
+        RemoteSessionInsertOutcome outcome = _projects.TryAdd(session, projectId, closes, created, out RemotePlayback? kept);
+        if (outcome != RemoteSessionInsertOutcome.Added)
         {
             await created.DisposeAsync().ConfigureAwait(false);
-            if (left)
+            if (outcome == RemoteSessionInsertOutcome.Left)
                 throw new RemoteRpcException(RemoteErrorCodes.ProjectNotOpen, "The phone closed the project meanwhile.");
-            if (kept is null) throw new RemoteSessionClosedException("The session ended.");
-            return kept;
+            if (outcome == RemoteSessionInsertOutcome.Existing)
+                return kept!;
+            throw new RemoteSessionClosedException("The session ended.");
         }
-        Track(session);
+        _projects.Track(session);
         return created;
-    }
-
-    private void Track(RemoteSession session)
-    {
-        lock (_gate)
-        {
-            if (!_tracked.Add(session)) return;
-        }
-        session.Closed += (_, _) => _ = EndSessionAsync(session);
-        if (session.IsClosed) _ = EndSessionAsync(session);
-    }
-
-    private async Task EndSessionAsync(RemoteSession session)
-    {
-        RemotePlayback[] ended;
-        lock (_gate)
-        {
-            ended = [.. _playbacks.Where(entry => entry.Key.Session == session).Select(entry => entry.Value)];
-            foreach (var playback in ended) _playbacks.Remove((session, playback.ProjectId));
-            foreach (var key in _closes.Keys.Where(key => key.Session == session).ToArray()) _closes.Remove(key);
-            _tracked.Remove(session);
-        }
-        foreach (var playback in ended) await playback.DisposeAsync().ConfigureAwait(false);
     }
 
     // The desktop closed the project, so the scene its playbacks render is going away.
     private void OnProjectUnloaded(Project project)
     {
         var scenes = project.Items.OfType<Scene>().ToHashSet();
-        RemotePlayback[] ended;
-        lock (_gate)
-        {
-            var keys = _playbacks.Where(entry => scenes.Contains(entry.Value.Scene)).Select(entry => entry.Key).ToArray();
-            ended = [.. keys.Select(key => _playbacks[key])];
-            foreach (var key in keys) _playbacks.Remove(key);
-        }
-        foreach (var playback in ended) _ = playback.EndAsync();
+        foreach (var playback in _projects.RemoveWhere(playback => scenes.Contains(playback.Scene)))
+            _ = playback.EndAsync();
     }
 
     public async ValueTask DisposeAsync()
     {
         _scenes.ProjectUnloaded -= OnProjectUnloaded;
-        RemotePlayback[] all;
-        lock (_gate)
-        {
-            _disposed = true;
-            all = [.. _playbacks.Values];
-            _playbacks.Clear();
-        }
-        foreach (var playback in all) await playback.DisposeAsync().ConfigureAwait(false);
+        foreach (var playback in _projects.DisposeAll())
+            await playback.DisposeAsync().ConfigureAwait(false);
     }
 }

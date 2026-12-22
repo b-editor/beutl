@@ -61,10 +61,10 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
     // WPE installs no download-started hook, so it cannot adopt a generated download; leaving a
     // blob: policy decision undecided there would let WebKit save the file outside the app's flow.
     internal bool CanAdoptGeneratedDownloads
-        => IsAdoptionAvailable(_disposed, _api.IsWpe, _api.DownloadHookInstalled);
+        => IsAdoptionAvailable(_disposed, _api.IsWpe, _api.DownloadHookInstalled, _api.PolicyHookInstalled);
 
-    internal static bool IsAdoptionAvailable(bool disposed, bool isWpe, bool downloadHookInstalled)
-        => !disposed && !isWpe && downloadHookInstalled;
+    internal static bool IsAdoptionAvailable(bool disposed, bool isWpe, bool downloadHookInstalled, bool policyHookInstalled)
+        => !disposed && !isWpe && downloadHookInstalled && policyHookInstalled;
 
     internal static bool IsGeneratedDownloadAdoptionAvailable(NativeWebView? webView)
     {
@@ -100,11 +100,21 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
     // Runs on the GLib thread during the decision, so it must not wait for the UI thread, which may be waiting for GLib.
     private void Decide(nint decision)
     {
-        if (!_api.IsMainFrameResponse(decision) || _api.IsMimeTypeSupported(decision)) return;
+        if (!_api.IsMainFrameResponse(decision)) return;
         nint response = _api.GetResponse(decision);
+        // Both blob links reach navigation policy. Only a document goes on to response policy:
+        // a link with download goes straight to download-started. Stop the document before commit.
+        string? address = _api.GetUri(response);
+        if (address?.StartsWith("blob:", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            _api.Ignore(decision);
+            return;
+        }
+
+        if (_api.IsMimeTypeSupported(decision)) return;
         // The downloader requests the file again, which only reproduces a complete GET.
         if (_api.GetMethod(decision) != "GET" || _api.GetStatusCode(response) != 200
-            || !Uri.TryCreate(_api.GetUri(response), UriKind.Absolute, out Uri? uri) || !BrowserMediaDownload.IsHttpUri(uri)) return;
+            || !Uri.TryCreate(address, UriKind.Absolute, out Uri? uri) || !BrowserMediaDownload.IsHttpUri(uri)) return;
         string? name = _api.GetSuggestedFilename(response);
         _api.Ignore(decision);
         Dispatcher.UIThread.Post(() =>
@@ -185,6 +195,7 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
         internal static readonly Lazy<Api?> Gtk = new(() => Create(wpe: false));
         internal static readonly Lazy<Api?> Wpe = new(() => Create(wpe: true));
         internal bool IsWpe { get; }
+        internal bool PolicyHookInstalled => _policyHookInstalled;
         internal bool DownloadHookInstalled => _downloadHookInstalled;
         private bool _policyHookInstalled, _downloadHookInstalled, _createHookInstalled;
 
@@ -260,14 +271,14 @@ internal sealed partial class LinuxBrowserDownloadHandler : IDisposable
             if (!IsWpe && !_policyHookInstalled)
             {
                 uint signal = SignalLookup("decide-policy", _getWebViewType());
-                if (signal != 0) AddEmissionHook(signal, 0, (nint)(delegate* unmanaged[Cdecl]<nint, uint, nint, nint, int>)&OnDecidePolicy, 0, 0);
-                _policyHookInstalled = signal != 0;
+                _policyHookInstalled = signal != 0
+                    && AddEmissionHook(signal, 0, (nint)(delegate* unmanaged[Cdecl]<nint, uint, nint, nint, int>)&OnDecidePolicy, 0, 0) != 0;
             }
             if (!IsWpe && !_downloadHookInstalled)
             {
                 uint signal = SignalLookup("download-started", _getWebContextType());
-                if (signal != 0) AddEmissionHook(signal, 0, (nint)(delegate* unmanaged[Cdecl]<nint, uint, nint, nint, int>)&OnDownloadStarted, 0, 0);
-                _downloadHookInstalled = signal != 0;
+                _downloadHookInstalled = signal != 0
+                    && AddEmissionHook(signal, 0, (nint)(delegate* unmanaged[Cdecl]<nint, uint, nint, nint, int>)&OnDownloadStarted, 0, 0) != 0;
             }
             if (!_createHookInstalled)
             {

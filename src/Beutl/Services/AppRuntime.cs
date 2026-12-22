@@ -13,6 +13,7 @@ using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.Models;
 using Beutl.Services.AI;
 using Beutl.Views;
 using DynamicData;
@@ -44,6 +45,7 @@ internal sealed partial class AppRuntime
     {
         AppServices = appServices;
         Configuration = appServices.GetRequiredService<GlobalConfiguration>();
+        FrameCacheBudget = new FrameCacheBudget(CreateFrameCacheMaxSize(Configuration));
         SessionId = sessionId;
         _shutdownHandoff = shutdownHandoff ?? PerformShutdownHandoff;
         _waitForPackageInstallerIdle = waitForPackageInstallerIdle;
