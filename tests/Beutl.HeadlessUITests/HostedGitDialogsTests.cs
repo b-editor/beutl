@@ -172,6 +172,61 @@ public sealed class HostedGitDialogsTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Clone_dialog_tells_how_to_install_git_when_it_cannot_be_used(bool tooOld)
+    {
+        using var http = new HttpClient(new RepositoryListHandler("a3a8927c-bcf4-4f6e-91f4-64897320378e"));
+        var config = new ViewConfig();
+        await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
+            config, new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+        using var vm = new CloneRepositoryDialogViewModel(api, config, new GitRepositoryCloner(
+            new GitInstallationLocator(new VersionControlConfig(), new UnusableGitProbe(tooOld), GitHostPlatform.Linux)),
+            null, CancellationToken.None);
+        var dialog = new CloneRepositoryDialog { DataContext = vm };
+        var window = new Window { Width = 480, Height = 640, RequestedThemeVariant = ThemeVariant.Light };
+        window.Show();
+        Task<FAContentDialogResult> displayed = dialog.ShowAsync(window);
+        try
+        {
+            // Keeps the home folder of the machine out of the capture.
+            vm.ParentFolder.Value = Path.Combine(Path.GetPathRoot(Environment.CurrentDirectory)!, "Projects");
+            await vm.CheckGitAsync();
+            HeadlessTestHelpers.Render(4);
+            HeadlessCapture.SaveIfRequested(window, nameof(HostedGitDialogsTests), $"clone-repository-git-{(tooOld ? "too-old" : "missing")}");
+
+            string state = tooOld
+                ? string.Format(Strings.VersionControl_GitTooOldFormat, "2.30.0")
+                : Strings.VersionControl_GitNotInstalled;
+            string install = OperatingSystem.IsWindows() ? Strings.VersionControl_InstallGitWindows
+                : OperatingSystem.IsMacOS() ? Strings.VersionControl_InstallGitMacOS
+                : Strings.VersionControl_InstallGitLinux;
+            Assert.That(vm.GitStatus.Value, Is.EqualTo($"{state}\n\n{install}"));
+        }
+        finally
+        {
+            dialog.Hide();
+            await displayed;
+            window.Close();
+        }
+    }
+
+    private sealed class UnusableGitProbe(bool tooOld) : IGitInstallationProbe
+    {
+        public Task<IReadOnlyList<string>> FindOnPathAsync(string executableName, CancellationToken cancellationToken)
+            => Task.FromResult<IReadOnlyList<string>>(tooOld ? ["/test/git"] : []);
+
+        public Task<bool> HasMacCommandLineToolsAsync(CancellationToken cancellationToken) => Task.FromResult(false);
+
+        public Task<GitProbeResult> RunAsync(string executablePath, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+            => Task.FromResult(new GitProbeResult(0, "git version 2.30.0", string.Empty));
+
+        public bool FileExists(string path) => false;
+
+        public string? GetEnvironmentVariable(string name) => null;
+    }
+
+    [AvaloniaTest]
     [TestCase(HttpStatusCode.NoContent)]
     [TestCase(HttpStatusCode.NotFound)]
     public async Task Deleting_a_repository_removes_it_from_the_loaded_list(HttpStatusCode outcome)

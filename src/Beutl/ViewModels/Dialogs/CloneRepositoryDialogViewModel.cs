@@ -2,6 +2,7 @@
 using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Editor.Components.VersionControl;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
@@ -86,12 +87,9 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
                 return;
 
             GitUnavailable.Value = availability.State != GitAvailabilityState.Installed;
-            GitStatus.Value = availability.State switch
-            {
-                GitAvailabilityState.Installed => string.Empty,
-                GitAvailabilityState.VersionTooOld => string.Format(Strings.VersionControl_GitTooOldFormat, availability.Version),
-                _ => Strings.VersionControl_GitNotInstalled,
-            };
+            GitStatus.Value = availability.State == GitAvailabilityState.Installed
+                ? string.Empty
+                : GitAvailabilityText.Unavailable(availability);
         }
         catch (OperationCanceledException)
         {
@@ -101,7 +99,7 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
             if (!_disposed)
             {
                 GitUnavailable.Value = true;
-                GitStatus.Value = Strings.VersionControl_GitNotInstalled;
+                GitStatus.Value = GitAvailabilityText.Unavailable(GitAvailability.NotInstalled);
             }
         }
         finally
