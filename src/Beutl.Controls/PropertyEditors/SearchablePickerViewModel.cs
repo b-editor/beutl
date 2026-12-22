@@ -37,7 +37,7 @@ public interface ISearchablePickerViewModel
 }
 
 // A list of entries with the pinned ones first, which a search narrows to its matches, best first. The pins are kept
-// in Preferences under pinnedItemsKey, so they last until the next start.
+// in Preferences under pinnedItemsKey, unless a picker keeps them elsewhere, so they last until the next start.
 public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerViewModel
 {
     private readonly string? _pinnedItemsKey;
@@ -117,22 +117,23 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
 
     protected virtual void OnSearchFlushed() { }
 
-    public void Pin(PinnableLibraryItem item)
+    public void Pin(PinnableLibraryItem item) => SetPinned(item, pinned: true);
+
+    public void Unpin(PinnableLibraryItem item) => SetPinned(item, pinned: false);
+
+    protected virtual bool IsPinned(string pinName) => _pinnedNames.Contains(pinName);
+
+    protected virtual void SavePin(string pinName, bool pinned)
     {
-        if (FindEntry(item)?.PinName is not { } pinName) return;
+        if (pinned)
+            _pinnedNames.Add(pinName);
+        else
+            _pinnedNames.Remove(pinName);
 
-        _pinnedNames.Add(pinName);
-        SavePinnedItems();
-        UpdateItems();
-    }
-
-    public void Unpin(PinnableLibraryItem item)
-    {
-        if (FindEntry(item)?.PinName is not { } pinName) return;
-
-        _pinnedNames.Remove(pinName);
-        SavePinnedItems();
-        UpdateItems();
+        if (_pinnedItemsKey != null)
+        {
+            Preferences.Default.Set(_pinnedItemsKey, JsonSerializer.Serialize(_pinnedNames));
+        }
     }
 
     // Returns how well each search key matches searchText, higher first and null for no match, or null when the text
@@ -144,12 +145,12 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
         return Array.Find(_entries, e => Equals(e.Value, item.UserData));
     }
 
-    private void SavePinnedItems()
+    private void SetPinned(PinnableLibraryItem item, bool pinned)
     {
-        if (_pinnedItemsKey != null)
-        {
-            Preferences.Default.Set(_pinnedItemsKey, JsonSerializer.Serialize(_pinnedNames));
-        }
+        if (FindEntry(item)?.PinName is not { } pinName) return;
+
+        SavePin(pinName, pinned);
+        UpdateItems();
     }
 
     // A query applied for the first time moves the highlight to its best match, whatever rebuilt the list:
@@ -198,7 +199,7 @@ public abstract class SearchablePickerViewModel<TSearchKey> : ISearchablePickerV
 
     private PinnableLibraryItem CreateItem(SearchablePickerEntry<TSearchKey> entry)
     {
-        bool isPinned = entry.PinName != null && _pinnedNames.Contains(entry.PinName);
+        bool isPinned = entry.PinName != null && IsPinned(entry.PinName);
         return new PinnableLibraryItem(entry.DisplayName, isPinned, entry.Value, entry.Description)
         {
             Thumbnail = entry.Thumbnail,
