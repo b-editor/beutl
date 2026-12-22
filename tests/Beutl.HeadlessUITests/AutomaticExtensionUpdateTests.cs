@@ -266,6 +266,56 @@ public sealed class AutomaticExtensionUpdateTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
+    public async Task A_version_awaiting_license_acceptance_is_not_downloaded_again(bool licenseOnDependency)
+    {
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        using var licenses = new AppRootFileBackup("accepted-licenses.json");
+        var installed = new PackageIdentity($"Unaccepted.{Guid.NewGuid():N}", new NuGetVersion(1, 0, 0));
+        var candidate = new PackageIdentity(installed.Id, new NuGetVersion(2, 0, 0));
+        var dependency = new PackageIdentity(installed.Id + ".Dependency", installed.Version);
+        byte[] dependencyBytes = TestPackages.CreateExtensionNupkg(dependency, requireLicenseAcceptance: licenseOnDependency);
+        byte[] candidateBytes = TestPackages.CreateExtensionNupkg(candidate, dependency: dependency, requireLicenseAcceptance: !licenseOnDependency);
+        var host = NuGetVersion.Parse(BeutlApplication.Version);
+        string dependencyFile = Helper.GetNupkgFilePath(dependency.Id, dependency.Version.ToString());
+        var cleanup = new List<string> { Path.Combine(Helper.AppRoot, "extensionUpdates", installed.Id.ToLowerInvariant()), dependencyFile };
+        using var store = new UpdateStore(candidate, candidateBytes);
+        BeutlApiApplication Launch() => new(new HttpClient(store, false), new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false));
+        var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
+        var previous = setting.Value;
+        try
+        {
+            setting.Value = ExtensionUpdateMode.WithAppUpdate;
+            Directory.CreateDirectory(Helper.LocalSourcePath);
+            File.WriteAllBytes(dependencyFile, dependencyBytes);
+            await using (var app = Launch())
+            {
+                app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(installed)();
+                await app.GetResource<PackageManager>().StageExtensionUpdatesAsync(host, true, default, [installed]);
+                Assert.That(store.Downloads, Is.EqualTo(1));
+            }
+
+            await using var restarted = Launch();
+            var manager = restarted.GetResource<PackageManager>();
+            var waiting = await manager.StageExtensionUpdatesAsync(host, true, default, [installed]);
+            Assert.That(store.Downloads, Is.EqualTo(1));
+            Assert.That(waiting.Staged, Is.Zero);
+            Assert.That(waiting.Remaining.Single().Package.Name, Is.EqualTo(installed.Id));
+
+            using var reader = new PackageArchiveReader(new MemoryStream(licenseOnDependency ? dependencyBytes : candidateBytes));
+            restarted.GetResource<AcceptedLicenseManager>().Accepts([(reader.GetIdentity(), reader.NuspecReader.GetLicenseMetadata()!)]);
+            Assert.That((await manager.StageExtensionUpdatesAsync(host, true, default, [installed])).Staged, Is.EqualTo(1));
+            Assert.That(store.Downloads, Is.EqualTo(2));
+        }
+        finally
+        {
+            setting.Value = previous;
+            TestPackages.Delete(cleanup);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
     public async Task Background_update_checks_respect_concurrent_package_changes(bool duringStoreQuery)
     {
         using var registration = new AppRootFileBackup("installedPackages.json");
