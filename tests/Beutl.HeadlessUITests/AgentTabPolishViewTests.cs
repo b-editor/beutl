@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -228,6 +229,80 @@ public sealed class AgentTabPolishViewTests
             var header = expander.GetVisualDescendants().OfType<ToggleButton>().Single(button => button.Name == "ExpanderHeader");
             Click(header);
             Assert.That(expander.IsExpanded, Is.True);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ACardInTheBackgroundWorkFlyoutSendsItsPrompt()
+    {
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        await using var workspace = CreateWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var surface = new AgentUiSurface("follow-up", "Follow up", new AgentUiTextNode("The opening is dim."),
+            Actions: [new AgentUiPromptAction("Brighten it", "Brighten the opening.", Primary: true)]);
+        string envelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
+        });
+        var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            var (thread, turn, _, _) = request;
+            var now = DateTimeOffset.UtcNow;
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "review", "Agent",
+                Subagent: new("scene-reviewer", "Review the opening sequence")));
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, now, "card", "mcp__beutl__present_ui", "beutl", ParentToolCallId: "review"));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "card", AgentToolStatus.Completed,
+                [new("text", envelope)], ParentToolCallId: "review"));
+            await finish.Task.WaitAsync(ct);
+            workspace.Bridge.Emit(new AgentToolCallCompleted(thread, turn, now, "review", AgentToolStatus.Completed));
+        };
+
+        var view = new AgentTabView { DataContext = viewModel };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 390, 570);
+        window.Show();
+        viewModel.Prompt = "Review the opening sequence.";
+        var sending = viewModel.SendAsync();
+        try
+        {
+            var bar = view.GetVisualDescendants().OfType<AgentBackgroundWorkBar>().Single();
+            await HeadlessTestHelpers.WaitUntilAsync(() => bar.IsEffectivelyVisible);
+            HeadlessTestHelpers.Render(4);
+            var card = bar.FindControl<Border>("WorkCard")!;
+            var flyout = (Flyout)FlyoutBase.GetAttachedFlyout(card)!;
+            Click(bar.FindControl<Panel>("SubagentSection")!.GetVisualDescendants().OfType<Button>().Single());
+            Assert.That(flyout.IsOpen, Is.True);
+            var flyoutContent = (Control)flyout.Content!;
+            var subagent = flyoutContent.GetVisualDescendants().OfType<AgentToolView>()
+                .Single(tool => tool.DataContext is AgentToolItem { Title: "Review the opening sequence" });
+            Expand(subagent);
+            var nested = subagent.GetVisualDescendants().OfType<AgentToolView>()
+                .Single(tool => tool.IsEffectivelyVisible && tool.DataContext is AgentToolItem { RichSurface: not null });
+            var shown = nested.GetVisualDescendants().OfType<AgentSurfaceView>().Single(x => x.IsEffectivelyVisible);
+            var button = shown.GetVisualDescendants().OfType<Button>().Single(x => AutomationProperties.GetName(x) == "Brighten it");
+            button.BringIntoView();
+            HeadlessTestHelpers.Render(4);
+
+            Click(button);
+
+            await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.QueuedMessages.Any(x => x.Text == "Brighten the opening."));
+        }
+        finally
+        {
+            finish.TrySetResult();
+            await sending.WaitAsync(TimeSpan.FromSeconds(10));
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static void Expand(AgentToolView tool)
+        {
+            var expander = tool.FindControl<Expander>("WorkExpander")!;
+            Click(expander.GetVisualDescendants().OfType<ToggleButton>().First(x => x.Name == "ExpanderHeader"));
+            Assert.That(expander.IsExpanded, Is.True);
+            HeadlessTestHelpers.Render(4);
         }
     }
 
