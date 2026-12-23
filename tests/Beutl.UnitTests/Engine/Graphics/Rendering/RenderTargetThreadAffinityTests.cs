@@ -1,4 +1,5 @@
-﻿using Beutl.Composition;
+﻿using System.Runtime.CompilerServices;
+using Beutl.Composition;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
 using Beutl.Media;
@@ -68,6 +69,49 @@ public class RenderTargetThreadAffinityTests
         Assert.That(disposer.Join(TimeSpan.FromSeconds(30)), Is.True);
         Assert.That(surface.Handle, Is.EqualTo(IntPtr.Zero), "the surface should be released once the render thread is free");
         Assert.That(target.IsDisposed, Is.True);
+    }
+
+    // A target nobody disposed becomes unreachable together with its surface, and SkiaSharp's surface has a finalizer of
+    // its own, which knows nothing of the render thread.
+    [Test]
+    public void An_abandoned_target_leaves_its_surface_to_the_owning_thread()
+    {
+        using var occupied = new ManualResetEventSlim(false);
+        using var release = new ManualResetEventSlim(false);
+        WeakReference<SKSurface> abandoned = Abandon();
+        SKSurface? surface;
+
+        try
+        {
+            RenderThread.Dispatcher.Dispatch(() =>
+            {
+                occupied.Set();
+                release.Wait(TimeSpan.FromSeconds(30));
+            });
+            Assert.That(occupied.Wait(TimeSpan.FromSeconds(30)), Is.True, "the render thread never took the blocker");
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+
+            Assert.That(abandoned.TryGetTarget(out surface), Is.True, "the target's finalizer never queued the release");
+            Assert.That(surface!.Handle, Is.Not.EqualTo(IntPtr.Zero),
+                "the surface was released while the render thread was blocked, so a finalizer released it on its own thread");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.That(WaitUntilReleased(surface), Is.True,
+            "the queued release should still run once the render thread drains it");
+    }
+
+    // Out of the test's frame, so that nothing on its stack keeps the target alive.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference<SKSurface> Abandon()
+    {
+        CreateOnRenderThread(out SKSurface surface);
+        return new WeakReference<SKSurface>(surface, trackResurrection: true);
     }
 
     // Slow is not stopped: a dispatcher that has not drained the release yet may be mid-frame and

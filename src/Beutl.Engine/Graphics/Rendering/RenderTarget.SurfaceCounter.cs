@@ -13,7 +13,7 @@ public partial class RenderTarget
         private RenderTargetLeaseSession? _liveByteSession;
         private long _approximateBytes = approximateBytes;
 
-        public T? Value { get; private set; } = value;
+        public T? Value { get; private set; } = GpuResourceRelease.FreedByOwner(value);
 
         public int RefCount => _refs;
 

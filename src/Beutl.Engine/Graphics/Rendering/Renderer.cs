@@ -1214,7 +1214,10 @@ public class Renderer : IRenderer
 
         _exportOutputSurface = SKSurface.Create(grContext, budgeted: false, info);
         if (_exportOutputSurface is not null)
+        {
+            GpuResourceRelease.FreedByOwner(_exportOutputSurface);
             _exportOutputColorSpace = sdrTargetColorSpace;
+        }
         return _exportOutputSurface;
     }
 
