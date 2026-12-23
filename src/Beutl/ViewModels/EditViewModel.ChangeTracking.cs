@@ -23,6 +23,8 @@ public partial class EditViewModel
     private long _sceneChangeRevision;
     private long _savedSceneChangeRevision;
     private readonly PropertyReferenceIndex _propertyReferences;
+    // Each operation as it happens, the ones that are no step of history too.
+    private readonly IObservable<ChangeOperation> _operations;
 
     internal bool HasUnsavedSceneChanges
         => _sceneChangeRevision != _savedSceneChangeRevision || HistoryManager.HasPendingOperations || HasMediaRepairs.Value;
@@ -326,7 +328,7 @@ public partial class EditViewModel
                     return;
                 }
 
-                ReadAddedHtmlCompositions();
+                list = [.. list, .. ReadAddedHtmlCompositions()];
                 // Another writer's change to these files waits for the user; the edits stay unsaved meanwhile.
                 IReadOnlyList<string> files = AutoSaveService.FilesToWrite(list);
                 if (!MaySaveOver(files))

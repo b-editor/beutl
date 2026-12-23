@@ -113,13 +113,21 @@ internal sealed class SourcePartMemory
         }
     }
 
-    // Takes what another copy of the scene remembers of each file that it knows, as when the scene is read again from its files.
-    public void CopyFrom(SourcePartMemory other)
+    // Takes the parts that another copy of the scene remembers of each file that it knows, as when the scene is read again from its files.
+    public void CopyPartsFrom(SourcePartMemory other)
     {
         foreach ((string path, HashSet<string> parts) in other._parts)
         {
             _parts[path] = new HashSet<string>(parts, StringComparer.Ordinal);
-            // The elements are now that copy's, so what it has not remembered of the file does not hold here either.
+        }
+    }
+
+    // Takes what that copy last read of each file along with its elements, which follow it: where it knows a file and has not remembered
+    // a reading of it, none holds here either.
+    public void CopyReadingsFrom(SourcePartMemory other)
+    {
+        foreach (string path in other._parts.Keys)
+        {
             _readings.Remove(path);
         }
 

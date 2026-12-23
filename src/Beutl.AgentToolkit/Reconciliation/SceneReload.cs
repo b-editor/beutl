@@ -44,12 +44,13 @@ public static class SceneReload
             // What the files remember of source files is not in a document, and comes from them as well.
             if (session.Root is Scene open && read is not null)
             {
-                open.SourceParts.CopyFrom(read.SourceParts);
+                open.SourceParts.CopyPartsFrom(read.SourceParts);
                 // What the compositions had given the elements that were put back is given to them again: each file is read again,
                 // against what the files of the scene remember of it. The files can list the elements in another order than the
                 // open scene has them, which puts nothing back.
                 if (plan.Changes.Any(change => change.Operation != ChangeOperations.MoveChild))
                 {
+                    open.SourceParts.CopyReadingsFrom(read.SourceParts);
                     HtmlCompositionSync.For(open)?.ReadAgainFromScene();
                 }
             }

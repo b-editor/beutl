@@ -96,7 +96,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     /// <summary>
-    /// Reads each composition that was added and waits for its first reading, which comes after a moment: for a host that saves the scene
+    /// Reads each composition that was added and has not been read, which otherwise happens after a moment: for a host that saves the scene
     /// as soon as it is edited, so that the file of the scene remembers what was read.
     /// </summary>
     /// <remarks>Run it where the scene may be changed, as the host's <see cref="IHtmlCompositionHost.Invoke"/> does.</remarks>
@@ -106,7 +106,7 @@ internal sealed partial class HtmlCompositionSync
         string[] added;
         lock (_gate)
         {
-            added = [.. _reloadPaths.Where(path => _placements.TryGetValue(path, out Placement? placement) && placement.LastText is null)];
+            added = [.. _placements.Values.Where(placement => placement.LastText is null).Select(placement => placement.Path)];
         }
 
         foreach (string path in added)

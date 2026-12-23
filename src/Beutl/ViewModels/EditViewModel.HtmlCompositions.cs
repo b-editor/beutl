@@ -1,5 +1,6 @@
 ﻿using Beutl.Configuration;
 using Beutl.Editor.Html;
+using Beutl.Editor.Operations;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -60,17 +61,22 @@ public sealed partial class EditViewModel
     }
 
     // A composition that an edit added is read before that edit is saved, so that the file of the scene remembers what was read of it
-    // also when nothing else is done before the project is closed.
-    private void ReadAddedHtmlCompositions()
+    // also when nothing else is done before the project is closed. Returns what the reading changed in the scene, for the same save: a
+    // clip that the file has gained since is remembered as one that the scene has, and would count as deleted without its element.
+    private List<ChangeOperation> ReadAddedHtmlCompositions()
     {
+        var changes = new List<ChangeOperation>();
         try
         {
+            using IDisposable collecting = _operations.Subscribe(changes.Add);
             _htmlCompositions?.ReadAdded();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _logger.LogError(ex, "Reading the added HTML compositions of scene ({SceneId}) failed.", SceneId);
         }
+
+        return changes;
     }
 
     private sealed class HtmlCompositionHost(EditViewModel editor) : IHtmlCompositionHost

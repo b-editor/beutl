@@ -278,6 +278,28 @@ public sealed class HtmlCompositionWriteBackTests
         }
     }
 
+    // An agent goes on writing the file while a person adds it, and the editor goes away before anything else is saved.
+    [AvaloniaTest]
+    public async Task A_clip_that_the_file_gains_while_its_composition_is_added_is_saved_with_it()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-gained-while-added");
+        ((ElementAdderImpl)editor.GetRequiredService<IElementAdder>()).BeforeHistoryTransaction = () => File.WriteAllText(_file, Composition.Replace(
+            "</div>",
+            """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>""",
+            StringComparison.Ordinal));
+        await editor.GetRequiredService<SceneFileImporter>().AddAsync(editor.Scene, [_file], MediaTime.Zero, 0);
+        await TestShell.WaitForAutoSavesAsync(editor);
+
+        // Lets the open editor go without saving it.
+        editor = await TestShell.ReopenAsync(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(
+            editor.Scene.Children.Select(e => e.Name.Value),
+            Is.EquivalentTo(new[] { "film", "intro", "scene-2", "title", "outro" }));
+    }
+
     // The elements go back to what the files hold, and the sync reads the composition again by itself.
     [AvaloniaTest]
     public async Task Read_again_from_disk_reads_the_compositions_again()

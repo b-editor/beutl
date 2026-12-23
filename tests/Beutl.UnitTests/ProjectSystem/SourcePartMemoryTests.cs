@@ -89,10 +89,12 @@ public sealed class SourcePartMemoryTests
         // Another copy that has the parts of a file and no reading of it leaves none, and one that has a reading gives it.
         SourcePartMemory other = NewScene().SourceParts;
         other.Set(At("moved.html"), [string.Empty]);
-        memory.CopyFrom(other);
+        memory.CopyPartsFrom(other);
+        Assert.That(memory.ReadingOf(At("moved.html")), Is.Not.Null, "its parts alone say nothing of the reading");
+        memory.CopyReadingsFrom(other);
         Assert.That(memory.ReadingOf(At("moved.html")), Is.Null);
         other.Remember(At("moved.html"), Reading(3));
-        memory.CopyFrom(other);
+        memory.CopyReadingsFrom(other);
         Assert.That(Text(memory.ReadingOf(At("moved.html"))), Is.EqualTo("""{"PageLength":3}"""));
 
         memory.Remember(At("kept/in.html"), Reading(4));

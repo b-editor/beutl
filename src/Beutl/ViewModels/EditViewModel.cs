@@ -243,6 +243,7 @@ public sealed partial class EditViewModel
         var sequenceGenerator = new OperationSequenceGenerator();
         var observer = new CoreObjectOperationObserver(null, Scene, sequenceGenerator)
             .DisposeWith(_disposables);
+        _operations = observer.Operations;
         // Each operation as it happens, not at the commit: a query between commits must see it too.
         _mediaReferences = new MediaReferenceIndex(Scene);
         observer.Operations.Subscribe(_mediaReferences.Invalidate)
