@@ -35,7 +35,7 @@ internal sealed partial class ElementResizeService
         }
         SlippableMedia.ApplyOffsetChanges(changes);
 
-        _historyManager.Commit(CommandNames.RollElements);
+        _historyManager.CommitUnlessJoined(CommandNames.RollElements);
         return true;
     }
 
@@ -72,7 +72,7 @@ internal sealed partial class ElementResizeService
         }
         SlippableMedia.ApplyOffsetChanges(changes);
 
-        _historyManager.Commit(CommandNames.SlideElements);
+        _historyManager.CommitUnlessJoined(CommandNames.SlideElements);
         return true;
     }
 
