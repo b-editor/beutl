@@ -18,11 +18,8 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Language;
-using Beutl.Media;
 using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -176,109 +173,6 @@ public class NodeGraphLockTests
             Assert.That(((IEditorClock)editor.GetService(typeof(IEditorClock))!).CurrentTime.Value,
                 Is.EqualTo(MediaTime.FromSeconds(3)), "The keyframe at 1 s is 1 s after the clip start.");
         });
-    }
-
-    [AvaloniaTest]
-    public async Task Generative_commands_leave_a_locked_clip_as_it_is()
-    {
-        var image = new AiImageGenerationNode { Position = { Value = (380, 40) } };
-        var older = new GenerationRecord { Summary = { Value = "older" }, CreatedAt = { Value = DateTimeOffset.Now.AddMinutes(-5) } };
-        var newer = new GenerationRecord { Summary = { Value = "newer" }, CreatedAt = { Value = DateTimeOffset.Now } };
-        image.Generations.Add(older);
-        image.Generations.Add(newer);
-        image.SelectGeneration(newer.Id.Value);
-        var prompt = new AiPromptNode { Position = { Value = (20, 40) } };
-        using var scope = new LockedGraphScope(protect: false, [prompt, image]);
-        string before = CoreSerializer.SerializeToJsonObject(scope.Graph).ToJsonString();
-        GraphNodeViewModel imageViewModel = scope.Model.Nodes.Single(node => node.GraphNode == image);
-        GraphNodeViewModel promptViewModel = scope.Model.Nodes.Single(node => node.GraphNode == prompt);
-        GraphNodeView imageView = scope.NodeView(image);
-        var nodeMenu = (FAMenuFlyout)imageView.FindControl<Border>("handle")!.ContextFlyout!;
-        nodeMenu.ShowAt(imageView);
-        HeadlessTestHelpers.Render(3);
-        var history = imageView.FindControl<FAMenuFlyoutSubItem>("GenerationHistoryMenu")!;
-
-        imageViewModel.SelectGeneration(older.Id.Value);
-        imageViewModel.ToggleActivePinned();
-        imageViewModel.PruneGenerations();
-        promptViewModel.ApplyPrompt("a cat");
-        await scope.Model.RunGenerativeAsync(null, force: true);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(CoreSerializer.SerializeToJsonObject(scope.Graph).ToJsonString(), Is.EqualTo(before));
-            Assert.That(scope.History.UndoCount, Is.Zero);
-            Assert.That(scope.Model.CanRunGenerative.Value, Is.False);
-            scope.Editor.Verify(x => x.GetService(typeof(IGenerativeNodeExecutor)), Times.Never(), "Nothing runs.");
-            Assert.That(history.Items.OfType<FAToggleMenuFlyoutItem>().Count(), Is.EqualTo(2));
-            Assert.That(history.Items.OfType<FAMenuFlyoutItem>().Where(item => item.IsEnabled), Is.Empty,
-                "The history offers nothing to pick, pin or prune.");
-        });
-        nodeMenu.Hide();
-    }
-
-    // A result the server sends after the clip was locked is dropped, and the lock stops the run.
-    [AvaloniaTest]
-    [TestCase(1)]
-    [TestCase(2)]
-    public async Task A_generation_that_returns_after_the_clip_is_locked_leaves_it_as_it_is(int variations)
-    {
-        string directory = Path.Combine(Path.GetTempPath(), $"beutl-locked-generation-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(directory);
-        var image = new AiImageGenerationNode { Position = { Value = (20, 40) } };
-        image.Prompt.Property!.SetValue("a cat");
-        using var scope = new LockedGraphScope(protect: false, [image], lockClip: false);
-        var executor = new WaitingExecutor(directory);
-        scope.Editor.Setup(x => x.GetService(typeof(IGenerativeNodeExecutor))).Returns(executor);
-        scope.History.Commit("Setup");
-        int undoCount = scope.History.UndoCount;
-        try
-        {
-            Task run = scope.Model.RunGenerativeAsync([image], force: true, variations);
-            await executor.Started.Task.WaitAsync(TimeSpan.FromMinutes(1));
-            scope.Element.IsLocked.Value = true;
-            executor.Release();
-            await run.WaitAsync(TimeSpan.FromMinutes(1));
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(image.Generations, Is.Empty);
-                Assert.That(image.ActiveGeneration, Is.Null);
-                Assert.That(scope.History.UndoCount, Is.EqualTo(undoCount));
-                Assert.That(image.Status, Is.Not.EqualTo(GenerativeNodeStatus.Running));
-                Assert.That(scope.Model.IsGenerating.Value, Is.False);
-                Assert.That(executor.Calls, Is.EqualTo(1), "No more requests after the lock.");
-            });
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
-        }
-    }
-
-    // Answers once released, whatever its token says, as a server that has taken the job does.
-    private sealed class WaitingExecutor(string directory) : IGenerativeNodeExecutor
-    {
-        private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public int Calls { get; private set; }
-
-        public void Release() => _release.TrySetResult();
-
-        public async Task<GenerativeExecutionResult> ExecuteAsync(
-            GenerativeRequest request, IProgress<GenerativeProgress> progress, CancellationToken cancellationToken)
-        {
-            Calls++;
-            Started.TrySetResult();
-            await _release.Task;
-            string path = Path.Combine(directory, $"{Guid.NewGuid():N}.png");
-            using (var bitmap = new Bitmap(8, 8))
-            using (FileStream stream = File.Create(path))
-                bitmap.Save(stream, Beutl.Graphics.EncodedImageFormat.Png);
-            return new GenerativeExecutionResult(new Uri(path), request.ModelId, (request as AiImageGenerationNodeRequest)?.Seed);
-        }
     }
 
     // A graph in a clip on a scene, with the history and editor services a NodeGraphView asks for.

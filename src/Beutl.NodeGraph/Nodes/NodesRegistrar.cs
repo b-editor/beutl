@@ -1,7 +1,6 @@
 ﻿using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 
@@ -34,15 +33,6 @@ public static class NodesRegistrar
             .Add<RectGeometryNode>(GraphicsStrings.RectShape)
             .Add<EllipseGeometryNode>(GraphicsStrings.EllipseShape)
             .Add<RoundedRectGeometryNode>(GraphicsStrings.RoundedRectShape)
-            .Register();
-
-        GraphNodeRegistry.RegisterNodes(NodeGraphStrings.AiGeneration, Colors.DeepPink)
-            .WithId("Beutl.Nodes.AiGeneration")
-            .Add<AiPromptNode>(NodeGraphStrings.AiPrompt)
-            .Add<AiImageGenerationNode>(NodeGraphStrings.AiImageGeneration)
-            .Add<AiImageEditNode>(NodeGraphStrings.AiImageEdit)
-            .Add<AiVideoGenerationNode>(NodeGraphStrings.AiVideoGeneration)
-            .Add<AiVideoEditNode>(NodeGraphStrings.AiVideoEdit)
             .Register();
 
         GraphNodeRegistry.RegisterNodes(NodeGraphStrings.Groups, Colors.Gold)

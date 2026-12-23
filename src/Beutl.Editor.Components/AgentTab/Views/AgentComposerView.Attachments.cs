@@ -4,7 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Services.AI;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
@@ -93,7 +93,7 @@ internal sealed partial class AgentComposerView
                 using var image = await Task.Run(() =>
                 {
                     using var stream = new MemoryStream(bytes, writable: false);
-                    AiImageDecodeValidator.ValidateEncoded(stream, 20 * 1024 * 1024);
+                    ImageDecodeValidator.ValidateEncoded(stream, 20 * 1024 * 1024);
                     return new Bitmap(stream);
                 });
                 if (CanApplyPaste())

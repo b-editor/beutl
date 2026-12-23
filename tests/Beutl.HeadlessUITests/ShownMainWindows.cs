@@ -182,7 +182,7 @@ internal sealed class ShownMainWindows : IAsyncDisposable
         => HeadlessTestHelpers.WaitUntilAsync(() => Log.Contains(entry), s_timeout, $"'{entry}' is missing.");
 
     // Once its close is accepted, the window takes until the returned task is completed to drain, as one does whose editor
-    // cancels its AI work and waits for it.
+    // cancels its background work and waits for it.
     public TaskCompletionSource HoldDrain(MainViewModel viewModel)
     {
         var drain = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

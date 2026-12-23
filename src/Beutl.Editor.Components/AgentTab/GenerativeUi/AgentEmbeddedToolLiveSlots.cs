@@ -1,12 +1,6 @@
-﻿namespace Beutl.Editor.Components.AgentTab.GenerativeUi;
+﻿using Beutl.Editor.Components.AgentTab.Views;
 
-// A monitor card that the live slots decide for. Order is when it was made or last resumed; later ones win a slot.
-internal interface IAgentLiveMonitor
-{
-    long Order { get; }
-
-    void SetLive(bool live);
-}
+namespace Beutl.Editor.Components.AgentTab.GenerativeUi;
 
 // The monitor cards of one Agent tab that may compute at once: of those in sight, only the latest Capacity stay live, and
 // older ones pause until they are resumed or a later one leaves.
@@ -15,12 +9,12 @@ internal sealed class AgentEmbeddedToolLiveSlots
     private const int Capacity = 2;
 
     private static long s_nextOrder;
-    private readonly List<IAgentLiveMonitor> _eligible = [];
+    private readonly List<AgentEmbeddedToolCard> _eligible = [];
 
     public static long NextOrder() => ++s_nextOrder;
 
     // A monitor is eligible while it is attached, shown and in sight.
-    public void SetEligible(IAgentLiveMonitor monitor, bool eligible)
+    public void SetEligible(AgentEmbeddedToolCard monitor, bool eligible)
     {
         bool listed = _eligible.Contains(monitor);
         if (eligible && !listed)
@@ -43,7 +37,7 @@ internal sealed class AgentEmbeddedToolLiveSlots
     // After the monitor's order changed, such as when it was resumed.
     public void Update()
     {
-        IAgentLiveMonitor[] ordered = [.. _eligible.OrderByDescending(monitor => monitor.Order)];
+        AgentEmbeddedToolCard[] ordered = [.. _eligible.OrderByDescending(monitor => monitor.Order)];
         // Pause first, so that the monitors live at any moment never exceed the cap.
         for (int i = Capacity; i < ordered.Length; i++)
             ordered[i].SetLive(false);

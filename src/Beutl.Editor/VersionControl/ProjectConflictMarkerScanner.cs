@@ -59,7 +59,7 @@ internal static class ProjectConflictMarkerScanner
         var budget = new ScanBudget(maxBytesPerFile, maxBytesPerInvocation);
         var scannedFiles = new HashSet<string>(StringComparer.Ordinal);
         string fullProjectFile = Path.GetFullPath(projectFile);
-        string canonicalProjectFile = FilePathComparison.ResolveCanonicalPath(fullProjectFile);
+        string canonicalProjectFile = RepositoryInfo.ResolveOrKeep(fullProjectFile);
         switch (await ScanOnceAsync(
                         projectRoot,
                         canonicalProjectFile,
@@ -130,20 +130,7 @@ internal static class ProjectConflictMarkerScanner
                     continue;
                 }
 
-                string canonicalFile;
-                try
-                {
-                    canonicalFile = FilePathComparison.ResolveCanonicalPath(file);
-                }
-                catch (Exception ex) when (ex is IOException
-                                           or UnauthorizedAccessException
-                                           or NotSupportedException
-                                           or ArgumentException)
-                {
-                    continue;
-                }
-
-                switch (await ScanOnceAsync(projectRoot, canonicalFile, scannedFiles, budget, cancellationToken)
+                switch (await ScanOnceAsync(projectRoot, RepositoryInfo.ResolveOrKeep(file), scannedFiles, budget, cancellationToken)
                             .ConfigureAwait(false))
                 {
                     case FileScan.ConflictFound:
@@ -230,7 +217,8 @@ internal static class ProjectConflictMarkerScanner
             info.Refresh();
             if (info.LinkTarget is not null
                 || info.Length <= 0
-                || !FilePathComparison.IsSameOrDescendant(projectRoot, info.FullName))
+                || !FilePathComparison.IsSameOrDescendantCanonicalPath(
+                    Path.TrimEndingDirectorySeparator(RepositoryInfo.ResolveOrKeep(projectRoot)), RepositoryInfo.ResolveOrKeep(info.FullName)))
             {
                 return false;
             }

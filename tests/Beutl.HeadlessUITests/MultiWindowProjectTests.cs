@@ -484,9 +484,10 @@ public sealed class MultiWindowProjectTests
                         return true;
 
                     // The application, the windows that are open and this test, which listens to the ledger, lead
-                    // everywhere.
-                    if (to is BeutlApplication or TwoMainWindows or ILogger or MemberInfo
-                        || (to is ProjectSessionRegistry && !ReferenceEquals(to, sessions)))
+                    // everywhere. So do the other listeners: what a phone is shown, and the lists of the open windows.
+                    if (to is BeutlApplication or TwoMainWindows or AppRemoteProjectSources or ILogger or MemberInfo
+                        || (to is ProjectSessionRegistry && !ReferenceEquals(to, sessions))
+                        || (to is RecentProjectsFeed && !GetReferences(to).Contains(closed)))
                     {
                         continue;
                     }

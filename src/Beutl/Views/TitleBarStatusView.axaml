@@ -192,33 +192,19 @@
                             </ItemsControl>
                             <Grid Classes="rows"
                                   ColumnSpacing="12"
-                                  RowDefinitions="Auto,Auto,Auto,Auto"
+                                  RowDefinitions="Auto,Auto,Auto"
                                   RowSpacing="4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="Label" />
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Classes="label" Text="{x:Static lang:Strings.AiJobCenter}" />
-                                <WrapPanel Grid.Column="1"
-                                           ItemSpacing="8"
-                                           LineSpacing="2">
-                                    <TextBlock VerticalAlignment="Center" Text="{Binding AiJobsText.Value}" />
-                                    <HyperlinkButton Padding="0"
-                                                     VerticalAlignment="Center"
-                                                     Click="OnOpenAiJobsClick"
-                                                     Content="{x:Static lang:StatusStrings.OpenAiJobs}" />
-                                </WrapPanel>
+                                <TextBlock Classes="label" Text="{x:Static lang:AgentStrings.Title}" />
+                                <TextBlock Grid.Column="1" Text="{Binding AgentsText.Value}" />
                                 <TextBlock Grid.Row="1"
-                                           Classes="label"
-                                           Text="{x:Static lang:AgentStrings.Title}" />
-                                <TextBlock Grid.Row="1"
-                                           Grid.Column="1"
-                                           Text="{Binding AgentsText.Value}" />
-                                <TextBlock Grid.Row="2"
                                            Classes="label"
                                            IsVisible="{Binding AppUpdate.Value.IsActive}"
                                            Text="{x:Static lang:Strings.Update}" />
-                                <StackPanel Grid.Row="2"
+                                <StackPanel Grid.Row="1"
                                             Grid.Column="1"
                                             IsVisible="{Binding AppUpdate.Value.IsActive}"
                                             Spacing="2">
@@ -229,12 +215,12 @@
                                 </StackPanel>
                                 <!--  HTMLクリップを描画するブラウザーのダウンロード  -->
                                 <TextBlock x:Name="HtmlRendererLabel"
-                                           Grid.Row="3"
+                                           Grid.Row="2"
                                            Classes="label"
                                            IsVisible="{Binding HtmlRenderer.Value.IsActive}"
                                            Text="{x:Static lang:Strings.HtmlRendererTitle}" />
                                 <StackPanel x:Name="HtmlRendererRow"
-                                            Grid.Row="3"
+                                            Grid.Row="2"
                                             Grid.Column="1"
                                             IsVisible="{Binding HtmlRenderer.Value.IsActive}"
                                             Spacing="4"

@@ -89,7 +89,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
         => new(new HttpClientHandler { AllowAutoRedirect = false });
 
     // Refit 17 no longer reads numbers from strings or converts enums and object values by default. Keep the JSON
-    // Refit 16 used, which AiStreamJson matches. The explicit resolver lets an ApiException created outside a client,
+    // Refit 16 used. The explicit resolver lets an ApiException created outside a client,
     // as NativeOAuthClient does, read its body before any client has registered Refit's reflection support.
     internal static RefitSettings RefitSettings { get; } = CreateRefitSettings();
 
@@ -150,7 +150,6 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Account = RestService.For<IAccountClient>(_httpClient, RefitSettings);
         Discover = RestService.For<IDiscoverClient>(_httpClient, RefitSettings);
         Library = RestService.For<ILibraryClient>(_httpClient, RefitSettings);
-        Ai = RestService.For<IAiClient>(_httpClient, RefitSettings);
 
         string culture = viewConfig.UICulture.Value.Name;
         if (!string.IsNullOrWhiteSpace(culture))
@@ -185,8 +184,6 @@ public partial class BeutlApiApplication : IAsyncDisposable
     public IDiscoverClient Discover { get; }
 
     public ILibraryClient Library { get; }
-
-    internal IAiClient Ai { get; }
 
     public IAppClient App { get; }
 
@@ -426,38 +423,6 @@ public partial class BeutlApiApplication : IAsyncDisposable
         Register(() => new PackageChangesQueue());
         Register(() => new LibraryService(this));
         Register(() => new HostedGitRepositoryService(this));
-        Register(() => new AiEntitlementStore(this));
-        Register(() => new AiJobChangeNotifier());
-        Register(() => new AiEntitlementService(
-            this,
-            GetResource<AiEntitlementStore>()));
-        Register(() => new AiModelCatalogService(this));
-        Register(() => new AiOperationAvailabilityService(this));
-        Register(() => new AiImageGenerationService(
-            this,
-            GetResource<AiJobChangeNotifier>()));
-        Register(() => new AiImageEditingService(
-            this,
-            GetResource<AiJobChangeNotifier>()));
-        Register(() => new AiTranscriptionService(
-            this,
-            GetResource<AiJobChangeNotifier>()));
-        Register(() => new AiCaptionTranslationService(
-            this,
-            GetResource<AiJobChangeNotifier>()));
-        Register(() => new AiVideoService(
-            this,
-            GetResource<AiJobChangeNotifier>()));
-        Register(() => new AuthenticatedContentService(this));
-        Register(() => new AiJobClient(this));
-        Register<IAiJobKindRegistry>(() => AiJobKindRegistry.CreateBuiltIn(
-            GetResource<IAiVideoService>()));
-        Register(() => new AiJobMonitor(
-            this,
-            GetResource<IAiJobClient>(),
-            GetResource<IAiJobKindRegistry>(),
-            GetResource<AiJobChangeNotifier>().Changes,
-            TimeSpan.FromSeconds(5)));
         Register(CreatePackageInstaller);
         Register(() => new PackageManager(
             GetResource<InstalledPackageRepository>(), GetResource<ExtensionProvider>(),

@@ -168,13 +168,17 @@ public partial class Element : Hierarchical, INotifyEdited
         return nearest;
     }
 
-    // A transition can bridge the small gap tolerated between adjacent clips.
+    // A transition can bridge the small gap tolerated between adjacent clips. Outside the gap only the clip that is
+    // playing covers the time, so a clip that ends on a frame does not cover it with the clip that starts there.
     internal bool CoversGraphicsTime(MediaTime time)
     {
         if (Range.Contains(time)) return true;
         MediaTime tolerance = ElementTransitions.AdjacencyTolerance;
-        return time >= Start.Value - tolerance && time < Range.End + tolerance
-               && ElementTransitions.TryGetActive(this, time, out _);
+        if (time < Start.Value - tolerance || time >= Range.End + tolerance
+            || !ElementTransitions.TryGetActive(this, time, out TransitionBoundary boundary)) return false;
+
+        Element? neighbour = ReferenceEquals(boundary.Outgoing, this) ? boundary.Incoming : boundary.Outgoing;
+        return neighbour?.Range.Contains(time) != true;
     }
 
     // True while recovery keeps this element's original file because saving would lose part of

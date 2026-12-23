@@ -353,7 +353,7 @@ public sealed class AgentHostProjectWorkflowTests
     }
 
     private static AgentHostEndpoint CreateHost()
-        => new(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig());
+        => new(TestShell.Project, TestShell.Editor, new AiAgentConfig());
 
     private static Dictionary<string, object?> Target(Scene scene)
         => new() { ["sceneId"] = scene.Id.Value.ToString() };

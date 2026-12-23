@@ -59,7 +59,7 @@ internal sealed class SceneFileImporter(
             }
             else
             {
-                captionTemplate = CaptionPresentationDefaults.CreateDefaultText(Strings.AiSubtitle_DefaultTemplate);
+                captionTemplate = CaptionPresentationDefaults.CreateDefaultText(Strings.Subtitle_DefaultTemplate);
             }
         }
 

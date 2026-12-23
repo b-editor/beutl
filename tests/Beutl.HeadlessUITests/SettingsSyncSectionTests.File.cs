@@ -8,7 +8,7 @@ using Avalonia.Headless.NUnit;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Beutl.Api.Services.SettingsSync;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Language;
 using Beutl.Testing.Headless;
@@ -442,17 +442,24 @@ public sealed partial class SettingsSyncSectionTests
     public async Task The_section_names_what_an_export_left_out_and_what_an_import_could_not_change()
     {
         string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-documents-{Guid.NewGuid():N}");
-        var library = new PersistentPromptLibrary(Path.Combine(files, "ai-prompts", "account.json"));
-        library.SaveTemplate("Cinematic", PromptTaskKind.Image, "a cinematic shot");
+        Directory.CreateDirectory(files);
+        DockLayoutPresetService presets = DockLayoutPresetTests.NewService();
+        presets.Save("Editing", new JsonObject { ["DockLayout"] = new JsonObject { ["$type"] = "root" } });
         SettingsSyncTestEnvironment source = Launch(
-            "PC-0", additionalDocuments: [new SettingsSyncPromptLibraryDocument(() => library)]);
+            "PC-0", additionalDocuments: [new SettingsSyncDockLayoutsDocument(presets)]);
         source.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
         byte[] file = (await source.Service.ExportAsync()).Content;
-        // No account's library is open here, as before the AI workspace was first shown.
+        // The presets' file could not be read here, so the document can be neither written out nor taken.
+        string unreadable = Path.Combine(files, "dock-layout-presets.json");
+        File.WriteAllText(unreadable, "[]");
+        DockLayoutPresetService broken;
+        using (new FileStream(unreadable, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            broken = new DockLayoutPresetService(unreadable);
+        Assert.That(broken.IsRestored, Is.False);
         SettingsSyncTestEnvironment environment = Launch(
-            "PC-1", additionalDocuments: [new SettingsSyncPromptLibraryDocument(() => null)]);
+            "PC-1", additionalDocuments: [new SettingsSyncDockLayoutsDocument(broken)]);
         SettingsSyncSectionViewModel section = Section(environment);
-        string promptLibrary = SettingsSyncSectionViewModel.CategoryName(SettingsSyncPromptLibraryDocument.DocumentName);
+        string dockLayouts = SettingsSyncSectionViewModel.CategoryName(SettingsSyncDockLayoutsDocument.DocumentName);
         var written = new MemoryStream();
 
         await section.ExportAsync(() => Task.FromResult<Stream>(written), FileName);
@@ -460,7 +467,7 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(
                 section.FileMessage.Value,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Partial, FileName, promptLibrary)));
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Export_Partial, FileName, dockLayouts)));
             Assert.That(section.IsFileMessageCaution.Value, Is.True);
             Assert.That(
                 JsonNode.Parse(written.ToArray())!["documents"]!.AsObject().Select(pair => pair.Key),
@@ -473,7 +480,7 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(
                 section.FileMessage.Value,
-                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Partial, FileName, promptLibrary)));
+                Is.EqualTo(string.Format(SettingsStrings.SettingsSync_Import_Partial, FileName, dockLayouts)));
             Assert.That(section.IsFileMessageCaution.Value, Is.True);
             Assert.That(environment.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
         }

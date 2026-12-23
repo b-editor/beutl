@@ -925,7 +925,7 @@ public sealed class SharedMediaFolderServiceTests
                 new ExtensionProvider(new ExtensionConfig()),
                 new ViewConfig(),
                 new UpdateConfig());
-            AiTestSupport.SetAuthenticatedUser(clients, "owner");
+            AccountTestSupport.SetAuthenticatedUser(clients, "owner");
             string footage = Directory.CreateDirectory(Path.Combine(work, "footage")).FullName;
             await File.WriteAllTextAsync(Path.Combine(footage, "clip.png"), "clip\n");
             if (holdsProject)

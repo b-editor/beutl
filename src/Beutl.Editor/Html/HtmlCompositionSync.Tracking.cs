@@ -1,6 +1,7 @@
 ﻿using System.Collections.Specialized;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -96,9 +97,10 @@ internal sealed partial class HtmlCompositionSync
                 _reloadPaths.Remove(path);
                 // What the scene remembers of the composition goes with its last element, so that adding it again gives all of its
                 // clips. It is set aside for the elements that undo or redo may bring back.
+                JsonNode? reading = _scene.SourceParts.ReadingOf(path);
                 if (_scene.SourceParts.Remove(path) is { } parts)
                 {
-                    _retiredParts[path] = parts;
+                    _retiredParts[path] = (parts, reading);
                 }
             }
 
@@ -281,6 +283,9 @@ internal sealed partial class HtmlCompositionSync
         // A blocked addition has no element yet, so it can require a retry even when Deferred is empty.
         public bool HasSkippedEdits { get; set; }
 
+        /// <summary>Whether the file is read whatever it holds, for elements that were put back to what the files of the scene hold.</summary>
+        public bool ReadAnyway { get; set; }
+
         // The last values applied to each locked element. A video and its sound can be locked independently.
         public Dictionary<Guid, DeferredEdit> Deferred { get; set; } = [];
 
@@ -302,6 +307,12 @@ internal sealed partial class HtmlCompositionSync
 
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }
+
+        /// <summary>The layer that the lanes were counted from when the file was last read; null before it was.</summary>
+        public int? PageLayer { get; set; }
+
+        /// <summary>What was read of the file first, for elements that are put back to a scene file that remembers no reading.</summary>
+        public JsonNode? FirstReading { get; set; }
 
         /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
@@ -365,10 +376,14 @@ internal sealed partial class HtmlCompositionSync
             _placements[path] = placement;
             // What was remembered of a composition comes back with the elements that undo or redo puts back; a composition that
             // is added otherwise is new to the scene.
-            if (_retiredParts.Remove(path, out IReadOnlyCollection<string>? parts) && HistoryReplay.IsReplaying)
+            if (_retiredParts.Remove(path, out var retired) && HistoryReplay.IsReplaying)
             {
-                _scene.SourceParts.Set(path, parts);
+                _scene.SourceParts.Set(path, retired.Parts);
+                _scene.SourceParts.Remember(path, retired.Reading);
             }
+
+            // What the scene remembers of the last reading is what the first one compares with.
+            TakeReading(placement);
 
             if (Watches)
             {

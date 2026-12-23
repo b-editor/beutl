@@ -1,12 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
-using Beutl.Api.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
-using Beutl.Language;
-using Beutl.ProjectSystem;
-using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.StartupTasks;
-using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
@@ -90,53 +84,12 @@ public sealed class AppRuntimeTests
         finally { await DisposeAsync(first, second); }
     }
 
-    [AvaloniaTest]
-    public async Task The_notification_of_a_finished_AI_job_opens_the_job_center_in_a_window()
-    {
-        await TestReset.ResetShellAsync();
-        AppRuntime app = CreateRuntime();
-        MainViewModel first = new(app), second = new(app);
-        using var notifications = new NotificationCapture(TestShell.Notifications);
-        try
-        {
-            EditViewModel[] editors = [OpenScene(first), OpenScene(second)];
-            Assert.That(editors.Count(ShowsJobCenter), Is.Zero);
-
-            var running = new AiJob(new AiJobId("job-1"), AiJobKinds.Video, AiJobStatuses.Running,
-                null, null, null, null, false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
-            app.AiJobCompletionNotifier.ProcessSnapshot(new AiJobMonitorSnapshot([running], null, false, null));
-            app.AiJobCompletionNotifier.ProcessSnapshot(
-                new AiJobMonitorSnapshot([running with { Status = AiJobStatuses.Succeeded }], null, false, null));
-            NotificationAction open = notifications.All.SelectMany(notification => notification.Actions ?? [])
-                .Single(action => action.Text == Strings.AiJobCenter);
-
-            open.Callback();
-            HeadlessTestHelpers.Settle();
-
-            Assert.That(editors.Count(ShowsJobCenter), Is.EqualTo(1), "One window shows it, whichever the runtime picks.");
-        }
-        finally { await DisposeAsync(first, second); }
-    }
-
     private static AppRuntime CreateRuntime()
     {
         var app = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ => { });
         app.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         return app;
     }
-
-    private static EditViewModel OpenScene(MainViewModel main)
-    {
-        string directory = TestShell.NewWorkspace("app-runtime-" + Guid.NewGuid().ToString("N"));
-        var scene = new Scene { Uri = new Uri(Path.Combine(directory, "main.scene")) };
-        CoreSerializer.StoreToUri(scene, scene.Uri);
-        main.EditorService.ActivateTabItem(scene);
-        HeadlessTestHelpers.Settle();
-        return (EditViewModel)main.EditorService.SelectedTabItem.Value!.Context.Value;
-    }
-
-    private static bool ShowsJobCenter(EditViewModel editor)
-        => editor.FindToolTab<AiWorkspaceViewModel>(tab => tab.SelectedSection.Value?.Id == AiWorkspaceSection.Jobs) is not null;
 
     private static async Task DisposeAsync(params MainViewModel[] windows)
     {

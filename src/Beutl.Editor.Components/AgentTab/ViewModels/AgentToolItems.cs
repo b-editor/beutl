@@ -229,11 +229,12 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         NotifyActivity();
     }
 
-    public void Complete(AgentToolCallCompleted completed)
+    // Returns the card that takes its own place in the timeline; any other card stays inside this call's row.
+    public AgentUiSurface? Complete(AgentToolCallCompleted completed)
     {
         Update(completed.Status);
         if (completed.Outputs is not { Count: > 0 } outputs)
-            return;
+            return null;
 
         var images = new List<AgentImagePreview>();
         var text = new List<string>();
@@ -264,17 +265,12 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
             Notify(nameof(ToolIcon));
         }
 
-        if (IsSuccessful)
-        {
-            var match = AgentToolSurfaces.TryAdapt(ToolName, ServerName, Output);
-            // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
-            bool nested = completed.ParentToolCallId is not null || Parent is not null;
-            RichSurface = match is not null && (!match.PromoteToTimeline || nested) ? match.Surface : null;
-        }
-        else
-        {
-            RichSurface = null;
-        }
+        var match = IsSuccessful ? AgentToolSurfaces.TryAdapt(ToolName, ServerName, Output) : null;
+        // A nested call (for example present_ui inside a subagent) is never promoted, so keep its card inline.
+        AgentUiSurface? promoted = match is { PromoteToTimeline: true }
+            && completed.ParentToolCallId is null && Parent is null ? match.Surface : null;
+        RichSurface = promoted is null ? match?.Surface : null;
+        return promoted;
     }
 
     private void NotifyActivity()

@@ -63,7 +63,10 @@ public partial class PlayerView
 
         private bool _rightPressed;
         private bool _leftPressed;
-        private bool _hasMutatedDocument;
+        // Holds the history from the first write of a drag, so Escape and Undo can give the drag up.
+        private DragSession? _drag;
+        // Where the preview-only camera was when the drag began, which the history does not put back.
+        private (Vector3 Position, Vector3 Target)? _overrideStart;
         private AvaPoint _lastPosition;
         private AvaPoint _dragStartPosition;
         private Scene3D? _scene3D;
@@ -235,7 +238,6 @@ public partial class PlayerView
             PointerPoint pointerPoint = e.GetCurrentPoint(Image);
             _lastPosition = pointerPoint.Position;
             _dragStartPosition = pointerPoint.Position;
-            _hasMutatedDocument = false;
 
             FindScene3DAndCamera();
 
@@ -713,6 +715,14 @@ public partial class PlayerView
                     ViewModel.IsDragging3DGizmo = true;
                 }
 
+                if (!BeginDrag())
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                using IDisposable write = _drag!.Enter();
+
                 // Ctrl temporarily inverts the 3D snap toggle during a drag.
                 bool snapActive = ViewModel.IsViewport3DSnapEnabled.Value
                     ^ e.KeyModifiers.HasFlag(KeyModifiers.Control);
@@ -791,9 +801,11 @@ public partial class PlayerView
                     return;
                 }
 
-                bool wrote = OrbitCamera(_camera, delta);
-                if (!_isCameraOverride && wrote)
-                    _hasMutatedDocument = true;
+                if (BeginDrag())
+                {
+                    using (_drag!.Enter())
+                        OrbitCamera(_camera, delta);
+                }
 
                 _lastPosition = position;
                 e.Handled = true;
@@ -829,7 +841,6 @@ public partial class PlayerView
                     item.StartLocalPosition + desiredLocalDelta))
                 {
                     item.AppliedPosDelta = desiredLocalDelta;
-                    _hasMutatedDocument = true;
                 }
             }
 
@@ -866,7 +877,6 @@ public partial class PlayerView
                     if (WriteVector3(item.PositionProperty, item.PositionKeyFrame, posIncremental, newLocalPos))
                     {
                         item.AppliedPosDelta = desiredPosDelta;
-                        _hasMutatedDocument = true;
                     }
                 }
 
@@ -877,7 +887,6 @@ public partial class PlayerView
                     if (WriteVector3(item.RotationProperty, item.RotationKeyFrame, rotIncremental, newLocalRot))
                     {
                         item.AppliedRotDelta = desiredRotDelta;
-                        _hasMutatedDocument = true;
                     }
                 }
             }
@@ -1034,7 +1043,6 @@ public partial class PlayerView
                 if (WriteVector3(state.PositionProperty, state.PositionKeyFrame, incremental, desiredPosition))
                 {
                     state.AppliedPositionDelta = worldDelta;
-                    _hasMutatedDocument = true;
                 }
             }
 
@@ -1055,7 +1063,6 @@ public partial class PlayerView
                 if (WriteVector3(state.DirectionProperty, state.DirectionKeyFrame, incremental, newDirection))
                 {
                     state.AppliedDirectionDelta = desiredDelta;
-                    _hasMutatedDocument = true;
                 }
             }
 
@@ -1110,7 +1117,6 @@ public partial class PlayerView
                     if (WriteVector3(item.ScaleProperty, item.ScaleKeyFrame, incremental, targetScale))
                     {
                         item.AppliedScaleDelta = desiredScaleDelta;
-                        _hasMutatedDocument = true;
                     }
                 }
 
@@ -1149,7 +1155,6 @@ public partial class PlayerView
                     if (WriteVector3(item.PositionProperty, item.PositionKeyFrame, posIncremental, newLocalPos))
                     {
                         item.AppliedPosDelta = desiredPosDelta;
-                        _hasMutatedDocument = true;
                     }
                 }
 
@@ -1160,7 +1165,6 @@ public partial class PlayerView
                     if (WriteVector3(item.ScaleProperty, item.ScaleKeyFrame, scaleIncremental, newLocalScale))
                     {
                         item.AppliedScaleDelta = desiredScaleDelta;
-                        _hasMutatedDocument = true;
                     }
                 }
             }
@@ -1212,11 +1216,56 @@ public partial class PlayerView
 
         public void EndInteraction()
         {
-            bool commit = _hasMutatedDocument;
+            if (_drag is { } drag)
+                drag.Confirm();
+            else
+                Reset();
+        }
+
+        // False while another gesture holds the history; the drag then writes nothing.
+        private bool BeginDrag()
+        {
+            if (_drag is not null)
+                return true;
+
+            _drag = DragSession.Begin(EditViewModel, View.framePanel, CommandNames.TransformElement,
+                ConfirmDrag, CancelDrag);
+            if (_drag is null)
+                return false;
+
+            if (_isCameraOverride && _camera is { } camera)
+                _overrideStart = (camera.Position.Value, camera.Target.Value);
+            return true;
+        }
+
+        // The session records the drag when this returns.
+        private void ConfirmDrag()
+        {
+            InvalidateFollowers();
+            Reset();
+        }
+
+        // The session takes the document's writes back when this returns.
+        private void CancelDrag()
+        {
+            if (_overrideStart is { } start && _camera is { } camera && _scene3D is { } scene)
+            {
+                camera.Position.Value = start.Position;
+                camera.Target.Value = start.Target;
+                InvalidateUncommittedFrames(scene.PreviewCameraOverride);
+            }
+
+            Reset();
+        }
+
+        private void Reset()
+        {
+            _drag = null;
+            _overrideStart = null;
+            _followers.Clear();
             ViewModel.IsDragging3DGizmo = false;
             _leftPressed = false;
             _rightPressed = false;
-            _hasMutatedDocument = false;
             _pendingDragSelection.Clear();
             _pendingDragPrimaryId = null;
             _dragTargets.Clear();
@@ -1230,10 +1279,6 @@ public partial class PlayerView
             _editedCameraTarget = null;
             StopMovementTimer();
             _pressedKeys.Clear();
-            if (commit)
-                CommitEdit();
-            else
-                _followers.Clear();
 
             // A refused write leaves the requested value in the HUD.
             ViewModel.RefreshGizmoHud();
@@ -1417,8 +1462,9 @@ public partial class PlayerView
                 }
             }
 
-            if (movement != Vector3.Zero)
+            if (movement != Vector3.Zero && BeginDrag())
             {
+                using IDisposable write = _drag!.Enter();
                 if (_isCameraOverride)
                 {
                     _camera.Position.Value = position + movement;
@@ -1427,10 +1473,8 @@ public partial class PlayerView
                 }
                 else
                 {
-                    bool wrote = WriteVector3(_editedCameraPosition, _positionKeyFrame, movement, position + movement);
-                    wrote |= WriteVector3(_editedCameraTarget, _targetKeyFrame, movement, target + movement);
-                    if (wrote)
-                        _hasMutatedDocument = true;
+                    WriteVector3(_editedCameraPosition, _positionKeyFrame, movement, position + movement);
+                    WriteVector3(_editedCameraTarget, _targetKeyFrame, movement, target + movement);
                 }
             }
         }
@@ -1582,7 +1626,7 @@ public partial class PlayerView
             _isCameraOverride = PlayerViewModel.IsPreviewCameraOverrideActive(scene3D);
             _camera = PlayerViewModel.GetActiveCamera3D(scene3D);
             if (ViewModel.IsCameraMode.Value)
-                scene3D.ShowLightMarkers.Value = true;
+                ViewModel.SetPreviewState(scene3D.ShowLightMarkers, true);
         }
 
         private Scene3D.Resource? PrepareScene3DForPick()

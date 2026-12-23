@@ -333,7 +333,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                      .SelectMany(static e => e.Objects)
                      .OfType<Graphics3D.Scene3D>())
         {
-            scene3D.ShowLightMarkers.Value = visible;
+            SetPreviewState(scene3D.ShowLightMarkers, visible);
         }
     }
 
@@ -347,12 +347,12 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 {
                     if (obj is Graphics3D.Scene3D scene3D)
                     {
-                        scene3D.GizmoTarget.Value = null;
-                        scene3D.GizmoTargets.Value = null;
-                        scene3D.GizmoLight.Value = null;
-                        scene3D.ShowLightMarkers.Value = false;
-                        scene3D.GizmoMode.Value = GizmoMode.None;
-                        scene3D.PreviewCameraOverride.Value = null;
+                        SetPreviewState(scene3D.GizmoTarget, null);
+                        SetPreviewState(scene3D.GizmoTargets, null);
+                        SetPreviewState(scene3D.GizmoLight, null);
+                        SetPreviewState(scene3D.ShowLightMarkers, false);
+                        SetPreviewState(scene3D.GizmoMode, GizmoMode.None);
+                        SetPreviewState(scene3D.PreviewCameraOverride, null);
                     }
                 }
             }
@@ -370,7 +370,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                      .OfType<Graphics3D.Scene3D>()
                      .Where(s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
-            scene3D.GizmoMode.Value = scene3D.GizmoLight.Value.HasValue ? ActiveGizmoMode : mode;
+            SetPreviewState(scene3D.GizmoMode, scene3D.GizmoLight.Value.HasValue ? ActiveGizmoMode : mode);
         }
     }
 

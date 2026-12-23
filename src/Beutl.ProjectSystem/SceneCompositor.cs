@@ -95,6 +95,9 @@ public sealed partial class SceneCompositor : ICompositor
     /// <remarks>Set it before the first frame. Nested scenes inherit it with the rest of the conditions.</remarks>
     internal IReadOnlySet<EngineObject>? ColorStagesSkipped { get; set; }
 
+    // Tells a test each element a frame evaluates and what it drew, to hold the walks that mirror this one to it.
+    internal Action<Element, IReadOnlyList<EngineObject.Resource>>? ElementEvaluated { get; init; }
+
     // Replaces a compositor whose scene or sharing/source settings no longer match the context and
     // creates one for the scene that obj references. The field is cleared before construction, so a constructor
     // that throws leaves no disposed compositor behind.
@@ -876,6 +879,8 @@ public sealed partial class SceneCompositor : ICompositor
             {
                 flow.Add(GetOrCreateResource(obj, context));
             }
+
+            ElementEvaluated?.Invoke(element, flow);
 
             if (context.GraphicsState is { } frame && element.HasTrackMatte)
             {

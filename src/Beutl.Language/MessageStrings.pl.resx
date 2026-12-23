@@ -557,12 +557,6 @@ Zarejestrowane klatki: {1} (pominięte: {2}).</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Zamknij pliki w edytorze przed zmianą nazwy lub usunięciem tego elementu.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Nie można było użyć wyniku transkrypcji. Ponowienie zachowuje to samo opłacone żądanie. Możesz odrzucić ten wynik, aby rozpocząć nowe żądanie; następna transkrypcja może zostać ponownie naliczona.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Odrzuć bezużyteczny wynik</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Trwale usunąć folder tego projektu wraz ze wszystkim, co zawiera? Tej operacji nie można cofnąć.</value>
   </data>

@@ -12,7 +12,7 @@ namespace Beutl.Agents;
 public sealed partial class AgentThreadStore
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentThreadStore>();
-    private static readonly ConcurrentDictionary<string, Task> s_folderMoves = new();
+    private static readonly ConcurrentDictionary<string, Task<bool>> s_folderMoves = new();
     private readonly ConcurrentDictionary<string, ProjectFolder> _projectFolders = new();
 
     private readonly ConcurrentDictionary<string, string[]> _projectScenes = new();
@@ -79,9 +79,10 @@ public sealed partial class AgentThreadStore
         if (own == directory || !Directory.Exists(own))
             return;
 
-        await s_folderMoves.GetOrAdd(own, _ => MoveThreadsAsync(own, directory)).ConfigureAwait(false);
-        // The scene can be edited on its own again, so the next look moves what was written then.
-        s_folderMoves.TryRemove(own, out _);
+        // The scene can be edited on its own again, so the next look moves what was written then. One that kept an unsent
+        // thread is left alone until the next start: a tab of the project would type over a draft that joined under it.
+        if (await s_folderMoves.GetOrAdd(own, _ => MoveThreadsAsync(own, directory, leavesUnsent: true)).ConfigureAwait(false))
+            s_folderMoves.TryRemove(own, out _);
     }
 
     private static string CanonicalPath(string projectPath)
@@ -103,7 +104,8 @@ public sealed partial class AgentThreadStore
             : null;
     }
 
-    private static async Task MoveThreadsAsync(string source, string target)
+    // With leavesUnsent, a new thread that is not sent yet stays in source when target has one too, and false is returned.
+    private static async Task<bool> MoveThreadsAsync(string source, string target, bool leavesUnsent = false)
     {
         try
         {
@@ -124,15 +126,24 @@ public sealed partial class AgentThreadStore
                     await WriteIndexAsync(target, threads, CancellationToken.None).ConfigureAwait(false);
 
                 string sourceDrafts = Path.Combine(source, "drafts.json");
+                Dictionary<string, AgentDraftEntry> left = [];
                 if (File.Exists(sourceDrafts))
                 {
                     string targetDrafts = Path.Combine(target, "drafts.json");
                     var drafts = await AgentDraftStore.ReadAsync(targetDrafts, CancellationToken.None).ConfigureAwait(false);
                     foreach (var (key, entry) in await AgentDraftStore.ReadAsync(sourceDrafts, CancellationToken.None).ConfigureAwait(false))
-                        drafts.TryAdd(key, entry);
+                    {
+                        if (!drafts.TryAdd(key, entry) && leavesUnsent && key == AgentDraftStore.DefaultDraftKey)
+                            left[key] = entry;
+                    }
                     await WriteJsonAtomicAsync(targetDrafts, drafts, CancellationToken.None).ConfigureAwait(false);
                 }
                 File.Delete(Path.Combine(source, "index.json"));
+                if (left.Count > 0)
+                {
+                    await WriteJsonAtomicAsync(sourceDrafts, left, CancellationToken.None).ConfigureAwait(false);
+                    return false;
+                }
                 File.Delete(sourceDrafts);
             }
             Directory.Delete(source, recursive: true);
@@ -141,6 +152,7 @@ public sealed partial class AgentThreadStore
         {
             s_logger.LogWarning(ex, "Could not move agent threads into their project's folder.");
         }
+        return true;
     }
 
     private static string TimelinePath(string directory, Guid id) => Path.Combine(directory, $"{id:N}.jsonl");

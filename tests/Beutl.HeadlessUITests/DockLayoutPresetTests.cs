@@ -220,15 +220,43 @@ public class DockLayoutPresetTests
             _ = TestShell.Extensions.RemoveExtensions(packageId);
             HeadlessTestHelpers.Settle();
         }
-
-        static JsonArray? FirstToolList(JsonNode? node) => node switch
-        {
-            JsonObject obj when obj["tools"] is JsonArray tools => tools,
-            JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
-            JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
-            _ => null
-        };
     }
+
+    // A layout may name a tool this build does not have.
+    [AvaloniaTest]
+    public async Task A_layout_naming_tools_this_build_lacks_opens_the_other_tools()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("preset-unknown-tool", 1920, 1080);
+        string[] expected = ToolExtensionNames(editor);
+        JsonObject layout = editor.DockHost.CaptureLayout();
+        JsonArray tools = FirstToolList(layout)!;
+        foreach (string name in (string[])
+                 [
+                     "[Beutl.Editor.Components].AiWorkspaceTab:AiWorkspaceTabExtension",
+                     "[Beutl].Services.PrimitiveImpls:AiWorkspaceTabExtension",
+                 ])
+        {
+            tools.Insert(0, new JsonObject
+            {
+                ["$type"] = "tool",
+                ["extension"] = new JsonObject { ["$type"] = name }
+            });
+        }
+
+        Assert.That(editor.DockHost.ApplyLayout(layout), Is.True);
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(ToolExtensionNames(editor), Is.EquivalentTo(expected));
+    }
+
+    private static JsonArray? FirstToolList(JsonNode? node) => node switch
+    {
+        JsonObject obj when obj["tools"] is JsonArray tools => tools,
+        JsonObject obj => obj.Select(pair => FirstToolList(pair.Value)).FirstOrDefault(found => found is not null),
+        JsonArray array => array.Select(FirstToolList).FirstOrDefault(found => found is not null),
+        _ => null
+    };
 
     [AvaloniaTest]
     public async Task A_layout_from_an_incompatible_version_is_refused()

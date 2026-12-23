@@ -105,21 +105,11 @@ public sealed partial class MainViewModel : BasePageViewModel
         _editorService.FrameCacheBudget = app.FrameCacheBudget;
         _ = new ProjectThumbnailService(_projectService, _editorService, _versionControl);
         _editorService.ApiApplication = _beutlClients;
-        // Agents generate with the signed-in account and the AI nodes' executor.
-        _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, new AgentHostAiBackend(
-            app.AiRequestRecoveryContext,
-            _beutlClients.GetResource<IAiEntitlementService>(),
-            _beutlClients.GetResource<IAiOperationAvailabilityService>(),
-            _beutlClients.GetResource<IAiTranscriptionService>(),
-            CreateGenerativeModelCatalog,
-            CreateGenerativeNodeExecutor,
-            _beutlClients.GetResource<IAiModelCatalogService>(), AppServices.GetRequiredService<DecoderRegistry>(),
-            _beutlClients.GetResource<IAiJobClient>()), _app.SessionId);
+        _agentHostEndpoint = new AgentHostEndpoint(_projectService, _editorService, _app.SessionId);
         _editorService.AgentHost = _agentHostEndpoint;
         _editorService.BrowserSettingsHost = new BrowserSettingsHost(CreateSettingsDialog);
         _editorService.StorageProviders = new Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry(
             new BeutlStorageProvider(notifications, _beutlClients, CreateSettingsDialog));
-        _editorService.AiWorkspaceHost = this;
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentWorkspaceHost = _agentWorkspaceHost = new BeutlAgentWorkspaceHost(
             app.AgentRuntimeManager, _agentHostEndpoint, Configuration.AiAgentConfig, beutlHome, CreateSettingsDialog,
@@ -159,9 +149,6 @@ public sealed partial class MainViewModel : BasePageViewModel
             _editorService,
             _agentHostEndpoint,
             _beutlClients.AuthenticatedUser,
-            _beutlClients.GetResource<IAiJobMonitor>().Snapshot,
-            _beutlClients.GetResource<IAiJobKindRegistry>(),
-            app.OpenAiJobCenter,
             AppServices.GetRequiredService<AppUpdateController>().Status,
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
             agentWorkspaceHost.ThreadSessions.RunningCount,
@@ -200,6 +187,13 @@ public sealed partial class MainViewModel : BasePageViewModel
     // Exposed so views bound to this composition root (MainView, MacWindow) can read the
     // injected singletons via their DataContext.
     internal ProjectService ProjectService => _projectService;
+
+    // A hosted repository deleted through one project list of this window, so the others stop listing it: each
+    // lists the repositories it fetched itself.
+    internal event Action<RecentProjectsFeed, Guid>? HostedRepositoryDeleted;
+
+    internal void PublishHostedRepositoryDeleted(RecentProjectsFeed sender, Guid repositoryId)
+        => HostedRepositoryDeleted?.Invoke(sender, repositoryId);
 
     internal EditorService EditorService => _editorService;
 
@@ -285,7 +279,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 // Suspended before anything is awaited, so no edit lands between the request and the copy.
                 guards.Push(workspace.SuspendEditors());
                 if (shown is not null && project.Uri is { IsFile: true } projectUri)
-                    await ProjectThumbnailService.CaptureAndSaveAsync(shown, projectUri.LocalPath, cancellationToken);
+                    await ProjectThumbnailService.CaptureAndSaveAsync(
+                        shown, projectUri.LocalPath, _projectService.Sessions.Ledger, cancellationToken);
 
                 guards.Push(await workspace.BeginProjectFileWriteAsync(cancellationToken));
                 foreach (EditViewModel editor in editors)
@@ -373,7 +368,6 @@ public sealed partial class MainViewModel : BasePageViewModel
         return new SettingsDialogViewModel(Services,
             _beutlClients,
             ExtensionProvider,
-            _app.AiPlanCoordinator,
             VersionControl.RequestIdentityAsync,
             _agentWorkspaceHost.RefreshProviders,
             _editorService);

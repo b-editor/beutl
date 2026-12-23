@@ -4,10 +4,8 @@ using System.Reactive.Linq;
 using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Observers;
-using Beutl.Editor.Services.AI;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
 using Beutl.Html;
@@ -18,7 +16,6 @@ using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Beutl.Services;
-using Beutl.Services.AI;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.Tools;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +27,7 @@ using Dispatcher = Avalonia.Threading.Dispatcher;
 namespace Beutl.ViewModels;
 
 public sealed partial class EditViewModel
-    : ISavableEditorContext, IUndoRedoEditorContext, IAiJobResultEditorContext, ISupportAutoSaveEditorContext,
+    : ISavableEditorContext, IUndoRedoEditorContext, ISupportAutoSaveEditorContext,
         IPreviewRenderQuality, IFrameCacheInvalidator, IHistoryNavigator
 {
     private readonly ILogger _logger = Log.CreateLogger<EditViewModel>();
@@ -243,6 +240,7 @@ public sealed partial class EditViewModel
         var sequenceGenerator = new OperationSequenceGenerator();
         var observer = new CoreObjectOperationObserver(null, Scene, sequenceGenerator)
             .DisposeWith(_disposables);
+        _operations = observer.Operations;
         // Each operation as it happens, not at the commit: a query between commits must see it too.
         _mediaReferences = new MediaReferenceIndex(Scene);
         observer.Operations.Subscribe(_mediaReferences.Invalidate)
@@ -359,21 +357,6 @@ public sealed partial class EditViewModel
 
     public Scene Scene { get; private set; }
 
-    Scene IAiJobResultEditorContext.Scene => Scene;
-
-    MediaTime IAiJobResultEditorContext.CurrentTime => Player.CurrentFrame.Value;
-
-    IElementAdder IAiJobResultEditorContext.ElementAdder => _elementAdder;
-
-    int IAiJobResultEditorContext.GetNextLayer(MediaTime start)
-    {
-        return Scene.Children
-            .Where(item => item.Start.Value <= start && start < item.Range.End)
-            .Select(item => item.ZIndex.Value)
-            .DefaultIfEmpty(-1)
-            .Max() + 1;
-    }
-
     // Host services injected from the composition root via EditorExtension.TryCreateContext;
     // exposed so editor-scoped view models (DockHost, output, property editors) can reach them.
     public Beutl.Api.Services.ExtensionProvider ExtensionProvider { get; }
@@ -483,15 +466,7 @@ public sealed partial class EditViewModel
             Cleanup(() => _editorSelection.Select(null));
             // Player を破棄する前にイベント購読を外し、Subject 破棄後の OnNext を抑止する。
             Cleanup(DisposeCommandStateNotifier);
-            // Tool contexts can own paid-AI operations that still publish through the editor.
-            // Cancel and drain them before retiring element handlers and the player.
-            AiWorkspaceViewModel[] aiWorkspaces = [];
-            Cleanup(() => aiWorkspaces = DockHost.Factory.EnumerateTools()
-                .Select(static tool => tool.ToolContext)
-                .OfType<AiWorkspaceViewModel>()
-                .ToArray());
             Cleanup(DockHost.Dispose);
-            await Task.WhenAll(aiWorkspaces.Select(workspace => CleanupAsync(workspace.DisposeAsync).AsTask()));
             // Retire and cancel UI-initiated element operations before waiting for handler leases.
             // Awaiting yields the UI thread so cancellation continuations can release those leases.
             await CleanupAsync(_elementAdder.DisposeAsync);
@@ -505,7 +480,7 @@ public sealed partial class EditViewModel
             Player = null!;
             BufferStatus = null!;
 
-            // Closing the editor discards every live and redoable owner of unsaved sidecars and AI
+            // Closing the editor discards every live and redoable owner of unsaved sidecars and
             // resources, so its scene-scoped temporary directory must not survive the tab.
             Cleanup(() => UnsavedSceneStorage.Cleanup(scene.Id.Value));
             Scene = null!;

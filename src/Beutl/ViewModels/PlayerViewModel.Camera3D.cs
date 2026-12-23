@@ -186,11 +186,11 @@ public partial class PlayerViewModel
 
         if (_active3DScene is not null)
         {
-            _active3DScene.GizmoTarget.Value = null;
-            _active3DScene.GizmoTargets.Value = null;
-            _active3DScene.GizmoLight.Value = null;
-            _active3DScene.GizmoMode.Value = GizmoMode.None;
-            _active3DScene.PreviewCameraOverride.Value = null;
+            SetPreviewState(_active3DScene.GizmoTarget, null);
+            SetPreviewState(_active3DScene.GizmoTargets, null);
+            SetPreviewState(_active3DScene.GizmoLight, null);
+            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
+            SetPreviewState(_active3DScene.PreviewCameraOverride, null);
         }
 
         _active3DScene = scene;
@@ -206,10 +206,10 @@ public partial class PlayerViewModel
     {
         if (_active3DScene is not null && !ReferenceEquals(_active3DScene, scene))
         {
-            _active3DScene.GizmoTarget.Value = null;
-            _active3DScene.GizmoTargets.Value = null;
-            _active3DScene.GizmoLight.Value = null;
-            _active3DScene.GizmoMode.Value = GizmoMode.None;
+            SetPreviewState(_active3DScene.GizmoTarget, null);
+            SetPreviewState(_active3DScene.GizmoTargets, null);
+            SetPreviewState(_active3DScene.GizmoLight, null);
+            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
         }
 
         _active3DScene = scene;
@@ -217,7 +217,7 @@ public partial class PlayerViewModel
         _selected3DLight = null;
         if (scene is not null)
         {
-            scene.GizmoLight.Value = null;
+            SetPreviewState(scene.GizmoLight, null);
         }
 
         foreach (Object3D obj in objects)
@@ -234,18 +234,18 @@ public partial class PlayerViewModel
         {
             if (_selected3DObjects.Count > 0 && _primarySelected3DObject is not null)
             {
-                scene.GizmoTarget.Value = _primarySelected3DObject.Id.Value;
-                scene.GizmoTargets.Value = _selected3DObjects.Count > 1
+                SetPreviewState(scene.GizmoTarget, _primarySelected3DObject.Id.Value);
+                SetPreviewState(scene.GizmoTargets, _selected3DObjects.Count > 1
                     ? _selected3DObjects.Select(static o => o.Id.Value).ToArray()
-                    : null;
-                scene.GizmoMode.Value = SelectedGizmoMode.Value;
-                scene.GizmoSpace.Value = SelectedGizmoSpace.Value;
+                    : null);
+                SetPreviewState(scene.GizmoMode, SelectedGizmoMode.Value);
+                SetPreviewState(scene.GizmoSpace, SelectedGizmoSpace.Value);
             }
             else
             {
-                scene.GizmoTarget.Value = null;
-                scene.GizmoTargets.Value = null;
-                scene.GizmoMode.Value = GizmoMode.None;
+                SetPreviewState(scene.GizmoTarget, null);
+                SetPreviewState(scene.GizmoTargets, null);
+                SetPreviewState(scene.GizmoMode, GizmoMode.None);
             }
         }
 
@@ -257,10 +257,10 @@ public partial class PlayerViewModel
     {
         if (_active3DScene is not null && !ReferenceEquals(_active3DScene, scene))
         {
-            _active3DScene.GizmoTarget.Value = null;
-            _active3DScene.GizmoTargets.Value = null;
-            _active3DScene.GizmoLight.Value = null;
-            _active3DScene.GizmoMode.Value = GizmoMode.None;
+            SetPreviewState(_active3DScene.GizmoTarget, null);
+            SetPreviewState(_active3DScene.GizmoTargets, null);
+            SetPreviewState(_active3DScene.GizmoLight, null);
+            SetPreviewState(_active3DScene.GizmoMode, GizmoMode.None);
         }
 
         _active3DScene = scene;
@@ -268,11 +268,11 @@ public partial class PlayerViewModel
         _primarySelected3DObject = null;
         _selected3DLight = light;
 
-        scene.GizmoTarget.Value = null;
-        scene.GizmoTargets.Value = null;
-        scene.GizmoLight.Value = light.Id.Value;
-        scene.GizmoMode.Value = ActiveGizmoMode;
-        scene.GizmoSpace.Value = SelectedGizmoSpace.Value;
+        SetPreviewState(scene.GizmoTarget, null);
+        SetPreviewState(scene.GizmoTargets, null);
+        SetPreviewState(scene.GizmoLight, light.Id.Value);
+        SetPreviewState(scene.GizmoMode, ActiveGizmoMode);
+        SetPreviewState(scene.GizmoSpace, SelectedGizmoSpace.Value);
         UpdateProjectionState(scene);
         UpdateSelectionState();
     }
@@ -800,6 +800,7 @@ public partial class PlayerViewModel
             {
                 perspective.Position.Value = newPos;
                 perspective.Target.Value = newTarget;
+                InvalidateElementFrames(scene.PreviewCameraOverride);
                 return true;
             }
 
@@ -835,6 +836,7 @@ public partial class PlayerViewModel
                 ortho.Width.Value = newWidth;
                 if (newFar > far)
                     ortho.FarPlane.Value = newFar;
+                InvalidateElementFrames(scene.PreviewCameraOverride);
                 return true;
             }
 
@@ -862,7 +864,7 @@ public partial class PlayerViewModel
         _active3DScene = scene;
         if (scene.PreviewCameraOverride.Value is not null)
         {
-            scene.PreviewCameraOverride.Value = null;
+            SetPreviewState(scene.PreviewCameraOverride, null);
             _activeOrthoPreset = null;
             UpdateProjectionState(scene);
             return true;
@@ -903,7 +905,7 @@ public partial class PlayerViewModel
         previewOrtho.Width.Value = orthoWidth;
 
         _activeOrthoPreset = null;
-        scene.PreviewCameraOverride.Value = previewOrtho;
+        SetPreviewState(scene.PreviewCameraOverride, previewOrtho);
         UpdateProjectionState(scene);
         return true;
     }
@@ -978,6 +980,8 @@ public partial class PlayerViewModel
         _activeOrthoPreset = preset;
         if (!ReferenceEquals(scene.PreviewCameraOverride.Value, previewOrtho))
             scene.PreviewCameraOverride.Value = previewOrtho;
+        // The preset can have written the camera the scene already holds, which leaves the property as it was.
+        InvalidateElementFrames(scene.PreviewCameraOverride);
         UpdateProjectionState(scene);
         return true;
     }
@@ -1057,7 +1061,7 @@ public partial class PlayerViewModel
                      .OfType<Scene3D>()
                      .Where(static s => s.GizmoTarget.Value.HasValue || s.GizmoLight.Value.HasValue))
         {
-            scene3D.GizmoSpace.Value = space;
+            SetPreviewState(scene3D.GizmoSpace, space);
         }
     }
 
@@ -1108,6 +1112,17 @@ public partial class PlayerViewModel
             ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
     }
 
+    // The preview camera, the gizmo and the light markers are drawn into the frame but never recorded, so nothing else
+    // drops the cached frames that show them.
+    internal void SetPreviewState<T>(IProperty<T> property, T value)
+    {
+        if (EqualityComparer<T>.Default.Equals(property.Value, value))
+            return;
+
+        property.Value = value;
+        InvalidateElementFrames(property);
+    }
+
     private bool ApplyVector3Delta(IProperty<Vector3> property, Vector3 delta, Vector3 currentValue)
     {
         if (Scene is null)
@@ -1116,16 +1131,23 @@ public partial class PlayerViewModel
             return false;
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
+        WriteVector3Delta(edited, delta, currentValue);
+        // A preview is not recorded, so nothing else drops the frames of what it wrote, or of what follows it.
+        InvalidateElementFrames(edited);
         if (!ReferenceEquals(edited, property))
             InvalidateElementFrames(property);
+        return true;
+    }
 
-        Rational rate = Scene.GetFrameRate();
+    private void WriteVector3Delta(IProperty<Vector3> edited, Vector3 delta, Vector3 currentValue)
+    {
+        Rational rate = Scene!.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
 
         if (edited.GetPropertyAnimation() is IComponentAnimation<Vector3> components)
         {
             components.TransformValues(value => value + delta, globalKeyTime);
-            return true;
+            return;
         }
 
         if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<Vector3> animation)
@@ -1134,7 +1156,7 @@ public partial class PlayerViewModel
             if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<Vector3> atFrame)
             {
                 atFrame.Value.Value += delta;
-                return true;
+                return;
             }
 
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
@@ -1142,12 +1164,11 @@ public partial class PlayerViewModel
             {
                 if (prev is KeyFrame<Vector3> p) p.Value.Value += delta;
                 if (next is KeyFrame<Vector3> n) n.Value.Value += delta;
-                return true;
+                return;
             }
         }
 
         edited.Value = currentValue + delta;
-        return true;
     }
 
     private bool ApplyScalarDelta(IProperty<float> property, float delta, float currentValue)
@@ -1158,10 +1179,17 @@ public partial class PlayerViewModel
             return false;
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
+        WriteScalarDelta(edited, delta, currentValue);
+        // A preview is not recorded, so nothing else drops the frames of what it wrote, or of what follows it.
+        InvalidateElementFrames(edited);
         if (!ReferenceEquals(edited, property))
             InvalidateElementFrames(property);
+        return true;
+    }
 
-        Rational rate = Scene.GetFrameRate();
+    private void WriteScalarDelta(IProperty<float> edited, float delta, float currentValue)
+    {
+        Rational rate = Scene!.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
 
         if (edited.GetKeyFrameAnimation() is KeyFrameAnimation<float> animation)
@@ -1170,7 +1198,7 @@ public partial class PlayerViewModel
             if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<float> atFrame)
             {
                 atFrame.Value.Value += delta;
-                return true;
+                return;
             }
 
             (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
@@ -1178,12 +1206,11 @@ public partial class PlayerViewModel
             {
                 if (prev is KeyFrame<float> p) p.Value.Value += delta;
                 if (next is KeyFrame<float> n) n.Value.Value += delta;
-                return true;
+                return;
             }
         }
 
         edited.Value = currentValue + delta;
-        return true;
     }
 
     private sealed record SelectionTransformItem(

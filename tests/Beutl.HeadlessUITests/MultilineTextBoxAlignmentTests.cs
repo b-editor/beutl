@@ -9,7 +9,7 @@ using Beutl.Testing.Headless;
 namespace Beutl.HeadlessUITests;
 
 // Beutl.Controls/Styles.axaml centers a TextBox's text vertically. That suits a single line, but a taller
-// box that accepts Return (an AI prompt, a marker note) then shows its first line, or its placeholder,
+// box that accepts Return (a prompt, a marker note) then shows its first line, or its placeholder,
 // floating in the middle. Such a box starts its text at the top, where a single-line box shows its line.
 [TestFixture]
 public class MultilineTextBoxAlignmentTests

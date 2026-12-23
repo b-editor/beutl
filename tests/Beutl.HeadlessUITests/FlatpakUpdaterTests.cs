@@ -6,7 +6,6 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Api.Clients;
 using Beutl.Configuration;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;

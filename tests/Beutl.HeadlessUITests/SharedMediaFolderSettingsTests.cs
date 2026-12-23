@@ -1089,7 +1089,7 @@ public sealed class SharedMediaFolderSettingsTests
                 Assert.That(viewModel.HostedListState.Value, Is.TypeOf<HostedListState.Idle>());
             });
 
-            AiTestSupport.SetAuthenticatedUser(api.Application, "owner");
+            AccountTestSupport.SetAuthenticatedUser(api.Application, "owner");
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => listCalls == 1
                     && viewModel.HostedMediaFolderRows.Count == 1
@@ -1097,7 +1097,7 @@ public sealed class SharedMediaFolderSettingsTests
                 message: "The hosted rows did not appear after signing in.");
             Assert.That(viewModel.HostedMediaFolderRows.Select(row => row.Name), Is.EqualTo(new[] { "footage" }));
 
-            AiTestSupport.SetAuthenticatedUser(api.Application, null);
+            AccountTestSupport.SetAuthenticatedUser(api.Application, null);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => viewModel.HostedMediaFolderRows.Count == 0,
                 message: "The hosted rows did not clear after signing out.");
@@ -2120,7 +2120,7 @@ public sealed class SharedMediaFolderSettingsTests
                 () => listCalls == 1 && viewModel.HostedListState.Value is HostedListState.Loading,
                 message: "The hosted list was not requested.");
 
-            AiTestSupport.SetAuthenticatedUser(api.Application, null);
+            AccountTestSupport.SetAuthenticatedUser(api.Application, null);
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => viewModel.HostedListState.Value is HostedListState.Idle,
                 message: "Signing out did not end the loading state.");

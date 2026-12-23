@@ -557,12 +557,6 @@ Uygulamayı yeniden başlatmak istiyor musunuz?</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Bu öğeyi yeniden adlandırmadan veya silmeden önce düzenleyicideki dosyaları kapatın.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Yazıya dökme sonucu kullanılamadı. Yeniden denemek aynı ücretli isteği korur. Yeni bir istek başlatmak için bu sonucu atabilirsiniz; sonraki yazıya dökme yeniden ücretlendirilebilir.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Kullanılamayan sonucu at</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Bu projenin klasörü ve içindeki her şey kalıcı olarak silinsin mi? Bu işlem geri alınamaz.</value>
   </data>

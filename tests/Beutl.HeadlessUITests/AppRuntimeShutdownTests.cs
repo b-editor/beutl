@@ -4,7 +4,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
@@ -75,7 +74,6 @@ public sealed class AppRuntimeShutdownTests
         await using Harness harness = await Harness.StartAsync();
         TaskCompletionSource drain = harness.Hold();
         MainViewModel first = harness.OpenWindow("first", () => drain.Task), second = harness.OpenWindow("second");
-        OnAiRecoveryReleased(harness.App, () => harness.Log.Add("AI recovery released"));
         // Both closes are under way before either window has gone.
         Harness.OpenEditedScene(first);
         Harness.OpenEditedScene(second);
@@ -98,7 +96,7 @@ public sealed class AppRuntimeShutdownTests
         drain.SetResult();
         await second.WaitForDisposalAsync().WaitAsync(s_timeout);
 
-        Assert.That(harness.Log, Is.EqualTo(new[] { "first drained", "second drained", "AI recovery released", "hand-off" }));
+        Assert.That(harness.Log, Is.EqualTo(new[] { "first drained", "second drained", "hand-off" }));
     }
 
     [AvaloniaTest]
@@ -126,7 +124,7 @@ public sealed class AppRuntimeShutdownTests
     {
         await using Harness harness = await Harness.StartAsync();
         MainViewModel window = harness.OpenWindow("first");
-        OnAiRecoveryReleased(harness.App, () => throw new IOException("cleanup failed"));
+        FailToReleaseProjectPalettes(harness.App);
 
         await CloseAsync(window);
 
@@ -465,19 +463,12 @@ public sealed class AppRuntimeShutdownTests
         }
     }
 
-    private static void OnAiRecoveryReleased(AppRuntime app, Action action)
-    {
-        ref IDisposable? subscription = ref GetIdentitySubscription(app.AiRequestRecoveryContext);
-        IDisposable? original = subscription;
-        subscription = Disposable.Create(() =>
-        {
-            original?.Dispose();
-            action();
-        });
-    }
+    // The last window releases the project palettes among the steps that shut down what the windows share.
+    private static void FailToReleaseProjectPalettes(AppRuntime app)
+        => GetProjectPalettes(app).Disposable = Disposable.Create(() => throw new IOException("cleanup failed"));
 
-    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_identitySubscription")]
-    private static extern ref IDisposable? GetIdentitySubscription(AiRequestRecoveryContext context);
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_projectPalettes")]
+    private static extern ref SerialDisposable GetProjectPalettes(AppRuntime app);
 
     // What starting Beutl does, so that the lifetime knows the windows opened from here on.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "BeforeInit")]
@@ -624,7 +615,7 @@ public sealed class AppRuntimeShutdownTests
         }
     }
 
-    // An editor whose disposal takes as long as drain, as one does that cancels its AI work and waits for it.
+    // An editor whose disposal takes as long as drain, as one does that cancels its background work and waits for it.
     private sealed class DrainingEditor(Func<Task> drain) : IEditorContext
     {
         public CoreObject Object { get; } = new Scene();

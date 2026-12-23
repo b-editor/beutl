@@ -9,8 +9,8 @@ using Beutl.Serialization;
 namespace Beutl.NodeGraph.Nodes;
 
 /// <summary>
-/// Draws another scene at the absolute moment its time input names, as the video node draws a clip. Its output is an ordinary picture: it can be transformed, filtered
-/// or handed to an AI node, which captures it as it looks when the AI nodes run.
+/// Draws another scene at the absolute moment its time input names, as the video node draws a clip. Its output is an ordinary picture: it can be transformed or
+/// filtered.
 /// </summary>
 public partial class SceneNode : GraphNode
 {

@@ -288,6 +288,31 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
             Assert.That(File.ReadAllText(Path.Combine(MaterialsDirectoryOf(name), "a.png")), Is.EqualTo("old"));
     }
 
+    [Test]
+    public void RemovingPublishedVersion_ReportsFailure_WhileTheOwnerFileCannotBeRead()
+    {
+        const string name = "Beutl.Package.DataTest.DowngradeRetry";
+        var oldId = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
+        var newId = new PackageIdentity(name, NuGetVersion.Parse("2.0.0"));
+        LocalPackage old = CreateDataPackage(name, [PackageKinds.MaterialTag], "1.0.0", [("materials/a.png", "old")]);
+        LocalPackage current = CreateDataPackage(name, [PackageKinds.MaterialTag], "2.0.0", [("materials/a.png", "new")]);
+        WriteNuspec(old, PackageKinds.MaterialTag);
+        RestoreRegistrations(oldId, newId);
+        _installer.InstallDataPackage(current);
+        string payload = Path.Combine(MaterialsDirectoryOf(name), "a.png");
+
+        using (HoldOwnerFile(MaterialsDirectoryOf(name)))
+            Assert.That(RemovePackage(false, newId, current.InstalledPath!, 0), Is.Not.Empty);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_repository.ExistsPackage(newId), Is.True);
+            Assert.That(File.ReadAllText(payload), Is.EqualTo("new"));
+        });
+
+        Assert.That(RemovePackage(false, newId, current.InstalledPath!, 0), Is.Empty);
+        Assert.That(File.ReadAllText(payload), Is.EqualTo("old"));
+    }
+
     [TestCase(new[] { PackageKinds.MaterialTag }, PackageKind.Material)]
     [TestCase(new[] { "fonts", PackageKinds.TemplateTag }, PackageKind.Template)]
     [TestCase(new[] { "blur", "effect" }, PackageKind.Extension)]
@@ -474,14 +499,14 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     }
 
     [Test]
-    public void UninstallDataPackage_KeepsReportingFailure_WhileThePayloadCannotBeRemoved()
+    public void UninstallDataPackage_KeepsReportingFailure_WhileThePayloadCannotBeRemoved([Values] bool holdsOwnerFile)
     {
         const string Name = "Beutl.Package.DataTest.Undeletable";
         LocalPackage materials = CreateDataPackage(Name, PackageKinds.MaterialTag, ("materials/a.png", "png"));
         _installer.InstallDataPackage(materials);
 
         string payload = MaterialsDirectoryOf(Name);
-        using (BlockDeletion(payload))
+        using (holdsOwnerFile ? HoldOwnerFile(payload) : BlockDeletion(payload))
         {
             Assert.Multiple(() =>
             {
@@ -511,6 +536,10 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         File.SetUnixFileMode(directory, original & ~UnixFileMode.UserWrite);
         return new UnixModeRestore(directory, original);
     }
+
+    // As another program does for a moment: nobody else can read which package owns the directory.
+    private static FileStream HoldOwnerFile(string directory)
+        => File.Open(Path.Combine(directory, ".beutl-package-owner"), FileMode.Open, FileAccess.Read, FileShare.None);
 
     [UnsupportedOSPlatform("windows")]
     private sealed class UnixModeRestore(string directory, UnixFileMode mode) : IDisposable
@@ -568,9 +597,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         });
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void PayloadDeletionFailure_KeepsTheExtractedPackageForARetry(bool clean)
+    [Test]
+    public void PayloadDeletionFailure_KeepsTheExtractedPackageForARetry([Values] bool clean, [Values] bool holdsOwnerFile)
     {
         // PrepareForClean rediscovers candidates from extracted package directories, and
         // UninstallViewModel keys its failure state off FailedPackages, so a payload that
@@ -582,7 +610,8 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         _repository.UpgradePackagesAndDeferNotifications(identity)();
 
         IReadOnlyList<string> failures;
-        using (BlockDeletion(MaterialsDirectoryOf(Name)))
+        string payload = MaterialsDirectoryOf(Name);
+        using (holdsOwnerFile ? HoldOwnerFile(payload) : BlockDeletion(payload))
         {
             failures = RemovePackage(clean, identity, package.InstalledPath!, 0);
         }
@@ -712,7 +741,7 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
     }
 
     [Test]
-    public void TypeChange_DoesNotForgetAnUnverifiableLegacyPayload()
+    public void TypeChange_DoesNotForgetAPayloadWhoseOwnerIsUnknown([Values] bool holdsOwnerFile)
     {
         const string name = "Beutl.Package.DataTest.LegacyTypeChange";
         var oldIdentity = new PackageIdentity(name, NuGetVersion.Parse("1.0.0"));
@@ -720,8 +749,12 @@ public partial class PackageInstallerDataTests : PackageInstallerFixture
         LocalPackage old = CreateDataPackage(name, PackageKinds.MaterialTag, ("materials/item.txt", "legacy"));
         _repository.UpgradePackagesAndDeferNotifications(oldIdentity)();
         _installer.InstallDataPackage(old);
-        File.Delete(Path.Combine(MaterialsDirectoryOf(name), ".beutl-package-owner"));
-        Directory.Delete(old.InstalledPath!, true);
+        using FileStream? held = holdsOwnerFile ? HoldOwnerFile(MaterialsDirectoryOf(name)) : null;
+        if (!holdsOwnerFile)
+        {
+            File.Delete(Path.Combine(MaterialsDirectoryOf(name), ".beutl-package-owner"));
+            Directory.Delete(old.InstalledPath!, true);
+        }
 
         LocalPackage extension = CreateDataPackage(name, "effects", "2.0.0", []);
         using var deployment = _installer.PrepareDataPackage(extension, CancellationToken.None);

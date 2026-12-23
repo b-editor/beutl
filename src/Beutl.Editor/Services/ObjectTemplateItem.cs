@@ -1,6 +1,5 @@
 ﻿using System.Buffers.Binary;
 using System.Text.Json.Nodes;
-using Beutl.NodeGraph.Generative;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -67,7 +66,7 @@ public sealed class ObjectTemplateItem(
                 return null;
             }
 
-            // The property editors apply instances as they are, so each gets its own Ids and AI request keys.
+            // The property editors apply instances as they are, so each gets its own Ids and renewed state.
             ObjectRegenerator.Regenerate(instance, instance.GetType(), out ICoreSerializable copy);
             return copy;
         }
@@ -84,10 +83,6 @@ public sealed class ObjectTemplateItem(
         Type actual = obj.GetType();
         (Type baseType, string format) = ObjectTemplateCategoryResolver.Resolve(actual);
         JsonObject json = CoreSerializer.SerializeToJsonObject(obj);
-        // A template is the workflow, as a group node template is: the AI results of the project it came from
-        // and the request key they were bought with stay behind.
-        GenerativeNode.StripResults(json);
-
         return new ObjectTemplateItem(Guid.NewGuid(), baseType, actual, json, name, format, null);
     }
 

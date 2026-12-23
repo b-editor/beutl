@@ -298,10 +298,11 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 break;
             case AgentToolCallCompleted completed:
                 var completedTool = GetTool(completed, completed.ToolCallId, completed.ParentToolCallId);
-                completedTool.Complete(completed);
+                var promotedSurface = completedTool.Complete(completed);
                 UpdateGrouping(completedTool);
                 RecordToolActivity(completed, completedTool, completed.ParentToolCallId);
-                RecordPromotedSurface(completed, completedTool);
+                if (promotedSurface is not null)
+                    RecordPromotedSurface(completed, promotedSurface);
                 break;
             case AgentTurnPhaseChanged phase:
                 ChangePhase(phase, phase.Phase, phase.ToolName);
@@ -528,23 +529,16 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         }
     }
 
-    private void RecordPromotedSurface(AgentToolCallCompleted completed, AgentToolItem tool)
+    private void RecordPromotedSurface(AgentToolCallCompleted completed, AgentUiSurface surface)
     {
-        if (!tool.IsSuccessful || completed.ParentToolCallId is not null || tool.Parent is not null)
-            return;
-
-        var match = AgentToolSurfaces.TryAdapt(tool.ToolName, tool.ServerName, tool.Output);
-        if (match is not { PromoteToTimeline: true })
-            return;
-
         var key = (completed.TurnId, completed.ToolCallId);
         if (_surfaces.TryGetValue(key, out var existing))
         {
-            existing.UpdateSurface(match.Surface);
+            existing.UpdateSurface(surface);
             return;
         }
 
-        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, match.Surface, _projectDirectory);
+        var item = new AgentSurfaceItem(completed.TurnId, completed.ToolCallId, surface, _projectDirectory);
         _surfaces[key] = item;
         _timeline.Add(item);
     }

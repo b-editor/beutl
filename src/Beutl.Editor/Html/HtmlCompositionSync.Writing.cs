@@ -120,7 +120,7 @@ internal sealed partial class HtmlCompositionSync
         // element that follows the file, and not for a trim of a copy, which would write the length of the element that follows.
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
 
-        List<HtmlClipEdit> edits = BuildEdits(plan, tied, dirty, out List<MediaFollow> follows);
+        List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
         HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
         string result = written.Text;
         var problems = new List<string>(written.Problems);
@@ -204,6 +204,7 @@ internal sealed partial class HtmlCompositionSync
     private sealed record MediaFollow(Element Element, double MediaStart, double PlaybackRate);
 
     private List<HtmlClipEdit> BuildEdits(
+        Placement placement,
         HtmlCompositionPlan plan,
         List<HtmlCompositionElements.TiedElement> tied,
         Dictionary<string, DirtyKinds> dirty,
@@ -211,9 +212,7 @@ internal sealed partial class HtmlCompositionSync
     {
         follows = [];
         HtmlComposition composition = plan.Composition;
-        int? pageLayer = tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value;
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries = FindPrimaries(composition, tied);
-        pageLayer ??= primaries.Count == 0 ? 0 : primaries.Values.Min(t => t.Element.ZIndex.Value) - 1;
 
         var edits = new Dictionary<string, HtmlClipEdit>(StringComparer.Ordinal);
         HtmlClipEdit Edit(string id) => edits.TryGetValue(id, out HtmlClipEdit? e) ? e : edits[id] = new HtmlClipEdit(id);
@@ -273,7 +272,7 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        AddLayerEdits(composition, primaries, pageLayer.Value, dirty, edits);
+        AddLayerEdits(composition, primaries, FindPageLayer(placement, tied), dirty, edits);
         return [.. edits.Values];
     }
 

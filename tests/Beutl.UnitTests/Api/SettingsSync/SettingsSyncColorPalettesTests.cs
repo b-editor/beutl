@@ -10,17 +10,17 @@ namespace Beutl.UnitTests.Api.SettingsSync;
 [TestFixture]
 public sealed class SettingsSyncColorPalettesTests
 {
-    private const string Account = SettingsSyncLibraryTestWorld.Account;
-    private const string ColorPalettes = SettingsSyncLibraryTestWorld.ColorPalettes;
+    private const string Account = SettingsSyncColorPalettesTestWorld.Account;
+    private const string ColorPalettes = SettingsSyncColorPalettesTestWorld.ColorPalettes;
 
     private static readonly ColorPalette s_brand = new("Brand", [new PaletteColor(0xFF112233, "Ink"), new PaletteColor(0xFF445566)]);
     private static readonly ColorPalette s_skin = new("Skin tones", [new PaletteColor(0xFFE0AC69)]);
     private static readonly ColorPalette s_neon = new("Neon", [new PaletteColor(0xFF39FF14, "Green")]);
 
-    private SettingsSyncLibraryTestWorld _world = null!;
+    private SettingsSyncColorPalettesTestWorld _world = null!;
 
     [SetUp]
-    public void SetUp() => _world = new SettingsSyncLibraryTestWorld();
+    public void SetUp() => _world = new SettingsSyncColorPalettesTestWorld();
 
     [TearDown]
     public void TearDown() => _world.Dispose();
@@ -29,10 +29,10 @@ public sealed class SettingsSyncColorPalettesTests
     [Test]
     public async Task When_two_environments_change_the_palettes_the_later_syncs_list_wins()
     {
-        SettingsSyncLibraryTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.AddPalette(PaletteScope.User, s_brand);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        SettingsSyncLibraryTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
+        SettingsSyncColorPalettesTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
 
         first.Palettes.AddPalette(PaletteScope.User, s_skin);
@@ -59,11 +59,11 @@ public sealed class SettingsSyncColorPalettesTests
     public async Task Turning_sync_on_appends_the_palettes_the_cloud_lacks_whatever_the_choice(bool replaceCloud)
     {
         SettingsSyncEnableChoice choice = replaceCloud ? SettingsSyncEnableChoice.ReplaceCloud : SettingsSyncEnableChoice.UseCloud;
-        SettingsSyncLibraryTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.SetPalettes(PaletteScope.User, [s_brand, s_skin]);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
 
-        SettingsSyncLibraryTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
+        SettingsSyncColorPalettesTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
         // The same name with other colors is another palette; the same name and colors is the cloud's.
         ColorPalette recolored = new("Brand", [new PaletteColor(0xFF000000)]);
         second.Palettes.SetPalettes(PaletteScope.User, [s_skin, recolored, s_neon]);
@@ -86,11 +86,11 @@ public sealed class SettingsSyncColorPalettesTests
         Color red = Color.FromUInt32(0xFFFF0000);
         Color green = Color.FromUInt32(0xFF00FF00);
         Color blue = Color.FromUInt32(0xFF0000FF);
-        SettingsSyncLibraryTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.AddPalette(PaletteScope.User, s_brand);
         first.Palettes.AddRecentColor(red);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        SettingsSyncLibraryTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
+        SettingsSyncColorPalettesTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
         second.Palettes.AddRecentColor(blue);
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
 
@@ -119,10 +119,10 @@ public sealed class SettingsSyncColorPalettesTests
     [Test]
     public async Task An_apply_raises_Changed_saves_the_palettes_and_is_not_recorded()
     {
-        SettingsSyncLibraryTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.AddPalette(PaletteScope.User, s_brand);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        SettingsSyncLibraryTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
+        SettingsSyncColorPalettesTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
         int changes = 0;
         second.Palettes.Changed += (_, _) => changes++;
@@ -154,7 +154,7 @@ public sealed class SettingsSyncColorPalettesTests
     [Test]
     public async Task A_list_changed_while_a_push_is_in_flight_survives_the_apply()
     {
-        SettingsSyncLibraryTestProcess process = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess process = _world.Launch(_world.NewHome(), "PC-1");
         await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
         bool edited = false;
         _world.Server.BeforePut = (_, name) =>
@@ -191,10 +191,10 @@ public sealed class SettingsSyncColorPalettesTests
     [Test]
     public async Task Every_edit_of_the_users_palettes_is_recorded_and_a_projects_palettes_are_not_synced()
     {
-        SettingsSyncLibraryTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
+        SettingsSyncColorPalettesTestProcess first = _world.Launch(_world.NewHome(), "PC-1");
         first.Palettes.SetPalettes(PaletteScope.User, [s_brand, s_skin]);
         await first.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
-        SettingsSyncLibraryTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
+        SettingsSyncColorPalettesTestProcess second = _world.Launch(_world.NewHome(), "PC-2");
         await second.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud);
         var project = new ProjectHost([s_neon]);
         using IDisposable attachment = first.Palettes.AttachProjectHost(project);

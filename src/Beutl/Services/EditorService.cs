@@ -80,7 +80,6 @@ public sealed partial class EditorService
 
     // The asset host of the active project.
     internal ProjectAssetCoordinator? ProjectAssets => ActiveWorkspace.Value.ProjectAssets;
-    internal Beutl.Editor.Components.AiWorkspaceTab.IAiWorkspaceHost? AiWorkspaceHost { get; set; }
     internal Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost? AgentWorkspaceHost { get; set; }
     // The live MCP endpoint of the window.
     internal Beutl.AgentHost.AgentHostEndpoint? AgentHost { get; set; }

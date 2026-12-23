@@ -1,6 +1,5 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Editor.Components.AgentTab;
-using Beutl.Editor.Components.AiWorkspaceTab;
 using Beutl.Editor.Components.AudioVisualizerTab;
 using Beutl.Editor.Components.ChannelMapProperties;
 using Beutl.Editor.Components.ColorGradingProperties;
@@ -73,7 +72,6 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         ColorGradingTabExtension.Instance,
         CurvesTabExtension.Instance,
         ColorGradingPropertiesExtension.Instance,
-        Beutl.Editor.Components.NodeGraphTab.PropertyEditors.GenerativeChoicePropertyExtension.Instance,
         EqualizerPropertiesExtension.Instance,
         CompressorPropertiesExtension.Instance,
         ChannelMapPropertiesExtension.Instance,
@@ -82,7 +80,6 @@ public sealed class LoadPrimitiveExtensionTask : StartupTask
         ScriptEditorExtension.Instance,
         FileBrowserTabExtension.Instance,
         Scene3DTabExtension.Instance,
-        AiWorkspaceTabExtension.Instance,
         AgentTabExtension.Instance,
         HistoryTabExtension.Instance,
         TransitionTabExtension.Instance,

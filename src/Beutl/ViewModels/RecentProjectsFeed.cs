@@ -28,15 +28,12 @@ internal sealed class RecentProjectsFeed : IDisposable
     private static readonly object s_sharedMediaMarkGate = new();
     private static readonly HashSet<(Guid RepositoryId, string AccountId)> s_sharedMediaMarks = [];
 
-    // A hosted repository deleted through one feed, so the others of the same window stop listing it: each feed lists
-    // the repositories it fetched itself. Only a feed that lists hosted repositories listens.
-    private static event Action<RecentProjectsFeed, MainViewModel, Guid>? HostedRepositoryDeleted;
-
     private readonly ObservableCollection<RecentProjectItem> _items;
     private readonly int? _thumbnailDecodeWidth;
     private readonly SemaphoreSlim _remoteThumbnailGate = new(4, 4);
     private ViewConfig? _configuration;
     private MainViewModel? _repositoryOwner;
+    private LoadedProjects? _pictures;
     private HostedRepositoryPickerViewModel? _repositorySource;
     private IDisposable? _repositoriesSubscription;
     private CancellationTokenSource? _repositoryScan;
@@ -61,10 +58,15 @@ internal sealed class RecentProjectsFeed : IDisposable
     public void Bind(ViewConfig? configuration, MainViewModel? owner)
     {
         // Only a feed that lists something takes renewed pictures, so the hidden start screen holds none.
-        if (_configuration is null && configuration is not null)
-            ProjectThumbnailService.Saved += OnThumbnailSaved;
-        else if (_configuration is not null && configuration is null)
-            ProjectThumbnailService.Saved -= OnThumbnailSaved;
+        LoadedProjects? pictures = configuration is null ? null : owner?.ProjectService.Sessions.Ledger;
+        if (!ReferenceEquals(_pictures, pictures))
+        {
+            if (_pictures is not null)
+                _pictures.ThumbnailSaved -= OnThumbnailSaved;
+            if (pictures is not null)
+                pictures.ThumbnailSaved += OnThumbnailSaved;
+            _pictures = pictures;
+        }
 
         _configuration = configuration;
         BindHostedProjects(owner);
@@ -94,7 +96,7 @@ internal sealed class RecentProjectsFeed : IDisposable
         _repositorySource?.Dispose();
         _repositorySource = null;
         if (_repositoryOwner is not null)
-            HostedRepositoryDeleted -= OnHostedRepositoryDeleted;
+            _repositoryOwner.HostedRepositoryDeleted -= OnHostedRepositoryDeleted;
         StopListeningToSharedMediaFolders();
         _repositoryOwner = owner;
         _hostedRepositories = [];
@@ -112,7 +114,7 @@ internal sealed class RecentProjectsFeed : IDisposable
             _sharedMediaFolders = sharedMediaFolders;
             sharedMediaFolders.Changed += OnSharedMediaFoldersChanged;
         }
-        HostedRepositoryDeleted += OnHostedRepositoryDeleted;
+        owner.HostedRepositoryDeleted += OnHostedRepositoryDeleted;
         var source = new HostedRepositoryPickerViewModel(owner._beutlClients, CancellationToken.None);
         _repositorySource = source;
         _repositoriesSubscription = source.Repositories.Subscribe(_ => RefreshHostedProjects());
@@ -311,14 +313,11 @@ internal sealed class RecentProjectsFeed : IDisposable
 
     // Tells the other feeds of the window that repositoryId is gone.
     internal void PublishHostedRepositoryDeleted(Guid repositoryId)
-    {
-        if (_repositoryOwner is { } owner)
-            HostedRepositoryDeleted?.Invoke(this, owner, repositoryId);
-    }
+        => _repositoryOwner?.PublishHostedRepositoryDeleted(this, repositoryId);
 
-    private void OnHostedRepositoryDeleted(RecentProjectsFeed sender, MainViewModel owner, Guid repositoryId)
+    private void OnHostedRepositoryDeleted(RecentProjectsFeed sender, Guid repositoryId)
     {
-        if (ReferenceEquals(sender, this) || !ReferenceEquals(owner, _repositoryOwner))
+        if (ReferenceEquals(sender, this))
             return;
 
         // Drops it now and fetches the list again, so a later match against the local clones does not bring it back.

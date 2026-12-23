@@ -691,63 +691,6 @@
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
     <value>Предупреждать перед фиксацией медиа такого размера и больше без Git LFS</value>
   </data>
-  <data name="AiPlan" xml:space="preserve">
-    <value>План ИИ</value>
-  </data>
-  <data name="AiPlan_Plan" xml:space="preserve">
-    <value>План</value>
-  </data>
-  <data name="AiPlan_Pro" xml:space="preserve">
-    <value>Pro</value>
-  </data>
-  <data name="AiPlan_Free" xml:space="preserve">
-    <value>Бесплатный</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
-    <value>Состояние подписки</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
-    <value>Активна</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
-    <value>Отменена</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
-    <value>Отменяется в конце периода</value>
-  </data>
-  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
-    <value>Отмена запланирована. Функции Pro остаются доступными до {0}.</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
-    <value>Требуется действие по оплате</value>
-  </data>
-  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
-    <value>Использование за месяц</value>
-  </data>
-  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
-    <value>Остаток за месяц</value>
-  </data>
-  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
-    <value>Дополнительные кредиты</value>
-  </data>
-  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
-    <value>Кредиты в ожидании расчёта</value>
-  </data>
-  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
-    <value>Управление / пополнение</value>
-  </data>
-  <data name="AiPlan_JoinPro" xml:space="preserve">
-    <value>Подключить Pro</value>
-  </data>
-  <data name="AiPlan_Manage_Description" xml:space="preserve">
-    <value>Просматривайте месячное использование ИИ и управляйте планом или дополнительными кредитами.</value>
-  </data>
-  <data name="AiPlan_LoadFailed" xml:space="preserve">
-    <value>Не удалось загрузить сведения о плане ИИ.</value>
-  </data>
-  <data name="AiPlan_Loading" xml:space="preserve">
-    <value>Загрузка плана ИИ…</value>
-  </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>Управление с телефона</value>
   </data>
