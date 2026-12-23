@@ -1,6 +1,8 @@
 ﻿using System.Collections;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.AgentToolkit.Common;
+using Beutl.AgentToolkit.Schema;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
@@ -10,7 +12,6 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
-using Beutl.JsonConverters;
 using Beutl.NodeGraph;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -222,19 +223,9 @@ public sealed class RegisteredTypeDocumentTests
     // What the object saves, without the Ids, which every instance has of its own.
     private static string Describe(object value)
     {
-        JsonNode node;
-        using (MediaTimeJsonConverter.WriteTimeSpanStrings())
-        {
-            node = value is ICoreSerializable serializable
-                ? CoreSerializer.SerializeToJsonObject(serializable, new CoreSerializerOptions
-                {
-                    Mode = CoreSerializationMode.EmbedReferencedObjects,
-                    KeepUnknownMembers = false
-                })
-                : CoreSerializer.SerializeToJsonNode(value);
-        }
-
-        RemoveIds(node);
+        JsonNode node = value is ICoreSerializable serializable
+            ? SamplePatchBuilder.SerializeWithoutIds(serializable)
+            : DocumentJson.SerializeNode(value);
         if (value is EngineObject)
         {
             // The element that holds an object gives it these.
@@ -245,28 +236,13 @@ public sealed class RegisteredTypeDocumentTests
         }
         else if (value is Element)
         {
-            // A document has to give an element its time.
+            // A document has to give an element its time, and the applier names its file.
             var root = (JsonObject)node;
             root.Remove(nameof(Element.Start));
             root.Remove(nameof(Element.Length));
+            root.Remove(nameof(CoreObject.Uri));
         }
 
-        return node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-    }
-
-    private static void RemoveIds(JsonNode? node)
-    {
-        if (node is JsonObject obj)
-        {
-            obj.Remove(nameof(CoreObject.Id));
-            obj.Remove("Uri");
-            foreach (KeyValuePair<string, JsonNode?> pair in obj)
-                RemoveIds(pair.Value);
-        }
-        else if (node is JsonArray array)
-        {
-            foreach (JsonNode? item in array)
-                RemoveIds(item);
-        }
+        return node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
     }
 }
