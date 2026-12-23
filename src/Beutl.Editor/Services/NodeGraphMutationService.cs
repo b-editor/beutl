@@ -132,7 +132,9 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
             .Where(node => graph.Nodes.Contains(node) && ElementEditability.CanRepair(element, node))];
         if (removable.Length == 0) return;
 
-        _historyManager.ExecuteInTransaction(() => RemoveNodesCore(graph, removable, element), CommandNames.RemoveNode);
+        _historyManager.CommitPendingUnlessJoined();
+        RemoveNodesCore(graph, removable, element);
+        _historyManager.CommitUnlessJoined(CommandNames.RemoveNode);
     }
 
     private void RemoveNodesCore(GraphModel graph, IReadOnlyList<GraphNode> nodes, Element? element)
