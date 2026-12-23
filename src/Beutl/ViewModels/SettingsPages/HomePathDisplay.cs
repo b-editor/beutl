@@ -1,4 +1,5 @@
-﻿using Avalonia.Data.Converters;
+﻿using System.Text.RegularExpressions;
+using Avalonia.Data.Converters;
 
 namespace Beutl.ViewModels.SettingsPages;
 
@@ -10,8 +11,9 @@ internal static class HomePathDisplay
     public static string Shorten(string text)
     {
         string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        // Only where a path starts: a copy of the folder on another drive ends in the same names.
         return OperatingSystem.IsWindows() || home.Length <= 1
             ? text
-            : text.Replace(home + Path.DirectorySeparatorChar, "~" + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+            : Regex.Replace(text, @"(?<![\w./)-])" + Regex.Escape(home) + "/", "~/");
     }
 }

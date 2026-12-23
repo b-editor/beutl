@@ -348,4 +348,16 @@ public sealed class ExternalAgentsTests
             Assert.That(Skill(".gemini"), Is.EqualTo("v2"));
         });
     }
+
+    // A copy of the home folder on another drive is not the home folder.
+    [Test]
+    public void The_home_folder_is_shortened_only_where_a_path_starts()
+    {
+        if (OperatingSystem.IsWindows())
+            Assert.Ignore("Windows has no short name for the home folder.");
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.That(HomePathDisplay.Shorten($"{home}/a, '{home}/b' · {home}/c and /mnt/copy{home}/d"),
+            Is.EqualTo($"~/a, '~/b' · ~/c and /mnt/copy{home}/d"));
+    }
 }
