@@ -5,17 +5,23 @@ using Beutl.Serialization;
 namespace Beutl.ProjectSystem;
 
 // What a scene remembers of the source files whose parts are elements of their own: for each file, the parts that the scene has had
-// an element for, or has read from the file. Whoever makes the elements of such a file does not make one for a part that is remembered
-// and that no element holds, which was deleted. The scene file holds it under "SourceParts", with each path written as the scene writes
-// its other file references, and holds nothing while there is nothing to remember. A change of it is not a step of history: what undo
+// an element for, or has read from the file, and what was last read of it. Whoever makes the elements of such a file does not make one
+// for a part that is remembered and that no element holds, which was deleted. What was last read is theirs to say, and is kept without
+// being looked into. The scene file holds them under "SourceParts" and "SourceReadings", with each path written as the scene writes its
+// other file references, and holds nothing while there is nothing to remember. A change of it is not a step of history: what undo
 // brings back is the element.
 internal sealed class SourcePartMemory
 {
     internal const string SceneProperty = "SourceParts";
 
+    internal const string ReadingsProperty = "SourceReadings";
+
     // By the full path of the source file, which is compared as the file system compares names.
-    private readonly Dictionary<string, HashSet<string>> _parts = new(
-        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+    private static readonly StringComparer s_paths =
+        OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    private readonly Dictionary<string, HashSet<string>> _parts = new(s_paths);
+    private readonly Dictionary<string, JsonNode> _readings = new(s_paths);
 
     public IReadOnlyCollection<string> Paths => _parts.Keys;
 
@@ -48,28 +54,62 @@ internal sealed class SourcePartMemory
         }
     }
 
-    // Forgets a file, and returns what was remembered of it; null when nothing was.
+    // What was last read of a file, as a copy of its own; null when nothing is remembered.
+    public JsonNode? ReadingOf(string path) => _readings.GetValueOrDefault(Path.GetFullPath(path))?.DeepClone();
+
+    // Keeps what was last read of a file, in place of what was kept of it before.
+    public void Remember(string path, JsonNode? reading)
+    {
+        string full = Path.GetFullPath(path);
+        if (reading is null)
+        {
+            _readings.Remove(full);
+        }
+        else
+        {
+            _readings[full] = reading.DeepClone();
+        }
+    }
+
+    // Forgets a file, and returns the parts that were remembered of it; null when none were.
     public IReadOnlyCollection<string>? Remove(string path)
-        => _parts.Remove(Path.GetFullPath(path), out HashSet<string>? parts) ? parts : null;
+    {
+        string full = Path.GetFullPath(path);
+        _readings.Remove(full);
+        return _parts.Remove(full, out HashSet<string>? parts) ? parts : null;
+    }
 
     // A file that has moved takes what is remembered of it along.
     public void Move(Uri from, Uri to)
     {
-        if (from.IsFile && to.IsFile && Remove(from.LocalPath) is { } parts)
+        if (!from.IsFile || !to.IsFile)
+        {
+            return;
+        }
+
+        JsonNode? reading = ReadingOf(from.LocalPath);
+        if (Remove(from.LocalPath) is { } parts)
         {
             foreach (string part in parts)
             {
                 Add(to.LocalPath, part);
             }
         }
+
+        if (reading is not null)
+        {
+            Remember(to.LocalPath, reading);
+        }
     }
 
     // Keeps only what is remembered of the files below a folder, for a copy of a project that must not name the files of this machine.
     public void KeepOnlyBelow(string folder)
     {
-        foreach (string path in _parts.Keys.Where(path => !FilePathComparison.IsSameOrDescendant(folder, path)).ToArray())
+        foreach (string path in _parts.Keys.Union(_readings.Keys, s_paths)
+                     .Where(path => !FilePathComparison.IsSameOrDescendant(folder, path)).ToArray())
         {
             _parts.Remove(path);
+            _readings.Remove(path);
         }
     }
 
@@ -79,35 +119,80 @@ internal sealed class SourcePartMemory
         foreach ((string path, HashSet<string> parts) in other._parts)
         {
             _parts[path] = new HashSet<string>(parts, StringComparer.Ordinal);
+            // The elements are now that copy's, so what it has not remembered of the file does not hold here either.
+            _readings.Remove(path);
+        }
+
+        foreach ((string path, JsonNode reading) in other._readings)
+        {
+            _readings[path] = reading.DeepClone();
         }
     }
 
     public void Write(ICoreSerializationContext context)
     {
-        if (_parts.Count == 0)
+        if (_parts.Count > 0)
         {
-            return;
+            context.SetValue(SceneProperty, ByReference(_parts, context.BaseUri,
+                parts => new JsonArray([.. parts.Order(StringComparer.Ordinal).Select(part => (JsonNode?)JsonValue.Create(part))])));
         }
 
-        var json = new JsonObject();
-        foreach ((string reference, HashSet<string> parts) in _parts
-                     .Select(pair => (Reference: ToReference(pair.Key, context.BaseUri), pair.Value))
-                     .OrderBy(pair => pair.Reference, StringComparer.Ordinal))
+        if (_readings.Count > 0)
         {
-            json[reference] = new JsonArray([.. parts.Order(StringComparer.Ordinal).Select(part => (JsonNode?)JsonValue.Create(part))]);
+            context.SetValue(ReadingsProperty, ByReference(_readings, context.BaseUri, reading => reading.DeepClone()));
         }
-
-        context.SetValue(SceneProperty, json);
     }
 
-    // An entry that does not say what is expected of it is left out: the memory only keeps deleted elements from coming back, and the
-    // scene opens without it.
+    private static JsonObject ByReference<T>(Dictionary<string, T> byPath, Uri? baseUri, Func<T, JsonNode> write)
+    {
+        var json = new JsonObject();
+        foreach ((string reference, T value) in byPath
+                     .Select(pair => (Reference: ToReference(pair.Key, baseUri), pair.Value))
+                     .OrderBy(pair => pair.Reference, StringComparer.Ordinal))
+        {
+            json[reference] = write(value);
+        }
+
+        return json;
+    }
+
+    // An entry that does not say what is expected of it is left out: the memory only keeps deleted elements from coming back and gives
+    // a later reading what to compare with, and the scene opens without it.
     public void Read(ICoreSerializationContext context)
     {
         _parts.Clear();
-        if (context.GetValue<JsonNode>(SceneProperty) is not JsonObject json)
+        _readings.Clear();
+        foreach ((string path, JsonNode? value) in Entries(context, SceneProperty))
         {
-            return;
+            if (value is not JsonArray array)
+            {
+                continue;
+            }
+
+            foreach (JsonValue item in array.OfType<JsonValue>())
+            {
+                if (item.TryGetValue(out string? part))
+                {
+                    Add(path, part);
+                }
+            }
+        }
+
+        foreach ((string path, JsonNode? value) in Entries(context, ReadingsProperty))
+        {
+            if (value is JsonObject)
+            {
+                Remember(path, value);
+            }
+        }
+    }
+
+    // The entries of a property whose keys are references of files, with the path that each names.
+    private static IEnumerable<(string Path, JsonNode? Value)> Entries(ICoreSerializationContext context, string property)
+    {
+        if (context.GetValue<JsonNode>(property) is not JsonObject json)
+        {
+            yield break;
         }
 
         foreach ((string reference, JsonNode? value) in json)
@@ -122,17 +207,9 @@ internal sealed class SourcePartMemory
                 continue;
             }
 
-            if (!uri.IsFile || value is not JsonArray array)
+            if (uri.IsFile)
             {
-                continue;
-            }
-
-            foreach (JsonValue item in array.OfType<JsonValue>())
-            {
-                if (item.TryGetValue(out string? part))
-                {
-                    Add(uri.LocalPath, part);
-                }
+                yield return (uri.LocalPath, value);
             }
         }
     }

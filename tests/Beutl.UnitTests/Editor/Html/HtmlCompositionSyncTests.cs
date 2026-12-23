@@ -1669,6 +1669,86 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(stacked.Values, Has.None.EqualTo(5), "no element is on the locked layer");
     }
 
+    // ---------------------------------------------------------------- what the scene remembers of the file
+
+    private static string WithDefault(string composition, string title)
+        => composition.Replace("\"default\":\"Hello\"", $"\"default\":\"{title}\"", StringComparison.Ordinal);
+
+    [Test]
+    public void A_scene_that_is_opened_takes_a_default_that_the_file_changed_while_it_was_closed_and_each_one_after()
+    {
+        Place();
+        SaveAndReload();
+        File.WriteAllText(_file, WithDefault(Composition, "Hi"));
+
+        HtmlCompositionSync sync = Follow();
+        Assert.That(TitleOf(At("title")).Value.Value, Is.EqualTo("Hi"), "when it is opened");
+
+        File.WriteAllText(_file, WithDefault(Composition, "Hey"));
+        sync.Reconcile(_file);
+        Assert.That(TitleOf(At("title")).Value.Value, Is.EqualTo("Hey"), "and the next time");
+    }
+
+    [Test]
+    public void A_file_that_was_given_to_an_element_is_kept_when_the_scene_is_saved_and_opened_again()
+    {
+        PlaceMedia();
+        At("logo").Objects.OfType<SourceImage>().Single().Source.Value = ImageSource.Open(Path.Combine(_folder, "b.png"));
+        At("demo").Objects.OfType<SourceVideo>().Single().Source.Value = VideoSource.Open(Path.Combine(_folder, "b.mp4"));
+        At("demo (audio)").Objects.OfType<SourceSound>().Single().Source.Value = SoundSource.Open(Path.Combine(_folder, "m.mp3"));
+        SaveAndReload();
+
+        Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("logo").Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(At("demo").Objects.OfType<SourceVideo>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.mp4")));
+            Assert.That(At("demo (audio)").Objects.OfType<SourceSound>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "m.mp3")));
+        }
+    }
+
+    [Test]
+    public void While_a_clip_is_skipped_the_scene_goes_on_remembering_the_older_reading()
+    {
+        HtmlCompositionSync sync = Place();
+        string remembered = _scene.SourceParts.ReadingOf(_file)!.ToJsonString();
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, WithDefault(Composition, "Hi"));
+
+        sync.Reconcile(_file);
+
+        Assert.That(_scene.SourceParts.ReadingOf(_file)!.ToJsonString(), Is.EqualTo(remembered));
+        Assert.That(TitleOf(At("intro")).Value.Value, Is.EqualTo("Hi"), "what is not locked takes it");
+    }
+
+    [Test]
+    public void Elements_that_are_put_back_are_read_again_after_a_moment_against_what_the_scene_remembers()
+    {
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromMilliseconds(100) };
+        _sync.Start();
+        JsonNode saved = _scene.SourceParts.ReadingOf(_file)!;
+        Element title = At("title");
+        MediaTime start = title.Start.Value;
+        File.WriteAllText(_file, WithDefault(Composition, "Hi").Replace("""data-start="1" data-duration="4" """, """data-start="3" data-duration="4" """));
+        _sync.Reconcile(_file);
+        // What reading the files of the scene again does: the element and the scene's memory of the file are what they were.
+        using (_sync.PauseWriting())
+        {
+            title.Start.Value = start;
+            TitleOf(title).Value.Value = "Hello";
+            _scene.SourceParts.Remember(_file, saved);
+        }
+
+        _host.Run(_sync.ReadAgainFromScene);
+
+        bool read = SpinWait.SpinUntil(
+            () => _host.Run(() => title.Start.Value == MediaTime.FromSeconds(3) && TitleOf(title).Value.Value == "Hi"),
+            TimeSpan.FromSeconds(30));
+        Assert.That(read, Is.True, "the file is read again though its text is the one that was read last");
+    }
+
     // ---------------------------------------------------------------- clips that a person deletes
 
     private const string TitleClip = """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""";

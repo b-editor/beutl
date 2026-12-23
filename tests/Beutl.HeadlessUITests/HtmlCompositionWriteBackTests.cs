@@ -232,6 +232,56 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_default_changed_while_the_project_was_closed_is_taken_when_it_opens_and_each_time_after()
+    {
+        EditViewModel editor = await OpenAsync("html-closed-default");
+        Assert.That(await editor.SaveAsync(), Is.True);
+        string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
+        string[] Titles(EditViewModel of) =>
+        [
+            .. of.Scene.Children.Select(
+                e => ((HtmlTextVariable)e.Objects.OfType<HtmlClip>().Single().Variables.Single()).Value.Value),
+        ];
+        await TestReset.ResetShellAsync();
+        File.WriteAllText(_file, Composition.Replace("\"default\":\"Hello\"", "\"default\":\"Hi\"", StringComparison.Ordinal));
+
+        editor = await TestShell.ReopenAsync(project);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Titles(editor), Is.All.EqualTo("Hi"), "when the project opens");
+
+        File.WriteAllText(_file, Composition.Replace("\"default\":\"Hello\"", "\"default\":\"Hey\"", StringComparison.Ordinal));
+        await WaitUntilAsync(() => Titles(editor).All(title => title == "Hey"));
+    }
+
+    // The elements go back to what the files hold, and the sync reads the composition again by itself.
+    [AvaloniaTest]
+    public async Task Read_again_from_disk_reads_the_compositions_again()
+    {
+        EditViewModel editor = await OpenAsync("html-read-again");
+        Assert.That(await editor.SaveAsync(), Is.True);
+        bool suppressed = EditViewModel.IsAutoSaveSuppressedForTesting;
+        EditViewModel.IsAutoSaveSuppressedForTesting = true;
+        try
+        {
+            File.WriteAllText(_file, Composition
+                .Replace("\"default\":\"Hello\"", "\"default\":\"Hi\"", StringComparison.Ordinal)
+                .Replace("</div>", """<section id="outro" class="clip" data-start="6" data-duration="2" data-track-index="1">Outro</section></div>""", StringComparison.Ordinal));
+            bool Read() => editor.Scene.Children.Any(e => e.Name.Value == "outro")
+                && ((HtmlTextVariable)Named(editor, "title").Objects.OfType<HtmlClip>().Single().Variables.Single()).Value.Value == "Hi";
+            await WaitUntilAsync(Read);
+
+            Assert.That(editor.ReadAgainFromDisk(byUser: true), Is.GreaterThan(0));
+            Assert.That(Read(), Is.False, "the files of the scene hold the elements as they were saved");
+
+            await WaitUntilAsync(Read);
+        }
+        finally
+        {
+            EditViewModel.IsAutoSaveSuppressedForTesting = suppressed;
+        }
+    }
+
+    [AvaloniaTest]
     public async Task What_was_done_a_moment_before_the_editor_is_closed_is_written_to_the_html()
     {
         EditViewModel editor = await OpenAsync("html-close");
