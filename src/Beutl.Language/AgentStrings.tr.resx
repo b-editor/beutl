@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Sahne bağlamını kaldır</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Bir model seçin</value>
   </data>

@@ -105,6 +105,9 @@
   <data name="ComposerAdd" xml:space="preserve"><value>추가</value></data>
   <data name="AttachSceneContext" xml:space="preserve"><value>장면 정보 첨부</value></data>
   <data name="RemoveSceneContext" xml:space="preserve"><value>장면 정보 제거</value></data>
+  <data name="Model" xml:space="preserve">
+    <value>모델</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve"><value>모델 선택</value></data>
   <data name="ModelSearch" xml:space="preserve"><value>모델 검색…</value></data>
   <data name="ModelProviderDefault" xml:space="preserve"><value>제공자 기본값</value></data>

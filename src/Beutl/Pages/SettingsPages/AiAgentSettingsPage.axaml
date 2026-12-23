@@ -433,7 +433,7 @@
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
                         <!--  A model belongs to its provider, so both are chosen together, in the picker of the Agent tab.  -->
-                        <ctrls:OptionsDisplayItem Header="{x:Static lang:Strings.AiModel}"
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:AgentStrings.Model}"
                                                   Description="{Binding RuntimeSettings.DefaultModel.Description}"
                                                   local:SettingsSyncRow.Keys="AiAgent.DefaultRuntimeProviderId AiAgent.DefaultModel AiAgent.DefaultReasoningEffort">
                             <ctrls:OptionsDisplayItem.ActionButton>

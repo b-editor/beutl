@@ -150,7 +150,7 @@ internal static class SettingsSyncValueFormatter
         ["View.UseCustomAccentColor"] = () => SettingsStrings.UseCustomAccentColor,
         ["View.CustomAccentColor"] = () => SettingsStrings.CustomColor,
         ["AiAgent.DefaultRuntimeProviderId"] = () => AgentStrings.Provider,
-        ["AiAgent.DefaultModel"] = () => Strings.AiModel,
+        ["AiAgent.DefaultModel"] = () => AgentStrings.Model,
         ["AiAgent.DefaultReasoningEffort"] = () => AgentStrings.ReasoningEffort,
     };
 

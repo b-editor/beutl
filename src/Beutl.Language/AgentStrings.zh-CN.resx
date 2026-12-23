@@ -105,6 +105,9 @@
   <data name="ComposerAdd" xml:space="preserve"><value>添加</value></data>
   <data name="AttachSceneContext" xml:space="preserve"><value>附加场景信息</value></data>
   <data name="RemoveSceneContext" xml:space="preserve"><value>移除场景信息</value></data>
+  <data name="Model" xml:space="preserve">
+    <value>模型</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve"><value>选择模型</value></data>
   <data name="ModelSearch" xml:space="preserve"><value>搜索模型…</value></data>
   <data name="ModelProviderDefault" xml:space="preserve"><value>提供方默认值</value></data>

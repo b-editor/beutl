@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Retirer le contexte de la scène</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Choisir un modèle</value>
   </data>

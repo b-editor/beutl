@@ -285,6 +285,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>シーン情報の添付を解除</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>モデル</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>モデルを選択</value>
   </data>
