@@ -482,24 +482,29 @@ public sealed partial class ProjectService : IDisposable
         }
     }
 
-    // Closes the session of expectedProject, active or not, unless the close is vetoed. False when the project is
-    // not loaded or the close was aborted. canClose, when given, decides once the transition is held whether the
-    // close still goes ahead, and beforeFinalizing whether it goes on once the Closing handlers have run; either one
-    // answering false leaves the session loaded. beforeFinalizing runs before ClosingFinalizing, which releases what the
-    // session cannot get back, such as its version control, so the close can still be aborted there.
-    // reportAutomaticFailure marks a close no user asked for, which aborts instead of asking the user anything; it is
-    // called with what failed and answers whether to show that failure.
-    internal async Task<bool> TryCloseProjectAsync(
+    // Closes the session of expectedProject, active or not, as the user asked, unless the close is vetoed. False when
+    // the project is not loaded or the close was aborted.
+    internal Task<bool> TryCloseProjectAsync(
         Project expectedProject,
         ProjectCloseIntent closeIntent,
-        CancellationToken cancellationToken = default,
-        Func<ProjectSession, bool>? canClose = null,
-        Func<bool>? beforeFinalizing = null,
-        Func<string, bool>? reportAutomaticFailure = null,
-        bool yieldToTransitions = false)
+        CancellationToken cancellationToken = default)
+        => TryCloseSessionAsync(expectedProject, closeIntent, unattended: null, cancellationToken);
+
+    // The same for a close no user asked for, which saves the edits and never drops them.
+    internal Task<bool> TryCloseUnattendedAsync(
+        Project expectedProject,
+        UnattendedClose unattended,
+        CancellationToken cancellationToken = default)
+        => TryCloseSessionAsync(expectedProject, ProjectCloseIntent.SaveChanges, unattended, cancellationToken);
+
+    private async Task<bool> TryCloseSessionAsync(
+        Project expectedProject,
+        ProjectCloseIntent closeIntent,
+        UnattendedClose? unattended,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(expectedProject);
-        using BackgroundClose? backgroundClose = yieldToTransitions ? new BackgroundClose() : null;
+        using BackgroundClose? backgroundClose = unattended?.YieldsToTransitions == true ? new BackgroundClose() : null;
         using CancellationTokenSource? linked = backgroundClose is not null
             ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, backgroundClose.YieldCancellation)
             : null;
@@ -523,7 +528,7 @@ public sealed partial class ProjectService : IDisposable
                 scopedProject: expectedProject,
                 cancelOpenAttemptsThrough: openAttemptsBefore);
             if (Sessions.Find(expectedProject) is not { } session
-                || (canClose is not null && !canClose(session)))
+                || (unattended?.CanClose is { } canClose && !canClose(session)))
             {
                 return false;
             }
@@ -536,6 +541,7 @@ public sealed partial class ProjectService : IDisposable
                     cancelOpenAttemptsThrough: openAttemptsBefore);
             }
 
+            Func<bool>? beforeFinalizing = unattended?.BeforeFinalizing;
             Func<bool>? combinedBeforeFinalizing = backgroundClose is null
                 ? beforeFinalizing
                 : () => !backgroundClose.IsYieldRequested && (beforeFinalizing is null || beforeFinalizing());
@@ -546,7 +552,7 @@ public sealed partial class ProjectService : IDisposable
                 closeToken,
                 closeIntent,
                 beforeFinalizing: combinedBeforeFinalizing,
-                reportAutomaticFailure: reportAutomaticFailure);
+                reportAutomaticFailure: unattended?.ReportFailure);
             return true;
         }
         catch (ProjectCloseAbortedException)

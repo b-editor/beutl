@@ -47,6 +47,20 @@ public partial class ProjectService
         internal Project Project => Session.Project;
     }
 
+    // A close no user asked for, such as an idle unload. Where a close would prompt, it is aborted instead.
+    internal sealed record UnattendedClose(
+        // Called with what failed; answers whether to show it.
+        Func<string, bool> ReportFailure)
+    {
+        // Decides, once the transition is held, whether the close still goes ahead.
+        public Func<ProjectSession, bool>? CanClose { get; init; }
+
+        // Asked after the Closing handlers: ClosingFinalizing releases what the session cannot get back.
+        public Func<bool>? BeforeFinalizing { get; init; }
+
+        public bool YieldsToTransitions { get; init; }
+    }
+
     internal sealed class ProjectCloseContext(
         ProjectSession session,
         ProjectCloseKind kind,

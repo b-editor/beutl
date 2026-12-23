@@ -1102,8 +1102,8 @@ public class ProjectSessionActivationTests
             bool closed;
             using (StorageWriteTransaction.InjectFaultsForTesting((_, _) => throw new IOException("Injected save failure.")))
             {
-                closed = await TestShell.Project.TryCloseProjectAsync(
-                    background.Project, ProjectService.ProjectCloseIntent.SaveChanges, reportAutomaticFailure: _ => false);
+                closed = await TestShell.Project.TryCloseUnattendedAsync(
+                    background.Project, new ProjectService.UnattendedClose(_ => false));
             }
 
             HeadlessTestHelpers.Settle();

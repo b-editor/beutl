@@ -180,20 +180,19 @@ internal sealed class ProjectIdleUnloader : IDisposable
             }
 
             string? closeFailure = null;
-            bool closed = await _projects.TryCloseProjectAsync(
-                session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges,
-                _disposal.Token,
-                canClose: target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
-                beforeFinalizing: () => IsRunning
-                                        && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
-                                        && activity.CountExcept(s_closeChainKinds) == 0,
-                reportAutomaticFailure: reason =>
-                {
-                    closeFailure = reason;
-                    return lastFailure?.Reason != reason;
-                },
-                yieldToTransitions: true);
+            var idleClose = new ProjectService.UnattendedClose(reason =>
+            {
+                closeFailure = reason;
+                return lastFailure?.Reason != reason;
+            })
+            {
+                CanClose = target => ReferenceEquals(target, session) && CanUnload(session, activity, idleSince),
+                BeforeFinalizing = () => IsRunning
+                                         && !ReferenceEquals(_projects.Sessions.ActiveSession.Value, session)
+                                         && activity.CountExcept(s_closeChainKinds) == 0,
+                YieldsToTransitions = true,
+            };
+            bool closed = await _projects.TryCloseUnattendedAsync(session.Project, idleClose, _disposal.Token);
             if (closed)
             {
                 _logger.LogInformation("Unloaded an idle project. Project: {Project}", session.Project.Uri);
