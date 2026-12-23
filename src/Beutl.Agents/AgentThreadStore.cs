@@ -91,7 +91,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             AgentTimelineEvent change;
             if (providerChanged)
             {
-                thread = thread with { ExternalSessionId = null, RestorePreviousMessages = true };
+                thread = thread with { ExternalSessionId = null, ForkFrom = null, RestorePreviousMessages = true };
                 change = new AgentThreadProviderChanged(id, null, now, previous.ProviderId, effectiveProviderId);
             }
             else
@@ -110,7 +110,9 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             var thread = threads[index] with
             {
                 ExternalSessionId = null,
+                ForkFrom = null,
                 RestorePreviousMessages = restorePreviousMessages,
+                KeptEdits = marker is AgentContextCleared ? null : threads[index].KeptEdits,
                 UpdatedAt = LaterOf(threads[index].UpdatedAt, marker.Timestamp)
             };
             await SaveWithMarkerAsync(directory, threads, index, thread, marker, cancellationToken).ConfigureAwait(false);
@@ -135,22 +137,22 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         }
     }
 
+    // keptEdits is what the turns that are left out edited, as far as the scene still holds it.
     public Task<AgentThreadMetadata> ForkThreadAsync(
-        string projectPath, Guid id, Guid? turnId, string title, bool includeTurn = true, CancellationToken cancellationToken = default)
+        string projectPath, Guid id, Guid? turnId, string title, bool includeTurn = true, CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? keptEdits = null)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             var source = threads[FindThread(threads, id)];
-            var entries = await ReadTimelinePrefixAsync(directory, id, turnId, includeTurn, cancellationToken).ConfigureAwait(false);
+            var (entries, removed) = await CutTimelineAsync(directory, id, turnId, includeTurn, cancellationToken).ConfigureAwait(false);
             var now = DateTimeOffset.UtcNow;
-            var fork = source with
+            var fork = GoBack(source, entries, removed, keptEdits) with
             {
                 Id = Guid.NewGuid(),
                 Title = title,
                 HasPlaceholderTitle = false,
                 CreatedAt = now,
                 UpdatedAt = now,
-                ExternalSessionId = null,
-                RestorePreviousMessages = HasConversation(entries),
                 IsPinned = false,
                 IsArchived = false,
                 LastReadAt = null,
@@ -174,18 +176,13 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         }, cancellationToken);
 
     public Task<(AgentThreadMetadata Thread, IReadOnlyList<AgentTimelineEvent> Timeline)> RewindTurnAsync(
-        string projectPath, Guid id, Guid turnId, CancellationToken cancellationToken = default)
+        string projectPath, Guid id, Guid turnId, CancellationToken cancellationToken = default, IReadOnlyList<string>? keptEdits = null)
         => WithIndexLockAsync<(AgentThreadMetadata, IReadOnlyList<AgentTimelineEvent>)>(projectPath, async (directory, threads) =>
         {
             int index = FindThread(threads, id);
-            var entries = await ReadTimelinePrefixAsync(directory, id, turnId, includeTurn: false, cancellationToken)
+            var (entries, removed) = await CutTimelineAsync(directory, id, turnId, includeTurn: false, cancellationToken)
                 .ConfigureAwait(false);
-            var thread = threads[index] with
-            {
-                UpdatedAt = DateTimeOffset.UtcNow,
-                ExternalSessionId = null,
-                RestorePreviousMessages = HasConversation(entries)
-            };
+            var thread = GoBack(threads[index], entries, removed, keptEdits) with { UpdatedAt = DateTimeOffset.UtcNow };
             string path = TimelinePath(directory, id);
             string pending = path + ".rewinding";
             try
@@ -204,12 +201,15 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             }
         }, cancellationToken);
 
-    private static async Task<AgentTimelineEvent[]> ReadTimelinePrefixAsync(
+    // The entries through a turn, or those before it, and the ones that follow.
+    private static async Task<(AgentTimelineEvent[] Kept, AgentTimelineEvent[] Removed)> CutTimelineAsync(
         string directory, Guid id, Guid? turnId, bool includeTurn, CancellationToken cancellationToken)
     {
-        var entries = await ReadTimelineFileAsync(TimelinePath(directory, id), cancellationToken).ConfigureAwait(false);
+        // The copy goes on in a session of its own. Of the earlier ones, it needs only where their turns ended.
+        var entries = (await ReadTimelineFileAsync(TimelinePath(directory, id), cancellationToken).ConfigureAwait(false))
+            .FindAll(entry => entry is not AgentSessionStateChanged { LastEntryId: null });
         if (turnId is null)
-            return entries.Where(entry => entry is not AgentSessionStateChanged).ToArray();
+            return ([.. entries], []);
         int start = entries.FindIndex(entry => entry.TurnId == turnId && entry is AgentTurnStarted or AgentUserMessage);
         if (start < 0)
             throw new KeyNotFoundException($"Agent turn {turnId} does not exist in thread {id}.");
@@ -224,8 +224,53 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         }
         kept.Remove(null);
         // What a command in the background came to after its turn stands among the entries of the turns that follow.
-        return entries.Where((entry, index) => index < end || kept.Contains(entry.TurnId))
-            .Where(entry => entry is not AgentSessionStateChanged).ToArray();
+        var stays = entries.Index().ToLookup(item => item.Index < end || kept.Contains(item.Item.TurnId), item => item.Item);
+        return ([.. stays[true]], [.. stays[false]]);
+    }
+
+    // The thread as its conversation goes on after kept, without removed.
+    private static AgentThreadMetadata GoBack(
+        AgentThreadMetadata thread, AgentTimelineEvent[] kept, AgentTimelineEvent[] removed, IReadOnlyList<string>? keptEdits)
+        => thread with
+        {
+            ExternalSessionId = null,
+            ForkFrom = FindForkPoint(thread, kept, removed),
+            RestorePreviousMessages = HasConversation(kept),
+            KeptEdits = KeepEdits(thread.KeptEdits ?? [], removed, keptEdits ?? [])
+        };
+
+    // Where a session of the thread's provider holds the conversation in kept, or null when none holds all of it.
+    private static AgentSessionPoint? FindForkPoint(
+        AgentThreadMetadata thread, AgentTimelineEvent[] kept, AgentTimelineEvent[] removed)
+    {
+        // Another provider's session, if the thread changed to its provider after the cut.
+        if (removed.OfType<AgentThreadProviderChanged>().FirstOrDefault() is { } change && change.PreviousProviderId != thread.ProviderId)
+            return null;
+        foreach (var entry in Enumerable.Reverse(kept))
+        {
+            switch (entry)
+            {
+                case AgentSessionStateChanged { ExternalSessionId: { } sessionId, LastEntryId: { } entryId }:
+                    return new AgentSessionPoint(sessionId, entryId);
+                // The conversation went on after the last known point, or in no session.
+                case AgentUserMessage or AgentAssistantMessageCompleted { ParentToolCallId: null }
+                    or AgentContextCleared or AgentThreadProviderChanged or AgentCompactionCompleted { UsedHandoff: true }:
+                    return null;
+            }
+        }
+        return null;
+    }
+
+    // The agent has to be told of edits again once the turn that told it of them is gone.
+    private static AgentKeptEdits[]? KeepEdits(
+        IReadOnlyList<AgentKeptEdits> earlier, AgentTimelineEvent[] removed, IReadOnlyList<string> changes)
+    {
+        const int changeLimit = 40;
+        var removedTurns = removed.Select(entry => entry.TurnId).ToHashSet();
+        var byIsTold = earlier.ToLookup(edits => edits.ToldInTurnId is { } turn && !removedTurns.Contains(turn));
+        string[] untold = [.. byIsTold[false].SelectMany(edits => edits.Changes).Concat(changes).TakeLast(changeLimit)];
+        AgentKeptEdits[] all = untold.Length > 0 ? [.. byIsTold[true], new AgentKeptEdits(untold)] : [.. byIsTold[true]];
+        return all.Length > 0 ? all : null;
     }
 
     private static bool HasConversation(AgentTimelineEvent[] entries)
@@ -297,7 +342,14 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             string? sessionId = (entry as AgentSessionStateChanged)?.ExternalSessionId;
             if (!string.IsNullOrEmpty(sessionId) && sessionId != thread.ExternalSessionId)
             {
-                thread = thread with { ExternalSessionId = sessionId, UpdatedAt = LaterOf(thread.UpdatedAt, entry.Timestamp) };
+                thread = thread with
+                {
+                    ExternalSessionId = sessionId,
+                    // One that branched off has the previous messages.
+                    RestorePreviousMessages = thread.RestorePreviousMessages && thread.ForkFrom is null,
+                    ForkFrom = null,
+                    UpdatedAt = LaterOf(thread.UpdatedAt, entry.Timestamp)
+                };
                 threads[index] = thread;
                 await WriteIndexAsync(directory, threads, cancellationToken).ConfigureAwait(false);
             }
@@ -311,6 +363,9 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
                 {
                     UpdatedAt = LaterOf(thread.UpdatedAt, entry.Timestamp),
                     RestorePreviousMessages = thread.RestorePreviousMessages && entry is not AgentTurnCompleted,
+                    KeptEdits = entry is AgentTurnCompleted
+                        ? thread.KeptEdits?.Select(edits => edits with { ToldInTurnId = edits.ToldInTurnId ?? entry.TurnId }).ToArray()
+                        : thread.KeptEdits,
                     LastActivityAt = activity ? LaterOf(thread.LastActivityAt ?? entry.Timestamp, entry.Timestamp) : thread.LastActivityAt
                 };
                 await WriteIndexAsync(directory, threads, CancellationToken.None).ConfigureAwait(false);

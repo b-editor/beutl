@@ -1,7 +1,7 @@
 import { CodexEvents, type ActiveCodexTurn } from "./codexEvents.js";
 import { CodexRpc, CodexRpcError, type CodexInput, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type Turn, type TurnRequest, type TurnResult, CLIENT_INFO, formatPrompt, isAllowed, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, CLIENT_INFO, formatPrompt, isAllowed, withTimeout } from "./protocol.js";
 
 function tomlString(value: string): string {
     return JSON.stringify(value).replace(/\x7f/g, "\\u007f");
@@ -45,6 +45,7 @@ export class CodexAdapter implements Adapter {
     private process?: ProviderProcess;
     private rpc?: CodexRpc;
     private threadId?: string;
+    private lastTurnId?: string;
     private model?: string;
     private active?: ActiveCodexTurn;
     private skills?: Promise<CodexSkill[]>;
@@ -55,6 +56,10 @@ export class CodexAdapter implements Adapter {
         this.mode = host.options.permissionMode;
     }
 
+    get lastPoint(): SessionPoint | undefined {
+        return this.threadId && this.lastTurnId ? { sessionId: this.threadId, entryId: this.lastTurnId } : undefined;
+    }
+
     async open(): Promise<void> {
         const options = this.host.options;
         const rpc = await this.startServer();
@@ -62,7 +67,10 @@ export class CodexAdapter implements Adapter {
         const params = { cwd: options.workingDirectory, model: options.model, sandbox: policy.sandbox, approvalPolicy: policy.approvalPolicy };
         const response = options.externalSessionId
             ? await rpc.request("thread/resume", { ...params, threadId: options.externalSessionId, excludeTurns: true })
-            : await rpc.request("thread/start", params);
+            : options.forkFrom
+                ? await rpc.request("thread/fork", { ...params, threadId: options.forkFrom.sessionId,
+                    lastTurnId: options.forkFrom.entryId, excludeTurns: true })
+                : await rpc.request("thread/start", params);
         this.threadId = response.thread.id;
         this.model = response.model ?? options.model;
         this.host.saveSessionId(this.threadId);
@@ -200,6 +208,7 @@ export class CodexAdapter implements Adapter {
             const [, result] = await Promise.all([identify, active.finished.promise]);
             return result;
         } finally {
+            this.lastTurnId = active.externalId ?? this.lastTurnId;
             this.active = undefined;
         }
     }

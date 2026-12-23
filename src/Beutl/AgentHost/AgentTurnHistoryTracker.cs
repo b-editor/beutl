@@ -14,7 +14,8 @@ internal sealed class AgentTurnHistoryTracker
     private readonly ConditionalWeakTable<HistoryManager, Dictionary<Guid, long[]>> _committed = new();
     private readonly ConditionalWeakTable<HistoryManager, IDisposable> _watches = new();
     // A scene's name outlives its history, which is collected after its editor closes, so a revert can still name it.
-    private readonly Dictionary<Guid, List<(WeakReference<HistoryManager> History, string Scene)>> _turnScenes = [];
+    private readonly Dictionary<Guid, (WeakReference<HistoryManager> History, string Scene)[]> _turnScenes = [];
+    private readonly HashSet<Guid> _forgottenTurns = [];
 
     // Raised when a history that holds a finished turn changes, which can change whether the turn can be reverted.
     internal event EventHandler? HistoryChanged;
@@ -64,11 +65,40 @@ internal sealed class AgentTurnHistoryTracker
 
     // The scenes that still hold transactions of the turn, each with its history, or null once the history was collected.
     internal IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesToRevert(Guid turnId)
+        => [.. (HistoriesOf(turnId) ?? []).Where(target =>
+            target.History is not { } history || (_committed.TryGetValue(history, out var turns) && turns.ContainsKey(turnId)))];
+
+    // The scenes that the turn edited, or null for a turn of an earlier run of Beutl.
+    internal IReadOnlyList<(HistoryManager? History, string Scene)>? HistoriesOf(Guid turnId)
     {
         Dispatcher.UIThread.VerifyAccess();
-        return [.. (_turnScenes.GetValueOrDefault(turnId) ?? []).Select(target =>
-            (target.History.TryGetTarget(out var history) ? history : null, target.Scene))];
+        return _turnScenes.GetValueOrDefault(turnId)?
+            .Select(target => (target.History.TryGetTarget(out var history) ? history : null, target.Scene)).ToArray();
     }
+
+    // What a history would undo of the turns' edits, oldest first. Some may have been undone already, one by one.
+    internal static HistoryTransaction[] FindApplied(HistoryManager history, IReadOnlySet<Guid> turnIds)
+        => [.. history.GetUndoTransactionsSnapshot().Where(edit => edit.Origin.TurnId is { } id && turnIds.Contains(id))];
+
+    // Whether nothing but these turns' edits would be undone. As Revert, it takes the turns as one.
+    internal static bool CanRevert(HistoryManager history, IReadOnlySet<Guid> turnIds)
+        => history.CanUndoTransactions(TransactionIds(history, turnIds));
+
+    internal static AgentTurnRevertResult Revert(HistoryManager history, IReadOnlySet<Guid> turnIds)
+        => history.UndoTransactions(TransactionIds(history, turnIds)) ? AgentTurnRevertResult.Reverted : AgentTurnRevertResult.HistoryChanged;
+
+    private static long[] TransactionIds(HistoryManager history, IReadOnlySet<Guid> turnIds)
+        => [.. FindApplied(history, turnIds).Select(edit => edit.Id)];
+
+    // A turn that its thread went back before. What becomes of its edits is nothing to tell the agent, which no longer
+    // knows of them.
+    internal void Forget(Guid turnId)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        _forgottenTurns.Add(turnId);
+    }
+
+    internal bool IsForgotten(HistoryTransaction edit) => edit.Origin.TurnId is { } id && _forgottenTurns.Contains(id);
 
     internal bool CanRevert(HistoryManager history, Guid turnId)
     {
@@ -87,12 +117,6 @@ internal sealed class AgentTurnHistoryTracker
             return AgentTurnRevertResult.HistoryChanged;
 
         turns.Remove(turnId);
-        if (_turnScenes.TryGetValue(turnId, out var scenes))
-        {
-            scenes.RemoveAll(scene => scene.History.TryGetTarget(out var target) && ReferenceEquals(target, history));
-            if (scenes.Count == 0)
-                _turnScenes.Remove(turnId);
-        }
         return AgentTurnRevertResult.Reverted;
     }
 

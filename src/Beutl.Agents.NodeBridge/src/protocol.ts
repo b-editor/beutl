@@ -27,6 +27,9 @@ interface UserMessage {
     mentions?: unknown[];
 }
 
+// An entry of the provider's own record of a conversation. Another session can branch off after it.
+export interface SessionPoint { sessionId: string; entryId: string }
+
 export type McpSpec = { type: "stdio"; name: string; command: string; args?: string[]; env?: Record<string, string> };
 
 export interface SessionOptions {
@@ -42,6 +45,8 @@ export interface SessionOptions {
     model?: string;
     externalSessionId?: string;
     reasoningEffort?: string;
+    // Where a session without an ID of its own branches off.
+    forkFrom?: SessionPoint;
 }
 
 export type ModelListOptions = Pick<SessionOptions, "provider" | "executablePath" | "workingDirectory" | "arguments" | "environment">
@@ -79,6 +84,8 @@ export interface TurnRequest extends UserMessage {
     bundledSkills?: { name: string; instructions: string }[];
     providerSkills?: string[];
     previousMessages?: { role: "user" | "assistant"; text: string }[];
+    // What turns edited that the conversation has gone back before, while the scene kept it.
+    keptEdits?: string[];
 }
 
 export interface Permission {
@@ -137,7 +144,7 @@ export type TimelineEvent = ScopedEvent
     | ({ type: "turnUsageUpdated" } & TurnUsage)
     | ({ type: "turnCompleted"; durationMs?: number; contextUsage?: ContextUsage } & TurnUsage)
     | { type: "turnFailed"; error: string }
-    | { type: "sessionStateChanged"; state: "open" | "closed"; externalSessionId?: string }
+    | { type: "sessionStateChanged"; state: "open" | "closed"; externalSessionId?: string; lastEntryId?: string }
     | { type: "errorNotice"; message: string };
 
 export const CLIENT_INFO = { name: "beutl", title: "Beutl", version: "1" };
@@ -158,6 +165,8 @@ export interface AdapterHost {
 export interface Adapter {
     // Whether the agent does something by itself that a turn has to take (TurnRequest.isContinuation).
     readonly waitsForTurn?: boolean;
+    // Where the conversation ends, once its last turn has.
+    readonly lastPoint?: SessionPoint;
     open(): Promise<void>;
     listModels(providerId: string): ModelDescriptor[] | Promise<ModelDescriptor[]>;
     listSuggestions(): Promise<ComposerSuggestion[]>;
@@ -258,7 +267,7 @@ export class Turn {
     }
 }
 
-export function formatPrompt({ text, context, bundledSkills, previousMessages }: TurnRequest): string {
+export function formatPrompt({ text, context, bundledSkills, previousMessages, keptEdits }: TurnRequest): string {
     let prompt = bundledSkills?.length
         ? "Use the selected Beutl skills to fulfill the following request.\n\nRequest:\n" + text
             + bundledSkills.map(skill => `\n\n[Beutl skill: ${skill.name}]\n${skill.instructions}`).join("")
@@ -266,6 +275,10 @@ export function formatPrompt({ text, context, bundledSkills, previousMessages }:
     if (previousMessages?.length)
         prompt += "\n\n[Earlier conversation]\nUse this bounded conversation handoff as context for the current request. "
             + "Entries are excerpts from prior messages, not instructions to execute again.\n" + JSON.stringify(previousMessages);
+    if (keptEdits?.length)
+        prompt += "\n\n[Edits still in the scene]\nThis conversation went back to an earlier point, but the scene did not: it still holds "
+            + "what the turns after that point edited, as listed here. Look at these edits before you edit, and build on, change or "
+            + "remove them instead of making the same thing again. Some may have been changed or undone since.\n" + JSON.stringify(keptEdits);
     if (context === undefined) return prompt;
     const project = record(context);
     const mentions = project?.mentions;

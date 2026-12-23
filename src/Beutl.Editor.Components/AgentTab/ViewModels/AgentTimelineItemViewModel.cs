@@ -343,9 +343,26 @@ internal sealed class AgentHistoryRecordItem(AgentTurnHistoryRecorded entry) : A
     public AgentTurnHistoryRecorded Entry { get; } = entry;
 }
 
+// Asks what becomes of the scene when a conversation goes back to before turns that edited it.
+internal sealed class AgentGoBackMenu(
+    AgentTurnEdits edits, string revertLabel, string keepLabel, Icon keepIcon, bool tellsCount, Func<bool, Task> go)
+{
+    public string RevertLabel { get; } = revertLabel;
+    public bool CanRevert => edits.Obstacle is null;
+    // Why the scene cannot go back, or how much goes back with it.
+    public string? RevertDetail => edits.Obstacle ?? (tellsCount
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditsToUndo, edits.TurnCount, edits.TransactionCount) : null);
+    public string KeepLabel { get; } = keepLabel;
+    public Icon KeepIcon { get; } = keepIcon;
+
+    public Task RevertAsync() => go(true);
+    public Task KeepAsync() => go(false);
+}
+
 internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, Func<AgentHistoryItem, Task> revert)
     : AgentTimelineItemViewModel(entry.TurnId)
 {
+    public AgentTurnHistoryRecorded Entry => entry;
     public int TransactionCount => entry.TransactionCount;
     public IReadOnlyList<string> Changes => entry.Changes ?? [];
     public bool HasChanges => Changes.Count > 0;

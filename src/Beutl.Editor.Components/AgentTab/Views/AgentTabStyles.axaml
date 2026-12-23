@@ -145,6 +145,10 @@
     <Style Selector="Border.agent-composer.dragover Border.agent-drop-indicator">
         <Setter Property="IsVisible" Value="True" />
     </Style>
+    <!-- A menu would inherit the muted foreground of the button that opens it, and look disabled. -->
+    <Style Selector="MenuFlyoutPresenter">
+        <Setter Property="Foreground" Value="{DynamicResource MenuFlyoutItemForeground}" />
+    </Style>
     <Style Selector="FlyoutPresenter.agent-thread-picker">
         <Setter Property="Padding" Value="8" />
     </Style>
@@ -233,7 +237,7 @@
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector=".agent-message:pointerover StackPanel.agent-message-footer, .agent-message:focus-within StackPanel.agent-message-footer">
+    <Style Selector=".agent-message:pointerover StackPanel.agent-message-footer, .agent-message:focus-within StackPanel.agent-message-footer, StackPanel.agent-message-footer.menu-open">
         <Setter Property="Opacity" Value="1" />
         <Setter Property="IsHitTestVisible" Value="True" />
     </Style>

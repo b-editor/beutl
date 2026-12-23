@@ -13,6 +13,11 @@
     "isPinned": true,
     "lastReadAt": "2026-11-30T09:00:24+00:00",
     "lastActivityAt": "2026-11-30T09:00:22+00:00",
+    "forkFrom": { "sessionId": "session-0", "entryId": "turn-3" },
+    "keptEdits": [
+      { "changes": ["Element 'Title' (TextBlock): Size 72 -> 120"], "toldInTurnId": "0c9d2e61-4b3a-4f7e-8a15-3d6c9b2e7f10" },
+      { "changes": ["Scene 'Opening': Children added Element 'Subtitle'"] }
+    ],
     "version": 1
   },
   {

@@ -42,6 +42,8 @@ public static partial class AgentDiagnosticClassifier
             "thread does not exist",
             "no rollout found for thread",
             "rollout not found",
+            "no message found with message.uuid",
+            "turn not found",
             "could not find thread",
             "could not find session",
             "could not find conversation",

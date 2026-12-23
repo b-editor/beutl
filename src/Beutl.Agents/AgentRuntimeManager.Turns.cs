@@ -22,7 +22,8 @@ public sealed partial class AgentRuntimeManager
             try
             {
                 var result = new AgentCompactionResult(AgentCompactionStatus.Unsupported);
-                if (thread.ExternalSessionId is not null && !thread.RestorePreviousMessages && provider.Kind != AgentProviderKind.Acp)
+                if ((thread.ForkFrom is not null || (thread.ExternalSessionId is not null && !thread.RestorePreviousMessages))
+                    && provider.Kind != AgentProviderKind.Acp)
                 {
                     var probe = await ProbeProviderAsync(provider, linked.Token).ConfigureAwait(false);
                     if (probe.ExecutablePath is { } executable)
@@ -101,7 +102,7 @@ public sealed partial class AgentRuntimeManager
                 bool retried = false;
                 while (true)
                 {
-                    turn.SuppressMissingSessionFailure = !retried && thread.ExternalSessionId is not null;
+                    turn.SuppressMissingSessionFailure = !retried && (thread.ExternalSessionId is not null || thread.ForkFrom is not null);
                     turn.SuppressedMissingSessionError = null;
 
                     AgentTurnSummary result;
@@ -109,7 +110,8 @@ public sealed partial class AgentRuntimeManager
                     {
                         var sessionInfo = await OpenSessionAsync(session, thread, probe, executable, mcpServers, linked.Token).ConfigureAwait(false);
                         var turnRequest = retried ? MergeAcceptedSteers(request, turn) : request;
-                        if (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null))
+                        if (thread.ForkFrom is null
+                            && (thread.RestorePreviousMessages || (sessionInfo.IsNewSession && sessionInfo.ExternalSessionId is null)))
                         {
                             turnRequest = turnRequest with
                             {
@@ -117,6 +119,10 @@ public sealed partial class AgentRuntimeManager
                                     .ConfigureAwait(false)
                             };
                         }
+                        string[] keptEdits = [.. (thread.KeptEdits ?? []).Where(edits => edits.ToldInTurnId is null)
+                            .SelectMany(edits => edits.Changes)];
+                        if (keptEdits.Length > 0)
+                            turnRequest = turnRequest with { KeptEdits = keptEdits };
                         result = await _bridge.RunTurnAsync(turnRequest, linked.Token).ConfigureAwait(false);
                         await FlushTimelineAsync().ConfigureAwait(false);
                     }
@@ -197,7 +203,7 @@ public sealed partial class AgentRuntimeManager
         var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
             thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
-            thread.ExternalSessionId, thread.ReasoningEffort), cancellationToken).ConfigureAwait(false);
+            thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;
         if (info.IsNewSession)
             ForgetBackgroundWork(session, thread.Id);
@@ -318,11 +324,13 @@ public sealed partial class AgentRuntimeManager
         return updated;
     }
 
+    // The conversation for a session that has none of it: the first message, and the last ones as far as the budget goes. It
+    // is about 6,000 tokens of English, and up to 24,000 of a language such as Japanese.
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
         string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null)
     {
-        const int messageLimit = 10;
-        const int messageCharacterLimit = 600;
+        const int messageCharacterLimit = 2_000;
+        int budget = 24_000;
         var timeline = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
         var messages = new List<AgentConversationMessage>();
         AgentUserMessage? firstUser = null;
@@ -332,7 +340,7 @@ public sealed partial class AgentRuntimeManager
                 continue;
             if (timeline[i] is AgentUserMessage userMessage && !string.IsNullOrWhiteSpace(userMessage.Text))
                 firstUser = userMessage;
-            if (messages.Count >= messageLimit)
+            if (budget <= 0)
                 continue;
             var (role, text) = timeline[i] switch
             {
@@ -343,12 +351,15 @@ public sealed partial class AgentRuntimeManager
             if (string.IsNullOrWhiteSpace(text))
                 continue;
 
-            messages.Add(new AgentConversationMessage(role, AgentThreadStore.TruncateOneLine(text, messageCharacterLimit)));
+            text = AgentThreadStore.Truncate(text, messageCharacterLimit);
+            budget -= text.Length;
+            if (budget >= 0)
+                messages.Add(new AgentConversationMessage(role, text));
         }
         messages.Reverse();
         if (firstUser is not null)
         {
-            var firstMessage = new AgentConversationMessage("user", AgentThreadStore.TruncateOneLine(firstUser.Text, messageCharacterLimit));
+            var firstMessage = new AgentConversationMessage("user", AgentThreadStore.Truncate(firstUser.Text, messageCharacterLimit));
             if (!messages.Contains(firstMessage))
                 messages.Insert(0, firstMessage);
         }

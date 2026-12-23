@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>La session d'éditeur d'origine est indisponible.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Annuler les modifications de la scène et régénérer</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Garder les modifications et régénérer</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Ramener aussi la scène à ce point et modifier</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Laisser la scène telle quelle et modifier</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Modifications à annuler : {1} (tours : {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>La scène a été modifiée après ce tour</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Les modifications ne sont plus dans l'historique d'annulation</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Tour arrêté.</value>
   </data>

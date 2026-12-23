@@ -103,21 +103,23 @@ public sealed partial class AgentRuntimeManager
         => _store.ReadTimelineAsync(projectPath, threadId, cancellationToken);
 
     public Task<AgentThreadMetadata> ForkThreadAsync(
-        string projectPath, Guid threadId, Guid? turnId, string title, bool includeTurn = true, CancellationToken cancellationToken = default)
+        string projectPath, Guid threadId, Guid? turnId, string title, bool includeTurn = true, CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? keptEdits = null)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (_, ct) =>
         {
             await FlushTimelineAsync().ConfigureAwait(false);
-            return await _store.ForkThreadAsync(projectPath, threadId, turnId, title, includeTurn, ct).ConfigureAwait(false);
+            return await _store.ForkThreadAsync(projectPath, threadId, turnId, title, includeTurn, ct, keptEdits).ConfigureAwait(false);
         }, cancellationToken);
 
     public Task<(AgentThreadMetadata Thread, IReadOnlyList<AgentTimelineEvent> Timeline)> RewindTurnAsync(
-        string projectPath, Guid threadId, Guid turnId, CancellationToken cancellationToken = default)
+        string projectPath, Guid threadId, Guid turnId, CancellationToken cancellationToken = default,
+        IReadOnlyList<string>? keptEdits = null)
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
             return await InTimelineAsync(async () =>
             {
-                var rewound = await _store.RewindTurnAsync(projectPath, threadId, turnId, ct).ConfigureAwait(false);
+                var rewound = await _store.RewindTurnAsync(projectPath, threadId, turnId, ct, keptEdits).ConfigureAwait(false);
                 Guid? throughTurnId = rewound.Timeline.LastOrDefault(entry => entry.TurnId is not null)?.TurnId;
                 NotifyRewound(new AgentThreadRewound(threadId, turnId, throughTurnId));
                 return rewound;

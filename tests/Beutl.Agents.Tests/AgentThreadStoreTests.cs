@@ -393,6 +393,134 @@ public sealed class AgentThreadStoreTests
         }
     }
 
+    // Each turn's session point is "session" and the name of the turn.
+    [Test]
+    public async Task AForkOrRewindGoesOnWhereTheTurnsThatStayEndedInASessionOfTheThreadsProvider()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-fork-point-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var now = DateTimeOffset.UtcNow;
+            async Task<Guid> Turn(Guid thread, string? name)
+            {
+                Guid turn = Guid.NewGuid();
+                await store.AppendAsync(project, new AgentTurnStarted(thread, turn, now));
+                await store.AppendAsync(project, new AgentUserMessage(thread, turn, now, "Prompt"));
+                if (name is not null)
+                    await store.AppendAsync(project, new AgentSessionStateChanged(thread, turn, now, AgentSessionState.Open, "session", name));
+                await store.AppendAsync(project, new AgentTurnCompleted(thread, turn, now));
+                return turn;
+            }
+            async Task<string?> ForkEntry(Guid thread, Guid? turn, bool includeTurn = true)
+                => (await store.ForkThreadAsync(project, thread, turn, "Fork", includeTurn)).ForkFrom?.EntryId;
+
+            var plain = await store.CreateAsync(project, "claude", "Plain", AgentPermissionMode.Auto);
+            Guid one = await Turn(plain.Id, "one");
+            Guid two = await Turn(plain.Id, "two");
+            Guid unknown = await Turn(plain.Id, null);
+            Assert.Multiple(async () =>
+            {
+                Assert.That(await ForkEntry(plain.Id, one), Is.EqualTo("one"));
+                Assert.That(await ForkEntry(plain.Id, one, includeTurn: false), Is.Null);
+                Assert.That(await ForkEntry(plain.Id, two), Is.EqualTo("two"));
+                Assert.That(await ForkEntry(plain.Id, two, includeTurn: false), Is.EqualTo("one"));
+                Assert.That(await ForkEntry(plain.Id, unknown), Is.Null, "No session is known to have the last turn.");
+            });
+            var fork = await store.ForkThreadAsync(project, plain.Id, two, "Fork");
+            Assert.That(await ForkEntry(fork.Id, one), Is.EqualTo("one"), "A fork can be forked where its source could.");
+            Assert.That((await store.RewindTurnAsync(project, plain.Id, unknown)).Thread.ForkFrom, Is.EqualTo(new AgentSessionPoint("session", "two")));
+
+            // The session that branched off has the whole conversation, and later turns resume it.
+            Assert.That((fork.ExternalSessionId, fork.RestorePreviousMessages), Is.EqualTo(((string?)null, true)));
+            await store.AppendAsync(project, new AgentSessionStateChanged(fork.Id, null, now, AgentSessionState.Open, "branch"));
+            fork = (await store.GetAsync(project, fork.Id))!;
+            Assert.That((fork.ExternalSessionId, fork.ForkFrom, fork.RestorePreviousMessages), Is.EqualTo(("branch", (AgentSessionPoint?)null, false)));
+
+            // What the agent was made to forget stays forgotten.
+            var cleared = await store.CreateAsync(project, "claude", "Cleared", AgentPermissionMode.Auto);
+            await Turn(cleared.Id, "one");
+            await store.ResetContextAsync(project, new AgentContextCleared(cleared.Id, null, now), false, CancellationToken.None);
+            Assert.That(await ForkEntry(cleared.Id, null), Is.Null);
+            var handedOff = await store.CreateAsync(project, "claude", "Handed off", AgentPermissionMode.Auto);
+            await Turn(handedOff.Id, "one");
+            await store.ResetContextAsync(project,
+                new AgentCompactionCompleted(handedOff.Id, Guid.NewGuid(), now, UsedHandoff: true), true, CancellationToken.None);
+            Assert.That(await ForkEntry(handedOff.Id, null), Is.Null);
+            var compacted = await store.CreateAsync(project, "claude", "Compacted", AgentPermissionMode.Auto);
+            await Turn(compacted.Id, "one");
+            Guid compaction = Guid.NewGuid();
+            await store.AppendAsync(project, new AgentCompactionStarted(compacted.Id, compaction, now));
+            await store.AppendAsync(project, new AgentSessionStateChanged(compacted.Id, compaction, now, AgentSessionState.Open, "session", "summary"));
+            await store.AppendAsync(project, new AgentCompactionCompleted(compacted.Id, compaction, now));
+            Assert.That(await ForkEntry(compacted.Id, null), Is.EqualTo("summary"));
+
+            // Another provider cannot go on in the session, on either side of the change.
+            var switched = await store.CreateAsync(project, "claude", "Switched", AgentPermissionMode.Auto);
+            Guid before = await Turn(switched.Id, "claude");
+            await store.SetProviderAsync(project, switched.Id, "codex", null, null);
+            Assert.That(await ForkEntry(switched.Id, null), Is.Null);
+            Guid after = await Turn(switched.Id, "codex");
+            Assert.Multiple(async () =>
+            {
+                Assert.That(await ForkEntry(switched.Id, before), Is.Null);
+                Assert.That(await ForkEntry(switched.Id, after), Is.EqualTo("codex"));
+            });
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task TellsTheAgentOnceOfTheEditsOfTurnsThatLeftAndAgainWhenTheTurnThatWasToldLeavesToo()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-kept-edits-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Title", AgentPermissionMode.Auto);
+            var now = DateTimeOffset.UtcNow;
+            async Task<Guid> Turn(bool completes = true)
+            {
+                Guid turn = Guid.NewGuid();
+                await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, now, "Add a title"));
+                await store.AppendAsync(project, completes ? new AgentTurnCompleted(thread.Id, turn, now) : new AgentTurnCancelled(thread.Id, turn, now));
+                return turn;
+            }
+            async Task<(string Changes, Guid? ToldIn)[]> Kept(Guid? id = null)
+                => [.. ((await new AgentThreadStore(directory.FullName).GetAsync(project, id ?? thread.Id))!.KeptEdits ?? [])
+                    .Select(edits => (string.Join(",", edits.Changes), edits.ToldInTurnId))];
+
+            await Turn();
+            Guid second = await Turn();
+            await store.RewindTurnAsync(project, thread.Id, second, keptEdits: ["title 1"]);
+            Assert.That(await Kept(), Is.EqualTo(new[] { ("title 1", (Guid?)null) }));
+            await Turn(completes: false);
+            Assert.That(await Kept(), Is.EqualTo(new[] { ("title 1", (Guid?)null) }), "A stopped turn may not have read it.");
+            Guid told = await Turn();
+            Assert.That(await Kept(), Is.EqualTo(new[] { ("title 1", (Guid?)told) }));
+
+            var wholeFork = await store.ForkThreadAsync(project, thread.Id, null, "Fork");
+            Assert.That(await Kept(wholeFork.Id), Is.EqualTo(new[] { ("title 1", (Guid?)told) }));
+            await store.RewindTurnAsync(project, thread.Id, told, keptEdits: ["title 2"]);
+            Assert.That(await Kept(), Is.EqualTo(new[] { ("title 1,title 2", (Guid?)null) }));
+            Guid retold = await Turn();
+            Guid last = await Turn();
+            await store.RewindTurnAsync(project, thread.Id, last, keptEdits: ["title 3"]);
+            Assert.That(await Kept(), Is.EqualTo(new[] { ("title 1,title 2", (Guid?)retold), ("title 3", null) }));
+            await store.ResetContextAsync(project, new AgentContextCleared(thread.Id, null, now), false, CancellationToken.None);
+            Assert.That(await Kept(), Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task PlaceholderTitleMarkLastsUntilTheThreadIsRenamedAndSkipsForks()
     {

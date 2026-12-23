@@ -102,6 +102,8 @@ interface Requests {
     initialize: [{ clientInfo: { name: string; title: string; version: string }; capabilities: { experimentalApi: boolean; requestAttestation: boolean } }, unknown];
     "thread/start": [ThreadOptions, { thread: { id: string }; model?: string }];
     "thread/resume": [ThreadOptions & { threadId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
+    // Through lastTurnId, inclusive.
+    "thread/fork": [ThreadOptions & { threadId: string; lastTurnId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     "thread/compact/start": [{ threadId: string }, object];
     "model/list": [{ cursor?: string; includeHidden: boolean }, { data: CodexModel[]; nextCursor?: string | null }];
     "skills/list": [{ cwds: string[] }, { data: { skills: CodexSkill[] }[] }];

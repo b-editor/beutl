@@ -186,6 +186,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>元のエディターセッションを利用できません。</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>シーンの編集も元に戻して再生成</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>編集を残して再生成</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>シーンもこの発言の前に戻して編集</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>シーンはそのままで編集</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>{0} ターン分、{1} 件の編集を元に戻します</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>このターンの後にシーンが編集されています</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>元に戻す履歴に編集が残っていません</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>ターンを停止しました。</value>
   </data>

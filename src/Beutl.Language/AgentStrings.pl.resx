@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>Oryginalna sesja edytora jest niedostępna.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Cofnij edycje sceny i wygeneruj ponownie</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Zachowaj edycje i wygeneruj ponownie</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Cofnij też scenę do tego miejsca i edytuj</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Pozostaw scenę bez zmian i edytuj</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Edycje do cofnięcia: {1} (tury: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>Scena była edytowana po tej turze</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Tych edycji nie ma już w historii cofania</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Turę zatrzymano.</value>
   </data>

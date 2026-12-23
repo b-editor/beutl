@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>Özgün düzenleyici oturumu kullanılamıyor.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Sahne düzenlemelerini geri al ve yeniden oluştur</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Düzenlemeleri koru ve yeniden oluştur</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Sahneyi de bu noktaya döndür ve düzenle</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Sahneyi olduğu gibi bırak ve düzenle</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Geri alınacak düzenlemeler: {1} (tur: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>Sahne bu turdan sonra düzenlendi</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Düzenlemeler artık geri alma geçmişinde değil</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Tur durduruldu.</value>
   </data>

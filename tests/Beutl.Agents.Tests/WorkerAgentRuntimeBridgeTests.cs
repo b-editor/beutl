@@ -432,6 +432,92 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    [TestCase(AgentProviderKind.Codex, "codex")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    public async Task ARewoundThreadGoesOnInItsSessionWhereTheLastTurnThatStaysEnded(AgentProviderKind kind, string mockMode)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
+        var session = Session(kind, mockMode);
+        var provider = (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+        {
+            Command = session.ExecutablePath,
+            Arguments = session.Arguments,
+            Environment = session.Environment
+        };
+        string project = Path.Combine(_directory.FullName, "project.beutl");
+        var ct = _timeout.Token;
+        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
+        Task<AgentTurnSummary> Send(string text) => RunTurnAsync(runtime, project, thread.Id, provider, text, session.McpServers, ct);
+        await Send("phase4 handoff one");
+        var second = await Send("phase4 handoff two");
+        var ends = (await runtime.LoadTimelineAsync(project, thread.Id, ct)).OfType<AgentSessionStateChanged>()
+            .Where(entry => entry.LastEntryId is not null).ToArray();
+        Assert.That(ends.Select(entry => entry.TurnId), Is.Unique.And.Exactly(2).Items);
+        Assert.That(ends[0].ExternalSessionId, Is.EqualTo(ends[1].ExternalSessionId));
+
+        // The scene keeps what the second turn edited, so the agent is told of it. It has the first turn in its session.
+        var (rewound, _) = await runtime.RewindTurnAsync(project, thread.Id, second.TurnId, ct, ["Element 'Title': added"]);
+        Assert.That(rewound.ForkFrom, Is.EqualTo(new AgentSessionPoint(ends[0].ExternalSessionId!, ends[0].LastEntryId!)));
+        await Send("phase4 handoff again");
+        string prompt = ReadMockLog().Last(line => line.StartsWith("handoff=", StringComparison.Ordinal));
+        var after = (await runtime.ListThreadsAsync(project, ct)).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog(), Does.Contain($"fork {ends[0].ExternalSessionId} {ends[0].LastEntryId}"));
+            Assert.That(prompt, Does.Contain("[Edits still in the scene]").And.Contain("Element 'Title': added"));
+            Assert.That(prompt, Does.Not.Contain("[Earlier conversation]"));
+            Assert.That(after.ExternalSessionId, Is.Not.Null.And.Not.EqualTo(ends[0].ExternalSessionId));
+            Assert.That((after.ForkFrom, after.RestorePreviousMessages), Is.EqualTo(((AgentSessionPoint?)null, false)));
+        });
+
+        // From then on, the thread resumes the session that branched off.
+        await runtime.CloseSessionAsync(project, thread.Id, ct);
+        await Send("phase4 handoff more");
+        Assert.That(ReadMockLog().Last(line => line.StartsWith("handoff=", StringComparison.Ordinal)), Is.EqualTo("handoff=\"phase4 handoff more\""));
+        Assert.That(ReadMockLog().Count(line => line.StartsWith("fork ", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That((await runtime.ListThreadsAsync(project, ct)).Single().ExternalSessionId, Is.EqualTo(after.ExternalSessionId));
+    }
+
+    [TestCase(AgentProviderKind.Codex, "codex")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    public async Task AThreadWhoseEarlierSessionIsGoneGoesOnWithAnExcerpt(AgentProviderKind kind, string mockMode)
+    {
+        var store = new AgentThreadStore(_directory.FullName);
+        await using var runtime = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(), store);
+        var session = Session(kind, mockMode);
+        var provider = (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+        {
+            Command = session.ExecutablePath,
+            Arguments = session.Arguments,
+            Environment = session.Environment
+        };
+        string project = Path.Combine(_directory.FullName, "project.beutl");
+        var ct = _timeout.Token;
+        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
+        Guid first = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await store.AppendAsync(project, new AgentTurnStarted(thread.Id, first, now), ct);
+        await store.AppendAsync(project, new AgentUserMessage(thread.Id, first, now, "Name the clips"), ct);
+        await store.AppendAsync(project, new AgentSessionStateChanged(thread.Id, first, now, AgentSessionState.Open, "gone", "lost-entry"), ct);
+        await store.AppendAsync(project, new AgentTurnCompleted(thread.Id, first, now), ct);
+        var fork = await runtime.ForkThreadAsync(project, thread.Id, null, "Fork", cancellationToken: ct);
+        Assert.That(fork.ForkFrom, Is.EqualTo(new AgentSessionPoint("gone", "lost-entry")));
+
+        var result = await RunTurnAsync(runtime, project, fork.Id, provider, "phase4 handoff", session.McpServers, ct);
+        var timeline = await runtime.LoadTimelineAsync(project, fork.Id, ct);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+            Assert.That(ReadMockLog(), Does.Contain("fork gone lost-entry"));
+            Assert.That(ReadMockLog().Single(line => line.StartsWith("handoff=", StringComparison.Ordinal)),
+                Does.Contain("[Earlier conversation]").And.Contain("Name the clips"));
+            Assert.That(timeline.OfType<AgentErrorNotice>().Count(), Is.EqualTo(1), "The user reads that the session was lost.");
+            Assert.That(timeline.OfType<AgentTurnFailed>(), Is.Empty);
+            Assert.That(timeline.OfType<AgentUserMessage>().Count(), Is.EqualTo(2));
+        });
+    }
+
     [Test]
     public async Task ClaudeStopsTheMappedBackgroundTaskAndFinishesTheTurn()
     {

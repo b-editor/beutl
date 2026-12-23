@@ -16,7 +16,8 @@ public sealed record AgentSessionOpenRequest(
     IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null,
     string? Model = null,
     string? ExternalSessionId = null,
-    string? ReasoningEffort = null);
+    string? ReasoningEffort = null,
+    AgentSessionPoint? ForkFrom = null);
 
 public sealed record AgentSessionInfo(string? ExternalSessionId, bool IsNewSession = false);
 public enum AgentBackgroundStopResult { Unavailable, Requested, Unsupported }
@@ -34,6 +35,8 @@ public sealed record AgentTurnRequest(Guid ThreadId, Guid TurnId, string Text, A
     public bool? IncludeSceneContext { get; init; }
     public IReadOnlyList<AgentContextMention>? Mentions { get; init; }
     public IReadOnlyList<AgentConversationMessage>? PreviousMessages { get; init; }
+    // AgentKeptEdits that the agent has not been told of.
+    public IReadOnlyList<string>? KeptEdits { get; init; }
 
     // Sends nothing, and takes what the agent does by itself (AgentBackgroundWorkChanged.WaitsForTurn). When a turn that a
     // message started has taken it meanwhile, the turn completes without an event.

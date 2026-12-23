@@ -245,7 +245,7 @@ class Session {
     get executablePath() { return this.options.executablePath; }
 
     matches(options: SessionOptions): boolean {
-        const config = ({ externalSessionId, permissionMode, model, reasoningEffort, ...rest }: SessionOptions) =>
+        const config = ({ externalSessionId, forkFrom, permissionMode, model, reasoningEffort, ...rest }: SessionOptions) =>
             JSON.stringify({
                 ...rest,
                 // What the other providers can change while a session is open. See configure.
@@ -304,6 +304,11 @@ class Session {
         active.finishing = true;
         await active.steering?.catch(() => {});
         if (active.cancellation) result = { status: "cancelled" };
+        const { lastPoint } = this.adapter;
+        if (lastPoint) {
+            this.emit({ type: "sessionStateChanged", state: this.closing ? "closed" : "open",
+                externalSessionId: lastPoint.sessionId, lastEntryId: lastPoint.entryId }, request.turnId);
+        }
 
         if (!compact) {
             switch (result.status) {

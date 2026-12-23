@@ -87,13 +87,52 @@ internal sealed partial class AgentTabViewModel
         });
     }
 
+    // What to ask before going on from a message without the turns after it, or null when they left nothing in a scene.
+    internal AgentGoBackMenu? AskToEditFrom(AgentUserItem item)
+        => CanActOnMessages && FindEditsFrom(item) is { } edits
+            ? new(edits, AgentStrings.EditFromHereRevertingScene, AgentStrings.EditFromHereKeepingScene, Icon.Edit, tellsCount: true,
+                revertsScene => EditFromMessageAsync(item, revertsScene)) : null;
+
+    internal AgentGoBackMenu? AskToRetry(AgentAssistantItem item)
+        => CanActOnMessages && FindEditsFrom(item) is { } edits
+            ? new(edits, AgentStrings.RetryTurnRevertingScene, AgentStrings.RetryTurnKeepingScene, Icon.ArrowSync, tellsCount: edits.TurnCount > 1,
+                revertsScene => RetryMessageAsync(item, revertsScene)) : null;
+
+    // The scene edits of the turns that leave the conversation when it goes back to before a message, or to right after its turn.
+    private AgentTurnEdits? FindEditsFrom(AgentMessageItem item, bool includeTurn = false)
+    {
+        var turns = TurnsFrom(item, includeTurn);
+        return turns.Length > 0 ? _host.FindTurnEdits(_editor, turns) : null;
+    }
+
+    private AgentTurnHistoryRecorded[] TurnsFrom(AgentMessageItem item, bool includeTurn)
+    {
+        var staying = _timeline.TakeWhile(entry => entry.TurnId != item.TurnId).Select(entry => entry.TurnId).ToHashSet();
+        if (includeTurn)
+            staying.Add(item.TurnId);
+        return [.. _timeline.OfType<AgentHistoryItem>().Where(row => !staying.Contains(row.TurnId)).Select(row => row.Entry)];
+    }
+
+    // Undoes the edits of the turns that leave the conversation. Otherwise the agent is told of the ones that stay.
+    private async Task<(bool GoesOn, IReadOnlyList<string>? KeptEdits)> LeaveTurnsAsync(
+        AgentMessageItem item, bool includeTurn, bool revertsScene, CancellationToken cancellationToken)
+    {
+        if (!revertsScene)
+            return (true, FindEditsFrom(item, includeTurn)?.Changes);
+        var revert = await _host.RevertTurnsAsync(
+            _editor, TurnsFrom(item, includeTurn).Select(turn => turn.TurnId).OfType<Guid>().ToHashSet(), cancellationToken);
+        if (revert.Result != AgentTurnRevertResult.Reverted)
+            _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, DescribeRevert(revert));
+        return (revert.Result == AgentTurnRevertResult.Reverted, null);
+    }
+
     public Task ForkFromMessageAsync(AgentMessageItem item)
-        => ChangeConversationAsync(item, includeTurn: true);
+        => ChangeConversationAsync(item, includeTurn: true, revertsScene: false);
 
-    public Task EditFromMessageAsync(AgentUserItem item)
-        => ChangeConversationAsync(item, includeTurn: false);
+    public Task EditFromMessageAsync(AgentUserItem item, bool revertsScene = false)
+        => ChangeConversationAsync(item, includeTurn: false, revertsScene);
 
-    private Task ChangeConversationAsync(AgentMessageItem item, bool includeTurn)
+    private Task ChangeConversationAsync(AgentMessageItem item, bool includeTurn, bool revertsScene)
     {
         if (!CanActOnMessages || item is AgentAssistantItem { IsFinalTurnResponse: false }
             || item.TurnId is not Guid turnId || !_timeline.Contains(item)
@@ -101,7 +140,10 @@ internal sealed partial class AgentTabViewModel
             return Task.CompletedTask;
         return ManageAsync(async ct =>
         {
-            var fork = await controller.ForkThreadAsync(turnId, AgentThreadTitleGenerator.ForkTitle(source.Title), includeTurn, ct);
+            var (goesOn, keptEdits) = await LeaveTurnsAsync(item, includeTurn, revertsScene, ct);
+            if (!goesOn)
+                return;
+            var fork = await controller.ForkThreadAsync(turnId, AgentThreadTitleGenerator.ForkTitle(source.Title), includeTurn, ct, keptEdits);
             if (fork is null)
                 return;
             await LoadThreadAsync(fork, ct);
@@ -116,7 +158,7 @@ internal sealed partial class AgentTabViewModel
         });
     }
 
-    public Task RetryMessageAsync(AgentAssistantItem item)
+    public Task RetryMessageAsync(AgentAssistantItem item, bool revertsScene = false)
     {
         if (!CanActOnMessages || !item.IsFinalTurnResponse || item.TurnId is not Guid turnId || !_timeline.Contains(item)
             || _controller is not { } controller || _selectedThread is not { } source || SelectedProvider is not { } provider)
@@ -126,12 +168,16 @@ internal sealed partial class AgentTabViewModel
             return Task.CompletedTask;
         return ManageAsync(async ct =>
         {
+            var (goesOn, keptEdits) = await LeaveTurnsAsync(item, includeTurn: false, revertsScene, ct);
+            if (!goesOn)
+                return;
             var retry = BuildRetryMessage(provider.Descriptor, turnUsers);
             if (_timeline.OfType<AgentUserItem>().Last().TurnId == turnId)
             {
-                await controller.RewindTurnAsync(turnId, ct, retry);
+                await controller.RewindTurnAsync(turnId, ct, retry, keptEdits);
             }
-            else if (await controller.ForkThreadAsync(turnId, AgentThreadTitleGenerator.ForkTitle(source.Title), includeTurn: false, ct) is { } fork)
+            else if (await controller.ForkThreadAsync(turnId, AgentThreadTitleGenerator.ForkTitle(source.Title), includeTurn: false, ct, keptEdits)
+                is { } fork)
             {
                 await LoadThreadAsync(fork, ct);
                 _ = _controller?.SubmitAsync(retry);
@@ -635,14 +681,15 @@ internal sealed partial class AgentTabViewModel
         if (IsRunning || item.TurnId is not Guid id)
             return;
 
-        var revert = await _host.RevertTurnAsync(_editor, id, ct);
-        item.Result = revert.Result switch
-        {
-            AgentTurnRevertResult.Reverted => AgentStrings.TurnReverted,
-            AgentTurnRevertResult.PartlyReverted => string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted,
-                string.Join(AgentStrings.SceneListSeparator, revert.UnrevertedScenes)),
-            AgentTurnRevertResult.HistoryChanged => AgentStrings.HistoryChanged,
-            _ => AgentStrings.RevertUnavailable
-        };
+        item.Result = DescribeRevert(await _host.RevertTurnAsync(_editor, id, ct));
     });
+
+    private static string DescribeRevert(AgentTurnRevert revert) => revert.Result switch
+    {
+        AgentTurnRevertResult.Reverted => AgentStrings.TurnReverted,
+        AgentTurnRevertResult.PartlyReverted => string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnPartlyReverted,
+            string.Join(AgentStrings.SceneListSeparator, revert.UnrevertedScenes)),
+        AgentTurnRevertResult.HistoryChanged => AgentStrings.HistoryChanged,
+        _ => AgentStrings.RevertUnavailable
+    };
 }

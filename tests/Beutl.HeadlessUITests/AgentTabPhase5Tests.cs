@@ -928,7 +928,7 @@ public sealed class AgentTabPhase5Tests
         return path;
     }
 
-    private sealed class JapaneseDock : IDisposable
+    internal sealed class JapaneseDock : IDisposable
     {
         private readonly IDisposable _theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
         private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
@@ -969,7 +969,7 @@ public sealed class AgentTabPhase5Tests
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "HandleDeactivated")]
     private static extern void Deactivate(WindowBase window);
 
-    private sealed class RecordingNotifications : INotificationService
+    internal sealed class RecordingNotifications : INotificationService
     {
         public List<Notification> Items { get; } = [];
         public void Show(Notification notification) => Items.Add(notification);

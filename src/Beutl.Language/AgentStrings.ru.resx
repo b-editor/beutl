@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>Исходный сеанс редактора недоступен.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Отменить правки сцены и создать заново</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Оставить правки и создать заново</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Вернуть и сцену к этому моменту и править</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Оставить сцену как есть и править</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Будет отменено правок: {1} (ходов: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>После этого хода сцену меняли</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Этих правок больше нет в истории отмены</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Ход остановлен.</value>
   </data>

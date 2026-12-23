@@ -22,7 +22,7 @@ public sealed class AgentRuntimeManagerTests
             await runtime.ClearContextAsync(project, thread.Id);
             var turn = await RunTurnAsync(runtime, project, thread.Id, codex, "Keep the title in the safe area", []);
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
-                "The updated title stays in the safe area. " + new string('a', 2_000)));
+                "The updated title stays in the safe area.\n" + new string('a', 2_000)));
             var (switched, change) = await runtime.SetProviderAsync(project, thread.Id, claude.Id, "sonnet", "high");
             Assert.Multiple(() =>
             {
@@ -42,11 +42,39 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(bridge.LastOpen.ExternalSessionId, Is.Null);
                 Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "assistant" }));
                 Assert.That(handoff[0].Text, Is.EqualTo("Keep the title in the safe area"));
-                Assert.That(handoff[1].Text, Does.StartWith("The updated title").And.EndsWith("…"));
-                Assert.That(handoff[1].Text, Has.Length.LessThanOrEqualTo(600));
+                Assert.That(handoff[1].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
+                Assert.That(handoff[1].Text, Has.Length.EqualTo(2_000));
             });
             await RunTurnAsync(runtime, project, thread.Id, claude, "Another turn", []);
             Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task HandsOffTheFirstMessageAndTheLastOnesThatFitTheBudget()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-handoff-budget-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            var store = new AgentThreadStore(directory.FullName);
+            await using var runtime = new AgentRuntimeManager(bridge, store);
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, codex, "Opening", AgentPermissionMode.FullAccess);
+            for (int i = 0; i < 40; i++)
+                await store.AppendAsync(project, new AgentUserMessage(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, $"Prompt {i} " + new string('a', 990)));
+            await runtime.SetProviderAsync(project, thread.Id, claude.Id, null, null);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Continue", []);
+
+            var handoff = bridge.LastRequest!.PreviousMessages!;
+            Assert.That(handoff.Select(message => message.Text.Split(' ')[1]),
+                Is.EqualTo(new[] { "0" }.Concat(Enumerable.Range(16, 24).Select(i => i.ToString()))));
         }
         finally
         {

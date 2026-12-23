@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>Phiên trình chỉnh sửa ban đầu không còn khả dụng.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Hoàn tác chỉnh sửa cảnh rồi tạo lại</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Giữ các chỉnh sửa rồi tạo lại</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Đưa cả cảnh về trước tin nhắn này rồi sửa</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Giữ nguyên cảnh rồi sửa</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Hoàn tác {1} chỉnh sửa của {0} lượt</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>Cảnh đã được chỉnh sửa sau lượt này</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Các chỉnh sửa không còn trong lịch sử hoàn tác</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Đã dừng lượt.</value>
   </data>
