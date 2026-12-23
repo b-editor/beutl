@@ -5,6 +5,7 @@ using Beutl.AgentToolkit.Documents;
 using Beutl.AgentToolkit.Reconciliation;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
+using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.JsonConverters;
 using Beutl.NodeGraph;
@@ -205,16 +206,7 @@ internal static class NodeGraphMembers
             return FormatType(type.GetElementType()) + "[]";
         }
 
-        if (type == typeof(float)) return "float";
-        if (type == typeof(double)) return "double";
-        if (type == typeof(int)) return "int";
-        if (type == typeof(uint)) return "uint";
-        if (type == typeof(long)) return "long";
-        if (type == typeof(ulong)) return "ulong";
-        if (type == typeof(bool)) return "bool";
-        if (type == typeof(byte)) return "byte";
-        if (type == typeof(string)) return "string";
-        if (type == typeof(object)) return "object";
+        if (CSharpTypeKeywords.TryGetCSharpKeyword(type, out string? keyword)) return keyword;
 
         if (type.IsGenericType)
         {
