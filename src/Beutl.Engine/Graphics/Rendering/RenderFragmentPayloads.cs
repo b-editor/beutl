@@ -75,6 +75,13 @@ internal sealed record FilterEffectSegmentRenderFragmentPayload(
     /// <summary>Whether the segment runs an imperative effect callback.</summary>
     public bool HasImperativeItem => AnyCustom(static _ => true);
 
+    // A callback makes its own targets, and an item that needs one target combines what is there, which can need a
+    // lower density than the plan knows of.
+    public bool FitsTargetsWhileExecuting
+        => HasImperativeItem
+           || (!BoundsItems.IsDefaultOrEmpty
+               && BoundsItems.Any(static item => item is IFEItem_DeferredBounds or IFEItem_Skia { NeedsOneTarget: true }));
+
     /// <summary>
     /// Whether an imperative effect callback in the segment declares where it reads, so that the segment can be handed
     /// only the part of each value a request needs.
