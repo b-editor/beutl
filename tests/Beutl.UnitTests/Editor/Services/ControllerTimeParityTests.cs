@@ -60,6 +60,10 @@ public class ControllerTimeParityTests
     {
         var video = CreateVideo(durationSeconds: 20);
         var controller = new DrawableTimeController { Target = { Value = video } };
+        // Attached before the rule is set, because an element gives what joins it its own range.
+        var element = new Element { Start = { Value = Seconds(2) }, Length = { Value = Seconds(6) } };
+        element.AddObject(controller);
+        element.AddObject(video);
         switch (rule)
         {
             case "offset":
@@ -75,7 +79,6 @@ public class ControllerTimeParityTests
                 controller.Speed.SetKeyFrameAnimation(CreateSpeedRamp(useGlobalClock: false));
                 break;
             case "adjusted to an anchored target":
-                video.IsTimeAnchor.Value = true;
                 video.TimeRange.Value = TimeRange.FromSeconds(1, 4);
                 controller.AdjustTimeRange.Value = true;
                 break;
@@ -108,9 +111,6 @@ public class ControllerTimeParityTests
                 break;
         }
 
-        var element = new Element { Start = { Value = Seconds(2) }, Length = { Value = Seconds(6) } };
-        element.AddObject(controller);
-        element.AddObject(video);
         var mapping = new MediaTimeMapping(element, video, video.Speed, [new(controller, video)], sampleRate: 60);
 
         foreach (double local in new[] { 0, 0.3, 2.25, 4.9, 5.75 })
