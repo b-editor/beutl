@@ -141,9 +141,14 @@ public partial class PartsSplitEffect : FilterEffect
     {
         // Contours are device px; convert path bounds to logical (/ w).
         float w = context.WorkingScale;
+        // A lone part has nothing to be cut away from, so it needs no mask.
+        bool alone = pathes.Count == 1;
         foreach (SKPath skpath in pathes)
         {
+            // The outline runs through pixel indices, so the last column and row it reaches end one past it.
             SKRect pathBounds = skpath.TightBounds;
+            pathBounds.Right += 1;
+            pathBounds.Bottom += 1;
             var bounds = new Rect(
                 target.Bounds.X + pathBounds.Left / w,
                 target.Bounds.Y + pathBounds.Top / w,
@@ -163,13 +168,31 @@ public partial class PartsSplitEffect : FilterEffect
             using (newCanvas.PushTransform(Matrix.CreateTranslation(-pathBounds.Left, -pathBounds.Top)))
             {
                 newCanvas.Clear();
-                newCanvas.Canvas.ClipPath(skpath, antialias: true);
+                if (!alone)
+                    DrawMask(newCanvas.Canvas, skpath);
 
-                newCanvas.DrawRenderTarget(srcRenderTarget, default);
+                using (alone ? default : newCanvas.PushDirectBlendMode(BlendMode.SrcIn))
+                    newCanvas.DrawRenderTarget(srcRenderTarget, default);
             }
         }
 
         return true;
+    }
+
+    // Paints the pixels a part holds. The outline runs through the centres of its edge pixels, and another part's
+    // pixels lie at least 1.4 px from it, which the stroke cannot reach.
+    private static void DrawMask(SKCanvas canvas, SKPath outline)
+    {
+        using var paint = new SKPaint { Color = SKColors.White, IsAntialias = false };
+        int count = canvas.Save();
+        canvas.Translate(0.5f, 0.5f);
+        canvas.DrawPath(outline, paint);
+        paint.Style = SKPaintStyle.Stroke;
+        paint.StrokeWidth = 1.25f;
+        paint.StrokeJoin = SKStrokeJoin.Round;
+        paint.StrokeCap = SKStrokeCap.Round;
+        canvas.DrawPath(outline, paint);
+        canvas.RestoreToCount(count);
     }
 
     public new partial class Resource
@@ -186,7 +209,7 @@ public partial class PartsSplitEffect : FilterEffect
                 (Unit.Default, _parts),
                 ApplyCore,
                 static (_, bounds) => bounds,
-                CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
         }
 
         partial void PostDispose(bool disposing) => _parts.Dispose();
