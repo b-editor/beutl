@@ -42,8 +42,7 @@ public abstract class VectorEditorBase : PropertyEditor
     private readonly TextBlock?[] _componentHeaders;
     private Border? _backgroundBorder;
     private readonly NumberBoxDrag _boxDrag;
-    // The scrub of a header.
-    private HeaderScrubGesture _scrub;
+    private readonly NumberBoxDrag _headerDrag;
     private Control? _editSource;
     private (RoutedEventArgs Args, int EditedComponents, bool IsUnderlyingEdit)? _valueChange;
 
@@ -73,6 +72,13 @@ public abstract class VectorEditorBase : PropertyEditor
             // A press on a box being edited, or on a value that does not parse, goes to the text box.
             canArm: box => !box.IsKeyboardFocusWithin && !DataValidationErrors.GetHasErrors(this),
             left: () => IsPointerOverChanged(false));
+        _headerDrag = new NumberBoxDrag(
+            this,
+            began: () => Values!.Snapshot(),
+            scrub: ScrubFromHeader,
+            ended: () => Values!.RaiseConfirmedIfChanged(),
+            canArm: _ => !DataValidationErrors.GetHasErrors(this),
+            beginOnPress: true);
     }
 
     private protected VectorValues? Values { get; init; }
@@ -163,13 +169,13 @@ public abstract class VectorEditorBase : PropertyEditor
                 .DisposeWith(_disposables);
         }
 
-        var headerHandlers = new ScrubHeaderHandlers(
-            OnHeaderPointerPressed, OnHeaderPointerReleased, OnHeaderPointerMoved, OnHeaderPointerCaptureLost,
-            _componentHeaders.Length > 0 ? RoutingStrategies.Tunnel : RoutingStrategies.Direct | RoutingStrategies.Bubble);
+        RoutingStrategies headerRoutes = _componentHeaders.Length > 0
+            ? RoutingStrategies.Tunnel
+            : RoutingStrategies.Direct | RoutingStrategies.Bubble;
         foreach (TextBlock? header in _componentHeaders)
-            headerHandlers.Subscribe(header, _disposables);
+            _headerDrag.SubscribeHeader(header, _disposables, headerRoutes);
 
-        headerHandlers.Subscribe(e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables);
+        _headerDrag.SubscribeHeader(e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables, headerRoutes);
 
         if (EditorStyle == PropertyEditorStyle.Normal)
             SubscribeBoxes();
@@ -249,7 +255,7 @@ public abstract class VectorEditorBase : PropertyEditor
     private void IsPointerOverChanged(bool obj)
     {
         // A pressed box holds the pointer, which leaves it and all the rest not over anything until the release.
-        bool isPointerOver = _scrub.IsActive
+        bool isPointerOver = _headerDrag.IsHeld
             || _boxDrag.IsHeld
             || _backgroundBorder?.IsPointerOver == true
             || Array.Exists(_textBoxes, textBox => textBox?.IsPointerOver == true)
@@ -373,55 +379,6 @@ public abstract class VectorEditorBase : PropertyEditor
         }
     }
 
-    private void OnHeaderPointerMoved(object? sender, PointerEventArgs e)
-    {
-        // A move with the button up means the release never reached the header.
-        if (_scrub.IsActive && !e.Properties.IsLeftButtonPressed)
-        {
-            CompleteScrub();
-            return;
-        }
-
-        if (!Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true)
-            && _scrub.IsActive
-            && sender is TextBlock header)
-        {
-            ScrubComponent(Array.IndexOf(_componentHeaders, header), ref _scrub, header, e);
-            e.Handled = true;
-        }
-    }
-
-    private void OnHeaderPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (_scrub.IsActive)
-        {
-            CompleteScrub();
-            e.Handled = true;
-        }
-    }
-
-    // Another window, a dialog or a rebuilt header took the pointer; end as a release would.
-    private void OnHeaderPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
-    {
-        CompleteScrub();
-    }
-
-    private void CompleteScrub()
-    {
-        if (!_scrub.IsActive) return;
-
-        // Ended before confirming, so a confirmation that rebuilds the header cannot end it twice.
-        StopScrub();
-        Values!.RaiseConfirmedIfChanged();
-        CompleteValueDrag();
-    }
-
-    private void StopScrub()
-    {
-        if (_scrub.IsActive)
-            _scrub.End();
-    }
-
     // Scrubs the component of box, or every component while they are one value.
     private void ScrubBoxComponent(ref HeaderScrubGesture gesture, Control box, PointerEventArgs e)
         => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, box, e);
@@ -432,22 +389,10 @@ public abstract class VectorEditorBase : PropertyEditor
         UpdateErrors();
     }
 
-    private void OnHeaderPointerPressed(object? sender, PointerPressedEventArgs e)
+    // The editor's own header is not among the component headers, so it scrubs every component.
+    private void ScrubFromHeader(ref HeaderScrubGesture gesture, Control header, PointerEventArgs e)
     {
-        if (sender is TextBlock header)
-        {
-            PointerPoint pointerPoint = e.GetCurrentPoint(header);
-            if (pointerPoint.Properties.IsLeftButtonPressed
-                && ValueDragOwner is null
-                && !IsReadOnly
-                && !DataValidationErrors.GetHasErrors(this))
-            {
-                EndTextEditing();
-                Values!.Snapshot();
-                _scrub.Begin(header, pointerPoint.Position);
-                BeginValueDrag(header, e.Pointer, StopScrub);
-                e.Handled = true;
-            }
-        }
+        if (!Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true))
+            ScrubComponent(Array.IndexOf(_componentHeaders, header as TextBlock), ref gesture, header, e);
     }
 }
