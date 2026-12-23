@@ -187,7 +187,7 @@ public sealed class ComponentExpression<TValue, TComponent>
             {
                 TComponent value = EvaluateBelow(siblings[i], boundary);
                 if (siblings[i].GetKeyFrameAnimation() is { KeyFrames.Count: > 1 } track)
-                    value = KeyFrameContinuation.Continue(track, value, time, boundary.Time, loopOut);
+                    value = KeyFrameContinuation.Continue(track, value, time, boundary, loopOut);
                 result = s_set.Components[i].Set(result, value);
             }
 

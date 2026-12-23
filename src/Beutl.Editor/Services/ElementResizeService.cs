@@ -26,7 +26,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
         if (ApplyResize(scene, requests, ripple))
         {
-            _historyManager.Commit(CommandNames.MoveElement);
+            _historyManager.CommitUnlessJoined(CommandNames.MoveElement);
         }
     }
 
@@ -54,7 +54,7 @@ internal sealed partial class ElementResizeService : IElementResizeService
 
         if (resized)
         {
-            _historyManager.Commit(CommandNames.MoveElement);
+            _historyManager.CommitUnlessJoined(CommandNames.MoveElement);
         }
 
         return resized;

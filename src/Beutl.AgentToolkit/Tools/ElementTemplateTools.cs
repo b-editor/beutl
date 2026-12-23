@@ -127,38 +127,19 @@ public sealed partial class ElementTemplateTools(
         if (scene.IsLayerLocked(description.Layer))
             throw ReconcileException.Rejected($"Timeline layer {description.Layer} is locked.", "layer");
 
-        bool autoAdjust = configuration.EditorConfig.AutoAdjustSceneDuration.Value;
-        if (description.Source is ElementSource.ElementTemplate single)
-        {
-            Element element = single.Factory();
-            element.Start.Value = description.Start;
-            element.ZIndex.Value = description.Layer;
-            SetElementUri(scene, element);
-            scene.AddChild(element, ElementOverlapHandling.Auto, autoAdjust);
-            return [element];
-        }
-
-        ElementSet set = ((ElementSource.ElementSetTemplate)description.Source).Factory();
-        Element[] elements = [.. set.Elements];
+        var (elements, groups) = ElementDescriptionMaterializer.Materialize(description);
         if (elements.Length == 0)
             throw ReconcileException.Rejected("The element-set template holds no elements.", "templateId");
 
-        GroupPlacement placement = ElementPlacementHelper.FindFreePlacement(scene, elements, description.Start, description.Layer)
-            ?? throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
-        ElementPlacementHelper.MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
-        foreach (Element element in elements)
+        if (!ElementDescriptionMaterializer.TryAddToScene(scene, elements,
+                description.Source is ElementSource.ElementSetTemplate, stackFrom: null,
+                configuration.EditorConfig.AutoAdjustSceneDuration.Value))
         {
-            SetElementUri(scene, element);
-            scene.AddChild(element, ElementOverlapHandling.Allow, autoAdjust);
+            throw ReconcileException.Rejected("No free placement was found for the element-set template.", "layer");
         }
-        scene.Groups.AddRange(set.Groups);
-        return elements;
-    }
 
-    private static void SetElementUri(Scene scene, Element element)
-    {
-        if (scene.Uri is { } uri)
-            element.Uri = ElementFileNaming.GetUri(uri, element.Id.Value);
+        scene.Groups.AddRange(groups);
+        return elements;
     }
 
     private async ValueTask<ObjectTemplateItem?> SaveTemplateAsync(

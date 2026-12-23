@@ -482,15 +482,9 @@ public sealed partial class PathPointDragBehavior : Behavior<Thumb>
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<BtlPoint> animation)
         {
-            MediaTime keyTime = animation.ToLocal(globalkeyTime);
-            keyTime = keyTime.RoundToFrame(rate, MidpointRounding.AwayFromZero);
-
-            if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<BtlPoint> atFrame)
-                return new(property, segment, atFrame, null);
-
-            (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
-
-            return new(property, segment, prev as KeyFrame<BtlPoint>, next as KeyFrame<BtlPoint>);
+            (KeyFrame<BtlPoint>? previous, KeyFrame<BtlPoint>? next) =
+                AnimationOperations.FindKeyFramePair(animation, globalkeyTime, rate);
+            return new(property, segment, previous, next);
         }
 
         return new(property, segment, null, null, globalkeyTime);

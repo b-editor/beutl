@@ -66,6 +66,24 @@ public class VideoFileImportTests
         Assert.That(editor.Scene.Children, Is.Empty);
     }
 
+    // The layer above the free one is locked, which matters only to a video's own sound.
+    [AvaloniaTest]
+    public async Task BrowserDownloadImport_UnderALockedLayer_UsesTheFreeLayerAndSkipsTheLockedOneForSound()
+    {
+        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("browser-video-locked");
+        TestShell.EnsureDecoder<ImportTestDecoderInfo>();
+        editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsLocked = { Value = true } });
+        using var browser = new WebBrowserTabViewModel(editor);
+
+        await browser.AddDownloadedMediaAsync(CreateImportFile("browser-picture", withAudio: false), CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+        Assert.That(editor.Scene.Children.Select(element => element.ZIndex.Value), Is.EqualTo(new[] { 0 }));
+
+        await browser.AddDownloadedMediaAsync(CreateImportFile("browser-clip", withAudio: true), CancellationToken.None);
+        HeadlessTestHelpers.Settle();
+        Assert.That(editor.Scene.Children.Skip(1).Select(element => element.ZIndex.Value), Is.EquivalentTo(new[] { 2, 3 }));
+    }
+
     [AvaloniaTest]
     public async Task ImportVideoWithoutAudioTrack_AddsOnlyVideoElement()
     {

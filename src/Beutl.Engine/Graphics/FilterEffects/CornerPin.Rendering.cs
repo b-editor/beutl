@@ -420,7 +420,7 @@ public sealed partial class CornerPin
             {
                 if (capture is { } pendingCapture)
                     context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, bounds) => bounds,
-                        CustomFilterEffectOptions.AcceptsMaterializedTargets);
+                        CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets);
                 return;
             }
 

@@ -300,26 +300,27 @@ internal sealed class LibraryThumbnailSet : IDisposable
 
     private Task<LibraryThumbnailSubject?> GetSubjectAsync()
     {
-        return _subject ??= CaptureAsync();
+        return _subject ??= CaptureAsync(_capture, _logger, _lifetime.Token);
     }
 
     // Content that cannot be captured leaves the thumbnails on the samples.
-    private async Task<LibraryThumbnailSubject?> CaptureAsync()
+    internal static async Task<LibraryThumbnailSubject?> CaptureAsync(
+        Func<CancellationToken, Task<LibraryThumbnailSubject?>>? capture, ILogger logger, CancellationToken cancellationToken)
     {
-        if (_capture == null)
+        if (capture == null)
             return null;
 
         try
         {
-            return await _capture(_lifetime.Token);
+            return await capture(cancellationToken);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return null;
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Could not capture the content for the library thumbnails.");
+            logger.LogWarning(ex, "Could not capture the content for the library thumbnails.");
             return null;
         }
     }

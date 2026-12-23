@@ -98,49 +98,11 @@ public sealed class LocalUserPackageViewModel : IUserPackageViewModel
             statusText: StatusText);
     }
 
-    private async Task UninstallAsync()
+    // By name, as the other rows do: a row read from the local source has no folder of its own to remove.
+    private Task UninstallAsync()
     {
-        using Activity? activity = Telemetry.StartActivity("LocalUserPackage.Uninstall");
-
-        try
-        {
-            IsBusy.Value = true;
-            using IDisposable? projectsHeld = await _handler.CloseProjectsAsync(CancellationToken.None);
-            if (projectsHeld is null)
-                return;
-
-            StatusText.Value = ExtensionsStrings.Uninstalling;
-
-            using var lease = await _app.Lock.LockAsync();
-            if (!await _handler.EnsureProjectStillClosed(projectsHeld))
-                return;
-
-            if (!await _handler.UnloadPackages(Package.Name))
-            {
-                throw new Exception("Failed to unload the package. It may still be in use. Uninstallation has been scheduled.");
-            }
-
-            if (!await _handler.UninstallSinglePackageAsync(Package.InstalledPath, _packageIdentity))
-            {
-                PackageNotifications.ScheduledUninstallation(_handler.Notifications, DisplayName.Value);
-            }
-            else
-            {
-                PackageNotifications.Uninstalled(_handler.Notifications, DisplayName.Value);
-            }
-        }
-        catch (Exception e)
-        {
-            activity?.SetStatus(ActivityStatusCode.Error);
-            _logger.LogWarning(e, "Immediate uninstall failed, falling back to queue.");
-            _handler.Queue.UninstallQueue(_packageIdentity);
-            PackageNotifications.ScheduledUninstallation(_handler.Notifications, DisplayName.Value);
-        }
-        finally
-        {
-            StatusText.Value = null;
-            IsBusy.Value = false;
-        }
+        return _handler.UninstallOrQueueAsync(
+            Package.Name, IsBusy, StatusText, "LocalUserPackage.Uninstall", _logger, CancellationToken.None);
     }
 
     private Task CancelAsync()

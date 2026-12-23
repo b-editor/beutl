@@ -21,7 +21,7 @@ internal sealed class ElementGapService : IElementGapService
         ArgumentNullException.ThrowIfNull(anchor);
 
         if (!scene.CloseGapAfter(anchor, _configuration.AutoAdjustSceneDuration.Value)) return false;
-        _historyManager.Commit(CommandNames.CloseGap);
+        _historyManager.CommitUnlessJoined(CommandNames.CloseGap);
         return true;
     }
 
@@ -33,7 +33,7 @@ internal sealed class ElementGapService : IElementGapService
         ArgumentNullException.ThrowIfNull(scene);
 
         int closed = scene.CloseAllGaps(layers, _configuration.AutoAdjustSceneDuration.Value);
-        if (closed > 0) _historyManager.Commit(CommandNames.CloseAllGaps);
+        if (closed > 0) _historyManager.CommitUnlessJoined(CommandNames.CloseAllGaps);
         return closed;
     }
 }

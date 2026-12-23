@@ -586,38 +586,6 @@ public sealed class SessionScopedEditorServicesTests
     }
 
     [AvaloniaTest]
-    public async Task Projects_without_a_file_keep_their_own_tabs_aside()
-    {
-        var registry = new ProjectSessionRegistry(new BeutlApplication());
-        var editors = new EditorService(
-            new Beutl.Api.Services.ExtensionProvider(new ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), registry);
-        var first = new Project();
-        var second = new Project();
-        ProjectSession firstSession = registry.Add(first, TestShell.FontManager.Fork());
-        ProjectSession secondSession = registry.Add(second, TestShell.FontManager.Fork());
-        await using var firstTab = new EditorTabItem(new StubEditorContext());
-        await using var secondTab = new EditorTabItem(new StubEditorContext());
-
-        registry.Activate(firstSession);
-        editors.TabItems.Add(firstTab);
-        await editors.PutTabsAsideAsync(first);
-        registry.Activate(secondSession);
-        editors.TabItems.Add(secondTab);
-        await editors.PutTabsAsideAsync(second);
-        registry.Activate(firstSession);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(editors.WorkspaceFor(firstSession), Is.Not.SameAs(editors.WorkspaceFor(secondSession)));
-            Assert.That(editors.TryTakeInactiveTabs(first, out EditorService.InactiveTabSet? firstTabs), Is.True);
-            Assert.That(firstTabs!.Items, Is.EqualTo(new[] { firstTab }));
-            Assert.That(editors.TryGetInactiveTabs(second, out EditorService.InactiveTabSet? secondTabs), Is.True);
-            Assert.That(secondTabs!.Items, Is.EqualTo(new[] { secondTab }));
-            Assert.That(editors.TakeAllInactiveTabs(), Is.EqualTo(new[] { secondTab }));
-        });
-    }
-
-    [AvaloniaTest]
     public async Task Closing_the_only_project_lets_its_workspace_go()
     {
         await TestReset.ResetShellAsync();

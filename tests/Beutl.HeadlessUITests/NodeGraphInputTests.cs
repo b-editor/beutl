@@ -221,6 +221,44 @@ public class NodeGraphInputTests
     }
 
     [AvaloniaTest]
+    public async Task Touchpad_scroll_over_a_long_script_scrolls_the_field_instead_of_the_graph()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(_ => true);
+        var expression = session.Model.Nodes.Select(node => node.GraphNode).OfType<ExpressionNode>().Single();
+        expression.EditorSize.Value = new NodeEditorSize(CodeEditorHeight: 160);
+        expression.Expression.Property!.SetValue(string.Join('\n', Enumerable.Range(1, 30).Select(line => $"// Line {line:00}")) + "\n1");
+        HeadlessTestHelpers.Render(3);
+        TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
+        ScrollViewer scroll = input.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        Point point = HeadlessTestHelpers.Center(scroll, session.Window);
+        Matrix before = session.Zoom.Matrix;
+
+        session.Window.MouseWheel(point, new Vector(0, -1));
+        Assert.That(scroll.Offset.Y, Is.GreaterThan(0));
+        Assert.That(session.Zoom.Matrix, Is.EqualTo(before));
+        session.Window.MouseWheel(point, new Vector(0, -30));
+        session.Window.MouseWheel(point, new Vector(0, -1));
+        HeadlessTestHelpers.Render(3);
+        Assert.That(session.Zoom.Matrix, Is.EqualTo(before));
+    }
+
+    // A field with nothing to scroll leaves the gesture to the graph.
+    [AvaloniaTest]
+    public async Task Touchpad_scroll_over_a_short_field_pans_the_graph()
+    {
+        using GraphSession session = await GraphSession.CreateAsync(_ => true);
+        TextBox input = session.View.GetVisualDescendants().OfType<TextBox>().Single();
+        Point point = HeadlessTestHelpers.Center(input, session.Window);
+        Matrix before = session.Zoom.Matrix;
+
+        session.Window.MouseWheel(point, new Vector(0, -1));
+        HeadlessTestHelpers.Render(3);
+
+        Assert.That(session.Zoom.Matrix, Is.Not.EqualTo(before));
+        Assert.That(session.Zoom.ZoomX, Is.EqualTo(before.M11));
+    }
+
+    [AvaloniaTest]
     [TestCase(0.5, 320, false)]
     [TestCase(1, 640, false)]
     [TestCase(2, 640, true)]

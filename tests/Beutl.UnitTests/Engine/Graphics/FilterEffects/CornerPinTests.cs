@@ -585,26 +585,28 @@ public sealed class CornerPinTests
     }
 
     [Test]
-    public void UnrenderedHandlesUseDrawableSizeAndRemainEditableOnAConcaveQuad()
+    public void UnrenderedHandlesUseOnlyTheHostsBoundsAndRemainEditableOnAConcaveQuad()
     {
         var effect = new CornerPin();
-        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 80 }, FilterEffect = { Value = effect } };
-        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Id),
+        // A host passes no bounds where the drawable's own size is in another coordinate space.
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
+        var query = new EditingHandleQuery(MediaTime.Zero) { FallbackBounds = new Rect(0, 0, 100, 80) };
+        Assert.That(effect.GetEditingHandles(query).Select(handle => handle.Id),
             Is.EqualTo(new[] { "top-left", "top-right", "bottom-right", "bottom-left" }));
 
         IEditingStageProvider provider = effect;
-        provider.BeginEditingHandleDrag("top-left", new(MediaTime.Zero))(new Point(60, 70));
-        Point[] positions = effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Position).ToArray();
+        provider.BeginEditingHandleDrag("top-left", query)(new Point(60, 70));
+        Point[] positions = effect.GetEditingHandles(query).Select(handle => handle.Position).ToArray();
         AssertPoint(positions[0], new Point(60, 70));
         Assert.That(positions[1..], Is.EqualTo(new Point[] { new(100, 0), new(100, 80), new(0, 80) }));
-        Assert.That(provider.GetEditingGuides(new(MediaTime.Zero)), Is.EqualTo(new[]
+        Assert.That(provider.GetEditingGuides(query), Is.EqualTo(new[]
         {
             new EditingGuideLine(positions[0], positions[1]), new EditingGuideLine(positions[1], positions[2]),
             new EditingGuideLine(positions[2], positions[3]), new EditingGuideLine(positions[3], positions[0]),
         }));
 
-        provider.BeginEditingHandleDrag("top-left", new(MediaTime.Zero))(new Point(10, 15));
+        provider.BeginEditingHandleDrag("top-left", query)(new Point(10, 15));
         Assert.That(effect.TopLeft.Value, Is.EqualTo(Relative(0.1f, 0.1875f)));
         GC.KeepAlive(shape);
     }

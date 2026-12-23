@@ -168,9 +168,20 @@ internal sealed partial class NodeGraphEditor(GraphModel root, Rational? frameRa
         node.Position.Value = ReadPosition(operation) ?? NextPosition(graph);
         if (!NodeGraphMutationService.CanAddNode(graph, node))
         {
+            if (graph is GraphGroup group
+                && (node is GroupInput && group.Nodes.Any(x => x is GroupInput)
+                    || node is GroupOutput && group.Nodes.Any(x => x is GroupOutput)))
+            {
+                throw ReconcileException.Rejected(
+                    $"The graph already has a {entry.Name}.",
+                    hint: "A group holds one GroupInput and one GroupOutput; connect to the existing one without a port name to add a port.");
+            }
+
             throw ReconcileException.Rejected(
-                $"The graph already has a {entry.Name}.",
-                hint: "A group holds one GroupInput and one GroupOutput; connect to the existing one without a port name to add a port.");
+                $"A {entry.Name} cannot be placed in this graph.",
+                hint: "OutputNode goes in a top-level graph; FilterEffectInputNode in a filter effect's top-level graph; "
+                      + "GroupInput and GroupOutput in a group (the loop input and output in a shader loop); "
+                      + "ShaderLoopInfoNode inside a shader loop.");
         }
 
         graph.Nodes.Add(node);

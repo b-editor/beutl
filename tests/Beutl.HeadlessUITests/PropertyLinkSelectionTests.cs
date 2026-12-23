@@ -245,6 +245,22 @@ public sealed class PropertyLinkSelectionTests
         });
     }
 
+    // Closing a property tab that does not own the picking leaves it on for the tab that does.
+    [AvaloniaTest]
+    public async Task Closing_another_property_tab_keeps_the_picking()
+    {
+        using LinkHost host = await LinkHost.OpenAsync();
+        var (window, editor, _, source, _, _, _) = host;
+
+        await StartLinkAsync(window, source.Opacity);
+        new ObjectPropertyTabViewModel(editor).Dispose();
+        new ElementPropertyTabViewModel(editor).Dispose();
+        HeadlessTestHelpers.Settle();
+
+        Assert.That(Selection(editor).IsSelectingLinkTarget.Value, Is.True);
+        Selection(editor).CancelLinkSelection();
+    }
+
     [AvaloniaTest]
     public async Task Undo_removes_the_link_and_redo_restores_it()
     {

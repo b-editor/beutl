@@ -14,6 +14,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
+using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -207,6 +208,128 @@ public sealed class AgentPropertyEditorCardTests
             lateWindow.Close();
             editorWindow.Close();
             HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // Finding a target that names no element walks the whole scene, so a card that has never seen it looks again only when
+    // an element comes or goes. One that names its element is looked for after every change.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_target_never_found_is_looked_for_again_by_how_costly_the_search_is(bool namesElement)
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Late target", 640, 360, duration: MediaTime.FromSeconds(10));
+        await using var workspace = new AgentEditorTestWorkspace("agent-property-late");
+        var (clip, shape) = AddClip(scene);
+        var blur = new Blur();
+        shape.FilterEffect.Value = blur;
+        editor.HistoryManager.Commit("test setup");
+        shape.FilterEffect.Value = null;
+        editor.HistoryManager.Commit("remove the effect");
+
+        var surface = new AgentUiSurface("late", "Soften", new AgentUiPropertyEditorNode(
+        [
+            new AgentUiPropertyTarget(blur.Id.Value.ToString(), "Sigma", namesElement ? clip.Id.Value.ToString() : null),
+        ]));
+        using var model = workspace.Host.CreateWorkspace(editor)!;
+        await model.InitializeAsync();
+        string envelope = JsonSerializer.Serialize(new
+        {
+            isSuccess = true,
+            value = new { uiVersion = AgentUiSurfaceLimits.CurrentSchemaVersion, surface = AgentUiSurfaceCodec.ToJsonElement(surface) }
+        });
+        workspace.Bridge.Script = (request, _) =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            workspace.Bridge.Emit(new AgentToolCallStarted(request.ThreadId, request.TurnId, now, "ui", "mcp__beutl__present_ui", "beutl"));
+            workspace.Bridge.Emit(new AgentToolCallCompleted(request.ThreadId, request.TurnId, now, "ui", AgentToolStatus.Completed,
+                [new AgentToolOutput("text", envelope)]));
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, now, "Soften it here."));
+            return Task.CompletedTask;
+        };
+        model.Prompt = "Soften the title.";
+        await model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning && model.DisplayTimeline.OfType<AgentSurfaceItem>().Any());
+
+        using var theme = AgentTabViewTests.UseDockTheme(ThemeVariant.Dark);
+        var view = new AgentTabView { DataContext = model };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 420, 900);
+        try
+        {
+            window.Show();
+            await WaitForCardAsync(view, live: 0);
+
+            Assert.That(editor.HistoryManager.Undo(), Is.True);
+            HeadlessTestHelpers.Settle();
+            await WaitForCardAsync(view, live: namesElement ? 1 : 0);
+
+            var later = new Element
+            {
+                Start = { Value = MediaTime.FromSeconds(5) },
+                Length = { Value = MediaTime.FromSeconds(1) },
+                Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+            };
+            scene.Children.Add(later);
+            editor.HistoryManager.Commit("add a clip");
+            await WaitForCardAsync(view, live: 1);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    // The elements of a scene report one by one, such as when subtitles are imported.
+    [AvaloniaTest]
+    public async Task Adding_many_elements_at_once_looks_for_a_missing_target_once()
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("Many clips", 640, 360, duration: MediaTime.FromSeconds(10));
+        await using var workspace = new AgentEditorTestWorkspace("agent-property-many");
+        using var model = workspace.Host.CreateWorkspace(editor)!;
+        await model.InitializeAsync();
+        var card = new SearchCountingCard(new AgentUiPropertyTarget(Guid.NewGuid().ToString("D"), "Opacity"));
+        var window = new Window { Content = new Border { DataContext = model, Child = card }, Width = 320, Height = 240 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Settle();
+
+            for (int i = 0; i < 20; i++)
+            {
+                scene.Children.Add(new Element
+                {
+                    Start = { Value = MediaTime.FromSeconds(i) },
+                    Length = { Value = MediaTime.FromSeconds(1) },
+                    Uri = new Uri(Path.Combine(Path.GetDirectoryName(scene.Uri!.LocalPath)!, $"{Guid.NewGuid():N}.belm"))
+                });
+            }
+
+            HeadlessTestHelpers.Settle();
+            Assert.That(card.Searches, Is.EqualTo(1));
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    private sealed class SearchCountingCard(AgentUiPropertyTarget target) : AgentLiveCard
+    {
+        public int Searches { get; private set; }
+
+        protected override void Build(AgentTabViewModel? owner)
+        {
+            Unwatch();
+            if (owner?.RetryChangesFor(target) is { } changes)
+            {
+                RetryOn(changes, () =>
+                {
+                    Searches++;
+                    return false;
+                });
+            }
         }
     }
 

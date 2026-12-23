@@ -208,7 +208,7 @@ internal sealed partial class RenderRequestExecutor
                            rasterTranslation.X,
                            rasterTranslation.Y)))
                 {
-                    canvas.ClipRect(selectedBounds);
+                    canvas.ClipRectCoveringDevicePixels(selectedBounds);
                     canvas.DrawRenderTargetScaledWithoutFlush(source.Target, source.RasterBounds);
                 }
                 succeeded = true;

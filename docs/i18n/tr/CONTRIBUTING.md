@@ -13,6 +13,8 @@ ve izlediğimiz kuralları anlatır.
   (`rollForward: latestFeature`). Derlemenin CI ile aynı sürümü çözümlemesi için
   ilgili SDK'yı kurun.
 - **Git**, bir özellik dalını push edebilecek durumda olmalıdır.
+- Uygulamayı derlemek için `PATH` üzerinde **Node.js 24** veya daha yenisi ile
+  **pnpm** veya **npm** (bkz. [harici aracı çalışma zamanı](../../development/external-agents.md)).
 - FFmpeg derleme için gerekli **değildir**: IPC üzerinden erişilen ayrı bir
   `Beutl.FFmpegWorker` süreci olarak çalışır ve çalışma zamanında kurulur.
 

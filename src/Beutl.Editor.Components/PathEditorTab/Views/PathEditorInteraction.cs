@@ -48,6 +48,7 @@ internal sealed partial class PathEditorInteraction
     private List<PathPointDragState>? _nudges;
     private List<PathPointDragState>? _coordinateStates;
     private IPathEditorContext? _coordinateContext;
+    private DragSession? _coordinateDrag;
     private BtlPoint _coordinateOrigin;
     private PathSegment? _penEnd;
     private BtlPoint? _outgoing;

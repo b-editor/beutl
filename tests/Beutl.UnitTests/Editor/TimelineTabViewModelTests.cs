@@ -510,6 +510,48 @@ public class TimelineTabViewModelTests
         Assert.That(model.CalculateLayersBottom(), Is.EqualTo(rowHeight));
     }
 
+    // Snapping looks only at the elements near the time, and has to pick what a look at all of them picks, also
+    // where two edges are equally near and the one first in the scene wins.
+    [Test]
+    public void SnapTime_PicksWhatALookAtEveryElementPicks()
+    {
+        using var harness = new SceneHistoryHarness("beutl_snap");
+        Scene scene = harness.Scene;
+        var random = new Random(1);
+        static MediaTime Frames(int count) => MediaTime.FromSeconds(count / 30.0);
+        for (int i = 0; i < 200; i++)
+            harness.AddElement(Frames(random.Next(0, 900)), Frames(random.Next(1, 120)), random.Next(0, 5));
+        using TimelineTabViewModel viewModel = CreateViewModel(scene);
+
+        void AssertSameAsEveryElement()
+        {
+            for (int i = 0; i < 500; i++)
+            {
+                MediaTime time = MediaTime.FromSeconds(random.Next(-30, 2100) / 60.0);
+                float scale = random.Next(1, 8) / 4f;
+                Element exclude = scene.Children[random.Next(scene.Children.Count)];
+                SnapResult expected = SnapHelper.Snap(time,
+                    SnapHelper.CollectElementCandidates(scene.Children, exclude)
+                        .Concat(SnapHelper.CollectSceneCandidates(scene, viewModel.EditorContext
+                            .GetRequiredService<IEditorClock>().CurrentTime.Value)),
+                    viewModel.Options.Value.BpmGrid, scene.GetFrameRate(), scale);
+
+                Assert.That(viewModel.SnapTime(time, scale, disabled: false, exclude), Is.EqualTo(expected),
+                    $"at {time} with scale {scale}");
+            }
+        }
+
+        AssertSameAsEveryElement();
+
+        for (int i = 0; i < 50; i++)
+            scene.Children[random.Next(scene.Children.Count)].Start.Value = Frames(random.Next(0, 900));
+        AssertSameAsEveryElement();
+
+        scene.Children.Move(0, scene.Children.Count - 1);
+        scene.Children.RemoveAt(3);
+        AssertSameAsEveryElement();
+    }
+
     internal static TimelineTabViewModel CreateViewModel(
         Scene? scene = null,
         ILayerMoveService? layerMoveService = null,

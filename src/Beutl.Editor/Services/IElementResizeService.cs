@@ -8,6 +8,7 @@ namespace Beutl.Editor.Services;
 /// Each method owns a single history commit boundary for one user-visible operation. The
 /// View handles per-pointer-frame preview via VM reactive properties; the service runs once
 /// on drag release with the final values.
+/// Inside <see cref="HistoryManager.ExecuteInTransaction"/> a call joins that transaction instead.
 /// <para>
 /// <see cref="Resize"/> writes the final (start, length, zIndex) per element in one
 /// transaction. <see cref="Roll"/> and <see cref="Slide"/> are the roll / slide trim

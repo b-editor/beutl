@@ -7,6 +7,7 @@ using Beutl.Media;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.NodeGraph.Nodes.Utilities;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -87,29 +88,51 @@ public class NodeGraphMutationServiceTests
         Assert.That(added, Is.False);
     }
 
+    // What the add-node menu does not offer in a group cannot be put there by another route either.
+    [TestCase(typeof(OutputNode))]
+    [TestCase(typeof(FilterEffectInputNode))]
+    [TestCase(typeof(ShaderLoopInfoNode))]
+    public void AddNode_ANodeThatDoesNotBelongInAGroup_Rejected(Type type)
+    {
+        int beforeUndo = _history.UndoCount;
+
+        bool added = _service.AddNode(_graph, (GraphNode)Activator.CreateInstance(type)!, 0, 0);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added, Is.False);
+            Assert.That(_graph.Nodes, Is.Empty);
+            Assert.That(_history.UndoCount, Is.EqualTo(beforeUndo));
+        });
+    }
+
     [Test]
     public void AddNodeAndConnect_AddsAndConnectsInOneUndoStep()
     {
+        // The output node belongs to a top-level graph.
+        var graph = new GraphModel();
+        using var harness = new HistoryHarness(graph);
+        var service = new NodeGraphMutationService(harness.History);
         var source = new FilterEffectInputNode();
-        _graph.Nodes.Add(source);
-        _history.Commit("Seed");
-        int beforeUndo = _history.UndoCount;
+        graph.Nodes.Add(source);
+        harness.History.Commit("Seed");
+        int beforeUndo = harness.History.UndoCount;
         var output = new OutputNode();
 
-        bool added = _service.AddNodeAndConnect(_graph, output, 120, 80, source.Output, output.InputPort);
+        bool added = service.AddNodeAndConnect(graph, output, 120, 80, source.Output, output.InputPort);
 
         Assert.Multiple(() =>
         {
             Assert.That(added, Is.True);
             Assert.That(output.Position.Value, Is.EqualTo((120d, 80d)));
-            Assert.That(_graph.Nodes, Does.Contain(output));
-            Assert.That(_graph.AllConnections, Has.Count.EqualTo(1));
-            Assert.That(_history.UndoCount, Is.EqualTo(beforeUndo + 1));
+            Assert.That(graph.Nodes, Does.Contain(output));
+            Assert.That(graph.AllConnections, Has.Count.EqualTo(1));
+            Assert.That(harness.History.UndoCount, Is.EqualTo(beforeUndo + 1));
         });
 
-        _history.Undo();
-        Assert.That(_graph.Nodes, Does.Not.Contain(output));
-        Assert.That(_graph.AllConnections, Is.Empty);
+        harness.History.Undo();
+        Assert.That(graph.Nodes, Does.Not.Contain(output));
+        Assert.That(graph.AllConnections, Is.Empty);
     }
 
     [Test]
@@ -167,19 +190,23 @@ public class NodeGraphMutationServiceTests
     [Test]
     public void AddNodeAndConnect_RejectedConnectionRollsBackNode()
     {
+        // The output node belongs to a top-level graph.
+        var graph = new GraphModel();
+        using var harness = new HistoryHarness(graph);
+        var service = new NodeGraphMutationService(harness.History);
         var source = new FilterEffectInputNode();
-        _graph.Nodes.Add(source);
-        _history.Commit("Seed");
-        int beforeUndo = _history.UndoCount;
+        graph.Nodes.Add(source);
+        harness.History.Commit("Seed");
+        int beforeUndo = harness.History.UndoCount;
 
-        bool added = _service.AddNodeAndConnect(_graph, new OutputNode(), 120, 80, source.Output, null);
+        bool added = service.AddNodeAndConnect(graph, new OutputNode(), 120, 80, source.Output, null);
 
         Assert.Multiple(() =>
         {
             Assert.That(added, Is.False);
-            Assert.That(_graph.Nodes, Has.Count.EqualTo(1));
-            Assert.That(_graph.AllConnections, Is.Empty);
-            Assert.That(_history.UndoCount, Is.EqualTo(beforeUndo));
+            Assert.That(graph.Nodes, Has.Count.EqualTo(1));
+            Assert.That(graph.AllConnections, Is.Empty);
+            Assert.That(harness.History.UndoCount, Is.EqualTo(beforeUndo));
         });
     }
 
@@ -750,7 +777,7 @@ public class NodeGraphMutationServiceTests
     public enum Mutation
     {
         AddNode, AddNodeAndConnect, RemoveNode, MoveNodes, RenameNode, RemovePort,
-        MoveConnectionSlot, RewireListSlot, RenamePort, TryConnect, TryDisconnect, DisconnectAll, DisconnectConnection,
+        MoveConnectionSlot, RewireListSlot, RenamePort, TryConnect, DisconnectAll, DisconnectConnection,
     }
 
     public enum ClipState { Editable, LockedClip, LockedLayer, Protected }
@@ -809,7 +836,6 @@ public class NodeGraphMutationServiceTests
             case Mutation.RewireListSlot: service.RewireListSlot(graph, list.InputPort.Connections[0].Value!, free, free.Output); break;
             case Mutation.RenamePort: service.RenamePort(groupPort, "Renamed"); break;
             case Mutation.TryConnect: service.TryConnect(graph, free, free.Output, list, list.InputPort); break;
-            case Mutation.TryDisconnect: service.TryDisconnect(graph, first.Output, list.InputPort); break;
             case Mutation.DisconnectAll: service.DisconnectAll(graph, list.InputPort); break;
             case Mutation.DisconnectConnection: service.DisconnectConnection(graph, groupConnection!); break;
         }

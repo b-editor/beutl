@@ -90,12 +90,16 @@ public sealed class RecentProjectItem : IDisposable
     // Whether the project is loaded in memory now. Only the project list keeps it up to date.
     internal ReactivePropertySlim<bool> IsLoaded { get; } = new();
 
+    // FullName resolved off the UI thread with the rest of the entry; null until it is read.
+    internal ReactivePropertySlim<string?> CanonicalFile { get; } = new();
+
     // Reads the entry from disk, again when its picture is renewed. Called on the UI thread.
     public async Task LoadAsync()
     {
         CancellationToken token = _disposal.Token;
         int version = ++_loadVersion;
-        (Bitmap? Thumbnail, DateTime? LastEdited) read = await Task.Run(() => Read(FullName, _thumbnailDecodeWidth));
+        ((Bitmap? Thumbnail, DateTime? LastEdited) read, string canonical) = await Task.Run(
+            () => (Read(FullName, _thumbnailDecodeWidth), ProjectSession.Canonicalize(FullName)));
 
         if (token.IsCancellationRequested || version != _loadVersion)
         {
@@ -107,6 +111,7 @@ public sealed class RecentProjectItem : IDisposable
         Bitmap? previous = Thumbnail.Value;
         Thumbnail.Value = read.Thumbnail;
         previous?.Dispose();
+        CanonicalFile.Value = canonical;
         HasNoThumbnail.Value = read.Thumbnail is null;
         IsMissing.Value = read.LastEdited is null;
         Status.Value = read.LastEdited is { } lastEdited

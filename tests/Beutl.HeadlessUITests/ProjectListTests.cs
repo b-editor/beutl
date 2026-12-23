@@ -124,6 +124,61 @@ public class ProjectListTests
         });
     }
 
+    // Whether an entry is loaded comes from what its own read found, not from asking the disk on each switch.
+    [AvaloniaTest]
+    [Platform(Exclude = "Win")]
+    public async Task An_entry_under_a_folder_that_cannot_be_listed_does_not_disturb_the_loaded_state()
+    {
+        string open = await CreateClosedProjectAsync("unlisted-open");
+        string hidden = await CreateClosedProjectAsync("unlisted-hidden");
+        if (!OperatingSystem.IsWindows())
+        {
+            string parent = Path.GetDirectoryName(Path.GetDirectoryName(hidden)!)!;
+            UnixFileMode mode = File.GetUnixFileMode(parent);
+            File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+            try
+            {
+                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder.");
+
+                await SelectAsync(open);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(Entry(open).IsLoaded.Value, Is.True);
+                    Assert.That(Entry(hidden).IsLoaded.Value, Is.False);
+                });
+            }
+            finally
+            {
+                File.SetUnixFileMode(parent, mode);
+            }
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_entry_that_reaches_a_loaded_project_by_another_path_shows_it_loaded()
+    {
+        string file = await CreateClosedProjectAsync("alias-target");
+        string alias = Path.Combine(TestShell.NewWorkspace("project-list-alias"), "linked");
+        try
+        {
+            Directory.CreateSymbolicLink(alias, Path.GetDirectoryName(file)!);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            Assert.Ignore("This machine cannot make symbolic links.");
+        }
+
+        string linked = Path.Combine(alias, Path.GetFileName(file));
+        await SelectAsync(file);
+        ViewConfig.RecentProjects.Add(linked);
+        HeadlessTestHelpers.Settle();
+
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => Entry(linked).IsLoaded.Value, TimeSpan.FromSeconds(20), "The entry does not show the loaded project.");
+    }
+
     [AvaloniaTest]
     public async Task An_unloaded_project_stays_listed_dimmed_and_selecting_it_reads_it_again()
     {

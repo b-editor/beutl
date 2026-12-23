@@ -240,6 +240,9 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                 {
                     var stepContext = new GraphCompositionContext(context.Time)
                     {
+                        Resource = this,
+                        Snapshot = context.Snapshot,
+                        Outer = context.Outer,
                         DisableResourceShare = context.DisableResourceShare,
                         Conditions = context.Conditions
                     };

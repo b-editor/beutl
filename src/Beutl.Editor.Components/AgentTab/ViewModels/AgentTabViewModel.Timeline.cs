@@ -301,6 +301,23 @@ internal sealed partial class AgentTabViewModel
             ? System.Reactive.Linq.Observable.Select(history.StateChanged, _ => System.Reactive.Unit.Default)
             : null;
 
+    // The element that holds a target's object now, so that a card can look for what the object misses within it.
+    internal string? FindElementId(IAgentUiObjectTarget target) => FindLiveObject(target)?.Element?.Id.Value.ToString();
+
+    // When to look again for a target that could not be used. One that names its element is found within it, so after each
+    // history change; any other is searched for through the whole scene, so only as elements come or go.
+    internal IObservable<System.Reactive.Unit>? RetryChangesFor(IAgentUiObjectTarget target)
+    {
+        if (target.ElementId is not null) return SceneHistoryChanged;
+        if (_editor.GetService<Scene>() is not { } scene) return null;
+
+        return System.Reactive.Linq.Observable.Select(
+            System.Reactive.Linq.Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
+                handler => scene.Children.CollectionChanged += handler,
+                handler => scene.Children.CollectionChanged -= handler),
+            static _ => System.Reactive.Unit.Default);
+    }
+
     // Whether a target of a propertyEditor card names an object in this tab's scene now, without building its editors.
     internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveObject(target) is not null;
 
@@ -309,8 +326,12 @@ internal sealed partial class AgentTabViewModel
 
     // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
     // here now. The caller disposes the result.
-    internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target)
-        => FindLiveObject(target) is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
+    internal AgentLivePropertyEditor? CreateLivePropertyEditor(AgentUiPropertyTarget target, out bool objectFound)
+    {
+        AgentLiveObject? found = FindLiveObject(target);
+        objectFound = found is not null;
+        return found is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
+    }
 
     // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
     // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
