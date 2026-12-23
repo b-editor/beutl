@@ -185,6 +185,94 @@ public partial class PlayerViewPlaybackInputTests
         }
     }
 
+    // The preview camera, the gizmo and a typed preview are drawn into the frame but not recorded.
+    [AvaloniaTest]
+    [TestCase("OrthographicOn")]
+    [TestCase("OrthographicOff")]
+    [TestCase("ViewPreset")]
+    [TestCase("SecondViewPreset")]
+    [TestCase("FrameSelection")]
+    [TestCase("Select")]
+    [TestCase("Deselect")]
+    [TestCase("SelectLight")]
+    [TestCase("LeaveCameraTool")]
+    [TestCase("HudPreview")]
+    [TestCase("HudConfirm")]
+    public async Task A_3D_viewport_action_shows_the_new_picture_with_the_frame_cache_on(string action)
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        Object3D cube = scene.Objects.Single();
+        var light = new PointLight3D { Position = { Value = new Vector3(150, -150, -150) } };
+        scene.Lights.Add(light);
+        editor.HistoryManager.Commit("test setup");
+        var (view, window) = await OpenCameraPreviewAsync(editor);
+        try
+        {
+            editor.Player.SelectGizmoMode(GizmoMode.Translate);
+            if (action is "OrthographicOff" or "FrameSelection")
+                Assert.That(editor.Player.ToggleOrthographicPreview(), Is.True);
+            else if (action == "SecondViewPreset")
+                Assert.That(editor.Player.SetOrthographicViewPreset(Viewport3DViewPreset.Front), Is.True);
+            if (action is "FrameSelection" or "Deselect" or "LeaveCameraTool" or "HudPreview" or "HudConfirm")
+                editor.Player.Set3DSelection(scene, [cube], primary: cube);
+
+            editor.HistoryManager.Commit("test selection");
+            editor.FrameCacheManager.Value.IsEnabled = true;
+            editor.FrameCacheManager.Value.Clear();
+            editor.Player.QueuePreviewRender();
+            byte[] before = await PreviewPixelsAsync(editor);
+
+            switch (action)
+            {
+                case "OrthographicOn":
+                case "OrthographicOff":
+                    Assert.That(editor.Player.ToggleOrthographicPreview(), Is.True);
+                    break;
+                case "ViewPreset":
+                case "SecondViewPreset":
+                    Assert.That(editor.Player.SetOrthographicViewPreset(Viewport3DViewPreset.Top), Is.True);
+                    break;
+                case "FrameSelection":
+                    Assert.That(editor.Player.FrameSelected3D(), Is.True);
+                    break;
+                case "Select":
+                    editor.Player.Set3DSelection(scene, [cube], primary: cube);
+                    break;
+                case "Deselect":
+                    editor.Player.Clear3DSelection();
+                    break;
+                case "SelectLight":
+                    editor.Player.Set3DLightSelection(scene, light);
+                    break;
+                case "LeaveCameraTool":
+                    editor.Player.SelectPreviewTool(PreviewTool.Move);
+                    break;
+                case "HudPreview":
+                    Assert.That(editor.Player.PreviewGizmoHudValues(200, 100, 0), Is.True);
+                    break;
+                case "HudConfirm":
+                    Assert.That(editor.Player.ConfirmGizmoHudValues(200, 100, 0), Is.True);
+                    break;
+            }
+
+            byte[] after = await PreviewPixelsAsync(editor);
+            editor.FrameCacheManager.Value.Clear();
+            editor.Player.QueuePreviewRender();
+            byte[] uncached = await PreviewPixelsAsync(editor);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(SamePicture(uncached, before), Is.False, "The action must change the picture.");
+                Assert.That(SamePicture(after, uncached), Is.True, "After the action.");
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     // A cached frame is held in 8 bits and sRGB, so it does not match a fresh render byte for byte.
     private static bool SamePicture(byte[] left, byte[] right)
         => left.Length == right.Length && !left.Where((value, i) => Math.Abs(value - right[i]) > 4).Any();
