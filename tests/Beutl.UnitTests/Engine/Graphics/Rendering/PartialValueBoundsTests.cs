@@ -17,9 +17,18 @@ public sealed class PartialValueBoundsTests
 
     [Test]
     public void A_group_past_the_frame_keeps_its_whole_size_for_what_follows_a_shadow()
+        => AssertFrameHoldsTheWholePicture(CreateShadowAndScript, 30, 50);
+
+    // The part's left edge covers a quarter of its pixels.
+    [Test]
+    public void A_dilated_group_past_the_frame_keeps_the_pixels_its_edge_covers_in_part()
+        => AssertFrameHoldsTheWholePicture(
+            static () => new Dilate { RadiusX = { Value = 2 }, RadiusY = { Value = 2 } }, 10.75f, 50.75f);
+
+    private static void AssertFrameHoldsTheWholePicture(Func<FilterEffect> createEffect, params float[] positions)
     {
-        using Bitmap narrow = Render(64);
-        using Bitmap wide = Render(160);
+        using Bitmap narrow = Render(64, createEffect(), positions);
+        using Bitmap wide = Render(160, createEffect(), positions);
 
         float largest = 0;
         for (int y = 0; y < Height; y++)
@@ -36,14 +45,14 @@ public sealed class PartialValueBoundsTests
         Assert.That(largest, Is.LessThanOrEqualTo(0.01f));
     }
 
-    private static Bitmap Render(int width)
+    private static Bitmap Render(int width, FilterEffect effect, float[] positions)
     {
         var group = new DrawableGroup
         {
             AlignmentX = { Value = AlignmentX.Left },
             AlignmentY = { Value = AlignmentY.Top },
         };
-        foreach (float x in new[] { 30f, 50f })
+        foreach (float x in positions)
         {
             group.Children.Add(new RectShape
             {
@@ -56,6 +65,20 @@ public sealed class PartialValueBoundsTests
             });
         }
 
+        group.FilterEffect.Value = effect;
+
+        return RenderThread.Dispatcher.Invoke(() =>
+        {
+            using var renderer = new Renderer(
+                width, Height, RenderIntent.Preview, renderScale: 1, maxWorkingScale: float.PositiveInfinity,
+                surface: new CpuRenderTarget(width, Height));
+            renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(width, Height), group));
+            return renderer.Snapshot();
+        });
+    }
+
+    private static FilterEffect CreateShadowAndScript()
+    {
         var effects = new FilterEffectGroup();
         effects.Children.Add(new DropShadow
         {
@@ -73,15 +96,6 @@ public sealed class PartialValueBoundsTests
             }
             """;
         effects.Children.Add(script);
-        group.FilterEffect.Value = effects;
-
-        return RenderThread.Dispatcher.Invoke(() =>
-        {
-            using var renderer = new Renderer(
-                width, Height, RenderIntent.Preview, renderScale: 1, maxWorkingScale: float.PositiveInfinity,
-                surface: new CpuRenderTarget(width, Height));
-            renderer.Render(RendererTestSupport.CreateFrame(new PixelSize(width, Height), group));
-            return renderer.Snapshot();
-        });
+        return effects;
     }
 }
