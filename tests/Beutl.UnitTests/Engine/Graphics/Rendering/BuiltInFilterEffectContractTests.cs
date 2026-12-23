@@ -93,16 +93,7 @@ public sealed class BuiltInFilterEffectContractTests
     // with the issue that tracks each.
     private static readonly Dictionary<(Type Effect, string Input, bool Followed), string> s_knownDifferences = new()
     {
-        [(typeof(Dilate), "group", true)] = "#6053",
-        [(typeof(Dilate), "split", true)] = "#6053",
-        [(typeof(DropShadow), "group", true)] = "#6053",
-        [(typeof(DropShadow), "split", true)] = "#6053",
-        [(typeof(Erode), "group", true)] = "#6053",
-        [(typeof(Erode), "split", true)] = "#6053",
-        [(typeof(MeshWarp), "split", true)] = "#6052",
         [(typeof(PartsSplitEffect), "split", true)] = "#6053",
-        [(typeof(RangeAnimatorEffect), "split", false)] = "#6053",
-        [(typeof(RangeAnimatorEffect), "split", true)] = "#6053",
     };
 
     // Settings under which each effect changes nothing, where its default instance does not already.
