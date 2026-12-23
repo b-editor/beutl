@@ -575,6 +575,47 @@ public class ElementAddEntryPointTests
     }
 
     [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task TimelineAddElement_ExpectedRefusal_ShowsWarningWithoutAddingOrScrolling(bool suspended)
+    {
+        await TestReset.ResetShellAsync();
+        (EditViewModel editor, TimelineTabViewModel timeline) =
+            await OpenEditorForNewScene("timeline-add-entry-refused");
+        string file = Path.Combine(Path.GetDirectoryName(editor.Scene.Uri!.LocalPath)!, "notes.unknown");
+        await File.WriteAllTextAsync(file, "not a medium");
+        using var notifications = new NotificationCapture(TestShell.Notifications);
+        var scrolls = new List<(TimeRange Range, int ZIndex)>();
+        using IDisposable subscription = timeline.ScrollTo.Subscribe(scrolls.Add);
+
+        editor.IsEnabled.Value = !suspended;
+        try
+        {
+            await timeline.AddElementsWithResultAsync(
+            [
+                new ElementDescription(MediaTime.Zero, MediaTime.FromSeconds(2), 0,
+                    suspended ? new ElementSource.EngineObject(static () => new RectShape()) : new ElementSource.File(file)),
+            ]);
+            HeadlessTestHelpers.Settle();
+        }
+        finally
+        {
+            editor.IsEnabled.Value = true;
+        }
+
+        Notification notification = notifications.Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Scene.Children, Is.Empty);
+            Assert.That(editor.HistoryManager.UndoCount, Is.Zero);
+            Assert.That(scrolls, Is.Empty);
+            Assert.That(notification.Type, Is.EqualTo(NotificationType.Warning));
+            Assert.That(notification.Title, Is.EqualTo(Strings.AddElement));
+            Assert.That(notification.Message, Is.EqualTo(suspended ? Strings.Output_WorkspaceBusy : Strings.Unsupported));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task EditView_DragOverTimelineTab_SelectsItBeforeTheDrop()
     {
         await TestReset.ResetShellAsync();
