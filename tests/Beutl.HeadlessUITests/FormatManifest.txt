@@ -1088,28 +1088,6 @@ Beutl.Utilities
 [Beutl.Extensions.FFmpeg.Core]Beutl.Extensions.FFmpeg.Encoding:FFmpegVideoEncoderSettings
   sealed
   keys: Bitrate, Codec, CodecOptions, ColorPrimaries, ColorRange, ColorSpace, ColorTrc, ContainerOptions, DestinationSize, Format, FrameRate, Id, KeyframeRate, Name, Options, SourceSize
-[Beutl.NodeGraph].Generative:GenerationRecord
-  sealed
-  keys: CreatedAt, Fingerprint, Id, Image, IsPinned, ModelId, Name, ParameterFingerprint, Seed, Summary, Video
-[Beutl.NodeGraph].Generative:GenerativeNode
-  abstract
-[Beutl.NodeGraph].Nodes.Generative:AiImageEditNode
-  sealed
-  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position, RequestKeySeed
-[Beutl.NodeGraph].Nodes.Generative:AiImageGenerationNode
-  sealed
-  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position, RequestKeySeed
-[Beutl.NodeGraph].Nodes.Generative:AiPromptNode
-  sealed
-  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position
-[Beutl.NodeGraph].Nodes.Generative:AiVideoEditNode
-  sealed
-  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position, RequestKeySeed
-[Beutl.NodeGraph].Nodes.Generative:AiVideoGenerationNode
-  sealed
-  keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position, RequestKeySeed
-[Beutl.NodeGraph].Nodes.Generative:SeededGenerativeNode
-  abstract
 [Beutl.NodeGraph].Nodes.Group:GroupInput
   unsealed
   keys: Animations, EditorSize, Expressions, Id, IsEnabled, IsExpanded, Items, Name, Position
@@ -1471,24 +1449,6 @@ Beutl.Utilities
 [Beutl.NodeGraph]:DefaultInputPort<[Beutl.Engine]Beutl.Media:PixelSize>
   sealed
   keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Generative:AiImageEditTask>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Generative:AiMotionOrientation>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Generative:AiMotionQuality>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Generative:AiOutpaintExpansion>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Generative:AiVideoEditMode>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Nodes.Generative:GenerativeSeedControl>
-  sealed
-  keys: Animations, Connection, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Nodes.Shaders:ShaderDataType>
   sealed
   keys: Animations, Connection, Expressions, Id, IsEnabled, Name
@@ -1607,9 +1567,6 @@ Beutl.Utilities
 [Beutl.NodeGraph]:ListInputPort<[Beutl.Engine]Beutl.Graphics.Rendering:RenderNode>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:ListInputPort<[Beutl.Engine]Beutl.Media.Source:VideoSource>
-  unsealed
-  keys: Animations, Connections, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:ListInputPort<[Beutl.NodeGraph].Nodes.Shaders:ShaderGraphValue<[Beutl.Engine]Beutl.Graphics.Shaders:ShaderImage>>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
@@ -1697,9 +1654,6 @@ Beutl.Utilities
 [Beutl.NodeGraph]:OutputPort<[Beutl.Engine]Beutl.Graphics:Size>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:OutputPort<[Beutl.Engine]Beutl.Media.Source:VideoSource>
-  unsealed
-  keys: Animations, Connections, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:OutputPort<[Beutl.Engine]Beutl.Media:EllipseGeometry>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
@@ -1752,9 +1706,6 @@ Beutl.Utilities
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
 [Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:Single>
-  unsealed
-  keys: Animations, Connections, Expressions, Id, IsEnabled, Name
-[Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:String>
   unsealed
   keys: Animations, Connections, Expressions, Id, IsEnabled, Name
 [Beutl.ProjectSystem]:Element
@@ -2624,37 +2575,6 @@ Beutl.Utilities
   SMPTE428 = 17
   SMPTEST428_1 = 17
   ARIB_STD_B67 = 18
-[Beutl.NodeGraph].Generative:AiImageEditTask
-  numbers
-  RemoveBackground = 0
-  Upscale = 1
-  Restyle = 2
-  RemoveObject = 3
-  Outpaint = 4
-[Beutl.NodeGraph].Generative:AiMotionOrientation
-  numbers
-  Video = 0
-  Image = 1
-[Beutl.NodeGraph].Generative:AiMotionQuality
-  numbers
-  Standard = 0
-  Pro = 1
-[Beutl.NodeGraph].Generative:AiOutpaintExpansion
-  numbers
-  Percent10 = 0
-  Percent25 = 1
-  Percent50 = 2
-[Beutl.NodeGraph].Generative:AiVideoEditMode
-  numbers
-  Edit = 0
-  Extend = 1
-  Motion = 2
-[Beutl.NodeGraph].Nodes.Generative:GenerativeSeedControl
-  numbers
-  Fixed = 0
-  Increment = 1
-  Randomize = 2
-  ModelDefault = 3
 [Beutl.NodeGraph].Nodes.Shaders:ShaderDataType
   numbers
   Float32 = 0
@@ -2708,8 +2628,6 @@ Beutl.Utilities
 
 [Beutl.Editor.Components].AgentTab:AgentTabExtension
   id: Beutl.Editor.Components.AgentTab.AgentTabExtension#<guid>
-[Beutl.Editor.Components].AiWorkspaceTab:AiWorkspaceTabExtension
-  id: Beutl.Editor.Components.AiWorkspaceTab.AiWorkspaceTabExtension#<guid>
 [Beutl.Editor.Components].AudioVisualizerTab:AudioVisualizerTabExtension
   id: Beutl.Editor.Components.AudioVisualizerTab.AudioVisualizerTabExtension#<guid>
 [Beutl.Editor.Components].ColorGradingTab:ColorGradingTabExtension
@@ -2861,12 +2779,6 @@ main.minimizeWindow
 main.newWindow
 main.nextTab
 main.nextToolTab
-main.openAiImageEdit
-main.openAiImageGeneration
-main.openAiJobCenter
-main.openAiSubtitles
-main.openAiVideoEditing
-main.openAiVideoGeneration
 main.openFile
 main.openProject
 main.openRecentFile

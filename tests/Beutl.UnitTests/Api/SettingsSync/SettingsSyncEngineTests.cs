@@ -204,6 +204,29 @@ public sealed class SettingsSyncEngineTests
         Assert.That(_server.Read(Account, Settings), Is.Null);
     }
 
+    // The account may hold a document this build does not sync, such as one another version writes.
+    [Test]
+    public async Task A_cloud_document_this_build_does_not_sync_is_left_alone()
+    {
+        var content = new JsonObject { ["prompts"] = new JsonArray("a lighthouse at dusk") };
+        _server.Write(Account, "prompt-library", content);
+        long? revision = _server.RevisionOf(Account, "prompt-library");
+
+        SettingsSyncTestProcess process = Launch(NewHome(), "PC-1");
+        await process.Service.EnableAsync(SettingsSyncEnableChoice.ReplaceCloud);
+        process.Configuration.EditorConfig.SeekOnTimelineClick.Value = false;
+        await process.SyncAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(process.Status.Kind, Is.EqualTo(SettingsSyncStatusKind.Idle));
+            Assert.That(CloudDefault("Editor.SeekOnTimelineClick")!.GetValue<bool>(), Is.False);
+            Assert.That(JsonNode.DeepEquals(_server.Read(Account, "prompt-library"), content), Is.True);
+            Assert.That(_server.RevisionOf(Account, "prompt-library"), Is.EqualTo(revision));
+            Assert.That(_server.Requests.Where(request => request.Contains("prompt-library")), Is.Empty);
+        });
+    }
+
     [Test]
     public async Task An_environment_another_one_removed_stops_and_does_not_come_back()
     {

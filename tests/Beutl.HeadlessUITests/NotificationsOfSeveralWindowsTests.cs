@@ -1,17 +1,12 @@
-﻿using Avalonia.Controls;
-using Avalonia.Headless.NUnit;
-using Avalonia.Interactivity;
+﻿using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
-using Beutl.Api.Services;
 using Beutl.Controls;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
-using Beutl.Views;
-using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;

@@ -1,5 +1,4 @@
-﻿using System.Text.Json.Nodes;
-using Beutl.Api.Services.SettingsSync;
+﻿using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.SettingsSync;

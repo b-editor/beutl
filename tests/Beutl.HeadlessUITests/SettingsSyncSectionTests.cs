@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Net;
 using System.Reactive.Linq;
 using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
@@ -11,7 +10,6 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls;

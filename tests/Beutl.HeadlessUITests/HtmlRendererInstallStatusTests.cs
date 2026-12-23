@@ -21,7 +21,6 @@ using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
-using Moq;
 using Reactive.Bindings;
 
 namespace Beutl.HeadlessUITests;

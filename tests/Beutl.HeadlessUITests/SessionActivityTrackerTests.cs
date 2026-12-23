@@ -1,7 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Agents;
-using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.OutputTab;

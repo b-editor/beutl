@@ -615,7 +615,7 @@ public sealed class AppRuntimeShutdownTests
         }
     }
 
-    // An editor whose disposal takes as long as drain, as one does that cancels its AI work and waits for it.
+    // An editor whose disposal takes as long as drain, as one does that cancels its background work and waits for it.
     private sealed class DrainingEditor(Func<Task> drain) : IEditorContext
     {
         public CoreObject Object { get; } = new Scene();

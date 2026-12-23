@@ -101,6 +101,12 @@ public class NavigationToolTabBarTests
     // WrapPanel can otherwise fly across the target's center during MouseDown's pre-click render tick (#5225).
     private static async Task ClickWhereDrawn(Control control)
     {
+        await WaitUntilDrawnAtLayout(control);
+        HeadlessTestHelpers.Click(control);
+    }
+
+    private static async Task WaitUntilDrawnAtLayout(Control control)
+    {
         TopLevel top = TopLevel.GetTopLevel(control)!;
         TabStrip? strip = control.FindAncestorOfType<TabStrip>();
         await HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -120,7 +126,6 @@ public class NavigationToolTabBarTests
 
             return true;
         }, message: "The control is not drawn where it is laid out.");
-        HeadlessTestHelpers.Click(control);
 
         bool IsDrawnAtLayout(Control target)
         {
@@ -177,6 +182,7 @@ public class NavigationToolTabBarTests
             Assert.That(strip.SelectedIndex, Is.Zero);
 
             // Press on section 1, then wait until the shrinking section 0 slides another tab under the press point.
+            await WaitUntilDrawnAtLayout(items[1]);
             Point pressPoint = HeadlessTestHelpers.Center(items[1], window);
             window.MouseDown(pressPoint, MouseButton.Left);
             Assert.That(strip.SelectedIndex, Is.EqualTo(1));

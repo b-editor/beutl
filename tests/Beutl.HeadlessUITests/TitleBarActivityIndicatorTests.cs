@@ -143,7 +143,7 @@ public sealed class TitleBarActivityIndicatorTests
             ("startup", TitleBarActivities.Startup, null, false),
             ("output", TitleBarActivities.Output, null, false),
             ("output at 40%", TitleBarActivities.Output, 0.4, false),
-            ("AI job", TitleBarActivities.Agent, null, false),
+            ("agent", TitleBarActivities.Agent, null, false),
             ("download of unknown size", TitleBarActivities.Update, null, false),
             ("download at 40%", TitleBarActivities.Update, 0.4, false),
             ("install", TitleBarActivities.Update, null, true),

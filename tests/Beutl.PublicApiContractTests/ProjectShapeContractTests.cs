@@ -1,7 +1,6 @@
 ﻿using System.Reflection;
 using System.Runtime.CompilerServices;
 using Beutl.Api;
-using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Extensibility;
 using Beutl.Graphics.Rendering;

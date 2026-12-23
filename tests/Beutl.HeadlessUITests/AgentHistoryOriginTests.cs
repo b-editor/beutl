@@ -406,7 +406,7 @@ public sealed class AgentHistoryOriginTests
     }
 
     private static AgentHostEndpoint CreateEndpoint()
-        => new(TestShell.Project, TestShell.Editor, 
+        => new(TestShell.Project, TestShell.Editor,
             AvailablePort(), "test-token",
             registryDirectory: Path.Combine(BeutlHomeIsolation.CurrentHome!,
                 "agent-history-origin-" + Guid.NewGuid().ToString("N")));

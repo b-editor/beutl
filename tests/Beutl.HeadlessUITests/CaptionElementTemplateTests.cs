@@ -2,7 +2,6 @@
 using Beutl.Editor.Services;
 using Beutl.Editor.Services.Captions;
 using Beutl.Engine;
-using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;

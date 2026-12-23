@@ -302,13 +302,13 @@ public sealed class WindowCommandsTests
             }
 
             // An open palette follows.
-            await HeadlessTestHelpers.WaitUntilAsync(() => !IsListedAsEnabled(suspended, "editor.toggleMarker"), message: "Suspended");
-            Assert.That(IsListedAsEnabled(other, "editor.toggleMarker"), Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId), message: "Suspended");
+            Assert.That(IsListedAsEnabled(other, MainViewExtension.CreateToolTabCommandId), Is.True);
         }
 
         HeadlessTestHelpers.Settle();
         Assert.That(NeedAnEnabledEditor(suspended).Concat(NeedAnEnabledEditor(other)), Is.All.True);
-        await HeadlessTestHelpers.WaitUntilAsync(() => IsListedAsEnabled(suspended, "editor.toggleMarker"), message: "Resumed");
+        await HeadlessTestHelpers.WaitUntilAsync(() => IsListedAsEnabled(suspended, MainViewExtension.CreateToolTabCommandId), message: "Resumed");
     }
 
     [AvaloniaTest]
