@@ -1741,7 +1741,11 @@ public class ProjectListTests
             // Saved off the UI thread, as closing a project does.
             using Bitmap frame = StartScreenCaptureTests.DrawFrame(
                 1920, 1080, new SKColor(0x4F, 0xB3, 0xD9), new SKColor(0x1E, 0x6A, 0x5B), new SKColor(0xF5, 0xF1, 0xD0));
-            await Task.Run(() => ProjectThumbnailService.Save(frame, first));
+            await Task.Run(() =>
+            {
+                ProjectThumbnailService.Save(frame, first);
+                TestShell.Project.Sessions.Ledger.PublishThumbnailSaved(first);
+            });
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => firstEntry.Thumbnail.Value is { } renewed && !ReferenceEquals(renewed, firstBefore),
                 TimeSpan.FromSeconds(10));

@@ -45,6 +45,11 @@ internal sealed partial class LoadedProjects
     // ActiveProject is what that window shows. It is null while that window shows no project, even when another one
     // does: a switch leaves none active for a moment, and the project of another window must not pass for the active
     // one then. When the current window goes, the one that was current before it takes over with what it shows.
+    // A project's picture on the start page was renewed, raised on the thread that saved it.
+    public event Action<string>? ThumbnailSaved;
+
+    internal void PublishThumbnailSaved(string projectFile) => ThumbnailSaved?.Invoke(projectFile);
+
     public ProjectSessionRegistry? Current => _registries is [.., ProjectSessionRegistry current] ? current : null;
 
     // The loaded projects of every window, those of the current one last.
