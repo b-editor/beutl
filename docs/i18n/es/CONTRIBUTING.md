@@ -13,6 +13,8 @@ seguimos.
   SDK correspondiente para que la compilación resuelva la misma versión que usa
   la CI.
 - **Git**, con la posibilidad de hacer push de una rama de funcionalidad.
+- **Node.js 24** o posterior, con **pnpm** o **npm** en el `PATH`, para compilar
+  la aplicación (consulta el [runtime de agentes externos](../../development/external-agents.md)).
 - FFmpeg **no** es un requisito para compilar: se ejecuta como un proceso
   `Beutl.FFmpegWorker` independiente al que se accede mediante IPC, y se instala
   en tiempo de ejecución.

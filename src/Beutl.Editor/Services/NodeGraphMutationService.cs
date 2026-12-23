@@ -1,7 +1,10 @@
 ﻿using System.Diagnostics.CodeAnalysis;
+using Beutl.Engine;
 using Beutl.Language;
 using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
@@ -79,11 +82,32 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
 
     // The rules below are shared with the agent toolkit, which applies several edits in one history entry.
     internal static bool CanAddNode(GraphModel graph, GraphNode node)
+        => GetNodeTypeFilter(graph)(node.GetType());
+
+    // Which node types the graph takes; the add-node menu, drops and the agent tools all ask this.
+    internal static Func<Type, bool> GetNodeTypeFilter(GraphModel graph)
     {
-        // At most one GroupInput / GroupOutput per GraphGroup.
-        return graph is not GraphGroup group
-               || (node is not GroupInput || group.Nodes.All(x => x is not GroupInput))
-               && (node is not GroupOutput || group.Nodes.All(x => x is not GroupOutput));
+        EngineObject? owner = graph.EnumerateAncestors<EngineObject>()
+            .FirstOrDefault(ancestor => ancestor is INodeGraphHost);
+        var group = graph as GraphGroup;
+        bool isLoopBody = group?.HierarchicalParent is ShaderLoopNode;
+        bool isInsideLoop = graph.FindHierarchicalParent<ShaderLoopNode>() != null;
+
+        return type =>
+        {
+            // Only the effect root binds an effect input to the layer being processed.
+            if (typeof(FilterEffectInputNode).IsAssignableFrom(type))
+                return group == null && owner is not NodeGraphDrawable;
+            if (typeof(OutputNode).IsAssignableFrom(type))
+                return group == null;
+            if (typeof(GroupInput).IsAssignableFrom(type))
+                return group is { Input.Value: null } && typeof(ShaderLoopInput).IsAssignableFrom(type) == isLoopBody;
+            if (typeof(GroupOutput).IsAssignableFrom(type))
+                return group is { Output.Value: null } && typeof(ShaderLoopOutput).IsAssignableFrom(type) == isLoopBody;
+            if (typeof(ShaderLoopInfoNode).IsAssignableFrom(type))
+                return isInsideLoop;
+            return true;
+        };
     }
 
     public void RemoveNode(GraphModel graph, GraphNode node)
@@ -394,24 +418,6 @@ internal sealed class NodeGraphMutationService : INodeGraphMutationService
         }
 
         return false;
-    }
-
-    public bool TryDisconnect(GraphModel graph, INodePort port1, INodePort port2, Connection? hint = null)
-    {
-        ArgumentNullException.ThrowIfNull(graph);
-        ArgumentNullException.ThrowIfNull(port1);
-        ArgumentNullException.ThrowIfNull(port2);
-        if (!IsEditable(graph)) return false;
-
-        Connection? connection = hint;
-        if (connection is null
-            && SortPortDirection(port1, port2, out IInputPort? input, out IOutputPort? output))
-        {
-            connection = graph.AllConnections.FirstOrDefault(
-                c => c.Input.Value.Id == input.Id.Value && c.Output.Value.Id == output.Id.Value);
-        }
-
-        return connection != null && DisconnectConnectionCore(graph, connection);
     }
 
     public bool DisconnectAll(GraphModel graph, INodePort port)

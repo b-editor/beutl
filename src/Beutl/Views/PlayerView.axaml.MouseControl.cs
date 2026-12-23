@@ -37,15 +37,8 @@ public partial class PlayerView
 
         if (property.GetKeyFrameAnimation() is KeyFrameAnimation<T> animation)
         {
-            MediaTime keyTime = animation.ToLocal(globalKeyTime);
-            keyTime = keyTime.RoundToFrame(rate, MidpointRounding.AwayFromZero);
-
-            if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<T> atFrame)
-                return new(atFrame, null);
-
-            (IKeyFrame? prev, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
-
-            return new(prev as KeyFrame<T>, next as KeyFrame<T>);
+            (KeyFrame<T>? previous, KeyFrame<T>? next) = AnimationOperations.FindKeyFramePair(animation, globalKeyTime, rate);
+            return new(previous, next);
         }
 
         return null;

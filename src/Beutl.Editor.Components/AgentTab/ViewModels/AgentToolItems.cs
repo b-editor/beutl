@@ -68,7 +68,7 @@ internal sealed class AgentToolItem : AgentTimelineItemViewModel, IDisposable
         : HasRichSurface ? Icon.Apps
         : IsInspection ? Icon.Search
         : _hasImageOutput ? Icon.Image
-        : ToolName is "Edit" or "Write" or "File change" ? Icon.Edit
+        : ToolName is "Edit" or "Write" or "Codex file change" ? Icon.Edit
         : Icon.Wrench;
 
     public string ToolName

@@ -225,7 +225,6 @@ public sealed class ObjectPropertyTabViewModel : IPinnableToolContext, IProperty
     public void Dispose()
     {
         _disposables.Dispose();
-        _linkSelection?.CancelLinkSelection();
         WatchTarget(null);
         ChildContext.Value = null;
         foreach (IPropertiesEditorViewModel editor in _cache)

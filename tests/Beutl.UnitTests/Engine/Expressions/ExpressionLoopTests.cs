@@ -466,6 +466,39 @@ public class ExpressionLoopTests
         Assert.That(Evaluate(property, Seconds(2.25)), Is.EqualTo(to));
     }
 
+    // While a start handle is dragged, the keyframes count from the previewed start, so the loop's range does too.
+    [TestCase("LoopOut()", 7.5, 6)]
+    [TestCase("LoopIn()", 4.5, 16)]
+    [TestCase("LoopOut(LoopMode.Continue)", 8, 40)]
+    public void LoopsCountFromThePreviewedStart(string script, double time, double expected)
+    {
+        var owner = MakeOwner();
+        var property = MakeProperty(0.0, script, MakeAnimation((1, 4.0), (2, 8.0), (3, 24.0)), owner);
+
+        double value = property.Evaluate(new EvaluationContext(Seconds(time))
+        {
+            PreviewTimeRange = (owner, Seconds(4), Seconds(11)),
+        });
+
+        Assert.That(value, Is.EqualTo(expected).Within(0.001));
+    }
+
+    [Test]
+    public void LoopsOfSeparatedComponentsCountFromThePreviewedStart()
+    {
+        var owner = MakeOwner();
+        var property = MakeProperty(Vector2.Zero, "LoopOut(LoopMode.Continue)", MakeAnimation(
+            (1, new Vector2(4, -8)), (2, new Vector2(8, -16)), (3, new Vector2(24, -48))), owner);
+        ComponentAnimations.Separate(property);
+
+        Vector2 value = property.Evaluate(new EvaluationContext(Seconds(8))
+        {
+            PreviewTimeRange = (owner, Seconds(4), Seconds(11)),
+        });
+
+        Assert.That(value, Is.EqualTo(new Vector2(40, -80)));
+    }
+
     private static MediaTime Seconds(double seconds) => MediaTime.FromSeconds(seconds);
 
     private static EngineObject MakeOwner()

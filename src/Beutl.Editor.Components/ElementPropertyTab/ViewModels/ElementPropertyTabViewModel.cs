@@ -334,7 +334,6 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
         FlushAllPendingWrites();
         Element.Value = null;
         _isDisposed = true;
-        _linkSelection?.CancelLinkSelection();
         _disposables.Dispose();
         _disposable1?.Dispose();
         // While the tab shows several elements, Element going null leaves the copy displayed, so its items stay.

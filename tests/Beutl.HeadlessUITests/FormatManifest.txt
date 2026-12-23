@@ -9,6 +9,12 @@
 #
 #   BEUTL_UPDATE_FORMAT_MANIFEST=1 dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj -f net11.0 --filter "FullyQualifiedName~FormatManifestTests"
 
+## Format floor
+# FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows
+# here beside the names it changes.
+
+2.0.0-preview.22
+
 ## Assemblies
 # The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the
 # other projects under src/ are left out.

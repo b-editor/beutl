@@ -2,6 +2,10 @@
 using System.Net.Http;
 using System.Text;
 
+using Beutl.Logging;
+
+using Microsoft.Extensions.Logging;
+
 namespace Beutl.Editor.Components.WebBrowserTab;
 
 internal enum BrowserReferrerPolicy { Origin, NoReferrer, SameOrigin }
@@ -247,12 +251,54 @@ internal sealed class BrowserMediaDownload(HttpClient client)
         return PublishCompletedFile(completedPath, directory, name, cancellationToken, source);
     }
 
-    // A browser engine saves its own transfer into a fresh folder in the destination; its handler removes the folder
-    // afterwards.
-    internal static (string Directory, string File) CreateStagingPaths(string directory)
+    // A browser engine saves its own transfer, once, into a fresh folder in the destination. save writes and publishes
+    // the file, cancel stops the engine, and release frees the file before the folder goes, however the save ended.
+    internal static Task<string> SaveStagedAsync(ref bool saving, string directory, Func<string, Task<string>> save,
+        Action cancel, Action release, CancellationToken cancellationToken)
     {
-        string staging = Path.Combine(Path.GetFullPath(directory), $".beutl-download-{Guid.NewGuid():N}");
-        return (staging, Path.Combine(staging, "response"));
+        if (saving) throw new InvalidOperationException("The native response can only be saved once.");
+        saving = true;
+        return RunAsync();
+
+        async Task<string> RunAsync()
+        {
+            using CancellationTokenRegistration registration = cancellationToken.Register(cancel);
+            string staging = Path.Combine(Path.GetFullPath(directory), $".beutl-download-{Guid.NewGuid():N}");
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Directory.CreateDirectory(staging);
+                return await save(Path.Combine(staging, "response"));
+            }
+            finally
+            {
+                release();
+                await DeleteStagingDirectoryAsync(staging);
+            }
+        }
+    }
+
+    // An engine can hold a canceled file a moment longer, and a failed cleanup must not hide how the save ended.
+    private static async Task DeleteStagingDirectoryAsync(string path)
+    {
+        for (int attempt = 1; Directory.Exists(path); attempt++)
+        {
+            try
+            {
+                Directory.Delete(path, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt == 10)
+                {
+                    Log.CreateLogger<BrowserMediaDownload>().LogWarning(ex, "Failed to remove a browser download's staging folder.");
+                    return;
+                }
+
+                await Task.Delay(100);
+            }
+        }
     }
 
     internal static async Task<string> PublishNativeFileAsync(string staged, string directory, string name, bool generated,

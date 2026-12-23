@@ -242,47 +242,14 @@ public sealed partial class AiSubtitleDialogViewModel
         foreach (ElementDescription description in template.CreateElements(cue, context))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Element element;
-            switch (description.Source)
+            if (description.Source is not (ElementSource.EngineObject or ElementSource.ElementTemplate
+                or ElementSource.ElementSetTemplate))
             {
-                case ElementSource.EngineObject source:
-                    element = new Element
-                    {
-                        Start = { Value = description.Start },
-                        Length = { Value = description.Length ?? MediaTime.FromSeconds(2) },
-                        ZIndex = { Value = description.Layer },
-                    };
-                    element.AddObject(source.Factory());
-                    break;
-                case ElementSource.ElementTemplate source:
-                    element = source.Factory()
-                        ?? throw new InvalidOperationException("The element-template factory returned null.");
-                    element.Start.Value = description.Start;
-                    if (description.Length is { } length)
-                        element.Length.Value = length;
-                    element.ZIndex.Value = description.Layer;
-                    break;
-                case ElementSource.ElementSetTemplate source:
-                    Element[] set = [.. source.Factory().Elements];
-                    GroupPlacement placement = ElementPlacementHelper.PlaceAt(set, description.Start, description.Layer);
-                    ElementPlacementHelper.MoveTogether(set, placement.StartDelta, placement.LayerDelta);
-                    elements.AddRange(set);
-                    continue;
-                default:
-                    return null;
+                return null;
             }
 
-            if (description.Position is { } position)
-            {
-                foreach (Beutl.Graphics.Drawable drawable in element.Objects.OfType<Beutl.Graphics.Drawable>())
-                {
-                    CanonicalTransformLayout.Insert(
-                        drawable.Transform,
-                        new Beutl.Graphics.Transformation.TranslateTransform(position));
-                }
-            }
-
-            elements.Add(element);
+            elements.AddRange(ElementDescriptionMaterializer.Materialize(
+                description, fallbackLength: MediaTime.FromSeconds(2)).Elements);
         }
         return elements;
     }

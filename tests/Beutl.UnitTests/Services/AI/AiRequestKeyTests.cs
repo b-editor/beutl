@@ -329,6 +329,32 @@ public sealed class AiRequestKeyTests
     }
 
     [Test]
+    public void AJobsTokenIsCancelledWithItsCaller()
+    {
+        using var caller = new CancellationTokenSource();
+        using var job = new AiAccountJobScope(context: null, caller.Token);
+
+        Assert.That(job.Token.IsCancellationRequested, Is.False);
+        caller.Cancel();
+        Assert.That(job.Token.IsCancellationRequested, Is.True);
+    }
+
+    [Test]
+    public void AJobsTokenIsCancelledWhenTheAccountChanges()
+    {
+        string account = "account-a";
+        using var context = RecoveryContext(new FileAiRequestKeyMap(_directory), () => account);
+        using var job = new AiAccountJobScope(context);
+
+        Assert.That(job.Token.IsCancellationRequested, Is.False);
+        account = "account-b";
+        context.RefreshIdentity();
+
+        // The scope cancels on the thread pool.
+        Assert.That(() => job.Token.IsCancellationRequested, Is.True.After(10_000, 10));
+    }
+
+    [Test]
     public async Task AccountSwitchDuringAvailabilityWithdrawsOnlyTheUnsentName()
     {
         const string operation = "image.generate";

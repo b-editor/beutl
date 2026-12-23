@@ -5,6 +5,7 @@ namespace Beutl.Editor.Services;
 /// <summary>
 /// Slip: shifts the source-media window of elements without changing their geometry, committing one history entry.
 /// Roll and Slide in <see cref="IElementResizeService"/> shift media windows through the same <c>SlippableMedia</c>.
+/// Inside <see cref="HistoryManager.ExecuteInTransaction"/> a call joins that transaction instead.
 /// </summary>
 public interface IElementSlipService
 {

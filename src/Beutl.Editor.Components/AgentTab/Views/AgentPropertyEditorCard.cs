@@ -53,10 +53,10 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
         for (int i = 0; i < _node.Targets.Count; i++)
         {
             AgentUiPropertyTarget target = _node.Targets[i];
-            AgentLivePropertyEditor? editor = owner?.CreateLivePropertyEditor(target);
+            bool found = false;
+            AgentLivePropertyEditor? editor = owner?.CreateLivePropertyEditor(target, out found);
             if (editor is null)
             {
-                bool found = owner?.CanResolveLiveTarget(target) == true;
                 if (_lastKnown[i] is { } removed)
                     Watch(removed, attached: true);
                 // An object that is there but has no editable property of that name stays unavailable; retrying it would
@@ -83,10 +83,13 @@ internal sealed class AgentPropertyEditorCard : AgentLiveCard
             _rows.Children.Add(group);
         }
 
-        // Rebuilding on every history change would recreate the live editors while they are being dragged, so the rows are
-        // rebuilt only once one of these targets can be found again.
-        if (unwatched.Count > 0 && owner?.SceneHistoryChanged is { } historyChanged)
-            RetryOnHistory(historyChanged, () => FindOwner() is { } current && unwatched.Any(current.CanResolveLiveTarget));
+        // Rebuilding on every change would recreate the live editors while they are being dragged, so the rows are rebuilt
+        // only once one of these targets can be found again.
+        foreach (var sameCost in unwatched.GroupBy(static target => target.ElementId is not null))
+        {
+            if (owner?.RetryChangesFor(sameCost.First()) is { } changes)
+                RetryOn(changes, () => FindOwner() is { } current && sameCost.Any(current.CanResolveLiveTarget));
+        }
     }
 
     // One group per object, in the order the targets first name them. A live object's targets share its group, and so does

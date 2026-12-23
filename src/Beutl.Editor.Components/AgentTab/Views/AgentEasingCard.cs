@@ -92,10 +92,16 @@ internal sealed class AgentEasingCard : AgentLiveCard
         {
             foreach (IHierarchical item in _lastKnown)
                 Watch(item, attached: true);
-            // A target never seen here, whether its object or only its keyframe is missing, is retried after each history
-            // change; the card is a snapshot then, so a rebuild only happens once the keyframe can be edited again.
-            if (_lastKnown.Length == 0 && _node.Target is { } missing && owner?.SceneHistoryChanged is { } historyChanged)
-                RetryOnHistory(historyChanged, () => FindOwner() is { } now && now.CanResolveEasingTarget(missing));
+            // A target never seen here, whether its object or only its keyframe is missing, is looked for again as the scene
+            // changes; the card is a snapshot then, so a rebuild only happens once the keyframe can be edited again.
+            if (_lastKnown.Length == 0 && _node.Target is { } missing && owner is not null)
+            {
+                AgentUiEasingTarget sought = owner.FindElementId(missing) is { } element
+                    ? missing with { ElementId = element }
+                    : missing;
+                if (owner.RetryChangesFor(sought) is { } changes)
+                    RetryOn(changes, () => FindOwner() is { } now && now.CanResolveEasingTarget(sought));
+            }
             BuildSnapshot();
         }
 

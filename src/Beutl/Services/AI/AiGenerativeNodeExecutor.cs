@@ -50,9 +50,8 @@ internal sealed class AiGenerativeNodeExecutor(
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(recoveryContext);
-            using CancellationTokenSource cancellation = job.Link(cancellationToken);
-            CancellationToken token = cancellation.Token;
+            using var job = account = new AiAccountJobScope(recoveryContext, cancellationToken);
+            CancellationToken token = job.Token;
             return await (request switch
             {
                 AiImageGenerationNodeRequest image => GenerateImageAsync(image, progress, job, token),

@@ -135,9 +135,6 @@ internal sealed class LoadedImage : IDisposable
     // Computes the raster pixel size for an SVG at the requested density, bounded by both axis and total pixel budgets.
     public PixelSize ResolveSvgRasterSize(float density, int maxDimension)
     {
-        if (Size.Width <= 0 || Size.Height <= 0)
-            return Size;
-
         int maxSide = maxDimension > 0 ? Math.Min(maxDimension, MaxSvgSide) : MaxSvgSide;
         float sanitized = RenderScaleUtilities.SanitizeOutputScale(density);
         float clamped = BufferDimensionBudget.Named(maxSide).ClampWorkingScale(
@@ -164,8 +161,6 @@ internal sealed class LoadedImage : IDisposable
         BitmapColorSpace colorSpace)
     {
         if (Picture == null
-            || Size.Width <= 0
-            || Size.Height <= 0
             || targetSize.Width <= 0
             || targetSize.Height <= 0
             || (long)targetSize.Width * targetSize.Height > MaxSvgPixels)
