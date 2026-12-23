@@ -48,6 +48,9 @@ public abstract class EffectToolTabViewModel<TEffect> : IPinnableToolContext
 
     public IReadOnlyReactiveProperty<bool> HasTarget => _pin.HasTarget;
 
+    // Set on one an Agent card embeds: it has no dock tab to close, so it only lets go of an effect that leaves.
+    internal bool IsEmbedded { get; set; }
+
     private protected CompositeDisposable Disposables { get; } = [];
 
     private protected CompositeDisposable EffectDisposables { get; } = [];
@@ -105,6 +108,9 @@ public abstract class EffectToolTabViewModel<TEffect> : IPinnableToolContext
 
     private void OnEffectDetached(object? sender, HierarchyAttachmentEventArgs e)
     {
-        EditorContext.CloseToolTab(this);
+        if (IsEmbedded)
+            Effect.Value = null;
+        else
+            EditorContext.CloseToolTab(this);
     }
 }

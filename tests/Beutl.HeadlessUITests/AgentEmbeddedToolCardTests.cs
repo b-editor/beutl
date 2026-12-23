@@ -256,8 +256,11 @@ public sealed class AgentEmbeddedToolCardTests
             Assert.That(grading.Effect.Value, Is.SameAs(gradingA));
 
             // Deleting the clip leaves a read-only note and releases the tool; undoing it brings the tool back.
+            ColorGradingTabViewModel removed = grading;
             scene.RemoveChild(clipA);
             editor.HistoryManager.Commit("delete clip");
+            // The embedded tool is no dock tab: it lets go of the effect instead of asking the editor to close it.
+            Assert.That(removed.Effect.Value, Is.Null);
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render(1);

@@ -30,7 +30,7 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 // grading) stays on the node's target, found again by id, unless the user lets it follow the selection; a target it cannot
 // find shows a read-only note. One it had found is brought back when that object returns, and one it never found is
 // looked for again as the scene changes (AgentTabViewModel.RetryChangesFor).
-internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
+internal sealed class AgentEmbeddedToolCard : AgentLiveCard
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentEmbeddedToolCard>();
 
@@ -77,6 +77,7 @@ internal sealed class AgentEmbeddedToolCard : AgentLiveCard, IAgentLiveMonitor
         EffectiveViewportChanged += OnEffectiveViewportChanged;
     }
 
+    // When it was made or last resumed; later monitors win a live slot.
     public long Order { get; private set; }
 
     internal AgentEmbeddableTool? Tool => _tool;
