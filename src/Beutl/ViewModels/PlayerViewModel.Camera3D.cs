@@ -800,6 +800,7 @@ public partial class PlayerViewModel
             {
                 perspective.Position.Value = newPos;
                 perspective.Target.Value = newTarget;
+                InvalidateElementFrames(scene.PreviewCameraOverride);
                 return true;
             }
 
@@ -835,6 +836,7 @@ public partial class PlayerViewModel
                 ortho.Width.Value = newWidth;
                 if (newFar > far)
                     ortho.FarPlane.Value = newFar;
+                InvalidateElementFrames(scene.PreviewCameraOverride);
                 return true;
             }
 

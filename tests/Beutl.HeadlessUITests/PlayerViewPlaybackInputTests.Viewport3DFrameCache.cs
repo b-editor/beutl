@@ -191,6 +191,7 @@ public partial class PlayerViewPlaybackInputTests
     [TestCase("OrthographicOff")]
     [TestCase("ViewPreset")]
     [TestCase("SecondViewPreset")]
+    [TestCase("FrameSelection")]
     [TestCase("Select")]
     [TestCase("Deselect")]
     [TestCase("SelectLight")]
@@ -209,11 +210,11 @@ public partial class PlayerViewPlaybackInputTests
         try
         {
             editor.Player.SelectGizmoMode(GizmoMode.Translate);
-            if (action == "OrthographicOff")
+            if (action is "OrthographicOff" or "FrameSelection")
                 Assert.That(editor.Player.ToggleOrthographicPreview(), Is.True);
             else if (action == "SecondViewPreset")
                 Assert.That(editor.Player.SetOrthographicViewPreset(Viewport3DViewPreset.Front), Is.True);
-            else if (action is "Deselect" or "LeaveCameraTool" or "HudPreview" or "HudConfirm")
+            if (action is "FrameSelection" or "Deselect" or "LeaveCameraTool" or "HudPreview" or "HudConfirm")
                 editor.Player.Set3DSelection(scene, [cube], primary: cube);
 
             editor.HistoryManager.Commit("test selection");
@@ -231,6 +232,9 @@ public partial class PlayerViewPlaybackInputTests
                 case "ViewPreset":
                 case "SecondViewPreset":
                     Assert.That(editor.Player.SetOrthographicViewPreset(Viewport3DViewPreset.Top), Is.True);
+                    break;
+                case "FrameSelection":
+                    Assert.That(editor.Player.FrameSelected3D(), Is.True);
                     break;
                 case "Select":
                     editor.Player.Set3DSelection(scene, [cube], primary: cube);
