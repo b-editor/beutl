@@ -203,11 +203,6 @@ public sealed partial class ProjectService : IDisposable
             ? session.ProjectFonts
             : Fonts;
 
-    public ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications)
-        : this(configuration, fonts, notifications, ProjectSessionRegistry.Current)
-    {
-    }
-
     // editorService holds the editors of the same projects.
     internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
         EditorService editorService) : this(configuration, fonts, notifications, editorService.Sessions)

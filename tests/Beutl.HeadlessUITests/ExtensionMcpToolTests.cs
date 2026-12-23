@@ -38,7 +38,7 @@ public sealed class ExtensionMcpToolTests
         string directory = CreateDirectory("beutl-extension-mcp-tests-");
         // The shared provider carries the scene editor extension that opening a tab needs.
         ExtensionProvider provider = TestShell.Extensions;
-        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
+        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         Scene scene = OpenScene(editor, directory, "extension-scene");
         bool? ranOnUIThread = null;
         object? editedObject = null;
@@ -161,7 +161,7 @@ public sealed class ExtensionMcpToolTests
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-extension-mcp-tests-");
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -217,7 +217,7 @@ public sealed class ExtensionMcpToolTests
                 await release.Task;
                 return McpToolResult.Text("finished");
             }))]);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -246,7 +246,7 @@ public sealed class ExtensionMcpToolTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-extension-mcp-tests-");
-        await using AgentHostEndpoint host = CreateHost(new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -282,7 +282,7 @@ public sealed class ExtensionMcpToolTests
         provider.AddExtensions(-45009, [Packaged("Test.Healthy", new ToolExtension(
             [new McpToolDefinition("healthy", "Still listed.")],
             _ => new(McpToolResult.Text("healthy"))))]);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -321,7 +321,7 @@ public sealed class ExtensionMcpToolTests
         provider.AddExtensions(-45010, [Packaged("Test.Other", new ToolExtension(
             [new McpToolDefinition("shared", "Another package's tool of the same name.")],
             _ => new(McpToolResult.Text("other"))))]);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -374,7 +374,7 @@ public sealed class ExtensionMcpToolTests
             [new McpToolDefinition("speak", "Speaks the text."), new McpToolDefinition("list_voices", "Lists voices.")],
             _ => new(McpToolResult.Text("ok")),
             "Synthesizes speech and writes WAV audio and WebVTT cue timings."))]);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -410,7 +410,7 @@ public sealed class ExtensionMcpToolTests
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-extension-mcp-tests-");
         ExtensionProvider provider = TestShell.Extensions;
-        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
+        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         Scene scene = OpenScene(editor, directory, "headless-scene");
         var calls = new List<(string Name, object? Editor, bool UiThread)>();
         ToolExtension Create() => new(
@@ -496,7 +496,7 @@ public sealed class ExtensionMcpToolTests
                 "reject" => new(McpToolResult.Error("bad input")),
                 _ => throw new InvalidOperationException("boom")
             }))]);
-        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices), directory, Token);
+        await using AgentHostEndpoint host = CreateHost(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, Token);
         try
         {
             await host.StartAsync();
@@ -555,7 +555,7 @@ public sealed class ExtensionMcpToolTests
             .DefineType("CollectibleTool", TypeAttributes.Public, typeof(CollectibleToolExtensionBase)).CreateType()!;
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         provider.AddExtensions(-45007, [(Extension)Activator.CreateInstance(type)!]);
-        var catalog = CreateCatalog(new EditorService(provider, TestShell.MainViewModel.AppServices));
+        var catalog = CreateCatalog(new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         ExtensionTool tool = catalog.Tools.Single();
         provider.RemoveExtensions(-45007).DrainAsync().AsTask().GetAwaiter().GetResult();
         return (catalog, tool, new WeakReference(type.Assembly));

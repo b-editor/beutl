@@ -31,7 +31,8 @@ internal interface IHtmlCompositionHost
 
     /// <summary>
     /// What it takes to lay out the images and the videos that a reload adds as the page lays them out, which is a browser to ask and the
-    /// size of their pictures; null for a host that has none, whose new media is drawn without that layout.
+    /// size of their pictures; null for a host that has none, whose new images stay drawn by the page and whose new videos are drawn
+    /// without that layout.
     /// </summary>
     HtmlCompositionServices? Services => null;
 

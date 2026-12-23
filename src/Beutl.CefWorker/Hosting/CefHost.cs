@@ -343,7 +343,9 @@ internal static unsafe class CefHost
             "run-all-compositor-stages-before-draw",
             // Chromium plays no animated picture by the clock of the machine, which in the mode above could also keep a frame from
             // finishing: the helper that seeks the page gives an <img> of one the picture of the time (see PageSession).
-            "blink-settings=imageAnimationPolicy=2",
+            // It would also load an <img loading="lazy"> only near the viewport, while the seek waits for every image: one far below it
+            // would keep the frame from being drawn.
+            "blink-settings=imageAnimationPolicy=2,lazyLoadEnabled=false",
             "disable-threaded-animation",
             "disable-checker-imaging",
             "disable-image-animation-resync",

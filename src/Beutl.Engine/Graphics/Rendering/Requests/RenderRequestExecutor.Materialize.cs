@@ -67,6 +67,9 @@ internal sealed partial class RenderRequestExecutor
             else
             {
                 result = ExecuteFragment(fragment, currentTarget, requestedScale);
+                // A hit was compared with its identity's density when it was taken.
+                if (RenderPlanExecutionCrossCheck.IsEnabled)
+                    CrossCheckPlannedDensity(fragment, result);
             }
             StageCacheCaptures(fragment, result);
             _values.Add(fragment, result);
@@ -75,6 +78,42 @@ internal sealed partial class RenderRequestExecutor
                 CompleteFragmentUse(fragment.Inputs.Single());
             return result;
         }
+
+        // The comparison the node cache makes, for every value. Outputs that choose their own densities have no one
+        // planned density, a contribution's values are its input's, and the others below are decided while executing.
+        private void CrossCheckPlannedDensity(
+            RenderFragmentReference fragment,
+            IReadOnlyList<MaterializedRenderValue> values)
+        {
+            if (fragment.SupportsIndependentOutputDensities
+                || fragment.Kind == RenderFragmentKind.ContributeValues
+                // A capture takes its target's density.
+                || fragment.Kind is RenderFragmentKind.TargetCapture or RenderFragmentKind.BuiltInBackdropCapture
+                || fragment.Payload is FilterEffectSegmentRenderFragmentPayload { FitsTargetsWhileExecuting: true }
+                || !_materializationDemands.TryGetValue(fragment, out EffectiveScale demand))
+            {
+                return;
+            }
+
+            float planned = RenderMaterializationDensityPolicy.Clamp(fragment, demand.Value, _regions);
+            foreach (MaterializedRenderValue value in values)
+            {
+                float density = value.EffectiveScale.Value;
+                if (!MatchesPlannedDensity(density, planned)
+                    && !IsSlightlyShortOfAGraphPlan(fragment, density, planned))
+                {
+                    throw new InvalidOperationException(
+                        $"A '{fragment.Kind}' value was materialized at density {density:R}, "
+                        + $"not the planned {planned:R} (bounds {value.Bounds}).");
+                }
+            }
+        }
+
+        // #6065: a graph is planned at grid offset zero and an estimated source size, so at a budget the executor goes
+        // lower by what the estimate misses, under a tenth of a percent.
+        private static bool IsSlightlyShortOfAGraphPlan(
+            RenderFragmentReference fragment, float density, float planned)
+            => fragment.Kind == RenderFragmentKind.ShaderGraph && density < planned && density >= planned * 0.999f;
 
         private IReadOnlyList<MaterializedRenderValue> ExecuteFragment(
             RenderFragmentReference fragment,

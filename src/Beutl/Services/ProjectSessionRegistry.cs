@@ -11,9 +11,6 @@ namespace Beutl.Services;
 // the thread that owns the projects.
 internal sealed class ProjectSessionRegistry : IDisposable
 {
-    private static readonly Lazy<ProjectSessionRegistry> s_current =
-        new(static () => new ProjectSessionRegistry(BeutlApplication.Current));
-
     private readonly ObservableCollection<ProjectSession> _sessions = [];
     private readonly ReactivePropertySlim<ProjectSession?> _activeSession = new();
     // Held weakly, as the registry holds the editor service that follows it.
@@ -33,10 +30,6 @@ internal sealed class ProjectSessionRegistry : IDisposable
         ActiveProject = _activeSession.Select(session => session?.Project).ToReadOnlyReactivePropertySlim();
         ledger.Join(this);
     }
-
-    // The registry of services made without one, such as those of a test, which all share it. A window of Beutl has its
-    // own.
-    public static ProjectSessionRegistry Current => s_current.Value;
 
     // The projects of every window, which this one's are a part of.
     public LoadedProjects Ledger { get; }

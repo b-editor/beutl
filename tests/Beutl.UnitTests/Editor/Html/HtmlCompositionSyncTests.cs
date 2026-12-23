@@ -61,11 +61,12 @@ public sealed class HtmlCompositionSyncTests
         Directory.Delete(_folder, recursive: true);
     }
 
-    // The composition placed in the scene, and a sync that follows it and writes only when asked to.
+    // The composition placed in the scene, and a sync that follows it and writes only when asked to. Its images are elements of Beutl's
+    // own with an empty transform, as a browser lays them out that puts them where Beutl would draw them.
     private HtmlCompositionSync Place(Scene? scene = null, string? file = null)
     {
         scene ??= _scene;
-        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(file ?? _file);
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(file ?? _file, InPlaceBrowser.Services);
         HtmlCompositionImporter.Add(scene, import, _host.GetElementUri, autoAdjustDuration: true);
         var sync = new HtmlCompositionSync(scene, _host)
         {
@@ -729,17 +730,92 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void Without_a_browser_an_image_the_file_gains_is_drawn_at_its_own_size_as_before()
+    public void Without_a_browser_an_image_the_file_gains_stays_drawn_by_the_page_and_the_person_is_told()
     {
         HtmlCompositionSync sync = Place();
         File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
         File.WriteAllText(_file, Composition.Replace("</div>", GainedImage + "</div>"));
 
         sync.PrepareAll();
-        sync.Reconcile(_file);
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
 
-        Assert.That(((TransformGroup)At("logo").Objects.OfType<SourceImage>().Single().Transform.Value!).Children, Is.Empty);
-        Assert.That(_host.Reports, Is.Empty);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("logo").Objects.OfType<SourceImage>(), Is.Empty, "Beutl's own image would be drawn in the middle of the scene");
+            Assert.That(PageOf(At("logo")).ClipId.Value, Is.EqualTo("logo"));
+            Assert.That(changes.Notes, Has.Some.Contain("'logo' stays drawn by the page"));
+            Assert.That(
+                _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.MediaLayout).Message,
+                Does.Contain("'logo' stays drawn by the page"));
+        }
+    }
+
+    [Test]
+    public void An_image_the_file_gained_while_the_project_was_closed_stays_drawn_by_the_page_and_the_person_is_told()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        File.WriteAllText(_file, Composition.Replace("</div>", GainedImage + "</div>"));
+        var pages = new FakePages((_, id) => Placed(id));
+        _host.Services = new HtmlCompositionServices(MediaSize: (_, _) => (40, 20), Pages: pages);
+
+        HtmlCompositionSync sync = Follow();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(pages.Asked, Is.Empty, "opening the project asks no browser");
+            Assert.That(At("logo").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(PageOf(At("logo")).ClipId.Value, Is.EqualTo("logo"));
+            Assert.That(
+                _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.MediaLayout).Message,
+                Does.Contain("'logo' stays drawn by the page"));
+            Assert.That(sync.TakeChanges().Single().Notes, Has.Some.Contain("'logo' stays drawn by the page"));
+        }
+    }
+
+    [Test]
+    public void Without_a_browser_a_video_the_file_gains_is_drawn_without_its_layout_and_the_person_is_told()
+    {
+        HtmlCompositionSync sync = Place();
+        File.WriteAllBytes(Path.Combine(_folder, "clip.mp4"), []);
+        File.WriteAllText(_file, Composition.Replace(
+            "</div>", """<video id="clip" src="clip.mp4" data-start="1" data-duration="3" data-track-index="3"></video></div>"""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("clip").Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
+            Assert.That(changes.Notes, Has.Some.Contain("'clip' is drawn by Beutl without what the page does to it"));
+            Assert.That(
+                _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.MediaLayout).Message,
+                Does.Contain("'clip' is drawn by Beutl"));
+        }
+    }
+
+    [Test]
+    public void What_the_scene_has_already_is_not_told_again()
+    {
+        HtmlCompositionSync sync = Place();
+        File.WriteAllBytes(Path.Combine(_folder, "logo.png"), []);
+        File.WriteAllBytes(Path.Combine(_folder, "badge.png"), []);
+        string gained = Composition.Replace("</div>", GainedImage + "</div>");
+        File.WriteAllText(_file, gained);
+        sync.Reconcile(_file);
+        _host.Reports.Clear();
+
+        File.WriteAllText(_file, gained.Replace(
+            "</div>", """<img id="badge" src="badge.png" data-start="2" data-duration="3" data-track-index="4"></div>"""));
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.EqualTo(new[] { "badge" }));
+            Assert.That(changes.Notes, Has.Some.Contain("'badge'").And.None.Contain("'logo'"));
+            Assert.That(
+                _host.Reports.Single(r => r.Kind == HtmlCompositionReportKind.MediaLayout).Message,
+                Does.Contain("'badge'").And.Not.Contain("'logo'"));
+        }
     }
 
     [Test]

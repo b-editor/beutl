@@ -91,7 +91,7 @@ public class CreateNewProjectDialogTests
     [AvaloniaTest]
     public void A_frame_rate_that_is_not_a_rate_blocks_creation()
     {
-        CreateNewProjectViewModel viewModel = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
+        CreateNewProjectViewModel viewModel = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
         viewModel.FrameRate.Value = "fast";
         Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
@@ -111,7 +111,7 @@ public class CreateNewProjectDialogTests
         try
         {
             config.EnableForNewProjects.Value = false;
-            CreateNewProjectViewModel vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
+            CreateNewProjectViewModel vm = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
             // The option sits at the left of the dialog's buttons.
             var dialog = new CreateNewProject { DataContext = vm };
             var checkbox = (CheckBox)dialog.FooterContent!;

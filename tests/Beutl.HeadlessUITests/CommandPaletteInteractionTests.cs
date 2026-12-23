@@ -28,7 +28,7 @@ public sealed class CommandPaletteInteractionTests
         ClosedToolExtension extension, int packageId)
     {
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
+        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         provider.AddExtensions(packageId, [extension]);
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);

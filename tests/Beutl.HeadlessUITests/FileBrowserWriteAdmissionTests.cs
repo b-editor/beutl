@@ -77,7 +77,7 @@ public sealed class FileBrowserWriteAdmissionTests
         using var browser = new FileBrowserTabViewModel(editor);
         Fixture fixture = Fixture.Create(TestShell.ProjectRoot(editor));
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var secondHost = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
+        var secondHost = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
 
         // The second host is free; the first, which owns the editor, is mid-mutation.
         using (IDisposable? mutation = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation())

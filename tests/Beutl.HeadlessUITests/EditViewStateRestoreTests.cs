@@ -52,7 +52,7 @@ public class EditViewStateRestoreTests
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         File.WriteAllText(stateFile, """{"current-time":"00:00:01.0333333","bpm-grid":{"offset":"00:00:01.0333333"}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         try
         {
             MediaTime frame = MediaTime.FromFrames(31, new Rational(30));
@@ -81,7 +81,7 @@ public class EditViewStateRestoreTests
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -118,7 +118,7 @@ public class EditViewStateRestoreTests
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"is-enabled":true}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -151,7 +151,7 @@ public class EditViewStateRestoreTests
         if (migrates)
             File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         try
         {
             HeadlessTestHelpers.Settle();
@@ -185,7 +185,7 @@ public class EditViewStateRestoreTests
         string stateFile = Path.Combine(EditorConstants.GetViewStateDirectory(scene.Uri), "main.config");
         File.WriteAllText(stateFile, """{"bpm-grid":{"bpm":140,"subdivisions":2,"offset":"00:00:00.5000000","is-enabled":true,"in-scene":true}}""");
         var extensions = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         try
         {
             var options = (ITimelineOptionsProvider)editor.GetService(typeof(ITimelineOptionsProvider))!;
@@ -324,7 +324,7 @@ public class EditViewStateRestoreTests
 
         EditViewModel editor;
         using (lockWhileOpening ? new FileStream(stateFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None) : null)
-            editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices));
+            editor = new EditViewModel(scene, extensions, new EditorService(extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions));
         await editor.DisposeAsync();
         return stateFile;
     }
