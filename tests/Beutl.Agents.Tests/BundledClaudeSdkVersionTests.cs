@@ -5,20 +5,14 @@ namespace Beutl.Agents.Tests;
 
 public sealed class BundledClaudeSdkVersionTests
 {
-    // Claude Agent SDK 0.3.N is released with Claude Code 2.1.N. These SDK versions were bundled without raising the
-    // minimum, each with the issue that tracks it.
-    private static readonly Dictionary<string, (Version Minimum, string Issue)> s_behind = new()
-    {
-        ["0.3.353"] = (new Version(2, 1, 332), "#6045"),
-    };
-
+    // Claude Agent SDK 0.3.N is released with Claude Code 2.1.N.
     [Test]
     public void TheMinimumClaudeCodeVersionMatchesTheBundledAgentSdk()
     {
         string sdk = ReadBundledSdkVersion();
         Assert.That(sdk, Does.Match(@"^0\.3\.\d+$"),
             "The Agent SDK's version line changed. Work out again which Claude Code release it is released with.");
-        Version expected = s_behind.TryGetValue(sdk, out var known) ? known.Minimum : new Version(2, 1, int.Parse(sdk[4..]));
+        Version expected = new(2, 1, int.Parse(sdk[4..]));
 
         Version? minimum = new AgentProviderProbeResult(AgentProviderDescriptor.ClaudeCode, null, null, null).MinimumVersion;
 
