@@ -1,4 +1,5 @@
 ﻿using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
@@ -50,7 +51,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly List<HtmlCompositionChanges> _keptChanges = [];
     private readonly Dictionary<string, (long Ticks, long Length, double? Seconds)> _mediaLengths = new(PathComparer);
     // What the scene remembered of the compositions that have no element left, for the elements that undo or redo brings back.
-    private readonly Dictionary<string, IReadOnlyCollection<string>> _retiredParts = new(PathComparer);
+    private readonly Dictionary<string, (IReadOnlyCollection<string> Parts, JsonNode? Reading)> _retiredParts = new(PathComparer);
     private int _suppressed;
     private bool _started;
     private bool _following;

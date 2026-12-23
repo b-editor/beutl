@@ -246,7 +246,10 @@ public sealed class HtmlCompositionToolsTests
             Assert.That(Named("outro").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
         }
 
+        // The scene is saved, so that its files hold what was read and the next call finds nothing to put back.
+        _session.Save(skipConflictCheck: false);
         ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
+        Assert.That(_session.Scene.Children.Select(e => e.Name.Value), Is.EquivalentTo(new[] { "film", "intro", "outro" }));
         Assert.That(again.Value!.Compositions, Is.Null, "what has been told is not told twice");
     }
 
