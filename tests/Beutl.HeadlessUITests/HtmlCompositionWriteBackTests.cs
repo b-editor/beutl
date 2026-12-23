@@ -7,11 +7,18 @@ using Beutl.Editor.Html;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Transformation;
+using Beutl.Media.Html;
+using Beutl.Media.Source;
+using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using Bitmap = Beutl.Media.Bitmap;
 
 namespace Beutl.HeadlessUITests;
 
@@ -141,6 +148,114 @@ public sealed class HtmlCompositionWriteBackTests
         Named(editor, "title").Length.Value = MediaTime.FromSeconds(2.5);
 
         await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"2.5\"", StringComparison.Ordinal));
+    }
+
+    // The element as its own file has it.
+    private static Element Saved(Element element) => CoreSerializer.RestoreFromUri<Element>(element.Uri!);
+
+    [AvaloniaTest]
+    public async Task A_clip_that_moves_with_a_trimmed_one_is_saved_and_its_old_frames_are_dropped()
+    {
+        EditViewModel editor = await OpenAsync("html-follower");
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+        FrameCacheManager cache = editor.FrameCacheManager.Value;
+        bool enabled = cache.IsEnabled;
+        cache.IsEnabled = true;
+        try
+        {
+            // "scene-2" is drawn here until it moves half a second behind the new end of "intro".
+            int frame = (int)MediaTime.FromSeconds(6.5).ToFrame(editor.Player.GetFrameRate(), MidpointRounding.AwayFromZero);
+            using (Ref<Bitmap> drawn = Ref<Bitmap>.Create(new Bitmap(16, 16)))
+            {
+                cache.Add(frame, drawn);
+            }
+
+            editor.HtmlCompositions!.Flush();
+
+            bool isCached = cache.TryGet(frame, out Ref<Bitmap>? cached);
+            cached?.Dispose();
+            Assert.That(isCached, Is.False);
+        }
+        finally
+        {
+            cache.Clear();
+            cache.IsEnabled = enabled;
+        }
+
+        await TestShell.WaitForAutoSavesAsync(editor);
+        Assert.That(Saved(Named(editor, "scene-2")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
+    }
+
+    // The picture takes its file at once, and its place when the browser has said where that is, which can be after the next edit.
+    [AvaloniaTest]
+    public async Task The_place_that_a_picture_takes_a_moment_after_its_file_is_saved()
+    {
+        void WritePicture(string name, int scale)
+        {
+            using var bitmap = new SKBitmap(
+                HtmlCompositionTimelineTests.InPlaceBrowser.PictureWidth * scale, HtmlCompositionTimelineTests.InPlaceBrowser.PictureHeight * scale);
+            using SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(Path.Combine(_folder, name), data.ToArray());
+        }
+
+        static string Describe(Element element)
+        {
+            SourceImage image = element.Objects.OfType<SourceImage>().Single();
+            float scale = ((TransformGroup)image.Transform.Value!).Children.OfType<ScaleTransform>().SingleOrDefault()?.ScaleX.Value ?? 100;
+            return FormattableString.Invariant($"{Path.GetFileName(image.Source.Value!.Uri.LocalPath)} at {scale:0.##} %");
+        }
+
+        WritePicture("photo.png", 1);
+        WritePicture("large.png", 2);
+        File.WriteAllText(_file, Composition
+            .Replace("\"default\":\"Hello\"}", "\"default\":\"Hello\"},{\"id\":\"picture\",\"type\":\"image\",\"default\":\"photo.png\"}")
+            .Replace("</div>", """<img id="photo" data-var-src="picture" data-start="0" data-duration="8" data-track-index="3"></div>"""));
+        IHtmlPageProvider? previous = TestShell.Decoders.HtmlPages;
+        TestShell.Decoders.HtmlPages = new HtmlCompositionTimelineTests.InPlaceBrowser();
+        try
+        {
+            EditViewModel editor = await OpenAsync("html-late-place");
+            HtmlClip page = Named(editor, "film").Objects.OfType<HtmlClip>().Single();
+            ((HtmlTextVariable)page.Variables.Single(v => v.Name.Value == "picture")).Value.Value = "large.png";
+            editor.HistoryManager.Commit();
+            editor.HtmlCompositions!.Flush();
+            Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
+            editor.HistoryManager.Commit();
+            Assert.That(Describe(Named(editor, "photo")), Is.EqualTo("large.png at 100 %"), "the browser has not been asked yet");
+
+            await WaitUntilAsync(() => Describe(Named(editor, "photo")) == "large.png at 50 %");
+            await TestShell.WaitForAutoSavesAsync(editor);
+
+            Assert.That(Describe(Saved(Named(editor, "photo"))), Is.EqualTo("large.png at 50 %"));
+        }
+        finally
+        {
+            TestShell.Decoders.HtmlPages = previous;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task An_edit_that_is_going_on_is_not_saved_by_what_a_composition_changes_meanwhile()
+    {
+        EditViewModel editor = await OpenAsync("html-gesture");
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+        await TestShell.WaitForAutoSavesAsync(editor);
+        // As in a drag that is held still for a moment: the edit before it is written, and this one is not over.
+        Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
+        editor.HtmlCompositions!.Flush();
+        await TestShell.WaitForAutoSavesAsync(editor);
+        Assert.That(Saved(Named(editor, "title")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+
+        editor.HistoryManager.Commit();
+        await TestShell.WaitForAutoSavesAsync(editor);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Saved(Named(editor, "title")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(Saved(Named(editor, "scene-2")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
+        }
     }
 
     [AvaloniaTest]

@@ -1,4 +1,5 @@
-﻿using Beutl.Configuration;
+﻿using System.Reactive.Subjects;
+using Beutl.Configuration;
 using Beutl.Editor.Html;
 using Beutl.Editor.Operations;
 using Beutl.Media.Decoding;
@@ -13,6 +14,9 @@ namespace Beutl.ViewModels;
 // attributes of the clips in the file, and what is done to the file, by an agent or by hand, is read into the elements.
 public sealed partial class EditViewModel
 {
+    // Each reading of a composition. What follows from an edit changes the scene there without a step of history: it is saved, and its old frames
+    // are dropped, as after a step.
+    private readonly Subject<System.Reactive.Unit> _htmlCompositionsRead = new();
     private HtmlCompositionSync? _htmlCompositions;
 
     // For tests, and for what has to be written before the scene is saved.
@@ -31,6 +35,18 @@ public sealed partial class EditViewModel
         {
             // The scene opens without its compositions followed, rather than not at all.
             _logger.LogError(ex, "Following the HTML compositions of scene ({SceneId}) failed.", SceneId);
+        }
+
+        // What opening the scene has changed is not saved by itself. It comes from the HTML, which is read each time the scene is opened.
+        sync.Reconciled += OnHtmlCompositionRead;
+    }
+
+    private void OnHtmlCompositionRead(object? sender, EventArgs e)
+    {
+        // An edit that is going on is not saved half-way. What was read is saved with it when it is over.
+        if (!_disposed && !HistoryManager.HasPendingOperations)
+        {
+            _htmlCompositionsRead.OnNext(System.Reactive.Unit.Default);
         }
     }
 

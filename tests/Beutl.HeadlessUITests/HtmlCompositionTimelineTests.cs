@@ -246,7 +246,7 @@ public sealed class HtmlCompositionTimelineTests
 
     // Puts every image where Beutl draws it by itself: at the size of the picture that this test writes, in the middle of the page. What
     // it draws of a page is nothing.
-    private sealed class InPlaceBrowser : IHtmlPageProvider
+    internal sealed class InPlaceBrowser : IHtmlPageProvider
     {
         public const int PictureWidth = 64;
         public const int PictureHeight = 36;
