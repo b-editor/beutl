@@ -100,9 +100,10 @@ public sealed class EffectRecipePictureTests
             if (effect is not null)
                 shape.FilterEffect.Value = effect;
 
+            using var resource = (EngineObject.Resource)shape.ToResource(CompositionContext.Default);
             using var renderer = new Renderer(s_frame.Width, s_frame.Height, RenderIntent.Delivery);
             renderer.Render(new CompositionFrame(
-                [(EngineObject.Resource)shape.ToResource(CompositionContext.Default)],
+                [resource],
                 new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(1)),
                 s_frame,
                 null));
