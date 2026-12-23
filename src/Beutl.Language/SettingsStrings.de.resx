@@ -485,11 +485,57 @@
   <data name="AiAgents" xml:space="preserve">
     <value>KI-Agenten</value>
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>Richten Sie KI-Coding-Agenten (wie Claude Code) für die Bearbeitung von Beutl-Projekten ein: Skills, Subagents und MCP-Server-Einträge werden in die Ordner des Agenten installiert.</value>
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>Externe Agenten</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>Installationsziel</value>
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Installieren Sie Skills und einen MCP-Server, damit auch Agenten außerhalb von Beutl, etwa Claude Code oder Cursor, Ihre Projekte bearbeiten können. Für den Agent-Tab ist das nicht nötig.</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>Benutzerdefiniert</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>Aktuell</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>Update verfügbar</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>Handlungsbedarf</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>Ordner fehlt</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>Wird installiert…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>Wird aktualisiert…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>Wird deinstalliert…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>Alle aktualisieren</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>Deinstallieren…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>Auch andere Agenten verwenden diese Orte, daher bleiben sie erhalten:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>Ordner neu auswählen…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>Aus der Liste entfernen</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>Installationsort wählen</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>Für einen anderen Agenten, ein einzelnes Projekt oder nur einen Teil der Komponenten.</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>Komponenten</value>
@@ -504,13 +550,13 @@
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Subagents</value>
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>Spezialisierte Agentendefinitionen für Zeitleisten-, Look- und Qualitätsprüfungsaufgaben</value>
+    <value>Spezialisierte Agentendefinitionen für Zeitleisten- und Look-Aufgaben</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>MCP-Server</value>
@@ -518,17 +564,20 @@
   <data name="AiAgents_Mcp_Description" xml:space="preserve">
     <value>Empfohlen: Lässt den Agenten einen laufenden Beutl-Editor live bearbeiten, wenn er eine Instanz anspricht, sonst Projektdateien ohne Oberfläche</value>
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>Bearbeitung</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Live-MCP-Änderungen verfolgen (experimentell)</value>
+    <value>Live-Änderungen verfolgen (experimentell)</value>
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Bewegt den Editor zu jedem Element, das ein Live-MCP-Client bearbeitet – Auswahl, Abspielposition, Zeitleisten-Scrollposition und Eigenschaften – und zu jedem Frame, den er mit render_still rendert</value>
+    <value>Verschiebt Auswahl, Abspielposition und Bildlauf zu jedem Element, das ein Agent bearbeitet, und zu jedem Frame, den er rendert.</value>
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
     <value>Erweitert</value>
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>Überschreibungen für Ordnernamen und die MCP-Konfigurationsdatei sowie die Befehlszeile des MCP-Servers. Leere Felder verwenden die Standardwerte des ausgewählten Agenten</value>
+    <value>Überschreibungen für Ordnernamen und die MCP-Konfigurationsdatei sowie die Befehlszeile des MCP-Servers. Leere Felder verwenden die Standardwerte des ausgewählten Agenten.</value>
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
     <value>Skills-Ordner</value>
@@ -543,7 +592,7 @@
     <value>Server-Eigenschaft</value>
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>Befehl</value>
+    <value>Befehl des MCP-Servers</value>
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
     <value>Argumente (eines pro Zeile)</value>
@@ -555,9 +604,6 @@
     <value>Ausgewählte Beutl-Komponenten entfernen? Bearbeitete Skill- und Subagentendateien bleiben erhalten. Andere Agenten verwenden möglicherweise dieselben Ordner.</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>Für diese Ziele ist keine Beutl-Installation verzeichnet.</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>Entfernte Dateien: {0}. Entfernte MCP-Registrierungen: {2}. Beibehaltene bearbeitete oder unzugängliche Dateien: {1}.</value>
@@ -585,29 +631,26 @@
   <data name="AiAgents_Agent" xml:space="preserve">
     <value>Agent</value>
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>Der KI-Coding-Agent, für den das Toolkit installiert werden soll (Ordnerkonventionen folgen dem jeweiligen Agenten)</value>
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>Benutzerdefiniert (manuelle Pfade)</value>
   </data>
   <data name="AiAgents_Scope" xml:space="preserve">
     <value>Installationsbereich</value>
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>„Projekt“ installiert in einen Projektordner; „Global“ installiert in Ihr Benutzerprofil</value>
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>Projekt</value>
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>Global (Benutzerprofil)</value>
+    <value>Alle Projekte</value>
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>Wird in Ihrem Benutzerprofil installiert.</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>Wird nur im gewählten Ordner installiert.</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>Projektordner</value>
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>Repository oder Projektordner, in dem der Agent läuft</value>
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
     <value>Projektordner auswählen</value>
@@ -615,17 +658,14 @@
   <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
     <value>Wählen Sie zuerst einen Projektordner aus.</value>
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>Installationsziele</value>
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>Wohin der ausgewählte Agent und Bereich jede Komponente legen</value>
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>Von diesem Agenten nicht unterstützt</value>
   </data>
   <data name="AiAgents_McpManual" xml:space="preserve">
     <value>Die MCP-Konfiguration dieses Agenten kann nicht automatisch geschrieben werden. Registrieren Sie den MCP-Server manuell in den eigenen Einstellungen des Agenten.</value>
+  </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>Registrierung über {0}</value>
   </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>Die MCP-Registrierung über die CLI des Agenten ist fehlgeschlagen. Führen Sie den Befehl manuell aus:
@@ -635,19 +675,13 @@
     <value>Die MCP-Server-Binärdatei wurde neben der App nicht gefunden. Geben Sie unter „Erweitert“ einen Befehl ein oder installieren Sie Beutl neu.</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>KI-Agenten-Assets wurden aktualisiert</value>
+    <value>Update für externe Agenten verfügbar</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>Diese Version von Beutl enthält neuere Skills und Subagents als die von Ihnen installierten. Jetzt mit Ihren gespeicherten Einstellungen neu installieren? Von Hand im Ziel bearbeitete Dateien werden vor dem Ersetzen als Sicherung gespeichert.</value>
+    <value>Diese Version von Beutl enthält neuere Skills oder MCP-Einstellungen für {0}. Von Ihnen bearbeitete Dateien werden vor dem Ersetzen gesichert.</value>
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Der Beutl-MCP-Server hat sich geändert</value>
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Beutl installiert jetzt einen einzigen MCP-Server „beutl-agent“: Er bearbeitet ein laufendes Beutl, wenn der Agent eine instanceId übergibt, und sonst Projektdateien ohne Oberfläche. Jetzt mit Ihren gespeicherten Einstellungen neu installieren? Der separate Eintrag „beutl-live“ und sein Token werden aus der Agentenkonfiguration entfernt, und von Hand im Ziel bearbeitete Dateien werden vor dem Ersetzen als Sicherung gespeichert.</value>
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>Die Neuinstallation aktualisiert nur den in Einstellungen &gt; KI-Agenten ausgewählten Agenten. Diese Ziele enthalten noch einen früheren Eintrag; wählen Sie dort jedes einzeln aus und installieren Sie neu: {0}</value>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>Aktualisiert: {0}.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Neu installieren</value>
@@ -988,20 +1022,20 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>Immer automatisch aktualisieren</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve">
-    <value>Integrierte Agent-Laufzeit (AgentTab)</value>
+  <data name="AiAgents_NewThreads" xml:space="preserve">
+    <value>Neue Threads</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
-    <value>Standardanbieter</value>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve">
+    <value>Das Modell und die Reasoning-Stufe, mit denen neue Threads beginnen.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
-    <value>Standard-Berechtigungsmodus</value>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve">
+    <value>Das Standardmodell des ersten verfügbaren Anbieters, derzeit {0}.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
-    <value>Standardmodell</value>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve">
+    <value>Es ist noch kein Anbieter verfügbar.</value>
   </data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
-    <value>Standard des Anbieters</value>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve">
+    <value>Wählen Sie ein Modell, um dies festzulegen</value>
   </data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>Auto</value>
@@ -1021,17 +1055,20 @@
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
     <value>Nicht gefunden</value>
   </data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve">
+    <value>Auf diesem Computer gefunden · {0}</value>
+  </data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>Das Programm konnte nicht geprüft werden</value>
-  </data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
-    <value>Installiert</value>
   </data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
     <value>Nicht installiert</value>
   </data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
     <value>Update erforderlich</value>
+  </data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve">
+    <value>Anmeldung erforderlich</value>
   </data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
     <value>Prüfung nicht möglich</value>
@@ -1052,13 +1089,10 @@
     <value>Anbieter</value>
   </data>
   <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
-    <value>Fügen Sie einen Anbieter hinzu, um ihn im Agent-Tab zu verwenden. Beutl nutzt die vorhandene Anmeldung der CLI.</value>
+    <value>Die KI für den Agent-Tab. Beutl nutzt die vorhandene Anmeldung der CLI.</value>
   </data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
     <value>Hinzufügen</value>
-  </data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
-    <value>Installationsbefehl kopieren</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>Anbieter hinzufügen</value>
@@ -1066,11 +1100,11 @@
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
     <value>Fügen Sie einen Anbieter hinzu, dessen CLI noch installiert werden muss, oder einen beliebigen anderen per Befehl.</value>
   </data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve">
+    <value>Bearbeiten…</value>
+  </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>Entfernen</value>
-  </data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve">
-    <value>ID</value>
   </data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
     <value>Anzeigename</value>
@@ -1082,16 +1116,16 @@
     <value>Ein Argument pro Zeile</value>
   </data>
   <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
-    <value>Geben Sie eine ID, einen Anzeigenamen und einen Befehl ein.</value>
-  </data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
-    <value>Ein Anbieter mit dieser ID existiert bereits.</value>
+    <value>Geben Sie einen Befehl ein.</value>
   </data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
     <value>Die gespeicherten benutzerdefinierten Anbieter konnten nicht gelesen werden. Korrigieren Sie CustomRuntimeProvidersJson in der Beutl-Konfiguration, um sie hier zu bearbeiten.</value>
   </data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>Nachrichten und Benachrichtigungen</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>Sendetaste im Eingabefeld</value>
+    <value>Sendetaste</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1102,8 +1136,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>Benachrichtigungen</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter beginnt eine neue Zeile.</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter beginnt eine neue Zeile.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>Sie werden nach dem Ende der aktuellen Runde der Reihe nach gesendet.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>Sie erreichen den Agenten sofort, während die aktuelle Runde läuft.</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Benachrichtigungen in der App</value>

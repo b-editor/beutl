@@ -53,6 +53,9 @@ public sealed record AgentDefinition(
 
 public static class AgentCatalog
 {
+    public static AgentDefinition? Find(string? id)
+        => Agents.FirstOrDefault(agent => string.Equals(agent.Id, id, StringComparison.Ordinal));
+
     private static readonly AgentMcpLocation s_repoRootMcpJson =
         new(".mcp.json", "mcpServers");
 

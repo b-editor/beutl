@@ -76,9 +76,9 @@ public sealed partial class SettingsSyncDialogTests
             ["Terminal.ColorScheme", "Terminal.FontFamily", "Terminal.FontSize", "Terminal.ScrollbackLines"]),
         (typeof(AiAgentSettingsPage),
         [
-            "AiAgent.DefaultRuntimeProviderId", "AiAgent.DefaultPermissionMode", "AiAgent.DefaultModel",
-            "AiAgent.ComposerSendKey", "AiAgent.SteerOnSend", "AiAgent.EnableNotifications",
-            "AiAgent.EnableNotificationSound", "AiAgent.FollowLiveMcpEdits",
+            "AiAgent.DefaultRuntimeProviderId", "AiAgent.DefaultModel", "AiAgent.DefaultReasoningEffort",
+            "AiAgent.DefaultPermissionMode", "AiAgent.ComposerSendKey", "AiAgent.SteerOnSend",
+            "AiAgent.EnableNotifications", "AiAgent.EnableNotificationSound", "AiAgent.FollowLiveMcpEdits",
         ]),
         (typeof(ExtensionsSettingsPage), ["Update.ExtensionUpdates"]),
         (typeof(InformationPage), ["Update.AutoDownload"]),

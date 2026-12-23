@@ -586,13 +586,57 @@
     <value>AI 代理</value>
     <comment />
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>设置 AI 编码代理（如 Claude Code）以编辑 Beutl 项目：将技能、子代理和 MCP 服务器条目安装到代理的文件夹中。</value>
-    <comment />
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>外部代理</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>安装目标</value>
-    <comment />
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>安装技能和 MCP 服务器后，Claude Code、Cursor 等在 Beutl 之外运行的代理也能编辑您的项目。仅使用“智能体”标签页时不需要安装。</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>自定义</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>最新</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>有更新</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>需要处理</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>文件夹缺失</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>正在安装…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>正在更新…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>正在卸载…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>全部更新</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>卸载…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>其他代理也在使用以下位置，因此会保留：
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>重新选择文件夹…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>从列表中移除</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>指定安装位置</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>用于为其他代理或单个项目安装，或只安装部分组件。</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>组件</value>
@@ -611,15 +655,18 @@
     <comment />
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>用于时间轴、外观和质量审查任务的专用代理定义</value>
+    <value>用于时间轴和外观任务的专用代理定义</value>
     <comment />
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>编辑</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>跟随 Live MCP 编辑（实验性）</value>
+    <value>跟随实时编辑（实验性）</value>
     <comment />
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>将选择、播放头、时间轴滚动位置和属性移动到 Live MCP 客户端编辑的元素，并移动到它用 render_still 渲染的帧</value>
+    <value>将选择、播放头和滚动位置移动到代理编辑的每个元素以及它渲染的每一帧。</value>
     <comment />
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
@@ -627,7 +674,7 @@
     <comment />
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>覆盖文件夹名称和 MCP 配置文件，以及 MCP 服务器命令行。空字段使用所选代理的默认值</value>
+    <value>覆盖文件夹名称和 MCP 配置文件，以及 MCP 服务器命令行。空字段使用所选代理的默认值。</value>
     <comment />
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
@@ -647,7 +694,7 @@
     <comment />
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>命令</value>
+    <value>MCP 服务器命令</value>
     <comment />
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
@@ -662,9 +709,6 @@
     <value>要移除所选的 Beutl 组件吗？已编辑的技能和子代理文件将保留。其他代理也可能使用这些文件夹。</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>这些位置没有 Beutl 安装记录。</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>已移除 {0} 个文件和 {2} 项 MCP 注册。已保留 {1} 个已编辑或无法访问的文件。</value>
@@ -698,10 +742,6 @@
     <value>代理</value>
     <comment />
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>要为其安装工具包的 AI 编码代理（文件夹约定遵循每个代理）</value>
-    <comment />
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>自定义（手动路径）</value>
     <comment />
@@ -710,24 +750,22 @@
     <value>安装范围</value>
     <comment />
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>项目安装到项目文件夹中；全局安装到您的用户配置文件中</value>
-    <comment />
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>项目</value>
     <comment />
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>全局（用户配置文件）</value>
+    <value>所有项目</value>
     <comment />
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>安装到用户配置文件。</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>仅安装到所选文件夹。</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>项目文件夹</value>
-    <comment />
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>代理在其中运行的存储库或项目文件夹</value>
     <comment />
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
@@ -738,14 +776,6 @@
     <value>请先选择项目文件夹。</value>
     <comment />
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>安装目标路径</value>
-    <comment />
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>所选代理和范围放置每个组件的位置</value>
-    <comment />
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>此代理不支持</value>
     <comment />
@@ -754,18 +784,24 @@
     <value>无法自动写入此代理的 MCP 配置。请在代理自己的设置中手动注册 MCP 服务器。</value>
     <comment />
   </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>通过 {0} 注册</value>
+  </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>通过代理的 CLI 进行 MCP 注册失败。请手动运行该命令：
 {0}</value>
     <comment />
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>AI 代理资源已更新</value>
+    <value>外部代理有可用更新</value>
     <comment />
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>此版本的 Beutl 捆绑了比您安装的更新的技能和子代理。现在使用您保存的设置重新安装它们吗？您在目标位置手动编辑的文件会在替换前备份。</value>
+    <value>此版本的 Beutl 为 {0} 提供了更新的技能或 MCP 设置。您编辑过的文件会在替换前备份。</value>
     <comment />
+  </data>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>已更新 {0}。</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>MCP 服务器</value>
@@ -779,22 +815,11 @@
     <value>未在应用旁找到 MCP 服务器二进制文件。请在“高级”中输入命令，或重新安装 Beutl。</value>
     <comment />
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Beutl MCP 服务器已更改</value>
-    <comment />
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Beutl 现在只安装一个 "beutl-agent" MCP 服务器：当代理传入 instanceId 时编辑正在运行的 Beutl，否则以无界面方式编辑项目文件。是否立即使用已保存的设置重新安装？单独的 "beutl-live" 条目及其令牌将从代理配置中移除，目标位置中手动编辑的文件会在替换前备份。</value>
-    <comment />
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>重新安装只会更新在“设置 &gt; AI 代理”中选中的代理。以下目标仍保留旧条目，请逐个选择并重新安装：{0}</value>
-  </data>
   <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>重新安装</value>
@@ -1136,42 +1161,44 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>始终自动更新</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve"><value>内置代理运行时</value></data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve"><value>默认提供方</value></data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve"><value>默认权限模式</value></data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve"><value>默认模型</value></data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve"><value>提供方默认值</value></data>
+  <data name="AiAgents_NewThreads" xml:space="preserve"><value>新对话</value></data>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve"><value>新对话使用的模型和推理强度。</value></data>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve"><value>使用第一个可用提供方的默认模型（当前为 {0}）。</value></data>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve"><value>还没有可用的提供方。</value></data>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve"><value>选择模型后可以指定</value></data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve"><value>自动</value></data>
   <data name="AiAgents_RuntimeRecheck" xml:space="preserve"><value>重新检查</value></data>
   <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve"><value>选择代理可执行文件</value></data>
   <data name="AiAgents_RuntimeChecking" xml:space="preserve"><value>正在检查…</value></data>
   <data name="AiAgents_RuntimeAvailable" xml:space="preserve"><value>可用 · {0}</value></data>
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve"><value>未找到</value></data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve"><value>已在此计算机上找到 · {0}</value></data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve"><value>无法检查可执行文件</value></data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve"><value>已安装</value></data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve"><value>未安装</value></data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve"><value>需要更新</value></data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve"><value>需要登录</value></data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve"><value>无法检查</value></data>
   <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve"><value>v{0} · 需要 v{1} 或更高版本 · {2}</value></data>
   <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve"><value>选择可执行文件…</value></data>
   <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve"><value>恢复自动检测</value></data>
   <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve"><value>通过命令添加</value></data>
   <data name="AiAgents_RuntimeProviders" xml:space="preserve"><value>提供方</value></data>
-  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve"><value>添加要在“智能体”标签页中使用的提供方。Beutl 使用 CLI 已有的登录。</value></data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve"><value>“智能体”标签页使用的 AI。Beutl 使用 CLI 已有的登录。</value></data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve"><value>添加</value></data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve"><value>复制安装命令</value></data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve"><value>添加提供方</value></data>
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve"><value>添加需要先安装 CLI 的提供方，或通过命令添加其他提供方。</value></data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve"><value>编辑…</value></data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve"><value>移除</value></data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve"><value>ID</value></data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve"><value>显示名称</value></data>
   <data name="AiAgents_RuntimeCommand" xml:space="preserve"><value>命令</value></data>
   <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve"><value>每行一个参数</value></data>
-  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve"><value>请输入 ID、显示名称和命令。</value></data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve"><value>已存在具有此 ID 的提供方。</value></data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve"><value>请输入命令。</value></data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve"><value>无法读取已保存的自定义提供方。请修正 Beutl 配置中的 CustomRuntimeProvidersJson，然后在此处编辑。</value></data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>消息和通知</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>编辑框发送键</value>
+    <value>发送键</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1182,8 +1209,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>通知</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>按 Shift+Enter 换行。</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>按 Enter 换行。</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>当前轮次结束后依次发送。</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>立即传达给正在运行的轮次。</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>应用内通知</value>

@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Убрать контекст сцены</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Модель</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Выберите модель</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Перетащите или используйте ↑ и ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Отправить, пока выполняется ход</value>
+    <value>Сообщения, отправленные во время хода</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Поставить продолжение в очередь ({0})</value>

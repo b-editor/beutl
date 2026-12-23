@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Sahne bağlamını kaldır</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Bir model seçin</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Yeniden sıralamak için sürükleyin veya ↑ ve ↓ tuşlarını kullanın</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Bir tur çalışırken gönder</value>
+    <value>Tur sürerken gönderilen mesajlar</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Takip mesajını kuyruğa al ({0})</value>

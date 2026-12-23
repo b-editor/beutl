@@ -151,7 +151,11 @@
                     <Button.Flyout>
                         <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="agent-model-picker"
                                 Opening="OnModelPickerOpening" Opened="OnModelPickerOpened">
-                            <views:AgentModelPickerView x:Name="ModelPicker" />
+                            <views:AgentModelPickerView x:Name="ModelPicker">
+                                <views:AgentModelPickerView.Footer>
+                                    <views:AgentPermissionModePicker HorizontalAlignment="Right" />
+                                </views:AgentModelPickerView.Footer>
+                            </views:AgentModelPickerView>
                         </Flyout>
                     </Button.Flyout>
                 </Button>

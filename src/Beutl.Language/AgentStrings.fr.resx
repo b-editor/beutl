@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Retirer le contexte de la scène</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Modèle</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Choisir un modèle</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Faites glisser pour réordonner ou utilisez ↑ et ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Envoi pendant qu'un tour est en cours</value>
+    <value>Messages envoyés pendant un tour</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Mettre le suivi en file d'attente ({0})</value>

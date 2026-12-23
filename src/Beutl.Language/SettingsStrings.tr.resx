@@ -485,11 +485,57 @@
   <data name="AiAgents" xml:space="preserve">
     <value>Yapay zekâ ajanları</value>
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>Beutl projelerini düzenlemesi için yapay zekâ kodlama ajanlarını (Claude Code gibi) kurun: ajanın klasörlerine beceriler, alt ajanlar ve MCP sunucusu girdileri kurulur.</value>
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>Harici ajanlar</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>Kurulum hedefi</value>
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Claude Code veya Cursor gibi Beutl dışındaki ajanların da projelerinizi düzenleyebilmesi için becerileri ve bir MCP sunucusunu kurun. Ajan sekmesi için bu gerekmez.</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>Özel</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>Güncel</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>Güncelleme var</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>İşlem gerekli</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>Klasör yok</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>Kuruluyor…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>Güncelleniyor…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>Kaldırılıyor…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>Tümünü güncelle</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>Kaldır…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>Bu konumları başka ajanlar da kullandığı için korunur:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>Klasörü yeniden seç…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>Listeden kaldır</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>Kurulum yerini seç</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>Başka bir ajan, tek bir proje veya bileşenlerin yalnızca bir kısmı için.</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>Bileşenler</value>
@@ -504,13 +550,13 @@
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Alt ajanlar</value>
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>Zaman çizelgesi, görünüm ve kalite inceleme görevleri için özelleşmiş ajan tanımları</value>
+    <value>Zaman çizelgesi ve görünüm görevleri için özelleşmiş ajan tanımları</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>MCP sunucusu</value>
@@ -518,17 +564,20 @@
   <data name="AiAgents_Mcp_Description" xml:space="preserve">
     <value>Önerilir: bir örneği hedeflediğinde ajanın çalışan bir Beutl düzenleyicisini canlı olarak, aksi hâlde proje dosyalarını başsız (headless) olarak düzenlemesini sağlar</value>
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>Düzenleme</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Canlı MCP düzenlemelerini izle (deneysel)</value>
+    <value>Canlı düzenlemeleri izle (deneysel)</value>
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Düzenleyiciyi, canlı bir MCP istemcisinin düzenlediği her öğeye — seçim, oynatma kafası, zaman çizelgesi kaydırması ve özellikler — ve render_still ile işlediği her kareye taşır</value>
+    <value>Seçimi, oynatma kafasını ve kaydırmayı bir ajanın düzenlediği her öğeye ve işlediği her kareye taşır.</value>
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
     <value>Gelişmiş</value>
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>Klasör adları, MCP yapılandırma dosyası ve MCP sunucusu komut satırı için geçersiz kılmalar. Boş alanlar seçili ajanın varsayılanlarını kullanır</value>
+    <value>Klasör adları, MCP yapılandırma dosyası ve MCP sunucusu komut satırı için geçersiz kılmalar. Boş alanlar seçili ajanın varsayılanlarını kullanır.</value>
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
     <value>Beceriler klasörü</value>
@@ -543,7 +592,7 @@
     <value>Sunucular özelliği</value>
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>Komut</value>
+    <value>MCP sunucusu komutu</value>
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
     <value>Bağımsız değişkenler (her satıra bir tane)</value>
@@ -555,9 +604,6 @@
     <value>Seçili Beutl bileşenleri kaldırılsın mı? Düzenlenen beceri ve alt aracı dosyaları korunur. Diğer aracılar da aynı klasörleri kullanıyor olabilir.</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>Bu konumlarda kayıtlı bir Beutl kurulumu yok.</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>Kaldırılan dosya sayısı: {0}. Kaldırılan MCP kaydı sayısı: {2}. Korunan düzenlenmiş veya erişilemeyen dosya sayısı: {1}.</value>
@@ -585,29 +631,26 @@
   <data name="AiAgents_Agent" xml:space="preserve">
     <value>Ajan</value>
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>Araç setinin kurulacağı yapay zekâ kodlama ajanı (klasör kuralları her ajana göre değişir)</value>
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>Özel (elle yollar)</value>
   </data>
   <data name="AiAgents_Scope" xml:space="preserve">
     <value>Kurulum kapsamı</value>
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>Proje, bir proje klasörüne kurar; Genel, kullanıcı profilinize kurar</value>
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>Proje</value>
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>Genel (kullanıcı profili)</value>
+    <value>Tüm projeler</value>
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>Kullanıcı profilinize kurulur.</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>Yalnızca seçtiğiniz klasöre kurulur.</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>Proje klasörü</value>
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>Ajanın çalıştığı depo veya proje klasörü</value>
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
     <value>Proje klasörünü seçin</value>
@@ -615,17 +658,14 @@
   <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
     <value>Önce bir proje klasörü seçin.</value>
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>Kurulum hedefleri</value>
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>Seçili ajan ve kapsamın her bileşeni nereye yerleştirdiği</value>
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>Bu ajan tarafından desteklenmiyor</value>
   </data>
   <data name="AiAgents_McpManual" xml:space="preserve">
     <value>Bu ajanın MCP yapılandırması otomatik olarak yazılamaz. MCP sunucusunu ajanın kendi ayarlarında elle kaydedin.</value>
+  </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>{0} ile kaydedilir</value>
   </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>Ajanın CLI'si üzerinden MCP kaydı başarısız oldu. Komutu elle çalıştırın:
@@ -635,19 +675,13 @@
     <value>MCP sunucusu ikili dosyası uygulamanın yanında bulunamadı. Gelişmiş altında bir komut girin veya Beutl'u yeniden kurun.</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>Yapay zekâ ajanı varlıkları güncellendi</value>
+    <value>Harici ajanlar için güncelleme var</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>Bu Beutl sürümü, kurduklarınızdan daha yeni beceriler ve alt ajanlar içeriyor. Kayıtlı ayarlarınızla şimdi yeniden kurulsun mu? Hedefte elle düzenlediğiniz dosyalar değiştirilmeden önce yedek olarak kaydedilir.</value>
+    <value>Bu Beutl sürümünde {0} için daha yeni beceriler veya MCP ayarları var. Düzenlediğiniz dosyalar değiştirilmeden önce yedeklenir.</value>
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Beutl MCP sunucusu değişti</value>
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Beutl artık tek bir "beutl-agent" MCP sunucusu kuruyor: ajan bir instanceId ilettiğinde çalışan bir Beutl'u düzenler, aksi hâlde proje dosyalarını başsız (headless) olarak düzenler. Kayıtlı ayarlarınızla şimdi yeniden kurulsun mu? Ayrı "beutl-live" girdisi ve belirteci ajan yapılandırmasından kaldırılır; hedefte elle düzenlediğiniz dosyalar değiştirilmeden önce yedek olarak kaydedilir.</value>
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>Yeniden kurma yalnızca Ayarlar &gt; Yapay zekâ ajanları içinde seçili ajanı günceller. Şu hedefler hâlâ eski bir girdi tutuyor; her birini orada seçip yeniden kurun: {0}</value>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>Güncellendi: {0}.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Yeniden kur</value>
@@ -988,20 +1022,20 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>Her zaman otomatik güncelle</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve">
-    <value>Yerleşik ajan çalışma zamanı (AgentTab)</value>
+  <data name="AiAgents_NewThreads" xml:space="preserve">
+    <value>Yeni konuşmalar</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
-    <value>Varsayılan sağlayıcı</value>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve">
+    <value>Yeni konuşmaların başladığı model ve akıl yürütme düzeyi.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
-    <value>Varsayılan izin modu</value>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve">
+    <value>Kullanılabilir ilk sağlayıcının varsayılan modeli, şu anda {0}.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
-    <value>Varsayılan model</value>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve">
+    <value>Henüz kullanılabilir bir sağlayıcı yok.</value>
   </data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
-    <value>Sağlayıcı varsayılanı</value>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve">
+    <value>Ayarlamak için bir model seçin</value>
   </data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>Otomatik</value>
@@ -1021,17 +1055,20 @@
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
     <value>Bulunamadı</value>
   </data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve">
+    <value>Bu bilgisayarda bulundu · {0}</value>
+  </data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>Yürütülebilir dosya denetlenemedi</value>
-  </data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
-    <value>Kurulu</value>
   </data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
     <value>Kurulu değil</value>
   </data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
     <value>Güncelleme gerekli</value>
+  </data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve">
+    <value>Oturum açma gerekli</value>
   </data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
     <value>Denetlenemedi</value>
@@ -1052,13 +1089,10 @@
     <value>Sağlayıcılar</value>
   </data>
   <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
-    <value>Ajan sekmesinde kullanmak için bir sağlayıcı ekleyin. Beutl, CLI'nin mevcut oturum açmasını kullanır.</value>
+    <value>Ajan sekmesinin kullandığı yapay zekâ. Beutl, CLI'nin mevcut oturum açmasını kullanır.</value>
   </data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
     <value>Ekle</value>
-  </data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
-    <value>Kurulum komutunu kopyala</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>Sağlayıcı ekle</value>
@@ -1066,11 +1100,11 @@
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
     <value>CLI'sinin hâlâ kurulması gereken bir sağlayıcıyı veya komutuyla başka herhangi birini ekleyin.</value>
   </data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve">
+    <value>Düzenle…</value>
+  </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>Kaldır</value>
-  </data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve">
-    <value>ID</value>
   </data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
     <value>Görünen ad</value>
@@ -1082,16 +1116,16 @@
     <value>Her satıra bir bağımsız değişken</value>
   </data>
   <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
-    <value>Bir kimlik, görünen ad ve komut girin.</value>
-  </data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
-    <value>Bu kimliğe sahip bir sağlayıcı zaten var.</value>
+    <value>Bir komut girin.</value>
   </data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
     <value>Kayıtlı özel sağlayıcılar okunamadı. Burada düzenlemek için Beutl yapılandırmasındaki CustomRuntimeProvidersJson değerini düzeltin.</value>
   </data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>Mesajlar ve bildirimler</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>Mesaj yazma alanı gönderme tuşu</value>
+    <value>Gönderme tuşu</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1102,8 +1136,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>Bildirimler</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter yeni satıra geçer.</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter yeni satıra geçer.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>Geçerli tur bitince sırayla gönderilir.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>Geçerli tur sürerken ajana hemen iletilir.</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Uygulama içi bildirimler</value>

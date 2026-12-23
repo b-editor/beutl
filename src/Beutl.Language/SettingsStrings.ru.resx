@@ -485,11 +485,57 @@
   <data name="AiAgents" xml:space="preserve">
     <value>ИИ-агенты</value>
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>Настройте ИИ-агентов для программирования (например, Claude Code) для редактирования проектов Beutl: установите навыки, субагентов и записи сервера MCP в папки агента.</value>
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>Внешние агенты</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>Место установки</value>
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Установите навыки и сервер MCP, чтобы агенты вне Beutl, например Claude Code или Cursor, тоже могли править ваши проекты. Вкладке «Агент» это не нужно.</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>Свой вариант</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>Актуально</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>Есть обновление</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>Требует внимания</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>Папки нет</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>Установка…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>Обновление…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>Удаление…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>Обновить все</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>Удалить…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>Эти места используют и другие агенты, поэтому они останутся:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>Выбрать папку заново…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>Убрать из списка</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>Выбрать место установки</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>Для другого агента, одного проекта или только части компонентов.</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>Компоненты</value>
@@ -504,13 +550,13 @@
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Субагенты</value>
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>Специализированные определения агентов для задач таймлайна, внешнего вида и проверки качества</value>
+    <value>Специализированные определения агентов для задач таймлайна и внешнего вида</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>Сервер MCP</value>
@@ -518,17 +564,20 @@
   <data name="AiAgents_Mcp_Description" xml:space="preserve">
     <value>Рекомендуется: позволяет агенту вживую править работающий редактор Beutl, если целью выбран экземпляр, а иначе — файлы проекта без интерфейса</value>
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>Редактирование</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Следить за правками Live MCP (экспериментально)</value>
+    <value>Следить за правками в реальном времени (экспериментально)</value>
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Перемещать редактор к каждому элементу, который правит клиент Live MCP — выделение, маркер воспроизведения, прокрутку таймлайна и свойства — и к каждому кадру, который он рендерит командой render_still</value>
+    <value>Перемещает выделение, маркер воспроизведения и прокрутку к каждому элементу, который правит агент, и к каждому кадру, который он рендерит.</value>
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
     <value>Дополнительно</value>
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>Переопределения имён папок, файла конфигурации MCP и командной строки сервера MCP. Пустые поля используют значения по умолчанию выбранного агента</value>
+    <value>Переопределения имён папок, файла конфигурации MCP и командной строки сервера MCP. Пустые поля используют значения по умолчанию выбранного агента.</value>
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
     <value>Папка навыков</value>
@@ -543,7 +592,7 @@
     <value>Свойство серверов</value>
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>Команда</value>
+    <value>Команда сервера MCP</value>
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
     <value>Аргументы (по одному в строке)</value>
@@ -555,9 +604,6 @@
     <value>Удалить выбранные компоненты Beutl? Изменённые файлы навыков и субагентов будут сохранены. Другие агенты могут использовать те же папки.</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>В этих расположениях нет записей об установке Beutl.</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>Удалено файлов: {0}. Удалено регистраций MCP: {2}. Сохранено изменённых или недоступных файлов: {1}.</value>
@@ -585,29 +631,26 @@
   <data name="AiAgents_Agent" xml:space="preserve">
     <value>Агент</value>
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>ИИ-агент для программирования, для которого устанавливается набор (соглашения о папках зависят от агента)</value>
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>Свой вариант (пути вручную)</value>
   </data>
   <data name="AiAgents_Scope" xml:space="preserve">
     <value>Область установки</value>
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>«Проект» устанавливает в папку проекта; «Глобально» — в ваш профиль пользователя</value>
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>Проект</value>
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>Глобально (профиль пользователя)</value>
+    <value>Все проекты</value>
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>Устанавливается в профиль пользователя.</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>Устанавливается только в выбранную папку.</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>Папка проекта</value>
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>Репозиторий или папка проекта, в которой работает агент</value>
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
     <value>Выберите папку проекта</value>
@@ -615,17 +658,14 @@
   <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
     <value>Сначала выберите папку проекта.</value>
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>Места установки</value>
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>Куда выбранный агент и область помещают каждый компонент</value>
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>Этот агент не поддерживает</value>
   </data>
   <data name="AiAgents_McpManual" xml:space="preserve">
     <value>Конфигурацию MCP этого агента нельзя записать автоматически. Зарегистрируйте сервер MCP вручную в собственных настройках агента.</value>
+  </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>Регистрируется через {0}</value>
   </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>Не удалось зарегистрировать MCP через CLI агента. Выполните команду вручную:
@@ -635,19 +675,13 @@
     <value>Бинарный файл сервера MCP не найден рядом с приложением. Введите команду в разделе «Дополнительно» или переустановите Beutl.</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>Ресурсы ИИ-агентов обновлены</value>
+    <value>Есть обновление для внешних агентов</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>В этой версии Beutl встроены более новые навыки и субагенты, чем установленные у вас. Переустановить их сейчас с сохранёнными настройками? Файлы, которые вы изменили вручную в папке назначения, будут сохранены как резервные копии перед заменой.</value>
+    <value>В этой версии Beutl есть более новые навыки или настройки MCP для {0}. Изменённые вами файлы сохраняются как резервные копии перед заменой.</value>
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Сервер Beutl MCP изменился</value>
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Теперь Beutl устанавливает единый сервер MCP «beutl-agent»: он правит запущенный Beutl, если агент передаёт instanceId, а иначе правит файлы проекта без интерфейса. Переустановить сейчас с сохранёнными настройками? Отдельная запись «beutl-live» и её токен будут удалены из конфигурации агента, а файлы, которые вы изменили вручную в папке назначения, будут сохранены как резервные копии перед заменой.</value>
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>Переустановка обновляет только агента, выбранного в «Настройки» &gt; «ИИ-агенты». В этих целях всё ещё остаётся прежняя запись; выберите каждую из них там и переустановите: {0}</value>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>Обновлено: {0}.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Переустановить</value>
@@ -988,20 +1022,20 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>Всегда обновлять автоматически</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve">
-    <value>Встроенная среда агента (AgentTab)</value>
+  <data name="AiAgents_NewThreads" xml:space="preserve">
+    <value>Новые диалоги</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
-    <value>Провайдер по умолчанию</value>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve">
+    <value>Модель и уровень рассуждения, с которыми начинаются новые диалоги.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
-    <value>Режим разрешений по умолчанию</value>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve">
+    <value>Модель по умолчанию первого доступного провайдера, сейчас {0}.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
-    <value>Модель по умолчанию</value>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve">
+    <value>Доступных провайдеров пока нет.</value>
   </data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
-    <value>По умолчанию у провайдера</value>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve">
+    <value>Выберите модель, чтобы задать уровень</value>
   </data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>Авто</value>
@@ -1021,17 +1055,20 @@
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
     <value>Не найдено</value>
   </data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve">
+    <value>Найдено на этом компьютере · {0}</value>
+  </data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>Не удалось проверить исполняемый файл</value>
-  </data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
-    <value>Установлено</value>
   </data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
     <value>Не установлено</value>
   </data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
     <value>Требуется обновление</value>
+  </data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve">
+    <value>Требуется вход</value>
   </data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
     <value>Не удалось проверить</value>
@@ -1052,13 +1089,10 @@
     <value>Провайдеры</value>
   </data>
   <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
-    <value>Добавьте провайдера, чтобы использовать его на вкладке «Агент». Beutl использует уже выполненный вход в CLI.</value>
+    <value>ИИ для вкладки «Агент». Beutl использует уже выполненный вход в CLI.</value>
   </data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
     <value>Добавить</value>
-  </data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
-    <value>Копировать команду установки</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>Добавить провайдера</value>
@@ -1066,11 +1100,11 @@
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
     <value>Добавьте провайдера, CLI которого ещё нужно установить, или любого другого по его команде.</value>
   </data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve">
+    <value>Изменить…</value>
+  </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>Убрать</value>
-  </data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve">
-    <value>ID</value>
   </data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
     <value>Отображаемое имя</value>
@@ -1082,16 +1116,16 @@
     <value>По одному аргументу в строке</value>
   </data>
   <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
-    <value>Введите ID, отображаемое имя и команду.</value>
-  </data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
-    <value>Провайдер с таким ID уже существует.</value>
+    <value>Введите команду.</value>
   </data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
     <value>Не удалось прочитать сохранённых пользовательских провайдеров. Исправьте CustomRuntimeProvidersJson в конфигурации Beutl, чтобы изменить их здесь.</value>
   </data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>Сообщения и уведомления</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>Клавиша отправки в поле ввода</value>
+    <value>Клавиша отправки</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1102,8 +1136,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>Уведомления</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter начинает новую строку.</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter начинает новую строку.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>Отправляются по очереди после завершения текущего хода.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>Сразу передаются агенту во время текущего хода.</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Уведомления в приложении</value>

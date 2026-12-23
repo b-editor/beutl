@@ -82,13 +82,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         ? AgentStrings.SceneContextTooltip
         : $"{_sceneName} · {AgentStrings.SceneContextTooltip}";
 
-    public IReadOnlyList<AgentPermissionChoiceItem> PermissionModes { get; } =
-    [
-        new(AgentPermissionMode.Supervised, AgentStrings.Supervised, AgentStrings.SupervisedDescription, Icon.ShieldLock),
-        new(AgentPermissionMode.AutoAcceptEdits, AgentStrings.AutoAcceptEdits, AgentStrings.AutoAcceptEditsDescription, Icon.ShieldTask),
-        new(AgentPermissionMode.Auto, AgentStrings.Auto, AgentStrings.AutoDescription, Icon.ShieldCheckmark),
-        new(AgentPermissionMode.FullAccess, AgentStrings.FullAccess, AgentStrings.FullAccessDescription, Icon.ShieldProhibited)
-    ];
+    public IReadOnlyList<AgentPermissionChoiceItem> PermissionModes { get; } = AgentPermissionChoiceItem.CreateAll();
 
     public IReadOnlyList<AgentStarterPrompt> StarterPrompts { get; } =
     [
@@ -545,5 +539,15 @@ internal sealed record AgentProviderChoice(AgentProviderDescriptor Descriptor, b
         : IsAvailable ? AgentStrings.ProviderAvailable : AgentStrings.ProviderUnavailable;
 }
 
-internal sealed record AgentPermissionChoiceItem(AgentPermissionMode Mode, string Label, string Description, Icon Icon);
+internal sealed record AgentPermissionChoiceItem(AgentPermissionMode Mode, string Label, string Description, Icon Icon)
+{
+    public static AgentPermissionChoiceItem[] CreateAll() =>
+    [
+        new(AgentPermissionMode.Supervised, AgentStrings.Supervised, AgentStrings.SupervisedDescription, Icon.ShieldLock),
+        new(AgentPermissionMode.AutoAcceptEdits, AgentStrings.AutoAcceptEdits, AgentStrings.AutoAcceptEditsDescription, Icon.ShieldTask),
+        new(AgentPermissionMode.Auto, AgentStrings.Auto, AgentStrings.AutoDescription, Icon.ShieldCheckmark),
+        new(AgentPermissionMode.FullAccess, AgentStrings.FullAccess, AgentStrings.FullAccessDescription, Icon.ShieldProhibited)
+    ];
+}
+
 internal sealed record AgentStarterPrompt(string Label, string Prompt, Icon Icon);

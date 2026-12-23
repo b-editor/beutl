@@ -4,6 +4,7 @@ using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
 using Beutl.Converters;
+using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Media.Proxy;
 using Beutl.Pages.SettingsPages;
 
@@ -102,9 +103,15 @@ internal static class SettingsSyncValueFormatter
             ExtensionUpdateMode.Always => SettingsStrings.ExtensionUpdates_Always,
             _ => null,
         }),
-        ["AiAgent.DefaultRuntimeProviderId"] = value => ReadString(value) is { Length: 0 }
-            ? SettingsStrings.AiAgents_RuntimeAuto
-            : null,
+        // A provider the user added has a name only on its own PC.
+        ["AiAgent.DefaultRuntimeProviderId"] = value => ReadString(value) switch
+        {
+            null => null,
+            "" => SettingsStrings.AiAgents_RuntimeAuto,
+            "claude" => AgentProviderDescriptor.ClaudeCode.DisplayName,
+            "codex" => AgentProviderDescriptor.Codex.DisplayName,
+            var id => AgentProviderPresets.Find(id)?.DisplayName,
+        },
         ["AiAgent.DefaultPermissionMode"] = value => ReadString(value) is { } mode
             ? AgentRuntimeConfiguration.ParsePermissionMode(mode) switch
             {
@@ -116,7 +123,10 @@ internal static class SettingsSyncValueFormatter
             }
             : null,
         ["AiAgent.DefaultModel"] = value => ReadString(value) is { Length: 0 }
-            ? SettingsStrings.AiAgents_RuntimeProviderDefault
+            ? AgentStrings.ModelProviderDefault
+            : null,
+        ["AiAgent.DefaultReasoningEffort"] = value => ReadString(value) is { } effort
+            ? effort.Length == 0 ? AgentStrings.EffortDefault : AgentModelPickerRows.EffortLabel(effort)
             : null,
         ["AiAgent.SteerOnSend"] = value => value?.GetValueKind() switch
         {
@@ -139,7 +149,20 @@ internal static class SettingsSyncValueFormatter
     {
         ["View.UseCustomAccentColor"] = () => SettingsStrings.UseCustomAccentColor,
         ["View.CustomAccentColor"] = () => SettingsStrings.CustomColor,
+        ["AiAgent.DefaultRuntimeProviderId"] = () => AgentStrings.Provider,
+        ["AiAgent.DefaultModel"] = () => AgentStrings.Model,
+        ["AiAgent.DefaultReasoningEffort"] = () => AgentStrings.ReasoningEffort,
     };
+
+    // Settings that narrow the one before them in their row, and say nothing more while they are left open.
+    private static readonly HashSet<string> s_details = ["AiAgent.DefaultModel", "AiAgent.DefaultReasoningEffort"];
+
+    // The values of all the settings a row edits, as one text.
+    public static string Format(IReadOnlyList<string> keys, Func<string, JsonNode?> read)
+        => string.Join(
+            CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ",
+            keys.Where(key => !s_details.Contains(key) || ReadString(read(key)) is not { Length: 0 })
+                .Select(key => Format(key, read(key))));
 
     public static string Format(string key, JsonNode? value)
     {

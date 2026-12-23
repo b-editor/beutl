@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Usuń kontekst sceny</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Wybierz model</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Przeciągnij, aby zmienić kolejność, lub użyj ↑ i ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Wysyłanie podczas trwania tury</value>
+    <value>Wiadomości wysłane w trakcie tury</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Dodaj kolejną wiadomość do kolejki ({0})</value>

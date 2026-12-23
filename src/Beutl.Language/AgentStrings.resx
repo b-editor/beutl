@@ -285,6 +285,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Remove scene context</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Choose a model</value>
   </data>
@@ -436,7 +439,7 @@
     <value>Drag to reorder or use ↑ and ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Send while a turn is running</value>
+    <value>Messages sent while a turn is running</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Queue follow-up ({0})</value>

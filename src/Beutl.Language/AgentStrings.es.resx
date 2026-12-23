@@ -105,6 +105,9 @@
   <data name="ComposerAdd" xml:space="preserve"><value>Añadir</value></data>
   <data name="AttachSceneContext" xml:space="preserve"><value>Adjuntar el contexto de la escena</value></data>
   <data name="RemoveSceneContext" xml:space="preserve"><value>Quitar el contexto de la escena</value></data>
+  <data name="Model" xml:space="preserve">
+    <value>Modelo</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve"><value>Elegir un modelo</value></data>
   <data name="ModelSearch" xml:space="preserve"><value>Buscar modelos…</value></data>
   <data name="ModelProviderDefault" xml:space="preserve"><value>Predeterminado del proveedor</value></data>
@@ -214,7 +217,7 @@
     <value>Arrastra o usa ↑ y ↓ para reordenar</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Enviar durante un turno activo</value>
+    <value>Mensajes enviados durante un turno</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Añadir a la cola ({0})</value>

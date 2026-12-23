@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Remover contexto da cena</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Modelo</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Escolha um modelo</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Arraste para reordenar ou use ↑ e ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Enviar enquanto um turno está em execução</value>
+    <value>Mensagens enviadas durante um turno</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Colocar acompanhamento na fila ({0})</value>

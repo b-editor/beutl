@@ -12,7 +12,11 @@ namespace Beutl.Editor.Components.AgentTab.Views;
 
 internal sealed partial class AgentModelPickerView : UserControl
 {
-    private AgentTabViewModel? _viewModel;
+    // What the picker of a composer has under the lists: its permission mode.
+    public static readonly StyledProperty<Control?> FooterProperty =
+        AvaloniaProperty.Register<AgentModelPickerView, Control?>(nameof(Footer));
+
+    private IAgentModelPicker? _viewModel;
 
     public AgentModelPickerView()
     {
@@ -20,7 +24,13 @@ internal sealed partial class AgentModelPickerView : UserControl
         ModelSearchBox.AddHandler(KeyDownEvent, OnSearchBoxKeyDown);
         PickerListNavigation.ConfirmOnClickOrEnter(ModelRows, OnModelConfirmed);
         PickerListNavigation.ConfirmOnClickOrEnter(EffortRows, OnEffortConfirmed);
-        AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
+        AgentViewModelTracker.Track<IAgentModelPicker>(this, AttachViewModel);
+    }
+
+    public Control? Footer
+    {
+        get => GetValue(FooterProperty);
+        set => SetValue(FooterProperty, value);
     }
 
     internal void FocusSearch() => ModelSearchBox.Focus();
@@ -38,7 +48,7 @@ internal sealed partial class AgentModelPickerView : UserControl
         EffortPane.BorderThickness = compact ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
     }
 
-    private void AttachViewModel(AgentTabViewModel? viewModel)
+    private void AttachViewModel(IAgentModelPicker? viewModel)
     {
         if (_viewModel is not null)
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -50,8 +60,8 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(AgentTabViewModel.ModelRows) or nameof(AgentTabViewModel.SelectedModelRow)
-            or nameof(AgentTabViewModel.ModelEfforts) or nameof(AgentTabViewModel.SelectedEffortRow)
+        if (e.PropertyName is nameof(IAgentModelPicker.ModelRows) or nameof(IAgentModelPicker.SelectedModelRow)
+            or nameof(IAgentModelPicker.ModelEfforts) or nameof(IAgentModelPicker.SelectedEffortRow)
             or null or "")
         {
             SyncSelections();
@@ -66,7 +76,7 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private async void OnBrowseProvider(object? sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton { DataContext: AgentModelProviderRow row } toggle && DataContext is AgentTabViewModel viewModel)
+        if (sender is ToggleButton { DataContext: AgentModelProviderRow row } toggle && DataContext is IAgentModelPicker viewModel)
         {
             toggle.IsChecked = true;
             FocusSearch();
@@ -76,7 +86,7 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private async void OnModelConfirmed(object item)
     {
-        if (item is AgentModelRow row && DataContext is AgentTabViewModel viewModel)
+        if (item is AgentModelRow row && DataContext is IAgentModelPicker viewModel)
         {
             await viewModel.ChooseModelAsync(row);
             SyncSelections();
@@ -85,7 +95,7 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private async void OnEffortConfirmed(object item)
     {
-        if (item is AgentEffortRow row && DataContext is AgentTabViewModel viewModel)
+        if (item is AgentEffortRow row && DataContext is IAgentModelPicker viewModel)
         {
             await viewModel.ChooseEffortAsync(row);
             SyncSelections();
@@ -94,7 +104,7 @@ internal sealed partial class AgentModelPickerView : UserControl
 
     private void OnShowMoreModels(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is AgentTabViewModel viewModel)
+        if (DataContext is IAgentModelPicker viewModel)
         {
             FocusSearch();
             viewModel.ExpandModelList();
@@ -110,13 +120,13 @@ internal sealed partial class AgentModelPickerView : UserControl
     private async Task OpenProviderSettingsAsync()
     {
         Window? owner = TopLevel.GetTopLevel(this) as Window ?? AppHelper.GetTopLevel() as Window;
-        if (DataContext is AgentTabViewModel viewModel && owner is not null)
+        if (DataContext is IAgentModelPicker viewModel && owner is not null)
             await viewModel.OpenAiAgentSettingsAsync(owner);
     }
 
     private void OnSearchBoxKeyDown(object? sender, KeyEventArgs e)
     {
-        if (DataContext is not AgentTabViewModel viewModel || e.KeyModifiers != KeyModifiers.None || AgentTabView.IsComposing(e))
+        if (DataContext is not IAgentModelPicker viewModel || e.KeyModifiers != KeyModifiers.None || AgentTabView.IsComposing(e))
             return;
 
         if (e.Key is Key.Up or Key.Down && ModelRows.ItemCount > 0)

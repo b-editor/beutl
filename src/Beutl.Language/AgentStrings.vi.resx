@@ -283,6 +283,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>Gỡ ngữ cảnh cảnh</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>Mô hình</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>Chọn mô hình</value>
   </data>
@@ -434,7 +437,7 @@
     <value>Kéo để sắp xếp lại hoặc dùng ↑ và ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Gửi khi một lượt đang chạy</value>
+    <value>Tin nhắn gửi khi một lượt đang chạy</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Xếp tin nhắn tiếp theo vào hàng đợi ({0})</value>

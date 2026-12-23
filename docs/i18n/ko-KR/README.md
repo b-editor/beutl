@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _기록된 에이전트의 편집을 빠르게 재생하는 Beutl의 Agent 탭. 에이전트가 직접 렌더링한 결과에서 발견한 결함을 고친 뒤, 같은 프로젝트를 사람이 손으로 다듬습니다._
 
-Agent 탭 밖에서 에이전트를 사용하려면 **Settings → AI Agents**에서 사용 중인 클라이언트를 선택하고 **MCP server**를 켠 다음, **Install**을 선택해 `beutl-agent`를 등록하세요. Skills over MCP를 지원하는 클라이언트는 이 연결을 통해 번들된 스킬을 찾아냅니다. `get_started` 도구가 리소스 URI를 알려 주며, **Skills** 옵션을 사용하면 로컬 사본을 설치할 수 있습니다. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
+Agent 탭 밖에서 에이전트를 사용하려면 **Settings → AI Agents → External agents**에서 사용 중인 클라이언트 옆의 **Install**을 선택해 `beutl-agent`를 등록하세요. 목록에 없는 클라이언트는 **Choose where to install**에서 설치할 수 있습니다. OpenCode처럼 Beutl이 서버를 등록할 수 없는 클라이언트에서는 **Choose where to install → Advanced**에 표시된 명령을 클라이언트 설정에 직접 추가하세요. Skills over MCP를 지원하는 클라이언트는 이 연결을 통해 번들된 스킬을 찾아냅니다. `get_started` 도구가 리소스 URI를 알려 주며, **Skills** 옵션을 사용하면 로컬 사본을 설치할 수 있습니다. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
 ### 확장 기능
 

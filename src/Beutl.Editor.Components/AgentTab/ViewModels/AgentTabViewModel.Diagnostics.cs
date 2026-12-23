@@ -54,7 +54,7 @@ internal sealed partial class AgentTabViewModel
             DismissDiagnostic();
     });
 
-    internal async Task OpenAiAgentSettingsAsync(Window owner)
+    public async Task OpenAiAgentSettingsAsync(Window owner)
     {
         try
         {

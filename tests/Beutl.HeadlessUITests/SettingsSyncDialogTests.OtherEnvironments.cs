@@ -406,8 +406,9 @@ public sealed partial class SettingsSyncDialogTests
             Assert.Multiple(() =>
             {
                 Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultPermissionMode")), Is.EqualTo(AgentStrings.Supervised));
-                Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultRuntimeProviderId")), Is.EqualTo("codex"));
-                Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultModel")), Is.EqualTo("a-model"));
+                // One row for the provider, its model and the effort, which says nothing while it is left open.
+                Assert.That(ReadOnlyText(Row(page, "AiAgent.DefaultRuntimeProviderId AiAgent.DefaultModel AiAgent.DefaultReasoningEffort")),
+                    Is.EqualTo($"Codex{CultureInfo.CurrentCulture.TextInfo.ListSeparator} a-model"));
                 Assert.That(Row(page, "AiAgent.SteerOnSend").ActionButton, Is.InstanceOf<ComboBox>());
                 Assert.That(Row(page, "AiAgent.FollowLiveMcpEdits").IsEffectivelyVisible, Is.True);
                 Assert.That(UnsyncedRows(page).Where(row => row.IsEffectivelyVisible), Is.Empty);

@@ -285,6 +285,9 @@
   <data name="RemoveSceneContext" xml:space="preserve">
     <value>シーン情報の添付を解除</value>
   </data>
+  <data name="Model" xml:space="preserve">
+    <value>モデル</value>
+  </data>
   <data name="ModelPicker" xml:space="preserve">
     <value>モデルを選択</value>
   </data>
@@ -436,7 +439,7 @@
     <value>ドラッグまたは ↑・↓ で並べ替え</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>ターン実行中の送信</value>
+    <value>実行中に送ったメッセージ</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>追加のメッセージをキューに入れる ({0})</value>
