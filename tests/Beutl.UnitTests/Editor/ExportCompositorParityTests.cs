@@ -68,6 +68,7 @@ public sealed class ExportCompositorParityTests
 
         Assert.That(frames.SelectMany(f => f.Picture.Concat(f.Sound)).Distinct(), Is.EquivalentTo(new[] { "solo", "soloSound" }));
         Assert.That(Differences(scene, frames), Is.Empty);
+        Assert.That(RangeDifferences(scene, [.. frames.Select(f => f.Picture.Concat(f.Sound))]), Is.Empty);
         // The warnings leave solo and mute out on purpose, so a group whose only input is muted is not warned.
         Assert.That(WarningDisagreements(scene, frames), Is.EqualTo(new[] { mutedInput }));
     }
@@ -112,24 +113,22 @@ public sealed class ExportCompositorParityTests
         {
             Assert.That(frames.SelectMany(f => f.Picture), Is.Not.Empty);
             Assert.That(Differences(scene, frames), Is.Empty);
+            Assert.That(RangeDifferences(scene, [.. frames.Select(f => f.Picture.Concat(f.Sound))]), Is.Empty);
             Assert.That(WarningDisagreements(scene, frames), Is.Empty);
         });
     }
 
-    // The export check differs from the drawing on exactly these frames, and on ranges only in these ways.
+    // The export check differs from the drawing on exactly these frames. A range asks for what its frames ask for together,
+    // so the frames also say how each range differs.
     private static void AssertDiffers(Scene scene, params (string What, int First, int Last)[] known)
     {
         Drawn[] frames = DrawFrames(scene);
-        List<Difference> differences = Differences(scene, frames);
 
         Assert.Multiple(() =>
         {
-            Assert.That(differences.Where(d => !d.IsRange).Select(d => (d.What, d.From)),
-                Is.EquivalentTo(known.SelectMany(k => Enumerable.Range(k.First, k.Last - k.First + 1).Select(i => (k.What, i)))));
-            Assert.That(differences.Where(d => d.IsRange).Select(d => d.What).Distinct(),
-                Is.EquivalentTo(known.Select(k => k.What)));
-            foreach ((string what, int first, int last) in known)
-                Assert.That(differences, Does.Contain(new Difference(what, true, first, last + 1)));
+            Assert.That(Differences(scene, frames),
+                Is.EquivalentTo(known.SelectMany(k => Enumerable.Range(k.First, k.Last - k.First + 1).Select(i => new Difference(k.What, i, i)))));
+            Assert.That(RangeDifferences(scene, [.. frames.Select((f, i) => RequiredOn(scene, i).Concat(f.Sound))]), Is.Empty);
             Assert.That(WarningDisagreements(scene, frames), Is.Empty);
         });
     }
@@ -263,43 +262,38 @@ public sealed class ExportCompositorParityTests
         return [.. Enumerable.Range(0, FrameCount).Select(i => Draw(scene, MediaTime.FromFrames(i, rate)))];
     }
 
-    // Where the export check asks for other files than were drawn: on each frame alone, as Save Frame asks, and over ranges.
+    // Where the export check asks for other pictures than were drawn, on each frame alone as Save Frame asks.
     private static List<Difference> Differences(Scene scene, Drawn[] frames)
+        => [.. frames.SelectMany((frame, i) => Compare(RequiredOn(scene, i), frame.Picture, i, i))];
+
+    // The ranges on which the export check asks for other files than perFrame has for their frames together.
+    private static List<Difference> RangeDifferences(Scene scene, IEnumerable<string>[] perFrame)
     {
         Rational rate = scene.GetFrameRate();
         var differences = new List<Difference>();
-
-        for (int i = 0; i < frames.Length; i++)
-        {
-            Compare(false, i, i,
-                ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromFrames(i, rate)), frames[i].Picture);
-        }
-
         for (int from = 0; from < FrameCount; from += RangeStep)
         {
-            var drawn = new HashSet<string>();
+            var expected = new HashSet<string>();
             for (int to = from + 1; to <= FrameCount; to++)
             {
-                drawn.UnionWith(frames[to - 1].Picture);
-                drawn.UnionWith(frames[to - 1].Sound);
+                expected.UnionWith(perFrame[to - 1]);
                 if (to % RangeStep != 0) continue;
 
                 var range = TimeRange.FromRange(MediaTime.FromFrames(from, rate), MediaTime.FromFrames(to, rate));
-                Compare(true, from, to, ExportSourceValidator.CollectRenderableSources(scene, range), drawn);
+                differences.AddRange(Compare(
+                    ExportSourceValidator.CollectRenderableSources(scene, range).Select(Name), expected, from, to));
             }
         }
 
         return differences;
-
-        void Compare(bool isRange, int from, int to, IReadOnlySet<string> required, HashSet<string> drawn)
-        {
-            string[] names = [.. required.Select(Name)];
-            foreach (string extra in names.Except(drawn))
-                differences.Add(new Difference($"requires {extra}, not drawn", isRange, from, to));
-            foreach (string missing in drawn.Except(names))
-                differences.Add(new Difference($"draws {missing}, not required", isRange, from, to));
-        }
     }
+
+    private static string[] RequiredOn(Scene scene, int frame)
+        => [.. ExportSourceValidator.CollectRenderableSources(scene, MediaTime.FromFrames(frame, scene.GetFrameRate())).Select(Name)];
+
+    private static IEnumerable<Difference> Compare(IEnumerable<string> required, IReadOnlySet<string> drawn, int from, int to)
+        => required.Except(drawn).Select(extra => new Difference($"requires {extra}, not drawn", from, to))
+            .Concat(drawn.Except(required).Select(missing => new Difference($"draws {missing}, not required", from, to)));
 
     // The clips whose group the warnings call unfed while a frame of the clip fed it, or the other way round.
     private static List<Element> WarningDisagreements(Scene scene, Drawn[] frames)
@@ -410,8 +404,8 @@ public sealed class ExportCompositorParityTests
 
     private sealed record Drawn(HashSet<string> Picture, HashSet<string> Sound, HashSet<EngineObject> Fed);
 
-    // From and To are frame numbers; a range ends before To.
-    private sealed record Difference(string What, bool IsRange, int From, int To);
+    // From and To are frame numbers; a range ends before To, and a frame alone is both.
+    private sealed record Difference(string What, int From, int To);
 
     private sealed class RecordingDecoderInfo(HashSet<string> opened, HashSet<string> read) : IDecoderInfo
     {
