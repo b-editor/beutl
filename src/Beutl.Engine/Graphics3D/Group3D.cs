@@ -10,7 +10,7 @@ namespace Beutl.Graphics3D;
 /// The group's transform is applied to all children.
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.Group), ResourceType = typeof(GraphicsStrings))]
-public partial class Group3D : Object3D
+public partial class Group3D : Object3D, INestedInputs
 {
     public Group3D()
     {
@@ -23,6 +23,8 @@ public partial class Group3D : Object3D
     /// </summary>
     [Display(Name = nameof(GraphicsStrings.Children), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<Object3D> Children { get; } = Property.CreateList<Object3D>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Children;
 
     public partial class Resource
     {
