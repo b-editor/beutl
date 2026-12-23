@@ -1,0 +1,16 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; }
+  img { display: block; width: 40px; height: 40px; }
+</style>
+</head>
+<body>
+<script>
+  // The picture that the address names, in a document of its own, which the page shows in an iframe.
+  document.body.innerHTML = '<img src="' + location.search.slice(1) + '">';
+</script>
+</body>
+</html>

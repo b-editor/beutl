@@ -88,6 +88,17 @@ public class SourceSoundThumbnailTests
         }
     }
 
+    // The peak fast path draws a clip without composing it, so a new property has to reach that path or turn it off.
+    [Test]
+    public void SourcePeaksAccountForEveryPropertyOfASound()
+    {
+        Assert.That(new SourceSound().Properties.Select(p => p.Name), Is.EquivalentTo(new[]
+        {
+            "Source", "ChannelMap", "OffsetPosition", "Gain", "Pan", "SurroundPan", "CenterLevel", "LfeLevel", "Speed",
+            "Effect", "IsTimeAnchor", "IsEnabled", "ZIndex", "TimeRange", "Id", "Name",
+        }));
+    }
+
     [Test]
     public async Task SourcePeaksMatchCompositionAndReuseSequentialReadsWhenTheRangeChanges()
     {

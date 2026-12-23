@@ -8,6 +8,7 @@
 
 - **.NET SDK** — [`global.json`](../../../global.json) で `11.0.100` 以上に固定されています（`rollForward: latestFeature`）。CI と同じバージョンが解決されるよう、対応する SDK をインストールしてください。
 - 機能ブランチをプッシュできる **Git**。
+- アプリのビルドには、`PATH` 上の **Node.js 24** 以上と **pnpm** または **npm** が必要です（詳しくは[外部エージェントのランタイム](../../development/external-agents.md)を参照してください）。
 - FFmpeg はビルドの前提条件では**ありません**。`Beutl.FFmpegWorker` という別プロセスとして IPC 経由で動作し、実行時にインストールされます。
 
 Beutl は `net11.0` と `net11.0-windows` をデュアルターゲットにしています。Windows 専用ターゲットは Windows でビルドされます。Linux/macOS で単一フレームワークが必要な場合は `-f net11.0` を使ってください。

@@ -211,7 +211,7 @@ public sealed class CommandPaletteService
         return texts;
     }
 
-    private static T ReadEnglish<T>(Func<T> read)
+    internal static T ReadEnglish<T>(Func<T> read)
     {
         CultureInfo previousCulture = CultureInfo.CurrentUICulture;
         try

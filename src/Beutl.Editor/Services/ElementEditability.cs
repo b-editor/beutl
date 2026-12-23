@@ -4,7 +4,11 @@ using System.Reactive.Disposables;
 using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Runtime.CompilerServices;
+using Beutl.Animation;
+using Beutl.Animation.Easings;
+using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using Beutl.PropertyAdapters;
 
 namespace Beutl.Editor.Services;
 
@@ -51,6 +55,18 @@ internal static class ElementEditability
         scene ??= element.FindHierarchicalParent<Scene>();
         return !(scene?.IsElementLockedByUser(element) ?? element.IsLocked.Value);
     }
+
+    // Whether an edit through adapter may replace content with replacement. A replacement that itself holds what could
+    // not be loaded never completes a protected element's repair, so the edit would be lost on save.
+    public static bool CanReplace(Element? element, object? content, object? replacement, IPropertyAdapter adapter, Scene? scene)
+        => CanReplace(element, content, adapter, scene)
+           && !(element is { IsRecoveryProtected: true } && SceneRecovery.HoldsRecoveryBlocker(replacement));
+
+    public static bool CanReplace(Element? element, object? content, IPropertyAdapter adapter, Scene? scene)
+        => CanRepair(element, content, scene)
+           || CanRepairDroppedValue(element, adapter.GetEngineProperty(), scene)
+           // An easing is a value, not an object of its own: the keyframe holds an easing that could not be read.
+           || (adapter is EnginePropertyAdapter<Easing> { Object: KeyFrame keyFrame } && CanRepair(element, keyFrame, scene));
 
     public static IObservable<bool> Observe(Element? element, Scene? scene = null)
     {

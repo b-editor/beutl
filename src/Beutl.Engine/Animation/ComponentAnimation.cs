@@ -73,7 +73,7 @@ public sealed partial class ComponentAnimation<T, TComponent> : Hierarchical, IC
 
             var definition = s_set.Components[i];
             value = definition.Set(value,
-                KeyFrameContinuation.Continue(track, definition.Get(value), time, boundary.Time, loopOut));
+                KeyFrameContinuation.Continue(track, definition.Get(value), time, boundary, loopOut));
         }
 
         return value;

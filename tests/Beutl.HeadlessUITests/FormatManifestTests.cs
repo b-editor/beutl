@@ -1,4 +1,7 @@
-﻿namespace Beutl.HeadlessUITests;
+﻿using System.Reflection;
+using Beutl.Animation;
+
+namespace Beutl.HeadlessUITests;
 
 // Keeps FormatManifest.txt in step with what first-party code writes. FormatManifest says what the file lists, and
 // tests/README.md when and how to regenerate it.
@@ -57,6 +60,49 @@ public sealed class FormatManifestTests
 
              {report}
              """);
+    }
+
+    // The expression types a file can hold. An older build has nowhere to keep one it does not know, so it drops the
+    // expression when it saves.
+    private static readonly string[] s_savedExpressionTypes =
+    [
+        "Beutl.Engine.Expressions.CombinedValueExpression`2",
+        "Beutl.Engine.Expressions.ComponentExpression`2",
+        "Beutl.Engine.Expressions.ReferenceExpression`1",
+        "Beutl.Engine.Expressions.StringExpression`1",
+        "Beutl.NodeGraph.NodePortExpression`1",
+    ];
+
+    // The ones only a running app holds, which no file does. Animations are left out below: they are saved as animations.
+    private static readonly string[] s_unsavedExpressionTypes =
+    [
+        // What is below a component expression, composed while it is evaluated.
+        "Beutl.Engine.Expressions.ComponentExpression`2+CombinedBelowExpression",
+        // What the library thumbnails set on the objects they draw, which are never saved.
+        "Beutl.Editor.Services.LibraryThumbnails.LibraryThumbnailContext+ProgressExpression`1",
+        "Beutl.Editor.Services.LibraryThumbnails.SharedValueExpression`1",
+    ];
+
+    [Test]
+    public void EveryExpressionTypeIsListedAsSavedOrNot()
+    {
+#if WITHOUT_MEDIA_FOUNDATION
+        Assert.Ignore(
+            "This Windows ARM64 build leaves out Beutl.Extensions.MediaFoundation, whose types are read here as well.");
+#endif
+        string[] types = FormatManifest.ScannedProjects.Values
+            .SelectMany(name => Assembly.Load(name).GetTypes())
+            .Where(type => !type.IsInterface && !type.IsAbstract
+                && typeof(IExpression).IsAssignableFrom(type) && !typeof(IPropertyAnimation).IsAssignableFrom(type))
+            .Select(type => type.FullName!)
+            .ToArray();
+
+        Assert.That(types, Is.EquivalentTo(s_savedExpressionTypes.Concat(s_unsavedExpressionTypes)),
+            "The expression types under src/ changed. An older build drops an expression of a type it does not know "
+            + "when it saves, so a new type that a file can hold raises the format floor: in the same pull request set "
+            + "FileFormat.Floor (src/Beutl.Core/Serialization/FileFormat.cs) to the version in version.json, raising "
+            + "version.json first if that version is already released, and add the type to s_savedExpressionTypes. If "
+            + "no file can hold it, add it to s_unsavedExpressionTypes with the reason.");
     }
 
     [Test]

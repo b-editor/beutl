@@ -13,9 +13,9 @@ public interface IPreviewPlayer
     IReadOnlyReactiveProperty<Ref<Bitmap>?> PreviewImage { get; }
 
     /// <summary>
-    /// Gets the frame the preview shows without what the editor draws over it, such as the selection's outline,
-    /// onion skins and 3D gizmos, while <see cref="AcquireCleanPreview"/> is held. A player that draws nothing over
-    /// its frames gives <see cref="PreviewImage"/>.
+    /// Gets the frame for watching, without the onion skins and 3D gizmos the preview draws over it and with the
+    /// effects that an editing stage hides, while <see cref="AcquireCleanPreview"/> is held. A player that adds
+    /// nothing for editing gives <see cref="PreviewImage"/>.
     /// </summary>
     IReadOnlyReactiveProperty<Ref<Bitmap>?> CleanPreviewImage => PreviewImage;
 

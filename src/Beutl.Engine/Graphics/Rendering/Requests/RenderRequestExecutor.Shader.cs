@@ -176,6 +176,8 @@ internal sealed partial class RenderRequestExecutor
             PixelRect normalizedDeviceBounds = PixelRect.FromRect(physicalBounds, density);
             if (addRasterApron)
                 normalizedDeviceBounds = RenderScaleUtilities.AddRasterApron(normalizedDeviceBounds);
+            // Rect keeps a far edge as X + Width, so the union can round a pixel short of the bounds alone.
+            normalizedDeviceBounds = normalizedDeviceBounds.Union(PixelRect.FromRect(bounds, density));
             MaterializedRenderValue normalized = CreateOwnedValue(
                 bounds,
                 normalizedScale,

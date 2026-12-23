@@ -10,7 +10,8 @@ using Beutl.Validation;
 namespace Beutl.Animation;
 
 // Keyframe animation is the expression at the bottom of a property's expression chain (see IExpression<T>.Replaced).
-public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IPropertyAnimation<T>, IKeyFrameExpression
+public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IKeyFrameTimeOrigin, IPropertyAnimation<T>,
+    IKeyFrameExpression
 {
     private IValidator<T>? _validator;
     private EngineObject? _parent;
@@ -77,13 +78,12 @@ public partial class KeyFrameAnimation<T> : Hierarchical, IKeyFrameAnimation, IP
 
     public T EvaluateAt(MediaTime time) => GetAnimatedValue(time)!;
 
-    internal T EvaluateAt(EvaluationContext context)
-    {
-        if (!UseGlobalClock.Value && context.GetPreviewTimeRange(_parent) is { } range)
-            return Interpolate(context.Time - range.Start)!;
+    internal T EvaluateAt(EvaluationContext context) => Interpolate(context.Time - GetTimeOrigin(context))!;
 
-        return EvaluateAt(context.Time);
-    }
+    internal MediaTime GetTimeOrigin(EvaluationContext context)
+        => !UseGlobalClock.Value && context.GetPreviewTimeRange(_parent) is { } range ? range.Start : TimeOrigin;
+
+    MediaTime IKeyFrameTimeOrigin.GetTimeOrigin(EvaluationContext context) => GetTimeOrigin(context);
 
     internal T InterpolateValues(float progress, T previous, T next, MediaTime previousTime, MediaTime nextTime, MediaTime time)
         => HierarchicalParent is IComponentInterpolator<T> interpolate

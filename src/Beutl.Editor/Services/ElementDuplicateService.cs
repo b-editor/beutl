@@ -75,7 +75,7 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
             return DuplicateOutcome.Failed;
         }
 
-        _historyManager.Commit(CommandNames.DuplicateElement);
+        _historyManager.CommitUnlessJoined(CommandNames.DuplicateElement);
         return new DuplicateOutcome(true, new TimeRange(placement.Start, placement.Range.Duration), placement.ZIndex);
     }
 
@@ -102,7 +102,7 @@ internal sealed class ElementDuplicateService : IElementDuplicateService
             return false;
         }
 
-        _historyManager.Commit(CommandNames.DuplicateElement);
+        _historyManager.CommitUnlessJoined(CommandNames.DuplicateElement);
         return true;
     }
 

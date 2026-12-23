@@ -389,15 +389,7 @@ public sealed partial class ProjectService : IDisposable
     internal void CloseAllProjectsOrThrow()
     {
         Task close = CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            while (!close.IsCompleted)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Thread.Sleep(1);
-            }
-        }
-
+        MainViewModel.WaitOnUiThread(close);
         close.GetAwaiter().GetResult();
     }
 

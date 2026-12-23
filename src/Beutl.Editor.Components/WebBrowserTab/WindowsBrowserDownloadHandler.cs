@@ -282,20 +282,10 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
             CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (_saving) throw new InvalidOperationException("The native response can only be saved once.");
-            _saving = true;
-            _progress = progress;
-            using var registration = cancellationToken.Register(() =>
+            // Disposing releases WebView2's file handle, so a canceled or failed transfer can be removed.
+            return await BrowserMediaDownload.SaveStagedAsync(ref _saving, directory, async temporaryPath =>
             {
-                if (Dispatcher.UIThread.CheckAccess()) Dispose();
-                else Dispatcher.UIThread.Post(Dispose);
-            });
-
-            (string stagingDirectory, string temporaryPath) = BrowserMediaDownload.CreateStagingPaths(directory);
-            try
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                Directory.CreateDirectory(stagingDirectory);
+                _progress = progress;
                 SetResultFilePath(temporaryPath);
 
                 _progressTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
@@ -306,35 +296,13 @@ internal sealed partial class WindowsBrowserDownloadHandler : IDisposable
                 _progressTimer.Stop();
                 return await BrowserMediaDownload.PublishNativeFileAsync(temporaryPath, directory, fileName, generated, null,
                     cancellationToken, origin);
-            }
-            finally
-            {
-                // Release WebView2's file handle before removing a canceled or failed transfer.
-                Dispose();
-                await DeleteStagingDirectoryAsync(stagingDirectory);
-            }
+            }, DisposeOnUIThread, Dispose, cancellationToken);
         }
 
-        private static async Task DeleteStagingDirectoryAsync(string path)
+        private void DisposeOnUIThread()
         {
-            for (int attempt = 0; attempt < 10; attempt++)
-            {
-                if (!Directory.Exists(path)) return;
-                try
-                {
-                    Directory.Delete(path, recursive: true);
-                    return;
-                }
-                catch (IOException) when (attempt < 9)
-                {
-                    // WebView2 can finish closing a canceled file after the operation is released.
-                    await Task.Delay(100);
-                }
-                catch (IOException)
-                {
-                    Trace.TraceWarning("WebView2 staging cleanup could not complete after cancellation.");
-                }
-            }
+            if (Dispatcher.UIThread.CheckAccess()) Dispose();
+            else Dispatcher.UIThread.Post(Dispose);
         }
 
         private unsafe void SetResultFilePath(string path)

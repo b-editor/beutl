@@ -36,6 +36,7 @@ public partial class PathEditorTabView : PathEditorViewBase
         InitializeComponent();
         PointProperties.Bind(DataContextProperty, this.GetObservable(DataContextProperty));
         InitializeEditor(canvas, view, delta => Matrix *= Matrix.CreateTranslation(delta), Zoom, Fit, ToolSlot);
+        PointPosition.OpenDragSession = Interaction.BeginSelectionPositionDrag;
         PathEditorInteraction.SetShortcutToolTip(ZoomOutButton, "zoomOut", Strings.PathEditor_ZoomOut);
         PathEditorInteraction.SetShortcutToolTip(ZoomValueButton, "resetZoom", Strings.ResetZoom);
         PathEditorInteraction.SetShortcutToolTip(ZoomInButton, "zoomIn", Strings.PathEditor_ZoomIn);

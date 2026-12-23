@@ -8,7 +8,6 @@ public partial class Composer
     internal sealed class TailBudget
     {
         public int RemainingSamples { get; set; }
-        public bool IsKnown { get; set; }
         public bool StopFurtherDrains { get; set; }
         public bool UnknownFollowUpPending { get; set; }
     }
@@ -260,11 +259,8 @@ public partial class Composer
                 return true;
             }
 
-            if (budget.IsKnown)
-            {
-                latency = AudioLatency.ScaleSampleCount(budget.RemainingSamples, SampleRate, sampleRate);
-                return true;
-            }
+            latency = AudioLatency.ScaleSampleCount(budget.RemainingSamples, SampleRate, sampleRate);
+            return true;
         }
 
         latency = 0;
@@ -281,7 +277,6 @@ public partial class Composer
         var budget = entry.TailBudgets.TryGetValue(outputNode, out var existing)
             ? existing
             : new TailBudget();
-        budget.IsKnown = true;
         if (latency == int.MaxValue)
         {
             bool preserveUnknownFollowUp = allowUnknownFollowUp
