@@ -351,13 +351,16 @@ public class ElementClipboardServiceTests
     public async Task PasteAsync_EditorSuspendedDuringClipboardRead_IsRefused(string format)
     {
         var editor = new TestEditorContext(_scene);
-        Element original = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        if (format == BeutlClipboardFormats.Elements)
-            Assert.That(await _service.CopyAsync([original]), Is.True);
-        else if (format == BeutlClipboardFormats.Element)
-            _clipboard.SetSingle(format, CoreSerializer.SerializeToJsonString(original));
-        else
+        Element[] originals =
+        [
+            AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
+            AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2)),
+        ];
+        if (format == BeutlClipboardFormats.Bitmap)
             _clipboard.SetBitmap([1, 2, 3, 4]);
+        else
+            Assert.That(await _service.CopyAsync(format == BeutlClipboardFormats.Elements ? originals : originals[..1]), Is.True);
+        Assert.That(await _clipboard.GetFormatsAsync(), Does.Contain(format));
         int undoCount = _history.UndoCount;
         _clipboard.OnTryGetString = _clipboard.OnTryGetBitmap = () => editor.IsEnabled.Value = false;
 
@@ -366,7 +369,7 @@ public class ElementClipboardServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(outcome.AddFailure, Is.InstanceOf<ElementEditorSuspendedFailure>());
-            Assert.That(_scene.Children, Is.EqualTo(new[] { original }));
+            Assert.That(_scene.Children, Is.EquivalentTo(originals));
             Assert.That(_history.UndoCount, Is.EqualTo(undoCount));
             Assert.That(Directory.Exists(Path.Combine(_harness.BasePath, "resources")), Is.False, "no picture is written");
         });
