@@ -444,15 +444,18 @@ public class ElementSlipServiceTests
     [TestCase(nameof(DrawableObject3D))]
     [TestCase(nameof(Scene3D))]
     [TestCase(nameof(Group3D))]
+    [TestCase(nameof(Extrusion3D))]
     public void Slip_VideoOn3DCard_ShiftsOffsetPositionAndCommits(string outermost)
     {
         Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         SourceVideo video = CreateVideo(durationSeconds: 5);
-        var card = new DrawableObject3D { Children = { video } };
+        var card = new DrawableObject3D();
+        if (outermost != nameof(Extrusion3D)) card.Children.Add(video);
         element.Objects.Add(outermost switch
         {
             nameof(DrawableObject3D) => card,
             nameof(Scene3D) => new Scene3D { Objects = { card } },
+            nameof(Extrusion3D) => new Scene3D { Objects = { new Extrusion3D { Children = { new DrawableGroup { Children = { video } } } } } },
             _ => new Scene3D { Objects = { new Group3D { Children = { card } } } },
         });
         _history.Commit();
