@@ -276,14 +276,17 @@ internal sealed class PageSession : IPageEvents
           };
           var compositionOf = function (element) { return element.parentElement && element.parentElement.closest('[data-composition-id]'); };
           // The start of a timed element in its composition, as HtmlCompositionReader reads data-start: seconds, or the end of another clip
-          // by its id with seconds added or taken off ("intro + 0.5"), never before 0. NaN where it cannot be told, as for a clip that
-          // follows itself.
+          // of that composition by its id with seconds added or taken off ("intro + 0.5"), never before 0. NaN where it cannot be told, as
+          // for a clip that follows itself.
           var startIn = function (element, depth) {
             var text = (element.getAttribute('data-start') || '').trim();
             var seconds = Number(text);
             if (!isFinite(seconds)) {
               var reference = /^([\w.:-]+)(?:\s*([+-])\s*(\d*\.?\d+))?$/.exec(text);
-              var followed = reference && depth < 1000 && (compositionOf(element) || document).querySelector('[id="' + reference[1] + '"][data-start]');
+              var composition = compositionOf(element);
+              var followed = reference && depth < 1000
+                && Array.from((composition || document).querySelectorAll('[id="' + reference[1] + '"][data-start]'))
+                  .find(function (clip) { return compositionOf(clip) === composition; });
               if (!followed) return NaN;
               seconds = startIn(followed, depth + 1) + (Number(followed.getAttribute('data-duration')) || 0)
                 + (reference[2] ? Number(reference[2] + reference[3]) : 0);

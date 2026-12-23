@@ -12,7 +12,8 @@
      clip.gif R100 G200 B100 Y300 M100, two rounds; clip.webp R100 G100 B100, three rounds; clip.png (APNG) G150 B150 R150, for ever;
      zero.gif R G B, which ask for 0, 10 and 0 ms, for ever; other.gif C100 W100, for ever; the data: one W100 C100, for ever.
      The last two are clip.gif again: in a clip that follows 'intro' by half a second (1.1 s), and 0.3 s after the 'intro' of a
-     composition that starts at 1 s (1.5 s); that composition's 'intro' is its own, and not the one above. -->
+     composition that starts at 1 s (1.5 s). That composition's 'intro' is its own, and comes first in the page: each of the two clips
+     follows the one of its own composition. -->
 <div data-composition-id="main" data-start="0" data-duration="100">
 <img id="gif" src="clip.gif" style="left: 0">
 <div data-start="1"><img src="clip.gif" style="left: 20px"></div>
@@ -21,12 +22,12 @@
 <img src="data:image/gif;base64,R0lGODlhBAAEAIEAAP///wAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQACgAAACwAAAAABAAEAAAICQABCBxIsCCAgAAh+QQBCgABACwAAAAABAAEAIEA//8AAAAAAAAAAAAICQABCBxIsCCAgAA7" style="left: 80px">
 <img src="still.png" style="left: 100px">
 <img src="zero.gif" style="left: 120px">
-<div id="intro" data-start="0" data-duration="0.6"></div>
-<div data-start="intro + 0.5"><img src="clip.gif" style="left: 140px"></div>
 <div data-composition-id="card" data-start="1" data-duration="99">
   <div id="intro" data-start="0" data-duration="0.2"></div>
   <div data-start="intro + 0.3"><img src="clip.gif" style="left: 160px"></div>
 </div>
+<div id="intro" data-start="0" data-duration="0.6"></div>
+<div data-start="intro + 0.5"><img src="clip.gif" style="left: 140px"></div>
 </div>
 <script>
   // mode: what the seek does besides nothing: change (the first picture gets another src as the time goes on, and is set at every seek),
