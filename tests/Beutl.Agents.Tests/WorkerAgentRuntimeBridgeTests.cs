@@ -479,6 +479,90 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That((await runtime.ListThreadsAsync(project, ct)).Single().ExternalSessionId, Is.EqualTo(after.ExternalSessionId));
     }
 
+    [TestCase(AgentProviderKind.Codex, "codex", "Spark")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude", "Fable")]
+    public async Task APlanTellsItsLimitsBeforeAMessageAndAfterEachTurn(AgentProviderKind kind, string mockMode, string model)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(_directory.FullName));
+        var session = Session(kind, mockMode);
+        AgentProviderDescriptor Provider(string plan, bool startsNoSession = false)
+        {
+            var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_PLAN"] = plan };
+            if (startsNoSession)
+                environment["BEUTL_MOCK_MODEL_DISCOVERY"] = "1";
+            return (kind == AgentProviderKind.Codex ? AgentProviderDescriptor.Codex : AgentProviderDescriptor.ClaudeCode) with
+            {
+                Command = session.ExecutablePath,
+                Arguments = session.Arguments,
+                Environment = environment
+            };
+        }
+        string project = Path.Combine(_directory.FullName, "project.beutl");
+        var ct = _timeout.Token;
+        var reset = DateTimeOffset.FromUnixTimeSeconds(1_800_000_000);
+        var provider = Provider("62");
+        AgentUsageLimit[] Limits(double used, bool isReached = false) =>
+            [new(used, 300, reset, IsReached: isReached), new(31, 10_080, reset.AddDays(1)), new(4, 10_080, reset.AddDays(1), model)];
+        AgentUsageLimit[]? Reported() => runtime.GetUsageLimits(provider.Id)?.Limits.OrderBy(limit => limit.Model).ThenBy(limit => limit.WindowMinutes).ToArray();
+        int Asked() => ReadMockLog().Count(line => line is "claude get_usage" or "account/rateLimits/read");
+
+        await runtime.RequestUsageLimitsAsync(Provider("62", startsNoSession: true), cancellationToken: ct);
+        await runtime.RequestUsageLimitsAsync(Provider("62", startsNoSession: true), cancellationToken: ct);
+        Assert.That((Reported(), Asked()), Is.EqualTo((Limits(62), 1)), "Asked once, without a session.");
+
+        var changed = new SemaphoreSlim(0);
+        runtime.UsageLimitsChanged += id => changed.Release(id == provider.Id ? 1 : 0);
+        var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.Supervised, cancellationToken: ct);
+        await RunTurnAsync(runtime, project, thread.Id, provider, "phase4 handoff", session.McpServers, ct);
+        await changed.WaitAsync(ct);
+        Assert.That((Reported(), Asked()), Is.EqualTo((Limits(62), 2)));
+
+        // The failure says that a limit stands behind it, and the limits are there by then.
+        AgentUsageLimit[]? known = null;
+        using var observation = await runtime.ObserveThreadAsync(project, thread.Id, entry =>
+        {
+            if (entry is AgentTurnFailed)
+                known = Reported();
+        }, ct);
+        var turn = await RunTurnAsync(runtime, project, thread.Id, provider, "limit reached", session.McpServers, ct);
+        var stopped = (await runtime.LoadTimelineAsync(project, thread.Id, ct)).Where(entry => entry.TurnId == turn.TurnId).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(turn.Status, Is.EqualTo(AgentTurnStatus.Failed));
+            Assert.That(stopped.OfType<AgentTurnFailed>().Single(), Has.Property("DiagnosticKind").EqualTo(AgentDiagnosticKind.RateLimited)
+                .And.Property("Error").StartsWith("You've hit your"));
+            Assert.That(stopped.OfType<AgentAssistantMessageCompleted>(), Is.Empty, "The agent said nothing.");
+            Assert.That(known, Is.EqualTo(Limits(100, isReached: true)));
+        });
+    }
+
+    [TestCase(AgentProviderKind.Codex, "codex")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    public async Task ALimitStopsNothingWithPaidUsageAndAnAccountWithoutAPlanHasNone(AgentProviderKind kind, string mockMode)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var request = DiscoveryRequest(kind, mockMode);
+        Task<IReadOnlyList<AgentUsageLimit>> Read(string? plan)
+        {
+            var environment = new Dictionary<string, string>(request.Environment!);
+            if (plan is not null)
+                environment["BEUTL_MOCK_PLAN"] = plan;
+            return bridge.ReadUsageLimitsAsync(new AgentUsageLimitRequest(
+                kind, request.ExecutablePath, request.WorkingDirectory, request.Arguments, environment), _timeout.Token);
+        }
+        var used = await Read("100");
+        var paid = await Read("100+credits");
+        var none = await Read(null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(used.Where(limit => limit.IsReached).Select(limit => limit.WindowMinutes), Is.EqualTo(new[] { 300 }));
+            Assert.That(paid.Select(limit => limit.IsReached), Is.All.False);
+            Assert.That(paid.Max(limit => limit.UsedPercent), Is.EqualTo(100));
+            Assert.That(none, Is.Empty);
+        });
+    }
+
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
     [TestCase(AgentProviderKind.Codex, "codex", "0.142.3")]

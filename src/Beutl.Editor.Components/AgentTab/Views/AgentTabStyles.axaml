@@ -281,6 +281,15 @@
     <Style Selector="icons|FluentIcon.agent-status.success">
         <Setter Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
     </Style>
+    <Style Selector="ProgressBar.agent-usage.warning">
+        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+    </Style>
+    <Style Selector="icons|FluentIcon.agent-status.warning">
+        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+    </Style>
+    <Style Selector="icons|FluentIcon.agent-status.critical">
+        <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+    </Style>
     <Style Selector="icons|FluentIcon.agent-status.active">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
     </Style>

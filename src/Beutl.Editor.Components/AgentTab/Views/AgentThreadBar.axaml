@@ -139,7 +139,8 @@
                 </FlyoutBase.AttachedFlyout>
             </Button>
 
-            <Border Grid.Column="1" x:Name="ContextMeter" IsVisible="{Binding ShowContextMeter}" Padding="4,3"
+            <Border Grid.Column="1" x:Name="ContextMeter" IsVisible="{Binding ShowContextMeter}" Padding="4,3" Background="Transparent"
+                    PointerEntered="OnContextMeterEntered"
                     VerticalAlignment="Center" AutomationProperties.Name="{Binding ContextMeterSummary}">
                 <ToolTip.Tip>
                     <StackPanel Spacing="3" MinWidth="142">
@@ -147,12 +148,28 @@
                         <TextBlock Text="{Binding ContextMeterInput}" />
                         <TextBlock Text="{Binding ContextMeterOutput}" />
                         <TextBlock Text="{Binding ContextMeterCache}" />
+                        <ItemsControl x:Name="UsageLimitRows" ItemsSource="{Binding UsageLimits}" IsVisible="{Binding HasUsageLimits}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AgentUsageLimitRow">
+                                    <StackPanel Spacing="4" Margin="0,7,0,0">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="18">
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Detail}"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                        <ProgressBar Classes="agent-usage" Classes.warning="{Binding IsWarning}" Height="3" Value="{Binding UsedPercent, Mode=OneWay}"
+                                                     AutomationProperties.Name="{Binding Label}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </ToolTip.Tip>
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <views:AgentContextRing Width="16" Height="16" Progress="{Binding ContextMeterProgress}"
                                             Classes.warning="{Binding IsContextWarning}" Classes.critical="{Binding IsContextCritical}" />
-                    <TextBlock Text="{Binding ContextMeterLabel}" Classes="agent-caption" FontSize="11" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding ContextMeterLabel}" IsVisible="{Binding ShowContextMeterLabel}" Classes="agent-caption" FontSize="11"
+                               VerticalAlignment="Center" />
                 </StackPanel>
             </Border>
             <Button Grid.Column="2" Theme="{StaticResource ToolTabBarIconButtonTheme}" Command="{Binding NewThreadAsync}"

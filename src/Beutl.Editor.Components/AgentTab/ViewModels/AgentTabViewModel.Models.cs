@@ -215,6 +215,7 @@ internal sealed partial class AgentTabViewModel : IAgentModelPicker
         Notify(nameof(ProviderKind), nameof(ProviderBrand), nameof(ShortModelName), nameof(ReasoningEffortLabel),
             nameof(ModelButtonLabel));
         NotifyContextMeter();
+        UpdateUsage();
 
         ModelProviders = AgentModelPickerRows.CreateProviders(Providers, _pickerProviderId ?? SelectedProvider?.Descriptor.Id);
         ModelEfforts = AgentModelPickerRows.CreateEfforts(CurrentModel(), EffectiveModel.Effort);

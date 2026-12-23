@@ -438,6 +438,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>送信キューから削除</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>{0}に送信（Beutlの起動中のみ）</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -770,6 +773,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>時間をおいて再試行するか、別のモデルやプロバイダーを選んでください。</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>利用上限</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>{0}時間の上限</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>{0}日間の上限</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>1週間の上限</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}の{1}を使いました</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}の{1}に達しました</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>{0}にリセット</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>{0}にリセットされます（あと{1}）</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>前のメッセージは利用上限のため止まりました</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>別のモデルを選ぶ</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>{0}に送る</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>もう一度送る</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>続きから進めてください。</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0}日{1}時間</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0}時間{1}分</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0}分</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>エージェント設定を開き、Beutl MCP の構成を確認してください。</value>

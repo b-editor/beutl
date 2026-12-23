@@ -1,4 +1,4 @@
-import { type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
+import { USAGE_LIMIT_ERROR_PREFIXES, type Query, type SDKMessage, type SDKRateLimitInfo, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
 import { randomUUID } from "node:crypto";
 import { ClaudeEvents, claudeTokenUsage, fallbackContextWindow } from "./claudeEvents.js";
 import { type ProviderProcess } from "./process.js";
@@ -20,6 +20,7 @@ export interface ClaudeConnectionOwner {
     saveEntry(id: string): void;
     sessionStarted(messages: Query, message: InitMessage): Promise<void>;
     commandsChanged(message: Extract<SDKMessage, { type: "system"; subtype: "commands_changed" }>): void;
+    limitChanged(limit: SDKRateLimitInfo): void;
     connectionEnded(connection: ClaudeConnection): void;
 }
 
@@ -185,6 +186,8 @@ export class ClaudeConnection {
             await this.owner.sessionStarted(this.messages, message);
         } else if (message.type === "system" && message.subtype === "commands_changed") {
             this.owner.commandsChanged(message);
+        } else if (message.type === "rate_limit_event") {
+            this.owner.limitChanged(message.rate_limit_info);
         }
         if (startsMainTurn(message)) this.unsettle();
         if ((message.type === "assistant" || message.type === "user") && !message.parent_tool_use_id && message.uuid)
@@ -224,7 +227,8 @@ export class ClaudeConnection {
     private async readResult(message: ResultMessage, running: RunningTurn, model?: string): Promise<TurnResult> {
         if (message.subtype !== "success" || message.is_error) {
             const error = message.subtype === "success" ? message.result : message.errors.join("\n");
-            return { status: "failed", error: error || message.subtype };
+            return { status: "failed", error: error || message.subtype,
+                isUsageLimit: USAGE_LIMIT_ERROR_PREFIXES.some(prefix => error.startsWith(prefix)) };
         }
         const { turn } = running;
         const contextWindowTokens = this.contextWindow(model);

@@ -1,4 +1,5 @@
 ﻿using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.AgentTab;
@@ -21,6 +22,12 @@ internal sealed class AgentQueuedMessage(
         attachments.Select(attachment => new AgentAttachedFile(
             attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
+    // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.
+    public DateTimeOffset? SendAt { get; set; }
+    // A little longer than that, as the provider's clock and this one differ.
+    public bool IsKeptForLater => SendAt is { } time && DateTimeOffset.UtcNow < time.AddSeconds(30);
+    public string? SendAtLabel => SendAt is { } time
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.QueuedMessageSendAt, AgentUsageFormat.Time(time)) : null;
     // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
     public bool IsContinuation { get; private init; }
 

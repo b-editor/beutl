@@ -1,0 +1,363 @@
+﻿using System.Globalization;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Agents;
+using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Language;
+using Beutl.Testing.Headless;
+
+namespace Beutl.HeadlessUITests;
+
+// The limits of a provider's plan: the details of the context meter, the notice above the composer, and messages that wait for
+// a reset.
+public sealed class AgentTabUsageLimitTests
+{
+    private const int Hours5 = 300;
+    private const int Week = 10080;
+
+    [Test]
+    public void LimitsAndTimesReadAsPeopleSayThem()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        var previousFormat = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("ja-JP");
+        try
+        {
+            static string Name(int? minutes, string? model = null) => AgentUsageFormat.Name(new(0, minutes, Model: model));
+            var later = DateTimeOffset.Now.AddDays(3);
+            Assert.Multiple(() =>
+            {
+                Assert.That(new[] { Name(300), Name(299), Name(Week), Name(30 * 24 * 60), Name(null), Name(Week, "Fable") }, Is.EqualTo(new[]
+                    { "5時間の上限", "5時間の上限", "1週間の上限", "30日間の上限", "利用上限", "1週間の上限 (Fable)" }));
+                Assert.That(AgentUsageFormat.Percent(99.6), Is.EqualTo("99%"), "Only a limit that is used up reads as 100%.");
+                Assert.That(new[] { 0.5, 72, 24 * 60 * 3 + 160 }.Select(minutes => AgentUsageFormat.Remaining(TimeSpan.FromMinutes(minutes))),
+                    Is.EqualTo(new[] { "1分", "1時間12分", "3日2時間" }));
+                Assert.That(AgentUsageFormat.Time(DateTimeOffset.Now), Does.Match(@"^\d{1,2}:\d\d$"));
+                Assert.That(AgentUsageFormat.Time(later), Does.StartWith($"{later.Month}月{later.Day}日 "));
+            });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousFormat;
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task TheMeterShowsWhatIsLeftOfThePlanAsTheUserBeginsToWrite()
+    {
+        using var ui = new AgentTabPhase5Tests.JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddMinutes(100);
+        workspace.Bridge.PlanLimits = [new(62, Hours5, resetsAt), new(31, Week, resetsAt.AddDays(3)), new(4, Week, resetsAt.AddDays(3), "Spark")];
+        await workspace.ThreadSessions.ForProject(workspace.ProjectPath).SaveDraftByKeyAsync(AgentDraftStore.DefaultDraftKey,
+            new AgentDraft("終", []));
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Open(model);
+        try
+        {
+            Assert.That((model.Prompt, model.ShowContextMeter, workspace.Bridge.PlanRequests), Is.EqualTo(("終", false, 0)),
+                "No CLI starts for a tab that is only open, even with a draft in it.");
+
+            model.Prompt = "終盤";
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasUsageLimits);
+            model.Prompt = "終盤のテンポを上げて";
+            HeadlessTestHelpers.Render(4);
+            var meter = view.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "ContextMeter");
+            Assert.Multiple(() =>
+            {
+                Assert.That(workspace.Bridge.PlanRequests, Is.EqualTo(1));
+                Assert.That(meter.IsEffectivelyVisible, Is.True);
+                Assert.That(model.ShowContextMeterLabel, Is.True);
+                Assert.That(model.UsageLimits.Select(row => row.UsedPercent), Is.EqualTo(new[] { 62, 31, 4 }));
+                Assert.That(model.UsageLimits[2].Label, Does.EndWith("(Spark)"));
+                Assert.That(model.UsageNotice, Is.Null, "Nothing is said while enough is left.");
+            });
+
+            ToolTip.SetIsOpen(meter, true);
+            HeadlessTestHelpers.Render(4);
+            Capture(window, "usage-meter");
+            ToolTip.SetIsOpen(meter, false);
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ANoticeSaysThatLittleIsLeftUntilTheUserClosesItInAnyTab()
+    {
+        using var ui = new AgentTabPhase5Tests.JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddMinutes(100);
+        workspace.Bridge.PlanLimits = [new(86.4, Hours5, resetsAt), new(31, Week, resetsAt.AddDays(3)), new(97, Week, resetsAt.AddDays(3), "Spark")];
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        using var other = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        await other.InitializeAsync();
+        var (view, window) = Open(model);
+        try
+        {
+            model.Prompt = "終盤のテンポを上げて";
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasUsageNotice && other.HasUsageNotice);
+            HeadlessTestHelpers.Render(8);
+            Capture(window, "usage-warning");
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.UsageNotice, Has.Property("IsWarning").True.And.Property("HasDetail").True.And.Property("HasActions").False);
+                Assert.That(model.UsageNotice!.Title, Does.Contain("86"), "The limit of a model that is not chosen does not count.");
+                Assert.That(Visible<Button>(view, "SendLimited"), Is.Null);
+            });
+
+            Click(Visible<Button>(view, "CloseNotice")!);
+            Assert.That((model.UsageNotice, other.UsageNotice), Is.EqualTo(((AgentUsageNotice?)null, (AgentUsageNotice?)null)));
+
+            // It stays closed as more is used, and comes back once the limit is reached.
+            await RunAsync(workspace, other, [new(95, Hours5, resetsAt.AddSeconds(1))]);
+            Assert.That(model.UsageNotice, Is.Null);
+            await RunAsync(workspace, other, [new(100, Hours5, resetsAt, IsReached: true)]);
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasUsageNotice);
+            Assert.That(model.UsageNotice!.Kind, Is.EqualTo(AgentUsageNoticeKind.Reached));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task AMessageThatTheLimitRefusedCanWaitForTheReset()
+    {
+        using var ui = new AgentTabPhase5Tests.JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var resetsAt = DateTimeOffset.UtcNow.AddMinutes(72);
+        var (view, window) = Open(model);
+        try
+        {
+            model.Prompt = "オープニングを整えて";
+            await model.SendAsync();
+            LimitTurns(workspace, resetsAt);
+            model.Prompt = "終盤のテンポを上げて";
+            await model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+            HeadlessTestHelpers.Render(8);
+            Capture(window, "usage-reached");
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.UsageNotice, Has.Property("IsReached").True.And.Property("CanChooseModel").True);
+                Assert.That(model.UsageNotice!.Title, Does.Contain("Codex"));
+                Assert.That(model.Diagnostic, Is.Null, "The notice stands for the failure.");
+                Assert.That(Visible<Button>(view, "SendLimited")!.Content, Is.EqualTo(model.UsageNotice.SendLabel));
+            });
+
+            Click(Visible<Button>(view, "SendLimited")!);
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasQueuedMessages);
+            Assert.That(model.Diagnostic, Is.Null);
+            HeadlessTestHelpers.Render(8);
+            Capture(window, "usage-scheduled");
+            var message = model.QueuedMessages.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(message.Text, Is.EqualTo("終盤のテンポを上げて"));
+                Assert.That(message.SendAt, Is.EqualTo(resetsAt));
+                Assert.That(Visible<TextBlock>(view, "SendAtText"), Is.Not.Null);
+                Assert.That(model.Timeline.OfType<AgentUserItem>().Select(item => item.Text), Is.EqualTo(new[] { "オープニングを整えて" }),
+                    "The turn did nothing, so it leaves the thread.");
+                Assert.That(model.UsageNotice, Has.Property("IsReached").True.And.Property("CanSend").False);
+            });
+
+            // Neither the clock nor another message sends it before its time.
+            workspace.Bridge.Failure = null;
+            model.Controller!.SendScheduled();
+            model.Prompt = "字幕を直して";
+            await model.SendAsync();
+            Assert.That((model.QueuedMessages.Count, workspace.Submissions.Count), Is.EqualTo((1, 3)));
+
+            message.SendAt = DateTimeOffset.UtcNow.AddMinutes(-1);
+            model.Controller.SendScheduled();
+            await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning && !model.HasQueuedMessages);
+            Assert.That(workspace.Submissions[^1].Prompt, Is.EqualTo("終盤のテンポを上げて"));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task ATurnThatTheLimitCutOffGoesOnInsteadOfStartingOver()
+    {
+        using var ui = new AgentTabPhase5Tests.JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var resetsAt = DateTimeOffset.UtcNow.AddMinutes(72);
+        LimitTurns(workspace, resetsAt);
+        workspace.Bridge.Script = (request, _) =>
+        {
+            workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "3つ目までつなぎました。"));
+            return Task.CompletedTask;
+        };
+        model.Prompt = "全部のカットをつないで";
+        await model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+
+        await model.SendLimitedAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.QueuedMessages.Single(), Has.Property("Text").EqualTo(AgentStrings.UsageLimitContinue).And.Property("SendAt").EqualTo(resetsAt));
+            Assert.That(model.Timeline.OfType<AgentAssistantItem>().Single().Text, Is.EqualTo("3つ目までつなぎました。"));
+            Assert.That(model.UsageNotice!.CanSend, Is.False, "It waits already.");
+        });
+
+        // Another thread of the project can take the same limit up at once, and the project can be closed before the time comes.
+        model.Controller!.CancelSchedule();
+        Assert.That((model.QueuedMessages.Single().SendAt, model.UsageNotice!.CanSend), Is.EqualTo(((DateTimeOffset?)null, true)));
+    }
+
+    [AvaloniaTest]
+    public async Task OnceTheLimitIsOutOfTheWayTheStoppedMessageCanBeSentAgain()
+    {
+        using var ui = new AgentTabPhase5Tests.JapaneseDock();
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (view, window) = Open(model);
+        try
+        {
+            LimitTurns(workspace, DateTimeOffset.UtcNow.AddSeconds(2));
+            model.Prompt = "終盤のテンポを上げて";
+            await model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { IsReached: true });
+
+            // The user does nothing until the limit has reset.
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { Kind: AgentUsageNoticeKind.Stopped }, TimeSpan.FromSeconds(20));
+            HeadlessTestHelpers.Render(6);
+            Capture(window, "usage-stopped");
+            workspace.Bridge.Failure = null;
+            Click(Visible<Button>(view, "SendLimited")!);
+            await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Submissions.Count == 2 && !model.IsRunning);
+            Assert.Multiple(() =>
+            {
+                Assert.That(workspace.Submissions[^1].Prompt, Is.EqualTo("終盤のテンポを上げて"));
+                Assert.That(model.Timeline.OfType<AgentUserItem>().ToArray(), Has.Length.EqualTo(1));
+                Assert.That(model.UsageNotice, Is.Null);
+            });
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task WhatIsWrittenUnderAReachedLimitCanWaitInANewThreadAndBeSentEarlier()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        var resetsAt = DateTimeOffset.UtcNow.AddDays(2);
+        workspace.Bridge.PlanLimits = [new(100, Week, resetsAt, IsReached: true)];
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Tighten the ending";
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice is { CanSend: true });
+        model.Prompt = "";
+        Assert.That(model.UsageNotice!.CanSend, Is.False, "There is nothing to send.");
+
+        model.Prompt = "Tighten the ending, please";
+        await model.SendLimitedAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.SelectedThread!.Title, Does.Contain("Tighten"));
+            Assert.That(model.Prompt, Is.Null);
+            Assert.That(model.QueuedMessages.Single().SendAt, Is.EqualTo(resetsAt));
+            Assert.That(workspace.Submissions, Is.Empty);
+        });
+
+        // Closing the project leaves the message in the queue, for the user to send.
+        workspace.ThreadSessions.StopTurnsOfProjectsNotLoaded(_ => false, "closed");
+        Assert.That(model.QueuedMessages.Single().SendAt, Is.Null);
+        await model.PromoteQueuedMessageAsync(model.QueuedMessages.Single());
+        Assert.That(workspace.Submissions.Single().Prompt, Is.EqualTo("Tighten the ending, please"));
+    }
+
+    [AvaloniaTest]
+    public async Task AProviderWithoutAPlanShowsNothingAndIsNotAskedAgain()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        model.Prompt = "Hello";
+        await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Runtime.GetUsageLimits(AgentProviderDescriptor.Codex.Id) is not null);
+        model.Prompt = "Hello again";
+        await model.RequestUsageLimitsAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.That((workspace.Bridge.PlanRequests, model.ShowContextMeter, model.HasUsageNotice), Is.EqualTo((1, false, false)));
+
+        // A failure that no limit of a plan stands behind keeps its own card.
+        workspace.Bridge.Failure = request => new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "429 Too many requests");
+        await model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.Diagnostic is not null);
+        Assert.That((model.Diagnostic!.Issue.Kind, model.HasUsageNotice), Is.EqualTo((AgentDiagnosticKind.RateLimited, false)));
+    }
+
+    // The turn of the last message of a run reports these limits.
+    private static async Task RunAsync(AgentTabTestWorkspace workspace, AgentTabViewModel model, AgentUsageLimit[] limits)
+    {
+        workspace.Bridge.Script = (request, _) =>
+        {
+            workspace.Bridge.Emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow, limits));
+            return Task.CompletedTask;
+        };
+        model.Prompt = "Go on";
+        await model.SendAsync();
+        HeadlessTestHelpers.Render(4);
+    }
+
+    private static void LimitTurns(AgentTabTestWorkspace workspace, DateTimeOffset resetsAt)
+        => workspace.Bridge.Failure = request =>
+        {
+            workspace.Bridge.Emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow,
+                [new(100, Hours5, resetsAt, IsReached: true), new(48, Week, resetsAt.AddDays(3))]));
+            return new(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "You've hit your usage limit.", AgentDiagnosticKind.RateLimited);
+        };
+
+    private static T? Visible<T>(Control root, string name) where T : Control
+        => root.GetVisualDescendants().OfType<T>().SingleOrDefault(control => control.Name == name && control.IsEffectivelyVisible);
+
+    private static (AgentTabView View, Window Window) Open(AgentTabViewModel model)
+    {
+        var view = new AgentTabView { DataContext = model };
+        var window = AgentTabViewTests.CreateDockWindow(view, ThemeVariant.Dark, 390, 610);
+        window.Show();
+        HeadlessTestHelpers.Render(5);
+        return (view, window);
+    }
+
+    private static void Close(Window window)
+    {
+        window.Close();
+        HeadlessTestHelpers.Settle();
+    }
+
+    private static void Click(Control control)
+    {
+        FrameClock.SkipMotion(TopLevel.GetTopLevel(control)!);
+        HeadlessTestHelpers.Click(control, move: true, ticks: 4);
+    }
+
+    private static void Capture(Window window, string name)
+    {
+        FrameClock.SkipMotion(window);
+        HeadlessTestHelpers.Render(6);
+        HeadlessCapture.SaveIfRequested(window, string.Empty, name);
+    }
+}

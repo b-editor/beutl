@@ -466,6 +466,8 @@ internal sealed partial class AgentTabViewModel
         Notify(nameof(BackgroundCommands), nameof(Subagents));
         OnTranscriptChanged(null, new PropertyChangedEventArgs(null));
         OnControllerChanged(null, new PropertyChangedEventArgs(null));
+        if (Transcript.LimitedTurnId is not null)
+            _ = RequestUsageLimitsAsync();
         UpdateExports();
     }
 
@@ -610,6 +612,7 @@ internal sealed partial class AgentTabViewModel
         if (e.PropertyName == nameof(AgentThreadController.QueuedMessages))
         {
             NotifyQueue();
+            UpdateUsage();
             return;
         }
         UpdateDiagnostic();
@@ -638,6 +641,8 @@ internal sealed partial class AgentTabViewModel
         else if (e.PropertyName is nameof(AgentThreadTimeline.LiveStatus) or nameof(AgentThreadTimeline.LiveStatusIcon)
                  or nameof(AgentThreadTimeline.ActivityRow))
             SyncLiveStatus();
+        else if (e.PropertyName == nameof(AgentThreadTimeline.LimitedTurnId))
+            UpdateUsage();
         else if (e.PropertyName is { } name)
         {
             Notify(name);

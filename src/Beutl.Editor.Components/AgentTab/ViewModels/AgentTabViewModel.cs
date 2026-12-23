@@ -63,8 +63,13 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _providerProbe.DisposeWith(_subscriptions);
         host.RuntimeSettingsChanged += OnRuntimeSettingsChanged;
         host.Runtime.ComposerSuggestionsChanged += OnComposerSuggestionsChanged;
+        host.Runtime.UsageLimitsChanged += OnUsageLimitsChanged;
+        host.ThreadSessions.UsageNoticeClosed += UpdateUsage;
+        _usageTimer.Tick += (_, _) => UpdateUsage();
         Disposable.Create(() => host.RuntimeSettingsChanged -= OnRuntimeSettingsChanged).DisposeWith(_subscriptions);
         Disposable.Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged).DisposeWith(_subscriptions);
+        Disposable.Create(() => host.Runtime.UsageLimitsChanged -= OnUsageLimitsChanged).DisposeWith(_subscriptions);
+        Disposable.Create(() => host.ThreadSessions.UsageNoticeClosed -= UpdateUsage).DisposeWith(_subscriptions);
         host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
         host.TurnHistoryChanged += OnTurnHistoryChanged;
@@ -114,6 +119,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
                 nameof(ModelPickerTooltip));
             UpdateDiagnostic();
             ResetComposerSuggestions();
+            UpdateUsage();
+            if (HasPromptContent)
+                _ = RequestUsageLimitsAsync();
         }
     }
 
@@ -438,6 +446,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         ClearEscapeStopHint();
         _draftTimer.Stop();
         _draftTimer.Tick -= OnDraftTimerTick;
+        _usageTimer.Stop();
         _ = SaveDraftAsync();
         _sessions.ReleaseNewThreadDraftKey(_newThreadDraftKey, this);
         _newThreadDraftKey = null;
@@ -521,6 +530,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         NotifySendActions();
         NotifyQueue();
         UpdateRevertButtons();
+        UpdateUsage();
     }
 
     private void Post(Action callback) => Dispatcher.UIThread.Post(() =>

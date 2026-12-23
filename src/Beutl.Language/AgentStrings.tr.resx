@@ -436,6 +436,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Kuyruktaki mesajı kaldır</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>Beutl açıkken gönderilir: {0}</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -768,6 +771,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>Biraz bekleyip yeniden deneyin veya başka bir model ya da sağlayıcı seçin.</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>Kullanım sınırı</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>{0} saatlik sınır</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>{0} günlük sınır</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>Haftalık sınır</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}: {1} kullanıldı</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}: {1} doldu</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>Sıfırlanma: {0}</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>Sıfırlanma: {0} ({1} sonra)</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>Son mesaj kullanım sınırında durdu</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>Başka model seç</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>Gönder: {0}</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>Yeniden gönder</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>Kaldığın yerden devam et.</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0} gün {1} sa</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0} sa {1} dk</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0} dk</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>Ajan ayarlarını açın ve Beutl MCP yapılandırmasını kontrol edin.</value>

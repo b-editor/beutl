@@ -313,6 +313,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
         public volatile bool ProviderOpen;
+        // The provider that the session was last opened with.
+        public volatile string? ProviderId;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
         public long LastUsed;
         // The completion source of the automatic idle close that holds Gate now; null when no close does.

@@ -87,7 +87,8 @@ export class CodexEvents {
                 if (!turn.usage.model) turn.reportUsage({ model: defaultModel });
                 active.finished.resolve(status === "interrupted" ? { status: "cancelled" }
                     : status === "completed" ? { status }
-                    : { status: "failed", error: error?.message ?? "Codex turn failed." });
+                    : { status: "failed", error: error?.message ?? "Codex turn failed.",
+                        isUsageLimit: error?.codexErrorInfo === "usageLimitExceeded" });
                 break;
             }
             case "item/agentMessage/delta":

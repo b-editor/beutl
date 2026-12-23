@@ -18,6 +18,11 @@ function captureMentionPrompt(prompt) {
 const message = (method, params, id) => send({ ...(provider === "acp" ? { jsonrpc: "2.0" } : {}), id, method, params });
 const reply = (id, result) => send({ ...(provider === "acp" ? { jsonrpc: "2.0" } : {}), id, result });
 let sessionId = provider + "-saved-session";
+// How much of its plan the provider has used, in percent, with paid usage on top or without. A test that says nothing of it has
+// an account without a plan.
+const planReset = 1_800_000_000;
+const paysForMore = process.env.BEUTL_MOCK_PLAN?.endsWith("+credits") === true;
+let planUsed = process.env.BEUTL_MOCK_PLAN && Number.parseInt(process.env.BEUTL_MOCK_PLAN, 10);
 const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
 let active;
 let turnNumber = 0;
@@ -244,6 +249,19 @@ function codex(frame) {
                 ] }] });
             }
             break;
+        case "account/rateLimits/read": {
+            if (!planUsed) {
+                send({ id, error: { code: -32600, message: "codex account authentication required to read rate limits" } });
+                break;
+            }
+            mark(method);
+            const window = (usedPercent, windowDurationMins, days) => ({ usedPercent, windowDurationMins, resetsAt: planReset + days * 86_400 });
+            const credits = { hasCredits: paysForMore, unlimited: false, balance: "0" };
+            const codex = { limitId: "codex", limitName: null, primary: window(planUsed, 300, 0), secondary: window(31, 10_080, 1), credits };
+            const spark = { limitId: "spark", limitName: "Spark", primary: window(4, 10_080, 1), secondary: null, credits };
+            reply(id, { ordinaryUsageAllowed: planUsed < 100, rateLimits: codex, rateLimitsByLimitId: { codex, spark } });
+            break;
+        }
         case "thread/compact/start": {
             assert.equal(params.threadId, sessionId);
             mark(method);
@@ -275,6 +293,13 @@ function codex(frame) {
             active = { turn: { id: "external-turn-" + ++turnNumber, status: "inProgress" } };
             notify("turn/started", { turn: active.turn });
             reply(id, { turn: active.turn });
+            if (params.input[0].text === "limit reached") {
+                planUsed = 100;
+                const error = { message: "You've hit your usage limit.", codexErrorInfo: "usageLimitExceeded" };
+                notify("error", { error, willRetry: false });
+                notify("turn/completed", { turn: { ...active.turn, status: "failed", error } });
+                break;
+            }
             if (params.input[0].text === "phase3 metrics") {
                 const item = { type: "contextCompaction", id: "compaction-" + turnNumber };
                 notify("item/started", { item });
@@ -463,6 +488,16 @@ function claude(frame) {
             claudeThinkingReply(backgroundPrompt);
             return;
         }
+        if (request.subtype === "get_usage") {
+            assert.equal(request.skip_behaviors, true);
+            if (planUsed) mark("claude get_usage");
+            const window = (utilization, days) => ({ utilization, resets_at: new Date((planReset + days * 86_400) * 1000).toISOString() });
+            respond({ subscription_type: planUsed ? "max" : null, rate_limits_available: !!planUsed, behaviors: null, rate_limits: planUsed ? {
+                five_hour: window(planUsed, 0), seven_day: window(31, 1), seven_day_opus: null, seven_day_sonnet: null,
+                model_scoped: [{ display_name: "Fable", ...window(4, 1) }], extra_usage: { is_enabled: paysForMore },
+            } : null });
+            return;
+        }
         if (request.subtype === "get_context_usage") {
             assert.equal(request.detail, "summary");
             mark("claude get_context_usage");
@@ -532,6 +567,15 @@ function claude(frame) {
         }
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
         claudeMessage("system", { subtype: "init", slash_commands: ["compact", "help"], skills: ["shot-review", "look-chain"] });
+        if (content === "limit reached") {
+            planUsed = 100;
+            const text = "You've hit your 5-hour limit · resets 6:26am (Asia/Tokyo)";
+            claudeMessage("rate_limit_event", { rate_limit_info: { status: "rejected", rateLimitType: "five_hour", resetsAt: planReset } });
+            claudeMessage("assistant", { parent_tool_use_id: null, error: "rate_limit", message: { id: "message-limit", role: "assistant",
+                model: "<synthetic>", content: [{ type: "text", text }] } });
+            claudeMessage("result", { subtype: "success", is_error: true, api_error_status: 429, result: text, user_message_uuids: [frame.uuid] });
+            return;
+        }
         if (content === "leave a command running") {
             claudeBackgroundTask("render", "render-call", "local_bash", "render-preview");
             claudeSays("message-left", "I will report when the render is done.");

@@ -82,6 +82,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentUserQuestionResolved), "userQuestionResolved")]
 [JsonDerivedType(typeof(AgentComposerSuggestionsChanged), "composerSuggestionsChanged")]
 [JsonDerivedType(typeof(AgentBackgroundWorkChanged), "backgroundWorkChanged")]
+[JsonDerivedType(typeof(AgentUsageLimitsChanged), "usageLimitsChanged")]
 [JsonDerivedType(typeof(AgentTurnStarted), "turnStarted")]
 [JsonDerivedType(typeof(AgentTurnPhaseChanged), "turnPhaseChanged")]
 [JsonDerivedType(typeof(AgentTurnUsageUpdated), "turnUsageUpdated")]
@@ -173,6 +174,11 @@ public sealed record AgentBackgroundWorkChanged(
     public bool HasWork => WaitsForTurn || MayGoOn || Running.Count > 0;
 }
 
+// The limits of the plan of the thread's provider (AgentRuntimeManager.GetUsageLimits). Not stored.
+public sealed record AgentUsageLimitsChanged(
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentUsageLimit> Limits)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
 public sealed record AgentTurnStarted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
 {
@@ -222,7 +228,9 @@ public sealed record AgentTurnCompleted(
     AgentContextUsage? ContextUsage = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Error)
+// DiagnosticKind is what the provider says went wrong. Without one, AgentDiagnosticClassifier goes by the text.
+public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Error,
+    AgentDiagnosticKind? DiagnosticKind = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)

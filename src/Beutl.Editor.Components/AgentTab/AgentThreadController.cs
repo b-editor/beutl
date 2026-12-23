@@ -20,6 +20,9 @@ internal sealed partial class AgentThreadController : AgentBindable
     // An event without a turn is about what goes on in the background.
     private readonly ConcurrentQueue<(ActiveTurn? Turn, AgentTimelineEvent Entry)> _pendingTimeline = new();
     private readonly AgentThreadTimeline _transcript;
+    // Runs while a message waits for its time (AgentQueuedMessage.SendAt). It looks at the clock now and then, as a timer set
+    // for that time would stand still while the computer sleeps.
+    private readonly DispatcherTimer _schedule = new(DispatcherPriority.Background, Dispatcher.UIThread) { Interval = TimeSpan.FromSeconds(5) };
     private int _drainScheduled;
     private bool _loadingTimeline;
     private bool _restoringTranscript;
@@ -44,6 +47,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         QueuedMessages = new(_queue);
         PendingPermissions = new(_permissions);
         host.Runtime.BackgroundEventReceived += OnBackgroundEvent;
+        _schedule.Tick += (_, _) => SendScheduled();
     }
 
     public Guid ThreadId { get; }
@@ -61,6 +65,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
     public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
+    public bool HasScheduledMessages => _queue.Any(message => message.SendAt is not null);
     public bool HasBackgroundWork => _host.Runtime.GetBackgroundWork(ThreadId) is not null;
     public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention
         && !HasBackgroundWork;
@@ -286,6 +291,8 @@ internal sealed partial class AgentThreadController : AgentBindable
             foreach (Guid removed in Timeline.Select(item => item.TurnId).OfType<Guid>()
                 .Except(entries.Select(entry => entry.TurnId).OfType<Guid>()))
                 _host.ForgetTurn(removed);
+            // It tells what became of the turn that has left.
+            Diagnostic = null;
             // The rewind is already on disk. Use the project's lifetime from here, so closing the tab that asked for
             // the rewind cannot leave another tab's shared transcript showing the messages that were removed.
             IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
@@ -313,12 +320,27 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         if (!CanSubmit)
             return Task.CompletedTask;
-        if (!IsRunning)
+        if (!IsRunning && !message.IsKeptForLater)
             return _run = RunQueueAsync(message);
 
         _queue.Add(message);
         UpdateQueue();
         return Task.CompletedTask;
+    }
+
+    // Sends the first message whose time has come. While a turn runs, the queue goes on with it afterwards.
+    internal void SendScheduled()
+    {
+        if (CanSubmit && !IsRunning && _queue.FirstOrDefault(message => message is { SendAt: not null, IsKeptForLater: false }) is { } due)
+            _run = RunQueueAsync(due);
+    }
+
+    // The messages stay in the queue, for the user to send.
+    public void CancelSchedule()
+    {
+        foreach (var message in _queue)
+            message.SendAt = null;
+        UpdateQueue();
     }
 
     public bool RemoveQueuedMessage(AgentQueuedMessage message)
@@ -349,6 +371,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         if (!CanManageQueue || IsStopping)
             return;
+        message.SendAt = null;
         if (_active is not { } turn)
         {
             await SubmitAsync(message);
@@ -450,6 +473,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         for (AgentQueuedMessage? next = first; next is not null;)
         {
             var message = next;
+            // Once: one that cannot be sent now goes back into the queue, and waits there for the user.
+            message.SendAt = null;
             message.Editor = _project.ResolveEditor(message);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_project.Lifetime);
             using var liveStatusTick = DispatcherTimer.Run(() =>
@@ -541,7 +566,7 @@ internal sealed partial class AgentThreadController : AgentBindable
 
         return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
             turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null
-                && (turn.PromptPublished || turn.Message.IsContinuation) ? _queue.FirstOrDefault() : null);
+                && (turn.PromptPublished || turn.Message.IsContinuation) ? _queue.FirstOrDefault(message => !message.IsKeptForLater) : null);
     }
 
     // Written after the runtime has written the stopped turn, so the thread shows the reason under it when it loads again,
@@ -650,7 +675,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                 Diagnostic = AgentDiagnosticClassifier.FromFailure(notice.Message, turn.Message.Provider, kind);
                 break;
             case AgentTurnFailed failed:
-                Diagnostic = AgentDiagnosticClassifier.FromFailure(failed.Error, turn.Message.Provider);
+                Diagnostic = AgentDiagnosticClassifier.FromFailure(failed.Error, turn.Message.Provider, failed.DiagnosticKind);
                 NotifyTurnFinished(turn, failed.Timestamp, AgentThreadNotificationKind.Failed);
                 break;
             case AgentTurnCompleted completed:
@@ -670,7 +695,11 @@ internal sealed partial class AgentThreadController : AgentBindable
     private void NotifyActivity(ActiveTurn turn, DateTimeOffset timestamp, AgentThreadNotificationKind kind)
         => _project.NotifyActivity(_host, turn.Message.Editor, ThreadId, _title, timestamp, kind);
 
-    private void UpdateQueue() => Notify(nameof(QueuedMessages));
+    private void UpdateQueue()
+    {
+        _schedule.IsEnabled = !_closed && HasScheduledMessages;
+        Notify(nameof(QueuedMessages));
+    }
 
     private void PublishState()
     {

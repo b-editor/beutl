@@ -436,6 +436,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Gỡ tin nhắn đang chờ</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>Gửi lúc {0} khi Beutl đang chạy</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -768,6 +771,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>Hãy đợi một lát rồi thử lại, hoặc chọn mô hình hay nhà cung cấp khác.</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>Giới hạn sử dụng</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>Giới hạn {0} giờ</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>Giới hạn {0} ngày</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>Giới hạn hằng tuần</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}: đã dùng {1}</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}: {1} đã hết</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>Đặt lại: {0}</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>Đặt lại: {0} (sau {1})</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>Tin nhắn gần nhất đã dừng do giới hạn sử dụng</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>Chọn mô hình khác</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>Gửi lúc {0}</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>Gửi lại</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>Hãy tiếp tục từ chỗ đã dừng.</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0} ngày {1} giờ</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0} giờ {1} phút</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0} phút</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>Hãy mở cài đặt Tác nhân và kiểm tra cấu hình Beutl MCP.</value>

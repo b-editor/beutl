@@ -976,6 +976,9 @@
           "$ref": "#/$defs/AgentBackgroundWorkChanged"
         },
         {
+          "$ref": "#/$defs/AgentUsageLimitsChanged"
+        },
+        {
           "$ref": "#/$defs/AgentTurnStarted"
         },
         {
@@ -1436,6 +1439,23 @@
         "error": {
           "type": "string"
         },
+        "diagnosticKind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "cliMissing",
+            "authRequired",
+            "outdatedCli",
+            "rateLimited",
+            "mcpUnavailable",
+            "sessionUnavailable",
+            "generic",
+            null
+          ],
+          "default": null
+        },
         "threadId": {
           "type": "string",
           "format": "uuid"
@@ -1724,6 +1744,82 @@
         "type",
         "toolCallId",
         "surfaceId",
+        "threadId",
+        "timestamp"
+      ]
+    },
+    "AgentUsageLimitsChanged": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "usageLimitsChanged"
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "usedPercent": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+              },
+              "windowMinutes": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": null
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "default": null
+              },
+              "model": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "isReached": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "required": [
+              "usedPercent"
+            ]
+          }
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "limits",
         "threadId",
         "timestamp"
       ]

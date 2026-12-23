@@ -3,12 +3,12 @@ import { isAbsolute } from "node:path";
 import { AcpAdapter } from "./acp.js";
 import { ClaudeAdapter } from "./claude.js";
 import { CodexAdapter } from "./codex.js";
-import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TimelineEvent, type TurnRequest, type TurnResult, Turn, errorMessage, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TimelineEvent, type TurnRequest, type TurnResult, type UsageLimit, Turn, errorMessage, withTimeout } from "./protocol.js";
 
 type Command =
     | { method: "ping" | "shutdown" }
     | { method: "models/list"; params: ModelListOptions }
-    | { method: "suggestions/list"; params: SuggestionListOptions }
+    | { method: "suggestions/list" | "limits/read"; params: SuggestionListOptions }
     | { method: "session/open"; params: SessionOptions }
     | { method: "session/setMode"; params: { threadId: string; mode: PermissionMode } }
     | { method: "session/setModel"; params: { threadId: string; model?: string; reasoningEffort?: string } }
@@ -51,6 +51,8 @@ export async function handleCommand(commandJson: string): Promise<string> {
             return JSON.stringify(await listModels(command.params));
         case "suggestions/list":
             return JSON.stringify(await listSuggestions(command.params));
+        case "limits/read":
+            return JSON.stringify(await readLimits(command.params));
         case "session/open": {
             const { session, reused } = await openSession(command.params);
             return JSON.stringify({ externalSessionId: session.externalId, isNewSession: !reused });
@@ -134,6 +136,11 @@ async function listSuggestions(options: SuggestionListOptions): Promise<Composer
         adapter => !(adapter instanceof ClaudeAdapter), adapter => adapter.listSuggestions());
 }
 
+async function readLimits(options: SuggestionListOptions): Promise<UsageLimit[]> {
+    return await listFromProvider(options, "The agent did not report its usage limits.",
+        () => true, async adapter => await adapter.readLimits?.() ?? []);
+}
+
 // Asks the thread's open session when it can answer, and otherwise a discovery adapter that sends no prompt.
 async function listFromProvider<T>(
     { threadId, ...provider }: SuggestionListOptions,
@@ -155,6 +162,7 @@ function discoveryAdapter(provider: Omit<SuggestionListOptions, "threadId">) {
         options: { ...provider, threadId: randomUUID(), permissionMode: "supervised", mcpServers: [] },
         saveSessionId: () => {},
         publishSuggestions: () => {},
+        publishLimits: () => {},
         publishLate: () => {},
         publishBackgroundWork: () => {},
         disconnected: () => {},
@@ -224,6 +232,7 @@ class Session {
             publishSuggestions: (suggestions: ComposerSuggestion[]) => {
                 if (!this.closing) this.emit({ type: "composerSuggestionsChanged", suggestions });
             },
+            publishLimits: (limits: UsageLimit[]) => this.emit({ type: "usageLimitsChanged", limits }),
             publishLate: (event: TimelineEvent, turnId: string) => this.emit(event, turnId),
             publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean) =>
                 this.emit({ type: "backgroundWorkChanged", running, waitsForTurn, mayGoOn }),
@@ -314,7 +323,8 @@ class Session {
             switch (result.status) {
                 case "completed": turn.emit({ type: "turnCompleted", durationMs: turn.durationMs,
                     contextUsage: turn.contextUsage, ...turn.usage }); break;
-                case "failed": turn.emit({ type: "turnFailed", error: result.error }); break;
+                case "failed": turn.emit({ type: "turnFailed", error: result.error,
+                    diagnosticKind: result.isUsageLimit ? "rateLimited" : undefined }); break;
                 case "cancelled": turn.emit({ type: "turnCancelled" }); break;
             }
         }
