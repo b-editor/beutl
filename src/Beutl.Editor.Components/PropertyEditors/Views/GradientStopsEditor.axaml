@@ -38,7 +38,8 @@
                     Spacing="4">
             <Button Width="37"
                     Height="37"
-                    Click="Delete_Click">
+                    Click="Delete_Click"
+                    IsEnabled="{Binding Stops.Value.Count, Converter={x:Static local:GradientStopsEditor.CanDeleteStop}}">
                 <icons:FluentIcon FontSize="16" Icon="Delete" />
             </Button>
 

@@ -161,6 +161,64 @@ public sealed class GradientStopDragTests
         }
     }
 
+    // The button next to the color button deletes as the menu does, and leaves the color button on a stop that exists.
+    [AvaloniaTest]
+    [TestCase(0, 0)]
+    [TestCase(1, 1)]
+    [TestCase(2, 1)]
+    public void Deleting_the_selected_stop_with_the_button_selects_its_neighbour(int deleted, int selected)
+    {
+        var brush = new LinearGradientBrush();
+        brush.GradientStops.Add(new GradientStop(Colors.Red, 0f));
+        brush.GradientStops.Add(new GradientStop(Colors.Lime, 0.5f));
+        brush.GradientStops.Add(new GradientStop(Colors.Blue, 1f));
+        var shape = new RectShape { Fill = { Value = brush } };
+        using var history = new HistoryScope(shape);
+        (PropertyEditorViewModel viewModel, Control editor) = CreateControl(
+            new EnginePropertyAdapter<ICoreList<GradientStop>>(brush.GradientStops, brush));
+        viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History)));
+        var window = new Window { Content = editor, Width = 400, Height = 600 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            GradientStopsSlider slider = editor.GetVisualDescendants().OfType<GradientStopsSlider>().Single();
+            SimpleColorPickerButton colorButton = editor.GetVisualDescendants().OfType<SimpleColorPickerButton>().Single();
+            Button delete = colorButton.GetVisualParent()!.GetVisualChildren().OfType<Button>().Single();
+            slider.SelectedStop = slider.Stops![deleted];
+            HeadlessTestHelpers.Render(3);
+
+            HeadlessTestHelpers.Click(delete, move: true);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(brush.GradientStops, Has.Count.EqualTo(2));
+                Assert.That(slider.SelectedStop, Is.Not.Null);
+                Assert.That(slider.Stops!.IndexOf(slider.SelectedStop!), Is.EqualTo(selected));
+                Assert.That(delete.IsEffectivelyEnabled, Is.False, "Two stops are the fewest a gradient keeps.");
+                Assert.That(colorButton.IsEffectivelyEnabled, Is.True);
+            });
+
+            HeadlessTestHelpers.Click(colorButton, move: true);
+            HeadlessTestHelpers.Render(3);
+            SimpleColorPicker picker = window.GetVisualDescendants().OfType<SimpleColorPicker>().Single();
+            TextBox hex = picker.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "HexBox");
+            hex.Focus();
+            hex.SelectAll();
+            window.KeyTextInput("#FFFF00");
+            HeadlessTestHelpers.Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "AcceptButton"), move: true);
+            HeadlessTestHelpers.Render(3);
+
+            Assert.That(brush.GradientStops[selected].Color.Value, Is.EqualTo(Colors.Yellow));
+        }
+        finally
+        {
+            window.Close();
+            viewModel.Dispose();
+        }
+    }
+
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]

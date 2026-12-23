@@ -21,6 +21,9 @@ namespace Beutl.Controls.PropertyEditors;
 
 public partial class GradientStopsSlider : TemplatedControl
 {
+    // A gradient keeps at least this many stops.
+    internal const int MinimumStopCount = 2;
+
     private readonly CompositeDisposable _disposables = [];
     private Rectangle? _backgroundElement;
     private ItemsControl? _itemsControl;
@@ -375,26 +378,32 @@ public partial class GradientStopsSlider : TemplatedControl
                 {
                     if (s is FAMenuFlyoutItem { Tag: GradientStop obj } menu)
                     {
-                        int index = Stops.IndexOf(obj);
-                        Deleted?.Invoke(this, (index, obj));
-
-                        // Only once it is gone: a host refuses the delete for an element it cannot edit.
-                        if (ReferenceEquals(SelectedStop, obj) && !Stops.Contains(obj))
-                        {
-                            SelectedStop = Stops.Count > 0 ? Stops[Math.Clamp(index, 0, Stops.Count - 1)] : null;
-                        }
-
+                        DeleteStop(obj);
                         menu.Tag = null;
                     }
                 };
                 _menuFlyout.ItemsSource = new[] { _deleteMenuItem };
             }
 
-            if (hovered != null && Stops.Count > 2)
+            if (hovered != null && Stops.Count > MinimumStopCount)
             {
                 _deleteMenuItem.Tag = hovered;
                 _menuFlyout.ShowAt(this, true);
             }
+        }
+    }
+
+    // What the delete menu does, also for a host's own delete button.
+    internal void DeleteStop(GradientStop stop)
+    {
+        if (Stops is not { Count: > MinimumStopCount } || Stops.IndexOf(stop) is var index && index < 0) return;
+
+        Deleted?.Invoke(this, (index, stop));
+
+        // Only once it is gone: a host refuses the delete for an element it cannot edit.
+        if (ReferenceEquals(SelectedStop, stop) && !Stops.Contains(stop))
+        {
+            SelectedStop = Stops.Count > 0 ? Stops[Math.Clamp(index, 0, Stops.Count - 1)] : null;
         }
     }
 
