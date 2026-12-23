@@ -307,7 +307,7 @@ internal sealed partial class HtmlCompositionSync
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
         /// <summary>
-        /// The file that each clip whose picture Beutl draws named when the page was last asked where it puts it, by the id of the clip.
+        /// The file that the picture of each clip was laid out for, for the pictures that Beutl draws, by the id of the clip.
         /// </summary>
         public Dictionary<string, string?> LaidOut { get; set; } = new(StringComparer.Ordinal);
 

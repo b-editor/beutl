@@ -1200,6 +1200,42 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_video_whose_speed_a_person_is_changing_takes_another_file_and_its_place_after_that_is_written()
+    {
+        AddPhoto(Composition.Replace(
+            "</div>", """<video id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="4"></video></div>"""));
+        SourceVideo video = At("photo").Objects.OfType<SourceVideo>().Single();
+        string FileOf() => Path.GetFileName(video.Source.Value!.Uri.LocalPath);
+        float ScaleOf() => ((TransformGroup)video.Transform.Value!).Children.OfType<ScaleTransform>().Single().ScaleX.Value;
+
+        video.Speed.Value = 50f;
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That((FileOf(), ScaleOf()), Is.EqualTo(("photo.png", 250f)), "the file and the place go together");
+
+        _sync!.Flush();
+        ReadPhoto();
+
+        Assert.That((FileOf(), ScaleOf(), video.Speed.Value), Is.EqualTo(("b.png", 50f, 50f)));
+    }
+
+    [Test]
+    public void A_picture_that_the_page_could_not_be_asked_about_is_asked_about_when_the_file_changes_again()
+    {
+        FakePages pages = AddPhoto();
+        pages.Fails = true;
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"));
+
+        pages.Fails = false;
+        File.WriteAllText(_file, Text.Replace("Intro</section>", "Opening</section>"));
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
     public void A_picture_whose_change_of_file_was_undone_is_laid_out_for_the_next_file()
     {
         AddPhoto();
@@ -2563,7 +2599,11 @@ public sealed class HtmlCompositionSyncTests
 
         public List<(double Seconds, string Id)> Asked { get; } = [];
 
-        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(this);
+        /// <summary>Whether the page cannot be opened, as when a script of it never ends.</summary>
+        public bool Fails { get; set; }
+
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
+            => Fails ? throw new HtmlPageException("The page did not answer.") : new Page(this);
 
         private sealed class Page(FakePages owner) : IHtmlPage
         {
