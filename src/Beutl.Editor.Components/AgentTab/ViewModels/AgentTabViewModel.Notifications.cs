@@ -8,30 +8,54 @@ internal sealed partial class AgentTabViewModel
     private readonly HashSet<Guid> _notifiedThreads = [];
     private readonly ReactivePropertySlim<string> _header = new(AgentStrings.Title);
     private Guid? _viewedThread;
+    // The views of the tab whose window is the one in use. A tab that moves to another window has two views for a moment.
+    // Null until a view shows the tab: a tab that never had one, as in a test, counts as shown.
+    private HashSet<object>? _viewsInUse;
 
     public bool HasBackgroundThreadActivity => _threadRows.Any(row => !row.IsSelected && (row.NeedsAttention || row.IsUnread));
 
+    // Whether the user can be looking at the tab. A selected tab stays selected while the user is in another window or
+    // another app, and while its editor is not the one shown.
+    private bool IsInSight => IsSelected.Value && _viewsInUse is not { Count: 0 };
+
+    internal void SetViewInUse(object view, bool inUse)
+    {
+        if (_disposed)
+            return;
+        bool wasInSight = IsInSight;
+        _viewsInUse ??= [];
+        if (inUse)
+            _viewsInUse.Add(view);
+        else
+            _viewsInUse.Remove(view);
+        if (IsInSight != wasInSight)
+            UpdateSight();
+    }
+
     private void OnTabSelectionChanged(bool selected)
     {
-        if (!Dispatcher.UIThread.CheckAccess())
-        {
-            Post(() => OnTabSelectionChanged(IsSelected.Value));
-            return;
-        }
+        if (Dispatcher.UIThread.CheckAccess())
+            UpdateSight();
+        else
+            Post(UpdateSight);
+    }
 
+    private void UpdateSight()
+    {
         UpdateThreadViewer();
-        if (selected)
-        {
-            _notifiedThreads.Clear();
-            _header.Value = AgentStrings.Title;
-            if (_viewedThread is { } threadId)
-                _ = _sessions.MarkReadAsync(_host.Runtime, threadId, _lifetime.Token);
-        }
+        if (!IsInSight)
+            return;
+
+        _notifiedThreads.Clear();
+        _header.Value = AgentStrings.Title;
+        // Coming back to the window happens often, and a thread with nothing new needs no write.
+        if (_viewedThread is { } threadId && _selectedThread is not { IsUnread: false })
+            _ = _sessions.MarkReadAsync(_host.Runtime, threadId, _lifetime.Token);
     }
 
     private void UpdateThreadViewer()
     {
-        Guid? next = !_disposed && IsSelected.Value ? _controller?.ThreadId : null;
+        Guid? next = !_disposed && IsInSight ? _controller?.ThreadId : null;
         if (_viewedThread == next)
             return;
 
@@ -44,7 +68,7 @@ internal sealed partial class AgentTabViewModel
 
     private void OnActivityNotified(Guid threadId)
     {
-        if (!IsSelected.Value)
+        if (!IsInSight)
         {
             _notifiedThreads.Add(threadId);
             UpdateNotificationHeader();
@@ -53,7 +77,7 @@ internal sealed partial class AgentTabViewModel
 
     private void UpdateNotificationHeader()
     {
-        if (_notifiedThreads.Count == 0 || IsSelected.Value)
+        if (_notifiedThreads.Count == 0 || IsInSight)
             _header.Value = AgentStrings.Title;
         else
         {

@@ -1259,7 +1259,7 @@
     <value>In-app notifications</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Show approvals, questions, and turn results from background threads.</value>
+    <value>Show approvals, questions, and turn results from threads that are out of sight, also while you use another app.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Notification sound</value>

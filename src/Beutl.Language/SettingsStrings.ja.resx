@@ -1255,7 +1255,7 @@
     <value>アプリ内通知</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>バックグラウンドのスレッドの承認依頼、質問、ターンの結果を表示します。</value>
+    <value>見えていないスレッドの承認依頼、質問、ターンの結果を表示します。ほかのアプリを使っている間も対象です。</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>通知音</value>

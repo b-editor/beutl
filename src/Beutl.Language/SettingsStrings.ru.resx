@@ -1109,7 +1109,7 @@
     <value>Уведомления в приложении</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Показывать подтверждения, вопросы и результаты ходов из фоновых диалогов.</value>
+    <value>Показывать подтверждения, вопросы и результаты ходов из диалогов, которых сейчас не видно, в том числе когда вы работаете в другом приложении.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Звук уведомления</value>

@@ -1109,7 +1109,7 @@
     <value>Uygulama içi bildirimler</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Arka plan konuşmalarındaki onayları, soruları ve tur sonuçlarını göster.</value>
+    <value>Görünmeyen konuşmalardaki onayları, soruları ve tur sonuçlarını, başka bir uygulama kullanırken de göster.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Bildirim sesi</value>

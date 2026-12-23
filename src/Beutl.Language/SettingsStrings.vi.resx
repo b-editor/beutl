@@ -1109,7 +1109,7 @@
     <value>Thông báo trong ứng dụng</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Hiện các phê duyệt, câu hỏi và kết quả lượt từ các cuộc trò chuyện chạy nền.</value>
+    <value>Hiện các phê duyệt, câu hỏi và kết quả lượt từ các cuộc trò chuyện không hiển thị trước mắt, kể cả khi bạn dùng ứng dụng khác.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Âm thanh thông báo</value>

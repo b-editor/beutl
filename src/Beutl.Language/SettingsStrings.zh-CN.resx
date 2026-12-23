@@ -1189,7 +1189,7 @@
     <value>应用内通知</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>显示后台会话的审批请求、问题和执行结果。</value>
+    <value>显示当前看不到的会话的审批请求、问题和执行结果，使用其他应用时也会显示。</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>通知声音</value>

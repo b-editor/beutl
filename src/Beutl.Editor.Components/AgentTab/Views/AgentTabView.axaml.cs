@@ -17,6 +17,8 @@ internal sealed partial class AgentTabView : UserControl
     private const double WideLayoutThreshold = 550;
     private bool _escapePressed;
     private AgentTabViewModel? _focusModel;
+    private AgentTabViewModel? _shownModel;
+    private IDisposable? _windowActivity;
 
     public AgentTabView()
     {
@@ -24,6 +26,7 @@ internal sealed partial class AgentTabView : UserControl
         AddHandler(KeyDownEvent, OnShortcutKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnShortcutKeyUp, RoutingStrategies.Tunnel, handledEventsToo: true);
         LostFocus += (_, _) => _escapePressed = false;
+        AgentViewModelTracker.Track<AgentTabViewModel>(this, WatchWindow);
         Composer.PropertyChanged += (_, change) =>
         {
             if (change.Property == IsVisibleProperty && Composer.IsVisible)
@@ -38,6 +41,17 @@ internal sealed partial class AgentTabView : UserControl
         base.OnPropertyChanged(change);
         if (change.Property == BoundsProperty)
             Classes.Set("wide", Bounds.Width >= WideLayoutThreshold);
+    }
+
+    // Tells the tab whether the window that shows it is the one in use. The view leaves the window when its editor does.
+    private void WatchWindow(AgentTabViewModel? model)
+    {
+        _windowActivity?.Dispose();
+        _windowActivity = null;
+        _shownModel?.SetViewInUse(this, false);
+        _shownModel = model;
+        if (model is not null && TopLevel.GetTopLevel(this) is WindowBase window)
+            _windowActivity = window.GetObservable(WindowBase.IsActiveProperty).Subscribe(active => model.SetViewInUse(this, active));
     }
 
     protected override async void OnLoaded(RoutedEventArgs e)
