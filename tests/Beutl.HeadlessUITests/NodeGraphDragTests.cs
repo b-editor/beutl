@@ -523,6 +523,49 @@ public class NodeGraphDragTests
         });
     }
 
+    // The delete takes the dragged node's view off the screen, which ends the drag's edit session while it runs.
+    [AvaloniaTest]
+    [TestCase(1)]
+    [TestCase(2)]
+    public void Delete_during_a_drag_removes_the_selected_nodes_and_ends_the_drag(int selected)
+    {
+        var first = new ExpressionNode { Position = { Value = (20, 40) } };
+        var second = new ExpressionNode { Position = { Value = (20, 260) } };
+        using var scope = PortScope.Create(first, second);
+        foreach (GraphNodeViewModel node in scope.Model.Nodes.Take(selected))
+            node.IsSelected.Value = true;
+        Border handle = scope.NodeView(first).FindControl<Border>("handle")!;
+        Point start = handle.TranslatePoint(new Point(handle.Bounds.Width / 2, handle.Bounds.Height / 2), scope.Window)!.Value;
+        Point end = start + new Vector(60, 30);
+
+        scope.Window.MouseMove(start);
+        scope.Window.MouseDown(start, MouseButton.Left);
+        scope.Window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+        HeadlessTestHelpers.Render(3);
+        Assert.That(scope.History.IsEditing, Is.True, "The drag must hold an edit session.");
+
+        scope.Window.KeyPress(Key.Delete, RawInputModifiers.LeftMouseButton, PhysicalKey.Delete, null);
+        scope.Window.KeyRelease(Key.Delete, RawInputModifiers.LeftMouseButton, PhysicalKey.Delete, null);
+        HeadlessTestHelpers.Render(3);
+        scope.Window.MouseUp(end, MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Graph.Nodes, Is.EqualTo(new GraphNode[] { first, second }.Skip(selected)));
+            Assert.That(scope.History.IsEditing, Is.False);
+            Assert.That(scope.History.UndoCount, Is.EqualTo(1));
+            Assert.That(scope.History.PeekUndo()!.Name, Is.EqualTo("CommandNames.RemoveNode"));
+        });
+        scope.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.Graph.Nodes, Is.EqualTo(new GraphNode[] { first, second }));
+            Assert.That(first.Position.Value, Is.EqualTo((20d, 40d)), "The move the delete gave up is not kept.");
+            Assert.That(second.Position.Value, Is.EqualTo((20d, 260d)));
+        });
+    }
+
     [AvaloniaTest]
     [TestCase(0.5)]
     [TestCase(1.5)]

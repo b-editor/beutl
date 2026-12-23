@@ -166,6 +166,9 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
         GraphNodeViewModel[] removable = [.. nodes.Where(node => node.Delete.CanExecute())];
         if (removable.Length == 0) return false;
 
+        // As Undo does. The delete takes the dragged node off the screen, which would confirm its move halfway through.
+        EditorContext.GetService<HistoryManager>()?.TryCancelGesture();
+
         if (removable.Length == 1)
             removable[0].Delete.Execute();
         else
