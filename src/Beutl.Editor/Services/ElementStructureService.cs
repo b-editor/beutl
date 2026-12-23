@@ -32,12 +32,12 @@ internal sealed class ElementStructureService : IElementStructureService
         Element[] editable = RemovableElements(scene, elements);
         if (editable.Length == 0) return;
 
-        _historyManager.ExecuteInTransaction(() =>
-        {
-            RippleHelper.RemoveAndShiftAfter(scene, editable, ripple, scene.RemoveChild);
+        _historyManager.CommitPendingUnlessJoined();
+        RippleHelper.RemoveAndShiftAfter(scene, editable, ripple, scene.RemoveChild);
 
-            scene.RemoveElementsFromGroups(editable.Select(e => e.Id.Value).ToArray());
-        }, CommandNames.DeleteElement);
+        scene.RemoveElementsFromGroups(editable.Select(e => e.Id.Value).ToArray());
+
+        _historyManager.CommitUnlessJoined(CommandNames.DeleteElement);
     }
 
     public void Split(Scene scene, IReadOnlyList<Element> targets, MediaTime at)
@@ -158,19 +158,19 @@ internal sealed class ElementStructureService : IElementStructureService
         ids = FilterStrandingIds(scene, FilterUnlockedIds(scene, ids));
         if (ids.Count == 0 || (ids.Count < 2 && !IsAnyGrouped(scene, ids))) return;
 
-        _historyManager.ExecuteInTransaction(() =>
-        {
-            // Remove ids from existing groups first — with a single id this acts as
-            // "ungroup this element".
-            scene.RemoveElementsFromGroups(ids);
+        _historyManager.CommitPendingUnlessJoined();
+        // Remove ids from existing groups first — with a single id this acts as
+        // "ungroup this element".
+        scene.RemoveElementsFromGroups(ids);
 
-            if (ids.Count >= 2)
-            {
-                // The ids were just taken out of every group, so no group can already equal the new one.
-                ImmutableHashSet<Guid> newGroup = [.. ids];
-                scene.Groups.Add(newGroup);
-            }
-        }, CommandNames.GroupElements);
+        if (ids.Count >= 2)
+        {
+            // The ids were just taken out of every group, so no group can already equal the new one.
+            ImmutableHashSet<Guid> newGroup = [.. ids];
+            scene.Groups.Add(newGroup);
+        }
+
+        _historyManager.CommitUnlessJoined(CommandNames.GroupElements);
     }
 
     public void Ungroup(Scene scene, IReadOnlyCollection<Guid> ids)
@@ -178,11 +178,12 @@ internal sealed class ElementStructureService : IElementStructureService
         ArgumentNullException.ThrowIfNull(scene);
         ArgumentNullException.ThrowIfNull(ids);
         ids = FilterStrandingIds(scene, FilterUnlockedIds(scene, ids));
-        // A call with nothing to do opens no transaction, which would commit what is pending.
+        // A call with nothing to do leaves what is pending alone.
         if (!IsAnyGrouped(scene, ids)) return;
 
-        _historyManager.ExecuteInTransaction(
-            () => scene.RemoveElementsFromGroups(ids), CommandNames.UngroupElements);
+        _historyManager.CommitPendingUnlessJoined();
+        scene.RemoveElementsFromGroups(ids);
+        _historyManager.CommitUnlessJoined(CommandNames.UngroupElements);
     }
 
     private static bool IsAnyGrouped(Scene scene, IReadOnlyCollection<Guid> ids)

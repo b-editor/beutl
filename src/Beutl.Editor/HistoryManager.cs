@@ -344,6 +344,10 @@ public sealed partial class HistoryManager : IDisposable
             Commit(name, expression);
     }
 
+    // Ahead of a service's edit, so that an edit still pending keeps an entry of its own. An isolated transaction would
+    // do the same, but nothing the edit removes from the screen could end its open edit session inside one.
+    internal void CommitPendingUnlessJoined() => CommitUnlessJoined(name: null, expression: null);
+
     public void Rollback()
     {
         ThrowIfDisposed();
