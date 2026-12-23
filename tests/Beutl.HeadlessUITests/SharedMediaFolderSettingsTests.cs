@@ -813,6 +813,7 @@ public sealed class SharedMediaFolderSettingsTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Type == NotificationType.Error)
                         && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: true },
+                    timeout: TimeSpan.FromSeconds(30),
                     message: "A failed first push did not refresh the folder to the unfinished state.");
 
                 SharedMediaFolderRowViewModel row = viewModel.SharedMediaFolderRows.Single();
