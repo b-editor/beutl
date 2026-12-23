@@ -95,6 +95,26 @@ internal sealed partial class HtmlCompositionSync
         return all;
     }
 
+    /// <summary>
+    /// Reads each composition that was added and waits for its first reading, which comes after a moment: for a host that saves the scene
+    /// as soon as it is edited, so that the file of the scene remembers what was read.
+    /// </summary>
+    /// <remarks>Run it where the scene may be changed, as the host's <see cref="IHtmlCompositionHost.Invoke"/> does.</remarks>
+    public void ReadAdded()
+    {
+        ThrowIfDisposed();
+        string[] added;
+        lock (_gate)
+        {
+            added = [.. _reloadPaths.Where(path => _placements.TryGetValue(path, out Placement? placement) && placement.LastText is null)];
+        }
+
+        foreach (string path in added)
+        {
+            ReconcileCore(path, force: false, historyName: null);
+        }
+    }
+
     private HtmlCompositionChanges ReconcileCore(string path, bool force, string? historyName)
     {
         // A composition that has no element in the scene is not followed, and what happens to its file does not bring it back.

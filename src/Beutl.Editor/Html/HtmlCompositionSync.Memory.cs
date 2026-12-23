@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Beutl.Media;
 
@@ -30,11 +31,11 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // What the scene remembers of the last reading is what the next one compares with. Where it remembers nothing, the placement keeps
-    // what it has, which is nothing for one that has not read its file.
+    // What the scene remembers of the last reading is what the next one compares with. The file of a scene that an earlier version of
+    // Beutl saved remembers nothing, and what was read first since it was opened is the closest to what its elements follow.
     private void TakeReading(Placement placement)
     {
-        if (_scene.SourceParts.ReadingOf(placement.Path) is not { } json)
+        if ((_scene.SourceParts.ReadingOf(placement.Path) ?? placement.FirstReading) is not { } json)
         {
             return;
         }
@@ -62,21 +63,31 @@ internal sealed partial class HtmlCompositionSync
 
         placement.Defaults = new Dictionary<string, JsonElement>(defaults, StringComparer.Ordinal);
         placement.PageLength = reading.PageLength is { } flicks ? new MediaTime(flicks) : null;
+        placement.Deferred = reading.Deferred ?? [];
     }
 
-    // While an edit of the file is skipped, the scene goes on remembering the older reading, so that what was skipped is not taken to
-    // be up to date when the project is opened again.
     private void RememberReading(Placement placement)
     {
-        if (placement.HasSkippedEdits || !IsFollowed(placement))
+        if (!IsFollowed(placement))
         {
             return;
         }
 
-        var reading = new SceneReading(placement.Raw, placement.Defaults, placement.PageLength?.Flicks);
-        _scene.SourceParts.Remember(placement.Path, JsonSerializer.SerializeToNode(reading, s_readingOptions));
+        var reading = new SceneReading(
+            placement.Raw,
+            placement.Defaults,
+            placement.PageLength?.Flicks,
+            placement.Deferred.Count > 0 ? placement.Deferred : null);
+        JsonNode json = JsonSerializer.SerializeToNode(reading, s_readingOptions)!;
+        placement.FirstReading ??= json;
+        _scene.SourceParts.Remember(placement.Path, json);
     }
 
-    // The length of the page is in flicks.
-    private sealed record SceneReading(Dictionary<string, ClipRaw> Raw, Dictionary<string, JsonElement> Defaults, long? PageLength);
+    // The length of the page is in flicks. Deferred holds, by the id of the element, what each element that a lock kept from taking the
+    // file was last given, which it is compared with once it is unlocked, whether the project was closed since or not.
+    private sealed record SceneReading(
+        Dictionary<string, ClipRaw> Raw,
+        Dictionary<string, JsonElement> Defaults,
+        long? PageLength,
+        Dictionary<Guid, DeferredEdit>? Deferred);
 }

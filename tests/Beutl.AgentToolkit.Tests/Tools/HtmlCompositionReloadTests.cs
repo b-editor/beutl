@@ -6,6 +6,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Audio;
+using Beutl.Editor.Html;
 using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -181,6 +182,44 @@ public sealed class HtmlCompositionReloadTests
         Reload();
 
         AssertFirstEditIsThere("after the 2nd call");
+    }
+
+    [Test]
+    public void A_scene_that_an_earlier_version_saved_keeps_what_the_first_call_read_through_the_next_one()
+    {
+        PlaceAndSave();
+        // The scene file of an earlier version does not say what was read of the composition.
+        string path = _session.Scene.Uri!.LocalPath;
+        JsonObject scene = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.That(scene.Remove("SourceReadings"), Is.True);
+        File.WriteAllText(path, scene.ToJsonString());
+        Reopen();
+        WriteFirstEdit();
+
+        Reload();
+        AssertFirstEditIsThere("after the 1st call");
+        Reload();
+
+        AssertFirstEditIsThere("after the 2nd call");
+    }
+
+    [Test]
+    public void An_element_that_was_locked_since_it_was_saved_follows_the_file_after_the_user_reads_the_scene_again()
+    {
+        PlaceAndSave();
+        WritePage("Hi", "a.mp3", "4", SavedClips);
+        Reload();
+        _session.Invoke(() => Named("three").IsLocked.Value = true);
+        WritePage("Hey", "a.mp3", "4", SavedClips);
+        HtmlCompositionSync sync = HtmlCompositionSync.For(_session.Scene)!;
+        _session.Invoke(() => sync.ReconcileAll());
+        Assert.That(TitleOf("three"), Is.EqualTo("Hi"), "a locked element is left as it is");
+
+        // The user's own Read again puts it back as it was saved, which is not locked and with the first text.
+        SceneReload.FromDisk(_session, _session.Scene.Uri!, honorLocks: false);
+        _session.Invoke(() => sync.ReconcileAll());
+
+        Assert.That(TitleOf("three"), Is.EqualTo("Hey"));
     }
 
     [Test]

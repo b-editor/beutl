@@ -326,6 +326,7 @@ public partial class EditViewModel
                     return;
                 }
 
+                ReadAddedHtmlCompositions();
                 // Another writer's change to these files waits for the user; the edits stay unsaved meanwhile.
                 IReadOnlyList<string> files = AutoSaveService.FilesToWrite(list);
                 if (!MaySaveOver(files))

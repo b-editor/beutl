@@ -59,6 +59,20 @@ public sealed partial class EditViewModel
         }
     }
 
+    // A composition that an edit added is read before that edit is saved, so that the file of the scene remembers what was read of it
+    // also when nothing else is done before the project is closed.
+    private void ReadAddedHtmlCompositions()
+    {
+        try
+        {
+            _htmlCompositions?.ReadAdded();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Reading the added HTML compositions of scene ({SceneId}) failed.", SceneId);
+        }
+    }
+
     private sealed class HtmlCompositionHost(EditViewModel editor) : IHtmlCompositionHost
     {
         public bool AutoAdjustDuration

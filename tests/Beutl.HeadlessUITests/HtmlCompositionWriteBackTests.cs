@@ -253,6 +253,31 @@ public sealed class HtmlCompositionWriteBackTests
         await WaitUntilAsync(() => Titles(editor).All(title => title == "Hey"));
     }
 
+    [AvaloniaTest]
+    public async Task A_composition_that_is_added_and_left_alone_takes_what_its_file_becomes_while_the_project_is_closed()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-added-and-closed");
+        await editor.GetRequiredService<SceneFileImporter>().AddAsync(editor.Scene, [_file], MediaTime.Zero, 0);
+        await TestShell.WaitForAutoSavesAsync(editor);
+        int lane = Named(editor, "title").ZIndex.Value;
+        string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
+        await TestShell.Project.CloseProjectAsync();
+        File.WriteAllText(_file, Composition
+            .Replace("\"default\":\"Hello\"", "\"default\":\"Hi\"", StringComparison.Ordinal)
+            .Replace("data-track-index=\"2\"", "data-track-index=\"5\"", StringComparison.Ordinal));
+
+        editor = await TestShell.ReopenAsync(project);
+        HeadlessTestHelpers.Settle();
+
+        Element title = Named(editor, "title");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(((HtmlTextVariable)title.Objects.OfType<HtmlClip>().Single().Variables.Single()).Value.Value, Is.EqualTo("Hi"));
+            Assert.That(title.ZIndex.Value, Is.EqualTo(lane + 3));
+        }
+    }
+
     // The elements go back to what the files hold, and the sync reads the composition again by itself.
     [AvaloniaTest]
     public async Task Read_again_from_disk_reads_the_compositions_again()

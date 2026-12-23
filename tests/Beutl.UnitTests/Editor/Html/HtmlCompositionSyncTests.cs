@@ -1709,17 +1709,27 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void While_a_clip_is_skipped_the_scene_goes_on_remembering_the_older_reading()
+    public void What_a_lock_held_back_is_taken_when_the_scene_is_opened_again_and_the_other_elements_keep_what_they_were_given()
     {
-        HtmlCompositionSync sync = Place();
-        string remembered = _scene.SourceParts.ReadingOf(_file)!.ToJsonString();
-        At("title").IsLocked.Value = true;
-        File.WriteAllText(_file, WithDefault(Composition, "Hi"));
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo (audio)").IsLocked.Value = true;
+        File.WriteAllText(_media, MediaComposition.Replace("a.png", "b.png").Replace("data-volume=\"0.5\"", "data-volume=\"0.25\""));
+        sync.Reconcile(_media);
+        Assert.That(At("demo (audio)").Objects.OfType<SourceSound>().Single().Gain.Value, Is.EqualTo(50f), "a locked element is left as it is");
+        // The image, which is not locked, has taken its new file and is given another one.
+        string given = Path.Combine(_folder, "c.png");
+        File.WriteAllBytes(given, []);
+        At("logo").Objects.OfType<SourceImage>().Single().Source.Value = ImageSource.Open(given);
+        At("demo (audio)").IsLocked.Value = false;
+        SaveAndReload();
 
-        sync.Reconcile(_file);
+        Follow();
 
-        Assert.That(_scene.SourceParts.ReadingOf(_file)!.ToJsonString(), Is.EqualTo(remembered));
-        Assert.That(TitleOf(At("intro")).Value.Value, Is.EqualTo("Hi"), "what is not locked takes it");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("demo (audio)").Objects.OfType<SourceSound>().Single().Gain.Value, Is.EqualTo(25f));
+            Assert.That(At("logo").Objects.OfType<SourceImage>().Single().Source.Value!.Uri.LocalPath, Is.EqualTo(given));
+        }
     }
 
     [Test]

@@ -308,6 +308,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>How long the page element was made to last when the file was last read; null before it was.</summary>
         public MediaTime? PageLength { get; set; }
 
+        /// <summary>What was read of the file first, for elements that are put back to a scene file that remembers no reading.</summary>
+        public JsonNode? FirstReading { get; set; }
+
         /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
