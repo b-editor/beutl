@@ -44,7 +44,7 @@ public sealed class RegisteredTypeDocumentTests
         Assert.That(actual, Is.TypeOf(type));
         Assert.That(Describe(actual), Is.EqualTo(Describe(Activator.CreateInstance(type)!)),
             "Writing only the $type did not create what the constructor does. Fix how the applier populates a new object "
-            + "of this type, or list it in s_leftOut with the reason.");
+            + "of this type.");
     }
 
     [TestCaseSource(nameof(Types))]
