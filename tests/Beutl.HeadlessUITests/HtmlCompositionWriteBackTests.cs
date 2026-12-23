@@ -373,6 +373,60 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_clip_an_agent_adds_goes_under_a_logo_on_the_timeline_and_one_undo_puts_everything_back()
+    {
+        EditViewModel editor = await OpenAsync("html-room");
+        int row = Named(editor, "title").ZIndex.Value + 1;
+        var logo = new Element { Name = { Value = "logo" }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = row } };
+        logo.AddObject(new Beutl.Graphics.Shapes.EllipseShape());
+        logo.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "logo.belm"));
+        editor.Scene.AddChild(logo, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = row }, Name = { Value = "Logo" }, Color = { Value = Beutl.Media.Colors.Teal } });
+        editor.HistoryManager.Commit();
+        int undoCount = editor.HistoryManager.UndoCount;
+        TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
+        model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
+        var view = new TimelineTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "room-before");
+
+            File.WriteAllText(_file, Composition
+                .Replace("</div>", """<section id="caption" class="clip" data-start="1.5" data-duration="4" data-track-index="3">Caption</section></div>"""));
+            await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "caption"));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "room-after");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Named(editor, "caption").ZIndex.Value, Is.EqualTo(row));
+                Assert.That(logo.ZIndex.Value, Is.EqualTo(row + 1));
+                Assert.That(model.LayerHeaders[row].Name.Value, Is.EqualTo($"{row}"));
+                Assert.That(model.LayerHeaders[row + 1].Name.Value, Is.EqualTo("Logo"), "the name of the layer goes with what is on it");
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1), "the whole reload is one step");
+            }
+
+            editor.HistoryManager.Undo();
+            HeadlessTestHelpers.Render(6);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(editor.Scene.Children.Select(e => e.Name.Value), Does.Not.Contain("caption"));
+                Assert.That(logo.ZIndex.Value, Is.EqualTo(row));
+                Assert.That(model.LayerHeaders[row].Name.Value, Is.EqualTo("Logo"));
+            }
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_timeline_shows_the_elements_of_a_composition_before_and_after_an_agent_changed_its_file()
     {
         EditViewModel editor = await OpenAsync("html-reload-timeline");

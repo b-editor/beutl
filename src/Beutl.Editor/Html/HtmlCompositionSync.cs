@@ -15,9 +15,10 @@ namespace Beutl.Editor.Html;
 /// The file is the one place the clips are kept. A move, a trim, a change of layer or of a media clip's offset or speed, and
 /// the value of a variable, are written to the attributes of the clip in the file after a moment, and nothing else of the file is
 /// changed (<see cref="HtmlCompositionWriter"/>). A change of the file, by an agent or by hand, is read after a moment: clips that
-/// are new get elements, clips that are gone lose theirs, and the others take the times of the file. What Beutl has added to an
-/// element that is removed, such as an effect, is reported. An element that an agent adds with such a file for its page does not wait
-/// for that moment: <see cref="SplitAddedPage"/> makes the elements of its clips at once.
+/// are new get elements, clips that are gone lose theirs, and the others take the times of the file. What else is in the scene makes
+/// room for them (<see cref="HtmlLayerRoom"/>). What Beutl has added to an element that is removed, such as an effect, is reported. An
+/// element that an agent adds with such a file for its page does not wait for that moment: <see cref="SplitAddedPage"/> makes the
+/// elements of its clips at once.
 /// </para>
 /// <para>
 /// The sync does not know a thread: it asks its <see cref="IHtmlCompositionHost"/> to run what changes the scene, and what runs

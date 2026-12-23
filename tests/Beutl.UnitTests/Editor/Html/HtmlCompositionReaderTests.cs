@@ -411,6 +411,18 @@ public sealed class HtmlCompositionReaderTests
     }
 
     [Test]
+    public void A_clip_that_has_no_layer_left_under_a_locked_one_does_not_share_the_layer_of_that()
+    {
+        HtmlPlacedClip Clip(string key, int order, int layer, HtmlClipReading reading)
+            => new(new HtmlClipLayerInput(key, 0, 5, null, order, null), layer, IsSound: false, reading);
+
+        IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange(
+            [Clip("first", 0, 1, HtmlClipReading.Same), Clip("second", 1, 5, HtmlClipReading.Relayered), Clip("locked", 2, 2, HtmlClipReading.Held)]);
+
+        Assert.That(moved, Is.EqualTo(new Dictionary<string, int> { ["second"] = 3 }));
+    }
+
+    [Test]
     public void However_a_file_changes_the_clips_that_play_together_are_in_paint_order_and_no_other_clip_moves()
     {
         var random = new Random(6098);
