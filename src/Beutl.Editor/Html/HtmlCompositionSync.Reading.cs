@@ -1087,9 +1087,9 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // A clip that was raised over one that a person has moved is where it was among the others, and so is its element: reading the file back
-    // is not to move it. A z-index that the file had been given and that was not read yet is left for reading.
-    private static void UpdateRaised(
+    // A clip that got another z-index with what a person has done, and was not moved, has its element where the timeline is to have it: reading
+    // the file back is not to move it. A z-index that the file had been given and that a lock has held back is left for reading.
+    private static void UpdateZIndexes(
         Placement placement,
         HtmlComposition before,
         HtmlComposition composition,
@@ -1104,17 +1104,17 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
-            ClipRaw Raise(ClipRaw raw) => raw.ZIndex == previous.ZIndex ? raw with { ZIndex = clip.ZIndex } : raw;
+            ClipRaw Update(ClipRaw raw) => raw.ZIndex == previous.ZIndex ? raw with { ZIndex = clip.ZIndex } : raw;
             if (placement.Raw.TryGetValue(clip.Id, out ClipRaw last))
             {
-                placement.Raw[clip.Id] = Raise(last);
+                placement.Raw[clip.Id] = Update(last);
             }
 
             foreach (Guid id in tied.Where(t => t.ClipId == clip.Id).Select(t => t.Element.Id.Value))
             {
                 if (placement.Deferred.TryGetValue(id, out DeferredEdit? deferred) && deferred.Raw is { } kept)
                 {
-                    placement.Deferred[id] = deferred with { Raw = Raise(kept) };
+                    placement.Deferred[id] = deferred with { Raw = Update(kept) };
                 }
             }
         }

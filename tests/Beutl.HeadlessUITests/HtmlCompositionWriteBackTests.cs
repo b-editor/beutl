@@ -617,6 +617,47 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_clip_that_is_trimmed_into_another_on_the_timeline_does_not_jump_over_it_when_an_agent_changes_the_file()
+    {
+        // The title ends before the photo starts. The page would paint it over the photo, which is on the next layer.
+        File.WriteAllText(_file, """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="480">
+              <section id="title" class="clip" style="z-index: 1" data-start="0" data-duration="3" data-track-index="2">Title</section>
+              <section id="photo" class="clip" data-start="4" data-duration="4" data-track-index="3">Photo</section>
+            </div>
+            """);
+        EditViewModel editor = await OpenAsync("html-trim-into");
+        (int Title, int Photo) Layers() => (Named(editor, "title").ZIndex.Value, Named(editor, "photo").ZIndex.Value);
+        Assert.That(Layers(), Is.EqualTo((3, 4)));
+        TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
+        model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
+        var view = new TimelineTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        try
+        {
+            window.Show();
+            Named(editor, "title").Length.Value = MediaTime.FromSeconds(6);
+            editor.HistoryManager.Commit();
+            await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"6\""));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "trim-into");
+            Assert.That(Layers(), Is.EqualTo((3, 4)));
+
+            File.WriteAllText(_file, File.ReadAllText(_file).Replace("data-duration=\"4\"", "data-duration=\"5\""));
+            await WaitUntilAsync(() => Named(editor, "photo").Length.Value == MediaTime.FromSeconds(5));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "trim-into-later");
+            Assert.That(Layers(), Is.EqualTo((3, 4)));
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_timeline_shows_the_elements_of_a_composition_before_and_after_an_agent_changed_its_file()
     {
         EditViewModel editor = await OpenAsync("html-reload-timeline");

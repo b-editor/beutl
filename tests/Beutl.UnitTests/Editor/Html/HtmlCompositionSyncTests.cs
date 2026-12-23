@@ -2888,10 +2888,12 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)), "after the project was opened again too");
     }
 
-    [Test]
-    public void The_place_that_the_file_gives_a_clip_is_read_though_a_person_has_just_put_another_under_it()
+    // The title gets 1 with the move, which can be what it had when it was read last.
+    [TestCase(3)]
+    [TestCase(1)]
+    public void The_place_that_the_file_gives_a_clip_is_read_though_a_person_has_just_put_another_under_it(int zIndex)
     {
-        string page = Raise(Titles, ("title", 3));
+        string page = Raise(Titles, ("title", zIndex));
         HtmlCompositionSync sync = PlaceStack(page);
         Assert.That(TitleLayers(), Is.EqualTo((1, 6, 4, 5)));
         // An agent puts the title back under the badge, which has not been read when the move is written.
@@ -2950,6 +2952,110 @@ public sealed class HtmlCompositionSyncTests
             Assert.That(Text, Is.EqualTo(Edit(moved, "data-track-index=\"9\"", "data-track-index=\"0\"")));
             Assert.That(StackLayers(), Is.EqualTo((1, 7, 7, 8)));
         }
+    }
+
+    // ---------------------------------------------------------------- a clip that a person lets play on into another
+
+    // The title ends before the photo starts. The page would paint it over the photo, which is on the next layer.
+    private const string TitleAndPhoto = """
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+          <section id="title" class="clip" style="z-index: 1" data-start="0" data-duration="3" data-track-index="2">Title</section>
+          <section id="photo" class="clip" data-start="4" data-duration="4" data-track-index="3">Photo</section>
+        </div>
+        """;
+
+    [TestCase("title")]
+    [TestCase("photo")]
+    public void Clips_that_play_together_since_a_person_has_given_one_another_time_are_painted_as_the_timeline_has_them(string changed)
+    {
+        HtmlCompositionSync sync = PlaceStack(TitleAndPhoto);
+        Assert.That((At("title").ZIndex.Value, At("photo").ZIndex.Value), Is.EqualTo((3, 4)));
+        string expected;
+        if (changed == "title")
+        {
+            At("title").Length.Value = MediaTime.FromSeconds(6);
+            expected = Edit(TitleAndPhoto, "style=\"z-index: 1\" data-start=\"0\" data-duration=\"3\"", "style=\"z-index: 0\" data-start=\"0\" data-duration=\"6\"");
+        }
+        else
+        {
+            At("photo").Start.Value = MediaTime.FromSeconds(2);
+            expected = Raise(Edit(TitleAndPhoto, "data-start=\"4\"", "data-start=\"2\""), ("photo", 1));
+        }
+
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(expected), "the photo is painted over the title");
+            Assert.That((At("title").ZIndex.Value, At("photo").ZIndex.Value), Is.EqualTo((3, 4)));
+        }
+
+        // An agent gives the photo another length later on.
+        File.WriteAllText(_file, Edit(Text, "data-duration=\"4\"", "data-duration=\"5\""));
+        sync.Reconcile(_file);
+        Assert.That((At("title").ZIndex.Value, At("photo").ZIndex.Value), Is.EqualTo((3, 4)), "neither clip jumps over the other");
+    }
+
+    [Test]
+    public void A_clip_that_goes_along_with_the_one_that_a_person_trims_does_not_count_as_being_in_its_way()
+    {
+        // The scenes take turns on two lanes, and the first is on the higher one.
+        const string scenes = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+              <section id="one" class="clip" data-start="0" data-duration="3" data-track-index="2">One</section>
+              <section id="two" class="clip" data-start="one" data-duration="3" data-track-index="1">Two</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(scenes);
+        Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value), Is.EqualTo((3, 2)));
+
+        At("one").Length.Value = MediaTime.FromSeconds(5);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Edit(scenes, "data-start=\"0\" data-duration=\"3\"", "data-start=\"0\" data-duration=\"5\"")));
+            Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value, At("two").Start.Value), Is.EqualTo((3, 2, MediaTime.FromSeconds(5))));
+        }
+    }
+
+    [Test]
+    public void A_clip_that_is_carried_into_another_with_the_one_that_a_person_trims_stays_on_its_layer()
+    {
+        const string scenes = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+              <section id="one" class="clip" data-start="0" data-duration="3" data-track-index="1">One</section>
+              <section id="two" class="clip" style="z-index: 1" data-start="one" data-duration="3" data-track-index="1">Two</section>
+              <section id="note" class="clip" data-start="6.5" data-duration="2" data-track-index="2">Note</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(scenes);
+        (int One, int Two, int Note) Layers() => (At("one").ZIndex.Value, At("two").ZIndex.Value, At("note").ZIndex.Value);
+        Assert.That(Layers(), Is.EqualTo((2, 2, 3)));
+
+        At("one").Length.Value = MediaTime.FromSeconds(4);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("two").Range.End, Is.EqualTo(MediaTime.FromSeconds(7)), "it plays with the note now");
+            Assert.That(Layers(), Is.EqualTo((2, 2, 3)));
+            Assert.That(Text, Is.EqualTo(Edit(Edit(scenes, "data-start=\"0\" data-duration=\"3\"", "data-start=\"0\" data-duration=\"4\""), "z-index: 1", "z-index: 0")));
+        }
+    }
+
+    [Test]
+    public void The_order_that_the_file_gives_two_clips_is_read_though_a_person_has_just_trimmed_one_of_them()
+    {
+        HtmlCompositionSync sync = PlaceStack(Titles);
+        // An agent puts the title over the badge, which plays with it. That was not read when the trim of the badge is written.
+        File.WriteAllText(_file, Raise(Titles, ("title", 5)));
+        At("badge").Length.Value = MediaTime.FromSeconds(3);
+
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(Raise(Edit(Titles, "data-start=\"4\" data-duration=\"6\"", "data-start=\"4\" data-duration=\"3\""), ("title", 5))));
+
+        sync.Reconcile(_file);
+        Assert.That(At("title").ZIndex.Value, Is.GreaterThan(At("badge").ZIndex.Value));
     }
 
     // ---------------------------------------------------------------- room for the clips among the elements of a person

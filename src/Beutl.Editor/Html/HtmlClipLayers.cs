@@ -35,10 +35,11 @@ internal enum HtmlClipReading
 internal readonly record struct HtmlPlacedClip(HtmlClipLayerInput Clip, int Layer, bool IsSound, HtmlClipReading Reading);
 
 /// <summary>A clip as the layering sees it when what a person has done on the timeline is written to the file.</summary>
-/// <param name="Clip">The clip as the file has it, with the time of its element.</param>
+/// <param name="Clip">The clip as the file has it, with the time that it is to play at.</param>
 /// <param name="Layer">The layer that its element is on; null when it has no element.</param>
 /// <param name="IsMoved">Whether the person has put it on that layer since the file was written.</param>
-internal readonly record struct HtmlStackedClip(HtmlClipLayerInput Clip, int? Layer, bool IsMoved);
+/// <param name="Before">Where it played before, from its start to its end in seconds; null when that is the same.</param>
+internal readonly record struct HtmlStackedClip(HtmlClipLayerInput Clip, int? Layer, bool IsMoved, (double Start, double End)? Before = null);
 
 /// <summary>
 /// Gives the clips of a composition the layers of a timeline so that its picture is the page's: a clip that paints above another
@@ -195,24 +196,35 @@ internal static class HtmlClipLayers
     }
 
     /// <summary>
-    /// The clips that need another <c>z-index</c> for the page to paint the ones that a person has moved where the timeline has them, with
-    /// the one that they need. Sounds are left out of <paramref name="clips"/>, as they are neither over nor under a picture.
+    /// The clips that need another <c>z-index</c> for the page to paint the ones that a person has moved, or given another time, where the
+    /// timeline has them, with the one that they need. Sounds are left out of <paramref name="clips"/>, as they are neither over nor under a
+    /// picture.
     /// </summary>
     /// <remarks>
-    /// A clip that was moved keeps its <c>z-index</c> where that will do, or gets the nearest one that does. Where there is none between
+    /// A clip that was changed keeps its <c>z-index</c> where that will do, or gets the nearest one that does. Where there is none between
     /// the clips under it and those over it, it goes right over the former, and the latter are raised over it. Two clips that were not moved
-    /// stay in the order that the page paints them in, so what is over a raised clip is raised with it. A clip goes under 0 only where the
-    /// file has it there: the page can paint its own background over one that does.
+    /// and that played together before stay in the order that the page paints them in, so what is over a raised clip is raised with it. A
+    /// clip goes under 0 only where the file has it there: the page can paint its own background over one that does.
     /// </remarks>
     public static IReadOnlyDictionary<string, int> FindZIndexes(IReadOnlyList<HtmlStackedClip> clips)
     {
         ArgumentNullException.ThrowIfNull(clips);
         HtmlStackedClip[] all = [.. clips];
 
+        bool IsChanged(int clip) => all[clip].IsMoved || all[clip].Before is not null;
+
+        // Whether the file has said which of two clips is in front, by letting them play together.
+        bool PlayedTogether(int clip, int other)
+        {
+            (double start, double end) = all[clip].Before ?? (all[clip].Clip.Start, all[clip].Clip.End);
+            (double otherStart, double otherEnd) = all[other].Before ?? (all[other].Clip.Start, all[other].Clip.End);
+            return Overlaps(start, end, otherStart, otherEnd);
+        }
+
         // Whether the page is to paint the first clip over the second.
         bool IsOver(int clip, int other)
             => Overlaps(all[clip].Clip, all[other].Clip)
-                && (all[clip].IsMoved || all[other].IsMoved
+                && (all[clip].IsMoved || all[other].IsMoved || !PlayedTogether(clip, other)
                     ? all[clip].Layer > all[other].Layer
                     : PaintOrder.Compare(all[clip].Clip, all[other].Clip) > 0);
 
@@ -233,7 +245,7 @@ internal static class HtmlClipLayers
 
             // Of two clips with one z-index, the later one in the document is painted over the other.
             bool IsLater(int clip) => all[clip].Clip.Order > all[next].Clip.Order;
-            int highest = over.Where(clip => all[next].IsMoved && !all[clip].IsMoved)
+            int highest = over.Where(clip => IsChanged(next) && !IsChanged(clip))
                 .Select(clip => zIndexes[clip] - (IsLater(clip) ? 0 : 1))
                 .DefaultIfEmpty(int.MaxValue)
                 .Min();

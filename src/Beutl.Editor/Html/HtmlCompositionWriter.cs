@@ -75,7 +75,7 @@ internal static class HtmlCompositionWriter
             editsById[edit.ClipId] = edit;
         }
 
-        Dictionary<string, double?> effectiveStarts = ResolveWith(composition, editsById);
+        Dictionary<string, double?> effectiveStarts = ResolveStarts(composition, editsById);
         HashSet<string> followers = FindFollowers(composition, editsById);
 
         foreach (HtmlClipEdit edit in edits)
@@ -125,7 +125,7 @@ internal static class HtmlCompositionWriter
 
     // Where each clip starts once the edits are made: a clip that is edited starts where it is asked to, and one that follows a clip
     // starts where that one ends, wherever its end then is.
-    private static Dictionary<string, double?> ResolveWith(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
+    internal static Dictionary<string, double?> ResolveStarts(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
     {
         var inputs = new List<HtmlCompositionReader.StartInput>(composition.Clips.Count);
         foreach (HtmlClipInfo clip in composition.Clips)

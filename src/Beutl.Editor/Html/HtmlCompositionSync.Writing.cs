@@ -176,7 +176,7 @@ internal sealed partial class HtmlCompositionSync
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
         HtmlComposition composition = HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src));
         UpdateRaw(placement, composition, written.Dirty);
-        UpdateRaised(placement, written.Before, composition, written.Dirty, written.Following);
+        UpdateZIndexes(placement, written.Before, composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
@@ -420,7 +420,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // A change of layer is the lane (data-track-index), and the z-index where the paint order of the clips that play together
-    // is no longer the order of their layers.
+    // is no longer the order of their layers. That can be so after a change of time too, when clips play together that did not.
     private static void AddLayerEdits(
         HtmlCompositionPlan plan,
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
@@ -429,7 +429,9 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, HtmlClipEdit> edits)
     {
         HtmlClipEdit Edit(string id) => edits.GetValueOrDefault(id) ?? new HtmlClipEdit(id);
+        static (double Start, double End) ToSeconds(TimeRange range) => (range.Start.ToSeconds(), range.End.ToSeconds());
 
+        Dictionary<string, double?> starts = HtmlCompositionWriter.ResolveStarts(plan.Composition, edits);
         var pictures = new List<HtmlStackedClip>();
         foreach (HtmlPlannedElement item in plan.Elements)
         {
@@ -439,7 +441,8 @@ internal sealed partial class HtmlCompositionSync
             }
 
             Element? element = primaries.GetValueOrDefault(clip.Id)?.Element;
-            bool isMoved = element is not null && dirty.GetValueOrDefault(clip.Id).HasFlag(DirtyKinds.Layer);
+            DirtyKinds kinds = element is null ? DirtyKinds.None : dirty.GetValueOrDefault(clip.Id);
+            bool isMoved = kinds.HasFlag(DirtyKinds.Layer);
             if (isMoved)
             {
                 edits[clip.Id] = Edit(clip.Id) with { TrackIndex = Math.Max(0, element!.ZIndex.Value - pageLayer - 1) };
@@ -447,15 +450,28 @@ internal sealed partial class HtmlCompositionSync
 
             if (clip.Kind != HtmlClipKind.Audio)
             {
-                TimeRange range = element?.Range ?? new TimeRange(item.Start, item.Length);
+                (double Start, double End) file = ToSeconds(new TimeRange(item.Start, item.Length));
+                (double Start, double End) before = element is null ? file : ToSeconds(element.Range);
+                (double Start, double End) now = before;
+                if ((kinds & DirtyKinds.Timing) != 0)
+                {
+                    before = file;
+                }
+                else if (starts[clip.Id] is { } start)
+                {
+                    // It goes along with the clip that it follows, which was trimmed or moved in time.
+                    now = (before.Start + start - clip.Start, before.End + start - clip.Start);
+                }
+
                 pictures.Add(new HtmlStackedClip(
-                    new HtmlClipLayerInput(clip.Id, range.Start.ToSeconds(), range.End.ToSeconds(), clip.ZIndex, clip.Order, clip.TrackIndex),
+                    new HtmlClipLayerInput(clip.Id, now.Start, now.End, clip.ZIndex, clip.Order, clip.TrackIndex),
                     element?.ZIndex.Value,
-                    isMoved));
+                    isMoved,
+                    now == before ? null : before));
             }
         }
 
-        if (pictures.Any(picture => picture.IsMoved))
+        if (pictures.Any(picture => picture.IsMoved || picture.Before is not null))
         {
             foreach ((string id, int zIndex) in HtmlClipLayers.FindZIndexes(pictures))
             {
