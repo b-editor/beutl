@@ -267,9 +267,8 @@ public sealed class FilmGrainTests
         for (int y = pixels.Y; y < pixels.Y + pixels.Height; y++)
         {
             int offset = y * stride + pixels.X * 4;
-            // A hardware GPU can round the last bit differently; grain in another place is off by far more.
-            int difference = Enumerable.Range(offset, pixels.Width * 4).Max(i => Math.Abs(part[i] - full[i]));
-            Assert.That(difference, Is.LessThanOrEqualTo(1), $"row {y}");
+            Assert.That(part.AsSpan(offset, pixels.Width * 4).SequenceEqual(full.AsSpan(offset, pixels.Width * 4)),
+                Is.True, $"row {y}");
         }
     }
 
