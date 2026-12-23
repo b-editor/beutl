@@ -308,7 +308,8 @@ internal sealed partial class HtmlCompositionSync
         try
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-            int pageLayer = FindPageLayer(plan, tied);
+            int pageLayer = FindPageLayer(placement, tied);
+            placement.PageLayer = pageLayer;
             KeyValuePair<DirtyKey, DirtyKinds>[] touched;
             lock (_gate)
             {
@@ -323,6 +324,8 @@ internal sealed partial class HtmlCompositionSync
             // With nothing remembered of the file there is nothing to compare the lanes with, and the page element may have been moved
             // since they were written, so an element that the scene has keeps the layer it was saved on.
             bool comparesLayers = placement.LastText is not null || placement.Raw.Count > 0;
+            // What something locked kept on its layer the last time is compared with the other clips again.
+            bool wasBlocked = placement.HasSkippedEdits;
             // The clips of the file that have an element, for their layers.
             var clips = new List<ReadClip>();
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
@@ -426,7 +429,7 @@ internal sealed partial class HtmlCompositionSync
                     existing.Element,
                     pending.HasFlag(DirtyKinds.Layer) ? HtmlClipReading.Held
                         : relayered ? HtmlClipReading.Relayered
-                        : after != before ? HtmlClipReading.Retimed
+                        : after != before || wasBlocked ? HtmlClipReading.Retimed
                         : HtmlClipReading.Same));
             }
 
@@ -442,11 +445,14 @@ internal sealed partial class HtmlCompositionSync
                 _scene.ExtendDurationToCover(reached, _host.AutoAdjustDuration);
             }
 
-            foreach ((ReadClip clip, int layer) in FindNewLayers(clips, pageLayer))
+            List<(ReadClip Clip, int Layer)> moves = FindNewLayers(clips, pageLayer);
+            // Where one of them cannot move, none does: another one may go where that would have made way for it.
+            bool isBlocked = moves.Any(move => _scene.IsLayerLocked(move.Layer));
+            foreach ((ReadClip clip, int layer) in moves)
             {
-                if (_scene.IsLayerLocked(layer))
+                if (isBlocked)
                 {
-                    // What the file says of its layer is read again once the other layer is unlocked.
+                    // What the file says of its layer is read again once the locked layer is unlocked.
                     Skip(clip.Item.ClipId, clip.Reading == HtmlClipReading.Relayered ? clip.Element : null);
                     continue;
                 }

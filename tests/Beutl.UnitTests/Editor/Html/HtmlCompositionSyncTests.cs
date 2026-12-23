@@ -1843,16 +1843,18 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((11, 11, 12)));
     }
 
-    [Test]
-    public void A_sound_that_the_file_gains_moves_no_picture()
+    [TestCase(9, 10)]
+    // On the lane of the two scenes, whose layer it cannot share, and under the title, which is on the next one.
+    [TestCase(1, 4)]
+    public void A_sound_that_the_file_gains_moves_no_picture(int lane, int layer)
     {
         const string music = """<audio id="music" src="m.mp3" data-start="0" data-duration="10" data-track-index="9"></audio>""";
         HtmlCompositionSync sync = PlaceStack(Edit(Stack, music, string.Empty));
-        File.WriteAllText(_file, Stack);
+        File.WriteAllText(_file, Edit(Stack, "data-track-index=\"9\"", $"data-track-index=\"{lane}\""));
 
         sync.Reconcile(_file);
 
-        Assert.That(StackLayers(), Is.EqualTo((10, 2, 2, 3)));
+        Assert.That(StackLayers(), Is.EqualTo((layer, 2, 2, 3)));
     }
 
     [Test]
@@ -1866,6 +1868,40 @@ public sealed class HtmlCompositionSyncTests
         sync.Reconcile(_file);
 
         Assert.That(StackLayers(), Is.EqualTo((10, 13, 11, 12)));
+    }
+
+    [Test]
+    public void A_lane_does_not_put_a_clip_over_a_locked_one_that_paints_over_it()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(Stack, "data-track-index=\"1\">One", "data-track-index=\"14\">One"));
+
+        sync.Reconcile(_file);
+
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)));
+    }
+
+    [Test]
+    public void No_clip_moves_while_a_locked_layer_is_in_the_way_of_one_and_all_of_them_do_after_it_is_unlocked()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        _scene.Children.Add(new Element { Name = { Value = "logo" }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = 13 } });
+        var layer = new TimelineLayer { ZIndex = { Value = 13 }, IsLocked = { Value = true } };
+        _scene.Layers.Add(layer);
+        File.WriteAllText(_file, Edit(Stack, "data-start=\"3\" data-duration=\"3\"", "data-start=\"2.5\" data-duration=\"3.5\""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)), "'two' does not go where the title is, which cannot make way");
+            Assert.That(changes.Notes, Has.Some.Contains("locked").And.Contains("two").And.Contains("title"));
+        }
+
+        layer.IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 12, 13)));
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
     }
 
     [Test]
@@ -1887,7 +1923,9 @@ public sealed class HtmlCompositionSyncTests
     [Test]
     public void The_lanes_are_counted_from_where_the_page_was_when_its_element_is_deleted()
     {
-        _scene.Children.Add(new Element { Name = { Value = "below" }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 4 } });
+        var below = new Element { Name = { Value = "below" }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 4 } };
+        below.Uri = _host.GetElementUri(below);
+        _scene.Children.Add(below);
         HtmlCompositionSync sync = Place();
         Assert.That((At("film").ZIndex.Value, At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((5, 7, 8)));
         Delete("film");
@@ -1896,6 +1934,13 @@ public sealed class HtmlCompositionSyncTests
         sync.Reconcile(_file);
 
         Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((7, 11)));
+
+        // The scene file remembers where the page was, so an edit of every lane is counted from there after the project is opened again too.
+        SaveAndReload();
+        sync = Follow();
+        File.WriteAllText(_file, Text.Replace("data-track-index=\"1\"", "data-track-index=\"0\"").Replace("data-track-index=\"5\"", "data-track-index=\"4\""));
+        sync.Reconcile(_file);
+        Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((6, 10)));
     }
 
     // ---------------------------------------------------------------- what the scene remembers of the file

@@ -60,13 +60,15 @@ internal static class HtmlClipLayers
 
     public static IReadOnlyDictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips) => Assign(clips, []);
 
-    // As above, with the clips that stay on the layer that they are on, which the others go around.
+    // As above, with the clips that stay on the layer that they are on, which the others go around. A lane does not put a clip over one of
+    // them that is painted over it.
     private static Dictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips, Dictionary<string, int> held)
     {
         ArgumentNullException.ThrowIfNull(clips);
         HtmlClipLayerInput[] ordered = [.. clips.Order(s_paintOrder)];
         var layers = new Dictionary<string, int>(StringComparer.Ordinal);
         var placed = new List<(HtmlClipLayerInput Clip, int Layer)>(ordered.Length);
+        HtmlClipLayerInput[] staying = [.. ordered.Where(clip => held.ContainsKey(clip.Key))];
         foreach (HtmlClipLayerInput clip in ordered)
         {
             int floor = BaseLayer + 1;
@@ -80,7 +82,12 @@ internal static class HtmlClipLayers
 
             // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
             int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
-            int chosen = held.TryGetValue(clip.Key, out int own) ? own : Math.Max(floor, preferred);
+            int ceiling = staying
+                .Where(other => s_paintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
+                .Select(other => held[other.Key] - 1)
+                .DefaultIfEmpty(preferred)
+                .Min();
+            int chosen = held.TryGetValue(clip.Key, out int own) ? own : Math.Max(floor, Math.Min(preferred, ceiling));
             layers[clip.Key] = chosen;
             placed.Add((clip, chosen));
         }
@@ -95,7 +102,7 @@ internal static class HtmlClipLayers
     /// <remarks>
     /// A clip whose lane or <c>z-index</c> the file has changed goes where the file puts it. Any other clip stays on its layer, also where
     /// the file would put it on another one now, unless it is in the way: it plays with a clip that has moved, or at a new time, and shares
-    /// the layer of the other or is on the wrong side of it.
+    /// the layer of the other or is on the wrong side of it. A sound makes no other clip move: it goes to the next layer that is free.
     /// </remarks>
     public static IReadOnlyDictionary<string, int> Rearrange(IReadOnlyList<HtmlPlacedClip> clips)
     {
@@ -129,14 +136,15 @@ internal static class HtmlClipLayers
             return side == 0 || (!a.IsSound && !b.IsSound && side > 0 != s_paintOrder.Compare(a.Clip, b.Clip) > 0);
         }
 
-        foreach (HtmlPlacedClip clip in clips.Where(c => c.Reading == HtmlClipReading.Relayered))
+        HtmlPlacedClip[] pictures = [.. clips.Where(c => !c.IsSound)];
+        foreach (HtmlPlacedClip clip in pictures.Where(c => c.Reading == HtmlClipReading.Relayered))
         {
             Move(clip);
         }
 
-        foreach (HtmlPlacedClip clip in clips.Where(c => c.Reading == HtmlClipReading.Retimed))
+        foreach (HtmlPlacedClip clip in pictures.Where(c => c.Reading == HtmlClipReading.Retimed))
         {
-            if (clips.Any(other => Clash(clip, other)))
+            if (pictures.Any(other => Clash(clip, other)))
             {
                 Move(clip);
             }
@@ -145,12 +153,26 @@ internal static class HtmlClipLayers
         // Each clip that moves can be in the way of others, which go where the file puts them as well.
         while (queue.TryDequeue(out HtmlPlacedClip clip))
         {
-            foreach (HtmlPlacedClip other in clips)
+            foreach (HtmlPlacedClip other in pictures)
             {
                 if (other.Reading != HtmlClipReading.Held && !moved.ContainsKey(other.Clip.Key) && Clash(clip, other))
                 {
                     Move(other);
                 }
+            }
+        }
+
+        foreach (HtmlPlacedClip sound in clips.Where(c => c.IsSound && c.Reading != HtmlClipReading.Held))
+        {
+            string key = sound.Clip.Key;
+            if (sound.Reading == HtmlClipReading.Relayered)
+            {
+                layers[key] = moved[key] = assigned[key];
+            }
+
+            while (clips.Any(other => Clash(sound, other)))
+            {
+                moved[key] = ++layers[key];
             }
         }
 

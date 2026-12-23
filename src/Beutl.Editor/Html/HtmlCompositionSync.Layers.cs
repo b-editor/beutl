@@ -10,20 +10,12 @@ internal sealed partial class HtmlCompositionSync
     // The element of a clip, and what the reading of the file has done to the clip.
     private readonly record struct ReadClip(HtmlPlannedElement Item, Element Element, HtmlClipReading Reading);
 
-    // The layer that the lanes are counted from, which is the page's. Where a person has deleted the element of the page, it is the one
-    // that has the most clips where the file puts them.
-    private static int FindPageLayer(HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
-    {
-        if (tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page) is { } page)
-        {
-            return page.Element.ZIndex.Value;
-        }
-
-        return tied
-            .SelectMany(t => plan.Elements.Where(item => Fits(t, item)).Take(1), (t, item) => Math.Max(t.Element.ZIndex.Value - item.Layer, 0))
-            .GroupBy(layer => layer)
-            .MaxBy(group => group.Count())?.Key ?? 0;
-    }
+    // The layer that the lanes are counted from, which is the page's. Where a person has deleted the element of the page, it is the one that
+    // the page was on when the file was last read, or the one under the clips where nothing says that.
+    private static int FindPageLayer(Placement placement, IEnumerable<HtmlCompositionElements.TiedElement> tied)
+        => tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value
+            ?? placement.PageLayer
+            ?? tied.Select(t => t.Element.ZIndex.Value - 1).DefaultIfEmpty(0).Min();
 
     // The clips whose elements go to another layer, with that layer: those whose layer the file has changed, and those in their way.
     private static List<(ReadClip Clip, int Layer)> FindNewLayers(List<ReadClip> clips, int pageLayer)

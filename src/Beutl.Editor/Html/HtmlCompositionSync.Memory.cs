@@ -63,6 +63,7 @@ internal sealed partial class HtmlCompositionSync
 
         placement.Defaults = new Dictionary<string, JsonElement>(defaults, StringComparer.Ordinal);
         placement.PageLength = reading.PageLength is { } flicks ? new MediaTime(flicks) : null;
+        placement.PageLayer = reading.PageLayer;
         placement.Deferred = reading.Deferred ?? [];
     }
 
@@ -77,6 +78,7 @@ internal sealed partial class HtmlCompositionSync
             placement.Raw,
             placement.Defaults,
             placement.PageLength?.Flicks,
+            placement.PageLayer,
             placement.Deferred.Count > 0 ? placement.Deferred : null);
         JsonNode json = JsonSerializer.SerializeToNode(reading, s_readingOptions)!;
         placement.FirstReading ??= json;
@@ -89,5 +91,6 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, ClipRaw> Raw,
         Dictionary<string, JsonElement> Defaults,
         long? PageLength,
+        int? PageLayer,
         Dictionary<Guid, DeferredEdit>? Deferred);
 }

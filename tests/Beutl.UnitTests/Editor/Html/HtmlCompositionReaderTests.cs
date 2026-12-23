@@ -440,6 +440,7 @@ public sealed class HtmlCompositionReaderTests
                     : changed with { Clip = changed.Clip with { ZIndex = another.ZIndex, TrackIndex = another.TrackIndex }, Reading = HtmlClipReading.Relayered };
 
                 IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange(placed);
+                Assert.That(changed.IsSound && placed.Any(clip => !clip.IsSound && moved.ContainsKey(clip.Clip.Key)), Is.False, $"round {round}, edit {edit}: a sound moves no picture");
 
                 HtmlPlacedClip[] after = [.. placed.Select(clip => clip with { Layer = moved.GetValueOrDefault(clip.Clip.Key, clip.Layer) })];
                 string all = string.Join("\n", after);
