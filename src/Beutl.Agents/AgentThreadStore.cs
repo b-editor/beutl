@@ -214,8 +214,17 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         if (start < 0)
             throw new KeyNotFoundException($"Agent turn {turnId} does not exist in thread {id}.");
 
-        int end = includeTurn ? entries.FindLastIndex(entry => entry.TurnId == turnId) + 1 : start;
-        return entries.Take(end)
+        var kept = entries.Take(start).Select(entry => entry.TurnId).ToHashSet();
+        int end = start;
+        if (includeTurn)
+        {
+            int next = entries.FindIndex(start, entry => entry.TurnId is not null && entry.TurnId != turnId && !kept.Contains(entry.TurnId));
+            end = entries.FindLastIndex(next < 0 ? entries.Count - 1 : next - 1, entry => entry.TurnId == turnId) + 1;
+            kept.Add(turnId);
+        }
+        kept.Remove(null);
+        // What a command in the background came to after its turn stands among the entries of the turns that follow.
+        return entries.Where((entry, index) => index < end || kept.Contains(entry.TurnId))
             .Where(entry => entry is not AgentSessionStateChanged).ToArray();
     }
 

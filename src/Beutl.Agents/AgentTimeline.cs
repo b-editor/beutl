@@ -71,6 +71,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentUserQuestionRequested), "userQuestionRequested")]
 [JsonDerivedType(typeof(AgentUserQuestionResolved), "userQuestionResolved")]
 [JsonDerivedType(typeof(AgentComposerSuggestionsChanged), "composerSuggestionsChanged")]
+[JsonDerivedType(typeof(AgentBackgroundWorkChanged), "backgroundWorkChanged")]
 [JsonDerivedType(typeof(AgentTurnStarted), "turnStarted")]
 [JsonDerivedType(typeof(AgentTurnPhaseChanged), "turnPhaseChanged")]
 [JsonDerivedType(typeof(AgentTurnUsageUpdated), "turnUsageUpdated")]
@@ -147,8 +148,28 @@ public sealed record AgentComposerSuggestionsChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentComposerSuggestion> Suggestions)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+// A command that goes on in the background after the turn that called it.
+public sealed record AgentBackgroundCall(Guid TurnId, string ToolCallId);
+
+// What a thread's provider does between turns: the commands that go on in the background, and whether the agent has gone on
+// by itself, as after one of them ended, and waits for a turn to do so in (AgentTurnRequest.IsContinuation), or may do so in
+// a moment. Not stored.
+public sealed record AgentBackgroundWorkChanged(
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentBackgroundCall> Running, bool WaitsForTurn,
+    bool MayGoOn = false)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
+{
+    [JsonIgnore]
+    public bool HasWork => WaitsForTurn || MayGoOn || Running.Count > 0;
+}
+
 public sealed record AgentTurnStarted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
-    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
+{
+    // The agent went on by itself after a command in the background had ended, so no message began the turn.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsContinuation { get; init; }
+}
 
 public sealed record AgentTurnPhaseChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentTurnPhase Phase, string? ToolName = null)

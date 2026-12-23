@@ -104,6 +104,9 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
     public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default)
         => RequestIfRunningAsync("session/setMode", new { threadId, mode }, cancellationToken);
 
+    public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default)
+        => RequestIfRunningAsync("session/setModel", new { threadId, model, reasoningEffort }, cancellationToken);
+
     public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
         => RequestIfRunningAsync("session/close", new { threadId }, cancellationToken);
 

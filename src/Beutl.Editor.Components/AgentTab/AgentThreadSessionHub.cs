@@ -21,13 +21,13 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     private readonly BehaviorSubject<int> _runningCount = new(0);
     private readonly Dictionary<string, AgentProjectThreadSessions> _projects = new(PathComparer);
 
-    // The leases keeping busy the session of each project with a running thread, by project path.
+    // The leases keeping busy the session of each project whose threads work, by project path.
     private readonly Dictionary<string, IDisposable> _projectActivities = new(PathComparer);
 
     public IObservable<int> RunningCount => _runningCount.DistinctUntilChanged();
 
     // Keeps the session of the project at a path busy until the returned lease is disposed, which happens once no
-    // thread of that project runs any more. Null leaves sessions alone.
+    // thread of that project runs or has a command in the background any more. Null leaves sessions alone.
     internal Func<string, IDisposable?>? BeginProjectActivity { get; set; }
 
     public AgentProjectThreadSessions ForProject(string projectPath)
@@ -40,7 +40,8 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     }
 
     // Stops the running turns of each project that isLoaded no longer finds in the window, as one the user closed, moved to
-    // another window or renamed, and leaves reason in their threads. Their queued messages stay for the next time.
+    // another window or renamed, and leaves reason in their threads. Their queued messages stay for the next time. The
+    // provider sessions of its threads end too, with the commands in their background.
     public void StopTurnsOfProjectsNotLoaded(Func<string, bool> isLoaded, string reason)
     {
         if (_lifetime.IsCancellationRequested)
@@ -48,8 +49,8 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
         foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
         {
-            if (project.RunningCount > 0 && !isLoaded(path))
-                project.StopRunning(reason);
+            if (project.HasSessions && !isLoaded(path))
+                project.Leave(reason);
         }
     }
 
@@ -65,13 +66,13 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     {
         foreach ((string path, AgentProjectThreadSessions project) in _projects)
         {
-            bool running = project.RunningCount > 0;
-            if (running && !_projectActivities.ContainsKey(path))
+            bool working = project.HasWork;
+            if (working && !_projectActivities.ContainsKey(path))
             {
                 if (BeginProjectActivity?.Invoke(path) is { } activity)
                     _projectActivities.Add(path, activity);
             }
-            else if (!running && _projectActivities.Remove(path, out IDisposable? ended))
+            else if (!working && _projectActivities.Remove(path, out IDisposable? ended))
             {
                 ended.Dispose();
             }
@@ -120,6 +121,9 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentProjectThreadSessions>();
     private readonly Dictionary<Guid, AgentThreadController> _controllers = [];
+    // The threads that ran here, whose provider sessions may still be open: each has a process that works in the project's
+    // folder.
+    private readonly Dictionary<Guid, AgentRuntimeManager> _sessions = [];
     private readonly Dictionary<Guid, int> _viewers = [];
     // The tabs that show each controller. An idle controller that no tab shows is released, so its transcript can go.
     private readonly Dictionary<Guid, int> _shown = [];
@@ -133,6 +137,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public string ProjectPath => path;
     public CancellationToken Lifetime => lifetime;
     public int RunningCount => _controllers.Values.Count(controller => controller.IsRunning);
+    public bool HasWork => _controllers.Values.Any(controller => controller.IsRunning || controller.HasBackgroundWork);
     public event Action<Guid>? StateChanged;
     public event Action<Guid, AgentThreadMetadata?>? MetadataChanged;
     public event Action<Guid, DateTimeOffset?, DateTimeOffset?>? ActivityChanged;
@@ -150,13 +155,42 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
 
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
 
-    public void StopRunning(string reason)
+    public bool HasSessions => _sessions.Count > 0;
+
+    // Whether the project's sessions are closing, so no agent should go on in it by itself.
+    public bool IsLeaving { get; private set; }
+
+    public void TrackSession(AgentRuntimeManager runtime, Guid threadId) => _sessions[threadId] = runtime;
+
+    public void Leave(string reason)
     {
         foreach (AgentThreadController controller in _controllers.Values.ToArray())
         {
             if (controller.IsRunning)
                 TrackMetadataWork(controller.StopAsync(reason));
         }
+        IsLeaving = true;
+        TrackMetadataWork(LeaveCoreAsync());
+    }
+
+    private async Task LeaveCoreAsync()
+    {
+        try
+        {
+            await CloseSessionsAsync();
+        }
+        finally
+        {
+            IsLeaving = false;
+        }
+    }
+
+    // Each closes once its running turn has ended.
+    private Task CloseSessionsAsync()
+    {
+        KeyValuePair<Guid, AgentRuntimeManager>[] sessions = [.. _sessions];
+        _sessions.Clear();
+        return Task.WhenAll(sessions.Select(session => session.Value.CloseSessionAsync(path, session.Key)));
     }
 
     public void AttachEditor(IEditorContext editor)
@@ -176,14 +210,16 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // The editor of the newest open Agent tab of the project, if any.
     public IEditorContext? NewestEditor => _editors.Count > 0 ? _editors[^1].Editor : null;
 
+    // An open tab's editor of the scene (AgentQueuedMessage.SceneOf), or else of any.
+    public IEditorContext? EditorOf(object? scene)
+        => (scene is null ? null : _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor) ?? NewestEditor;
+
     // A message keeps its editor while a tab shows it; otherwise it takes an open tab of its scene, then the newest open tab.
     public IEditorContext? ResolveEditor(AgentQueuedMessage message)
     {
         if (_editors.Exists(entry => ReferenceEquals(entry.Editor, message.Editor)))
             return message.Editor;
-        if (message.Scene is { } scene && _editors.FindLast(entry => Equals(entry.Scene, scene)).Editor is { } sameScene)
-            return sameScene;
-        return _editors.Count > 0 ? _editors[^1].Editor : message.Editor;
+        return EditorOf(message.Scene) ?? message.Editor;
     }
 
     private void ResolveQueuedEditors()
@@ -425,6 +461,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         FlushingDrafts?.Invoke();
         await Task.WhenAll(_controllers.Values.Select(controller => controller.ShutdownAsync()));
+        await ObserveMetadataWorkAsync(CloseSessionsAsync());
         await _metadataWork;
         await _draftWrites;
         _controllers.Clear();

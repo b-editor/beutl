@@ -756,6 +756,27 @@ public sealed class RemoteThreadStreamTests
         });
     }
 
+    [Test]
+    public void The_end_of_a_command_in_the_background_stays_in_the_turn_around_it()
+    {
+        Guid thread = Guid.NewGuid(), first = Guid.NewGuid(), second = Guid.NewGuid();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        AgentTimelineEvent[] events =
+        [
+            new AgentTurnStarted(thread, first, now),
+            new AgentToolCallStarted(thread, first, now, "render", "Bash", IsBackground: true),
+            new AgentTurnCompleted(thread, first, now),
+            new AgentTurnStarted(thread, second, now),
+            new AgentToolCallCompleted(thread, first, now, "render", AgentToolStatus.Completed),
+            new AgentTurnCompleted(thread, second, now),
+            new AgentToolCallCompleted(thread, first, now, "encode", AgentToolStatus.Completed),
+        ];
+
+        Assert.That(RemoteThreadStreams.TurnGroups(events), Is.EqualTo(new[] { (0, 3), (3, 7) }),
+            "A phone replaces its copy of a turn with the turn's group.");
+        Assert.That(RemoteThreadStreams.Page(events, events.Length, 1).Start, Is.EqualTo(3));
+    }
+
     private static string? Type(RemoteTimelineEntry entry) => entry.Event.GetProperty("type").GetString();
 
     private static IEnumerable<string?> Types(IEnumerable<RemoteTimelineEntry> entries) => entries.Select(Type);

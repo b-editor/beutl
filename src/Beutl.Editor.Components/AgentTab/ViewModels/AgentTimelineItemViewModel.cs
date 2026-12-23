@@ -89,6 +89,8 @@ internal sealed class AgentAssistantItem(Guid? turnId, DateTimeOffset timestamp,
     public bool ReceivedCompletion { get; private set; }
     public bool IsFinalTurnResponse { get; private set => Set(ref field, value); }
     public bool CanCopy => IsFinalTurnResponse && !string.IsNullOrWhiteSpace(Text);
+    // Whether a message began the turn, which can be sent again.
+    public bool CanRetry { get; private set => Set(ref field, value); }
     public IReadOnlyList<AgentImagePreview> Images { get; private set => Set(ref field, value); } = [];
 
     public void Append(string text)
@@ -110,10 +112,11 @@ internal sealed class AgentAssistantItem(Guid? turnId, DateTimeOffset timestamp,
             UpdateImages(text);
     }
 
-    public void MarkFinal()
+    public void MarkFinal(bool canRetry = true)
     {
         if (!ReceivedCompletion)
             UpdateImages(Text);
+        CanRetry = canRetry && HasTurn;
         IsFinalTurnResponse = true;
         Notify(nameof(CanCopy));
     }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -363,9 +363,84 @@ const claudeQuestions = [
 let claudePreToolHook;
 let awaitingClaudeSteer;
 let backgroundPrompt;
+let interruptedPrompt;
+const claudeTasks = new Map();
+const claudeTasksChanged = () => claudeMessage("system", { subtype: "background_tasks_changed", tasks: [...claudeTasks.values()] });
+
+// Starts a task that goes on after the turn, and tells about it as the CLI does.
+function claudeBackgroundTask(id, call, taskType, description) {
+    claudeMessage("assistant", { parent_tool_use_id: null, message: { id: "message-" + id, role: "assistant", content: [{ type: "tool_use", id: call,
+        name: taskType === "local_agent" ? "Agent" : "Bash", input: { description, command: description, run_in_background: true } }] } });
+    claudeTasks.set(id, { task_id: id, task_type: taskType, description });
+    claudeTasksChanged();
+    claudeMessage("system", { subtype: "task_started", task_id: id, tool_use_id: call, task_type: taskType, is_backgrounded: true, description });
+    claudeMessage("user", { parent_tool_use_id: null, message: { role: "user", content: [{ type: "tool_result", tool_use_id: call, content: "Running" }] } });
+}
+
+function claudeTaskEnds(id, status, summary) {
+    claudeMessage("system", { subtype: "task_notification", task_id: id, status, summary });
+    claudeTasks.delete(id);
+    claudeTasksChanged();
+}
+
+const claudeSays = (id, text) => claudeMessage("assistant", { parent_tool_use_id: null, message: { id, role: "assistant", content: [{ type: "text", text }] } });
+const claudeResult = value => claudeMessage("result", { subtype: "success", is_error: false, result: "done", num_turns: 1, ...value });
+
+// The CLI starts a turn by itself when a task has ended, and edits the scene in it. A message waits until that turn is over.
+let claudeBusy = false;
+const claudeQueued = [];
+function claudeGoesOn() {
+    claudeBusy = true;
+    claudeMessage("system", { subtype: "init", model: "claude-opus-test", slash_commands: [], skills: [] });
+    claudeMessage("system", { subtype: "status", status: "requesting" });
+    // The model takes seconds to say something.
+    if (existsSync("claude-thinks")) whenFileExists("claude-thought", claudeEdits);
+    else claudeEdits();
+}
+
+function claudeEdits() {
+    claudeMessage("assistant", { parent_tool_use_id: null, message: { id: "message-went-on", role: "assistant", content: [
+        { type: "tool_use", name: "mcp__beutl__edit", id: "went-on-edit", input: { name: "Clip" } }] } });
+    claudeMessage("control_request", { request_id: "mock-went-on-hook", request: {
+        subtype: "hook_callback", callback_id: claudePreToolHook, tool_use_id: "went-on-edit", input: {
+            hook_event_name: "PreToolUse", tool_name: "mcp__beutl__edit", tool_input: { name: "Clip" }, tool_use_id: "went-on-edit",
+            cwd: process.cwd(), session_id: claudeSession, transcript_path: "mock-transcript.jsonl",
+        },
+    } });
+}
+
+function whenFileExists(name, action) {
+    const timer = setInterval(() => {
+        if (!existsSync(name)) return;
+        clearInterval(timer);
+        action();
+    }, 20);
+}
+
 function claude(frame) {
     if (frame.type === "control_request") {
         const { request_id, request } = frame;
+        const respond = response => claudeMessage("control_response", { response: { subtype: "success", request_id, response } });
+        if (["set_model", "set_permission_mode", "apply_flag_settings"].includes(request.subtype)) {
+            if (request.mode === "bypassPermissions" && !args.includes("--allow-dangerously-skip-permissions")) {
+                claudeMessage("control_response", { response: { subtype: "error", request_id, error: "Cannot bypass permissions." } });
+                return;
+            }
+            mark(`claude ${request.subtype} ${request.model ?? request.mode ?? JSON.stringify(request.settings)}`);
+            respond({ mode: request.mode });
+            return;
+        }
+        if (request.subtype === "interrupt") {
+            mark("claude interrupt");
+            respond({ still_queued: [] });
+            claudeMessage("result", { subtype: "error_during_execution", is_error: true, errors: ["interrupted"], user_message_uuids: [interruptedPrompt] });
+            return;
+        }
+        if (request.subtype === "stop_task" && claudeTasks.has(request.task_id)) {
+            claudeTaskEnds(request.task_id, "stopped", "Stopped");
+            respond({});
+            return;
+        }
         if (request.subtype === "stop_task") {
             assert.equal(request.task_id, "actual-task-id");
             mark("claude stop_task " + request.task_id);
@@ -400,7 +475,7 @@ function claude(frame) {
             response: {
                 subtype: "success", request_id,
                 response: {
-                    commands: claudeCommands, output_style: "default", available_output_styles: [], account: {}, mcp_servers_applied: true,
+                    commands: claudeCommands, output_style: "default", available_output_styles: [], account: {}, mcp_servers_applied: true, hook_on_failure_supported: true,
                     models: [{ value: "opus", resolvedModel: "claude-opus-test", displayName: "Opus Test",
                         description: "Test model", supportedEffortLevels: ["low", "high"], supportsEffort: true }],
                 },
@@ -409,6 +484,10 @@ function claude(frame) {
         return;
     }
     const block = { type: "tool_use", name: "mcp__beutl__edit", id: "toolu_claude", input: { name: "Clip" } };
+    if (frame.type === "user" && claudeBusy) {
+        claudeQueued.push(frame);
+        return;
+    }
     if (frame.type === "user") {
         mark("claude prompt");
         assert.equal(discovering, false);
@@ -427,6 +506,50 @@ function claude(frame) {
         }
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
         claudeMessage("system", { subtype: "init", slash_commands: ["compact", "help"], skills: ["shot-review", "look-chain"] });
+        if (content === "leave a command running") {
+            claudeBackgroundTask("render", "render-call", "local_bash", "render-preview");
+            claudeSays("message-left", "I will report when the render is done.");
+            claudeResult({ user_message_uuids: [frame.uuid], usage: { input_tokens: 10, output_tokens: 5 },
+                modelUsage: { "claude-opus-test": { inputTokens: 1000, outputTokens: 500 } } });
+            whenFileExists("render-done", () => {
+                claudeTaskEnds("render", "completed", "Rendered 12 frames");
+                claudeGoesOn();
+            });
+            return;
+        }
+        if (content === "leave an agent working") {
+            claudeBackgroundTask("reviewer", "reviewer-call", "local_agent", "Review the shots");
+            claudeSays("message-left", "The reviewer is at work.");
+            claudeResult({ user_message_uuids: [frame.uuid], usage: { input_tokens: 10, output_tokens: 5 } });
+            // The CLI does not go on after an agent that was stopped.
+            whenFileExists("review-stopped", () => claudeTaskEnds("reviewer", "stopped", "Stopped"));
+            whenFileExists("review-done", () => {
+                claudeMessage("assistant", { parent_tool_use_id: "reviewer-call", message: { id: "message-reviewer", role: "assistant",
+                    content: [{ type: "text", text: "The second shot is too long" }] } });
+                claudeTaskEnds("reviewer", "completed", "One shot is too long");
+                claudeMessage("system", { subtype: "init", model: "claude-opus-test", slash_commands: [], skills: [] });
+                claudeSays("message-reviewed", "The review is done.");
+                claudeResult({ origin: { kind: "task-notification" }, usage: { input_tokens: 20, output_tokens: 7 } });
+            });
+            return;
+        }
+        if (content === "answer after a while") {
+            setTimeout(() => claudeThinkingReply(frame.uuid), 2200);
+            return;
+        }
+        if (content === "work until interrupted") {
+            interruptedPrompt = frame.uuid;
+            claudeSays("message-working", "Working");
+            return;
+        }
+        if (content === "say hello") {
+            claudeSays("message-hello", "Hello");
+            // A turn that the CLI began by itself says nothing about the message.
+            claudeResult({ origin: { kind: "task-notification" } });
+            claudeSays("message-hello-again", "Hello again");
+            claudeResult({ user_message_uuids: [frame.uuid] });
+            return;
+        }
         if (content === "phase4 usage" || content === "phase4 usage fallback") {
             claudeMessage("assistant", {
                 parent_tool_use_id: null,
@@ -509,9 +632,26 @@ function claude(frame) {
         });
         claudeMessage("control_request", {
             request_id: "mock-permission",
-            request: { subtype: "can_use_tool", tool_name: block.name, input: block.input, tool_use_id: block.id },
+            request: { subtype: "can_use_tool", tool_name: block.name, input: block.input, tool_use_id: block.id,
+                permission_suggestions: [{ type: "addRules", rules: [{ toolName: block.name }], behavior: "allow", destination: "session" }] },
         });
     } else if (frame.type === "control_response") {
+        if (frame.response.request_id === "mock-went-on-hook") {
+            mark("claude went on, hook=" + (frame.response.response.hookSpecificOutput?.permissionDecision ?? "none"));
+            claudeMessage("control_request", { request_id: "mock-went-on", request: {
+                subtype: "can_use_tool", tool_name: "mcp__beutl__edit", input: { name: "Clip" }, tool_use_id: "went-on-edit" } });
+            return;
+        }
+        if (frame.response.request_id === "mock-went-on") {
+            claudeMessage("user", { parent_tool_use_id: null, message: { role: "user", content: [
+                { type: "tool_result", tool_use_id: "went-on-edit", content: "Placed the render" }] } });
+            claudeSays("message-went-on", "The render is in the scene.");
+            claudeResult({ origin: { kind: "task-notification" }, usage: { input_tokens: 30, output_tokens: 9 },
+                modelUsage: { "claude-opus-test": { inputTokens: 2000, outputTokens: 900 } } });
+            claudeBusy = false;
+            for (const queued of claudeQueued.splice(0)) claude(queued);
+            return;
+        }
         if (frame.response.request_id === "mock-question-hook") {
             assert.equal(frame.response.response.hookSpecificOutput.permissionDecision, "ask");
             claudeMessage("control_request", { request_id: "mock-question", request: {

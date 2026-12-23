@@ -131,6 +131,8 @@ internal sealed class ProjectDiskRename(ProjectService projectService, EditorSer
             DocumentRenameOutcome outcome;
             try
             {
+                if (editorService.AgentWorkspaceHost is { } agents)
+                    await agents.Runtime.CloseSessionsAsync(projectFile);
                 outcome = await Task.Run(() => RenameIfUnchanged(projectFile, target, newName, protectedFolders));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)

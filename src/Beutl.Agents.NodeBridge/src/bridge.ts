@@ -3,7 +3,7 @@ import { isAbsolute } from "node:path";
 import { AcpAdapter } from "./acp.js";
 import { ClaudeAdapter } from "./claude.js";
 import { CodexAdapter } from "./codex.js";
-import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TimelineEvent, type TurnRequest, type TurnResult, Turn, errorMessage, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TimelineEvent, type TurnRequest, type TurnResult, Turn, errorMessage, withTimeout } from "./protocol.js";
 
 type Command =
     | { method: "ping" | "shutdown" }
@@ -11,6 +11,7 @@ type Command =
     | { method: "suggestions/list"; params: SuggestionListOptions }
     | { method: "session/open"; params: SessionOptions }
     | { method: "session/setMode"; params: { threadId: string; mode: PermissionMode } }
+    | { method: "session/setModel"; params: { threadId: string; model?: string; reasoningEffort?: string } }
     | { method: "session/close"; params: { threadId: string } }
     | { method: "turn/run"; params: TurnRequest }
     | { method: "turn/compact"; params: Pick<TurnRequest, "threadId" | "turnId"> }
@@ -62,6 +63,9 @@ export async function handleCommand(commandJson: string): Promise<string> {
             if (session) await session.setMode(command.params.mode);
             break;
         }
+        case "session/setModel":
+            await sessions.get(command.params.threadId)?.adapter.setModel?.(command.params.model, command.params.reasoningEffort);
+            break;
         case "turn/run": {
             const session = requireSession(command.params.threadId);
             return JSON.stringify({ turnId: command.params.turnId, ...await session.run(command.params) });
@@ -151,6 +155,8 @@ function discoveryAdapter(provider: Omit<SuggestionListOptions, "threadId">) {
         options: { ...provider, threadId: randomUUID(), permissionMode: "supervised", mcpServers: [] },
         saveSessionId: () => {},
         publishSuggestions: () => {},
+        publishLate: () => {},
+        publishBackgroundWork: () => {},
         disconnected: () => {},
         terminateProcess,
     };
@@ -218,6 +224,9 @@ class Session {
             publishSuggestions: (suggestions: ComposerSuggestion[]) => {
                 if (!this.closing) this.emit({ type: "composerSuggestionsChanged", suggestions });
             },
+            publishLate: (event: TimelineEvent, turnId: string) => this.emit(event, turnId),
+            publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean) =>
+                this.emit({ type: "backgroundWorkChanged", running, waitsForTurn, mayGoOn }),
             terminateProcess,
             disconnected: (message: string) => {
                 if (!this.opened || this.closing) return;
@@ -239,17 +248,15 @@ class Session {
         const config = ({ externalSessionId, permissionMode, model, reasoningEffort, ...rest }: SessionOptions) =>
             JSON.stringify({
                 ...rest,
-                permissionMode: rest.provider === "codex" ? permissionMode : undefined,
-                model: rest.provider === "acp" ? undefined : model,
-                reasoningEffort: rest.provider === "acp" ? undefined : reasoningEffort,
+                // What the other providers can change while a session is open. See configure.
+                ...(rest.provider === "codex" && { permissionMode, model, reasoningEffort }),
             });
         return config(this.options) === config(options);
     }
 
     async configure(options: SessionOptions): Promise<void> {
         await this.setMode(options.permissionMode);
-        if (this.adapter instanceof AcpAdapter)
-            await this.adapter.setModel(options.model, options.reasoningEffort);
+        await this.adapter.setModel?.(options.model, options.reasoningEffort);
     }
 
     async setMode(mode: PermissionMode): Promise<void> {
@@ -273,14 +280,16 @@ class Session {
         await this.ready;
         if (this.closing) throw new Error("The agent session is closing.");
         if (this.active) throw new Error("An agent turn is already running.");
+        // A turn that a message started may have taken it meanwhile.
+        if (request.isContinuation && !this.adapter.waitsForTurn) return { status: "completed" };
         const turn = new Turn(request, event => {
             if (this.active?.turn === turn && (!compact || event.type === "contextUsageUpdated"))
                 this.emit(event, request.turnId);
         }, requestHost);
         const active: ActiveTurn = this.active = { turn, stopped: Promise.withResolvers<TurnResult>() };
         if (!compact) {
-            turn.emit({ type: "turnStarted" });
-            turn.recordPrompt(request);
+            turn.emit({ type: "turnStarted", isContinuation: request.isContinuation });
+            if (!request.isContinuation) turn.recordPrompt(request);
         }
 
         let result: CompactionResult;
@@ -337,22 +346,24 @@ class Session {
 
     async stopBackgroundTask(turnId: string, toolCallId: string): Promise<BackgroundStopResult> {
         const active = this.active;
-        if (!active || active.turn.request.turnId !== turnId || active.turn.signal.aborted || active.finishing)
+        if (this.closing || (active?.turn.request.turnId === turnId && (active.turn.signal.aborted || active.finishing)))
             return "unavailable";
         return await this.adapter.stopBackgroundTask?.(toolCallId) ?? "unsupported";
     }
 
     private async cancelCore(active: ActiveTurn): Promise<void> {
         active.turn.controller.abort();
+        let goesOn = false;
         try {
-            await withTimeout((async () => {
-                await this.adapter.cancel();
+            goesOn = await withTimeout((async () => {
+                const goesOn = await this.adapter.cancel();
                 await active.running;
+                return goesOn;
             })(), 900, "Agent cancellation timed out.");
         } catch (error) {
             console.error(errorMessage(error));
         }
-        await this.close();
+        if (!goesOn) await this.close();
     }
 
     close(): Promise<void> {

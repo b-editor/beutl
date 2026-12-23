@@ -41,6 +41,18 @@ public sealed partial class AgentRuntimeManager
                 }
                 continue;
             }
+            if (item.Entry is AgentBackgroundWorkChanged work)
+            {
+                if (_sessions.TryGetValue(work.ThreadId, out var owner))
+                {
+                    owner.BackgroundWork = work;
+                    RaiseBackgroundEvent(owner.ProjectPath, work);
+                    // The session was kept for its work, and may now be one idle session too many.
+                    if (!work.HasWork && owner.Active is null)
+                        _ = TrimIdleSessionsAsync(work.ThreadId);
+                }
+                continue;
+            }
             if (item.Entry is { } entry && _sessions.TryGetValue(entry.ThreadId, out var session))
             {
                 var turn = session.Active;
@@ -85,10 +97,24 @@ public sealed partial class AgentRuntimeManager
                     _logger.LogError(ex, "Could not persist agent timeline for {ThreadId}.", entry.ThreadId);
                 }
                 PublishTimeline(entry, turn);
+                if (entry.TurnId is { } origin && turn?.Id != origin)
+                    RaiseBackgroundEvent(session.ProjectPath, entry);
                 if (entry is AgentTurnCompleted or AgentTurnFailed or AgentTurnCancelled && entry.TurnId is { } ended)
                     await CompactTurnAsync(session.ProjectPath, entry.ThreadId, ended).ConfigureAwait(false);
             }
             item.Completion?.TrySetResult();
+        }
+    }
+
+    private void RaiseBackgroundEvent(string projectPath, AgentTimelineEvent entry)
+    {
+        try
+        {
+            BackgroundEventReceived?.Invoke(projectPath, entry);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "An agent background event consumer failed.");
         }
     }
 

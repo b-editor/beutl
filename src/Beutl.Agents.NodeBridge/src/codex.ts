@@ -220,11 +220,12 @@ export class CodexAdapter implements Adapter {
         }
     }
 
-    async cancel(): Promise<void> {
+    async cancel(): Promise<boolean> {
         const active = this.active;
-        if (!this.rpc || !this.threadId || !active) return;
+        if (!this.rpc || !this.threadId || !active) return false;
         const turnId = active.externalId ?? (await active.started)?.turn.id ?? active.externalId;
         if (turnId) await this.rpc.request("turn/interrupt", { threadId: this.threadId, turnId });
+        return false;
     }
 
     async close(): Promise<void> {

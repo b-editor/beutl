@@ -613,6 +613,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Bağlam temizlendi</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>Arka plandaki işin sonucuyla devam etti</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>Sağlayıcı değişti · {0} → {1}</value>
   </data>

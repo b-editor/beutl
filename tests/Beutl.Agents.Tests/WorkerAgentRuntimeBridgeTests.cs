@@ -457,6 +457,246 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task ClaudeGoesOnByItselfInATurnOfItsOwnWhenACommandItLeftRunningEnds()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var requests = new ConcurrentQueue<AgentPermissionRequest>();
+        bridge.PermissionHandler = (request, _) =>
+        {
+            requests.Enqueue(request);
+            return Task.FromResult(AgentPermissionDecision.AllowOnce);
+        };
+        var waits = WaitForWork(bridge, work => work.WaitsForTurn);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var first = Turn(session, "leave a command running");
+        Assert.That((await bridge.RunTurnAsync(first, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        var running = timeline.OfType<AgentBackgroundWorkChanged>().Last();
+        Assert.Multiple(() =>
+        {
+            Assert.That(running.Running, Is.EqualTo(new[] { new AgentBackgroundCall(first.TurnId, "render-call") }));
+            Assert.That(running.WaitsForTurn, Is.False);
+            Assert.That(timeline.OfType<AgentToolCallCompleted>(), Is.Empty, "The command outlives its turn.");
+        });
+
+        var none = Turn(session, "") with { IsContinuation = true };
+        int before = timeline.Count;
+        Assert.That((await bridge.RunTurnAsync(none, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline, Has.Count.EqualTo(before), "There was nothing to go on with yet.");
+
+        File.WriteAllText(Path.Combine(_directory.FullName, "claude-thinks"), "");
+        File.WriteAllText(Path.Combine(_directory.FullName, "render-done"), "");
+        await waits.WaitAsync(_timeout.Token);
+        var ended = timeline.OfType<AgentToolCallCompleted>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That((ended.TurnId, ended.ToolCallId, ended.Status), Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Completed)));
+            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Select(work => work.HasWork), Is.All.True,
+                "The session is not idle between the end of the command and what the agent does then.");
+            Assert.That(ReadMockLog(), Has.None.StartsWith("claude went on"), "Its tools wait for the turn that records what they edit.");
+        });
+
+        File.WriteAllText(Path.Combine(_directory.FullName, "claude-thought"), "");
+        var idle = WaitForWork(bridge, work => !work.HasWork);
+        var next = Turn(session, "") with { IsContinuation = true };
+        Assert.That((await bridge.RunTurnAsync(next, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().WaitsForTurn, Is.False);
+        await idle.WaitAsync(_timeout.Token);
+        var entries = timeline.Where(entry => entry.TurnId == next.TurnId).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(entries.First(), Is.TypeOf<AgentTurnStarted>().With.Property(nameof(AgentTurnStarted.IsContinuation)).True);
+            Assert.That(entries.OfType<AgentUserMessage>(), Is.Empty);
+            Assert.That(entries.OfType<AgentToolCallCompleted>().Single().Outputs!.Single().Text, Is.EqualTo("Placed the render"));
+            Assert.That(entries.OfType<AgentAssistantMessageCompleted>().Single().Text, Is.EqualTo("The render is in the scene."));
+            Assert.That(requests.Single().TurnId, Is.EqualTo(next.TurnId));
+            Assert.That(entries.OfType<AgentTurnCompleted>().Single().ContextUsage?.UsedTokens, Is.EqualTo(39),
+                "The totals by model are those of the whole session.");
+            Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task AClaudeTurnWaitsForTheAnswerToAMessageThatCameAsItWasAboutToEnd()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentTurnPhaseChanged { Phase: AgentTurnPhase.RunningTool, ToolName: "Agent" })
+                File.WriteAllText(Path.Combine(_directory.FullName, "review-stopped"), "");
+            else if (entry is AgentToolCallCompleted { Status: AgentToolStatus.Cancelled })
+                stopped.TrySetResult();
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "leave an agent working");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await stopped.Task.WaitAsync(_timeout.Token);
+        Assert.That(await bridge.SteerTurnAsync(turn with { Text = "answer after a while" }, _timeout.Token), Is.True);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.Where(entry => entry is AgentAssistantMessageCompleted or AgentTurnCompleted).TakeLast(2).Select(entry => entry.GetType()),
+            Is.EqualTo(new[] { typeof(AgentAssistantMessageCompleted), typeof(AgentTurnCompleted) }));
+        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Single reply after thinking"));
+    }
+
+    [Test]
+    public async Task AMessageTakesWhatClaudeDoesByItself()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        bridge.PermissionHandler = (_, _) => Task.FromResult(AgentPermissionDecision.AllowOnce);
+        var waits = WaitForWork(bridge, work => work.WaitsForTurn);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        await bridge.RunTurnAsync(Turn(session, "leave a command running"), _timeout.Token);
+        File.WriteAllText(Path.Combine(_directory.FullName, "render-done"), "");
+        await waits.WaitAsync(_timeout.Token);
+
+        var message = Turn(session, "say hello");
+        Assert.That((await bridge.RunTurnAsync(message, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        var entries = timeline.Where(entry => entry.TurnId == message.TurnId).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(entries.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
+                Does.Contain("The render is in the scene.").And.Contain("Hello again"));
+            Assert.That(entries.OfType<AgentTurnCompleted>().Count(), Is.EqualTo(1));
+            Assert.That(entries.Last(), Is.TypeOf<AgentTurnCompleted>());
+        });
+
+        var late = Turn(session, "") with { IsContinuation = true };
+        await bridge.RunTurnAsync(late, _timeout.Token);
+        Assert.That(timeline.Where(entry => entry.TurnId == late.TurnId), Is.Empty);
+    }
+
+    [Test]
+    public async Task AClaudeTurnGoesOnUntilItsSubagentsHaveEnded()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentTurnPhaseChanged { Phase: AgentTurnPhase.RunningTool, ToolName: "Agent" })
+                idle.TrySetResult();
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "leave an agent working");
+        var run = bridge.RunTurnAsync(turn, _timeout.Token);
+        await idle.Task.WaitAsync(_timeout.Token);
+        Assert.That(run.IsCompleted, Is.False, "The subagent can still edit the scene and ask for approvals.");
+
+        File.WriteAllText(Path.Combine(_directory.FullName, "review-done"), "");
+        Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        var completed = timeline.OfType<AgentTurnCompleted>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Select(entry => entry.Text),
+                Is.EqualTo(new[] { "The reviewer is at work.", "The second shot is too long", "The review is done." }));
+            Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().TurnId, Is.EqualTo(turn.TurnId));
+            Assert.That((completed.InputTokens, completed.OutputTokens), Is.EqualTo((30, 12)));
+            Assert.That(completed.DurationMs, Is.Null, "The CLI measures only its last turn.");
+            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Where(work => work.HasWork), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task CancellingAClaudeTurnKeepsTheSessionAndItsCommands()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var working = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentAssistantMessageCompleted { Text: "Working" })
+                working.TrySetResult();
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var first = Turn(session, "leave a command running");
+        await bridge.RunTurnAsync(first, _timeout.Token);
+        var stopped = Turn(session, "work until interrupted");
+        var run = bridge.RunTurnAsync(stopped, _timeout.Token);
+        await working.Task.WaitAsync(_timeout.Token);
+        await bridge.CancelTurnAsync(session.ThreadId, stopped.TurnId, _timeout.Token);
+        Assert.That((await run).Status, Is.EqualTo(AgentTurnStatus.Cancelled));
+
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        Assert.That((await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(timeline.OfType<AgentToolCallCompleted>(), Is.Empty, "The command goes on.");
+            Assert.That(timeline.OfType<AgentTurnCancelled>().Single().TurnId, Is.EqualTo(stopped.TurnId));
+            Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(1));
+        });
+
+        Assert.That(await bridge.StopBackgroundTaskAsync(session.ThreadId, first.TurnId, "render-call", _timeout.Token),
+            Is.EqualTo(AgentBackgroundStopResult.Requested));
+        Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Status, Is.EqualTo(AgentToolStatus.Cancelled));
+        Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().Running, Is.Empty);
+    }
+
+    [Test]
+    public async Task ClaudeTakesChangedSettingsWithoutLosingItsCommandsWhichEndWithTheSession()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { Model = "opus", ReasoningEffort = "high" };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var first = Turn(session, "leave a command running");
+        await bridge.RunTurnAsync(first, _timeout.Token);
+
+        var changed = session with { Model = "sonnet", ReasoningEffort = null, PermissionMode = AgentPermissionMode.AutoAcceptEdits };
+        Assert.That((await bridge.OpenSessionAsync(changed, _timeout.Token)).IsNewSession, Is.False);
+        // Full access is only for a CLI that was started with it. This one asks, and Beutl allows everything.
+        await bridge.SetPermissionModeAsync(session.ThreadId, AgentPermissionMode.FullAccess, _timeout.Token);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ReadMockLog(), Does.Contain("claude set_model sonnet").And.Contain("claude set_permission_mode acceptEdits")
+                .And.Contain("claude apply_flag_settings {\"effortLevel\":null}").And.Contain("claude set_permission_mode default"));
+            Assert.That(timeline.OfType<AgentToolCallCompleted>(), Is.Empty);
+        });
+
+        await bridge.CloseSessionAsync(session.ThreadId, _timeout.Token);
+        var ended = timeline.OfType<AgentToolCallCompleted>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That((ended.TurnId, ended.ToolCallId, ended.Status), Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Cancelled)));
+            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().HasWork, Is.False);
+            Assert.That(timeline.Last(), Is.TypeOf<AgentSessionStateChanged>());
+        });
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ClaudeForgetsWhatWasAllowedForTheSessionOnceThePermissionModeChanges(bool hasCommand)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        bridge.PermissionHandler = (_, _) => Task.FromResult(AgentPermissionDecision.AllowAlways);
+        var waits = WaitForWork(bridge, work => work.WaitsForTurn);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PermissionMode = AgentPermissionMode.Auto };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        if (hasCommand)
+            await bridge.RunTurnAsync(Turn(session, "leave a command running"), _timeout.Token);
+        Assert.That((await bridge.RunTurnAsync(Turn(session, "exercise"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+
+        await bridge.SetPermissionModeAsync(session.ThreadId, AgentPermissionMode.AutoAcceptEdits, _timeout.Token);
+        if (hasCommand)
+        {
+            File.WriteAllText(Path.Combine(_directory.FullName, "render-done"), "");
+            await waits.WaitAsync(_timeout.Token);
+            await bridge.RunTurnAsync(Turn(session, "") with { IsContinuation = true }, _timeout.Token);
+            Assert.That(ReadMockLog(), Does.Contain("claude went on, hook=ask"), "It asks for each call, as the command keeps it from starting anew.");
+        }
+        Assert.That((await bridge.RunTurnAsync(Turn(session, "say hello"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(2),
+            "Only a new process forgets it.");
+    }
+
+    [Test]
     public async Task SkipsAnUnreadableEventAndKeepsEveryThreadRunning()
     {
         var diagnostics = new WorkerDiagnostics();
@@ -856,6 +1096,17 @@ public sealed class WorkerAgentRuntimeBridgeTests
         var entries = new ConcurrentQueue<AgentTimelineEvent>();
         bridge.TimelineEventReceived += entries.Enqueue;
         return entries;
+    }
+
+    private static Task WaitForWork(IAgentRuntimeBridge bridge, Func<AgentBackgroundWorkChanged, bool> matches)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentBackgroundWorkChanged work && matches(work))
+                completion.TrySetResult();
+        };
+        return completion.Task;
     }
 
     private static Task WaitForDelta(IAgentRuntimeBridge bridge, string text)

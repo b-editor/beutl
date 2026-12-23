@@ -393,6 +393,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>컨텍스트를 지웠습니다</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>백그라운드 작업 결과를 받아 계속했습니다</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>공급자 변경 · {0} → {1}</value>
   </data>

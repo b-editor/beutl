@@ -31,4 +31,6 @@
 {"type":"turnFailed","error":"The provider stopped.","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"1d8e3f72-5c4b-4e8f-9b26-4e7d0c3f8a21","timestamp":"2026-11-30T09:00:22+00:00"}
 {"type":"turnStarted","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"2e7f4a83-6d5c-4f90-8c37-5f8e1d4a9b32","timestamp":"2026-11-30T09:00:23+00:00"}
 {"type":"turnCancelled","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"2e7f4a83-6d5c-4f90-8c37-5f8e1d4a9b32","timestamp":"2026-11-30T09:00:24+00:00"}
+{"type":"turnStarted","isContinuation":true,"threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"3f805b94-7e6d-4a01-9d48-609f2e5bac43","timestamp":"2026-11-30T09:00:24+00:00"}
+{"type":"backgroundWorkChanged","running":[{"turnId":"0c9d2e61-4b3a-4f7e-8a15-3d6c9b2e7f10","toolCallId":"call-2"}],"waitsForTurn":false,"mayGoOn":false,"threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","timestamp":"2026-11-30T09:00:24+00:00"}
 {"type":"sessionStateChanged","state":"closed","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","timestamp":"2026-11-30T09:00:25+00:00"}

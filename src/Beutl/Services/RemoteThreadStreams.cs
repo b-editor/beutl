@@ -237,20 +237,22 @@ internal sealed class RemoteThreadStreams
         }
     }
 
-    // The ranges of a thread's turns: an event with a turn ID starts a new range when the ID changes, and events
-    // without one stay with the turn before them.
+    // The ranges of a thread's turns: an event with a turn ID starts a new range when the ID changes. Events without one
+    // stay with the turn before them, as does the end of a command that an earlier turn left in the background.
     internal static List<(int Start, int End)> TurnGroups(IReadOnlyList<AgentTimelineEvent> events)
     {
         var groups = new List<(int, int)>();
+        var earlier = new HashSet<Guid>();
         int start = 0;
         Guid? current = null;
         for (int index = 0; index < events.Count; index++)
         {
-            if (events[index].TurnId is { } turn)
+            if (events[index].TurnId is { } turn && !earlier.Contains(turn))
             {
-                if (current is not null && turn != current && index > start)
+                if (current is { } previous && turn != previous)
                 {
                     groups.Add((start, index));
+                    earlier.Add(previous);
                     start = index;
                 }
                 current = turn;

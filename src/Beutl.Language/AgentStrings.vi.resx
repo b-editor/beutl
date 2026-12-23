@@ -613,6 +613,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Đã xóa ngữ cảnh</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>Đã tiếp tục với kết quả của công việc nền</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>Đã đổi nhà cung cấp · {0} → {1}</value>
   </data>

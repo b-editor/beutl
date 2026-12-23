@@ -140,11 +140,17 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     {
         // Null when no editor of the project is open, as for a phone's turn in a project loaded in the background.
         var edit = (EditViewModel?)editor;
-        var prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
-        IReadOnlyList<McpServerSpec> servers = await GetMcpServersAsync(request.ThreadId,
-            message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,
-                AgentDiagnosticKind.McpUnavailable)),
-            cancellationToken);
+        AgentTurnRequest prepared = request;
+        IReadOnlyList<McpServerSpec> servers = [];
+        // An agent that goes on by itself does so in its open session, and is told nothing.
+        if (!request.IsContinuation)
+        {
+            prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
+            servers = await GetMcpServersAsync(request.ThreadId,
+                message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,
+                    AgentDiagnosticKind.McpUnavailable)),
+                cancellationToken);
+        }
         var turn = await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (edit is not null)
