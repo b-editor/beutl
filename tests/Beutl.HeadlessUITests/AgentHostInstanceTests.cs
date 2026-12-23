@@ -198,7 +198,7 @@ public sealed class AgentHostInstanceTests
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
         await using AgentHostEndpoint host = CreateHost(
-            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
+            new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
         try
         {
             await host.StartAsync();
@@ -232,8 +232,8 @@ public sealed class AgentHostInstanceTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
-        var firstEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
-        var secondEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
+        var firstEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
+        var secondEditor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         Scene firstScene = OpenScene(firstEditor, directory, "first");
         Scene secondScene = OpenScene(secondEditor, directory, "second");
         int preferredPort = AvailablePort();
@@ -309,10 +309,10 @@ public sealed class AgentHostInstanceTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
-        var editor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
+        var editor = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         Scene scene = OpenScene(editor, directory, "replacement");
-        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
-        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
+        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
+        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
         try
         {
             await first.StartAsync();
@@ -355,8 +355,8 @@ public sealed class AgentHostInstanceTests
     {
         await TestReset.ResetShellAsync();
         string directory = CreateDirectory("beutl-instance-tests-");
-        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
-        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices), directory, AgentHostInstanceTestWorker.Token);
+        await using var first = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
+        await using var second = CreateHost(new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions), directory, AgentHostInstanceTestWorker.Token);
         try
         {
             await first.StartAsync();

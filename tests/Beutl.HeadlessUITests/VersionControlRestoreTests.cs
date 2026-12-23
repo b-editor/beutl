@@ -417,7 +417,7 @@ public class VersionControlRestoreTests
                 "branch",
                 "blocked-branch");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(TestShell.Project, editorService);
             await WaitUntilAsync(() => coordinator.CurrentService?.Repository is not null);
             coordinator.ConfirmSwitchBranchAsync = (_, _) =>
@@ -3613,7 +3613,7 @@ public class VersionControlRestoreTests
         var probe = new BlockingGitInstallationProbe();
         var config = new VersionControlConfig();
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
-        var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+        var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
         int servicePublications = 0;
         using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
             _ => servicePublications++);
@@ -3754,7 +3754,7 @@ public class VersionControlRestoreTests
         {
             await CreateTrackedProjectAsync("version-control-reentrant-disposal");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
             var disposed = new TaskCompletionSource(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
@@ -3793,7 +3793,7 @@ public class VersionControlRestoreTests
         {
             await CreateTrackedProjectAsync("version-control-publication-exception");
 
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
             var throwingPublication = new TaskCompletionSource(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             using IDisposable subscription = editorService.ProjectVersionControlService.Subscribe(
@@ -4990,10 +4990,10 @@ public class VersionControlRestoreTests
             {
                 HasVersionTrackingOptIn = false,
             };
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig
                 {
                     AutoCommitOnSave = { Value = true },
@@ -5056,10 +5056,10 @@ public class VersionControlRestoreTests
             {
                 HasVersionTrackingOptIn = false,
             };
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5142,8 +5142,8 @@ public class VersionControlRestoreTests
                 "version-control-new-project-prepared");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
+            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
                 editorService,
@@ -5267,10 +5267,10 @@ public class VersionControlRestoreTests
             Directory.CreateDirectory(location);
             string projectRoot = Path.Combine(location, "interrupted");
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5383,10 +5383,10 @@ public class VersionControlRestoreTests
                 "version-control-new-project-reserved-path-failure");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+            var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5451,7 +5451,7 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
         Func<Project, Task> failOpening = static _ =>
             Task.FromException(new IOException("simulated editor failure"));
 
@@ -5462,7 +5462,7 @@ public class VersionControlRestoreTests
                 "version-control-new-project-not-opened");
             Directory.CreateDirectory(location);
             var backends = new List<PullCycleTestBackend>();
-            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+            var editorService = new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
             coordinator = new VersionControlCoordinator(
                 projectService,
                 editorService,
@@ -5524,7 +5524,7 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
         var identityRequested = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         Task<Project?>? creation = null;
@@ -5539,7 +5539,7 @@ public class VersionControlRestoreTests
             var backends = new List<PullCycleTestBackend>();
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig { AutoCommitOnClose = { Value = true } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -5636,7 +5636,7 @@ public class VersionControlRestoreTests
     {
         await TestReset.ResetShellAsync();
         VersionControlCoordinator? coordinator = null;
-        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+        var projectService = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
         INewProjectVersionControlSetup? setup = null;
         var releaseOpening = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
@@ -5651,7 +5651,7 @@ public class VersionControlRestoreTests
             var backends = new List<PullCycleTestBackend>();
             coordinator = new VersionControlCoordinator(
                 projectService,
-                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+                new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
                 new VersionControlConfig { AutoCommitOnClose = { Value = false } },
                 installationLocator: null,
                 serviceFactory: candidate =>
@@ -7196,7 +7196,7 @@ public class VersionControlRestoreTests
         await using var session = await FakeVersionControlSession.CreateForReopenAsync(
             $"inline-adoption-{response}");
         VersionControlCoordinator? coordinator = null;
-        var editors = new EditorService(TestShell.MainViewModel.ExtensionProvider, TestShell.MainViewModel.AppServices);
+        var editors = new EditorService(TestShell.MainViewModel.ExtensionProvider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         try
         {
             var discovery = new PullCycleTestBackend(null, session.Repository, MainTip) { HasVersionTrackingOptIn = false };
@@ -7424,7 +7424,7 @@ public class VersionControlRestoreTests
         // The project root as a repository of its own.
         public RepositoryInfo Repository { get; }
 
-        public EditorService EditorService { get; } = new(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+        public EditorService EditorService { get; } = new(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
 
         // The project stays open in the shell.
         public static async Task<FakeVersionControlSession> CreateAsync(string directoryName)
@@ -7440,7 +7440,7 @@ public class VersionControlRestoreTests
             await TestReset.ResetShellAsync();
             Project project = await CreateProjectForFakeVersionControlAsync(directoryName);
             await TestShell.Project.CloseProjectAsync();
-            return new FakeVersionControlSession(project, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
+            return new FakeVersionControlSession(project, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
         }
 
         public VersionControlCoordinator Start(
