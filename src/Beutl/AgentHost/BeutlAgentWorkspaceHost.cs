@@ -304,6 +304,8 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         var editedTurns = lost.Select(turn => turn.TurnId).ToHashSet();
         int count = lost.Sum(turn => turn.TransactionCount);
 
+        // The record of a turn covers all of its scenes, those included that are still open.
+        turnIds.ExceptWith(editedTurns.OfType<Guid>());
         foreach (var (history, _) in HistoriesOf(turnIds))
         {
             if (IsLost(history) || endpoint.FindEditor(history) is not { } owner

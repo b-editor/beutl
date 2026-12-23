@@ -99,7 +99,7 @@ export type CodexNotification = { [K in keyof Notifications]: { method: K; param
 export type CodexRequest = { [K in keyof InboundRequests]: { method: K; params: InboundRequests[K] } }[keyof InboundRequests];
 
 interface Requests {
-    initialize: [{ clientInfo: { name: string; title: string; version: string }; capabilities: { experimentalApi: boolean; requestAttestation: boolean } }, unknown];
+    initialize: [{ clientInfo: { name: string; title: string; version: string }; capabilities: { experimentalApi: boolean; requestAttestation: boolean } }, { userAgent?: string }];
     "thread/start": [ThreadOptions, { thread: { id: string }; model?: string }];
     "thread/resume": [ThreadOptions & { threadId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     // Through lastTurnId, inclusive.

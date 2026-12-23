@@ -83,6 +83,39 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task ANewSessionIsToldAgainOfTheEditsThatStayed()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-kept-edits-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            string[] edits = ["Element 'Fade': added"];
+            var thread = await runtime.CreateThreadAsync(project, codex, "Opening", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, codex, "Add a title", []);
+            var fade = await RunTurnAsync(runtime, project, thread.Id, codex, "Add a fade", []);
+            await runtime.RewindTurnAsync(project, thread.Id, fade.TurnId, keptEdits: edits);
+
+            var told = new List<IReadOnlyList<string>?>();
+            foreach (var provider in new[] { codex, codex, claude, claude })
+            {
+                if (provider == claude && told.Count == 2)
+                    await runtime.SetProviderAsync(project, thread.Id, claude.Id, null, null);
+                await RunTurnAsync(runtime, project, thread.Id, provider, "Go on", []);
+                told.Add(bridge.LastRequest!.KeptEdits);
+            }
+            Assert.That(told, Is.EqualTo(new[] { edits, null, edits, null }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task SuppliesRetainedConversationOnceAfterRewindAndRecordsWallClockMetrics()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-retry-");

@@ -119,7 +119,9 @@ public sealed partial class AgentRuntimeManager
                                     .ConfigureAwait(false)
                             };
                         }
-                        string[] keptEdits = [.. (thread.KeptEdits ?? []).Where(edits => edits.ToldInTurnId is null)
+                        // A session that starts from the excerpt has been told of none.
+                        string[] keptEdits = [.. (thread.KeptEdits ?? [])
+                            .Where(edits => edits.ToldInTurnId is null || turnRequest.PreviousMessages is not null)
                             .SelectMany(edits => edits.Changes)];
                         if (keptEdits.Length > 0)
                             turnRequest = turnRequest with { KeptEdits = keptEdits };

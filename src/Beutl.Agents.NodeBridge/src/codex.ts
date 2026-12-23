@@ -46,6 +46,7 @@ export class CodexAdapter implements Adapter {
     private rpc?: CodexRpc;
     private threadId?: string;
     private lastTurnId?: string;
+    private forksAtTurn = true;
     private model?: string;
     private active?: ActiveCodexTurn;
     private skills?: Promise<CodexSkill[]>;
@@ -65,6 +66,10 @@ export class CodexAdapter implements Adapter {
         const rpc = await this.startServer();
         const policy = this.policy();
         const params = { cwd: options.workingDirectory, model: options.model, sandbox: policy.sandbox, approvalPolicy: policy.approvalPolicy };
+        // An older one ignores where to branch off, and would go on with the turns that were taken out. Beutl takes this for a
+        // session that is gone.
+        if (!options.externalSessionId && options.forkFrom && !this.forksAtTurn)
+            throw new Error("Turn not found: Codex branches off at a turn from version 0.143 on.");
         const response = options.externalSessionId
             ? await rpc.request("thread/resume", { ...params, threadId: options.externalSessionId, excludeTurns: true })
             : options.forkFrom
@@ -155,11 +160,14 @@ export class CodexAdapter implements Adapter {
             this.active?.finished.reject(new Error(message));
             this.host.disconnected(message);
         });
-        await rpc.request("initialize", {
+        const { userAgent } = await rpc.request("initialize", {
             clientInfo: CLIENT_INFO,
             capabilities: { experimentalApi: true, requestAttestation: false },
         });
         rpc.initialized();
+        // Such as "beutl/0.179.0 (Mac OS 27.2.1; arm64)".
+        const minor = /^[^/]*\/0\.(\d+)\./.exec(userAgent ?? "")?.[1];
+        this.forksAtTurn = minor === undefined || Number(minor) >= 143;
         return rpc;
     }
 

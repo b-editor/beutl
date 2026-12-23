@@ -481,7 +481,8 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
-    public async Task AThreadWhoseEarlierSessionIsGoneGoesOnWithAnExcerpt(AgentProviderKind kind, string mockMode)
+    [TestCase(AgentProviderKind.Codex, "codex", "0.142.3")]
+    public async Task AThreadWhoseEarlierSessionIsGoneGoesOnWithAnExcerpt(AgentProviderKind kind, string mockMode, string? tooOld = null)
     {
         var store = new AgentThreadStore(_directory.FullName);
         await using var runtime = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(), store);
@@ -490,7 +491,8 @@ public sealed class WorkerAgentRuntimeBridgeTests
         {
             Command = session.ExecutablePath,
             Arguments = session.Arguments,
-            Environment = session.Environment
+            Environment = tooOld is null ? session.Environment
+                : new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_CODEX_VERSION"] = tooOld }
         };
         string project = Path.Combine(_directory.FullName, "project.beutl");
         var ct = _timeout.Token;
@@ -509,7 +511,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.Multiple(() =>
         {
             Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
-            Assert.That(ReadMockLog(), Does.Contain("fork gone lost-entry"));
+            Assert.That(ReadMockLog().Contains("fork gone lost-entry"), Is.EqualTo(tooOld is null), "An older Codex would keep every turn.");
             Assert.That(ReadMockLog().Single(line => line.StartsWith("handoff=", StringComparison.Ordinal)),
                 Does.Contain("[Earlier conversation]").And.Contain("Name the clips"));
             Assert.That(timeline.OfType<AgentErrorNotice>().Count(), Is.EqualTo(1), "The user reads that the session was lost.");

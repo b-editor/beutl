@@ -489,6 +489,16 @@ public sealed class BeutlAgentWorkspaceHostTests
             Assert.That((edits.TransactionCount, edits.Obstacle), Is.EqualTo((3, AgentStrings.TurnEditsNotInHistory)), "Beutl has restarted since.");
             Assert.That(edits.Changes, Is.EqualTo(new[] { "3 edits of 'Opening': Move title, Agent edit" }));
         });
+
+        // One of the two scenes of the turn has closed, so its record stands for both.
+        await RunAsync((opening, "Opening 4"), (endCard, "End card 4"));
+        var last = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Last();
+        Assert.That(workspace.FindTurnEdits(editor, [last]), Has.Property("TransactionCount").EqualTo(2).And.Property("Obstacle").Null);
+        await TestShell.Editor.CloseTabItem(endCard);
+        HeadlessTestHelpers.Settle();
+        edits = workspace.FindTurnEdits(editor, [last])!;
+        Assert.That((edits.TurnCount, edits.TransactionCount, edits.Changes.Count, edits.Obstacle),
+            Is.EqualTo((1, 2, 1, AgentStrings.TurnEditsNotInHistory)));
     }
 
     // Renames scenes as an agent does, through the live MCP server.

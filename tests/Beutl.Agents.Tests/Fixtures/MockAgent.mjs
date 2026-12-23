@@ -190,7 +190,7 @@ function codex(frame) {
                 assert.ok(args.some(arg => arg.startsWith("mcp_servers.beutl=") && arg.includes('command = "tool-host"')));
             }
             mark("codex initialize");
-            reply(id, {});
+            reply(id, { userAgent: `beutl/${process.env.BEUTL_MOCK_CODEX_VERSION ?? "0.179.0"} (Mock 1.0)` });
             break;
         case "initialized":
             mark(method);

@@ -101,8 +101,12 @@ public sealed class AgentTabGoBackTests
         await using var workspace = new AgentTabTestWorkspace { TransactionCount = 2 };
         using var model = workspace.CreateWorkspace(workspace.Editor);
         var requests = Answer(workspace.Bridge, "変更しました。");
-        workspace.TurnEdits = turns => new(turns.Count, turns.Sum(turn => turn.TransactionCount),
-            [.. turns.Select(turn => $"edit of {turn.TurnId}")], null);
+        workspace.TurnEdits = turns =>
+        {
+            var left = turns.Where(turn => !workspace.RevertedTurns.Any(ids => ids.Contains(turn.TurnId!.Value))).ToArray();
+            return left.Length == 0 ? null
+                : new(left.Length, left.Sum(turn => turn.TransactionCount), [.. left.Select(turn => $"edit of {turn.TurnId}")], null);
+        };
         await model.InitializeAsync();
         foreach (string prompt in new[] { "タイトルを追加して", "タイトルを大きくして", "終わりにフェードを付けて" })
         {
@@ -114,6 +118,18 @@ public sealed class AgentTabGoBackTests
         {
             Guid[] turns = [.. requests.Select(request => request.TurnId)];
             var source = model.SelectedThread!;
+
+            // A fork asks nothing: its source still has the later turns. The agent learns what they left in the scene.
+            await model.ForkFromMessageAsync(model.Timeline.OfType<AgentAssistantItem>().First());
+            model.Prompt = "字幕も付けて";
+            await model.SendAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(workspace.RevertedTurns, Is.Empty);
+                Assert.That(requests[^1].KeptEdits, Is.EqualTo(turns[1..].Select(turn => $"edit of {turn}")));
+            });
+            await model.SelectThreadAsync(source);
+            HeadlessTestHelpers.Render(4);
             var second = model.Timeline.OfType<AgentUserItem>().ElementAt(1);
             var menu = OpenMenu(Find<Button>(view, "EditUserMessage", second));
             Capture(window, "go-back-edit");
@@ -131,22 +147,37 @@ public sealed class AgentTabGoBackTests
                 Assert.That(model.Timeline.OfType<AgentUserItem>().Select(item => item.TurnId), Is.EqualTo(turns[..1]));
                 Assert.That(model.SelectedThread!.KeptEdits, Is.Null);
             });
-
-            // A fork asks nothing: its source still has the later turns. The agent learns what they left in the scene.
-            await model.SelectThreadAsync(source);
-            await model.ForkFromMessageAsync(model.Timeline.OfType<AgentAssistantItem>().First());
-            model.Prompt = "字幕も付けて";
-            await model.SendAsync();
-            Assert.Multiple(() =>
-            {
-                Assert.That(workspace.RevertedTurns, Has.Count.EqualTo(1));
-                Assert.That(requests[^1].KeptEdits, Is.EqualTo(turns[1..].Select(turn => $"edit of {turn}")));
-            });
         }
         finally
         {
             Close(window);
         }
+    }
+
+    [AvaloniaTest]
+    public async Task WhatTheAgentDidByItselfAfterATurnLeavesTheConversationWithIt()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        var bridge = workspace.Bridge;
+        var turns = new List<Guid>();
+        AgentBackgroundWorkChanged Work(Guid thread, bool waitsForTurn) => new(thread, null, DateTimeOffset.UtcNow, [], waitsForTurn);
+        bridge.Script = (request, _) =>
+        {
+            turns.Add(request.TurnId);
+            bridge.Emit(Work(request.ThreadId, waitsForTurn: false));
+            bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done.", Guid.NewGuid().ToString()));
+            return Task.CompletedTask;
+        };
+        await model.InitializeAsync();
+        model.Prompt = "Render the intro and place it";
+        await model.SendAsync();
+        bridge.Emit(Work(model.SelectedThread!.Id, waitsForTurn: true));
+        await HeadlessTestHelpers.WaitUntilAsync(() => turns.Count == 2 && !model.IsRunning);
+
+        await model.RetryMessageAsync(model.Timeline.OfType<AgentAssistantItem>().First());
+        await HeadlessTestHelpers.WaitUntilAsync(() => turns.Count == 3 && !model.IsRunning);
+        Assert.That(workspace.ForgottenTurns, Is.EquivalentTo(turns[..2]));
     }
 
     [AvaloniaTest]

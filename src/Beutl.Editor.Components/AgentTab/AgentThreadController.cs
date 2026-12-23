@@ -282,7 +282,10 @@ internal sealed partial class AgentThreadController : AgentBindable
         {
             var (thread, entries) = await _host.Runtime.RewindTurnAsync(
                 _project.ProjectPath, ThreadId, turnId, cancellationToken, keptEdits);
-            _host.ForgetTurn(turnId);
+            // What the agent did by itself after the turn goes with it.
+            foreach (Guid removed in Timeline.Select(item => item.TurnId).OfType<Guid>()
+                .Except(entries.Select(entry => entry.TurnId).OfType<Guid>()))
+                _host.ForgetTurn(removed);
             // The rewind is already on disk. Use the project's lifetime from here, so closing the tab that asked for
             // the rewind cannot leave another tab's shared transcript showing the messages that were removed.
             IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
