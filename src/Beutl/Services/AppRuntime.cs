@@ -51,7 +51,7 @@ internal sealed partial class AppRuntime
         _authHttpClient = new HttpClient();
         ExtensionProvider = new ExtensionProvider(Configuration.ExtensionConfig, notifications);
         CaptionCatalog = CaptionCatalog.ComposeWithDefaultElementFactory(
-            Beutl.Language.Strings.AiSubtitle_DefaultTemplate,
+            Beutl.Language.Strings.Subtitle_DefaultTemplate,
             objectTemplates.FindByBaseType(
                 typeof(Beutl.Graphics.Drawable)),
             CaptionPresentationDefaults.ElementFactory);

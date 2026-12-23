@@ -70,9 +70,6 @@
   <data name="None" xml:space="preserve">
     <value>Nenhuma</value>
   </data>
-  <data name="OpenAiJobs" xml:space="preserve">
-    <value>Abrir tarefas de IA</value>
-  </data>
   <data name="ConnectedServices" xml:space="preserve">
     <value>Serviços conectados</value>
   </data>

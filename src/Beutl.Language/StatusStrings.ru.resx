@@ -70,9 +70,6 @@
   <data name="None" xml:space="preserve">
     <value>Нет</value>
   </data>
-  <data name="OpenAiJobs" xml:space="preserve">
-    <value>Открыть задания ИИ</value>
-  </data>
   <data name="ConnectedServices" xml:space="preserve">
     <value>Подключённые сервисы</value>
   </data>

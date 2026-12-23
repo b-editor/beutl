@@ -691,63 +691,6 @@
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
     <value>Vor dem Committen von Medien ab dieser Größe ohne Git LFS warnen</value>
   </data>
-  <data name="AiPlan" xml:space="preserve">
-    <value>KI-Tarif</value>
-  </data>
-  <data name="AiPlan_Plan" xml:space="preserve">
-    <value>Tarif</value>
-  </data>
-  <data name="AiPlan_Pro" xml:space="preserve">
-    <value>Pro</value>
-  </data>
-  <data name="AiPlan_Free" xml:space="preserve">
-    <value>Kostenlos</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
-    <value>Abonnementstatus</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
-    <value>Aktiv</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
-    <value>Gekündigt</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
-    <value>Endet zum Ende des Zeitraums</value>
-  </data>
-  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
-    <value>Ihre Kündigung ist vorgemerkt. Pro-Funktionen bleiben bis {0} verfügbar.</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
-    <value>Zahlungsaktion erforderlich</value>
-  </data>
-  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
-    <value>Monatliche Nutzung</value>
-  </data>
-  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
-    <value>Monatlich verbleibend</value>
-  </data>
-  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
-    <value>Zusätzliche Credits</value>
-  </data>
-  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
-    <value>Credits mit ausstehender Verrechnung</value>
-  </data>
-  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
-    <value>Verwalten / aufladen</value>
-  </data>
-  <data name="AiPlan_JoinPro" xml:space="preserve">
-    <value>Pro abonnieren</value>
-  </data>
-  <data name="AiPlan_Manage_Description" xml:space="preserve">
-    <value>Zeigen Sie die monatliche KI-Nutzung an und verwalten Sie Ihren Tarif oder zusätzliche Credits.</value>
-  </data>
-  <data name="AiPlan_LoadFailed" xml:space="preserve">
-    <value>Die Informationen zum KI-Tarif konnten nicht geladen werden.</value>
-  </data>
-  <data name="AiPlan_Loading" xml:space="preserve">
-    <value>KI-Tarif wird geladen…</value>
-  </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>Steuerung per Smartphone</value>
   </data>

@@ -43,7 +43,7 @@ internal static class CaptionSceneImporter
         Point defaultPosition = new(0, scene.FrameSize.Value.Height * 0.35f);
         var context = new CaptionElementContext(
             firstLayer,
-            elementName ?? Beutl.Language.Strings.AiSubtitle,
+            elementName ?? Beutl.Language.Strings.Subtitles,
             defaultPosition,
             minimumLength);
         var descriptions = new List<ElementDescription>(document.Count);
