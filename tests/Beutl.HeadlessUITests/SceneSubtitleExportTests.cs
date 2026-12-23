@@ -10,6 +10,7 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
@@ -100,6 +101,36 @@ public sealed class SceneSubtitleExportTests
         Assert.That(skipped, Is.EqualTo(1));
         Assert.That(document.Cues, Is.EqualTo(new[] { Cue(1000, 2000, "Keep this cue") }));
         Assert.That(new SrtCaptionCodec().Encode(document), Does.Contain("Keep this cue"));
+    }
+
+    [Test]
+    public void Srt_export_leaves_out_text_that_is_turned_off()
+    {
+        var scene = new Scene(640, 480, "Turned off text export");
+        Element own = Clip(scene, 0, 1000, 0, new DrawableGroup
+        {
+            Children =
+            {
+                new TextBlock { Text = { Value = "Shown" } },
+                new TextBlock { Text = { Value = "Off" }, IsEnabled = { Value = false } },
+            },
+        });
+        Element card = Clip(scene, 1000, 2000, 0, new Scene3D
+        {
+            Objects =
+            {
+                new DrawableObject3D { Children = { new TextBlock { Text = { Value = "On a card" } } } },
+                new DrawableObject3D
+                {
+                    IsEnabled = { Value = false },
+                    Children = { new TextBlock { Text = { Value = "On a card that is off" } } },
+                },
+            },
+        });
+
+        (CaptionDocument document, _) = SceneCaptionExporter.BuildDocument([own, card], CaptionFormats.Srt);
+
+        Assert.That(document.Cues, Is.EqualTo(new[] { Cue(0, 1000, "Shown"), Cue(1000, 2000, "On a card") }));
     }
 
     [AvaloniaTest]
@@ -312,7 +343,9 @@ public sealed class SceneSubtitleExportTests
     private static MenuItem FileMenu(Window window)
     {
         Menu menu = ((MainView)window.Content!).FindControl<Menu>("MenuBar")!;
+        // macOS hides this menu. One that opens before its first layout does not close on a click.
         menu.IsVisible = true;
+        HeadlessTestHelpers.Render();
         return menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.File));
     }
 

@@ -145,6 +145,7 @@ public partial class PlayerView
                 return false;
             if (!SetKeyFrameValue(keyFrames, delta))
                 property.Value = newValue;
+            InvalidateUncommittedFrames(property);
             return true;
         }
 
@@ -160,6 +161,7 @@ public partial class PlayerView
                 return false;
             if (!SetScalarKeyFrameValue(keyFrames, delta))
                 property.Value = newValue;
+            InvalidateUncommittedFrames(property);
             return true;
         }
 
@@ -1190,6 +1192,7 @@ public partial class PlayerView
             if (_isCameraOverride)
             {
                 camera.Target.Value = newTarget;
+                InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                 return true;
             }
 
@@ -1290,6 +1293,7 @@ public partial class PlayerView
                     if (_isCameraOverride)
                     {
                         ortho.Width.Value = newWidth;
+                        InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                     }
                     else
                     {
@@ -1297,8 +1301,6 @@ public partial class PlayerView
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
-                        if (step is not null)
-                            InvalidateUncommittedFrames(editedWidth);
                         if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth) && step is null)
                             CommitEdit();
                     }
@@ -1326,11 +1328,10 @@ public partial class PlayerView
             {
                 _camera.Position.Value = position + movement;
                 _camera.Target.Value = target + movement;
+                InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
             }
             else
             {
-                if (step is not null)
-                    InvalidateUncommittedFrames(editedPosition, editedTarget);
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
                 if (wrote && step is null)
@@ -1340,16 +1341,13 @@ public partial class PlayerView
             e.Handled = true;
         }
 
-        // Nothing commits until the wheel rests, so the frames go now, before the write queues a render.
-        private void InvalidateUncommittedFrames(params ReadOnlySpan<IProperty?> edited)
+        // The history drops no frames until the commit. They go after the write, so a render under way cannot keep
+        // the old value's frame, and before the queued one looks for it.
+        private void InvalidateUncommittedFrames(IProperty edited)
         {
-            foreach (IProperty? property in edited)
-            {
-                if (property is not null)
-                    ViewModel.InvalidateElementFrames(property);
-            }
-
-            InvalidateFollowers();
+            ViewModel.InvalidateElementFrames(edited);
+            foreach (IProperty follower in _followers)
+                ViewModel.InvalidateElementFrames(follower);
         }
 
         public void OnKeyDown(KeyEventArgs e)
@@ -1425,6 +1423,7 @@ public partial class PlayerView
                 {
                     _camera.Position.Value = position + movement;
                     _camera.Target.Value = target + movement;
+                    InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                 }
                 else
                 {

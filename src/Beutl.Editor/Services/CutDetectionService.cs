@@ -4,7 +4,6 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
-using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -51,11 +50,7 @@ internal sealed class CutDetectionService(
         return obj switch
         {
             DrawableTimeController => true,
-            DrawableGroup group => group.Children.Any(ContainsEnabledTimeController),
-            DrawableDecorator decorator => decorator.Children.Any(ContainsEnabledTimeController),
-            DrawableObject3D object3D => object3D.Children.Any(ContainsEnabledTimeController),
-            Extrusion3D extrusion => extrusion.Children.Any(ContainsEnabledTimeController),
-            SoundGroup soundGroup => soundGroup.Children.Any(ContainsEnabledTimeController),
+            INestedInputs container => container.NestedInputs.Any(ContainsEnabledTimeController),
             _ => false,
         };
     }

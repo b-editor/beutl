@@ -13,7 +13,8 @@ internal static class SceneCaptionExporter
         foreach (Element element in elements)
         {
             TimeRange range = element.Range;
-            string text = ExtractText(element, range.Start);
+            // A file holds what the clip shows. The agent's list keeps turned-off text, since it is for edits.
+            string text = ExtractText(element, range.Start, shownOnly: true);
             if (text.Length == 0)
             {
                 skipped++;
@@ -29,11 +30,11 @@ internal static class SceneCaptionExporter
         return (new CaptionDocument(cues.OrderBy(cue => cue.Start).ThenBy(cue => cue.End)), skipped);
     }
 
-    internal static string ExtractText(Element element, MediaTime start)
+    internal static string ExtractText(Element element, MediaTime start, bool shownOnly = false)
     {
         var context = new EvaluationContext(start);
         // Templates can repeat the cue in several text objects within the same clip.
-        return string.Join('\n', CaptionTextUtilities.FindTextBlocks(element)
+        return string.Join('\n', CaptionTextUtilities.FindTextBlocks(element, shownOnly)
             .Select(block => CaptionTextUtilities.ToSubtitleText(block.Text.Evaluate(context) ?? string.Empty))
             .Where(value => !string.IsNullOrWhiteSpace(value))
             .Distinct(StringComparer.Ordinal));

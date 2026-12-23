@@ -216,15 +216,14 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
             snapshot.Build(group, context);
             GroupInput? inputNode = group.Input.Value;
             GroupOutput? outputNode = group.Output.Value;
-            int inputCount = inputNode?.Items.Count ?? 0;
-            int outputCount = outputNode?.Items.Count ?? 0;
+            int inputCount = Math.Min(inputNode?.Items.Count ?? 0, MirroredInputValues.Length);
+            int outputCount = MirroredOutputCount;
 
-            // The items hold the outputs, then the inputs that mirror the group's boundary.
             var states = new IItemValue[inputCount];
             for (int i = 0; i < inputCount; i++)
             {
                 states[i] = inputNode!.Items[i].CreateItemValue();
-                states[i].PropagateFrom(ItemValues[outputCount + i]);
+                states[i].PropagateFrom(MirroredInputValues[i]);
             }
 
             ShaderLoopStep[]? steps = GetSteps(context, out string? error);
@@ -242,10 +241,11 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                     {
                         Resource = this,
                         Snapshot = context.Snapshot,
-                        Outer = context.Outer,
-                        DisableResourceShare = context.DisableResourceShare,
-                        Conditions = context.Conditions
+                        Outer = context.Outer
                     };
+                    stepContext.Inherit(context);
+                    // A pass can run at a time of its own, so the one on screen is pinned before it moves.
+                    stepContext.DisplayTime = context.DisplayedTime;
                     GraphSnapshot current = snapshot;
                     int outputSlot = -1;
                     for (int index = 0; index < steps.Length; index++)
