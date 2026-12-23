@@ -81,6 +81,8 @@ public class SpacePanKeyTests
         scope.Release();
         await scope.WaitUntilPausedAsync();
 
+        // The preview overlay is hidden during playback and can come back a moment after the pause.
+        await HeadlessTestHelpers.WaitUntilAsync(() => scope.View.IsEffectivelyVisible);
         Assert.That(scope.View.Focus(), Is.True);
         // A held key repeats, and the hold must still toggle just once.
         scope.Press();
