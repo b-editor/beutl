@@ -111,6 +111,44 @@ public sealed class ToolTabMotionTests
         });
     }
 
+    // Dock hides it there until it is dropped.
+    [AvaloniaTest]
+    public void A_tab_that_is_dragged_to_another_pane_fades_as_its_gap_closes()
+    {
+        using var scene = new DockMotionScene();
+        ToolTabStripItem dragged = scene.TabOf(scene.Center.VisibleDockables![0]);
+        IDockable next = scene.Center.VisibleDockables[1];
+        Point at = HeadlessTestHelpers.Center(dragged, scene.Window);
+        Rect place = scene.PlaceOf(dragged);
+
+        scene.Window.MouseMove(at);
+        scene.Window.MouseDown(at, MouseButton.Left);
+        scene.Window.MouseMove(at + new Vector(0, 40), RawInputModifiers.LeftMouseButton);
+        scene.Window.MouseMove(scene.PlaceOf(scene.Right).Center, RawInputModifiers.LeftMouseButton);
+        Assert.That(dragged.IsVisible, Is.False);
+        List<(double Gap, int Brightest)> frames = [];
+        EachFrame(scene, () =>
+        {
+            double gap = scene.DrawnX(scene.TabOf(next)) - place.X;
+            if (gap > 20)
+            {
+                byte[] pixels = scene.PixelsIn(new Rect(place.X, place.Y + 4, Math.Floor(gap) - 1, place.Height - 10));
+                frames.Add((gap, pixels.Where((_, index) => index % 4 == 1).Max()));
+            }
+
+            return gap;
+        });
+        scene.Window.MouseUp(scene.PlaceOf(scene.Right).Center, MouseButton.Left);
+
+        string seen = string.Join(", ", frames);
+        Assert.Multiple(() =>
+        {
+            Assert.That(frames, Has.Count.GreaterThan(2), seen);
+            Assert.That(frames.Select(frame => frame.Brightest), Is.All.GreaterThan(30), $"Its title is not there: {seen}");
+            Assert.That(frames.Select(frame => frame.Brightest), Is.Ordered.Descending, seen);
+        });
+    }
+
     // It has no width yet as the strip is scrolled to it.
     [AvaloniaTest]
     public void A_tab_that_opens_in_a_full_strip_ends_in_sight()

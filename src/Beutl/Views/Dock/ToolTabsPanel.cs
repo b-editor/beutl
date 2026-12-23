@@ -190,8 +190,9 @@ internal sealed class ToolTabsPanel : StackPanel
                     slot.Picture = DockPicture.Take(shown);
                 slot.IsShown = tab.IsVisible;
             }
-            else
+            else if (slot.IsShown)
             {
+                // It was taken out and put in again at once.
                 slot.DropPicture();
             }
 
@@ -333,10 +334,10 @@ internal sealed class ToolTabsPanel : StackPanel
             else
                 slot.Step(elapsed);
 
-            if (slot is { Tab: null, Turns: false } && Children.Count > 0)
+            if (slot is { IsShown: false, Turns: false } && Children.Count > 0)
             {
                 slot.DropPicture();
-                _slots.Remove(slot);
+                if (slot.Tab is null) _slots.Remove(slot);
             }
         }
 
