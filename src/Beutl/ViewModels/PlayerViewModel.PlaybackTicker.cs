@@ -7,6 +7,10 @@ namespace Beutl.ViewModels;
 
 public partial class PlayerViewModel
 {
+    // For tests: the pass the audio is in and how many passes the loop keeps, or null when no loop is playing.
+    internal (int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
+        => Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
+
     // Drives one playback run from the frame timer until playback stops, the renderer fails or the scene ends.
     // Ticks run on the thread pool and post, without waiting, what the editor follows (shown frame, clock and
     // IsPlaying) to the UI thread, as in the shuttle loop, since subscribers read collections the UI thread edits.

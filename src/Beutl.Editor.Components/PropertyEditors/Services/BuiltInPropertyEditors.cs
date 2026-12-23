@@ -122,7 +122,7 @@ internal static class BuiltInPropertyEditors
         Add<ICoreList<GradientStop>>(registry, p => new GradientStopsEditorViewModel(p), () => new GradientStopsEditor());
         Add<ICoreList<PuppetPin>>(registry, p => new ListEditorViewModel<PuppetPin>(p), () => new PuppetPinsEditor());
         Add(registry, typeof(ICoreList<Reference<TimelineLayer>>),
-            p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources && sources.GetOwnerObject() is DuckingEffect
+            p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources
                 ? new DuckingSourceLayersEditorViewModel(p, sources)
                 : null,
             _ => new DuckingSourceLayersEditor());

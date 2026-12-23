@@ -40,6 +40,9 @@ public sealed class FrameCacheOfSeveralWindowsTests
         manager.Add(frame, source);
     }
 
+    // A preview render still waiting on the render thread would put a frame back after the export's clear.
+    private static void WaitForPreviewRenders() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+
     private static bool Contains(FrameCacheManager manager, int frame)
     {
         if (!manager.TryGet(frame, out Ref<Bitmap>? cached))
@@ -153,6 +156,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("second"));
         EditViewModel first = TwoMainWindows.EditorOf(windows.First);
         EditViewModel second = TwoMainWindows.EditorOf(windows.Second);
+        WaitForPreviewRenders();
         AddCachedFrame(first, 0);
         AddCachedFrame(second, 0);
 
@@ -175,6 +179,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         await TwoMainWindows.OpenProjectAsync(windows.Second, TwoMainWindows.WriteProject("second"));
         EditViewModel first = TwoMainWindows.EditorOf(windows.First);
         EditViewModel second = TwoMainWindows.EditorOf(windows.Second);
+        WaitForPreviewRenders();
         AddCachedFrame(first, 0);
         AddCachedFrame(second, 0);
 

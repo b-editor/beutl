@@ -11,6 +11,8 @@ compilação local, como testar e formatar suas alterações e quais convençõe
   [`global.json`](../../../global.json) (`rollForward: latestFeature`). Instale o
   SDK correspondente para que a compilação resolva a mesma versão que a CI usa.
 - **Git** com a capacidade de enviar (push) um branch de funcionalidade.
+- **Node.js 24** ou mais recente, com **pnpm** ou **npm** no `PATH`, para
+  compilar o aplicativo (veja o [runtime de agentes externos](../../development/external-agents.md)).
 - O FFmpeg **não** é um pré-requisito de compilação: ele é executado como um
   processo separado, `Beutl.FFmpegWorker`, acessado por IPC, e é instalado em
   tempo de execução.

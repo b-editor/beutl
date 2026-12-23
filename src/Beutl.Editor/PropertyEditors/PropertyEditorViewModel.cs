@@ -364,23 +364,13 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     // edits check this instead of IsElementEditable: they stay allowed there while the content holds
     // what could not be loaded, or while loading dropped the property's value (see ElementEditability).
     protected internal bool CanReplace(object? content)
-    {
-        if (IsDisposed) return false;
-        if (LinkedFrom is { IsElementEditable: false }) return false;
-        if (ElementEditability.CanRepair(_element, content, _scene)
-            || ElementEditability.CanRepairDroppedValue(_element, PropertyAdapter.GetEngineProperty(), _scene)) return true;
+        => !IsDisposed && LinkedFrom is not { IsElementEditable: false }
+           && ElementEditability.CanReplace(_element, content, PropertyAdapter, _scene);
 
-        // An easing is a value, not an object of its own: the keyframe holds an easing that could not be read.
-        return PropertyAdapter is EnginePropertyAdapter<Easing> { Object: KeyFrame keyFrame }
-               && ElementEditability.CanRepair(_element, keyFrame, _scene);
-    }
-
-    // CanReplace for an edit that writes replacement in place of content. On a recovery-protected
-    // element, a replacement that itself holds what could not be loaded never completes the repair,
-    // so the edit would be lost on save.
+    // CanReplace for an edit that writes replacement in place of content (see ElementEditability.CanReplace).
     protected internal bool CanReplace(object? content, object? replacement)
-        => CanReplace(content)
-           && !(_element is { IsRecoveryProtected: true } && SceneRecovery.HoldsRecoveryBlocker(replacement));
+        => !IsDisposed && LinkedFrom is not { IsElementEditable: false }
+           && ElementEditability.CanReplace(_element, content, replacement, PropertyAdapter, _scene);
 
     // CanReplace for everything the property holds: its value and its animation.
     protected internal bool CanReplaceContent

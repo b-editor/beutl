@@ -102,13 +102,20 @@ public partial class NodeGraphView : UserControl
             zoomBorder.ZoomDeltaTo(e.Delta.Y, point.X, point.Y, true);
             e.Handled = true;
         }
-        else if (_usesGestureAxes(e))
+        else if (_usesGestureAxes(e) && !IsInScrollingTextBox(e.Source))
         {
             // Match the timeline's scroll distance and preserve the OS gesture axes/direction.
             zoomBorder.PanDelta(e.Delta.X * 50, e.Delta.Y * 50, true);
             e.Handled = true;
         }
     }
+
+    // A script too long for its field scrolls there, as it does with a mouse wheel.
+    private static bool IsInScrollingTextBox(object? source)
+        => source is Visual visual
+           && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
+           && box.FindDescendantOfType<ScrollViewer>() is { } scroll
+           && (scroll.ScrollBarMaximum.X > 0 || scroll.ScrollBarMaximum.Y > 0);
 
     private void OnGraphMagnify(object? sender, PointerDeltaEventArgs e)
     {
@@ -280,7 +287,7 @@ public partial class NodeGraphView : UserControl
         if (DataContext is not NodeGraphViewModel viewModel)
             return;
 
-        Func<Type, bool> isAvailable = NodeGraphViewModel.GetNodeTypeFilter(viewModel.NodeGraph);
+        Func<Type, bool> isAvailable = NodeGraphMutationService.GetNodeTypeFilter(viewModel.NodeGraph);
         LibraryService? library = viewModel.EditorContext.GetService<LibraryService>();
         foreach (GraphNodeRegistry.BaseRegistryItem registry in NodeMenuCatalog.GetItems(library))
         {

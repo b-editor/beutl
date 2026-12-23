@@ -3,6 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using static Avalonia.Input.KeyModifiers;
@@ -161,13 +163,46 @@ internal sealed partial class PathEditorInteraction
             _coordinateStates = CreateSelectionDragStates(figure);
         }
         BtlVector delta = point - _coordinateOrigin;
-        foreach (var state in _coordinateStates) state.MoveFromStart(delta);
+        using (_coordinateDrag?.Enter())
+        {
+            foreach (var state in _coordinateStates) state.MoveFromStart(delta);
+        }
+
         Context.FigureContext.Value?.InvalidateFrameCache();
         _view.Refresh();
     }
 
+    // A drag of the coordinate boxes holds an edit session, as other number scrubs do: Escape or Undo reverts it.
+    public IPropertyEditorDragSession? BeginSelectionPositionDrag(Control owner, Action stop)
+    {
+        if (Context is not { } context) return null;
+
+        CommitNudge();
+        return _coordinateDrag = DragSession.Begin(context.EditorContext, owner, CommandNames.EditPathPoint,
+            () => End(cancelled: false), () => End(cancelled: true));
+
+        void End(bool cancelled)
+        {
+            _coordinateDrag = null;
+            _coordinateStates = null;
+            _coordinateContext = null;
+            stop();
+            // The session reverts after this returns.
+            if (cancelled)
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    context.FigureContext.Value?.InvalidateFrameCache();
+                    _view.Refresh();
+                });
+            }
+        }
+    }
+
     public void CommitSelectionPosition()
     {
+        // A drag's session records its own entry when it ends.
+        if (_coordinateDrag != null) return;
         var context = _coordinateContext;
         _coordinateContext = null;
         if (_coordinateStates?.Count > 0)

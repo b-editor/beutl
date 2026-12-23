@@ -30,6 +30,7 @@ internal sealed class LoopPlayback
 
     public event Action? PassAdded;
 
+    // For tests, through PlayerViewModel.GetLoopPlaybackState.
     internal int RetainedPassCount
     {
         get
@@ -109,6 +110,7 @@ internal sealed class LoopPlayback
         }
     }
 
+    // For tests, which need no pass.
     public int GetPosition(MediaTime elapsed) => GetPosition(elapsed, out _);
 
     public int GetPosition(MediaTime elapsed, out Pass pass)

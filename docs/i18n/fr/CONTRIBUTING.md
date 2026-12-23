@@ -12,6 +12,8 @@ et les conventions que nous suivons.
   [`global.json`](../../../global.json) (`rollForward: latestFeature`). Installez
   le SDK correspondant pour que la compilation utilise la même version que la CI.
 - **Git**, avec la possibilité de pousser une branche de fonctionnalité.
+- **Node.js 24** ou ultérieur, avec **pnpm** ou **npm** dans le `PATH`, pour
+  compiler l'application (voir le [runtime des agents externes](../../development/external-agents.md)).
 - FFmpeg n'est **pas** un prérequis de compilation : il s'exécute comme un
   processus `Beutl.FFmpegWorker` distinct, joint par IPC, et il est installé à
   l'exécution.

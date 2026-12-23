@@ -185,31 +185,6 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     public GraphModel NodeGraph { get; }
 
-    internal static Func<Type, bool> GetNodeTypeFilter(GraphModel graph)
-    {
-        EngineObject? owner = graph.EnumerateAncestors<EngineObject>()
-            .FirstOrDefault(ancestor => ancestor is INodeGraphHost);
-        var group = graph as GraphGroup;
-        bool isLoopBody = group?.HierarchicalParent is ShaderLoopNode;
-        bool isInsideLoop = graph.FindHierarchicalParent<ShaderLoopNode>() != null;
-
-        return type =>
-        {
-            // Only the effect root binds an effect input to the layer being processed.
-            if (typeof(FilterEffectInputNode).IsAssignableFrom(type))
-                return group == null && owner is not NodeGraphDrawable;
-            if (typeof(OutputNode).IsAssignableFrom(type))
-                return group == null;
-            if (typeof(GroupInput).IsAssignableFrom(type))
-                return group is { Input.Value: null } && typeof(ShaderLoopInput).IsAssignableFrom(type) == isLoopBody;
-            if (typeof(GroupOutput).IsAssignableFrom(type))
-                return group is { Output.Value: null } && typeof(ShaderLoopOutput).IsAssignableFrom(type) == isLoopBody;
-            if (typeof(ShaderLoopInfoNode).IsAssignableFrom(type))
-                return isInsideLoop;
-            return true;
-        };
-    }
-
     internal void RevealNode(GraphNode node)
     {
         if (Nodes.FirstOrDefault(item => item.GraphNode == node) is not { } target) return;

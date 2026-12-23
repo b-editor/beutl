@@ -1101,11 +1101,10 @@ public partial class PlayerViewModel
         return ApplyVector3Delta(property, delta, currentValue);
     }
 
-    // The history drops the cached frames of the element it changed. The element whose property follows the edited
-    // one through a link shows the change as well, so drop its frames too.
-    internal void InvalidateFollowerFrames(IProperty follower)
+    // For what the history does not drop frames for: an element that follows through a link, or an uncommitted write.
+    internal void InvalidateElementFrames(IProperty property)
     {
-        if ((follower.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
+        if ((property.GetOwnerObject() as IHierarchical)?.FindHierarchicalParent<Element>(includeSelf: true) is { } element)
             ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
     }
 
@@ -1118,7 +1117,7 @@ public partial class PlayerViewModel
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
         if (!ReferenceEquals(edited, property))
-            InvalidateFollowerFrames(property);
+            InvalidateElementFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;
@@ -1160,7 +1159,7 @@ public partial class PlayerViewModel
         if (edited.GetOwnerObject() is IHierarchical owner && !IsEditable(owner))
             return false;
         if (!ReferenceEquals(edited, property))
-            InvalidateFollowerFrames(property);
+            InvalidateElementFrames(property);
 
         Rational rate = Scene.GetFrameRate();
         MediaTime globalKeyTime = CurrentFrame.Value;

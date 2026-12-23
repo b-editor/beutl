@@ -117,12 +117,10 @@ internal sealed class WebBrowserTabViewModel : IToolContext
             throw new InvalidOperationException(Strings.WebBrowserActionFailed);
         }
 
-        int layer = scene.GetFirstFreeLayer();
-        while (layer < 10_000 && (scene.IsLayerLocked(layer) || scene.IsLayerLocked(layer + 1))) layer++;
-        if (layer >= 10_000) throw new InvalidOperationException(Strings.WebBrowserActionFailed);
         MediaTime start = (_editorContext.GetService(typeof(IEditorClock)) as IEditorClock)?.CurrentTime.Value ?? MediaTime.Zero;
         ElementAddResult result = await ((IElementAdder)_editorContext.GetService(typeof(IElementAdder))!).AddAsync(
-            [new ElementDescription(start, MediaTime.FromSeconds(5), layer, new ElementSource.File(fileName))], cancellationToken);
+            [new ElementDescription(start, MediaTime.FromSeconds(5), 0, new ElementSource.File(fileName)) { StacksAboveScene = true }],
+            cancellationToken);
         if (!result.IsSuccess)
             throw new InvalidOperationException(result.Failure!.Message, result.Failure.Exception);
     }

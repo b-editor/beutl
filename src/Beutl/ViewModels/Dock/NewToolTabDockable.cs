@@ -1,5 +1,6 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Services;
 using Dock.Model.Inpc.Controls;
 using FluentAvalonia.UI.Controls;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
@@ -264,18 +265,7 @@ public sealed class NewToolTabDockable : Tool
     {
         if (!_neutralHeaders.TryGetValue(extension, out string? header))
         {
-            CultureInfo culture = CultureInfo.CurrentUICulture;
-            try
-            {
-                CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
-                header = extension.Header;
-            }
-            finally
-            {
-                CultureInfo.CurrentUICulture = culture;
-            }
-
-            _neutralHeaders[extension] = header;
+            _neutralHeaders[extension] = header = CommandPaletteService.ReadEnglish(() => extension.Header);
         }
 
         return header;

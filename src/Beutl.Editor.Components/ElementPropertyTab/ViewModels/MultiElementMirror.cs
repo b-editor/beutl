@@ -9,9 +9,11 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Logging;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -37,6 +39,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     // The editors of the other elements a dragged value goes through, until it is set.
     private readonly Dictionary<PropertyEditorViewModel, TargetEditor[]> _targets = new(ReferenceEqualityComparer.Instance);
     private bool _running;
+    private static readonly ILogger s_logger = Log.CreateLogger<MultiElementMirror>();
 
     // compared are the elements whose values the editors compare with the one they show.
     public MultiElementMirror(
@@ -314,6 +317,9 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
             if (Flatten(contexts).FirstOrDefault(context => context.GetType() == editor.GetType())
                 is not PropertyEditorViewModel found)
             {
+                s_logger.LogWarning(
+                    "No {EditorType} was made for element {ElementId}; it receives a copy of the edit instead.",
+                    editor.GetType().Name, target.Id.Value);
                 Dispose(contexts);
                 clock.Dispose();
                 return null;

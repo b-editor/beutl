@@ -647,6 +647,24 @@ public sealed class EditNodeGraphTests
         });
     }
 
+    [TestCase("OutputNode")]
+    [TestCase("FilterEffectInputNode")]
+    public void A_node_that_does_not_belong_in_a_group_is_refused(string type)
+    {
+        using var scene = new NodeGraphTestScene();
+
+        ToolResult<EditNodeGraphResponse> result = scene.Edit(
+            Add("group", "GroupNode"),
+            Add("node", type, graph: "group"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsSuccess, Is.False);
+            Assert.That(result.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+            Assert.That(result.Error?.Message, Does.Contain("cannot be placed in this graph"));
+        });
+    }
+
     [Test]
     public void A_group_output_adds_a_port_for_a_connection_without_a_port_name()
     {
