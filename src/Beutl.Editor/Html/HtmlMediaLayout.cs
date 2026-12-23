@@ -1,6 +1,8 @@
-﻿using Beutl.Graphics;
+﻿using System.Text.Json.Nodes;
+using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 using Beutl.Media.Html;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.Html;
 
@@ -25,11 +27,58 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     public void ApplyTo(Drawable drawable)
     {
         ArgumentNullException.ThrowIfNull(drawable);
-        if (Opacity < 1 - Tolerance / 100)
+        ApplyOpacityTo(drawable);
+        ApplyTransformTo(drawable);
+    }
+
+    /// <summary>
+    /// Keeps the layout on the clip beside a picture, which is switched off and draws nothing (<see cref="HtmlCompositionElements"/>):
+    /// what the picture has and this clip has not is what a person made of it.
+    /// </summary>
+    public void KeepOn(HtmlClip tie)
+    {
+        ArgumentNullException.ThrowIfNull(tie);
+        ApplyTo(tie);
+        // The page draws the clip where it belongs, should a person switch it on.
+        tie.Transform.Value!.IsEnabled.Value = false;
+    }
+
+    /// <summary>
+    /// Puts a picture that is another one now where the page puts it. An opacity or a transform that is not as <paramref name="tie"/>,
+    /// the clip beside the picture, keeps it is what a person made of it, and stays.
+    /// </summary>
+    /// <returns>Whether the page's word was taken for either of the two.</returns>
+    public bool ReplaceOn(Drawable picture, HtmlClip tie)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentNullException.ThrowIfNull(tie);
+        bool opacity = picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
+        bool transform = picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
+                         && tie.Transform.Value is TransformGroup kept
+                         && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
+        KeepOn(tie);
+        if (opacity)
         {
-            drawable.Opacity.Value = (float)(Math.Clamp(Opacity, 0, 1) * 100);
+            ApplyOpacityTo(picture);
         }
 
+        if (transform)
+        {
+            ApplyTransformTo(picture);
+        }
+
+        return opacity || transform;
+    }
+
+    // With their keyframes, expressions and switches, so that any of a person's tells.
+    private static JsonNode? ChildrenOf(TransformGroup group)
+        => HtmlCompositionSync.WithoutIds(CoreSerializer.SerializeToJsonObject(group)[nameof(TransformGroup.Children)]);
+
+    private void ApplyOpacityTo(Drawable drawable)
+        => drawable.Opacity.Value = Opacity < 1 - Tolerance / 100 ? (float)(Math.Clamp(Opacity, 0, 1) * 100) : 100;
+
+    private void ApplyTransformTo(Drawable drawable)
+    {
         if (drawable.Transform.Value is not TransformGroup group)
         {
             group = new TransformGroup();
@@ -149,62 +198,4 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
                && Math.Abs(M21 - other.M21) < Tolerance / 10 && Math.Abs(M22 - other.M22) < Tolerance / 10
                && Math.Abs(M31 - other.M31) < Tolerance * 5 && Math.Abs(M32 - other.M32) < Tolerance * 5;
     }
-
-    /// <summary>
-    /// Whether the drawable still carries just what <see cref="ApplyTo"/> put on it, which is how a person who has transformed it
-    /// since is told from one who has not: what the sync applied is replaced when the picture changes, and what a person did is kept.
-    /// </summary>
-    public bool IsAppliedTo(Drawable drawable)
-    {
-        ArgumentNullException.ThrowIfNull(drawable);
-        if (Opacity < 1 - Tolerance / 100
-            && Math.Abs(drawable.Opacity.Value - (float)(Math.Clamp(Opacity, 0, 1) * 100)) > Tolerance)
-        {
-            return false;
-        }
-
-        if (drawable.Transform.Value is not TransformGroup group)
-        {
-            return false;
-        }
-
-        if (Math.Abs(M12) >= Tolerance / 100 || Math.Abs(M21) >= Tolerance / 100)
-        {
-            return group.Children.Count == 1
-                   && group.Children[0] is MatrixTransform matrix
-                   && Same(matrix.Matrix.Value.M11, (float)M11) && Same(matrix.Matrix.Value.M12, (float)M12)
-                   && Same(matrix.Matrix.Value.M21, (float)M21) && Same(matrix.Matrix.Value.M22, (float)M22)
-                   && Same(matrix.Matrix.Value.M31, (float)M31) && Same(matrix.Matrix.Value.M32, (float)M32);
-        }
-
-        int at = 0;
-        if (Math.Abs(M31) >= Tolerance || Math.Abs(M32) >= Tolerance)
-        {
-            if (group.Children.Count <= at
-                || group.Children[at] is not TranslateTransform translate
-                || !Same(translate.X.Value, (float)M31) || !Same(translate.Y.Value, (float)M32))
-            {
-                return false;
-            }
-
-            at++;
-        }
-
-        if (Math.Abs(M11 - 1) >= Tolerance / 100 || Math.Abs(M22 - 1) >= Tolerance / 100)
-        {
-            if (group.Children.Count <= at
-                || group.Children[at] is not ScaleTransform scale
-                || !Same(scale.ScaleX.Value, (float)(M11 * 100)) || !Same(scale.ScaleY.Value, (float)(M22 * 100)))
-            {
-                return false;
-            }
-
-            at++;
-        }
-
-        return group.Children.Count == at;
-    }
-
-    // The values were put there as floats of these doubles, so what a person changed differs by more than anyone can see.
-    private static bool Same(float a, float b) => Math.Abs(a - b) < Tolerance;
 }

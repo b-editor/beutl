@@ -1035,6 +1035,222 @@ public sealed class HtmlCompositionSyncTests
             Is.EqualTo(Path.Combine(_folder, "b.png")));
     }
 
+    // The photo of a composition as the scene has it, where the page shows a picture of 40 by 20 pixels and one of 200 by 200 in a box of
+    // 100 by 50 at (60, 30), and the first of them at half its opacity.
+    private const string SmallPhoto = "photo.png: 250 x 250 % at (-530, -305), opacity 50";
+    private const string LargePhoto = "b.png: 50 x 25 % at (-530, -305), opacity 100";
+
+    private SourceImage PhotoImage => At("photo").Objects.OfType<SourceImage>().Single();
+
+    private string Photo
+    {
+        get
+        {
+            SourceImage image = PhotoImage;
+            var transforms = ((TransformGroup)image.Transform.Value!).Children;
+            var move = (TranslateTransform)transforms[0];
+            var scale = (ScaleTransform)transforms[1];
+            return FormattableString.Invariant(
+                $"{Path.GetFileName(image.Source.Value!.Uri.LocalPath)}: {scale.ScaleX.Value:0.##} x {scale.ScaleY.Value:0.##} % at ({move.X.Value:0.##}, {move.Y.Value:0.##}), opacity {image.Opacity.Value:0.##}");
+        }
+    }
+
+    // The composition of the photo in a host that can ask a browser, which the importer has asked too.
+    private FakePages AddPhoto(string? composition = null, bool gained = false)
+    {
+        foreach (string name in new[] { "photo.png", "b.png", "c.png" })
+        {
+            File.WriteAllBytes(Path.Combine(_folder, name), []);
+        }
+
+        var pages = new FakePages((_, id) => id == "photo" ? Placed(id, opacity: Text.Contains("photo.png\"") ? 0.5 : 1) : null);
+        _host.Services = new HtmlCompositionServices(
+            MediaSize: (path, _) => path.EndsWith("photo.png", StringComparison.Ordinal) ? (40, 20) : (200, 200), Pages: pages);
+        string whole = composition ?? Composition.Replace("</div>", ExistingImage + "</div>");
+        File.WriteAllText(_file, gained ? Composition : whole);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file, _host.Services), _host.GetElementUri, autoAdjustDuration: true);
+        Follow();
+        if (gained)
+        {
+            File.WriteAllText(_file, whole);
+            ReadPhoto();
+        }
+
+        return pages;
+    }
+
+    private void ReadPhoto()
+    {
+        _sync!.PrepareAll();
+        _sync.Reconcile(_file);
+    }
+
+    [Test]
+    public void A_picture_is_laid_out_again_when_its_file_changes_however_it_came_into_the_scene([Values] bool gained, [Values] bool reopened)
+    {
+        AddPhoto(gained: gained);
+        if (reopened)
+        {
+            SaveAndReload();
+            Follow();
+        }
+
+        Assert.That(Photo, Is.EqualTo(SmallPhoto));
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    private static IEnumerable<TestCaseData> WhatAPersonMakesOfATransform()
+    {
+        static TestCaseData Case(string name, Action<TransformGroup> change) => new TestCaseData(change).SetArgDisplayNames(name);
+
+        yield return Case("keyframes", group =>
+        {
+            var animation = new KeyFrameAnimation<float>();
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = -530f } }, out _);
+            animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0f } }, out _);
+            group.Children.OfType<TranslateTransform>().Single().X.SetKeyFrameAnimation(animation);
+        });
+        yield return Case("the overall scale", group => group.Children.OfType<ScaleTransform>().Single().Scale.Value = 150f);
+        yield return Case("a transform switched off", group => group.Children.OfType<ScaleTransform>().Single().IsEnabled.Value = false);
+        yield return Case("all of it switched off", group => group.IsEnabled.Value = false);
+        yield return Case("one more transform", group => group.Children.Add(new RotationTransform(30f)));
+    }
+
+    [TestCaseSource(nameof(WhatAPersonMakesOfATransform))]
+    public void What_a_person_made_of_the_transform_of_a_picture_stays_when_its_file_changes(Action<TransformGroup> change)
+    {
+        AddPhoto();
+        change((TransformGroup)PhotoImage.Transform.Value!);
+        string made = CoreSerializer.SerializeToJsonString(PhotoImage.Transform.Value!);
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(PhotoImage.Source.Value!.Uri.LocalPath, Is.EqualTo(Path.Combine(_folder, "b.png")));
+            Assert.That(CoreSerializer.SerializeToJsonString(PhotoImage.Transform.Value!), Is.EqualTo(made));
+            Assert.That(PhotoImage.Opacity.Value, Is.EqualTo(100f), "nobody has changed the opacity, and the page shows this picture opaque");
+        }
+    }
+
+    [Test]
+    public void The_opacity_that_a_person_gave_a_picture_stays_when_its_file_changes_and_the_picture_is_laid_out()
+    {
+        AddPhoto();
+        PhotoImage.Opacity.Value = 70f;
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto.Replace("opacity 100", "opacity 70")));
+    }
+
+    [Test]
+    public void A_picture_whose_file_a_variable_names_is_laid_out_a_moment_after_the_variable_changes()
+    {
+        AddPhoto(Composition
+            .Replace("""[{"id":"title",""", """[{"id":"picture","type":"image","default":"photo.png"},{"id":"title",""")
+            .Replace("</div>", """<img id="photo" data-var-src="picture" data-start="0" data-duration="2" data-track-index="4"></div>"""));
+        Assert.That(Path.GetFileName(PhotoImage.Source.Value?.Uri.LocalPath), Is.EqualTo("photo.png"));
+        _sync!.Dispose();
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = TimeSpan.FromMilliseconds(50) };
+        _sync.Start();
+
+        _host.Run(() =>
+        {
+            ((HtmlTextVariable)PageOf(At("film")).Variables.Single(v => v.Name.Value == "picture")).Value.Value = "b.png";
+            _sync.Flush();
+            Assert.That(Path.GetFileName(PhotoImage.Source.Value!.Uri.LocalPath), Is.EqualTo("b.png"), "nobody waits for the browser to see the new file");
+        });
+
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(30)), Is.True);
+        Assert.That(_host.Edits, Is.Empty, "it belongs to the change of the variable, and is not a step of history of its own");
+    }
+
+    [Test]
+    public void A_picture_that_was_locked_while_its_file_changed_is_laid_out_when_it_takes_the_file()
+    {
+        AddPhoto();
+        At("photo").IsLocked.Value = true;
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Is.EqualTo(SmallPhoto));
+
+        At("photo").IsLocked.Value = false;
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
+    public void A_picture_whose_change_of_file_was_undone_is_laid_out_for_the_next_file()
+    {
+        AddPhoto();
+        using var history = new HistoryHarness(_scene);
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        history.History.Commit();
+        history.History.Undo();
+        Assert.That(Photo, Is.EqualTo(SmallPhoto));
+
+        RenamePhoto("b.png", "c.png");
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto.Replace("b.png", "c.png")));
+    }
+
+    [Test]
+    public void A_picture_whose_file_changed_while_the_project_was_closed_is_laid_out_after_it_is_opened()
+    {
+        AddPhoto();
+        SaveAndReload();
+        RenamePhoto("photo.png", "b.png");
+
+        // Opening the scene gives it the file, and does not wait for the browser.
+        Follow();
+        Assert.That(Path.GetFileName(PhotoImage.Source.Value!.Uri.LocalPath), Is.EqualTo("b.png"));
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
+    public void A_picture_that_undo_brought_back_is_laid_out_after_it_takes_another_file()
+    {
+        AddPhoto();
+        using var history = new HistoryHarness(_scene);
+        Delete("photo");
+        history.History.Commit();
+        File.WriteAllText(_file, Text.Replace("Intro</section>", "Opening</section>"));
+        ReadPhoto();
+        history.History.Undo();
+
+        // The scene had no element of it when the file was last read, so the first reading gives it the file and the second its place.
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
+    public void The_browser_is_not_asked_about_a_picture_that_the_page_draws_when_its_file_changes()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "photo.png"), []);
+        File.WriteAllText(_file, Composition.Replace("</div>", ExistingImage + "</div>"));
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        Follow();
+        var pages = new FakePages((_, id) => Placed(id));
+        _host.Services = new HtmlCompositionServices(MediaSize: (_, _) => (40, 20), Pages: pages);
+        RenamePhoto("photo.png", "b.png");
+
+        ReadPhoto();
+
+        Assert.That(pages.Asked, Is.Empty);
+    }
+
     [Test]
     public void A_variable_that_names_the_file_of_a_clip_gives_its_element_the_new_file_and_undo_takes_it_back()
     {

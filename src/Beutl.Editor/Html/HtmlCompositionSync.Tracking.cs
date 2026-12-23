@@ -307,10 +307,12 @@ internal sealed partial class HtmlCompositionSync
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
         /// <summary>
-        /// What the sync last put where the element of a clip draws, by the id of the clip: an element that still carries it is one
-        /// that a person has not transformed since, and is given the layout of a new picture in place of it.
+        /// The file that each clip whose picture Beutl draws named when the page was last asked where it puts it, by the id of the clip.
         /// </summary>
-        public Dictionary<string, HtmlMediaLayout> LaidOut { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string?> LaidOut { get; set; } = new(StringComparer.Ordinal);
+
+        /// <summary>Whether a picture was given another file since, and the page is to be asked about it.</summary>
+        public bool AwaitsLayout { get; set; }
 
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
@@ -318,7 +320,10 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The elements that followed the file when it was last read, by id.</summary>
         public HashSet<Guid> Followed { get; set; } = [];
 
-        /// <summary>The plan of the text of the file, with the new images and videos laid out, made before the scene is changed.</summary>
+        /// <summary>
+        /// The plan of the text of the file, with the images and videos that are new or have another file laid out, made before the scene is
+        /// changed.
+        /// </summary>
         public (string Text, HtmlCompositionPlan Plan)? Prepared { get; set; }
 
         /// <summary>Whether the watcher said it lost its folder or its events, which is a reason to start another.</summary>
