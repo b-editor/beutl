@@ -143,8 +143,16 @@ public partial class GradientStopsSlider : TemplatedControl
         var d = new CompositeDisposable();
         stops.ForEachItem(
             _backgroundStops.Insert,
-            (i, o) => _backgroundStops.RemoveAt(i),
-            _backgroundStops.Clear)
+            (i, o) =>
+            {
+                _backgroundStops.RemoveAt(i);
+                KeepSelectionIn(stops, i);
+            },
+            () =>
+            {
+                _backgroundStops.Clear();
+                KeepSelectionIn(stops, 0);
+            })
             .DisposeWith(d);
 
         _unorderedStops.AddRange(stops);
@@ -170,6 +178,14 @@ public partial class GradientStopsSlider : TemplatedControl
             .DisposeWith(d);
 
         return d;
+    }
+
+    // The selected stop can go by the slider's own delete, an Undo or an edit made elsewhere; the one now at its place
+    // is selected instead. A moved stop is still in the list.
+    private void KeepSelectionIn(GradientStops stops, int index)
+    {
+        if (SelectedStop is { } selected && !stops.Contains(selected))
+            SelectedStop = stops.Count > 0 ? stops[Math.Clamp(index, 0, stops.Count - 1)] : null;
     }
 
     private void OnItemsControlContainerClearing(object? sender, ContainerClearingEventArgs e)
@@ -396,15 +412,8 @@ public partial class GradientStopsSlider : TemplatedControl
     // What the delete menu does, also for a host's own delete button.
     internal void DeleteStop(GradientStop stop)
     {
-        if (Stops is not { Count: > MinimumStopCount } || Stops.IndexOf(stop) is var index && index < 0) return;
-
-        Deleted?.Invoke(this, (index, stop));
-
-        // Only once it is gone: a host refuses the delete for an element it cannot edit.
-        if (ReferenceEquals(SelectedStop, stop) && !Stops.Contains(stop))
-        {
-            SelectedStop = Stops.Count > 0 ? Stops[Math.Clamp(index, 0, Stops.Count - 1)] : null;
-        }
+        if (Stops is { Count: > MinimumStopCount } stops && stops.IndexOf(stop) is >= 0 and var index)
+            Deleted?.Invoke(this, (index, stop));
     }
 
     private void OnItemsControlPointerPressed(object? sender, PointerPressedEventArgs e)
