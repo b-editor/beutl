@@ -24,6 +24,11 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
     // The leases keeping busy the session of each project whose threads work, by project path.
     private readonly Dictionary<string, IDisposable> _projectActivities = new(PathComparer);
 
+    // The notices on usage limits that the user has closed, by AgentUsageNotice.Key. A limit is the same in every tab.
+    private readonly HashSet<string> _closedUsageNotices = new(StringComparer.Ordinal);
+
+    public event Action? UsageNoticeClosed;
+
     public IObservable<int> RunningCount => _runningCount.DistinctUntilChanged();
 
     // Keeps the session of the project at a path busy until the returned lease is disposed, which happens once no
@@ -39,6 +44,14 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
         return project;
     }
 
+    public bool IsUsageNoticeClosed(string key) => _closedUsageNotices.Contains(key);
+
+    public void CloseUsageNotice(string key)
+    {
+        if (_closedUsageNotices.Add(key))
+            UsageNoticeClosed?.Invoke();
+    }
+
     // Stops the running turns of each project that isLoaded no longer finds in the window, as one the user closed, moved to
     // another window or renamed, and leaves reason in their threads. Their queued messages stay for the next time. The
     // provider sessions of its threads end too, with the commands in their background.
@@ -49,7 +62,7 @@ internal sealed class AgentThreadSessionHub(string beutlHome, IAgentNotification
 
         foreach ((string path, AgentProjectThreadSessions project) in _projects.ToArray())
         {
-            if (project.HasSessions && !isLoaded(path))
+            if ((project.HasSessions || project.HasScheduledMessages) && !isLoaded(path))
                 project.Leave(reason);
         }
     }
@@ -156,6 +169,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     public AgentThreadController? Find(Guid threadId) => _controllers.GetValueOrDefault(threadId);
 
     public bool HasSessions => _sessions.Count > 0;
+    public bool HasScheduledMessages => _controllers.Values.Any(controller => controller.HasScheduledMessages);
 
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
@@ -166,6 +180,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         foreach (AgentThreadController controller in _controllers.Values.ToArray())
         {
+            controller.CancelSchedule();
             if (controller.IsRunning)
                 TrackMetadataWork(controller.StopAsync(reason));
         }

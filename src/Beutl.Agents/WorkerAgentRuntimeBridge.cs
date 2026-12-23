@@ -32,6 +32,10 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
         => await RequestAsync<AgentComposerSuggestion[]>("suggestions/list", request, cancellationToken).ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
+        AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
+        => await RequestAsync<AgentUsageLimit[]>("limits/read", request, cancellationToken).ConfigureAwait(false);
+
     public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken);
 

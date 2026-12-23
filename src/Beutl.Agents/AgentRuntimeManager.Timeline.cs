@@ -41,6 +41,12 @@ public sealed partial class AgentRuntimeManager
                 }
                 continue;
             }
+            if (item.Entry is AgentUsageLimitsChanged limits)
+            {
+                if (_sessions.TryGetValue(limits.ThreadId, out var reporter) && reporter.ProviderId is { } providerId)
+                    SetUsageLimits(providerId, limits.Limits);
+                continue;
+            }
             if (item.Entry is AgentBackgroundWorkChanged work)
             {
                 if (_sessions.TryGetValue(work.ThreadId, out var owner))

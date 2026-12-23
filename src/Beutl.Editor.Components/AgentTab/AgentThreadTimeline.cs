@@ -37,6 +37,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     public ReadOnlyObservableCollection<AgentTimelineItemViewModel> Items { get; }
     public event Action? TurnLayoutChanged;
     public AgentContextUsage? ContextUsage { get; private set => Set(ref field, value); }
+    // The last turn, when a limit of the provider's plan stopped it.
+    public Guid? LimitedTurnId { get; private set => Set(ref field, value); }
 
     public void ResetContextUsage(bool keepWindow = true)
     {
@@ -215,6 +217,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _inBackground.Clear();
         _sending = null;
         ContextUsage = null;
+        LimitedTurnId = null;
         _timeline.Clear();
     }
 
@@ -247,6 +250,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 ApplyBackgroundWork(work.Running);
                 break;
             case AgentTurnStarted turnStarted:
+                LimitedTurnId = null;
                 ResetBackgroundWork(turnStarted.TurnId);
                 StartActivity(turnStarted);
                 if (turnStarted is { IsContinuation: true, TurnId: { } unasked })
@@ -416,6 +420,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 FinishActivity(failed);
                 FinishTools(failed.TurnId, AgentToolStatus.Failed);
                 AddNotice(failed.TurnId, failed.Error, FAInfoBarSeverity.Error);
+                LimitedTurnId = failed.DiagnosticKind == AgentDiagnosticKind.RateLimited ? failed.TurnId : null;
                 break;
             case AgentTurnCancelled cancelled:
                 ClearReplyCandidate(cancelled);

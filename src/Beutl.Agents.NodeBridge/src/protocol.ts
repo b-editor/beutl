@@ -4,7 +4,8 @@ export type PermissionMode = "supervised" | "autoAcceptEdits" | "auto" | "fullAc
 export type Decision = "allowOnce" | "allowAlways" | "rejectOnce" | "rejectAlways";
 export type ToolStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 export type TurnPhase = "thinking" | "responding" | "runningTool" | "compacting" | "retrying";
-export type TurnResult = { status: "completed" | "cancelled" } | { status: "failed"; error: string };
+// isUsageLimit tells that a limit of the provider's plan was reached.
+export type TurnResult = { status: "completed" | "cancelled" } | { status: "failed"; error: string; isUsageLimit?: boolean };
 export type CompactionResult = TurnResult | { status: "unsupported" };
 export type BackgroundStopResult = "unavailable" | "requested" | "unsupported";
 
@@ -18,6 +19,18 @@ export interface TurnUsage {
 export interface ContextUsage extends Omit<TurnUsage, "model"> {
     usedTokens?: number;
     contextWindowTokens?: number;
+}
+
+// How much is used of a limit of the provider's plan.
+export interface UsageLimit {
+    usedPercent: number;
+    // The length of the window it counts in.
+    windowMinutes?: number;
+    resetsAt?: string;
+    // The model that it is for, unless it is for all of them.
+    model?: string;
+    // Whether the provider takes no more requests until it resets.
+    isReached?: boolean;
 }
 
 interface UserMessage {
@@ -143,8 +156,9 @@ export type TimelineEvent = ScopedEvent
     | { type: "contextUsageUpdated"; usage: ContextUsage }
     | ({ type: "turnUsageUpdated" } & TurnUsage)
     | ({ type: "turnCompleted"; durationMs?: number; contextUsage?: ContextUsage } & TurnUsage)
-    | { type: "turnFailed"; error: string }
+    | { type: "turnFailed"; error: string; diagnosticKind?: "rateLimited" }
     | { type: "sessionStateChanged"; state: "open" | "closed"; externalSessionId?: string; lastEntryId?: string }
+    | { type: "usageLimitsChanged"; limits: UsageLimit[] }
     | { type: "errorNotice"; message: string };
 
 export const CLIENT_INFO = { name: "beutl", title: "Beutl", version: "1" };
@@ -153,6 +167,7 @@ export interface AdapterHost {
     readonly options: SessionOptions;
     saveSessionId(id?: string): void;
     publishSuggestions(suggestions: ComposerSuggestion[]): void;
+    publishLimits(limits: UsageLimit[]): void;
     // Tells what a call does whose turn has ended.
     publishLate(event: TimelineEvent, turnId: string): void;
     // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
@@ -170,6 +185,10 @@ export interface Adapter {
     open(): Promise<void>;
     listModels(providerId: string): ModelDescriptor[] | Promise<ModelDescriptor[]>;
     listSuggestions(): Promise<ComposerSuggestion[]>;
+    // Whether the agent's process runs, so that asking it starts none.
+    readonly isRunning?: boolean;
+    // None without a plan, as with an API key.
+    readLimits?(): Promise<UsageLimit[]>;
     run(turn: Turn): Promise<TurnResult>;
     compact?(turn: Turn): Promise<CompactionResult>;
     steer(turn: Turn, request: TurnRequest): Promise<boolean>;
@@ -302,6 +321,10 @@ export function formatPrompt({ text, context, bundledSkills, previousMessages, k
 
 function tokenCount(value?: number): number | undefined {
     return value !== undefined && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+export function isoTime(seconds?: number | null): string | undefined {
+    return seconds ? new Date(seconds * 1000).toISOString() : undefined;
 }
 
 export function errorMessage(error: unknown): string {

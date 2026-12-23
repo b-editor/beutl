@@ -1,7 +1,7 @@
 import { CodexEvents, type ActiveCodexTurn } from "./codexEvents.js";
-import { CodexRpc, CodexRpcError, type CodexInput, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
+import { CodexRpc, CodexRpcError, type CodexInput, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, CLIENT_INFO, formatPrompt, isAllowed, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, CLIENT_INFO, formatPrompt, isAllowed, isoTime, withTimeout } from "./protocol.js";
 
 function tomlString(value: string): string {
     return JSON.stringify(value).replace(/\x7f/g, "\\u007f");
@@ -39,6 +39,13 @@ function approvalOptions(choices?: unknown[] | null): Permission["options"] {
     if (choices.includes("acceptForSession")) options.push({ decision: "allowAlways", label: "Accept for session" });
     options.push({ decision: "rejectOnce", label: "Decline" });
     return options;
+}
+
+function planLimits({ limitName, primary, secondary, credits }: CodexRateLimits): UsageLimit[] {
+    // Credits go on where the plan ends.
+    const ends = !credits?.hasCredits && !credits?.unlimited;
+    return [primary, secondary].flatMap(window => window ? [{ usedPercent: window.usedPercent, model: limitName ?? undefined,
+        windowMinutes: window.windowDurationMins ?? undefined, resetsAt: isoTime(window.resetsAt), isReached: ends && window.usedPercent >= 100 }] : []);
 }
 
 export class CodexAdapter implements Adapter {
@@ -117,6 +124,23 @@ export class CodexAdapter implements Adapter {
         }));
     }
 
+    get isRunning(): boolean {
+        return this.rpc !== undefined;
+    }
+
+    async readLimits(): Promise<UsageLimit[]> {
+        const rpc = this.rpc ?? await this.startServer();
+        try {
+            const { rateLimits, rateLimitsByLimitId } = await rpc.request("account/rateLimits/read", undefined);
+            const plans = Object.values(rateLimitsByLimitId ?? {});
+            return (plans.length ? plans : [rateLimits]).flatMap(planLimits);
+        } catch (error) {
+            // An invalid request without a sign-in that has a plan.
+            if (error instanceof CodexRpcError && error.code === -32600) return [];
+            throw error;
+        }
+    }
+
     private listSkills(rpc: CodexRpc): Promise<CodexSkill[]> {
         return this.skills ??= withTimeout(rpc.request("skills/list", { cwds: [this.host.options.workingDirectory] }),
             3000, "Codex did not report its skills.").then(response =>
@@ -175,7 +199,7 @@ export class CodexAdapter implements Adapter {
         const { rpc, threadId } = this;
         if (!rpc || !threadId) throw new Error("Codex thread is closed.");
         const { approvalPolicy, sandboxPolicy } = this.policy();
-        return await this.runCore(turn, async () => {
+        const result = await this.runCore(turn, async () => {
             const input = await this.createInput(turn, rpc);
             turn.signal.throwIfAborted();
             return rpc.request("turn/start", {
@@ -188,6 +212,15 @@ export class CodexAdapter implements Adapter {
                 sandboxPolicy,
             });
         });
+        const published = this.publishLimits();
+        // Beutl then knows when the limit resets as it tells of the failure.
+        if (result.status === "failed" && result.isUsageLimit) await published;
+        return result;
+    }
+
+    private async publishLimits(): Promise<void> {
+        const limits = await withTimeout(this.readLimits(), 5000, "").catch(() => []);
+        if (limits.length) this.host.publishLimits(limits);
     }
 
     async compact(turn: Turn): Promise<CompactionResult> {

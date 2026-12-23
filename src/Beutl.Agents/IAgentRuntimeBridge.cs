@@ -53,6 +53,8 @@ public interface IAgentRuntimeBridge : IAsyncDisposable
     Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default);
+    // The limits of the provider's plan, or none without a plan, as with an API key.
+    Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(AgentUsageLimitRequest request, CancellationToken cancellationToken = default);
     Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default);
     Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default);
     Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default);

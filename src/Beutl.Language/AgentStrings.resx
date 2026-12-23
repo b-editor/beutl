@@ -438,6 +438,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Remove queued message</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>Sends at {0} while Beutl is running</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -770,6 +773,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>Wait a moment and retry, or choose another model or provider.</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>Usage limit</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>{0}-hour limit</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>{0}-day limit</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>Weekly limit</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}: {1} used</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}: {1} reached</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>Resets {0}</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>Resets {0} (in {1})</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>The last message stopped at the usage limit</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>Choose another model</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>Send at {0}</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>Send again</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>Continue where you left off.</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0}d {1}h</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0}h {1}m</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0}m</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>Open Agent settings and check the Beutl MCP configuration.</value>

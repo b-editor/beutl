@@ -35,6 +35,7 @@ internal sealed partial class AgentTabView : UserControl
     }
 
     internal void FocusComposer() => Composer.FocusPrompt();
+    internal void OpenModelPicker() => Composer.OpenModelPicker();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

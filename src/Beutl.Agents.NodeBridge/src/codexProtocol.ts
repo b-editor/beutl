@@ -25,9 +25,19 @@ interface CodexModel {
 export interface CodexTurn {
     id: string;
     status: "completed" | "interrupted" | "failed" | "inProgress";
-    error?: { message: string } | null;
+    error?: { message: string; codexErrorInfo?: unknown } | null;
     durationMs?: number | null;
 }
+
+// The limits of the plan, or those of a model that has its own, which limitName tells.
+export interface CodexRateLimits {
+    limitName?: string | null;
+    primary?: CodexRateLimitWindow | null;
+    secondary?: CodexRateLimitWindow | null;
+    credits?: { hasCredits: boolean; unlimited: boolean } | null;
+}
+
+interface CodexRateLimitWindow { usedPercent: number; windowDurationMins?: number | null; resetsAt?: number | null }
 
 export interface CodexTokenCounts {
     inputTokens: number;
@@ -105,6 +115,7 @@ interface Requests {
     // Through lastTurnId, inclusive.
     "thread/fork": [ThreadOptions & { threadId: string; lastTurnId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     "thread/compact/start": [{ threadId: string }, object];
+    "account/rateLimits/read": [undefined, { rateLimits: CodexRateLimits; rateLimitsByLimitId?: Record<string, CodexRateLimits> | null }];
     "model/list": [{ cursor?: string; includeHidden: boolean }, { data: CodexModel[]; nextCursor?: string | null }];
     "skills/list": [{ cwds: string[] }, { data: { skills: CodexSkill[] }[] }];
     "turn/start": [{

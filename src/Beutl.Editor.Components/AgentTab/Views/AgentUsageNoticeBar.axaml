@@ -1,0 +1,35 @@
+<UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentUsageNoticeBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="using:Beutl.Controls.Converters"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
+             xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
+             x:DataType="vm:AgentUsageNotice">
+    <views:AgentCardSurface>
+    <Border Classes="agent-card" Padding="10,7,7,7">
+        <StackPanel Spacing="7">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <icons:FluentIcon Icon="{Binding Icon}" Classes="agent-status" Classes.warning="{Binding IsWarning}"
+                                  Classes.critical="{Binding IsReached}" FontSize="15" Margin="0,2,0,0" VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                    <TextBlock x:Name="NoticeTitle" Text="{Binding Title}" FontSize="12" TextWrapping="Wrap" />
+                    <TextBlock x:Name="NoticeDetail" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Classes="agent-caption" TextWrapping="Wrap" />
+                </StackPanel>
+                <Button Grid.Column="2" x:Name="CloseNotice" Theme="{StaticResource ToolTabBarIconButtonTheme}" Click="OnClose"
+                        Width="23" Height="23" Padding="0" VerticalAlignment="Top" ToolTip.Tip="{x:Static lang:AgentStrings.DiagnosticDismiss}"
+                        AutomationProperties.Name="{x:Static lang:AgentStrings.DiagnosticDismiss}">
+                    <icons:FluentIcon Icon="Dismiss" FontSize="12" />
+                </Button>
+            </Grid>
+            <WrapPanel ItemSpacing="6" LineSpacing="5" HorizontalAlignment="Right" Margin="0,0,3,1" IsVisible="{Binding HasActions}">
+                <Button x:Name="ChooseModel" Click="OnChooseModel" IsVisible="{Binding CanChooseModel}" Padding="9,4" FontSize="12"
+                        Content="{x:Static lang:AgentStrings.UsageLimitChooseModel}" />
+                <Button x:Name="SendLimited" Classes="accent" Click="OnSend" IsVisible="{Binding CanSend}" Padding="9,4" FontSize="12"
+                        Content="{Binding SendLabel, Converter={x:Static converters:KeepLastConverter.Instance}}" />
+            </WrapPanel>
+        </StackPanel>
+    </Border>
+    </views:AgentCardSurface>
+</UserControl>

@@ -67,7 +67,7 @@ public static partial class AgentDiagnosticClassifier
         if (HasAny("unsupported cli version", "claude code version is too old", "update claude code", "upgrade claude code"))
             return AgentDiagnosticKind.OutdatedCli;
         if (RateLimitCode().IsMatch(error) || HasAny("rate limit", "rate_limit", "rate-limit", "ratelimit", "quota", "too many requests",
-            "usage limit", "usage_limit"))
+            "usage limit", "usage_limit", "you've hit your"))
             return AgentDiagnosticKind.RateLimited;
         if (UnauthorizedCode().IsMatch(error) || HasAny("not logged in", "not signed in", "authentication required",
             "authentication_error", "authentication failed", "authentication expired", "login required", "please run /login",

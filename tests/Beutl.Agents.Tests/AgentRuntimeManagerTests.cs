@@ -230,6 +230,88 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task TheLimitsOfAPlanAreOneStateForEveryThreadOfAProvider()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-limits-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var claude = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            AgentUsageLimit[] limits = [new(62, 300), new(31, 10080)];
+            var changed = new ConcurrentQueue<string>();
+            runtime.UsageLimitsChanged += changed.Enqueue;
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow, limits));
+                return null;
+            };
+            var thread = await runtime.CreateThreadAsync(project, claude, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, claude, "Cut it", []);
+            var stored = await runtime.LoadTimelineAsync(project, thread.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(changed, Is.EqualTo(new[] { claude.Id }));
+                Assert.That(runtime.GetUsageLimits(claude.Id)!.Limits, Is.EqualTo(limits));
+                Assert.That(runtime.GetUsageLimits(codex.Id), Is.Null);
+                Assert.That(stored.OfType<AgentUsageLimitsChanged>(), Is.Empty);
+            });
+
+            // A provider that has just reported is not asked. Another one is, once, whether or not it answers.
+            var asked = new ConcurrentQueue<AgentUsageLimitRequest>();
+            bridge.OnReadUsageLimitsAsync = request =>
+            {
+                asked.Enqueue(request);
+                return Task.FromException<IReadOnlyList<AgentUsageLimit>>(new IOException("The provider did not answer."));
+            };
+            await runtime.RequestUsageLimitsAsync(claude, thread.Id);
+            await runtime.RequestUsageLimitsAsync(codex);
+            await runtime.RequestUsageLimitsAsync(codex);
+            await runtime.RequestUsageLimitsAsync(new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!));
+            Assert.That(asked.Select(request => (request.Provider, request.WorkingDirectory)),
+                Is.EqualTo(new[] { (AgentProviderKind.Codex, directory.FullName) }), "The project's own settings are left out of it.");
+            Assert.That(runtime.GetUsageLimits(codex.Id), Is.Null);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ATurnThatEndsWhileTheLimitsAreReadHasTheLastWord()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-limits-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            AgentUsageLimit[] reached = [new(100, 300, IsReached: true)];
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow, reached));
+                return null;
+            };
+            var answer = new TaskCompletionSource<IReadOnlyList<AgentUsageLimit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnReadUsageLimitsAsync = _ => answer.Task;
+            Task reading = runtime.RequestUsageLimitsAsync(codex);
+            var thread = await runtime.CreateThreadAsync(project, codex, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, codex, "Cut it", []);
+            answer.SetResult([new(99, 300)]);
+            await reading;
+            Assert.That(runtime.GetUsageLimits(codex.Id)!.Limits, Is.EqualTo(reached));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ACommandThatOutlivesItsTurnCanBeStoppedAndTellsHowItEnds()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-background-late-");
@@ -1488,6 +1570,7 @@ public sealed class AgentRuntimeManagerTests
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, CancellationToken, Task<AgentTurnSummary?>>? OnRunTurnAsync { get; set; }
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
         public Func<IReadOnlyList<AgentModelDescriptor>>? OnListModels { get; set; }
+        public Func<AgentUsageLimitRequest, Task<IReadOnlyList<AgentUsageLimit>>>? OnReadUsageLimitsAsync { get; set; }
         public Func<Guid, Guid, string, AgentBackgroundStopResult>? OnStopTask { get; set; }
         public Func<string?, string?, Task>? OnSetModelAsync { get; set; }
         public int Opened { get; private set; }
@@ -1512,6 +1595,10 @@ public sealed class AgentRuntimeManagerTests
         public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
             AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AgentComposerSuggestion>>([]);
+
+        public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
+            AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
+            => OnReadUsageLimitsAsync?.Invoke(request) ?? Task.FromResult<IReadOnlyList<AgentUsageLimit>>([]);
 
         public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
         {

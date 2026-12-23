@@ -39,8 +39,12 @@
                                         <icons:FluentIcon Icon="ReOrderDotsVertical" FontSize="14"
                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                     </Button>
-                                    <TextBlock Grid.Column="1" Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" FontSize="12"
-                                               ToolTip.Tip="{Binding Preview}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Preview}" TextTrimming="CharacterEllipsis" MaxLines="1" FontSize="12"
+                                                   ToolTip.Tip="{Binding Preview}" />
+                                        <TextBlock x:Name="SendAtText" Text="{Binding SendAtLabel}" IsVisible="{Binding !!SendAtLabel}" Classes="agent-caption"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                         <Button Theme="{StaticResource ToolTabBarIconButtonTheme}" Width="24" Height="24" Padding="0"
                                                 Click="OnPromote" IsEnabled="{Binding $parent[views:AgentQueuedMessagesBar].((vm:AgentTabViewModel)DataContext).CanPromoteQueuedMessage}"

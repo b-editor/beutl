@@ -10,6 +10,7 @@ public sealed class AgentDiagnosticClassifierTests
     [TestCase("token_expired", AgentDiagnosticKind.AuthRequired, "codex login")]
     [TestCase("HTTP 429 Too many requests", AgentDiagnosticKind.RateLimited, null)]
     [TestCase("You have exceeded your usage limit.", AgentDiagnosticKind.RateLimited, null)]
+    [TestCase("You've hit your 5-hour limit · resets 6:26am (Asia/Tokyo)", AgentDiagnosticKind.RateLimited, null)]
     [TestCase("The Beutl MCP launcher could not be found.", AgentDiagnosticKind.McpUnavailable, null)]
     [TestCase("Could not find an executable for codex.", AgentDiagnosticKind.CliMissing, "npm install -g @openai/codex")]
     [TestCase("Unsupported CLI version.", AgentDiagnosticKind.OutdatedCli, "npm install -g @openai/codex@latest")]

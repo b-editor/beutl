@@ -202,6 +202,7 @@ public sealed partial class AgentRuntimeManager
     private async Task<AgentSessionInfo> OpenSessionAsync(Session session, AgentThreadMetadata thread, AgentProviderProbeResult probe,
         string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
     {
+        session.ProviderId = probe.Provider.Id;
         var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
             thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
