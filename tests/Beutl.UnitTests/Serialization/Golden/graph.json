@@ -601,57 +601,67 @@
         {
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000058",
-          "Name": "Image",
+          "Name": "Output",
           "Animations": {},
           "Expressions": {},
           "Connections": [],
-          "$type": "[Beutl.NodeGraph]:OutputPort<[Beutl.Engine]Beutl.Graphics.Rendering:ImageSourceRenderNode>"
+          "$type": "[Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:Byte[]>"
         },
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000059",
-          "Name": "Prompt",
+          "Name": "Text",
           "Animations": {},
           "Expressions": {},
-          "Setter": "",
+          "Setter": "1 2 3",
           "$type": "[Beutl.NodeGraph]:DefaultInputPort<[System.Private.CoreLib]System:String>"
         },
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000060",
-          "Name": "AspectRatio",
+          "Name": "DataType",
           "Animations": {},
           "Expressions": {},
-          "Setter": "16:9",
-          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[System.Private.CoreLib]System:String>"
+          "Setter": 1,
+          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Nodes.Shaders:ShaderDataType>"
         },
         {
-          "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000061",
-          "Name": "Model",
+          "Name": "Error",
           "Animations": {},
           "Expressions": {},
-          "Setter": "",
-          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[System.Private.CoreLib]System:String>"
-        },
+          "$type": "[Beutl.NodeGraph]:NodeMonitor<[System.Private.CoreLib]System:String>"
+        }
+      ],
+      "$type": "[Beutl.NodeGraph].Nodes.Shaders:ShaderDataNode"
+    },
+    {
+      "IsExpanded": true,
+      "EditorSize": {},
+      "IsEnabled": true,
+      "Id": "00000000-0000-0000-0000-000000000062",
+      "Name": "",
+      "Animations": {},
+      "Expressions": {},
+      "Position": "0,0",
+      "Items": [
         {
-          "Connection": "00000000-0000-0000-0000-000000000003",
-          "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000062",
-          "Name": "Background",
-          "Animations": {},
-          "Expressions": {},
-          "Setter": "auto",
-          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[System.Private.CoreLib]System:String>"
-        },
-        {
-          "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000063",
-          "Name": "Seed",
+          "Name": "PixelSize",
+          "Animations": {},
+          "Expressions": {},
+          "Connections": [],
+          "$type": "[Beutl.NodeGraph]:OutputPort<[Beutl.Engine]Beutl.Media:PixelSize>"
+        },
+        {
+          "Connection": "00000000-0000-0000-0000-000000000003",
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000064",
+          "Name": "Width",
           "Animations": {},
           "Expressions": {},
           "Setter": 1234,
@@ -660,57 +670,122 @@
         {
           "Connection": "00000000-0000-0000-0000-000000000003",
           "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000064",
-          "Name": "SeedControl",
+          "Id": "00000000-0000-0000-0000-000000000065",
+          "Name": "Height",
           "Animations": {},
           "Expressions": {},
           "Setter": 0,
-          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[Beutl.NodeGraph].Nodes.Generative:GenerativeSeedControl>"
-        },
-        {
-          "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000065",
-          "Name": "References",
-          "Animations": {},
-          "Expressions": {},
-          "Connections": [],
-          "$type": "[Beutl.NodeGraph]:ListInputPort<[Beutl.Engine]Beutl.Graphics.Rendering:RenderNode>"
-        },
-        {
-          "IsEnabled": true,
-          "Id": "00000000-0000-0000-0000-000000000066",
-          "Name": "GenerationPreview",
-          "Animations": {},
-          "Expressions": {},
-          "$type": "[Beutl.NodeGraph]:NodeMonitor<[Beutl.Engine]Beutl.Media.Source:Ref<[Beutl.Engine]Beutl.Media:Bitmap>>"
-        },
+          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[System.Private.CoreLib]System:Int32>"
+        }
+      ],
+      "$type": "[Beutl.NodeGraph].Nodes.Utilities.Struct:PixelSizeNode"
+    },
+    {
+      "IsExpanded": true,
+      "EditorSize": {},
+      "IsEnabled": true,
+      "Id": "00000000-0000-0000-0000-000000000066",
+      "Name": "",
+      "Animations": {},
+      "Expressions": {},
+      "Position": "0,0",
+      "Items": [
         {
           "IsEnabled": true,
           "Id": "00000000-0000-0000-0000-000000000067",
-          "Name": "GenerationStatus",
+          "Name": "Inputs",
+          "Animations": {},
+          "Expressions": {},
+          "Connections": [
+            "00000000-0000-0000-0000-000000000068"
+          ],
+          "$type": "[Beutl.NodeGraph]:ListInputPort<[System.Private.CoreLib]System:Object>"
+        },
+        {
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000069",
+          "Name": "Expression",
+          "Animations": {},
+          "Expressions": {},
+          "Setter": "Inputs.Length",
+          "$type": "[Beutl.NodeGraph]:DefaultNodeMember<[System.Private.CoreLib]System:String>"
+        },
+        {
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000070",
+          "Name": "Output",
+          "Animations": {},
+          "Expressions": {},
+          "Connections": [],
+          "$type": "[Beutl.NodeGraph]:OutputPort<[System.Private.CoreLib]System:Object>"
+        },
+        {
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000071",
+          "Name": "Error",
           "Animations": {},
           "Expressions": {},
           "$type": "[Beutl.NodeGraph]:NodeMonitor<[System.Private.CoreLib]System:String>"
         }
       ],
-      "RequestKeySeed": "00000000-0000-0000-0000-000000000068",
-      "Generations": [
+      "$type": "[Beutl.NodeGraph].Nodes.Utilities:ExpressionNode"
+    },
+    {
+      "IsExpanded": true,
+      "EditorSize": {},
+      "IsEnabled": true,
+      "Id": "00000000-0000-0000-0000-000000000072",
+      "Name": "",
+      "Animations": {},
+      "Expressions": {},
+      "Position": "0,0",
+      "Items": [
         {
-          "Image": null,
-          "Video": null,
-          "Fingerprint": "fingerprint",
-          "ParameterFingerprint": "parameters",
-          "ModelId": "model",
-          "Seed": 7,
-          "Summary": "kept result",
-          "CreatedAt": "2026-01-02T03:04:05+00:00",
-          "IsPinned": true,
-          "Id": "00000000-0000-0000-0000-000000000069",
-          "Name": ""
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000073",
+          "Name": "",
+          "Animations": {},
+          "Expressions": {},
+          "Connections": [
+            "00000000-0000-0000-0000-000000000068"
+          ],
+          "Property": "Count",
+          "Setter": 42,
+          "$type": "[Beutl.NodeGraph].Nodes:LayerInputNode:LayerInputPort<[System.Private.CoreLib]System:Int32>"
         }
       ],
-      "ActiveGenerationId": "00000000-0000-0000-0000-000000000069",
-      "$type": "[Beutl.NodeGraph].Nodes.Generative:AiImageGenerationNode"
+      "$type": "[Beutl.NodeGraph].Nodes:LayerInputNode"
+    },
+    {
+      "IsExpanded": true,
+      "EditorSize": {},
+      "IsEnabled": true,
+      "Id": "00000000-0000-0000-0000-000000000074",
+      "Name": "",
+      "Animations": {},
+      "Expressions": {},
+      "Position": "0,0",
+      "Items": [
+        {
+          "Connection": "00000000-0000-0000-0000-000000000003",
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000075",
+          "Name": "Input",
+          "Animations": {},
+          "Expressions": {},
+          "Setter": null,
+          "$type": "[Beutl.NodeGraph]:DefaultInputPort<[Beutl.Engine]Beutl.Graphics.Rendering:RenderNode>"
+        },
+        {
+          "IsEnabled": true,
+          "Id": "00000000-0000-0000-0000-000000000076",
+          "Name": "Preview",
+          "Animations": {},
+          "Expressions": {},
+          "$type": "[Beutl.NodeGraph]:NodeMonitor<[Beutl.Engine]Beutl.Media.Source:Ref<[Beutl.Engine]Beutl.Media:Bitmap>>"
+        }
+      ],
+      "$type": "[Beutl.NodeGraph].Nodes.Utilities:PreviewNode"
     }
   ],
   "AllConnections": [
@@ -720,10 +795,17 @@
       "Status": 6,
       "Id": "00000000-0000-0000-0000-000000000018",
       "Name": ""
+    },
+    {
+      "Input": "00000000-0000-0000-0000-000000000067",
+      "Output": "00000000-0000-0000-0000-000000000073",
+      "Status": 10,
+      "Id": "00000000-0000-0000-0000-000000000068",
+      "Name": ""
     }
   ],
   "IsEnabled": true,
-  "Id": "00000000-0000-0000-0000-000000000070",
+  "Id": "00000000-0000-0000-0000-000000000077",
   "Name": "",
   "Animations": {},
   "Expressions": {},

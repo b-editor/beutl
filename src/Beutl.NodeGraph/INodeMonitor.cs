@@ -6,9 +6,5 @@ public interface INodeMonitor : INodeMember
 
     IProperty<bool> IsEnabled { get; }
 
-    bool IsBusy { get; }
-
-    string? BusyText { get; }
-
     event EventHandler? ContentChanged;
 }
