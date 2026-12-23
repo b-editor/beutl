@@ -512,6 +512,39 @@ public class ElementTransitionCompositionTests
         Assert.That(Grouped(outer.To), Is.EqualTo(new[] { "B" }));
     }
 
+    // The shot beneath the outgoing group ends just past the cut, where the next one starts with a transition of
+    // its own. On the first frame of that transition the group keeps its shot and the transition stays on its
+    // layer, as on the next frame, whichever shot was added first.
+    [Test]
+    public void AnInnerTransitionThatStartsPastTheCut_LeavesTheShotToTheHeldSide([Values] bool nextShotFirst)
+    {
+        using var harness = new SceneHistoryHarness("beutl_transition_portal_inner_later", duration: Seconds(10));
+        AddGroup(harness, MediaTime.Zero);
+        Element incoming = harness.AddElement(Seconds(2), Seconds(2));
+        incoming.Objects.Add(new RectShape { Name = { Value = "C" } });
+        incoming.EnterTransition.Value = Transition(1);
+        Action addShot = () => harness.AddElement(MediaTime.Zero, Seconds(2.1), 1).Objects.Add(new RectShape { Name = { Value = "A" } });
+        Action addNextShot = () =>
+        {
+            Element next = harness.AddElement(Seconds(2.1), Seconds(1.9), 1);
+            next.Objects.Add(new EllipseShape { Name = { Value = "B" } });
+            next.EnterTransition.Value = Transition(1);
+        };
+        foreach (Action add in nextShotFirst ? new[] { addNextShot, addShot } : [addShot, addNextShot]) add();
+        using var compositor = new SceneCompositor(harness.Scene, RenderServices);
+
+        string[] frames = [.. new[] { 62, 63, 64 }.Select(frame => Describe(compositor, frame))];
+
+        Assert.That(frames, Is.EqualTo(new[] { "held: A, layers: 1", "held: A, layers: 2", "held: A, layers: 2" }));
+
+        static string Describe(SceneCompositor compositor, int frame)
+        {
+            CompositionFrame composed = compositor.EvaluateGraphics(MediaTime.FromFrames(frame, new Rational(30, 1)));
+            var outer = (ClipTransitionPresenter.Resource)composed.Objects[0];
+            return $"held: {string.Join(", ", Grouped(outer.From))}, layers: {composed.Objects.Length}";
+        }
+    }
+
     // Inside the groups a third group spans the cut and takes, through its own portal, a layer that cuts
     // with them. It plays at the frame's time and is evaluated once for both sides, so both sides keep the
     // frame's shot inside it rather than the held side's shot replacing it on both.
