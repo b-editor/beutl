@@ -166,8 +166,8 @@ public sealed partial class PropertyEditorMenu : UserControl
             if (own.GetService<IPropertyLinkSelection>() is { } linkSelection)
             {
                 _linkFailureSubscription = linkSelection.Failure
-                    .Where(failure => failure is not null && failure.Source.Matches(own))
-                    .Subscribe(failure => ShowLinkFailure(own, failure!.Error));
+                    .Where(failure => failure.Source.Matches(own))
+                    .Subscribe(failure => ShowLinkFailure(own, failure.Error));
                 model.Own(_linkFailureSubscription);
             }
 

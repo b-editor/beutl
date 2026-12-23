@@ -101,15 +101,7 @@ internal sealed class PropertyLinkSelectionOverlay : Border
             EditFlash.Run((Control)Parent!);
     }
 
-    private void UpdateState()
-    {
-        IsVisible = _selection.IsSelectingLinkTarget.Value;
-        if (!IsVisible)
-        {
-            _highlight.IsVisible = false;
-            Cursor = Cursors.Arrow;
-        }
-    }
+    private void UpdateState() => IsVisible = _selection.IsSelectingLinkTarget.Value;
 
     internal bool IsCandidate => _selection.CanLinkTo(_editor);
 
