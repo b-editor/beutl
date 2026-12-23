@@ -98,9 +98,9 @@ internal sealed partial class HtmlCompositionSync
                 // What the scene remembers of the composition goes with its last element, so that adding it again gives all of its
                 // clips. It is set aside for the elements that undo or redo may bring back.
                 JsonNode? reading = _scene.SourceParts.ReadingOf(path);
-                if (_scene.SourceParts.Remove(path) is { } parts)
+                if (_scene.SourceParts.Remove(path) is { } parts && retired is not null)
                 {
-                    _retiredParts[path] = (parts, reading);
+                    _retired.Add(new RetiredComposition(retired, parts, reading));
                 }
             }
 
@@ -136,7 +136,7 @@ internal sealed partial class HtmlCompositionSync
             return;
         }
 
-        Placement placement = EnsurePlacement(path);
+        Placement placement = EnsurePlacement(path, element);
         _tiedPaths[element] = path;
         _tieCounts[path] = _tieCounts.GetValueOrDefault(path) + 1;
         // Until the file is read, the elements of the scene are all that says which of its parts the scene has had.
@@ -343,6 +343,9 @@ internal sealed partial class HtmlCompositionSync
         public bool ReportedUnreadable { get; set; }
     }
 
+    /// <summary>A composition that has no element left, with what the scene remembered of it.</summary>
+    private sealed record RetiredComposition(Placement Placement, IReadOnlyCollection<string> Parts, JsonNode? Reading);
+
     /// <summary>
     /// The element that was changed and the clip it stands for. What was done to a copy of an element is the copy's own, and is not the
     /// clip's, which is for the write and the read to tell when they look at the scene.
@@ -365,7 +368,14 @@ internal sealed partial class HtmlCompositionSync
     private readonly record struct ClipRaw(
         int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);
 
-    private Placement EnsurePlacement(string path)
+    // The composition that an element which comes back was of. The same file can have been added anew since that one went.
+    private RetiredComposition? FindRetired(string path, Element element)
+    {
+        RetiredComposition[] retired = [.. _retired.Where(r => PathComparer.Equals(r.Placement.Path, path))];
+        return retired.LastOrDefault(r => r.Placement.Followed.Contains(element.Id.Value)) ?? retired.LastOrDefault();
+    }
+
+    private Placement EnsurePlacement(string path, Element element)
     {
         lock (_gate)
         {
@@ -375,14 +385,18 @@ internal sealed partial class HtmlCompositionSync
             }
 
             var placement = new Placement(path);
-            _placements[path] = placement;
-            // What was remembered of a composition comes back with the elements that undo or redo puts back; a composition that
-            // is added otherwise is new to the scene.
-            if (_retiredParts.Remove(path, out var retired) && HistoryReplay.IsReplaying)
+            // A composition comes back as it was with the elements that undo or redo puts back, and with the edits of them that were still to be
+            // written: what the file has become since is a change of it like any other. One that is added otherwise is new to the scene.
+            if (HistoryReplay.IsReplaying && FindRetired(path, element) is { } retired)
             {
+                _retired.Remove(retired);
+                placement = retired.Placement;
                 _scene.SourceParts.Set(path, retired.Parts);
                 _scene.SourceParts.Remember(path, retired.Reading);
+                _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
             }
+
+            _placements[path] = placement;
 
             // What the scene remembers of the last reading is what the first one compares with.
             TakeReading(placement);

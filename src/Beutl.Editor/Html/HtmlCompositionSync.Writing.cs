@@ -30,7 +30,7 @@ internal sealed partial class HtmlCompositionSync
                 return;
             }
 
-            Placement placement = EnsurePlacement(path);
+            Placement placement = EnsurePlacement(path, element);
             var key = new DirtyKey(clipId, element);
             lock (_gate)
             {
@@ -111,8 +111,71 @@ internal sealed partial class HtmlCompositionSync
             variables = [.. placement.DirtyVariables];
         }
 
-        Func<string, double?> mediaLength = src
-            => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
+        WrittenEdits written = WriteEdits(placement, text, touched, variables);
+        if (!string.Equals(written.Text, text, StringComparison.Ordinal))
+        {
+            try
+            {
+                WriteText(placement, written.Text);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
+                _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
+                return;
+            }
+        }
+
+        if (written.Problems.Count > 0)
+        {
+            s_logger.LogInformation("Writing the composition {Path}: {Problems}", placement.Path, string.Join(" ", written.Problems));
+        }
+
+        // What somebody else has done to the file since it was last read is a step of history of its own, when it is read after this. The scene
+        // takes only what follows from the edits here, which is no step.
+        string known = placement.LastText ?? text;
+        if (!string.Equals(known, text, StringComparison.Ordinal))
+        {
+            written = WriteEdits(placement, known, touched, variables);
+            ScheduleReload(placement.Path);
+        }
+
+        CopyVariables(written.Following, written.Variables);
+        // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
+        ApplyMediaFollows(written.Follows);
+
+        lock (_gate)
+        {
+            foreach ((DirtyKey key, _) in touched)
+            {
+                placement.Dirty.Remove(key);
+            }
+
+            placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
+        }
+
+        // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
+        UpdateRaw(placement, HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src)), written.Dirty);
+        if (!string.Equals(written.Text, known, StringComparison.Ordinal))
+        {
+            // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
+            // have not been brought to the file yet, more than that can be new to them, and this is a step.
+            ReconcileText(placement, written.Text, historyName: placement.LastText is null || placement.ReadAnyway ? ReloadName : null);
+        }
+    }
+
+    // A text of the file with the edits of the scene in it, and what they are to the elements that follow the file.
+    private sealed record WrittenEdits(
+        string Text,
+        List<string> Problems,
+        Dictionary<string, DirtyKinds> Dirty,
+        List<MediaFollow> Follows,
+        List<HtmlCompositionElements.TiedElement> Following,
+        IReadOnlyCollection<HtmlVariable> Variables);
+
+    // Writes the edits into the text, and changes neither the file nor the scene.
+    private WrittenEdits WriteEdits(Placement placement, string text, KeyValuePair<DirtyKey, DirtyKinds>[] touched, DirtyVariable[] variables)
+    {
         HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(placement.Path, text, GetMediaLength);
         List<HtmlCompositionElements.TiedElement> tied = InOrderOfFollowing(placement, plan, HtmlCompositionElements.Find(_scene, placement.Path));
         HashSet<Element> following = FindFollowingElements(plan, tied);
@@ -121,7 +184,7 @@ internal sealed partial class HtmlCompositionSync
         Dictionary<string, DirtyKinds> dirty = FoldDirty(touched, following);
 
         List<HtmlClipEdit> edits = BuildEdits(placement, plan, tied, dirty, out List<MediaFollow> follows);
-        HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, mediaLength);
+        HtmlWriteResult written = HtmlCompositionWriter.Apply(text, edits, src => GetMediaLength(placement, src));
         string result = written.Text;
         var problems = new List<string>(written.Problems);
 
@@ -155,49 +218,10 @@ internal sealed partial class HtmlCompositionSync
                 HtmlWriteResult withDefaults = HtmlCompositionWriter.SetVariableDefaults(result, defaults);
                 result = withDefaults.Text;
                 problems.AddRange(withDefaults.Problems);
-                CopyVariables([.. tied.Where(t => following.Contains(t.Element))], last.Values);
             }
         }
 
-        if (!string.Equals(result, text, StringComparison.Ordinal))
-        {
-            try
-            {
-                WriteText(placement, result);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
-                _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
-                return;
-            }
-        }
-
-        // The picture and the sound of a video are two elements that take the offset and the speed that the file gives the clip.
-        ApplyMediaFollows(follows);
-
-        lock (_gate)
-        {
-            foreach ((DirtyKey key, _) in touched)
-            {
-                placement.Dirty.Remove(key);
-            }
-
-            placement.DirtyVariables.RemoveAll(d => Array.IndexOf(variables, d) >= 0);
-        }
-
-        // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        UpdateRaw(placement, HtmlCompositionReader.Read(result, mediaLength), dirty);
-        if (!string.Equals(result, text, StringComparison.Ordinal))
-        {
-            // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well.
-            ReconcileText(placement, result, historyName: null);
-        }
-
-        if (problems.Count > 0)
-        {
-            s_logger.LogInformation("Writing the composition {Path}: {Problems}", placement.Path, string.Join(" ", problems));
-        }
+        return new WrittenEdits(result, problems, dirty, follows, [.. tied.Where(t => following.Contains(t.Element))], last.Values);
     }
 
     // What an element is to be given because another element of the same clip was changed.
@@ -470,6 +494,10 @@ internal sealed partial class HtmlCompositionSync
             edits[id] = edit;
         }
     }
+
+    // The length of the media file that a clip of the composition names.
+    private double? GetMediaLength(Placement placement, string src)
+        => HtmlCompositionPlanner.ResolveLocalPath(Path.GetDirectoryName(placement.Path)!, src) is { } local ? GetMediaLength(local) : null;
 
     // The length of a media file is asked of the host once for as long as the file is as it was: a decoder is opened for it.
     private double? GetMediaLength(string path)
