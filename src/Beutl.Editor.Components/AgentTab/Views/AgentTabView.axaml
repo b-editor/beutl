@@ -112,7 +112,7 @@
             <Border Classes="agent-wide-gutter" VerticalAlignment="Bottom">
                 <!-- The bars rise from behind the composer. The composer and the cards that ask something fade over each other,
                      and the deck goes from the height of one to that of the other. The timeline goes along with its height. -->
-                <Grid x:Name="BottomDeck" MaxWidth="740" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                <Grid x:Name="BottomDeck" MaxWidth="740" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
                     <controls:RevealHost From="Bottom" IsOpen="{Binding HasBackgroundWork}">
                         <views:AgentBackgroundWorkBar Margin="10,0,10,4" />
                     </controls:RevealHost>
@@ -126,7 +126,10 @@
                     <controls:RevealHost Grid.Row="3" From="Bottom" IsOpen="{Binding HasQueuedMessages}">
                         <views:AgentQueuedMessagesBar Margin="10,0,10,4" />
                     </controls:RevealHost>
-                    <controls:RevealHost Grid.Row="4" From="Bottom" IsOpen="{Binding ShowEscapeStopHint}">
+                    <controls:RevealHost Grid.Row="4" From="Bottom" IsOpen="{Binding HasNotes}">
+                        <views:AgentReviewNotesBar Margin="10,0,10,4" />
+                    </controls:RevealHost>
+                    <controls:RevealHost Grid.Row="5" From="Bottom" IsOpen="{Binding ShowEscapeStopHint}">
                         <views:AgentCardSurface Margin="14,0,14,4" HorizontalAlignment="Right">
                             <Border>
                                 <TextBlock x:Name="EscapeStopHint" Classes="agent-caption"
@@ -134,7 +137,7 @@
                             </Border>
                         </views:AgentCardSurface>
                     </controls:RevealHost>
-                    <controls:SwapPanel Grid.Row="5" Subject="{Binding DeckSubject}">
+                    <controls:SwapPanel Grid.Row="6" Subject="{Binding DeckSubject}">
                         <views:AgentComposerView x:Name="Composer" controls:SwapPanel.IsCurrent="{Binding ShowComposer}" />
                         <views:AgentPermissionCard x:Name="ActivePermissionCard" Margin="10,4,10,10"
                                                    DataContext="{Binding ActivePermission, Converter={x:Static converters:KeepLastConverter.Instance}}"

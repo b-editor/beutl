@@ -21,6 +21,11 @@ public sealed class AgentRuntimeManagerTests
             await RunTurnAsync(runtime, project, thread.Id, codex, "discard this earlier instruction", []);
             await runtime.ClearContextAsync(project, thread.Id);
             var turn = await RunTurnAsync(runtime, project, thread.Id, codex, "Keep the title in the safe area", []);
+            // The notes that went along with a message are told with it.
+            await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 2", Notes:
+            [
+                new(Guid.NewGuid(), 2.4, "Too close to the edge", Elements: [new("id", "Title")]), new(Guid.NewGuid(), 4, EndSeconds: 6.5)
+            ]));
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
                 "The updated title stays in the safe area.\n" + new string('a', 2_000)));
             var (switched, change) = await runtime.SetProviderAsync(project, thread.Id, claude.Id, "sonnet", "high");
@@ -40,10 +45,11 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(bridge.LastOpen, Is.Not.Null);
                 Assert.That(bridge.LastOpen!.Provider, Is.EqualTo(AgentProviderKind.ClaudeCode));
                 Assert.That(bridge.LastOpen.ExternalSessionId, Is.Null);
-                Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "assistant" }));
+                Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "user", "assistant" }));
                 Assert.That(handoff[0].Text, Is.EqualTo("Keep the title in the safe area"));
-                Assert.That(handoff[1].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
-                Assert.That(handoff[1].Text, Has.Length.EqualTo(2_000));
+                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 2\n- 2.4 s (Title): Too close to the edge\n- 4-6.5 s"));
+                Assert.That(handoff[2].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
+                Assert.That(handoff[2].Text, Has.Length.EqualTo(2_000));
             });
             await RunTurnAsync(runtime, project, thread.Id, claude, "Another turn", []);
             Assert.That(bridge.LastRequest!.PreviousMessages, Is.Null);

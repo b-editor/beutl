@@ -32,24 +32,25 @@ public sealed partial class AgentThreadStore
     {
         await foreach (var line in ReadTimelineLinesAsync(path, cancellationToken).ConfigureAwait(false))
         {
-            string? text;
             try
             {
                 using var document = JsonDocument.Parse(line);
                 var entry = document.RootElement;
-                text = Property(entry, "type") is "userMessage" or "assistantMessageCompleted" or "assistantTextDelta"
-                    ? Property(entry, "text")
-                    : null;
+                if (Property(entry, "type") is "userMessage" or "assistantMessageCompleted" or "assistantTextDelta"
+                    && (MakeSnippet(Property(entry, "text"), term) ?? FindInNotes(entry, term)) is { } snippet)
+                    return snippet;
             }
             catch (JsonException)
             {
-                continue;
             }
-            if (MakeSnippet(text, term) is { } snippet)
-                return snippet;
         }
         return null;
     }
+
+    private static string? FindInNotes(JsonElement message, string term)
+        => message.TryGetProperty("notes", out var notes) && notes.ValueKind == JsonValueKind.Array
+            ? notes.EnumerateArray().Select(note => MakeSnippet(Property(note, "text"), term)).FirstOrDefault(static snippet => snippet is not null)
+            : null;
 
     private static string? Property(JsonElement element, string name)
         => element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value)

@@ -129,7 +129,8 @@ internal sealed partial class AgentTabViewModel
     {
         if (UsageNotice is not { CanSend: true } notice)
             return Task.CompletedTask;
-        return notice.IsReached && HasMessageToSend ? SubmitAsync(steer: false, notice.SendAt) : ResendStoppedAsync(notice.SendAt);
+        return notice.IsReached && HasMessageToSend
+            ? SendOnceNotesArriveAsync(() => HasMessageToSend, () => SubmitAsync(steer: false, notice.SendAt)) : ResendStoppedAsync(notice.SendAt);
     }
 
     private Task ResendStoppedAsync(DateTimeOffset? sendAt)

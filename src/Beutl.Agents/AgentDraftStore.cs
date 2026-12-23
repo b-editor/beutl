@@ -5,7 +5,7 @@ namespace Beutl.Agents;
 
 public sealed record AgentDraft(
     string? Prompt, IReadOnlyList<AgentAttachedFile> Attachments, bool IncludeSceneContext = true,
-    IReadOnlyList<AgentContextMention>? Mentions = null)
+    IReadOnlyList<AgentContextMention>? Mentions = null, IReadOnlyList<AgentReviewNote>? Notes = null)
 {
     // A saved draft without the member restores with no attachments instead of failing to load.
     public IReadOnlyList<AgentAttachedFile> Attachments { get; init; } = Attachments ?? [];

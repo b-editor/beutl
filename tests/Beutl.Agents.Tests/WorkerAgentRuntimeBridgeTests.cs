@@ -1238,6 +1238,63 @@ public sealed class WorkerAgentRuntimeBridgeTests
         });
     }
 
+    [TestCase(AgentProviderKind.Codex, "codex")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    public async Task ReviewNotesAreNumberedInThePromptAndStayWithTheMessage(AgentProviderKind kind, string mockMode)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(kind, mockMode);
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        AgentReviewNote[] notes =
+        [
+            new(Guid.NewGuid(), 2.4, "Too close to the edge", SceneId: "scene", SceneName: "Opening",
+                Region: new(20, 30, 260, 40, [20, 30, 280, 70]), Elements: [new("title", "Title"), new("backdrop", "Backdrop", IsBehind: true)], ImagePath: "/frame.jpg"),
+            new(Guid.NewGuid(), 4, EndSeconds: 6.5, SceneId: "scene", SceneName: "Opening")
+        ];
+        var result = await bridge.RunTurnAsync(Turn(session, "phase4 handoff notes") with { Notes = notes }, _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+
+        const string prefix = "handoff=";
+        string prompt = JsonSerializer.Deserialize<string>(
+            ReadMockLog().Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..])!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(prompt, Does.StartWith("phase4 handoff notes\n\n[Review notes]\n"));
+            Assert.That(prompt[(prompt.LastIndexOf('\n') + 1)..], Is.EqualTo("""
+                [{"number":1,"note":"Too close to the edge","time":2.4,"sceneId":"scene","scene":"Opening","region":{"x":20,"y":30,"width":260,"height":40},"elements":[{"id":"title","name":"Title"},{"id":"backdrop","name":"Backdrop","isBehind":true}],"image":"/frame.jpg"},{"number":2,"from":4,"to":6.5,"sceneId":"scene","scene":"Opening"}]
+                """));
+            Assert.That(AgentJson.ToElement(timeline.OfType<AgentUserMessage>().Single().Notes).GetRawText(), Is.EqualTo(AgentJson.ToElement(notes).GetRawText()));
+        });
+    }
+
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    [TestCase(AgentProviderKind.Acp, "acp")]
+    public async Task AnAgentReadsTheFilesSentAlongWithoutAsking(AgentProviderKind kind, string mockMode)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var asked = new List<string>();
+        bridge.PermissionHandler = (request, _) =>
+        {
+            asked.Add(request.ToolName);
+            return Task.FromResult(AgentPermissionDecision.RejectOnce);
+        };
+        var session = Session(kind, mockMode);
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "open /note.jpg /reference.png /secret.txt") with
+        {
+            Attachments = [new("/reference.png", "Reference", "image/png", null, true)],
+            Notes = [new(Guid.NewGuid(), 1, ImagePath: "/note.jpg"), new(Guid.NewGuid(), 2)]
+        }, _timeout.Token);
+        Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+        string[] reads = [.. ReadMockLog().Where(line => line.StartsWith("read ", StringComparison.Ordinal))];
+        Assert.Multiple(() =>
+        {
+            Assert.That(reads, Is.EqualTo(new[] { "read /note.jpg=allow", "read /reference.png=allow", "read /secret.txt=deny" }));
+            Assert.That(asked, Is.EqualTo(new[] { "Read" }));
+        });
+    }
+
     private AgentSessionOpenRequest Session(AgentProviderKind provider, string mockMode)
     {
         string node = AgentBinaryLocator.Resolve("node", Environment.GetEnvironmentVariable("PATH"))

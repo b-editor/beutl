@@ -347,6 +347,9 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             if (name === "AskUserQuestion")
                 return await this.handleAskUserQuestion(turn, input, options.toolUseID);
 
+            if (name === "Read" && turn.hasFile(input.file_path))
+                return { behavior: "allow", updatedInput: input, toolUseID: options.toolUseID };
+
             const mcpServer = options.mcpServer;
             const mcpServerName = mcpServer
                 ? (mcpServer.source === "dynamic" && this.host.options.mcpServers.some(server => server.name === mcpServer.name)

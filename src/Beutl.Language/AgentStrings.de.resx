@@ -73,6 +73,9 @@
   <data name="CurrentFrame" xml:space="preserve">
     <value>Aktueller Frame</value>
   </data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>Frame bei {0} s</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve">
     <value>Aktuellen Frame anhängen</value>
   </data>
@@ -435,6 +438,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Nachricht aus der Warteschlange entfernen</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>Notizen · {0}</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>Alle entfernen</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>Notizen ergänzen (optional)</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>Was soll sich ändern?</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>Notiz hinzufügen</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>Notiz bearbeiten</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>Notiz entfernen</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>Bereich</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>Zu diesem Zeitpunkt springen</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>Wird gesendet, solange Beutl läuft: {0}</value>

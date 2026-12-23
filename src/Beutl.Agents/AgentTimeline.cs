@@ -104,7 +104,8 @@ public abstract record AgentTimelineEvent(Guid ThreadId, Guid? TurnId, DateTimeO
 
 public sealed record AgentUserMessage(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text, IReadOnlyList<AgentUserAttachment>? Attachments = null,
-    bool? IncludeSceneContext = null, IReadOnlyList<AgentContextMention>? Mentions = null)
+    bool? IncludeSceneContext = null, IReadOnlyList<AgentContextMention>? Mentions = null,
+    IReadOnlyList<AgentReviewNote>? Notes = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentAssistantTextDelta(

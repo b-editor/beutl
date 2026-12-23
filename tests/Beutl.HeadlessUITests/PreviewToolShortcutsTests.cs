@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.Views;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
@@ -18,6 +19,7 @@ using Beutl.ViewModels.Dock;
 using Beutl.ViewModels.SettingsPages;
 using Beutl.Views;
 using Dock.Model.Core;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.HeadlessUITests;
 
@@ -139,6 +141,45 @@ public sealed class PreviewToolShortcutsTests
         {
             palette.Close();
             await CloseEditorWindow(window);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_note_tool_is_there_when_an_agent_can_take_notes(bool hasAgent)
+    {
+        // The main window's view model brings the shell its agent host.
+        _ = TestShell.MainViewModel;
+        IAgentWorkspaceHost? host = TestShell.Editor.AgentWorkspaceHost;
+        await using AgentEditorTestWorkspace? workspace = hasAgent ? new AgentEditorTestWorkspace("note-tool") : null;
+        if (!hasAgent) TestShell.Editor.AgentWorkspaceHost = null;
+        (Window window, EditViewModel editor) = await OpenEditorWindow();
+        try
+        {
+            PlayerView preview = FindPreview(window);
+            Assert.That(preview.noteToolButton.IsVisible, Is.EqualTo(hasAgent));
+            ClickFrame(window, preview);
+            Press(window, PhysicalKey.N);
+            AssertTool(preview, hasAgent ? PreviewTool.Note : PreviewTool.Move);
+
+            // The ruler takes ranges with it, except while the frame-only view hides the tools.
+            var session = editor.GetRequiredService<AgentReviewSession>();
+            Assert.That(session.IsMarking.Value, Is.EqualTo(hasAgent));
+            editor.Player.ToggleFrameOnlyView();
+            Assert.That(session.IsMarking.Value, Is.False);
+            editor.Player.ToggleFrameOnlyView();
+
+            Point center = HeadlessTestHelpers.Center(preview.image, window);
+            window.MouseDown(center, MouseButton.Middle);
+            AssertTool(preview, PreviewTool.Hand);
+            window.MouseUp(center, MouseButton.Middle);
+            AssertTool(preview, hasAgent ? PreviewTool.Note : PreviewTool.Move);
+        }
+        finally
+        {
+            await CloseEditorWindow(window);
+            if (!hasAgent) TestShell.Editor.AgentWorkspaceHost = host;
         }
     }
 
@@ -290,7 +331,8 @@ public sealed class PreviewToolShortcutsTests
             (PreviewTool.Move, player.IsMoveMode.Value, view.moveToolButton.IsChecked),
             (PreviewTool.Hand, player.IsHandMode.Value, view.handToolButton.IsChecked),
             (PreviewTool.Crop, player.IsCropMode.Value, view.cropToolButton.IsChecked),
-            (PreviewTool.Camera3D, player.IsCameraMode.Value, view.cameraToolButton.IsChecked)
+            (PreviewTool.Camera3D, player.IsCameraMode.Value, view.cameraToolButton.IsChecked),
+            (PreviewTool.Note, player.IsNoteMode.Value, view.noteToolButton.IsChecked)
         ];
         Assert.Multiple(() =>
         {

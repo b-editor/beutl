@@ -27,6 +27,9 @@
   <data name="SceneContext" xml:space="preserve"><value>场景信息</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>包含场景、播放位置和选中项</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>当前帧</value></data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>{0} 秒处的帧</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve"><value>附加当前帧</value></data>
   <data name="AttachFile" xml:space="preserve"><value>添加文件</value></data>
   <data name="RemoveAttachment" xml:space="preserve"><value>移除附件</value></data>
@@ -215,6 +218,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>从队列中移除消息</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>修改备注 · {0} 条</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>全部清除</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>补充备注（可不填）</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>需要改什么？</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>添加备注</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>编辑备注</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>删除备注</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>范围</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>转到此时刻</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>{0} 发送（仅在 Beutl 运行时）</value>

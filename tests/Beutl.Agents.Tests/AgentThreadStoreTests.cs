@@ -19,7 +19,8 @@ public sealed class AgentThreadStoreTests
             var archived = await store.CreateAsync(project, "claude", "Old cuts", AgentPermissionMode.Auto);
             var now = DateTimeOffset.UtcNow;
             var turn = Guid.NewGuid();
-            await store.AppendAsync(project, new AgentUserMessage(opening.Id, turn, now, "Review the first scene"));
+            await store.AppendAsync(project, new AgentUserMessage(opening.Id, turn, now, "Review the first scene",
+                Notes: [new AgentReviewNote(Guid.NewGuid(), 1), new AgentReviewNote(Guid.NewGuid(), 2.4, "The wordmark is too close to the edge")]));
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(opening.Id, turn, now,
                 new string('a', 80) + " The NEEDLE\n  is in the second scene. " + new string('b', 130)));
             await store.AppendAsync(project, new AgentTurnCompleted(opening.Id, turn, now));
@@ -49,6 +50,7 @@ public sealed class AgentThreadStoreTests
                 Assert.That(search[0].MatchSnippet, Does.StartWith("…").And.Contain("NEEDLE is in the second scene").And.EndWith("…"));
                 Assert.That(search[0].MatchSnippet, Has.Length.LessThanOrEqualTo(130));
             });
+            Assert.That((await reopened.SearchThreadsAsync(project, "wordmark", false)).Single().MatchSnippet, Is.EqualTo("The wordmark is too close to the edge"));
             Assert.That((await reopened.SearchThreadsAsync(project, "needle", true)).Select(hit => hit.Thread.Id),
                 Does.Contain(archived.Id));
 

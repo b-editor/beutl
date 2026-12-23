@@ -223,7 +223,8 @@ export class AcpAdapter implements Adapter {
 
         const tool = { ...this.tools.get(params.toolCall.toolCallId), ...params.toolCall };
         const name = tool.name ?? tool.title ?? "ACP tool";
-        const decision = await turn.permission({
+        const readsSentFiles = tool.kind === "read" && !!tool.locations?.length && tool.locations.every(({ path }) => turn.hasFile(path));
+        const decision = readsSentFiles ? "allowOnce" : await turn.permission({
             toolName: name,
             mcpServerName: findMcpServerName(this.host.options.mcpServers, tool.name),
             isReadOnly: tool.kind === "read" || tool.kind === "search" || tool.kind === "think",

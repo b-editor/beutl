@@ -50,11 +50,17 @@ internal sealed class AgentUserItem(AgentUserMessage entry) : AgentMessageItem(e
     public bool HasText => !string.IsNullOrWhiteSpace(Text);
     public IReadOnlyList<AgentMessageAttachmentItem> Attachments { get; } =
         entry.Attachments?.Select(attachment => new AgentMessageAttachmentItem(attachment)).ToArray() ?? [];
+    public IReadOnlyList<AgentReviewNoteItem> Notes { get; } =
+        entry.Notes?.Select((note, index) => new AgentReviewNoteItem(note, index + 1)).ToArray() ?? [];
+    public string CopiedText => string.Join('\n', Notes.Select(note =>
+        $"{note.Number}. {note.Detail}{(note.HasText ? $": {note.Text}" : "")}").Prepend(Text));
 
     public void Dispose()
     {
         foreach (var attachment in Attachments)
             attachment.RemoveUnavailablePreview();
+        foreach (var note in Notes)
+            note.Dispose();
     }
 }
 

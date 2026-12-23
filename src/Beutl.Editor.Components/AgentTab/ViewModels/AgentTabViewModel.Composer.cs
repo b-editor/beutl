@@ -44,10 +44,10 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    public string PromptPlaceholder => IsRunning ? AgentStrings.RunningPrompt : AgentStrings.Prompt;
+    public string PromptPlaceholder => HasNotes ? AgentStrings.ReviewNotesPrompt : IsRunning ? AgentStrings.RunningPrompt : AgentStrings.Prompt;
     public bool CanStop => _controller is { IsRunning: true, IsStopping: false };
     public AgentComposerSendKey ComposerSendKey => _host.ComposerSendKey;
-    private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || _attachments.Any(item => item.IsPastedText);
+    private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || HasNotes || _attachments.Any(item => item.IsPastedText);
     private bool HasContextCommand => ContextCommand(Prompt) is not null;
     private bool CanSubmitPrompt => CanManage && ShowComposer && (_controller?.CanSubmit ?? true)
         && (HasContextCommand ? CanManageContext : SelectedProvider?.IsAvailable == true && HasPromptContent);
@@ -186,9 +186,23 @@ internal sealed partial class AgentTabViewModel
             MarkAttachmentsChanged();
     }
 
-    public Task SendAsync() => CanSend ? SubmitAsync(SendSteers) : Task.CompletedTask;
+    public Task SendAsync() => SendOnceNotesArriveAsync(() => CanSend, () => SubmitAsync(SendSteers));
 
-    public Task SendAlternateAsync() => CanSendAlternate ? SubmitAsync(!SendSteers) : Task.CompletedTask;
+    public Task SendAlternateAsync() => SendOnceNotesArriveAsync(() => CanSendAlternate, () => SubmitAsync(!SendSteers));
+
+    // The note made last can still wait for its picture.
+    private async Task SendOnceNotesArriveAsync(Func<bool> canSend, Func<Task> send)
+    {
+        if (!canSend())
+            return;
+        if (ReviewSession?.Added is { IsCompleted: false } added)
+        {
+            await added;
+            if (!canSend())
+                return;
+        }
+        await send();
+    }
 
     private async Task SubmitAsync(bool steer, DateTimeOffset? sendAt = null)
     {
@@ -201,12 +215,15 @@ internal sealed partial class AgentTabViewModel
         if (SelectedProvider is not { } selected)
             return;
 
-        string text = Prompt?.Trim() is { Length: > 0 } prompt ? prompt : AgentStrings.PastedText;
+        AgentReviewNote[]? notes = HasNotes ? [.. _notes.Select(item => item.Note)] : null;
+        string text = Prompt?.Trim() is { Length: > 0 } prompt ? prompt
+            : notes is not null ? AgentReviewNoteItem.TextOf(notes.Length) : AgentStrings.PastedText;
         Guid? originalThreadId = _selectedThread?.Id;
         var originalController = _controller;
         var snapshots = _attachments.Select(attachment => attachment.Snapshot()).ToList();
         // The message owns these files from here, even if the composer lets go of them while it waits to be sent (#4930).
-        _host.MarkAttachmentsSent([.. snapshots.Select(snapshot => snapshot.Path), .. _pendingSyncedAttachments.Select(pending => pending.Path)]);
+        _host.MarkAttachmentsSent([.. snapshots.Select(snapshot => snapshot.Path), .. _pendingSyncedAttachments.Select(pending => pending.Path),
+            .. (notes ?? []).Select(note => note.ImagePath).OfType<string>()]);
         if (_pendingSyncedAttachments.Count > 0)
         {
             var pendingFiles = _pendingSyncedAttachments
@@ -236,17 +253,18 @@ internal sealed partial class AgentTabViewModel
             }
         }
         var message = new AgentQueuedMessage(_editor, selected.Descriptor, text, IncludeSceneContext,
-            snapshots, GetInvokedProviderSkills(text), GetAcceptedMentions(text))
+            snapshots, GetInvokedProviderSkills(text), GetAcceptedMentions(text), notes)
         {
             SendAt = sendAt
         };
+        string titleText = AgentReviewNoteItem.TitleTextOf(text, notes);
         SetError(null);
         if (_controller is null)
         {
             await ManageAsync(async ct =>
             {
                 var model = EffectiveModel;
-                string? title = AgentThreadTitleGenerator.MakeTitle(text);
+                string? title = AgentThreadTitleGenerator.MakeTitle(titleText);
                 var thread = await _host.Runtime.CreateThreadAsync(_projectPath, selected.Descriptor,
                     title ?? AgentStrings.NewThread, _permissionMode.Mode, model.Id, ct, model.Effort,
                     hasPlaceholderTitle: title is null);
@@ -256,7 +274,7 @@ internal sealed partial class AgentTabViewModel
             });
         }
         else if (_selectedThread is { HasPlaceholderTitle: true } thread
-            && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
+            && AgentThreadTitleGenerator.MakeTitle(titleText) is { } title)
         {
             await RenameThreadAsync(thread, title);
         }
@@ -268,6 +286,7 @@ internal sealed partial class AgentTabViewModel
         RestoreAcceptedMentions(null);
         ResetPromptHistory();
         ClearAttachments();
+        SetNotes(null);
         if (steer || (!IsRunning && !message.IsKeptForLater))
             MessageSent?.Invoke();
         if (steer)

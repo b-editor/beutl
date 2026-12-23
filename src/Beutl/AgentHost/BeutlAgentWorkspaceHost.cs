@@ -233,13 +233,18 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public async Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        EnsureEditorAvailable((EditViewModel)editor);
+        var edit = (EditViewModel)editor;
+        EnsureEditorAvailable(edit);
+        // The frame that is drawn is the one at the playhead once the preview has paused.
+        await edit.Player.Pause();
+        double seconds = (edit.Player.CurrentFrame.Value - edit.Scene.Start.Value).ToSeconds();
         using var frame = await editor.GetRequiredService<IFullScaleFrameRenderer>().DrawFrameAtFullScale();
-        return await _attachmentStore.SaveAsync("frame-", ".png", "image/png", stream =>
+        var file = await _attachmentStore.SaveAsync("frame-", ".png", "image/png", stream =>
         {
             if (!frame.Save(stream, EncodedImageFormat.Png))
                 throw new IOException(AgentStrings.FrameCaptureFailed);
         }, cancellationToken);
+        return file with { Label = string.Format(AgentStrings.FrameAt, Math.Round(seconds, 3)), Detail = edit.Scene.Name.Value };
     }
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId)

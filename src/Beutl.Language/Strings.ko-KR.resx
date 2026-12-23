@@ -1645,6 +1645,15 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Camera3DControl" xml:space="preserve">
     <value>3D 카메라 제어</value>
   </data>
+  <data name="PreviewNoteTool" xml:space="preserve">
+    <value>에이전트에게 남기는 메모</value>
+  </data>
+  <data name="PreviewNoteTool_Shape" xml:space="preserve">
+    <value>요소를 클릭하거나 드래그해 상자로 표시</value>
+  </data>
+  <data name="PreviewNoteTool_Pen" xml:space="preserve">
+    <value>직접 그리기</value>
+  </data>
   <data name="Gizmo_Translate" xml:space="preserve">
     <value>이동</value>
   </data>

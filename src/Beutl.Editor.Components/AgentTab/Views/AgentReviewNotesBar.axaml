@@ -1,0 +1,59 @@
+<UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentReviewNotesBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
+             xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
+             x:DataType="vm:AgentTabViewModel">
+    <views:AgentCardSurface>
+    <Border Classes="agent-card" Padding="7,5">
+        <StackPanel Spacing="3">
+            <Grid ColumnDefinitions="*,Auto" Margin="4,0,0,0">
+                <TextBlock x:Name="NotesTitle" Text="{Binding NotesTitle}" Classes="agent-caption" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <Button x:Name="RemoveAllNotes" Grid.Column="1" Theme="{StaticResource TransparentButton}" Command="{Binding RemoveAllNotes}"
+                        Padding="6,2" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        Content="{x:Static lang:AgentStrings.RemoveAllReviewNotes}" />
+            </Grid>
+            <controls:SmoothHeight>
+                <ScrollViewer MaxHeight="168" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <!-- The margin leaves the buttons clear of the scrollbar. -->
+                    <ItemsControl x:Name="NoteRows" ItemsSource="{Binding Notes}" Margin="0,0,9,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AgentReviewNoteItem">
+                                <Panel MinHeight="38">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" IsVisible="{Binding !IsEditing}">
+                                        <Button x:Name="GoToNote" Theme="{StaticResource TransparentButton}" Click="OnGoToNote" Padding="5,4,4,4"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                ToolTip.Tip="{x:Static lang:AgentStrings.GoToReviewNote}" AutomationProperties.Name="{Binding Detail}">
+                                            <views:AgentReviewNoteView />
+                                        </Button>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button x:Name="EditNote" Theme="{StaticResource ToolTabBarIconButtonTheme}" Width="24" Height="24" Padding="0"
+                                                    Click="OnEditNote" ToolTip.Tip="{x:Static lang:AgentStrings.EditReviewNote}"
+                                                    AutomationProperties.Name="{x:Static lang:AgentStrings.EditReviewNote}">
+                                                <icons:FluentIcon Icon="Edit" FontSize="13" />
+                                            </Button>
+                                            <Button x:Name="RemoveNote" Theme="{StaticResource ToolTabBarIconButtonTheme}" Width="24" Height="24" Padding="0"
+                                                    Click="OnRemoveNote" ToolTip.Tip="{x:Static lang:AgentStrings.RemoveReviewNote}"
+                                                    AutomationProperties.Name="{x:Static lang:AgentStrings.RemoveReviewNote}">
+                                                <icons:FluentIcon Icon="Dismiss" FontSize="13" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBox x:Name="EditedNote" Text="{Binding EditedText}" IsVisible="{Binding IsEditing}" AcceptsReturn="True"
+                                             TextWrapping="Wrap" MaxHeight="110" Margin="2,3" FontSize="12" VerticalAlignment="Center"
+                                             LostFocus="OnEditLostFocus"
+                                             PlaceholderText="{x:Static lang:AgentStrings.ReviewNotePlaceholder}"
+                                             AutomationProperties.Name="{x:Static lang:AgentStrings.EditReviewNote}" />
+                                </Panel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </controls:SmoothHeight>
+        </StackPanel>
+    </Border>
+    </views:AgentCardSurface>
+</UserControl>

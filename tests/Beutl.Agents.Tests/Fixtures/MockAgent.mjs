@@ -48,6 +48,19 @@ function acp(frame) {
     const update = value => message("session/update", { sessionId, update: value });
     const text = (text, messageId) =>
         update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text }, messageId });
+    const readNext = () => {
+        const [file] = active.reads;
+        if (!file) reply(active.id, { stopReason: "end_turn" });
+        else message("session/request_permission", {
+            sessionId, toolCall: { toolCallId: "read", title: "Read", kind: "read", locations: [{ path: file }] },
+            options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }, { optionId: "deny", name: "Reject", kind: "reject_once" }],
+        }, "acp-read");
+    };
+    if (id === "acp-read") {
+        mark(`read ${active.reads.shift()}=${result.outcome.optionId}`);
+        readNext();
+        return;
+    }
     if (id === "acp-permission" && active.waitForPermission) {
         assert.deepEqual(result, { outcome: { outcome: "cancelled" } });
         return;
@@ -120,6 +133,11 @@ function acp(frame) {
                 mark("acp-handoff=" + JSON.stringify(prompt));
                 text("acp handoff reply");
                 reply(id, { stopReason: "end_turn" });
+                break;
+            }
+            if (prompt.startsWith("open ")) {
+                active.reads = prompt.split("\n")[0].slice(5).split(" ");
+                readNext();
                 break;
             }
             if (prompt === "metadata") {
@@ -456,6 +474,14 @@ function whenFileExists(name, action) {
     }, 20);
 }
 
+let claudeReads;
+function claudeReadsNext() {
+    const [file] = claudeReads.files;
+    if (!file) claudeThinkingReply(claudeReads.prompt);
+    else claudeMessage("control_request", { request_id: "mock-read", request: {
+        subtype: "can_use_tool", tool_name: "Read", input: { file_path: file }, tool_use_id: "read" } });
+}
+
 function claude(frame) {
     if (frame.type === "control_request") {
         const { request_id, request } = frame;
@@ -563,6 +589,11 @@ function claude(frame) {
             mark("claude steer");
             claudeThinkingReply(frame.uuid);
             awaitingClaudeSteer = undefined;
+            return;
+        }
+        if (typeof content === "string" && content.startsWith("open ")) {
+            claudeReads = { files: content.split("\n")[0].slice(5).split(" "), prompt: frame.uuid };
+            claudeReadsNext();
             return;
         }
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
@@ -706,6 +737,11 @@ function claude(frame) {
                 permission_suggestions: [{ type: "addRules", rules: [{ toolName: block.name }], behavior: "allow", destination: "session" }] },
         });
     } else if (frame.type === "control_response") {
+        if (frame.response.request_id === "mock-read") {
+            mark(`read ${claudeReads.files.shift()}=${frame.response.response.behavior}`);
+            claudeReadsNext();
+            return;
+        }
         if (frame.response.request_id === "mock-went-on-hook") {
             mark("claude went on, hook=" + (frame.response.response.hookSpecificOutput?.permissionDecision ?? "none"));
             claudeMessage("control_request", { request_id: "mock-went-on", request: {

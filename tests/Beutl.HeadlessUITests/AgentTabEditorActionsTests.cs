@@ -117,6 +117,7 @@ public sealed class AgentTabEditorActionsTests
             {
                 Assert.That(bitmap.PixelSize, Is.EqualTo(new Avalonia.PixelSize(640, 360)));
                 Assert.That(frame.File.MediaType, Is.EqualTo("image/png"));
+                Assert.That((frame.Label, frame.Detail), Is.EqualTo((string.Format(AgentStrings.FrameAt, 0.5), "Opening")), "The agent can tell frames apart.");
             }
 
             // Use the same composer in a wide window for a readable capture of the draft and thumbnails.

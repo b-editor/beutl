@@ -9,6 +9,7 @@ using Avalonia.Media.Immutable;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Beutl.Controls;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
@@ -224,6 +225,6 @@ public sealed partial class PropertyEditorMenu
         {
             element.Markers.Remove(marker);
             history.Commit(CommandNames.RemoveMarker);
-        }, placementMode: PlacementMode.BottomEdgeAlignedRight);
+        }, AgentReviewSession.SenderOf(model.GetService<IEditorContext>(), marker), placementMode: PlacementMode.BottomEdgeAlignedRight);
     }
 }

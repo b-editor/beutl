@@ -15,7 +15,7 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
 
     public AgentEditorTestWorkspace(string name)
     {
-        string home = TestShell.NewWorkspace($"{name}-{Guid.NewGuid():N}");
+        string home = Root = TestShell.NewWorkspace($"{name}-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
         {
             StdioCommand = { Value = "test-mcp" },
@@ -28,6 +28,9 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
         _previous = TestShell.Editor.AgentWorkspaceHost;
         TestShell.Editor.AgentWorkspaceHost = Host;
     }
+
+    // The Beutl home folder of the host.
+    public string Root { get; }
 
     public BeutlAgentWorkspaceHost Host { get; }
 

@@ -28,6 +28,19 @@
         {
           "path": "/Users/editor/Movies/logo.png"
         }
+      ],
+      "notes": [
+        {
+          "id": "7d6c5b4a-3f2e-4d1c-8b9a-0f1e2d3c4b5a",
+          "startSeconds": 2.4,
+          "text": "Too close to the edge",
+          "region": {
+            "x": 320,
+            "y": 180,
+            "width": 0,
+            "height": 0
+          }
+        }
       ]
     },
     "history": [
