@@ -149,7 +149,7 @@ public sealed class AiAgentSettingsRuntimeTests
         var settings = viewModel.RuntimeSettings;
         string runtime = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"runtime-{Guid.NewGuid():N}");
         string path = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"versioned-agent-{Guid.NewGuid():N}");
-        File.WriteAllText(path, $"#!/bin/sh\n[ -f '{runtime}' ] || exit 1\nprintf '%s\\n' '2.1.332 (Claude Code)'\n");
+        File.WriteAllText(path, $"#!/bin/sh\n[ -f '{runtime}' ] || exit 1\nprintf '%s\\n' '2.1.353 (Claude Code)'\n");
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         settings.ClaudeCodeExecutablePath.Value = path;
@@ -164,7 +164,7 @@ public sealed class AiAgentSettingsRuntimeTests
         {
             Assert.That(failed, Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailable, path)));
             Assert.That(settings.ClaudeCodeStatus.Value,
-                Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.332", path)));
+                Is.EqualTo(string.Format(SettingsStrings.AiAgents_RuntimeAvailableVersion, "2.1.353", path)));
         });
     }
 
