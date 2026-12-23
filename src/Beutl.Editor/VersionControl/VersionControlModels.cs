@@ -40,10 +40,8 @@ internal sealed record RepositoryInfo
         // on-disk casing, so two spellings of one directory converge while two directories that a
         // case-insensitive rule would merge stay apart on a case-sensitive volume. Comparing the
         // given paths under a per-platform rule gets one of those two cases wrong either way.
-        string canonicalRepoRoot = Path.TrimEndingDirectorySeparator(
-            FilePathComparison.ResolveCanonicalPath(normalizedRepoRoot));
-        string canonicalProjectRoot = Path.TrimEndingDirectorySeparator(
-            FilePathComparison.ResolveCanonicalPath(normalizedProjectRoot));
+        string canonicalRepoRoot = Path.TrimEndingDirectorySeparator(ResolveOrKeep(normalizedRepoRoot));
+        string canonicalProjectRoot = Path.TrimEndingDirectorySeparator(ResolveOrKeep(normalizedProjectRoot));
         string relativeProject = GetContainedRelativePath(canonicalRepoRoot, canonicalProjectRoot)
                                  ?? throw new ArgumentException(
                                      "The project root must be inside the repository root.",
@@ -57,6 +55,24 @@ internal sealed record RepositoryInfo
         IsNestedInForeignRepo = nested;
         Pathspec = nested ? NormalizePathspec(relativeProject) : ".";
     }
+
+    // Under a folder that cannot be listed the strict resolution fails, and the path as it is given is the best there
+    // is, as for a project's folder.
+    internal static string ResolveOrKeep(string path)
+    {
+        try
+        {
+            return FilePathComparison.ResolveCanonicalPath(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.GetFullPath(path);
+        }
+    }
+
+    // For asking whether two paths are one folder or file, not whether one stays inside another.
+    internal static bool AreSamePath(string left, string right)
+        => string.Equals(ResolveOrKeep(left), ResolveOrKeep(right), StringComparison.Ordinal);
 
     // Returns null when path is not inside root. Both are fully qualified and trimmed, so an
     // ordinal prefix test is exact; Path.GetRelativePath cannot be used because it applies the

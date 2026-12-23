@@ -80,6 +80,59 @@ public class GitCliVersionControlServiceTests : RealGitTestRepository
                 : character.ToString()));
     }
 
+    // Such as another user's home with mode 711 above the project.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task A_project_under_a_folder_that_cannot_be_listed_is_versioned()
+    {
+        // Git answers with the links followed, such as the one in macOS's temporary folder, which the fallback does not.
+        string parent = Path.Combine(Beutl.FilePathComparison.ResolveCanonicalPath(CreateTemporaryDirectory()), "parent");
+        string projectRoot = Path.Combine(parent, "project");
+        Directory.CreateDirectory(projectRoot);
+        string projectFile = Path.Combine(projectRoot, "project.bep");
+        await File.WriteAllTextAsync(projectFile, "{}\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixFileMode mode = File.GetUnixFileMode(parent);
+            File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+            try
+            {
+                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder.");
+                using var service = new GitCliVersionControlService(
+                    CreateInstalledLocator(),
+                    repository: null,
+                    watcher: null,
+                    _ => CreateRunner());
+
+                await service.InitializeAsync(
+                    new InitOptions(new RepositoryInfo(projectRoot, projectRoot), UseLfsWhenAvailable: false)
+                    {
+                        Identity = new GitIdentity("Beutl Test", "beutl-test@example.invalid"),
+                    },
+                    CancellationToken.None);
+                await File.WriteAllTextAsync(projectFile, "{ \"changed\": true }\n");
+                CommitResult commit = await service.CommitAllAsync("change", SnapshotKind.Manual, CancellationToken.None);
+                WorkspaceStatus status = await service.GetStatusAsync(CancellationToken.None);
+                RepositoryInfo? found = await service.DiscoverRepositoryAsync(projectRoot, CancellationToken.None);
+                GitCommandResult count = await Runner.RunAsync(
+                    service.Repository!, ["rev-list", "--count", "HEAD"], GitCommandOptions.Local, CancellationToken.None);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(found, Is.Not.Null);
+                    Assert.That(commit, Is.TypeOf<CommitResult.Committed>());
+                    Assert.That(status.IsClean, Is.True);
+                    Assert.That(count.Stdout.Trim(), Is.EqualTo("2"));
+                });
+            }
+            finally
+            {
+                File.SetUnixFileMode(parent, mode);
+            }
+        }
+    }
+
     [Test]
     public async Task InitializeAsync_creates_repository_files_and_initial_snapshot()
     {

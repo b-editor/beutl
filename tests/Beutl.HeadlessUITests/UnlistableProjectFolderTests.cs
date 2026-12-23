@@ -1,5 +1,8 @@
 ﻿using Avalonia.Headless.NUnit;
+using Beutl.Editor.VersionControl;
+using Beutl.ProjectSystem;
 using Beutl.Services;
+using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
 
@@ -51,6 +54,48 @@ public sealed class UnlistableProjectFolderTests
                 ProjectSession? session = await TestShell.Project.EnsureSessionAsync(file);
 
                 Assert.That(session?.FilePath, Is.EqualTo(file));
+            }
+            finally
+            {
+                await TestReset.ResetShellAsync();
+                File.SetUnixFileMode(parent, mode);
+            }
+        }
+    }
+
+    [AvaloniaTest]
+    [Platform(Exclude = "Win")]
+    public async Task Version_control_commits_a_project_under_a_folder_that_cannot_be_listed()
+    {
+        await using RealGitScope git = await RealGitScope.StartAsync(autoCommitOnSave: false, autoCommitOnClose: false);
+        // Git answers with the links followed, such as the one in macOS's temporary folder, which the fallback does not.
+        string parent = Path.Combine(
+            Beutl.FilePathComparison.ResolveCanonicalPath(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}")), "parent");
+        Project project = await git.CreateProjectAsync(Path.Combine(parent, "inside"), "inside");
+        string file = project.Uri!.LocalPath;
+        string root = Path.GetDirectoryName(file)!;
+        await TestShell.Project.CloseProjectAsync();
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixFileMode mode = File.GetUnixFileMode(parent);
+            File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+            try
+            {
+                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder.");
+                await TestShell.Project.OpenProject(file);
+                await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.VersionControl.IsTracked.Value,
+                    message: "The repository was not found again.");
+
+                await File.WriteAllTextAsync(Path.Combine(root, "inside.palettes.json"), "{}\n");
+                CommitResult commit = await TestShell.VersionControl.CommitManualAsync("change", CancellationToken.None);
+
+                string subject = await GitTestSupport.RunGitAsync(git.GitPath, root, "log", "-1", "--format=%s");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(commit, Is.TypeOf<CommitResult.Committed>());
+                    Assert.That(subject.Trim(), Is.EqualTo("change"));
+                });
             }
             finally
             {

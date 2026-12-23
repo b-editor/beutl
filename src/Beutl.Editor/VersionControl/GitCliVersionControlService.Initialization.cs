@@ -56,7 +56,7 @@ internal sealed partial class GitCliVersionControlService
             .ConfigureAwait(false);
 
         if (Repository is not null
-            && !FilePathComparison.AreSameCanonicalPath(Repository.ProjectRoot, projectRoot)
+            && !RepositoryInfo.AreSamePath(Repository.ProjectRoot, projectRoot)
             && Repository != repository)
         {
             throw new InvalidOperationException(
@@ -489,7 +489,7 @@ internal sealed partial class GitCliVersionControlService
             string resolvedProjectRoot = GetDiscoveredProjectRoot(
                 repoRoot,
                 prefix);
-            if (!FilePathComparison.AreSameCanonicalPath(
+            if (!RepositoryInfo.AreSamePath(
                     resolvedProjectRoot,
                     normalizedProjectRoot))
             {
