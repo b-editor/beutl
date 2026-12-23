@@ -608,7 +608,7 @@ internal static class FilterEffectStageFallbackExecutor
                        rasterTranslation.X,
                        rasterTranslation.Y)))
             {
-                canvas.ClipRect(selectedBounds);
+                canvas.ClipRectCoveringDevicePixels(selectedBounds);
                 canvas.DrawRenderTargetScaledWithoutFlush(sourceTarget, source.Placement.RasterBounds);
             }
 
