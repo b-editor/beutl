@@ -143,7 +143,7 @@ public partial class PackageInstaller
             {
                 PayloadOwnership ownership = owner.GetPayloadOwnership(name, change.Kind, change.Destination);
                 if (ownership == PayloadOwnership.Unknown)
-                    throw new IOException($"Cannot determine ownership of the legacy package directory '{change.Destination}' without its installed metadata.");
+                    throw new IOException($"Cannot determine which package owns the directory '{change.Destination}'.");
                 bool owned = ownership == PayloadOwnership.Owned;
                 if (!change.Enabled && !owned) continue;
                 if (File.Exists(change.Destination))
@@ -256,7 +256,7 @@ public partial class PackageInstaller
 
     /// <summary>
     /// Removes the payload directories <see cref="InstallDataPackage"/> created.
-    /// Returns <see langword="false"/> when removal fails or legacy ownership cannot be determined.
+    /// Returns <see langword="false"/> when removal fails or the owner cannot be determined.
     /// </summary>
     /// <remarks>
     /// Owner markers remain sufficient when the extracted package is gone. Markerless legacy
@@ -296,7 +296,7 @@ public partial class PackageInstaller
             case PayloadOwnership.Owned:
                 return DeleteIfExists(directory);
             case PayloadOwnership.Unknown:
-                _logger.LogWarning("Cannot determine ownership of {Directory} because installed package metadata is missing. Keeping the directory and package registration.", directory);
+                _logger.LogWarning("Cannot determine which package owns {Directory}. Keeping the directory and package registration.", directory);
                 return false;
             default:
                 return true;
@@ -315,6 +315,8 @@ public partial class PackageInstaller
     private static PayloadOwner? ReadPayloadOwner(string directory)
         => ReadPayloadOwner(directory, out _);
 
+    // Throws when the marker is there but cannot be read, such as while another program holds it: that says nothing
+    // about whose directory this is.
     private static PayloadOwner? ReadPayloadOwner(string directory, out bool markerPresent)
     {
         string marker = Path.Combine(directory, PayloadOwnerFileName);
@@ -329,10 +331,6 @@ public partial class PackageInstaller
             markerPresent = false;
             return null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
 
         try
         {
@@ -340,9 +338,9 @@ public partial class PackageInstaller
             return owner is not null && !string.IsNullOrWhiteSpace(owner.Name)
                 && NuGet.Versioning.NuGetVersion.TryParse(owner.Version, out _) ? owner : null;
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            // An existing unreadable marker is not proof of legacy ownership.
+            // An existing marker that names no package is not proof of legacy ownership.
             return null;
         }
     }
@@ -351,7 +349,18 @@ public partial class PackageInstaller
     {
         if (!Directory.Exists(directory))
             return PayloadOwnership.Unowned;
-        PayloadOwner? owner = ReadPayloadOwner(directory, out bool markerPresent);
+        PayloadOwner? owner;
+        bool markerPresent;
+        try
+        {
+            owner = ReadPayloadOwner(directory, out markerPresent);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Cannot read the owner file of {Directory}.", directory);
+            return PayloadOwnership.Unknown;
+        }
+
         if (markerPresent)
             return owner is not null && StringComparer.OrdinalIgnoreCase.Equals(owner.Name, packageName)
                 ? PayloadOwnership.Owned : PayloadOwnership.Unowned;
