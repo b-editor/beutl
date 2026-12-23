@@ -55,12 +55,21 @@ public partial class ColorShift : FilterEffect
     [Display(Name = nameof(GraphicsStrings.ColorShift_AlphaOffset), ResourceType = typeof(GraphicsStrings))]
     public IExpressionProperty<PixelPoint> AlphaOffset { get; } = Property.CreateAnimatable<PixelPoint>();
 
+    // The shader reads the nearest pixel, and at half a pixel that is either side. So the offset on the device is a
+    // whole one, toward zero, where the declared bounds hold the picture as long as one channel stays in place.
     private static void BindOffset(ShaderBindingBuilder bindings, string name, PixelPoint value)
     {
         bindings.Uniform(
             name,
             new Vector2(value.X, value.Y),
-            static (writer, offset, execution) => writer.Set(offset * execution.OutputPlacement.Scale.Value));
+            static (writer, offset, execution) =>
+            {
+                Vector2 device = offset * execution.OutputPlacement.Scale.Value;
+                writer.Set(new Vector2(Whole(device.X), Whole(device.Y)));
+            });
+
+        // The margin keeps a product that is a rounding error short of a whole pixel on that pixel.
+        static float Whole(float value) => MathF.Truncate(value + MathF.CopySign(0.001f, value));
     }
 
     private readonly record struct ColorShiftOffsets(
