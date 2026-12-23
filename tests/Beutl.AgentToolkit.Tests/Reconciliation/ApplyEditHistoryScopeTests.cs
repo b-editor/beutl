@@ -473,7 +473,7 @@ public sealed class ApplyEditHistoryScopeTests
         {
             Assert.That(
                 before.Select(item => item.GetType()),
-                Is.SupersetOf(RegisteredTypes().Where(type => type.IsAssignableTo(typeof(CoreObject)))));
+                Is.SupersetOf(TestRegisteredTypes.All().Where(type => type.IsAssignableTo(typeof(CoreObject)))));
             Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
             Assert.That(result.Value?.ChangeCount, Is.Zero);
             Assert.That(DescribeOperations(session.History.PeekUndo()), Is.Empty);
@@ -531,26 +531,12 @@ public sealed class ApplyEditHistoryScopeTests
             : operation.GetType().Name;
     }
 
-    // The built-in library types and TypeRegistration's schema-only ones.
-    private static Type[] RegisteredTypes()
-    {
-        using var library = TypeRegistration.CreateLibraryService();
-        return
-        [
-        .. TypeRegistration.Types.Select(entry => entry.Type)
-            .Concat(typeof(KnownLibraryItemFormats).GetFields()
-                .SelectMany(field => library.GetTypesFromFormat((string)field.GetValue(null)!)))
-            .Where(type => type.Assembly != typeof(ApplyEditHistoryScopeTests).Assembly)
-            .Distinct()
-        ];
-    }
-
     private static Scene CreateSceneWithEveryRegisteredType()
     {
         // Drawables and sounds first, so that each Wrap chain ends at one.
         Type[] types =
         [
-            .. RegisteredTypes().OrderBy(type => type.IsAssignableTo(typeof(Drawable)) || type.IsAssignableTo(typeof(Sound)) ? 0 : 1)
+            .. TestRegisteredTypes.All().OrderBy(type => type.IsAssignableTo(typeof(Drawable)) || type.IsAssignableTo(typeof(Sound)) ? 0 : 1)
         ];
         object[] instances = [.. types.Select(type => Activator.CreateInstance(type)!)];
         Scene scene = TestWorkspace.CreateScene();
