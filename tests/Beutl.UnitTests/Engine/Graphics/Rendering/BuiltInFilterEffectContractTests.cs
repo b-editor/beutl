@@ -65,7 +65,8 @@ public sealed class BuiltInFilterEffectContractTests
         },
         [typeof(Clipping)] = e => (((Clipping)e).Left.Value, ((Clipping)e).Bottom.Value) = (2.3f, 1.6f),
         [typeof(ColorGrading)] = e => ((ColorGrading)e).Contrast.Value = 50,
-        [typeof(ColorKey)] = e => (((ColorKey)e).Color.Value, ((ColorKey)e).Range.Value) = (s_shapeColor, 30),
+        // It compares brightness, which hardly changes over the shape.
+        [typeof(ColorKey)] = e => (((ColorKey)e).Color.Value, ((ColorKey)e).Range.Value) = (s_shapeColor, 0.5f),
         // Even offsets: at 1.5x an odd one comes to half a pixel, and which pixel is read then depends on rounding (#6081).
         [typeof(ColorShift)] = e => (((ColorShift)e).RedOffset.Value, ((ColorShift)e).BlueOffset.Value) =
             (new PixelPoint(4, 2), new PixelPoint(-2, -2)),
@@ -113,6 +114,7 @@ public sealed class BuiltInFilterEffectContractTests
             "uniform shader src; half4 main(float2 p) { return src.eval(p + float2(2, 1)).bgra; }",
         [typeof(StrokeEffect)] = e => ((StrokeEffect)e).Pen.Value =
             new Pen { Brush = { Value = Brushes.White }, Thickness = { Value = 3 } },
+        [typeof(Threshold)] = e => ((Threshold)e).Value.Value = 15,
         [typeof(TransformEffect)] = e => ((TransformEffect)e).Transform.Value = new RotationTransform(20),
     };
 
@@ -271,7 +273,10 @@ public sealed class BuiltInFilterEffectContractTests
 
                     Picture whole = Draw(effect, input, followed, scale, region: null);
                     if (!followed && input == "shape" && scale == 1)
-                        acts = whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
+                    {
+                        acts = whole.ShowsSomething
+                               && whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
+                    }
 
                     foreach (Rect region in s_regions)
                     {
@@ -293,7 +298,7 @@ public sealed class BuiltInFilterEffectContractTests
                 "A part of the picture differs from the same part of the whole one. Fix what the effect declares about "
                 + "where it reads and keeps its input, or file an issue and list the case in s_knownDifferences.");
             Assert.That(acts || s_leaveAShape.ContainsKey(type), Is.True,
-                "The effect does nothing on the input, so nothing was compared. Give it settings in s_settings under "
+                "The effect does nothing on the input or leaves nothing of it. Give it settings in s_settings under "
                 + "which it does its work, or list it in s_leaveAShape with the reason.");
         });
     }
@@ -484,6 +489,8 @@ public sealed class BuiltInFilterEffectContractTests
                 bitmap.Height,
                 pixels);
         }
+
+        public bool ShowsSomething => Pixels.Any(pixel => pixel.Alpha > Tolerance);
 
         private Rgba At(int x, int y)
             => x >= Left && x < Left + Width && y >= Top && y < Top + Height
