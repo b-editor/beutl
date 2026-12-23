@@ -704,11 +704,9 @@ internal class PackageOperationHandler
         {
             // The user can have gone back to it since the check above.
             bool busy = false;
-            bool closed = await projects.TryCloseProjectAsync(
+            bool closed = await projects.TryCloseUnattendedAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges,
-                canClose: target => !(busy = IsAtWork(editors, target)),
-                reportAutomaticFailure: _ => true);
+                new ProjectService.UnattendedClose(_ => true) { CanClose = target => !(busy = IsAtWork(editors, target)) });
             if (closed || projects.Sessions.Find(session.Project) is null)
                 continue;
 
@@ -772,11 +770,12 @@ internal class PackageOperationHandler
             if (ReferenceEquals(session.Project, activeProject))
                 continue;
 
-            bool closed = await _projectService.TryCloseProjectAsync(
+            bool closed = await _projectService.TryCloseUnattendedAsync(
                 session.Project,
-                ProjectService.ProjectCloseIntent.SaveChanges,
-                canClose: target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target),
-                reportAutomaticFailure: _ => true);
+                new ProjectService.UnattendedClose(_ => true)
+                {
+                    CanClose = target => !ReferenceEquals(_projectService.Sessions.ActiveSession.Value, target),
+                });
             if (!closed && _projectService.Sessions.Find(session.Project) is not null)
                 return false;
         }
