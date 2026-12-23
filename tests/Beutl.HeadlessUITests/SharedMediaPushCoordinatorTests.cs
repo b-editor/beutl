@@ -83,7 +83,7 @@ public sealed class SharedMediaPushCoordinatorTests
         finally
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -172,7 +172,7 @@ public sealed class SharedMediaPushCoordinatorTests
         finally
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 }

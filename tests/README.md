@@ -75,6 +75,8 @@ Conventions:
 - The headless `Application` uses Skia rendering (`UseHeadlessDrawing = false`) so real templates (FontIcon glyphs, text) inflate; a layout-only suite can keep the default stub drawing.
 - Shell tests share one `MainViewModel`, which owns the project, editor and extension services (`TestShell.Project`, `TestShell.Editor`, …); there are no static singletons. Await `TestReset.ResetShellAsync()` at the START of each `[AvaloniaTest]` body that uses that state, NOT in `[SetUp]`/`[TearDown]` — those run off the UI thread, where mutating Avalonia / reactive state silently fails. Control- and domain-level tests that never touch the shell (e.g. the `Beutl.E2ETests` property-editor tests, which don't even reference `src/Beutl`) need no such reset.
 - `BEUTL_HOME` is isolated to a per-assembly temp dir via a `[SetUpFixture]` calling `BeutlHomeIsolation`.
+- Avalonia's test runner does not run `[TearDown]` when the body of an `[AvaloniaTest]` throws, which a failed assertion, `Assert.Ignore` and `Assume.That` all do. What `[SetUp]` changed for the whole process then stays for the tests after it. Put a limit to one platform in `[Platform]` instead of the body.
+- Delete a test's folder with `TestFolders.Delete` when it holds a Git repository or a file that another process read: Windows refuses to delete read-only and open files.
 - GPU-preview tests start with `TestGpu.RequireAnyDevice()`, which skips them when no GPU is available. FFmpeg-export tests must self-skip (`Assert.Ignore` + `TestContext.WriteLine` the reason) when the worker is unavailable.
 
 ## Format manifest

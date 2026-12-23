@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <!-- The shared GPU gate: tests say whether they need any Vulkan device or a hardware GPU. -->
+    <Compile Include="..\TestFolders.cs" Link="TestFolders.cs" />
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
   </ItemGroup>
 

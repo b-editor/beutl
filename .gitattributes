@@ -14,3 +14,7 @@ src/Beutl.Engine/runtimes/**/Skia.NOTICES -whitespace
 # Keep upstream font license text as provided.
 src/Beutl.BundledFonts/Fonts/**/OFL.txt -whitespace
 src/Beutl.BundledFonts/Fonts/NotoSansCJK-LICENSE.txt -whitespace
+
+# Saved files that tests read back as they were written.
+tests/**/Fixtures/*.json text eol=lf
+tests/**/Fixtures/*.jsonl text eol=lf

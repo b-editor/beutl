@@ -184,7 +184,7 @@ public sealed class SharedMediaFolderCaptureTests
         finally
         {
             await api.DisposeAsync();
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -250,7 +250,7 @@ public sealed class SharedMediaFolderCaptureTests
         finally
         {
             await api.DisposeAsync();
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -299,7 +299,7 @@ public sealed class SharedMediaFolderCaptureTests
         finally
         {
             await api.DisposeAsync();
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -340,7 +340,7 @@ public sealed class SharedMediaFolderCaptureTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -383,7 +383,7 @@ public sealed class SharedMediaFolderCaptureTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -428,7 +428,7 @@ public sealed class SharedMediaFolderCaptureTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -473,7 +473,7 @@ public sealed class SharedMediaFolderCaptureTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 

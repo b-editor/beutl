@@ -158,7 +158,7 @@ public sealed class AgentHostMediaToolsTests
         {
             config.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 

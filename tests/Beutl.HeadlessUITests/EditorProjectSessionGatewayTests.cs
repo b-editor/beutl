@@ -475,7 +475,7 @@ public class EditorProjectSessionGatewayTests
         }
         finally
         {
-            Directory.Delete(outsideDir, true);
+            TestFolders.Delete(outsideDir);
         }
     }
 

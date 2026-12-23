@@ -72,7 +72,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -141,7 +141,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -191,7 +191,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -240,7 +240,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -300,7 +300,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -331,7 +331,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -373,7 +373,7 @@ public sealed class SharedMediaRepositoryServiceTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 

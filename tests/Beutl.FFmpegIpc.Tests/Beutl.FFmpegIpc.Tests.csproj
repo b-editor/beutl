@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\TestFolders.cs" Link="TestFolders.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Beutl.FFmpegIpc\Beutl.FFmpegIpc.csproj" />
     <!-- MIT->MIT reference: the IPC proxy (FFmpegReaderProxy) and worker launcher
          (FFmpegWorkerProcess) live in the MIT extension, which does NOT reference the GPL

@@ -146,7 +146,7 @@ public sealed class SharedMediaFolderNoticeTests
             window?.Close();
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 
@@ -333,7 +333,7 @@ public sealed class SharedMediaFolderNoticeTests
             window?.Close();
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 
@@ -402,7 +402,7 @@ public sealed class SharedMediaFolderNoticeTests
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 

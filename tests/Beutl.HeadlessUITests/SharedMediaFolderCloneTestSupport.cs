@@ -126,6 +126,6 @@ internal static class SharedMediaFolderCloneTestSupport
         TestShell.Configuration.EditorConfig.SharedMediaFolders.Remove("footage");
         await Service.RefreshRemotesAsync(CancellationToken.None);
         if (Directory.Exists(work))
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
     }
 }
