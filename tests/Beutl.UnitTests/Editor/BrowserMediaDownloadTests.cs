@@ -593,6 +593,60 @@ public class BrowserMediaDownloadTests
         Assert.That(error!.Message, Is.EqualTo("Decoder unavailable"));
     }
 
+    [Test]
+    public async Task ANativeTransferIsSavedOnceAndItsStagingFolderGoes()
+    {
+        using var temporary = new TemporaryDirectory();
+        bool saving = false, released = false;
+        string? staged = null;
+
+        Task<string> Save() => BrowserMediaDownload.SaveStagedAsync(ref saving, temporary.Path, path =>
+        {
+            staged = path;
+            File.WriteAllText(path, "body");
+            return Task.FromResult("published");
+        }, cancel: () => { }, release: () => released = true, CancellationToken.None);
+
+        Assert.That(await Save(), Is.EqualTo("published"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(released, Is.True);
+            Assert.That(Directory.Exists(Path.GetDirectoryName(staged)), Is.False);
+        });
+        Assert.Throws<InvalidOperationException>(() => Save());
+    }
+
+    // Stands for an engine that still holds its file: a folder that cannot be listed for deletion, or an open file on
+    // Windows.
+    [Test]
+    public async Task AStagingFolderThatCannotBeRemovedDoesNotHideTheSavedFile()
+    {
+        using var temporary = new TemporaryDirectory();
+        bool saving = false;
+        string? held = null;
+        FileStream? open = null;
+        try
+        {
+            string published = await BrowserMediaDownload.SaveStagedAsync(ref saving, temporary.Path, path =>
+            {
+                held = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "held")).FullName;
+                open = new FileStream(Path.Combine(held, "file"), FileMode.Create, FileAccess.Write, FileShare.None);
+                if (!OperatingSystem.IsWindows())
+                    File.SetUnixFileMode(held, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+                return Task.FromResult("published");
+            }, cancel: () => { }, release: () => { }, CancellationToken.None);
+
+            Assert.That(published, Is.EqualTo("published"));
+            Assert.That(Directory.Exists(held), Is.True);
+        }
+        finally
+        {
+            open?.Dispose();
+            if (held is not null && !OperatingSystem.IsWindows())
+                File.SetUnixFileMode(held, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     private sealed class PartialContentHandler : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
