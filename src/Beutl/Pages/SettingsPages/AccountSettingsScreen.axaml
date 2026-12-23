@@ -1,7 +1,6 @@
 <UserControl x:Class="Beutl.Pages.SettingsPages.AccountSettingsScreen"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:live="using:Beutl.Controls"
              xmlns:asyncImage="using:AsyncImageLoader"
              xmlns:ctrls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -79,69 +78,6 @@
                     <icons:FluentIcon Icon="Open" />
                 </ctrls:OptionsDisplayItem.Icon>
             </ctrls:OptionsDisplayItem>
-
-            <ctrls:OptionsDisplayItem Margin="0,24,0,0"
-                                      Clickable="False"
-                                      Description="{x:Static lang:SettingsStrings.AiPlan_Manage_Description}"
-                                      Header="{x:Static lang:SettingsStrings.AiPlan}">
-
-                <ctrls:OptionsDisplayItem.Icon>
-                    <icons:FluentIcon Icon="SparkleCircle" />
-                </ctrls:OptionsDisplayItem.Icon>
-                <ctrls:OptionsDisplayItem.ActionButton>
-                    <Button Command="{CompiledBinding OpenAiPlan}"
-                            Content="{CompiledBinding AiPlanActionText.Value}" />
-                </ctrls:OptionsDisplayItem.ActionButton>
-            </ctrls:OptionsDisplayItem>
-
-            <live:SafeLiveRegionTextBlock Margin="32,8,0,0"
-                       AutomationProperties.LiveSetting="Polite"
-                       AutomationProperties.Name="{x:Static lang:SettingsStrings.AiPlan_Loading}"
-                       IsVisible="{CompiledBinding IsAiPlanLoading.Value}"
-                       Text="{x:Static lang:SettingsStrings.AiPlan_Loading}" />
-            <live:SafeLiveRegionTextBlock Margin="32,8,0,0"
-                       AutomationProperties.LiveSetting="Assertive"
-                       AutomationProperties.Name="{CompiledBinding AiPlanError.Value}"
-                       Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                       IsVisible="{CompiledBinding AiPlanError.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                       Text="{CompiledBinding AiPlanError.Value}"
-                       TextWrapping="Wrap" />
-
-            <StackPanel Margin="32,8,0,0"
-                        IsVisible="{CompiledBinding Usage.HasSnapshot.Value}"
-                        Spacing="8">
-                <Grid ColumnDefinitions="Auto,16,*">
-                    <TextBlock Text="{x:Static lang:SettingsStrings.AiPlan_Plan}" />
-                    <TextBlock Grid.Column="2" Text="{CompiledBinding PlanName.Value}" />
-                </Grid>
-                <Grid ColumnDefinitions="Auto,16,*"
-                      IsVisible="{CompiledBinding SubscriptionStatus.Value, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Text="{x:Static lang:SettingsStrings.AiPlan_SubscriptionStatus}" />
-                    <TextBlock Grid.Column="2" Text="{CompiledBinding SubscriptionStatus.Value}" />
-                </Grid>
-                <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                           IsVisible="{CompiledBinding HasCancelScheduledNotice.Value}"
-                           Text="{CompiledBinding CancelScheduledNotice.Value}"
-                           TextWrapping="Wrap" />
-                <StackPanel Spacing="4">
-                    <TextBlock Text="{CompiledBinding Usage.MonthlyUsageText.Value}" />
-                    <ProgressBar Maximum="100"
-                                 Minimum="0"
-                                 AutomationProperties.Name="{CompiledBinding Usage.MonthlyUsageText.Value}"
-                                 Value="{CompiledBinding Usage.UsagePercent.Value}" />
-                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               Text="{CompiledBinding Usage.MonthlyRemainingText.Value}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                               IsVisible="{CompiledBinding Usage.HasAdditionalCredits.Value}"
-                               Text="{CompiledBinding Usage.AdditionalCreditsText.Value}"
-                               TextWrapping="Wrap" />
-                    <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}"
-                               IsVisible="{CompiledBinding Usage.HasAdditionalCreditDebt.Value}"
-                               Text="{x:Static lang:Strings.AiAdditionalCreditDebt}"
-                               TextWrapping="Wrap" />
-                </StackPanel>
-            </StackPanel>
 
             <local:SettingsSyncSection Margin="0,24,0,0" DataContext="{CompiledBinding SettingsSync}" />
 

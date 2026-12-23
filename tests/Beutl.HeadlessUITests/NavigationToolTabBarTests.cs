@@ -12,8 +12,6 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
-using Beutl.Editor.Components.AiWorkspaceTab.Views;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
 using Beutl.Editor.Components.LibraryTab.Views;
 using Beutl.Testing.Headless;
@@ -34,9 +32,7 @@ public class NavigationToolTabBarTests
         (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("navigation-bars");
         using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
         var originalModes = library.LibraryTabDisplayModes.ToArray();
-        await using AiWorkspaceViewModel workspace = TestShell.MainViewModel.CreateAiWorkspaceViewModel(editor);
         var libraryView = new LibraryTabView { DataContext = library };
-        var aiView = new AiWorkspaceView { DataContext = workspace };
         var window = new Window
         {
             Content = libraryView,
@@ -84,35 +80,6 @@ public class NavigationToolTabBarTests
             Assert.That(scroll.Offset.X, Is.GreaterThan(0));
             Point morePosition = more.TranslatePoint(default, scroll)!.Value;
             Assert.That(morePosition.X + more.Bounds.Width, Is.LessThanOrEqualTo(scroll.Viewport.Width + 1));
-
-            window.Width = width;
-            window.Content = aiView;
-            HeadlessTestHelpers.Render();
-            TabStrip aiStrip = aiView.FindControl<TabStrip>("SectionStrip")!;
-            TabStripItem[] AiItems() => aiStrip.GetLogicalDescendants().OfType<TabStripItem>().ToArray();
-            Assert.That(AiItems(), Has.Length.EqualTo(workspace.Sections.Count));
-            for (int i = 0; i < workspace.Sections.Count; i++)
-            {
-                await ClickWhereDrawn(AiItems()[i]);
-                Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[i]));
-                CheckItems(AiItems());
-                CheckBounds(aiView, AiItems());
-            }
-            await ClickWhereDrawn(AiItems()[0]);
-            AiItems()[0].Focus();
-            PressRight();
-            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
-            CheckItems(AiItems());
-
-            window.Width = 200;
-            HeadlessTestHelpers.Render();
-            CheckBounds(aiView, AiItems());
-            Assert.That(AiItems().Select(item => item.Bounds.Y).Distinct().Count(), Is.GreaterThan(1));
-
-            TextBlock longLabel = AiItems().Single(item => item.IsSelected).GetLogicalDescendants().OfType<TextBlock>().Single();
-            longLabel.Text = string.Concat(Enumerable.Repeat("Long translated page name ", 8));
-            HeadlessTestHelpers.Render();
-            CheckBounds(aiView, AiItems());
         }
         finally
         {
@@ -179,12 +146,15 @@ public class NavigationToolTabBarTests
     [AvaloniaTest]
     public async Task Pressing_and_releasing_after_tab_shift_keeps_the_pressed_section_selected()
     {
-        (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("navigation-release-shift");
-        await using AiWorkspaceViewModel workspace = TestShell.MainViewModel.CreateAiWorkspaceViewModel(editor);
-        var aiView = new AiWorkspaceView { DataContext = workspace };
+        await TestShell.OpenNewSceneAsync("navigation-release-shift");
+        using var library = new LibraryTabViewModel(TestShell.FontManager, TestShell.Library, TestShell.Configuration.EditorConfig);
+        var originalModes = library.LibraryTabDisplayModes.ToArray();
+        foreach (string key in library.LibraryTabDisplayModes.Keys.ToArray())
+            library.LibraryTabDisplayModes[key] = LibraryTabDisplayMode.Show;
+        var view = new LibraryTabView { DataContext = library };
         var window = new Window
         {
-            Content = aiView,
+            Content = view,
             Width = 640,
             Height = 480,
             RequestedThemeVariant = ThemeVariant.Dark
@@ -193,8 +163,8 @@ public class NavigationToolTabBarTests
         {
             window.Show();
             HeadlessTestHelpers.Render();
-            TabStrip aiStrip = aiView.FindControl<TabStrip>("SectionStrip")!;
-            TabStripItem[] items = aiStrip.GetLogicalDescendants().OfType<TabStripItem>().ToArray();
+            TabStrip strip = view.FindControl<TabStrip>("tabStrip")!;
+            TabStripItem[] items = strip.Items.Cast<TabStripItem>().ToArray();
 
             // Make section 0's label much wider than section 1's so collapsing section 0 on press
             // shifts a later tab directly under the press point regardless of locale.
@@ -204,12 +174,12 @@ public class NavigationToolTabBarTests
 
             // Select section 0 first and let layout settle.
             await ClickWhereDrawn(items[0]);
-            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[0]));
+            Assert.That(strip.SelectedIndex, Is.Zero);
 
             // Press on section 1, then wait until the shrinking section 0 slides another tab under the press point.
             Point pressPoint = HeadlessTestHelpers.Center(items[1], window);
             window.MouseDown(pressPoint, MouseButton.Left);
-            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+            Assert.That(strip.SelectedIndex, Is.EqualTo(1));
 
             TabStripItem? releaseTab = null;
             await HeadlessTestHelpers.WaitUntilAsync(() =>
@@ -223,11 +193,13 @@ public class NavigationToolTabBarTests
             // Releasing at the same coordinate must not hijack selection onto the tab that slid underneath.
             window.MouseUp(pressPoint, MouseButton.Left);
             HeadlessTestHelpers.Render();
-            Assert.That(workspace.SelectedSection.Value, Is.SameAs(workspace.Sections[1]));
+            Assert.That(strip.SelectedIndex, Is.EqualTo(1));
         }
         finally
         {
             window.Close();
+            foreach (var entry in originalModes)
+                library.LibraryTabDisplayModes[entry.Key] = entry.Value;
         }
     }
 
@@ -246,22 +218,6 @@ public class NavigationToolTabBarTests
                 Assert.That(icon.FontSize, Is.EqualTo(16));
                 Assert.That(AutomationProperties.GetName(item), Is.EqualTo(label.Text));
                 Assert.That(ToolTip.GetTip(item), Is.EqualTo(label.Text));
-            });
-        }
-    }
-
-    private static void CheckBounds(Control view, IEnumerable<TabStripItem> items)
-    {
-        ToolTabBar bar = view.FindControl<ToolTabBar>("ToolBar")!;
-        foreach (TabStripItem item in items)
-        {
-            Point position = item.TranslatePoint(default, bar)!.Value;
-            Assert.Multiple(() =>
-            {
-                Assert.That(position.X, Is.GreaterThanOrEqualTo(bar.Padding.Left));
-                Assert.That(position.Y, Is.GreaterThanOrEqualTo(bar.Padding.Top));
-                Assert.That(position.X + item.Bounds.Width, Is.LessThanOrEqualTo(bar.Bounds.Width - bar.Padding.Right));
-                Assert.That(position.Y + item.Bounds.Height, Is.LessThanOrEqualTo(bar.Bounds.Height - bar.Padding.Bottom));
             });
         }
     }

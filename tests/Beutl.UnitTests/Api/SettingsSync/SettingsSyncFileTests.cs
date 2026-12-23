@@ -6,7 +6,6 @@ using Avalonia.Input;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Serialization;
@@ -20,7 +19,6 @@ public sealed class SettingsSyncFileTests
 {
     private const string Settings = SettingsSyncSettingsDocument.DocumentName;
     private const string Keymap = SettingsSyncKeymapDocument.DocumentName;
-    private const string PromptLibrary = SettingsSyncPromptLibraryDocument.DocumentName;
     private const string ColorPalettes = SettingsSyncColorPalettesDocument.DocumentName;
     private const string PickerPins = SettingsSyncPickerPinsDocument.DocumentName;
     private const string Browser = SettingsSyncBrowserDocument.DocumentName;
@@ -33,7 +31,7 @@ public sealed class SettingsSyncFileTests
 
     // Every document that takes part, in the order a file has them.
     private static readonly string[] s_documents =
-        [Settings, Keymap, PromptLibrary, ColorPalettes, PickerPins, Browser, DockLayouts, ExtensionSettings];
+        [Settings, Keymap, ColorPalettes, PickerPins, Browser, DockLayouts, ExtensionSettings];
 
     private static readonly string s_windowsKey = $"{OSPlatform.Windows}/{SettingsSyncTestCommands.CommandId}";
     private static readonly string s_macKey = $"{OSPlatform.OSX}/{SettingsSyncTestCommands.CommandId}";
@@ -139,7 +137,6 @@ public sealed class SettingsSyncFileTests
     {
         SettingsSyncFileTestProcess source = _world.Launch("PC-1");
         source.Process.Commands.ChangeKeyGesture(source.Process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
-        PromptTemplate cinematic = source.Library.SaveTemplate("Cinematic", PromptTaskKind.Image, "a cinematic shot");
         source.Palettes.SetPalettes(PaletteScope.User, [s_brand, s_neon]);
         source.SetPins(FontPins, "Inter", "Noto Sans");
         source.Profile.AddBookmark(s_docs, "Docs");
@@ -150,7 +147,6 @@ public sealed class SettingsSyncFileTests
 
         SettingsSyncFileTestProcess target = _world.Launch("PC-2");
         target.Process.Commands.SettingsStore.Save("other.command", [KeyGesture.Parse("Ctrl+O")], OSPlatform.Windows);
-        target.Library.SaveTemplate("Moody", PromptTaskKind.Image, "make it moody");
         target.Palettes.SetPalettes(PaletteScope.User, [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)])]);
         target.SetPins(FontPins, "Roboto", "Inter");
         target.Profile.AddBookmark(s_docs, "My docs");
@@ -168,7 +164,6 @@ public sealed class SettingsSyncFileTests
                 target.Process.Commands.SettingsStore.GetSyncedOverrides().Keys,
                 Is.EquivalentTo(new[] { s_windowsKey, $"{OSPlatform.Windows}/other.command" }));
 
-            Assert.That(target.TemplateNames, Is.EquivalentTo(new[] { "Moody", "Cinematic" }));
             // A palette here with the name of one in the file takes the file's colors, in its place.
             Assert.That(target.UserPalettes, Is.EqualTo(new[] { s_skin, s_brand, s_neon }));
             // The pins keep their order, and the file's new ones follow.
@@ -185,16 +180,11 @@ public sealed class SettingsSyncFileTests
             Assert.That(JsonNode.DeepEquals(target.Layouts.Find("Editing")!.Layout, Layout("editing")), Is.True);
         });
 
-        // The template the file brought, changed here since: the file's version comes back under the same id.
-        target.Library.SaveTemplate("Cinematic", PromptTaskKind.Image, "changed here");
+        // A palette the file brought, changed here since: the file's version comes back in its place.
+        target.Palettes.SetPalettes(PaletteScope.User, [s_skin, new ColorPalette("Brand", [new PaletteColor(0xFF000000)]), s_neon]);
         await target.ImportAsync(file);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(target.Library.Templates, Has.Count.EqualTo(2));
-            Assert.That(
-                target.Library.Templates.Single(template => template.Id == cinematic.Id).Prompt, Is.EqualTo("a cinematic shot"));
-        });
+        Assert.That(target.UserPalettes, Is.EqualTo(new[] { s_skin, s_brand, s_neon }));
     }
 
     // An import is the user's edit, so on a PC that syncs it goes up like one. Without the recording the cloud would
@@ -217,7 +207,7 @@ public sealed class SettingsSyncFileTests
             // Recorded as edits are, and not yet in the cloud.
             Assert.That(
                 first.Outbox.Select(entry => entry.Document).Distinct(),
-                Is.EquivalentTo(new[] { Settings, Keymap, PromptLibrary, ColorPalettes, PickerPins, Browser, DockLayouts }));
+                Is.EquivalentTo(new[] { Settings, Keymap, ColorPalettes, PickerPins, Browser, DockLayouts }));
             Assert.That(_world.CloudDefault(Settings, SeekKey)!.GetValue<bool>(), Is.True);
         });
 
@@ -827,8 +817,6 @@ public sealed class SettingsSyncFileTests
         editor.FrameCacheMaxSize.Value = 1234;
         source.Configuration.AiAgentConfig.DefaultPermissionMode.Value = "FullAccess";
         source.Process.Commands.ChangeKeyGesture(source.Process.Command, KeyGesture.Parse("Ctrl+J"), OSPlatform.Windows);
-        source.Library.SaveTemplate("Cinematic", PromptTaskKind.Image, "a cinematic shot");
-        source.Pin(PromptTaskKind.Image, "a pinned prompt");
         source.Palettes.AddPalette(PaletteScope.User, s_brand);
         source.SetPins(FontPins, "Noto Sans", "Inter");
         source.Profile.AddBookmark(s_docs, "Docs");
@@ -842,10 +830,6 @@ public sealed class SettingsSyncFileTests
         Assert.That(process.Configuration.EditorConfig.TimelineLayerSize.Value, Is.EqualTo(TimelineLayerSize.Large));
         Assert.That(process.Configuration.EditorConfig.SeekOnTimelineClick.Value, Is.False);
         Assert.That(process.Process.WindowsGestures, Is.EqualTo(new[] { KeyGesture.Parse("Ctrl+J") }));
-        Assert.That(process.TemplateNames, Is.EqualTo(new[] { "Cinematic" }));
-        Assert.That(
-            process.Library.History.Where(entry => entry.IsPinned).Select(entry => entry.Prompt),
-            Is.EqualTo(new[] { "a pinned prompt" }));
         Assert.That(process.UserPalettes, Is.EqualTo(new[] { s_brand }));
         Assert.That(process.Pins(FontPins), Is.EqualTo(new[] { "Noto Sans", "Inter" }));
         Assert.That(process.Profile.Bookmarks, Is.EqualTo(new[] { new BrowserBookmark(s_docs.AbsoluteUri, "Docs") }));

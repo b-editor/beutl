@@ -6,10 +6,8 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.FileBrowserTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
-using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Components.ProxiesTab.ViewModels;
 using Beutl.Editor.Components.VersionControlTab;
 using Beutl.Editor.Components.VersionControlTab.ViewModels;
@@ -19,9 +17,6 @@ using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.Media.Source;
-using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
 using Beutl.ProjectSystem;
@@ -48,7 +43,7 @@ public sealed class WorkOfSeveralWindowsTests
     public enum Work
     {
         RenameProject, RenameScene, DeleteProject, CloseWithoutSaving, ChangePackages,
-        CompareGenerations, DeleteFile, DeleteProxies, PasteCaptions,
+        DeleteFile, DeleteProxies, PasteCaptions,
     }
 
     [AvaloniaTest]
@@ -57,7 +52,6 @@ public sealed class WorkOfSeveralWindowsTests
     [TestCase(Work.DeleteProject)]
     [TestCase(Work.CloseWithoutSaving)]
     [TestCase(Work.ChangePackages)]
-    [TestCase(Work.CompareGenerations)]
     [TestCase(Work.DeleteFile)]
     [TestCase(Work.DeleteProxies)]
     [TestCase(Work.PasteCaptions)]
@@ -136,21 +130,6 @@ public sealed class WorkOfSeveralWindowsTests
                 return await packages.ShowDialogAsync(new FAContentDialog { PrimaryButtonText = "Yes" })
                        is FAContentDialogResult.Primary;
 
-            case Work.CompareGenerations:
-                var picture = new ImageSource();
-                picture.ReadFrom(new Uri(image));
-                var node = new AiImageGenerationNode();
-                node.Generations.Add(new GenerationRecord { Image = { Value = picture } });
-                var graph = new GraphModel();
-                graph.Nodes.Add(node);
-                using (var nodes = new NodeGraphViewModel(graph, editor))
-                {
-                    await asks;
-                    await nodes.Nodes.Single().CompareGenerationsAsync();
-                }
-
-                return node.ActiveGeneration is not null;
-
             case Work.DeleteFile:
                 using (var browser = new FileBrowserTabViewModel(editor))
                 using (var file = new FileSystemItemViewModel(TestShell.Thumbnails, image, isDirectory: false))
@@ -197,42 +176,6 @@ public sealed class WorkOfSeveralWindowsTests
 
         ((FAContentDialog)question).Hide();
         Assert.That(await opening.WaitAsync(s_timeout), Is.Null);
-    }
-
-    // As for a result of the AI, while the folder to start in is looked up.
-    [AvaloniaTest]
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task A_picker_opens_in_the_window_of_its_editor_unless_that_one_has_closed(bool closes)
-    {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, asInApp: true);
-        (MainViewModel other, MainViewModel own) = (windows[0], windows[1]);
-        await TwoMainWindows.OpenProjectAsync(own, TwoMainWindows.WriteProject("own"));
-        var folder = new TaskCompletionSource<IStorageFolder?>();
-        Mock<IStorageProvider> pickers = CreatePickers(windows.WindowOf(own)), otherPickers = CreatePickers(windows.WindowOf(other));
-
-        Task<(AiSaveFileDestination? Destination, IStorageFile? File)> picked = AiDialogStorage.PickSaveDestinationAsync(
-            TwoMainWindows.EditorOf(own), seam: null, static () => new FilePickerSaveOptions(), WellKnownFolder.Pictures,
-            CancellationToken.None);
-        windows.GoTo(other);
-        if (closes)
-            await windows.CloseAsync(own);
-        folder.SetResult(null);
-        await picked.WaitAsync(s_timeout);
-
-        pickers.Verify(provider => provider.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>()),
-            closes ? Times.Never : Times.Once);
-        otherPickers.VerifyNoOtherCalls();
-        Assert.That((await picked).Destination, Is.Null);
-
-        Mock<IStorageProvider> CreatePickers(Window window)
-        {
-            var provider = new Mock<IStorageProvider>();
-            provider.Setup(p => p.TryGetWellKnownFolderAsync(It.IsAny<WellKnownFolder>())).Returns(folder.Task);
-            provider.Setup(p => p.SaveFilePickerAsync(It.IsAny<FilePickerSaveOptions>())).ReturnsAsync((IStorageFile?)null);
-            TestStorageProviderFactory.SetProvider(window, provider.Object);
-            return provider;
-        }
     }
 
     // It opens at what has the focus, and Avalonia has one for the whole app.

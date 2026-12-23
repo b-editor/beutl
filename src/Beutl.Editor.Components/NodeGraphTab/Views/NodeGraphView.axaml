@@ -43,15 +43,6 @@
                         <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.ResetZoom"
                                              Click="ResetZoomClick"
                                              Text="{x:Static lang:Strings.ResetZoomMenu}" />
-                        <ui:FAMenuFlyoutSeparator />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.RunGenerative"
-                                             Click="RunGenerativeClick"
-                                             Text="{x:Static lang:NodeGraphStrings.Generative_RunQueue}"
-                                             IsEnabled="{Binding CanRunGenerative.Value}" />
-                        <ui:FAMenuFlyoutItem usage:UsageTracking.Feature="NodeGraph.StopGenerative"
-                                             Click="StopGenerativeClick"
-                                             Text="{x:Static lang:NodeGraphStrings.Generative_StopQueue}"
-                                             IsVisible="{Binding IsGenerating.Value}" />
                     </ui:FAMenuFlyout>
                 </paz:ZoomBorder.ContextFlyout>
                 <Canvas x:Name="canvas" />

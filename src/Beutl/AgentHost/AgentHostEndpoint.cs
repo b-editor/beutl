@@ -44,7 +44,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private static readonly ILogger s_logger = Log.CreateLogger<AgentHostEndpoint>();
     private readonly ProjectService _projectService;
     private readonly EditorService _editorService;
-    private readonly IAgentAiBackend _aiBackend;
     private readonly AiAgentConfig _config;
     private readonly string? _feedbackTraceId;
     private readonly int _preferredPort;
@@ -66,17 +65,17 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private AgentHostInstanceLease? _instanceRegistration;
     private long _toolsVersion;
 
-    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService, IAgentAiBackend aiBackend,
+    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService,
         string? feedbackTraceId = null)
-        : this(projectService, editorService, aiBackend,
+        : this(projectService, editorService,
             editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig,
             feedbackTraceId: feedbackTraceId)
     {
     }
 
-    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService, IAgentAiBackend aiBackend,
+    internal AgentHostEndpoint(ProjectService projectService, EditorService editorService,
         AiAgentConfig config, string? tokenStoreDirectory = null, string? feedbackTraceId = null)
-        : this(projectService, editorService, aiBackend, DefaultPort, "", config,
+        : this(projectService, editorService, DefaultPort, "", config,
             tokenFactory: () => ResolveToken(config, tokenStoreDirectory), feedbackTraceId: feedbackTraceId)
     {
     }
@@ -92,7 +91,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     internal AgentHostEndpoint(
         ProjectService projectService,
         EditorService editorService,
-        IAgentAiBackend aiBackend,
         int preferredPort,
         string token,
         Func<CancellationToken, Task>? beforeStart = null,
@@ -102,7 +100,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
         : this(
             projectService,
             editorService,
-            aiBackend,
             preferredPort,
             token,
             editorService.AppServices.GetRequiredService<GlobalConfiguration>().AiAgentConfig,
@@ -116,7 +113,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
     private AgentHostEndpoint(
         ProjectService projectService,
         EditorService editorService,
-        IAgentAiBackend aiBackend,
         int preferredPort,
         string token,
         AiAgentConfig config,
@@ -140,7 +136,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
 
         _projectService = projectService;
         _editorService = editorService;
-        _aiBackend = aiBackend;
         _config = config;
         _feedbackTraceId = feedbackTraceId;
         _preferredPort = preferredPort;
@@ -480,9 +475,6 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .AddScoped<IExportObserver>(services => services.GetRequiredService<AgentOutputHost>())
             .AddAgentToolkitRendering()
             .AddSingleton<ProxyTools.JobHistory>()
-            // A job keeps the project it saves its result for busy, even once another project is active.
-            .AddSingleton(_ => new AgentAiJobManager(AgentAiJobManager.ActivityOf(_editorService)))
-            .AddSingleton(_aiBackend)
             .AddSingleton<Beutl.AgentToolkit.Browser.IBrowserDriver>(new EditorBrowserDriver(_editorService));
         if (Encoders is { } encoders)
             builder.Services.AddSingleton(encoders);
@@ -538,8 +530,7 @@ public sealed class AgentHostEndpoint : IAsyncDisposable
             .WithTools<ProxyTools>(toolSerializerOptions)
             .WithTools<Beutl.AgentToolkit.Browser.BrowserTools>(toolSerializerOptions)
             .WithSharedAgentToolkitTools(toolSerializerOptions)
-            .WithAgentToolkitSkills()
-            .WithTools<AgentHostAiTools>(toolSerializerOptions);
+            .WithAgentToolkitSkills();
 
         WebApplication app = builder.Build();
         app.Use(RequireToken);

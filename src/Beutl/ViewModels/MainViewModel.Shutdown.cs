@@ -248,8 +248,8 @@ public partial class MainViewModel
 
         if (isLast)
         {
-            // Windows that closed before this one can still be draining. Their agent threads need the runtime, their
-            // paid-AI work the recovery locks and the API client, so nothing the windows share goes before they are done.
+            // Windows that closed before this one can still be draining. Their agent threads need the runtime, so
+            // nothing the windows share goes before they are done.
             await _app.WaitForOtherWindowsAsync();
             try
             {
@@ -350,18 +350,6 @@ public partial class MainViewModel
 
         if (!isLast)
             return;
-
-        try
-        {
-            // Recovery source publication markers belong to the editor operations
-            // above. Release their cross-process locks only after every tab of every
-            // window has canceled and drained its paid-AI work.
-            _app.DisposeAiRequestRecovery();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to release the recovery of AI requests during shutdown.");
-        }
 
         try
         {

@@ -253,7 +253,7 @@ public sealed class AgentTabPhase2Tests
             File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(root, folder)).FullName, "ignored.txt"), "");
 
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "phase2-test-token",
+            AgentHostTestHelpers.AvailablePort(), "phase2-test-token",
             registryDirectory: Path.Combine(home, "phase2-endpoint"));
         var config = new AiAgentConfig
         {

@@ -13,7 +13,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.ColorScopesTab;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.DockLayoutTab.ViewModels;
@@ -130,11 +129,6 @@ public sealed class WindowCommandsTests
         new("Organize Project Assets", Nothing, ShowsProjectAssets)
         {
             Entry = () => [Strings.File, ProjectAssetsStrings.MenuLabel]
-        },
-        new("an AI page", Nothing, editor => editor.FindToolTab<AiWorkspaceViewModel>(
-            tab => tab.SelectedSection.Value?.Id == AiWorkspaceSection.Jobs) is not null)
-        {
-            PaletteId = "main.openAiJobCenter"
         },
     ];
 
@@ -308,13 +302,13 @@ public sealed class WindowCommandsTests
             }
 
             // An open palette follows.
-            await HeadlessTestHelpers.WaitUntilAsync(() => !IsListedAsEnabled(suspended, "main.openAiJobCenter"), message: "Suspended");
-            Assert.That(IsListedAsEnabled(other, "main.openAiJobCenter"), Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !IsListedAsEnabled(suspended, "editor.toggleMarker"), message: "Suspended");
+            Assert.That(IsListedAsEnabled(other, "editor.toggleMarker"), Is.True);
         }
 
         HeadlessTestHelpers.Settle();
         Assert.That(NeedAnEnabledEditor(suspended).Concat(NeedAnEnabledEditor(other)), Is.All.True);
-        await HeadlessTestHelpers.WaitUntilAsync(() => IsListedAsEnabled(suspended, "main.openAiJobCenter"), message: "Resumed");
+        await HeadlessTestHelpers.WaitUntilAsync(() => IsListedAsEnabled(suspended, "editor.toggleMarker"), message: "Resumed");
     }
 
     [AvaloniaTest]
@@ -1039,7 +1033,7 @@ public sealed class WindowCommandsTests
             Entry(window.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker).Command!,
             Entry(window.Commands, Strings.Scene, Strings.Playback, Strings.ToggleLoop).Command!,
         ];
-        return [.. commands.Select(command => command.CanExecute(null)), CanOpenAiPage(window)];
+        return [.. commands.Select(command => command.CanExecute(null))];
     }
 
     private static bool[] NeedAnEnabledEditor(ICommandWindow window) =>
@@ -1048,11 +1042,7 @@ public sealed class WindowCommandsTests
         Entry(window.Commands, Strings.Scene, Strings.Markers, Strings.ToggleMarker).Command!.CanExecute(null),
         Entry(window.Commands, Strings.Edit, Strings.Delete).EditActionAvailability!.Value.IsEnabled(),
         window.Commands.TabSwitcher.CanOpen,
-        CanOpenAiPage(window),
     ];
-
-    private static bool CanOpenAiPage(ICommandWindow window)
-        => MainViewExtension.Instance.CanRun(window, new ContextCommandExecution("main.openAiJobCenter"));
 
     // Adds a scene to the project and opens its editor, while the main window goes on showing the scene it shows.
     private static Scene AddScene(Project project, string name)

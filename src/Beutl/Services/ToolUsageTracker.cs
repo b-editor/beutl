@@ -1,6 +1,5 @@
 ﻿using System.Reflection;
 using System.Windows.Input;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.AudioVisualizerTab.ViewModels;
 using Beutl.Editor.Components.ColorGradingTab.ViewModels;
 using Beutl.Editor.Components.ColorScopesTab.ViewModels;
@@ -57,17 +56,6 @@ internal sealed class ToolUsageTracker : IDisposable
                 TrackSetting(preview.IsOnionSkinEnabled, nameof(preview.IsOnionSkinEnabled));
                 TrackSetting(preview.Guides.IsEnabled, "IsPreviewGuideEnabled");
                 TrackSetting(preview.IsFrameCacheEnabled, nameof(preview.IsFrameCacheEnabled));
-                break;
-            case AiWorkspaceViewModel ai:
-                var aiCommands = new SerialDisposable().DisposeWith(_subscriptions);
-                ai.SelectedSection.Skip(1).Where(section => section is not null)
-                    .Subscribe(section => RecordSetting("Section", section!.Id.ToString()))
-                    .DisposeWith(_subscriptions);
-                ai.ActiveContent.DistinctUntilChanged().Subscribe(content =>
-                {
-                    aiCommands.Disposable = content is null ? Disposable.Empty
-                        : TrackCommands(content, content.GetType().Name + ".");
-                }).DisposeWith(_subscriptions);
                 break;
             case FileBrowserTabViewModel files:
                 TrackSetting(files.ViewMode, nameof(files.ViewMode));

@@ -117,9 +117,6 @@ public sealed class HtmlRendererInstallStatusTests
                 editorService,
                 endpoint,
                 Observable.Return<AuthenticatedUser?>(null),
-                Observable.Return(AiJobMonitorSnapshot.Empty),
-                CreateJobKinds(),
-                () => { },
                 htmlRendererStatus: renderer);
             Dispatcher.UIThread.RunJobs();
             using (Assert.EnterMultipleScope())
@@ -167,9 +164,6 @@ public sealed class HtmlRendererInstallStatusTests
                 editorService,
                 endpoint,
                 Observable.Return<AuthenticatedUser?>(null),
-                Observable.Return(AiJobMonitorSnapshot.Empty),
-                CreateJobKinds(),
-                () => { },
                 htmlRendererStatus: renderer);
             Dispatcher.UIThread.RunJobs();
             var view = new TitleBarStatusView { DataContext = status, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
@@ -475,17 +469,8 @@ public sealed class HtmlRendererInstallStatusTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications),
             editorService,
-            UnavailableAgentAiBackend.Instance,
             AgentHostEndpoint.DefaultPort,
             "test-token");
         return (editorService, endpoint);
-    }
-
-    private static IAiJobKindRegistry CreateJobKinds()
-    {
-        var jobKinds = new Mock<IAiJobKindRegistry>();
-        jobKinds.Setup(registry => registry.GetStatus(It.IsAny<AiJob>()))
-            .Returns(new AiJobStatusSemantics(isTerminal: true, shouldPoll: false));
-        return jobKinds.Object;
     }
 }

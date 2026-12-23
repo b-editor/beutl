@@ -16,7 +16,6 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Language;
 using Beutl.Pages;
 using Beutl.Pages.SettingsPages;
@@ -885,9 +884,7 @@ public sealed partial class SettingsSyncDialogTests
         return new SettingsDialogViewModel(
             new DialogServices(main.AppServices, environment.Service, environment.Configuration),
             main._beutlClients,
-            TestShell.Extensions,
-            new AiPlanCoordinator(
-                main._beutlClients.GetResource<IAiEntitlementService>(), environment.Configuration.ViewConfig, _ => { }, () => "en"));
+            TestShell.Extensions);
     }
 
     private JsonObject CloudSlots(string key) => _server.Read(Account, Settings)!["values"]![key]!.AsObject();

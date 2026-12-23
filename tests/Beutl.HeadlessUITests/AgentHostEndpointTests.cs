@@ -202,7 +202,6 @@ public sealed class AgentHostEndpointTests
         await TestReset.ResetShellAsync();
         await using var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(), "test-token");
         await endpoint.StartAsync();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -230,7 +229,6 @@ public sealed class AgentHostEndpointTests
         using var release = new ManualResetEventSlim();
         await using var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(), "test-token", _ =>
             {
                 entered.TrySetResult();
@@ -261,7 +259,7 @@ public sealed class AgentHostEndpointTests
             Assert.Inconclusive($"Default port {AgentHostEndpoint.DefaultPort} is already in use.");
         }
 
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance);
+        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices));
 
         try
         {
@@ -312,8 +310,8 @@ public sealed class AgentHostEndpointTests
         var secondConfig = new AiAgentConfig { LiveMcpToken = { Value = "old-snapshot-token" } };
         try
         {
-            await using var first = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance, firstConfig, directory);
-            await using var second = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance, secondConfig, directory);
+            await using var first = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), firstConfig, directory);
+            await using var second = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), secondConfig, directory);
             string firstInstanceId = first.InstanceId;
             await first.StartAsync();
             await second.StartAsync();
@@ -351,7 +349,7 @@ public sealed class AgentHostEndpointTests
         var config = new AiAgentConfig { LiveMcpToken = { Value = "pending-migration-token" } };
         try
         {
-            await using var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance, config, directory);
+            await using var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), config, directory);
             Assert.That(File.Exists(Path.Combine(directory, "live-mcp-token.lock")), Is.False,
                 "Editor construction must not acquire the token store or wait for its lock.");
             endpoint.StartInBackground();
@@ -379,7 +377,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             preferredPort,
             "test-token");
 
@@ -411,7 +408,7 @@ public sealed class AgentHostEndpointTests
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance, preferredPort, "test-token",
+            preferredPort, "test-token",
             createBoundListenSocket: address =>
             {
                 int port = ((IPEndPoint)address).Port;
@@ -446,7 +443,7 @@ public sealed class AgentHostEndpointTests
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance, IPEndPoint.MaxPort - 1, "test-token",
+            IPEndPoint.MaxPort - 1, "test-token",
             createBoundListenSocket: address =>
             {
                 attemptedPorts.Add(((IPEndPoint)address).Port);
@@ -473,7 +470,7 @@ public sealed class AgentHostEndpointTests
         var attemptedPorts = new List<int>();
         await using var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token",
+            AgentHostEndpoint.DefaultPort, "test-token",
             createBoundListenSocket: address =>
             {
                 attemptedPorts.Add(((IPEndPoint)address).Port);
@@ -503,7 +500,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token",
             async token =>
@@ -541,7 +537,7 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_before_start_keeps_the_endpoint_stopped()
     {
         await TestReset.ResetShellAsync();
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance);
+        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices));
 
         // A stop requested before startup must win: StartAsync must not bring the host up afterward.
         _ = endpoint.StopAsync();
@@ -560,7 +556,7 @@ public sealed class AgentHostEndpointTests
     public async Task StopAsync_marks_endpoint_stopped_without_awaiting_host_shutdown()
     {
         await TestReset.ResetShellAsync();
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), UnavailableAgentAiBackend.Instance);
+        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices));
 
         await endpoint.StartAsync();
         _ = endpoint.StopAsync();
@@ -585,7 +581,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token",
             async _ =>
@@ -619,7 +614,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token",
             async _ =>
@@ -649,7 +643,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token");
 
@@ -711,7 +704,6 @@ public sealed class AgentHostEndpointTests
         var endpoint = new AgentHostEndpoint(
             new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
             new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
-            UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token");
 

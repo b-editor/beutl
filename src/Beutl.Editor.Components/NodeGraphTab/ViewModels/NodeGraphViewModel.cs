@@ -5,7 +5,6 @@ using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Logging;
 using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
@@ -19,10 +18,8 @@ namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
 
 public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
 {
-    private static readonly ILogger s_logger = Log.CreateLogger<NodeGraphViewModel>();
     private readonly CompositeDisposable _disposables = [];
     private readonly ReactivePropertySlim<bool> _canEdit = new(true);
-    private CancellationTokenSource? _generativeCts;
 
     public NodeGraphViewModel(GraphModel graph, IEditorContext editorContext)
     {
@@ -33,8 +30,6 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
             .Subscribe(editable => _canEdit.Value = editable)
             .DisposeWith(_disposables);
         _canEdit.DisposeWith(_disposables);
-        // A run stops when the clip gets locked, so it spends no more requests.
-        _canEdit.Where(editable => !editable).Subscribe(_ => CancelGenerative()).DisposeWith(_disposables);
         graph.Nodes.ForEachItem(
                 (idx, item) =>
                 {
@@ -57,14 +52,6 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
                     Nodes.Clear();
                 })
             .DisposeWith(_disposables);
-
-        CanRunGenerative = HasGenerativeNodes
-            .CombineLatest(IsGenerating, CanEdit, (has, running, editable) => has && !running && editable)
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
-        HasGenerativeNodes.Value = ContainsGenerativeNode();
-        // Raised for nodes added or removed inside groups too, which the graph also runs.
-        graph.TopologyChanged += OnTopologyChanged;
 
         graph.AllConnections.ForEachItem(
                 item =>
@@ -101,63 +88,8 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
     // False while the clip holding the graph is locked or recovery keeps its file: the tab is then read-only.
     public IReadOnlyReactiveProperty<bool> CanEdit => _canEdit;
 
-    /// <summary>True while a queue of generative nodes is running.</summary>
-    public ReactivePropertySlim<bool> IsGenerating { get; } = new();
-
-    /// <summary>True when the graph holds at least one AI node.</summary>
-    public ReactivePropertySlim<bool> HasGenerativeNodes { get; } = new();
-
-    /// <summary>Whether "Run AI nodes" can start now.</summary>
-    public ReadOnlyReactivePropertySlim<bool> CanRunGenerative { get; }
-
-    /// <summary>A reason the last queue could not start, for the toolbar.</summary>
-    public ReactivePropertySlim<string?> GenerativeError { get; } = new();
-
-    /// <summary>
-    /// Runs <paramref name="targets"/> (every generative node when null) and the generative
-    /// nodes they depend on. Nodes whose request is unchanged reuse their result unless forced.
-    /// </summary>
-    public async Task RunGenerativeAsync(IReadOnlyCollection<GenerativeNode>? targets, bool force, int variations = 1)
-    {
-        if (IsGenerating.Value || !CanEdit.Value)
-            return;
-        if (EditorContext.GetService<IGenerativeNodeExecutor>() is not { } executor)
-        {
-            GenerativeError.Value = NodeGraphStrings.Generative_ExecutorUnavailable;
-            return;
-        }
-
-        GenerativeError.Value = null;
-        IsGenerating.Value = true;
-        using var cts = new CancellationTokenSource();
-        _generativeCts = cts;
-        try
-        {
-            var runner = new GenerativeGraphRunner(executor, new EditorGenerativeRunHost(EditorContext, CanEdit));
-            await runner.RunAsync(NodeGraph, targets, force, cts.Token, variations);
-        }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            s_logger.LogError(ex, "Failed to run generative nodes.");
-            GenerativeError.Value = NodeGraphStrings.Generative_Failed;
-        }
-        finally
-        {
-            _generativeCts = null;
-            IsGenerating.Value = false;
-        }
-    }
-
-    public void CancelGenerative() => _generativeCts?.Cancel();
-
-    private void OnTopologyChanged(object? sender, EventArgs e)
-        => HasGenerativeNodes.Value = ContainsGenerativeNode();
-
-    private bool ContainsGenerativeNode()
-        => NodeGraph.EnumerateGraphs().SelectMany(graph => graph.Nodes).Any(node => node is GenerativeNode);
+    /// <summary>Why the last group template could not be saved or added, for the toolbar.</summary>
+    public ReactivePropertySlim<string?> TemplateError { get; } = new();
 
     public CoreList<GraphNodeViewModel> Nodes { get; } = [];
 
@@ -218,7 +150,7 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
     {
         if (Templates.Instantiate(template) is not { } group)
         {
-            GenerativeError.Value = NodeGraphStrings.Template_LoadFailed;
+            TemplateError.Value = NodeGraphStrings.Template_LoadFailed;
             return false;
         }
 
@@ -273,8 +205,6 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
 
     public void Dispose()
     {
-        _generativeCts?.Cancel();
-        NodeGraph.TopologyChanged -= OnTopologyChanged;
         foreach (ConnectionViewModel conn in AllConnections)
         {
             conn.Dispose();

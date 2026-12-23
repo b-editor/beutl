@@ -15,7 +15,6 @@ using Beutl.Graphics.Effects;
 using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -25,7 +24,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
 
-public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable, IPropertyEditorContextVisitor, IServiceProvider, IPropertyEditorControlHost
+public sealed class GraphNodeViewModel : IDisposable, IJsonSerializable, IPropertyEditorContextVisitor, IServiceProvider, IPropertyEditorControlHost
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly string _defaultName;
@@ -39,10 +38,7 @@ public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable,
         _editingStage = ((IHierarchical)node).HierarchicalChildren.OfType<FilterEffect>()
             .FirstOrDefault(static effect => effect is IEditingStageProvider);
         EditorContext = nodeGraphViewModel.EditorContext;
-        ShowDialogAsync = dialog => dialog.ShowForEditorAsync(EditorContext);
         NodeGraphViewModel = nodeGraphViewModel;
-        if (node is GenerativeNode generative)
-            generative.LoadActivePreview(ExtensionGuard.FindService<DecoderRegistry>(EditorContext));
         Type nodeType = node.GetType();
         if (GraphNodeRegistry.FindItem(nodeType) is { } regItem)
         {
@@ -150,8 +146,6 @@ public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable,
 
     public ReactiveCommand ResetSize { get; }
 
-    public bool IsGenerative => GraphNode is GenerativeNode;
-
     public bool IsGroup => GraphNode is GroupNode;
 
     public bool HasEditingStage => _editingStage is not null;
@@ -177,12 +171,9 @@ public sealed partial class GraphNodeViewModel : IDisposable, IJsonSerializable,
         {
         }
 
-        NodeGraphViewModel.GenerativeError.Value = saved is null ? NodeGraphStrings.Template_SaveFailed : null;
+        NodeGraphViewModel.TemplateError.Value = saved is null ? NodeGraphStrings.Template_SaveFailed : null;
         return saved;
     }
-
-    /// <summary>Shows the compare dialog; replaced in tests.</summary>
-    internal Func<FluentAvalonia.UI.Controls.FAContentDialog, Task<FluentAvalonia.UI.Controls.FAContentDialogResult>> ShowDialogAsync { get; set; }
 
     public CoreList<NodeMemberViewModel> Items { get; } = [];
 

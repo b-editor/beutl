@@ -43,7 +43,7 @@ internal sealed partial class EditorWorkspace : IOutputOperationLeaseProvider, I
     internal string? ProjectFile { get; }
 
     // The work running for the project's session: outputs, reservations, slow lifecycle work, auto-saves, version
-    // control, AI generations, agents and playback each hold a lease while they run.
+    // control, agents and playback each hold a lease while they run.
     internal SessionActivityTracker Activity { get; }
 
     private readonly ReactivePropertySlim<Project?> _project = new();

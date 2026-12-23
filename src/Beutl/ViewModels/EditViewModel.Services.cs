@@ -4,12 +4,10 @@ using Beutl.Editor.Components.FileBrowserTab.Services;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors;
-using Beutl.Editor.Services.AI;
 using Beutl.Editor.VersionControl;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.Models;
-using Beutl.NodeGraph.Generative;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,9 +20,6 @@ namespace Beutl.ViewModels;
 public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivityHost, IEditorWindowHost
 {
     private readonly EditorServiceRegistry _services;
-    private IGenerativeNodeExecutor? _generativeNodeExecutor;
-    private IGenerativeModelCatalog? _generativeModelCatalog;
-    private IGenerativePromptLibrary? _generativePromptLibrary;
 
     public object? GetService(Type serviceType) => _services.GetService(serviceType);
 
@@ -58,19 +53,16 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<Beutl.Editor.Components.WebBrowserTab.IBrowserSettingsHost>(() => EditorService.BrowserSettingsHost)
         .Add<Beutl.Editor.Components.FileBrowserTab.FileBrowserStorageProviderRegistry>(() => EditorService.StorageProviders)
         .Add<Beutl.Editor.Components.FileBrowserTab.IProjectAssetHost>(() => Workspace.ProjectAssets)
-        .Add<Beutl.Editor.Components.AiWorkspaceTab.IAiWorkspaceHost>(() => EditorService.AiWorkspaceHost)
         .Add<Beutl.Editor.Components.AgentTab.IAgentWorkspaceHost>(() => EditorService.AgentWorkspaceHost)
         .Add<Scene>(() => Scene)
         .Add<EditViewModel>(() => this)
         .Add<IEditorContext>(() => this)
         .Add<ISavableEditorContext>(() => this)
         .Add<IUndoRedoEditorContext>(() => this)
-        .Add<IAiJobResultEditorContext>(() => this)
         .Add<IPreviewRenderQuality>(() => this)
         .Add<IFrameCacheInvalidator>(() => this)
         .Add<IHistoryNavigator>(() => this)
         .Add<HistoryManager>(() => HistoryManager)
-        .Add<EditedElements>(() => _unsavedElements)
         .Add<AutoSaveService>(() => _autoSaveService)
         .Add<IProjectVersionControlService>(() => Workspace.ProjectVersionControlService.Value)
         .Add<IReadOnlyReactiveProperty<IProjectVersionControlService?>>(() => Workspace.ProjectVersionControlService)
@@ -109,11 +101,6 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .Add<IProxyJobQueue>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.QueueFacade)
         .Add<ProxyEvictionService>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.EvictionService)
         .Add<IProxyStoreCapInfo>(() => EditorService.AppServices.GetService<ProxyMediaServices>()?.CapInfoFacade)
-        // The API clients are reached through the view model of the main window that has this editor, as for the AI tool
-        // tabs. It also keeps the project busy while a node generates, which another window would do for one of its own.
-        .Add<IGenerativePromptLibrary>(() => _generativePromptLibrary ??= MainWindow?.CreateGenerativePromptLibrary())
-        .Add<IGenerativeModelCatalog>(() => _generativeModelCatalog ??= MainWindow?.CreateGenerativeModelCatalog())
-        .Add<IGenerativeNodeExecutor>(() => _generativeNodeExecutor ??= MainWindow?.CreateGenerativeNodeExecutor(Scene))
         .AddOwned<ISceneTimeRangeService>(() => new SceneTimeRangeService(HistoryManager))
         .AddOwned<IElementResizeService>(() => new ElementResizeService(HistoryManager, this.GetRequiredService<GlobalConfiguration>().EditorConfig, this.GetRequiredService<DecoderRegistry>()))
         .AddOwned<IElementSlipService>(() => new ElementSlipService(HistoryManager, this.GetRequiredService<DecoderRegistry>()))
@@ -146,8 +133,6 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
         .AddOwned<IElementObjectService>(() => new ElementObjectService(HistoryManager))
         .AddOwned<IPropertyEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertyEditorFactoryAdapter(ExtensionProvider))
         .AddOwned<IPropertiesEditorFactory>(() => new Beutl.Editor.Components.PropertyEditors.Services.PropertiesEditorFactoryImpl(ExtensionProvider));
-
-    private MainViewModel? MainWindow => EditorService.Window?.DataContext as MainViewModel;
 
     private ElementNudgeService CreateNudgeService()
     {

@@ -1,6 +1,5 @@
 ﻿using System.Runtime.InteropServices;
 using System.Windows.Input;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.ViewModels;
 
 namespace Beutl.Services.PrimitiveImpls;
@@ -61,12 +60,6 @@ public class MainViewExtension : ViewExtension
             (commands, interaction) => commands.OpenRecentFileAsync(interaction)),
         Palette("main.changeTheme", Strings.ChangeTheme,
             _ => ThemeRegistry.Enumerate().Count > 1, (commands, interaction) => commands.ChangeThemeAsync(interaction)),
-        OpenAiPage("main.openAiImageGeneration", Strings.AiImageGeneration, AiWorkspaceSection.ImageGeneration),
-        OpenAiPage("main.openAiImageEdit", Strings.AiImageEdit, AiWorkspaceSection.ImageEdit),
-        OpenAiPage("main.openAiVideoGeneration", Strings.AiVideoGeneration, AiWorkspaceSection.VideoGeneration),
-        OpenAiPage("main.openAiVideoEditing", Strings.AiVideoEditing, AiWorkspaceSection.VideoEditing),
-        OpenAiPage("main.openAiSubtitles", Strings.AiSubtitle, AiWorkspaceSection.Subtitles),
-        OpenAiPage("main.openAiJobCenter", Strings.AiJobCenter, AiWorkspaceSection.Jobs),
         Menu("main.enableVersionControl", Strings.VersionControl_Enable, "", [],
             menuBar => menuBar.EnableVersionControl),
         new ContextCommandDefinition<ICommandWindow>("main.commitVersion", Strings.VersionControl_Commit, "", [])
@@ -143,15 +136,6 @@ public class MainViewExtension : ViewExtension
         {
             CanExecuteOn = (window, _) => command(window.Commands.MenuBar).CanExecute(null),
             ExecuteOnAsync = (window, _) => MenuBarViewModel.ExecuteCommandAsync(command(window.Commands.MenuBar))
-        };
-
-    private static ContextCommandDefinition<ICommandWindow> OpenAiPage(string id, string displayName, AiWorkspaceSection section)
-        => new(id, displayName, "", [])
-        {
-            CanExecuteOn = (window, _) => window.Commands.EnabledSceneEditor is not null,
-            ExecuteOnAsync = (window, _) => window.Commands.EnabledSceneEditor is { } editor
-                ? window.Commands.Main.OpenAiWorkspaceAsync(section, editor)
-                : Task.CompletedTask
         };
 
     // Palette-only: it asks for its argument, so it has no default gesture.

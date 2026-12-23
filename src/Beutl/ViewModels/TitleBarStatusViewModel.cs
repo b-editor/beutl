@@ -27,7 +27,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private readonly RunningOutputRows _runningOutputs = new();
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
-    private readonly Action _openAiJobCenter;
     private readonly Action? _openAppUpdate;
     private DispatcherTimer? _refreshTimer;
     private bool _graphicsRequested;
@@ -38,9 +37,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
         EditorService editorService,
         AgentHostEndpoint agentHostEndpoint,
         IObservable<AuthenticatedUser?> authenticatedUser,
-        IObservable<AiJobMonitorSnapshot> aiJobs,
-        IAiJobKindRegistry aiJobKinds,
-        Action openAiJobCenter,
         IObservable<AppUpdateStatus>? appUpdateStatus = null,
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
@@ -49,16 +45,9 @@ public sealed class TitleBarStatusViewModel : IDisposable
         _openAppUpdate = openAppUpdate;
         _editorService = editorService;
         _agentHostEndpoint = agentHostEndpoint;
-        _openAiJobCenter = openAiJobCenter;
 
         // The sources publish from background threads, so every one is moved to the UI thread here.
         IsRunningStartupTasks = isRunningStartupTasks
-            .ObserveOnUIDispatcher()
-            .ToReadOnlyReactivePropertySlim()
-            .DisposeWith(_disposables);
-
-        RunningAiJobCount = aiJobs
-            .Select(snapshot => CountRunningJobs(snapshot, aiJobKinds))
             .ObserveOnUIDispatcher()
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
@@ -103,7 +92,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         Activities = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, ListActivities)
+            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, ListActivities)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -125,7 +114,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         ToolTip = IsRunningStartupTasks
-            .CombineLatest(RunningAiJobCount, RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, BuildToolTip)
+            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, BuildToolTip)
             .ToReadOnlyReactivePropertySlim(StatusStrings.Title)
             .DisposeWith(_disposables);
 
@@ -135,7 +124,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
         OutputsText = RunningCountText(RunningOutputCount);
-        AiJobsText = RunningCountText(RunningAiJobCount);
         AgentsText = RunningCountText(RunningAgentCount);
 
         HasRunningOutputs = RunningOutputCount
@@ -171,8 +159,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<bool> IsRunningStartupTasks { get; }
 
-    public ReadOnlyReactivePropertySlim<int> RunningAiJobCount { get; }
-
     public ReadOnlyReactivePropertySlim<int> RunningAgentCount { get; }
 
     public ReadOnlyReactivePropertySlim<int> RunningOutputCount { get; }
@@ -186,8 +172,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
     public ReadOnlyReactivePropertySlim<string> StartupText { get; }
 
     public ReadOnlyReactivePropertySlim<string> OutputsText { get; }
-
-    public ReadOnlyReactivePropertySlim<string> AiJobsText { get; }
 
     public ReadOnlyReactivePropertySlim<string> AgentsText { get; }
 
@@ -235,11 +219,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
     public void OnPopupClosed()
     {
         _refreshTimer?.Stop();
-    }
-
-    public void OpenAiJobCenter()
-    {
-        _openAiJobCenter();
     }
 
     public void OpenAppUpdate()
@@ -361,7 +340,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .DisposeWith(_disposables);
 
     private static string BuildToolTip(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update,
+        bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
         HtmlRendererStatus htmlRenderer)
     {
         List<string> lines = [StatusStrings.Title];
@@ -369,8 +348,6 @@ public sealed class TitleBarStatusViewModel : IDisposable
             lines.Add(Strings.RunningStartupTasks);
         if (runningOutputs > 0)
             lines.Add($"{Strings.Output}: {string.Format(StatusStrings.RunningCount, runningOutputs)}");
-        if (runningAiJobs > 0)
-            lines.Add($"{Strings.AiJobCenter}: {string.Format(StatusStrings.RunningCount, runningAiJobs)}");
         if (runningAgents > 0)
             lines.Add($"{AgentStrings.Title}: {string.Format(StatusStrings.RunningCount, runningAgents)}");
         if (update.IsActive)
@@ -382,7 +359,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
     }
 
     private static TitleBarActivities ListActivities(
-        bool runningStartupTasks, int runningAiJobs, int runningAgents, int runningOutputs, AppUpdateStatus update,
+        bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
         HtmlRendererStatus htmlRenderer)
     {
         var activities = TitleBarActivities.None;
@@ -390,30 +367,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
             activities |= TitleBarActivities.Startup;
         if (runningOutputs > 0)
             activities |= TitleBarActivities.Output;
-        if (runningAiJobs > 0 || runningAgents > 0)
-            activities |= TitleBarActivities.AiJob;
+        if (runningAgents > 0)
+            activities |= TitleBarActivities.Agent;
         if (update.IsBusy)
             activities |= TitleBarActivities.Update;
         if (htmlRenderer.IsBusy)
             activities |= TitleBarActivities.HtmlRenderer;
 
         return activities;
-    }
-
-    private static int CountRunningJobs(AiJobMonitorSnapshot snapshot, IAiJobKindRegistry jobKinds)
-    {
-        return snapshot.Jobs.Count(job =>
-        {
-            try
-            {
-                return jobKinds.GetStatus(job).ShouldPoll;
-            }
-            catch
-            {
-                // A job whose status cannot be resolved is not known to be running.
-                return false;
-            }
-        });
     }
 
     private sealed record GraphicsStatus(

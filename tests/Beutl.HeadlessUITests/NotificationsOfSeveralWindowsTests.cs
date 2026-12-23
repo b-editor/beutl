@@ -6,7 +6,6 @@ using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Api.Services;
 using Beutl.Controls;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Language;
 using Beutl.Services;
 using Beutl.Testing.Headless;
@@ -131,92 +130,6 @@ public sealed class NotificationsOfSeveralWindowsTests
         await HeadlessTestHelpers.WaitUntilAsync(() => failed.Count == 2, s_timeout, "A notification is lost.");
         Assert.That(failed, Is.EquivalentTo(new[] { "project", "application" }));
     }
-
-    // It is not known when the notification is made.
-    [AvaloniaTest]
-    public async Task The_action_of_a_notification_of_the_application_acts_in_the_window_used_last_by_then()
-    {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true, asInApp: true);
-        (MainViewModel first, MainViewModel second) = (windows[0], windows[1]);
-        await TwoMainWindows.OpenProjectAsync(first, TwoMainWindows.WriteProject("first"));
-        await TwoMainWindows.OpenProjectAsync(second, TwoMainWindows.WriteProject("second"));
-        windows.GoTo(first);
-        Button open = await FinishJobAsync(windows, first);
-
-        windows.GoTo(second);
-        open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        HeadlessTestHelpers.Settle();
-
-        Assert.That(ShowsJobCenter(second), Is.True);
-        Assert.That(ShowsJobCenter(first), Is.False);
-    }
-
-    // The job center is a tool of a scene's editor.
-    [AvaloniaTest]
-    public async Task A_window_on_the_start_screen_leaves_the_job_center_to_the_one_used_before_it()
-    {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(3, withViews: true, asInApp: true);
-        (MainViewModel first, MainViewModel second, MainViewModel onStartScreen) = (windows[0], windows[1], windows[2]);
-        await TwoMainWindows.OpenProjectAsync(first, TwoMainWindows.WriteProject("first"));
-        await TwoMainWindows.OpenProjectAsync(second, TwoMainWindows.WriteProject("second"));
-        windows.GoTo(first);
-        windows.GoTo(second);
-        windows.GoTo(onStartScreen);
-        Button open = await FinishJobAsync(windows, onStartScreen);
-
-        open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        HeadlessTestHelpers.Settle();
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(ShowsJobCenter(second), Is.True);
-            Assert.That(ShowsJobCenter(first), Is.False);
-            Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(second), "It comes to the front.");
-        });
-    }
-
-    [AvaloniaTest]
-    public async Task The_status_of_a_window_on_the_start_screen_opens_the_job_center_in_another_one()
-    {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2, withViews: true, asInApp: true);
-        (MainViewModel withScene, MainViewModel onStartScreen) = (windows[0], windows[1]);
-        onStartScreen.Status.OpenAiJobCenter();
-        Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(onStartScreen), "No window shows a scene.");
-        await TwoMainWindows.OpenProjectAsync(withScene, TwoMainWindows.WriteProject("scene"));
-        windows.GoTo(onStartScreen);
-
-        onStartScreen.Status.OpenAiJobCenter();
-        HeadlessTestHelpers.Settle();
-
-        Assert.That(ShowsJobCenter(withScene), Is.True);
-        Assert.That(windows.Runtime.LastUsedWindow, Is.SameAs(withScene));
-    }
-
-    // Ends a job, and returns the button of its notification in window.
-    private static async Task<Button> FinishJobAsync(ShownMainWindows windows, MainViewModel window)
-    {
-        AppRuntime runtime = windows.Runtime;
-        var running = new AiJob(new AiJobId("job"), AiJobKinds.Video, AiJobStatuses.Running,
-            null, null, null, null, false, DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
-        runtime.AiJobCompletionNotifier.ProcessSnapshot(new AiJobMonitorSnapshot([running], null, false, null));
-        runtime.AiJobCompletionNotifier.ProcessSnapshot(
-            new AiJobMonitorSnapshot([running with { Status = AiJobStatuses.Succeeded }], null, false, null));
-        Button? button = null;
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            button = MainWindows.FindMainView(windows.WindowOf(window))!.NotificationPanel.Children.OfType<FAInfoBar>()
-                .Select(bar => bar.ActionButton).OfType<Panel>()
-                .SelectMany(panel => panel.Children).OfType<Button>()
-                .FirstOrDefault(action => Equals(action.Content, Strings.AiJobCenter));
-            return button is not null;
-        }, s_timeout, "The notification of the job is missing.");
-        return button!;
-    }
-
-    private static bool ShowsJobCenter(MainViewModel window)
-        => window.EditorService.SelectedTabItem.Value?.Context.Value is EditViewModel editor
-           && editor.FindToolTab<AiWorkspaceViewModel>(tab => tab.SelectedSection.Value?.Id == AiWorkspaceSection.Jobs) is not null;
 
     private static Task WaitForAsync(ShownMainWindows windows, MainViewModel window, string title)
         => HeadlessTestHelpers.WaitUntilAsync(

@@ -1,20 +1,15 @@
-﻿using System.Reactive.Subjects;
-using Avalonia.Headless.NUnit;
+﻿using Avalonia.Headless.NUnit;
 using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Api.Services;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Editor.Services;
 using Beutl.Editor.VersionControl;
 using Beutl.Extensibility;
-using Beutl.NodeGraph.Generative;
 using Beutl.ProjectSystem;
 using Beutl.Services;
-using Beutl.Services.AI;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,46 +87,6 @@ public sealed class SessionActivityTrackerTests
             Assert.That(idled, Is.EqualTo(1));
         });
         Assert.Throws<ArgumentOutOfRangeException>(() => tracker.Begin((SessionActivityKind)int.MaxValue));
-    }
-
-    [AvaloniaTest]
-    public void A_hold_follows_its_flag_and_ends_when_the_flag_completes_fails_or_is_dropped()
-    {
-        var tracker = new SessionActivityTracker();
-
-        var completing = new Subject<bool>();
-        tracker.HoldWhile(completing, SessionActivityKind.AiGeneration);
-        completing.OnNext(true);
-        completing.OnNext(true);
-        Assert.That(tracker.CountOf(SessionActivityKind.AiGeneration), Is.EqualTo(1), "A flag set twice holds one lease.");
-        completing.OnNext(false);
-        Assert.That(tracker.HasActiveLeases, Is.False);
-        completing.OnNext(true);
-        Assert.That(tracker.HasActiveLeases, Is.True);
-        completing.OnCompleted();
-        Assert.That(tracker.HasActiveLeases, Is.False, "A flag that completes while set ends its hold.");
-
-        var failing = new Subject<bool>();
-        tracker.HoldWhile(failing, SessionActivityKind.AiGeneration);
-        failing.OnNext(true);
-        failing.OnError(new InvalidOperationException());
-        Assert.That(tracker.HasActiveLeases, Is.False, "A flag that fails ends its hold.");
-
-        var dropped = new BehaviorSubject<bool>(true);
-        IDisposable hold = tracker.HoldWhile(dropped, SessionActivityKind.AiGeneration);
-        Assert.That(tracker.HasActiveLeases, Is.True, "A flag already set holds at once.");
-        hold.Dispose();
-        dropped.OnNext(false);
-        dropped.OnNext(true);
-        Assert.Multiple(() =>
-        {
-            Assert.That(tracker.HasActiveLeases, Is.False, "A dropped hold no longer follows its flag.");
-            Assert.That(dropped.HasObservers, Is.False);
-        });
-
-        // An observable that completes while it is subscribed leaves nothing behind.
-        tracker.HoldWhile(System.Reactive.Linq.Observable.Return(true), SessionActivityKind.AiGeneration);
-        Assert.That(tracker.HasActiveLeases, Is.False);
     }
 
     [AvaloniaTest]
@@ -361,68 +316,6 @@ public sealed class SessionActivityTrackerTests
     }
 
     [AvaloniaTest]
-    public async Task An_ai_page_keeps_its_editors_session_busy_while_it_runs()
-    {
-        try
-        {
-            (_, _, EditViewModel editor) = await TestShell.OpenNewSceneAsync("activity-ai");
-            SessionActivityTracker activity = editor.Workspace.Activity;
-            AiImageGenerationDialogViewModel page = TestShell.MainViewModel.CreateAiImageGenerationToolViewModel(editor);
-
-            page.IsGenerating.Value = true;
-            AssertBusyWith(activity, SessionActivityKind.AiGeneration);
-            page.IsGenerating.Value = false;
-            Assert.That(activity.CountOf(SessionActivityKind.AiGeneration), Is.Zero);
-
-            page.IsGenerating.Value = true;
-            await page.DisposeAsync();
-            Assert.That(activity.CountOf(SessionActivityKind.AiGeneration), Is.Zero, "A page disposed mid-run ends its lease.");
-        }
-        finally
-        {
-            await TestReset.ResetShellAsync();
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task An_agent_ai_job_keeps_the_session_busy_until_it_finishes_fails_or_is_canceled()
-    {
-        var tracker = new SessionActivityTracker();
-        using var jobs = new AgentAiJobManager(_ => tracker.Begin(SessionActivityKind.AgentAiJob));
-
-        var finish = new TaskCompletionSource<AgentAiJobOutput>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var key = new AgentAiRequestKey("account", "generate_image", "prompt");
-        (AgentAiJobManager.Job job, bool started) = jobs.GetOrStart("generate_image", (_, _) => finish.Task, null, key);
-        Assert.That(started, Is.True);
-        (_, bool replayed) = jobs.GetOrStart("generate_image", (_, _) => finish.Task, null, key);
-        Assert.Multiple(() =>
-        {
-            Assert.That(replayed, Is.False);
-            Assert.That(tracker.CountOf(SessionActivityKind.AgentAiJob), Is.EqualTo(1), "A replayed request takes no lease.");
-        });
-        finish.SetResult(new AgentAiJobOutput(null, null, null, null));
-        await job.Task!.WaitAsync(s_timeout);
-        Assert.That(tracker.HasActiveLeases, Is.False);
-
-        string failed = jobs.GetOrStart("generate_image", (_, _) => Task.FromException<AgentAiJobOutput>(new InvalidOperationException()), null, null).Job.Id;
-        await jobs.WaitAsync(failed, s_timeout, CancellationToken.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
-
-        string canceled = jobs.GetOrStart("generate_image", async (_, token) =>
-        {
-            await Task.Delay(Timeout.InfiniteTimeSpan, token);
-            return new AgentAiJobOutput(null, null, null, null);
-        }, null, null).Job.Id;
-        Assert.That(tracker.HasActiveLeases, Is.True);
-        Assert.That(jobs.Cancel(canceled), Is.True);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !tracker.HasActiveLeases, s_timeout);
-
-        jobs.Dispose();
-        Assert.Throws<ObjectDisposedException>(() => jobs.GetOrStart("generate_image", (_, _) => finish.Task, null, null));
-        Assert.That(tracker.HasActiveLeases, Is.False, "A job refused after disposal ends its lease.");
-    }
-
-    [AvaloniaTest]
     public async Task A_running_agent_thread_keeps_its_projects_session_busy()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -563,64 +456,6 @@ public sealed class SessionActivityTrackerTests
             await TestShell.Editor.CloseTabItem(TestShell.Editor.SelectedTabItem.Value!, saveChanges: false);
             await scan.WaitAsync(s_timeout);
             Assert.That(activity.CountOf(SessionActivityKind.MediaFingerprints), Is.Zero, "A canceled scan ends its lease.");
-        }
-        finally
-        {
-            await TestReset.ResetShellAsync();
-        }
-    }
-
-    [AvaloniaTest]
-    public async Task A_node_graph_generation_keeps_the_session_busy_until_it_ends()
-    {
-        var tracker = new SessionActivityTracker();
-        var catalog = new Moq.Mock<IAiModelCatalogService>();
-        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        catalog.Setup(service => service.GetAsync(Moq.It.IsAny<CancellationToken>()))
-            .Returns(async (CancellationToken token) =>
-            {
-                loading.TrySetResult();
-                await Task.Delay(Timeout.InfiniteTimeSpan, token);
-                return AiModelCatalog.Empty;
-            });
-        var executor = new AiGenerativeNodeExecutor(
-            new Scene(64, 64, "generative"),
-            new AiGenerativeModelCatalog(catalog.Object, Moq.Mock.Of<IAiEntitlementService>()),
-            Moq.Mock.Of<IAiImageGenerationService>(), Moq.Mock.Of<IAiOperationAvailabilityService>(),
-            Moq.Mock.Of<IAuthenticatedContentService>(), Moq.Mock.Of<IGenerativePromptLibrary>(),
-            Moq.Mock.Of<IAiImageEditingService>(), Moq.Mock.Of<IAiVideoService>(), Moq.Mock.Of<IAiJobKindRegistry>(),
-            TestShell.Decoders)
-        {
-            BeginActivity = () => tracker.Begin(SessionActivityKind.AiGeneration),
-        };
-        var request = new AiImageGenerationNodeRequest("image.generate")
-        {
-            Prompt = "a cat",
-            AspectRatio = "1:1",
-            RequestKeySeed = Guid.NewGuid().ToString("N"),
-            ParameterFingerprint = "p",
-        };
-
-        using var cancellation = new CancellationTokenSource();
-        Task<GenerativeExecutionResult> run = executor.ExecuteAsync(request, new Progress<GenerativeProgress>(), cancellation.Token);
-        await loading.Task.WaitAsync(s_timeout);
-        Assert.That(tracker.CountOf(SessionActivityKind.AiGeneration), Is.EqualTo(1));
-
-        await cancellation.CancelAsync();
-        await Assert.CatchAsync<OperationCanceledException>(() => run.WaitAsync(s_timeout));
-        Assert.That(tracker.HasActiveLeases, Is.False, "A canceled generation ends its lease.");
-    }
-
-    [AvaloniaTest]
-    public async Task The_app_leases_a_node_graph_generation_on_its_scenes_project()
-    {
-        try
-        {
-            (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("activity-node-wiring");
-            var executor = (AiGenerativeNodeExecutor)TestShell.MainViewModel.CreateGenerativeNodeExecutor(scene);
-            using (executor.BeginActivity!())
-                AssertBusyWith(editor.Workspace.Activity, SessionActivityKind.AiGeneration);
-            Assert.That(editor.Workspace.Activity.CountOf(SessionActivityKind.AiGeneration), Is.Zero);
         }
         finally
         {

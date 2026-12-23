@@ -21,7 +21,7 @@ public sealed class TitleBarActivityIndicatorTests
     {
         var indicator = new TitleBarActivityIndicator
         {
-            Activities = TitleBarActivities.Startup | TitleBarActivities.Output | TitleBarActivities.AiJob,
+            Activities = TitleBarActivities.Startup | TitleBarActivities.Output | TitleBarActivities.Agent,
         };
 
         indicator.Advance(0);
@@ -30,7 +30,7 @@ public sealed class TitleBarActivityIndicatorTests
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Output));
         // Each turn is checked a little after it is due, as a frame would see it.
         indicator.Advance(Turn + 0.01);
-        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.AiJob));
+        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Agent));
         indicator.Advance((2 * Turn) + 0.02);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Startup));
         indicator.Advance((3 * Turn) + 0.03);
@@ -42,7 +42,7 @@ public sealed class TitleBarActivityIndicatorTests
     {
         var indicator = new TitleBarActivityIndicator
         {
-            Activities = TitleBarActivities.Update | TitleBarActivities.HtmlRenderer | TitleBarActivities.AiJob,
+            Activities = TitleBarActivities.Update | TitleBarActivities.HtmlRenderer | TitleBarActivities.Agent,
             UpdateProgress = 0.9,
             RendererProgress = 0.2,
         };
@@ -52,7 +52,7 @@ public sealed class TitleBarActivityIndicatorTests
         indicator.Advance(Turn + 0.01);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.HtmlRenderer));
         indicator.Advance((2 * Turn) + 0.02);
-        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.AiJob));
+        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Agent));
     }
 
     [AvaloniaTest]
@@ -60,14 +60,14 @@ public sealed class TitleBarActivityIndicatorTests
     {
         var indicator = new TitleBarActivityIndicator
         {
-            Activities = TitleBarActivities.Output | TitleBarActivities.AiJob,
+            Activities = TitleBarActivities.Output | TitleBarActivities.Agent,
         };
         indicator.Advance(0);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Output));
 
-        indicator.Activities = TitleBarActivities.AiJob;
+        indicator.Activities = TitleBarActivities.Agent;
         indicator.Advance(0.5);
-        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.AiJob));
+        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Agent));
 
         indicator.Activities = TitleBarActivities.None;
         indicator.Advance(1);
@@ -86,15 +86,15 @@ public sealed class TitleBarActivityIndicatorTests
     {
         var indicator = new TitleBarActivityIndicator
         {
-            Activities = TitleBarActivities.Output | TitleBarActivities.Update | TitleBarActivities.AiJob,
+            Activities = TitleBarActivities.Output | TitleBarActivities.Update | TitleBarActivities.Agent,
         };
         indicator.Advance(0);
         indicator.Advance(Turn + 0.01);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Update));
 
-        indicator.Activities = TitleBarActivities.Output | TitleBarActivities.AiJob;
+        indicator.Activities = TitleBarActivities.Output | TitleBarActivities.Agent;
         indicator.Advance(Turn + 0.5);
-        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.AiJob), "output already had its turn");
+        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Agent), "output already had its turn");
     }
 
     [AvaloniaTest]
@@ -143,7 +143,7 @@ public sealed class TitleBarActivityIndicatorTests
             ("startup", TitleBarActivities.Startup, null, false),
             ("output", TitleBarActivities.Output, null, false),
             ("output at 40%", TitleBarActivities.Output, 0.4, false),
-            ("AI job", TitleBarActivities.AiJob, null, false),
+            ("AI job", TitleBarActivities.Agent, null, false),
             ("download of unknown size", TitleBarActivities.Update, null, false),
             ("download at 40%", TitleBarActivities.Update, 0.4, false),
             ("install", TitleBarActivities.Update, null, true),
@@ -257,14 +257,14 @@ public sealed class TitleBarActivityIndicatorTests
             ("output", TitleBarActivities.Output, null, false, 0.5, 0.33),
             ("output-40", TitleBarActivities.Output, 0.4, false, 0.5, 0.2),
             ("output-100", TitleBarActivities.Output, 1, false, 0.5, 0.2),
-            ("ai", TitleBarActivities.AiJob, null, false, 0.5, 0.2),
+            ("agent", TitleBarActivities.Agent, null, false, 0.5, 0.2),
             ("update", TitleBarActivities.Update, null, false, 0.5, 0.15),
             ("update-40", TitleBarActivities.Update, 0.4, false, 0.5, 0.2),
             ("installing", TitleBarActivities.Update, null, true, 0.5, 0.2),
             ("renderer", TitleBarActivities.HtmlRenderer, null, false, 0.5, 0.15),
             ("renderer-40", TitleBarActivities.HtmlRenderer, 0.4, false, 0.5, 0.2),
             ("renderer-85", TitleBarActivities.HtmlRenderer, 0.85, false, 0.5, 0.2),
-            ("handover", TitleBarActivities.Output | TitleBarActivities.AiJob, null, false, Turn - 0.1, 0.06),
+            ("handover", TitleBarActivities.Output | TitleBarActivities.Agent, null, false, Turn - 0.1, 0.06),
         ];
         const int columns = 8;
         var cells = new List<(TitleBarActivityIndicator Indicator, double Time)>();

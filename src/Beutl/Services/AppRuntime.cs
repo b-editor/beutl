@@ -6,15 +6,12 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
-using Beutl.Editor.Services.AI;
 using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Models;
-using Beutl.Services.AI;
 using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
@@ -25,7 +22,7 @@ using Reactive.Bindings;
 namespace Beutl.Services;
 
 // What Beutl runs once per process, however many main windows are open: the ledger of their projects, the account and
-// its API client, the extensions, settings sync, the AI jobs, the agent runtime, which window the user is in
+// its API client, the extensions, settings sync, the agent runtime, which window the user is in
 // (AppRuntime.Windows.cs), the exit that closes the windows (AppRuntime.Exit.cs), and what Beutl does on its way out
 // (AppRuntime.Shutdown.cs). App makes it before the first main window, and MainViewModel, which owns what belongs to one
 // window, is given it.
@@ -58,21 +55,7 @@ internal sealed partial class AppRuntime
             objectTemplates.FindByBaseType(
                 typeof(Beutl.Graphics.Drawable)),
             CaptionPresentationDefaults.ElementFactory);
-        AiJobResultHandlers = BuiltInAiJobResultCapabilities.CreateRegistry();
         ApiApplication = new BeutlApiApplication(_authHttpClient, ExtensionProvider, Configuration.ViewConfig, Configuration.UpdateConfig, AppServices);
-        AiRequestRecoveryContext = new AiRequestRecoveryContext(
-            new FileAiRequestKeyMap(Path.Combine(
-                BeutlEnvironment.GetHomeDirectoryPath(),
-                "ai")),
-            () => ApiApplication.AuthenticatedUser.Value is { } user
-                ? new AiAuthenticatedRequestIdentity(user.Profile.Id, user)
-                : null,
-            ApiApplication.AuthenticatedUser.Select<AuthenticatedUser?, AiAuthenticatedRequestIdentity?>
-                (user => user is { } authenticated
-                    ? new AiAuthenticatedRequestIdentity(authenticated.Profile.Id, authenticated)
-                    : null));
-        AiPlanCoordinator = new AiPlanCoordinator(
-            ApiApplication.GetResource<IAiEntitlementService>(), Configuration.ViewConfig);
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
         AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(logger: agentLogger),
@@ -81,9 +64,6 @@ internal sealed partial class AppRuntime
         SettingsSync = SettingsSyncService.Create(
             ApiApplication, Configuration, ContextCommandManager, BeutlEnvironment.GetHomeDirectoryPath(),
             [
-                // The prompt library is the signed-in account's: one file per account.
-                new SettingsSyncPromptLibraryDocument(
-                    () => PromptLibraryProvider.GetLibrary(ApiApplication.AuthenticatedUser.Value?.Profile.Id)),
                 new SettingsSyncColorPalettesDocument(appServices.GetRequiredService<ColorPaletteService>()),
                 new SettingsSyncPickerPinsDocument(Preferences.DefaultStore),
                 new SettingsSyncBrowserDocument(Beutl.Editor.Components.WebBrowserTab.BrowserProfile.Default),
@@ -98,12 +78,6 @@ internal sealed partial class AppRuntime
                 new SceneRenderServices(appServices.GetRequiredService<Media.FontManager>(), appServices.GetRequiredService<DecoderRegistry>(),
                     Configuration.EditorConfig, Configuration.ProxyStoreConfig),
                 Configuration.EditorConfig, ApiApplication, Configuration, appServices));
-        AiJobCompletionNotifier = new AiJobCompletionNotifier(
-            ApiApplication.GetResource<IAiJobMonitor>().Snapshot,
-            ApiApplication.GetResource<IAiJobKindRegistry>(),
-            AiJobResultHandlers,
-            OpenAiJobCenter,
-            notifications);
         if (SettingsSync is { } settingsSync)
         {
             _settingsSyncLanguageNotifier = new SettingsSyncLanguageNotifier(settingsSync, notifications);
@@ -168,27 +142,10 @@ internal sealed partial class AppRuntime
 
     public CaptionCatalog CaptionCatalog { get; }
 
-    public AiJobResultRegistry AiJobResultHandlers { get; }
-
-    public AiRequestRecoveryContext AiRequestRecoveryContext { get; }
-
-    public IAiPlanCoordinator AiPlanCoordinator { get; }
-
-    // Exposed for tests, which hand it the jobs the monitor would report.
-    public AiJobCompletionNotifier AiJobCompletionNotifier { get; }
-
     public AgentRuntimeManager AgentRuntimeManager { get; }
 
     // One for all windows, so that a tool window that opens once opens once in Beutl.
     public ToolWindowLauncher ToolWindows { get; } = new();
 
     public ReactivePropertySlim<bool> IsRunningStartupTasks { get; } = new();
-
-    public AiGenerativeModelCatalog CreateGenerativeModelCatalog()
-        => new(
-            ApiApplication.GetResource<IAiModelCatalogService>(),
-            ApiApplication.GetResource<IAiEntitlementService>());
-
-    public Beutl.NodeGraph.Generative.IGenerativePromptLibrary CreateGenerativePromptLibrary()
-        => new AiGenerativePromptLibrary(PromptLibraryProvider.For(AiRequestRecoveryContext));
 }

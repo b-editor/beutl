@@ -16,7 +16,6 @@ using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Language;
@@ -498,8 +497,6 @@ public sealed partial class SettingsSyncSectionTests
         {
             Assert.That(SettingsSyncSectionViewModel.CategoryName("settings"), Is.EqualTo(Strings.Settings));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("keymap"), Is.EqualTo(SettingsStrings.Keymap));
-            Assert.That(SettingsSyncSectionViewModel.CategoryName("prompt-library"),
-                Is.EqualTo(NodeGraphStrings.Generative_PromptLibrary));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("color-palettes"), Is.EqualTo(SettingsStrings.ColorPalette));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("picker-pins"), Is.EqualTo(SettingsStrings.SettingsSync_PinnedItems));
             Assert.That(SettingsSyncSectionViewModel.CategoryName("browser"), Is.EqualTo(Strings.WebBrowser));
@@ -552,9 +549,9 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.TooLarge, "color-palettes")),
                 Is.EqualTo((string.Format(SettingsStrings.SettingsSync_Status_TooLarge, SettingsStrings.ColorPalette), true)));
             Assert.That(
-                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.DocumentLimitReached, "prompt-library")),
+                Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.DocumentLimitReached, "color-palettes")),
                 Is.EqualTo((
-                    string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, NodeGraphStrings.Generative_PromptLibrary),
+                    string.Format(SettingsStrings.SettingsSync_Status_DocumentLimit, SettingsStrings.ColorPalette),
                     true)));
             Assert.That(Describe(new(SettingsSyncStatusKind.Error, synced, SettingsSyncErrorKind.UnsupportedSchema, "settings")),
                 Is.EqualTo((SettingsStrings.SettingsSync_Status_UnsupportedSchema, true)));
@@ -770,7 +767,6 @@ public sealed partial class SettingsSyncSectionTests
                 {
                     (Strings.Settings, true),
                     (SettingsStrings.Keymap, true),
-                    (NodeGraphStrings.Generative_PromptLibrary, true),
                     (SettingsStrings.ColorPalette, true),
                     (SettingsStrings.SettingsSync_PinnedItems, true),
                     (Strings.WebBrowser, true),
@@ -788,18 +784,18 @@ public sealed partial class SettingsSyncSectionTests
     public async Task Page_shows_a_category_this_home_never_turned_on_as_off_and_one_click_turns_it_on()
     {
         SettingsSyncTestEnvironment environment = LaunchWithTheAppsDocuments("PC-1");
-        string[] older = [Settings, Keymap, SettingsSyncPromptLibraryDocument.DocumentName, SettingsSyncColorPalettesDocument.DocumentName];
+        string[] older = [Settings, Keymap, SettingsSyncColorPalettesDocument.DocumentName];
         await environment.Service.EnableAsync(SettingsSyncEnableChoice.UseCloud, older);
         Assert.That(environment.Store.Locked(environment.Store.ReadState).Documents.Keys,
             Has.None.EqualTo(PickerPins).And.None.EqualTo(Browser));
         await using PageHost host = await ShowPageAsync(environment);
 
         CheckBox[] boxes = host.Section.GetVisualDescendants().OfType<CheckBox>().ToArray();
-        CheckBox pinnedItems = boxes[4];
+        CheckBox pinnedItems = boxes[3];
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, true, false, false }));
-            Assert.That((pinnedItems.Content, boxes[5].Content),
+            Assert.That(boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, false, false }));
+            Assert.That((pinnedItems.Content, boxes[4].Content),
                 Is.EqualTo(((object?)SettingsStrings.SettingsSync_PinnedItems, (object?)Strings.WebBrowser)));
             Assert.That(host.Sync.State.Value, Is.EqualTo(State.On));
             Assert.That(_server.Read(Account, PickerPins), Is.Null);
@@ -817,7 +813,7 @@ public sealed partial class SettingsSyncSectionTests
             Assert.That(environment.Status.EnabledDocuments, Is.EqualTo(older.Append(PickerPins)));
             Assert.That(_server.Read(Account, PickerPins), Is.Not.Null);
             Assert.That(_server.Read(Account, Browser), Is.Null);
-            Assert.That(boxes[5].IsChecked, Is.False);
+            Assert.That(boxes[4].IsChecked, Is.False);
         }
 
         await CaptureAsync(host, "on-pinned-items-turned-on");
@@ -1211,10 +1207,8 @@ public sealed partial class SettingsSyncSectionTests
     {
         string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-documents-{Guid.NewGuid():N}");
         var preferences = new DefaultPreferences(Path.Combine(files, "preferences.json"));
-        var library = new PersistentPromptLibrary(Path.Combine(files, "ai-prompts", "account.json"));
         var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, additionalDocuments:
         [
-            new SettingsSyncPromptLibraryDocument(() => library),
             new SettingsSyncColorPalettesDocument(new ColorPaletteService(preferences)),
             new SettingsSyncPickerPinsDocument(preferences),
             new SettingsSyncBrowserDocument(new BrowserProfile(Path.Combine(files, "browser", "profile.json"))),
@@ -1284,12 +1278,8 @@ public sealed partial class SettingsSyncSectionTests
     private static async Task<PageHost> ShowPageAsync(
         SettingsSyncTestEnvironment? environment, bool signedIn = true, int height = 900)
     {
-        var api = new AiTestSupport.ApiScope(
-            new AiTestSupport.StubHandler(_ => AiTestSupport.JsonResponse(HttpStatusCode.OK, AiTestSupport.EntitlementsJson())),
-            signedIn);
-        var coordinator = new AiPlanCoordinator(
-            api.Clients.GetResource<IAiEntitlementService>(), new ViewConfig(), _ => { }, () => "en");
-        var viewModel = new AccountSettingsPageViewModel(TestShell.Notifications, api.Clients, coordinator, environment?.Service);
+        var api = new AccountTestSupport.ApiScope(signedIn);
+        var viewModel = new AccountSettingsPageViewModel(TestShell.Notifications, api.Clients, environment?.Service);
         var page = new AccountSettingsPage { DataContext = viewModel };
         var window = new Window
         {
@@ -1300,13 +1290,12 @@ public sealed partial class SettingsSyncSectionTests
         };
         var host = new PageHost(api, viewModel, page, window);
         window.Show();
-        await WaitUntilAsync(() => !viewModel.IsAiPlanLoading.Value);
         HeadlessTestHelpers.Render(3);
         return host;
     }
 
     private sealed class PageHost(
-        AiTestSupport.ApiScope api, AccountSettingsPageViewModel viewModel, AccountSettingsPage page, Window window)
+        AccountTestSupport.ApiScope api, AccountSettingsPageViewModel viewModel, AccountSettingsPage page, Window window)
         : IAsyncDisposable
     {
         public AccountSettingsPage Page { get; } = page;
