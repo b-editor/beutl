@@ -308,20 +308,22 @@ public sealed class HtmlMediaLayoutTests
     }
 
     [Test]
-    public void Without_a_browser_the_images_and_the_videos_are_drawn_as_they_were()
+    public void Without_a_browser_the_images_stay_in_the_page_and_the_videos_are_drawn_as_they_were()
     {
         HtmlCompositionImport import = Prepare(provider: null);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Has.Exactly(1).Items);
-            Assert.That(TransformOf(Named(import, "pic")).Children, Is.Empty);
+            Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(Named(import, "pic").Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("pic"));
+            Assert.That(Named(import, "clip").Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
+            Assert.That(TransformOf(Named(import, "clip")).Children, Is.Empty);
             Assert.That(import.Plan.LayoutNotes ?? [], Is.Empty);
         }
     }
 
     [Test]
-    public void A_page_that_cannot_be_opened_is_said_and_the_media_is_drawn_as_it_was()
+    public void A_page_that_cannot_be_opened_is_said_and_the_images_stay_in_it()
     {
         var provider = new FakeProvider((_, _) => null, opens: false);
 
@@ -329,8 +331,23 @@ public sealed class HtmlMediaLayoutTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Has.Exactly(1).Items);
-            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("could not be opened"));
+            Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(Named(import, "clip").Objects.OfType<SourceVideo>(), Has.Exactly(1).Items);
+            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("could not be opened").And.Some.Contain("the images stay drawn by the page"));
+        }
+    }
+
+    [Test]
+    public void A_page_that_fails_while_it_is_asked_leaves_the_images_from_there_on_in_it()
+    {
+        var provider = new FakeProvider((_, _) => throw new HtmlPageException("The page is gone."));
+
+        HtmlCompositionImport import = Prepare(provider);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Named(import, "pic").Objects.OfType<SourceImage>(), Is.Empty);
+            Assert.That(import.Plan.LayoutNotes, Has.Some.Contain("'pic'").And.Some.Contain("the images stay drawn by the page"));
         }
     }
 

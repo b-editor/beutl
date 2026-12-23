@@ -61,7 +61,7 @@ internal sealed partial class HtmlCompositionSync
             return null;
         }
 
-        (HtmlClip page, string path, string text, HtmlCompositionPlan plan) = found;
+        (HtmlClip page, string path, HtmlCompositionPlan plan) = found;
         if (HtmlCompositionElements.Find(_scene, path).Count > 0)
         {
             return new HtmlCompositionSplit(
@@ -100,12 +100,6 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // The first reading of the file makes the elements of the clips, as a step of the history that is running.
-        HtmlCompositionPlan laid = WithoutMediaLayout(plan);
-        lock (_gate)
-        {
-            placement.Prepared = (text, laid);
-        }
-
         if (!TryReadText(placement, out string current))
         {
             throw new IOException($"The composition '{path}' could not be read.");
@@ -170,7 +164,7 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // The page that an element holds when it is one of a composition, with its file and the plan of it; null when it holds none.
-    private (HtmlClip Page, string Path, string Text, HtmlCompositionPlan Plan)? FindSplit(Element element)
+    private (HtmlClip Page, string Path, HtmlCompositionPlan Plan)? FindSplit(Element element)
     {
         if (!_started || HtmlCompositionElements.FindTie(element) is not null)
         {
@@ -180,12 +174,12 @@ internal sealed partial class HtmlCompositionSync
         HtmlClip? page = element.Objects.OfType<HtmlClip>().FirstOrDefault(
             clip => clip.IsEnabled.Value && clip.ClipId.Value is null
                     && HtmlCompositionElements.GetPath(clip) is { } candidate && HtmlCompositionFiles.IsHtml(candidate));
-        if (page is null || HtmlCompositionElements.GetPath(page) is not { } path || ReadComposition(path) is not { } read)
+        if (page is null || HtmlCompositionElements.GetPath(page) is not { } path || ReadComposition(path) is not { } plan)
         {
             return null;
         }
 
-        return (page, path, read.Text, read.Plan);
+        return (page, path, plan);
     }
 
     // Each clip is drawn with what the page was drawn with before it was split: the value of each variable, and the animation or the
@@ -260,8 +254,8 @@ internal sealed partial class HtmlCompositionSync
     private static bool HoldsExpression(HtmlVariable variable)
         => variable.GetDisplayProperties().OfType<IExpressionProperty>().Any(property => property.HasExpression);
 
-    // The text of a composition's file and its plan; null when the file has no timed clips or cannot be read.
-    private (string Text, HtmlCompositionPlan Plan)? ReadComposition(string path)
+    // The plan of a composition's file; null when the file has no timed clips or cannot be read.
+    private HtmlCompositionPlan? ReadComposition(string path)
     {
         try
         {
@@ -272,7 +266,7 @@ internal sealed partial class HtmlCompositionSync
 
             (string text, _) = Decode(File.ReadAllBytes(path));
             HtmlCompositionPlan plan = HtmlCompositionPlanner.Plan(path, text, GetMediaLength);
-            return plan.Composition.Clips.Count > 0 ? (text, plan) : null;
+            return plan.Composition.Clips.Count > 0 ? plan : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -280,33 +274,5 @@ internal sealed partial class HtmlCompositionSync
             s_logger.LogWarning(ex, "The page {Path} could not be read as a composition, so it stays one element.", path);
             return null;
         }
-    }
-
-    // Where the page puts its images and its videos is not asked of a browser here, so an image stays drawn by the page, which draws it
-    // as it is, and a video is drawn without the layout the page gives it.
-    private static HtmlCompositionPlan WithoutMediaLayout(HtmlCompositionPlan plan)
-    {
-        string folder = Path.GetDirectoryName(plan.Path) ?? string.Empty;
-        var notes = new List<string>();
-        var elements = new List<HtmlPlannedElement>(plan.Elements.Count);
-        foreach (HtmlPlannedElement item in plan.Elements)
-        {
-            if (item is { Role: HtmlElementRole.Clip, Clip: { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } source } clip }
-                && HtmlCompositionPlanner.ResolveLocalPath(folder, source) is not null)
-            {
-                if (clip.Kind == HtmlClipKind.Image)
-                {
-                    notes.Add($"The image '{item.ClipId}' stays drawn by the page: the page was not asked where it puts it.");
-                    elements.Add(item with { KeepInPage = true });
-                    continue;
-                }
-
-                notes.Add($"The video '{item.ClipId}' is drawn by Beutl without what the page does to it: the page was not asked where it puts it.");
-            }
-
-            elements.Add(item);
-        }
-
-        return notes.Count == 0 ? plan : plan with { Elements = elements, Notes = [.. plan.Notes, .. notes], LayoutNotes = notes };
     }
 }

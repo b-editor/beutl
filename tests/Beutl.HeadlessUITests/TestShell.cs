@@ -40,6 +40,9 @@ internal static class TestShell
 
     public static ProjectService Project => MainViewModel.ProjectService;
 
+    // The projects of the shell's window, which the services a test makes beside it share.
+    internal static ProjectSessionRegistry Sessions => MainViewModel.ProjectService.Sessions;
+
     public static EditorService Editor => MainViewModel.EditorService;
 
     public static VersionControlCoordinator VersionControl => MainViewModel.VersionControl.Current;

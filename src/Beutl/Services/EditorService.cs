@@ -125,11 +125,6 @@ public sealed partial class EditorService
     // The services of the window that shows the editors, or of the application in a test.
     internal IServiceProvider AppServices { get; }
 
-    public EditorService(ExtensionProvider extensionProvider, IServiceProvider appServices)
-        : this(extensionProvider, appServices, ProjectSessionRegistry.Current)
-    {
-    }
-
     internal EditorService(
         ExtensionProvider extensionProvider, IServiceProvider appServices, ProjectSessionRegistry sessions)
         : this(
@@ -141,23 +136,23 @@ public sealed partial class EditorService
     {
     }
 
-    // sessions are the loaded projects whose editors this service holds: those of its window, or the ones that services
-    // made without a registry share.
+    // sessions are the loaded projects whose editors this service holds: those of its window.
     internal EditorService(
         ExtensionProvider extensionProvider,
         Action<Project, Uri> serializeProject,
         IServiceProvider appServices,
-        ProjectSessionRegistry? sessions = null)
+        ProjectSessionRegistry sessions)
     {
         ArgumentNullException.ThrowIfNull(extensionProvider);
         ArgumentNullException.ThrowIfNull(serializeProject);
         ArgumentNullException.ThrowIfNull(appServices);
+        ArgumentNullException.ThrowIfNull(sessions);
         AppServices = appServices;
 
         _extensionProvider = extensionProvider;
         _serializeProject = serializeProject;
         _tabItems = new() { ResetBehavior = ResetBehavior.Remove };
-        _sessions = sessions ?? ProjectSessionRegistry.Current;
+        _sessions = sessions;
         _shellWorkspace = new EditorWorkspace(this, projectFile: null);
         _activeWorkspace = new ReactivePropertySlim<EditorWorkspace>(_shellWorkspace);
         // Follows the active session from the moment it changes, so the open tabs and the workspace that owns them

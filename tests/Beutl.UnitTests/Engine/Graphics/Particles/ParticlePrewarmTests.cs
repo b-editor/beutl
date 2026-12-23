@@ -122,11 +122,13 @@ public sealed class ParticlePrewarmTests
         });
     }
 
-    [Test]
-    public void ForwardAndBackwardSeeks_MatchColdStateAfterCheckpointEviction()
+    // Without a prewarm the seek to zero leaves nothing to go on from.
+    [TestCase(2)]
+    [TestCase(0)]
+    public void ForwardAndBackwardSeeks_MatchColdStateAfterCheckpointEviction(int prewarm)
     {
         var emitter = CreateEmitter();
-        emitter.PrewarmDuration.Value = MediaTime.FromSeconds(2);
+        emitter.PrewarmDuration.Value = MediaTime.FromSeconds(prewarm);
         using var reused = emitter.ToResource(new CompositionContext(MediaTime.Zero));
         foreach (int seconds in new[] { 1, 70, 2, 0, 10 })
         {

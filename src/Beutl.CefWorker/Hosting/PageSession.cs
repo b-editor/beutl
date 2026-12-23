@@ -274,6 +274,32 @@ internal sealed class PageSession : IPageEvents
             }
             return one.url;
           };
+          var compositionOf = function (element) { return element.parentElement && element.parentElement.closest('[data-composition-id]'); };
+          // The start of a timed element in its composition, as HtmlCompositionReader reads data-start: seconds, or the end of another clip
+          // of that composition by its id with seconds added or taken off ("intro + 0.5"), never before 0. NaN where it cannot be told, as
+          // for a clip that follows itself.
+          var startIn = function (element, depth) {
+            var text = (element.getAttribute('data-start') || '').trim();
+            var seconds = Number(text);
+            if (!isFinite(seconds)) {
+              var reference = /^([\w.:-]+)(?:\s*([+-])\s*(\d*\.?\d+))?$/.exec(text);
+              var composition = compositionOf(element);
+              var followed = reference && depth < 1000
+                && Array.from((composition || document).querySelectorAll('[id="' + reference[1] + '"][data-start]'))
+                  .find(function (clip) { return compositionOf(clip) === composition; });
+              if (!followed) return NaN;
+              seconds = startIn(followed, depth + 1) + (Number(followed.getAttribute('data-duration')) || 0)
+                + (reference[2] ? Number(reference[2] + reference[3]) : 0);
+            }
+            return Math.max(0, seconds);
+          };
+          // The start of a timed element in the time of the page: what is inside a nested composition counts from the start of that
+          // composition. The root's time is the page's.
+          var startOf = function (element) {
+            var start = startIn(element, 0) || 0;
+            for (var c = compositionOf(element); c && compositionOf(c); c = compositionOf(c)) start += startIn(c, 0) || 0;
+            return start;
+          };
           // Gives each such <img> the picture of the time, counted from the start of the closest clip that holds it.
           var pictures = async function (t) {
             var images = Array.from(document.images);
@@ -295,8 +321,7 @@ internal sealed class PageSession : IPageEvents
               if (!found[i]) continue;
               try {
                 var timed = images[i].closest('[data-start]');
-                var start = timed ? Number(timed.getAttribute('data-start')) || 0 : 0;
-                var url = await still(found[i], await indexAt(found[i], Math.round((t - start) * 1e6)));
+                var url = await still(found[i], await indexAt(found[i], Math.round((t - (timed ? startOf(timed) : 0)) * 1e6)));
                 var held = shown.get(images[i]);
                 // A src that the page set while this waited is left as it is: the next seek reads it.
                 if (url === held.src || images[i].getAttribute('src') !== held.src) continue;

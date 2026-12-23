@@ -26,6 +26,11 @@ internal sealed class ParticleSimulator
     private long _parameterVersion;
     private long _lastCachedVersion;
 
+    // The step the particles are at, and the random source as that step left it. Playback goes on from them: a
+    // checkpoint lies up to half a second back and has to draw every random number before it again.
+    private int _currentStep;
+    private CountingRandom? _currentRandom;
+
     public void InvalidateCache()
     {
         _parameterVersion++;
@@ -36,6 +41,7 @@ internal sealed class ParticleSimulator
         if (time <= 0)
         {
             _aliveCount = 0;
+            _currentRandom = null;
             return;
         }
 
@@ -43,25 +49,28 @@ internal sealed class ParticleSimulator
         if (_lastCachedVersion != _parameterVersion)
         {
             _checkpoints.Clear();
+            _currentRandom = null;
             _lastCachedVersion = _parameterVersion;
         }
 
         int targetStep = ResolveTargetStep(time);
-        RestoreNearestCheckpoint(targetStep, out int currentStep, out float currentTime, out int rngSkipCount);
-
-        var rng = new CountingRandom(settings.Seed, rngSkipCount);
-
-        while (currentStep < targetStep)
+        if (_currentRandom is not { } rng || _currentStep > targetStep)
         {
-            EmitParticles(in settings, rng, currentTime, FixedDeltaTime);
-            IntegrateParticles(in settings, currentTime, FixedDeltaTime);
-            currentStep++;
+            RestoreNearestCheckpoint(targetStep, out _currentStep, out int rngSkipCount);
+            _currentRandom = rng = new CountingRandom(settings.Seed, rngSkipCount);
+        }
+
+        while (_currentStep < targetStep)
+        {
             // Deriving the time from the step keeps birth times and turbulence phases on the
             // canonical timeline; accumulating float deltas drifts ~102 ms over ten minutes.
-            currentTime = (float)(currentStep * (double)FixedDeltaTime);
-            if (currentStep % CheckpointIntervalSteps == 0)
+            float currentTime = (float)(_currentStep * (double)FixedDeltaTime);
+            EmitParticles(in settings, rng, currentTime, FixedDeltaTime);
+            IntegrateParticles(in settings, currentTime, FixedDeltaTime);
+            _currentStep++;
+            if (_currentStep % CheckpointIntervalSteps == 0)
             {
-                SaveCheckpoint(currentStep, rng.CallCount);
+                SaveCheckpoint(_currentStep, rng.CallCount);
             }
         }
 
@@ -74,10 +83,9 @@ internal sealed class ParticleSimulator
     /// Loads the nearest canonical fixed-step checkpoint at or before <paramref name="targetStep"/>, or the empty
     /// initial state when none is retained, and drops the checkpoints a backward seek has invalidated.
     /// </summary>
-    private void RestoreNearestCheckpoint(int targetStep, out int currentStep, out float currentTime, out int rngSkipCount)
+    private void RestoreNearestCheckpoint(int targetStep, out int currentStep, out int rngSkipCount)
     {
         currentStep = 0;
-        currentTime = 0;
         _aliveCount = 0;
         rngSkipCount = 0;
         int checkpointIndex = -1;
@@ -88,7 +96,6 @@ internal sealed class ParticleSimulator
             {
                 checkpointIndex = i;
                 currentStep = _checkpoints[i].Step;
-                currentTime = (float)(currentStep * (double)FixedDeltaTime);
                 Particle[] snapshot = _checkpoints[i].Snapshot;
                 _aliveCount = _checkpoints[i].AliveCount;
                 rngSkipCount = _checkpoints[i].RngCallCount;

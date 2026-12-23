@@ -17,7 +17,7 @@ internal static class AgentHostTestHelpers
 {
     // A host that registers itself in directory, on firstPort or else on a free port.
     public static AgentHostEndpoint CreateHost(EditorService editor, string directory, string token, int? firstPort = null)
-        => new(new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications), editor, firstPort ?? AvailablePort(), token,
+        => new(new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editor, firstPort ?? AvailablePort(), token,
             registryDirectory: directory);
 
     public static Task<McpClient> ConnectAsync(AgentHostEndpoint host, Guid? agentThreadId = null)

@@ -101,7 +101,7 @@ internal sealed partial class FakeDeveloperStore : HttpMessageHandler
         var app = new BeutlApiApplication(new HttpClient(this, disposeHandler: false), provider,
             TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(this, disposeHandler: false));
         AccountTestSupport.SetAuthenticatedUser(app, User);
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices) { ApiApplication = app, Window = window };
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app, Window = window };
         return app;
     }
 

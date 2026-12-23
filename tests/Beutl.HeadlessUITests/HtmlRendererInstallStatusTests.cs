@@ -464,9 +464,9 @@ public sealed class HtmlRendererInstallStatusTests
         var editorService = new EditorService(
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
             (_, _) => { },
-            TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration));
+            TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications),
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
             editorService,
             AgentHostEndpoint.DefaultPort,
             "test-token");

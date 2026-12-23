@@ -27,7 +27,7 @@ public sealed class EditorServiceTests
     [TestCase(false)]
     public async Task Project_save_uses_current_contexts_with_save_support(bool saveSucceeds)
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var original = new SavableEditorContext(true);
         var replacement = new SavableEditorContext(saveSucceeds);
@@ -58,7 +58,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Project_file_writes_and_worktree_mutations_are_mutually_exclusive()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         using (IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
                    CancellationToken.None))
         {
@@ -78,7 +78,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Editor_file_opens_and_worktree_mutations_are_mutually_exclusive()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         using (IDisposable open = editorService.TryBeginEditorFileOpen()!)
         using (IDisposable second = editorService.TryBeginEditorFileOpen()!)
         using (IDisposable output = editorService.ActiveWorkspace.Value.TryBeginOutputOperation()!)
@@ -102,7 +102,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Project_file_write_leases_are_serialized()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         IProjectFileWriteLease first = await editorService.BeginProjectFileWriteAsync(
             CancellationToken.None);
         ValueTask<IProjectFileWriteLease> second = editorService.BeginProjectFileWriteAsync(
@@ -117,7 +117,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task A_completed_project_file_write_can_be_handed_to_a_worktree_mutation()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
             CancellationToken.None);
 
@@ -141,7 +141,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Handing_over_a_project_file_write_releases_it_even_when_the_mutation_cannot_start()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         using IDisposable output = editorService.ActiveWorkspace.Value.BeginObservedOutputOperation();
         IProjectFileWriteLease fileWrite = await editorService.BeginProjectFileWriteAsync(
             CancellationToken.None);
@@ -157,7 +157,7 @@ public sealed class EditorServiceTests
     [Test]
     public void TryBeginWorktreeMutation_rejects_a_lease_it_did_not_issue()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         Assert.Throws<ArgumentException>(
             () => editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation(new ForeignLease()));
     }
@@ -165,7 +165,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task TryBeginProjectFileWrite_refuses_a_reserved_workspace()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         using (IDisposable mutation = editorService.ActiveWorkspace.Value.TryBeginWorktreeMutation()!)
         {
             Assert.That(editorService.ActiveWorkspace.Value.TryBeginProjectFileWrite(), Is.Null);
@@ -184,7 +184,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_paste_reserves_the_workspace_through_the_model_update()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var pasteStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var releasePaste = new TaskCompletionSource(
@@ -216,7 +216,7 @@ public sealed class EditorServiceTests
     public async Task Clipboard_edits_wait_for_file_writes_and_stop_when_the_editor_closes(bool cut, bool close, bool releaseBeforeClose)
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var inner = new BlockingClipboardService(new TaskCompletionSource(), Task.CompletedTask);
         using var lifetime = new CancellationTokenSource();
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner, lifetime.Token);
@@ -249,7 +249,7 @@ public sealed class EditorServiceTests
     public async Task Clipboard_waiting_for_save_can_be_cancelled(bool cut)
     {
         using var notifications = new NotificationCapture(TestShell.Notifications);
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var inner = new BlockingClipboardService(new TaskCompletionSource(), Task.CompletedTask);
         var clipboard = new ProjectFileWriteClipboardService(editorService.ActiveWorkspace.Value, inner);
         var scene = new Scene();
@@ -283,7 +283,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_paste_is_rejected_while_the_worktree_is_mutating()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var inner = new BlockingClipboardService(
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
             Task.CompletedTask);
@@ -303,7 +303,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_cut_reserves_the_workspace_through_the_model_update()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var cutStarted = new TaskCompletionSource(
             TaskCreationOptions.RunContinuationsAsynchronously);
         var releaseCut = new TaskCompletionSource(
@@ -326,7 +326,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Clipboard_cut_is_rejected_while_the_worktree_is_mutating()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var inner = new BlockingClipboardService(
             new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
             Task.CompletedTask);
@@ -346,7 +346,7 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task SaveProjectFilesAsync_requires_a_project_uri()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), TestShell.CreateEditorServices(), TestShell.Sessions);
         var project = new Project();
 
         InvalidOperationException? exception = await Assert.CatchAsync<InvalidOperationException>(async () =>
@@ -361,7 +361,7 @@ public sealed class EditorServiceTests
         int serializationThread = 0;
         var editorService = new EditorService(
             new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()),
-            (_, _) => serializationThread = Environment.CurrentManagedThreadId, TestShell.CreateEditorServices());
+            (_, _) => serializationThread = Environment.CurrentManagedThreadId, TestShell.CreateEditorServices(), TestShell.Sessions);
         var project = new Project { Uri = new Uri("file:///project.bep") };
         int callingThread = Environment.CurrentManagedThreadId;
 
@@ -374,7 +374,7 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task SaveProjectFilesAsync_skips_a_tab_whose_context_is_already_torn_down()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var tabItem = new EditorTabItem(new StubEditorContext());
         editorService.TabItems.Add(tabItem);
@@ -453,7 +453,7 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_keeps_editors_disabled_until_the_outermost_handle_is_disposed()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
 
@@ -477,7 +477,7 @@ public sealed class EditorServiceTests
     [AvaloniaTest]
     public async Task SuspendEditors_restores_an_editor_whose_tab_was_put_aside_during_the_suspension()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         var tab = new EditorTabItem(context);
         editorService.TabItems.Add(tab);
@@ -499,7 +499,7 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_supports_out_of_order_disposal()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
 
@@ -516,7 +516,7 @@ public sealed class EditorServiceTests
     [Test]
     public void SuspendEditors_releases_every_context_when_one_restore_observer_fails()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var first = new StubEditorContext();
         var second = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(first));
@@ -551,7 +551,7 @@ public sealed class EditorServiceTests
             {
                 serializationStarted.TrySetResult();
                 allowSerialization.Wait();
-            }, TestShell.CreateEditorServices());
+            }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var project = new Project { Uri = new Uri("file:///project.bep") };
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
@@ -590,7 +590,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Output_dispose_defers_workspace_release_until_execution_finishes()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
@@ -623,7 +623,7 @@ public sealed class EditorServiceTests
     [Test]
     public async Task Running_outputs_list_a_profile_only_while_it_runs()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);
@@ -642,7 +642,7 @@ public sealed class EditorServiceTests
     [Test]
     public void Output_started_during_a_worktree_mutation_is_rejected_without_leaking_a_lease()
     {
-        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices());
+        var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices(), TestShell.Sessions);
         var context = new StubEditorContext();
         editorService.TabItems.Add(new EditorTabItem(context));
         var outputContext = new StubOutputContext(context.Object);

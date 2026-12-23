@@ -22,9 +22,10 @@ internal static class UnsavedSceneStorage
     public static string GetElementDirectory(Guid sceneId)
         => Path.Combine(GetDirectory(sceneId), "elements");
 
-    // Where saving an unsaved scene moves the files it owns, beside the scene file.
+    // Where saving an unsaved scene moves the files it owns, beside the scene file. Files from cloud storage go
+    // there directly once the scene is saved.
     public static string GetResourceDirectoryIn(string sceneDirectory)
-        => Path.Combine(sceneDirectory, "resources", "ai");
+        => Path.Combine(sceneDirectory, "resources", "storage");
 
     public static void Cleanup(Guid sceneId)
     {

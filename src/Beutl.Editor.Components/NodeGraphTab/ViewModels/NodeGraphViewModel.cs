@@ -152,6 +152,7 @@ public sealed class NodeGraphViewModel : IDisposable, IJsonSerializable
             return false;
         }
 
+        TemplateError.Value = null;
         return EditorContext.GetRequiredService<INodeGraphMutationService>()
             .AddNode(NodeGraph, group, point.X, point.Y);
     }

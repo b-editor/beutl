@@ -256,7 +256,9 @@ public partial class EditViewModel
     {
         if (Player is { } player && FrameCacheManager.Value is { } cache)
         {
-            cache.DeleteAndUpdateBlocks([FrameCacheRanges.ToFrameRange(range, player.GetFrameRate())]);
+            Rational rate = player.GetFrameRate();
+            cache.DeleteAndUpdateBlocks(WithTransitions([range])
+                .Select(item => FrameCacheRanges.ToFrameRange(item, rate)));
         }
     }
 

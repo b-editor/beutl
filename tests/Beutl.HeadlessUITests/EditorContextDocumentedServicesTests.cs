@@ -27,7 +27,7 @@ public class EditorContextDocumentedServicesTests
             .Add(() => templates)
             .Add<Beutl.Services.Tutorials.ITutorialService>(() => tutorials)
             .Add(() => palettes);
-        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, services));
+        var editor = new EditViewModel(scene, extensions, new EditorService(extensions, services, TestShell.Sessions));
         try
         {
             IEditorContext context = editor;

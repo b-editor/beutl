@@ -85,7 +85,7 @@ public class NodeGraphTemplateMenuTests
     }
 
     [AvaloniaTest]
-    public void ATemplateThatCannotBeReadIsReportedOverTheGraph()
+    public void ATemplateThatCannotBeReadIsReportedUntilOneIsAdded()
     {
         string directory = Path.Combine(Path.GetTempPath(), $"beutl-node-templates-{Guid.NewGuid():N}");
         try
@@ -93,13 +93,20 @@ public class NodeGraphTemplateMenuTests
             Directory.CreateDirectory(directory);
             string path = Path.Combine(directory, "Broken.json");
             File.WriteAllText(path, "[]");
-            using var vm = new NodeGraphViewModel(new GraphModel(), NodeGraphTestContext.Create().Object)
+            using var history = new Beutl.Editor.HistoryManager(new Beutl.Editor.OperationSequenceGenerator());
+            Mock<IEditorContext> editor = NodeGraphTestContext.Create(new NodeGraphMutationService(history), player: true);
+            using var vm = new NodeGraphViewModel(new GraphModel(), editor.Object)
             {
                 Templates = new Beutl.NodeGraph.Nodes.Group.GroupNodeTemplates(directory),
             };
 
             Assert.That(vm.AddTemplate(vm.Templates.List().Single(), default), Is.False);
             Assert.That(vm.TemplateError.Value, Is.EqualTo(NodeGraphStrings.Template_LoadFailed));
+
+            Beutl.NodeGraph.Nodes.Group.GroupNodeTemplate? readable =
+                vm.Templates.Save(new Beutl.NodeGraph.Nodes.Group.GroupNode(), "Readable");
+            Assert.That(vm.AddTemplate(readable!, default), Is.True);
+            Assert.That(vm.TemplateError.Value, Is.Null, "The message goes once a template is added.");
         }
         finally
         {

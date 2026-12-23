@@ -184,7 +184,7 @@ public sealed class UnsavedSceneStorageTests
                 Assert.That(savedResourcePath, Does.StartWith(Path.Combine(
                     Path.GetDirectoryName(savedSceneUri.LocalPath)!,
                     "resources",
-                    "ai")));
+                    "storage")));
                 Assert.That(File.Exists(savedResourcePath), Is.True);
                 Assert.That(File.Exists(resourcePath), Is.True,
                     "Distinct sources retained by undo history may still use the original URI.");
@@ -250,8 +250,8 @@ public sealed class UnsavedSceneStorageTests
                 Assert.That(File.Exists(originalResource.LocalPath), Is.True);
                 Assert.That(Directory.GetFiles(failureRoot, "*.belm"), Is.Empty);
                 Assert.That(
-                    Directory.Exists(Path.Combine(failureRoot, "resources", "ai"))
-                        ? Directory.GetFiles(Path.Combine(failureRoot, "resources", "ai"))
+                    Directory.Exists(Path.Combine(failureRoot, "resources", "storage"))
+                        ? Directory.GetFiles(Path.Combine(failureRoot, "resources", "storage"))
                         : [],
                     Is.Empty);
             }
@@ -280,7 +280,7 @@ public sealed class UnsavedSceneStorageTests
         Uri sceneUri = scene.Uri!;
         string sceneFile = Path.GetFullPath(sceneUri.LocalPath);
         string sceneDirectory = Path.GetDirectoryName(sceneFile)!;
-        string resourceDirectory = Path.Combine(sceneDirectory, "resources", "ai");
+        string resourceDirectory = Path.Combine(sceneDirectory, "resources", "storage");
         byte[] sceneBefore = File.ReadAllBytes(sceneFile);
         scene.Uri = null;
         string ownedDirectory = UnsavedSceneStorage.GetDirectory(scene.Id.Value);
