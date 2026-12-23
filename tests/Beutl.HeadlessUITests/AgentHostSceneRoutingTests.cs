@@ -957,7 +957,7 @@ public sealed class AgentHostSceneRoutingTests
         => ((EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value).Scene;
 
     private static AgentHostEndpoint CreateHost()
-        => new(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig());
+        => new(TestShell.Project, TestShell.Editor, new AiAgentConfig());
 
     private static Dictionary<string, object?> Target(Guid sceneId)
         => new() { ["sceneId"] = sceneId.ToString() };

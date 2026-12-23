@@ -2,15 +2,13 @@
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Animation;
+using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
 using Beutl.Media.Source;
-using Beutl.NodeGraph;
-using Beutl.NodeGraph.Nodes.Generative;
-using Beutl.NodeGraph.Nodes.Group;
 using Beutl.ProjectSystem;
 
 namespace Beutl.AgentToolkit.Tests.Reconciliation;
@@ -379,40 +377,10 @@ public sealed class DuplicateObjectTests
         });
     }
 
-    // An AI node of a copy needs a request key of its own, or Regenerate on the copy returns the original's result.
-    // apply_edit cannot take this graph yet (#3450), so the probe below covers the copy made without a group.
-    [Test]
-    public void Duplicate_object_wrap_in_group_gives_the_ai_nodes_of_the_copy_request_keys_of_their_own()
-    {
-        Scene scene = TestWorkspace.CreateScene();
-        Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
-        var drawable = new NodeGraphDrawable();
-        var image = new AiImageGenerationNode();
-        var group = new GroupNode();
-        var nested = new AiImageGenerationNode();
-        group.Group.Value.Nodes.Add(nested);
-        drawable.Model.Value!.Nodes.Add(image);
-        drawable.Model.Value.Nodes.Add(group);
-        element.AddObject(drawable);
-        using var session = new AgentToolkitTestSession(scene);
-
-        ToolResult<DuplicateObjectResponse> result =
-            session.CreateEditTools().DuplicateObject(drawable.Id.Value.ToString(), wrapInGroup: true);
-
-        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
-        GraphModel graph = ((NodeGraphDrawable)FindCopy(element, result.Value!)).Model.Value!;
-        var copiedImage = graph.Nodes.OfType<AiImageGenerationNode>().Single();
-        var copiedNested = graph.Nodes.OfType<GroupNode>().Single().Group.Value.Nodes.OfType<AiImageGenerationNode>().Single();
-        Assert.Multiple(() =>
-        {
-            Assert.That(copiedImage.RequestKeySeed, Is.Not.EqualTo(image.RequestKeySeed));
-            Assert.That(copiedNested.RequestKeySeed, Is.Not.EqualTo(nested.RequestKeySeed));
-        });
-    }
-
-    // Each object of the copy renews what it must not share with the original, as an AI node renews its request key.
-    [Test]
-    public void Duplicate_object_renews_the_values_a_copy_must_not_share()
+    // Each object of the copy renews what it must not share with the original.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Duplicate_object_renews_the_values_a_copy_must_not_share(bool wrapInGroup)
     {
         Scene scene = TestWorkspace.CreateScene();
         Element element = TestWorkspace.AddElement(scene, MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
@@ -420,7 +388,8 @@ public sealed class DuplicateObjectTests
         element.AddObject(probe);
         using var session = new AgentToolkitTestSession(scene);
 
-        ToolResult<DuplicateObjectResponse> result = session.CreateEditTools().DuplicateObject(probe.Id.Value.ToString());
+        ToolResult<DuplicateObjectResponse> result =
+            session.CreateEditTools().DuplicateObject(probe.Id.Value.ToString(), wrapInGroup: wrapInGroup);
 
         Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
         Assert.That(((SeededCopyProbe)FindCopy(element, result.Value!)).Seed.Value, Is.Not.EqualTo(probe.Seed.Value));
@@ -462,9 +431,9 @@ public sealed class DuplicateObjectTests
     }
 }
 
-// Renews its seed in a copy, as an AI node renews its request key.
+// Renews its seed in a copy. A drawable, so that it can be wrapped in a group.
 [SuppressResourceClassGeneration]
-public sealed class SeededCopyProbe : EngineObject, ICopyRenewable
+public sealed class SeededCopyProbe : Drawable, ICopyRenewable
 {
     public SeededCopyProbe()
     {
@@ -472,6 +441,9 @@ public sealed class SeededCopyProbe : EngineObject, ICopyRenewable
     }
 
     public IProperty<string> Seed { get; } = Property.CreateValue(Guid.NewGuid().ToString("N"));
+
+    // Duplicating draws nothing.
+    public override Drawable.Resource ToResource(CompositionContext context) => throw new NotSupportedException();
 
     void ICopyRenewable.RenewForCopy() => Seed.Value = Guid.NewGuid().ToString("N");
 }

@@ -1,5 +1,4 @@
-﻿using Beutl.Editor.Components.AiWorkspaceTab.Services;
-using Beutl.Services;
+﻿using Beutl.Services;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -19,7 +18,6 @@ internal static class TestReset
 
         // Every loaded session goes, the ones in the background too, so each test starts with none.
         await TestShell.Project.CloseAllProjectsAsync();
-        CaptionDraftStoreProvider.SetCurrentForTesting(new InMemoryCaptionDraftStore());
         HeadlessTestHelpers.Settle();
     }
 

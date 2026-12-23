@@ -219,7 +219,6 @@ internal sealed partial class SettingsSyncSectionViewModel : IDisposable
         {
             SettingsSyncSettingsDocument.DocumentName => Strings.Settings,
             SettingsSyncKeymapDocument.DocumentName => SettingsStrings.Keymap,
-            SettingsSyncPromptLibraryDocument.DocumentName => NodeGraphStrings.Generative_PromptLibrary,
             SettingsSyncColorPalettesDocument.DocumentName => SettingsStrings.ColorPalette,
             SettingsSyncPickerPinsDocument.DocumentName => SettingsStrings.SettingsSync_PinnedItems,
             SettingsSyncBrowserDocument.DocumentName => Strings.WebBrowser,

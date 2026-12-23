@@ -557,12 +557,6 @@ Möchten Sie die Anwendung neu starten?</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Schließen Sie Dateien im Editor, bevor Sie dieses Element umbenennen oder löschen.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Das Transkriptionsergebnis konnte nicht verwendet werden. Bei einem erneuten Versuch bleibt es bei derselben bezahlten Anfrage. Sie können dieses Ergebnis verwerfen, um eine neue Anfrage zu starten; die nächste Transkription wird möglicherweise erneut berechnet.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Unbrauchbares Ergebnis verwerfen</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Den Ordner dieses Projekts und alles darin endgültig löschen? Dies kann nicht rückgängig gemacht werden.</value>
   </data>

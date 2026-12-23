@@ -24,7 +24,7 @@ internal sealed class CaptionTemplateChooser(IEditorWindowHost? host = null)
         CaptionTemplate? chosen = null;
         // The pointer rests on the first template, so taking it needs one click and no move.
         var menu = new FAMenuFlyout { HorizontalOffset = -12, VerticalOffset = -48 };
-        menu.Items.Add(new FAMenuFlyoutItem { Text = Strings.AiSubtitle_Template, IsEnabled = false });
+        menu.Items.Add(new FAMenuFlyoutItem { Text = Strings.Subtitle_Template, IsEnabled = false });
         foreach (CaptionTemplate template in templates.OrderByDescending(item => item.Descriptor.Id == _lastChoice))
         {
             var item = new FAMenuFlyoutItem { Text = template.Descriptor.Name };

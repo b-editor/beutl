@@ -25,15 +25,12 @@ public sealed class TitleBarStatusViewModelTests
         var startup = new ReactivePropertySlim<bool>(true);
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         using var status = new TitleBarStatusViewModel(
             startup,
             editorService,
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(AiJobMonitorSnapshot.Empty),
-            CreateJobKinds(),
-            () => { },
             Observable.Return(new AppUpdateStatus("Downloading", IsBusy: true, Progress: 0.5)));
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
@@ -57,16 +54,13 @@ public sealed class TitleBarStatusViewModelTests
         var update = new ReactivePropertySlim<AppUpdateStatus>(AppUpdateStatus.Idle);
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         bool opened = false;
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(AiJobMonitorSnapshot.Empty),
-            CreateJobKinds(),
-            () => { },
             update,
             () => opened = true);
         Dispatcher.UIThread.RunJobs();
@@ -101,21 +95,17 @@ public sealed class TitleBarStatusViewModelTests
     }
 
     [AvaloniaTest]
-    public async Task Busy_follows_startup_tasks_running_outputs_and_running_ai_jobs()
+    public async Task Busy_follows_startup_tasks_and_running_outputs()
     {
         var startup = new ReactivePropertySlim<bool>();
-        var snapshots = new ReactivePropertySlim<AiJobMonitorSnapshot>(AiJobMonitorSnapshot.Empty);
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         using var status = new TitleBarStatusViewModel(
             startup,
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null),
-            snapshots,
-            CreateJobKinds(),
-            () => { });
+            Observable.Return<AuthenticatedUser?>(null));
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
         {
@@ -158,15 +148,6 @@ public sealed class TitleBarStatusViewModelTests
             Assert.That(status.RunningOutputs, Is.Empty);
         });
 
-        snapshots.Value = new AiJobMonitorSnapshot(
-            [CreateJob("running-job", "running"), CreateJob("finished-job", "succeeded")], null, false, null);
-        Dispatcher.UIThread.RunJobs();
-        Assert.Multiple(() =>
-        {
-            Assert.That(status.RunningAiJobCount.Value, Is.EqualTo(1));
-            Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.AiJob));
-            Assert.That(status.AiJobsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 1)));
-        });
     }
 
     [AvaloniaTest]
@@ -174,15 +155,12 @@ public sealed class TitleBarStatusViewModelTests
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(AiJobMonitorSnapshot.Empty),
-            CreateJobKinds(),
-            () => { });
+            Observable.Return<AuthenticatedUser?>(null));
         var first = new TestRunningOutput("first.mp4");
         var second = new TestRunningOutput("second.mp4");
         EditorWorkspace workspace = editorService.ActiveWorkspace.Value;
@@ -211,20 +189,17 @@ public sealed class TitleBarStatusViewModelTests
     }
 
     [AvaloniaTest]
-    public async Task Busy_uses_ai_activity_indicator_while_agents_are_running()
+    public async Task Busy_uses_the_agent_indicator_while_agents_are_running()
     {
         var runningAgents = new ReactivePropertySlim<int>(0);
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
             Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(AiJobMonitorSnapshot.Empty),
-            CreateJobKinds(),
-            () => { },
             runningAgentCount: runningAgents);
         Dispatcher.UIThread.RunJobs();
         Assert.Multiple(() =>
@@ -238,7 +213,7 @@ public sealed class TitleBarStatusViewModelTests
         Assert.Multiple(() =>
         {
             Assert.That(status.RunningAgentCount.Value, Is.EqualTo(2));
-            Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.AiJob));
+            Assert.That(status.Activities.Value, Is.EqualTo(TitleBarActivities.Agent));
             Assert.That(status.AgentsText.Value, Is.EqualTo(string.Format(StatusStrings.RunningCount, 2)));
             Assert.That(status.ToolTip.Value, Does.Contain(AgentStrings.Title));
         });
@@ -258,15 +233,12 @@ public sealed class TitleBarStatusViewModelTests
     {
         var editorService = new EditorService(new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), (_, _) => { }, TestShell.CreateEditorServices().Add<Beutl.Configuration.GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
         await using var endpoint = new AgentHostEndpoint(
-            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, UnavailableAgentAiBackend.Instance, AgentHostEndpoint.DefaultPort, "test-token");
+            new ProjectService(new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), editorService, AgentHostEndpoint.DefaultPort, "test-token");
         using var status = new TitleBarStatusViewModel(
             Observable.Return(false),
             editorService,
             endpoint,
-            Observable.Return<AuthenticatedUser?>(null),
-            Observable.Return(AiJobMonitorSnapshot.Empty),
-            CreateJobKinds(),
-            () => { });
+            Observable.Return<AuthenticatedUser?>(null));
 
         status.OnPopupOpened();
         try
@@ -290,37 +262,11 @@ public sealed class TitleBarStatusViewModelTests
         }
     }
 
-    private static IAiJobKindRegistry CreateJobKinds()
-    {
-        var jobKinds = new Mock<IAiJobKindRegistry>();
-        jobKinds.Setup(registry => registry.GetStatus(It.IsAny<AiJob>()))
-            .Returns((AiJob job) => job.Status.Value == "running"
-                ? new AiJobStatusSemantics(isTerminal: false, shouldPoll: true)
-                : new AiJobStatusSemantics(isTerminal: true, shouldPoll: false));
-        return jobKinds.Object;
-    }
-
     private static OutputProfileItem CreateOutput(EditorService editorService)
     {
         var context = new Mock<IOutputContext>();
         context.SetupGet(c => c.Name).Returns(new ReactivePropertySlim<string>("Default"));
         context.SetupGet(c => c.Object).Returns(new Project { Uri = new Uri("file:///work/intro.scene") });
         return new OutputProfileItem(context.Object, TestShell.CreateEditorContextMock().Object, editorService.ActiveWorkspace.Value);
-    }
-
-    private static AiJob CreateJob(string id, string status)
-    {
-        var time = new DateTimeOffset(2026, 10, 10, 9, 0, 0, TimeSpan.Zero);
-        return new AiJob(
-            new AiJobId(id),
-            new AiJobKindId("image"),
-            new AiJobStatusId(status),
-            null,
-            null,
-            null,
-            null,
-            false,
-            time,
-            time);
     }
 }

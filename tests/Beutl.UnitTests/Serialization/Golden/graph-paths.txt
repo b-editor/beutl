@@ -55,18 +55,26 @@ DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/
 NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000043#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000048#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:4/collection:HierarchicalChildren/index:4
 GroupNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000049#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:5
 GraphGroup $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000049#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000050#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:5/collection:HierarchicalChildren/index:0
-AiImageGenerationNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6
+ShaderDataNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6
 OutputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000052#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:0
 DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000053#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:1
 DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000054#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:2
-DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000055#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:3
-DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000056#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:4
-DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000057#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:5
-DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000058#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:6
-ListInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000059#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:7
-NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:8
-NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000061#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:9
-GenerationRecord $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000062#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:10
+NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000051#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000055#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:6/collection:HierarchicalChildren/index:3
+PixelSizeNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000056#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:7
+OutputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000056#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000057#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:7/collection:HierarchicalChildren/index:0
+DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000056#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000058#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:7/collection:HierarchicalChildren/index:1
+DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000056#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000059#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:7/collection:HierarchicalChildren/index:2
+ExpressionNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:8
+ListInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000061#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:8/collection:HierarchicalChildren/index:0
+DefaultNodeMember`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000062#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:8/collection:HierarchicalChildren/index:1
+OutputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000063#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:8/collection:HierarchicalChildren/index:2
+NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000060#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000064#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:8/collection:HierarchicalChildren/index:3
+LayerInputNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000065#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:9
+LayerInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000065#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000066#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:9/collection:HierarchicalChildren/index:0
+Connection $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000067#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:10
+PreviewNode $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000068#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:11
+DefaultInputPort`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000068#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000069#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:11/collection:HierarchicalChildren/index:0
+NodeMonitor`1 $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Model/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000068#0/collection:HierarchicalChildren/id:00000000-0000-0000-0000-000000000070#0 $/property:Objects/index:0/property:Model/collection:HierarchicalChildren/index:11/collection:HierarchicalChildren/index:1
 TransformGroup $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:Transform $/property:Objects/index:0/property:Transform
 FilterEffectGroup $/property:Objects/id:00000000-0000-0000-0000-000000000001#0/property:FilterEffect $/property:Objects/index:0/property:FilterEffect
 
@@ -127,18 +135,26 @@ DefaultInputPort`1 $/Objects[0]/Model/Nodes[3]/HierarchicalChildren[3]
 NodeMonitor`1 $/Objects[0]/Model/Nodes[3]/HierarchicalChildren[4]
 GroupNode $/Objects[0]/Model/Nodes[4]
 GraphGroup $/Objects[0]/Model/Nodes[4]/HierarchicalChildren[0]
-AiImageGenerationNode $/Objects[0]/Model/Nodes[5]
+ShaderDataNode $/Objects[0]/Model/Nodes[5]
 OutputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[0]
 DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[1]
 DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[2]
-DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[3]
-DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[4]
-DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[5]
-DefaultInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[6]
-ListInputPort`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[7]
-NodeMonitor`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[8]
-NodeMonitor`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[9]
-GenerationRecord $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[10]
+NodeMonitor`1 $/Objects[0]/Model/Nodes[5]/HierarchicalChildren[3]
+PixelSizeNode $/Objects[0]/Model/Nodes[6]
+OutputPort`1 $/Objects[0]/Model/Nodes[6]/HierarchicalChildren[0]
+DefaultInputPort`1 $/Objects[0]/Model/Nodes[6]/HierarchicalChildren[1]
+DefaultInputPort`1 $/Objects[0]/Model/Nodes[6]/HierarchicalChildren[2]
+ExpressionNode $/Objects[0]/Model/Nodes[7]
+ListInputPort`1 $/Objects[0]/Model/Nodes[7]/HierarchicalChildren[0]
+DefaultNodeMember`1 $/Objects[0]/Model/Nodes[7]/HierarchicalChildren[1]
+OutputPort`1 $/Objects[0]/Model/Nodes[7]/HierarchicalChildren[2]
+NodeMonitor`1 $/Objects[0]/Model/Nodes[7]/HierarchicalChildren[3]
+LayerInputNode $/Objects[0]/Model/Nodes[8]
+LayerInputPort`1 $/Objects[0]/Model/Nodes[8]/HierarchicalChildren[0]
+PreviewNode $/Objects[0]/Model/Nodes[9]
+DefaultInputPort`1 $/Objects[0]/Model/Nodes[9]/HierarchicalChildren[0]
+NodeMonitor`1 $/Objects[0]/Model/Nodes[9]/HierarchicalChildren[1]
 Connection $/Objects[0]/Model/AllConnections[0]
+Connection $/Objects[0]/Model/AllConnections[1]
 TransformGroup $/Objects[0]/Transform
 FilterEffectGroup $/Objects[0]/FilterEffect

@@ -725,63 +725,6 @@
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
     <value>Avertit avant de valider des médias de cette taille ou plus sans Git LFS</value>
   </data>
-  <data name="AiPlan" xml:space="preserve">
-    <value>Forfait IA</value>
-  </data>
-  <data name="AiPlan_Plan" xml:space="preserve">
-    <value>Forfait</value>
-  </data>
-  <data name="AiPlan_Pro" xml:space="preserve">
-    <value>Pro</value>
-  </data>
-  <data name="AiPlan_Free" xml:space="preserve">
-    <value>Gratuit</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
-    <value>État de l'abonnement</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
-    <value>Actif</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
-    <value>Annulé</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
-    <value>Annulation à la fin de la période</value>
-  </data>
-  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
-    <value>Votre annulation est planifiée. Les fonctions Pro restent disponibles jusqu'au {0}.</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
-    <value>Action de paiement requise</value>
-  </data>
-  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
-    <value>Utilisation mensuelle</value>
-  </data>
-  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
-    <value>Reste du mois</value>
-  </data>
-  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
-    <value>Crédits supplémentaires</value>
-  </data>
-  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
-    <value>Crédits en attente de règlement</value>
-  </data>
-  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
-    <value>Gérer / recharger</value>
-  </data>
-  <data name="AiPlan_JoinPro" xml:space="preserve">
-    <value>Passer à Pro</value>
-  </data>
-  <data name="AiPlan_Manage_Description" xml:space="preserve">
-    <value>Consultez l'utilisation mensuelle de l'IA et gérez votre forfait ou vos crédits supplémentaires.</value>
-  </data>
-  <data name="AiPlan_LoadFailed" xml:space="preserve">
-    <value>Échec du chargement des informations du forfait IA.</value>
-  </data>
-  <data name="AiPlan_Loading" xml:space="preserve">
-    <value>Chargement du forfait IA…</value>
-  </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>Contrôle depuis un téléphone</value>
   </data>

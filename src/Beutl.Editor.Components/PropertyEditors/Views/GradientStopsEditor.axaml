@@ -33,12 +33,18 @@
         <StackPanel Grid.Row="2"
                     Margin="8,8,4,0"
                     HorizontalAlignment="Right"
-                    IsEnabled="{Binding SelectedItem.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
                     Orientation="Horizontal"
                     Spacing="4">
+            <StackPanel.IsEnabled>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Converter="{x:Static ObjectConverters.IsNotNull}" Path="SelectedItem.Value" />
+                    <Binding Path="CanEdit.Value" />
+                </MultiBinding>
+            </StackPanel.IsEnabled>
             <Button Width="37"
                     Height="37"
-                    Click="Delete_Click">
+                    Click="Delete_Click"
+                    IsEnabled="{Binding Stops.Value.Count, Converter={x:Static local:GradientStopsEditor.CanDeleteStop}}">
                 <icons:FluentIcon FontSize="16" Icon="Delete" />
             </Button>
 

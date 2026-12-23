@@ -97,7 +97,7 @@ internal sealed class AppRemoteProjectSources
         _app.Projects.CollectionChanged += OnProjectsChanged;
         _agents.ThreadActivityChanged += OnThreadActivityChanged;
         _agents.ThreadsChanged += OnProjectChanged;
-        ProjectThumbnailService.Saved += OnProjectChanged;
+        _ledger.ThumbnailSaved += OnProjectChanged;
     }
 
     public event Action<string?>? Changed;
@@ -897,6 +897,6 @@ internal sealed class AppRemoteProjectSources
         _app.Projects.CollectionChanged -= OnProjectsChanged;
         _agents.ThreadActivityChanged -= OnThreadActivityChanged;
         _agents.ThreadsChanged -= OnProjectChanged;
-        ProjectThumbnailService.Saved -= OnProjectChanged;
+        _ledger.ThumbnailSaved -= OnProjectChanged;
     }
 }

@@ -36,7 +36,7 @@ public class ElementClipboardServiceTests
         _service = CreateService();
     }
 
-    private ElementClipboardService CreateService(IElementAdder? elementAdder = null)
+    private ElementClipboardService CreateService(IElementAdder? elementAdder = null, IEditorContext? editor = null)
     {
         SceneFileImporter? fileImporter = null;
         if (elementAdder is not null)
@@ -51,7 +51,7 @@ public class ElementClipboardServiceTests
             _clipboard,
             _duplicateService,
             imageAccentColorFactory: () => Colors.Magenta,
-            fileImporter, chooseCaptionTemplate: null);
+            fileImporter, chooseCaptionTemplate: null, editor);
     }
 
     [TearDown]
@@ -341,6 +341,37 @@ public class ElementClipboardServiceTests
         {
             Assert.That(outcome.Pasted, Is.False, "a row locked mid-paste is refused");
             Assert.That(_scene.Children.Count, Is.EqualTo(childrenBefore), "no element added");
+        });
+    }
+
+    // A save, a pull or a branch switch can suspend the editor while the clipboard is still being read.
+    [TestCase(BeutlClipboardFormats.Elements)]
+    [TestCase(BeutlClipboardFormats.Element)]
+    [TestCase(BeutlClipboardFormats.Bitmap)]
+    public async Task PasteAsync_EditorSuspendedDuringClipboardRead_IsRefused(string format)
+    {
+        var editor = new TestEditorContext(_scene);
+        Element[] originals =
+        [
+            AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2)),
+            AddElement(MediaTime.FromSeconds(4), MediaTime.FromSeconds(2)),
+        ];
+        if (format == BeutlClipboardFormats.Bitmap)
+            _clipboard.SetBitmap([1, 2, 3, 4]);
+        else
+            Assert.That(await _service.CopyAsync(format == BeutlClipboardFormats.Elements ? originals : originals[..1]), Is.True);
+        Assert.That(await _clipboard.GetFormatsAsync(), Does.Contain(format));
+        int undoCount = _history.UndoCount;
+        _clipboard.OnTryGetString = _clipboard.OnTryGetBitmap = () => editor.IsEnabled.Value = false;
+
+        ElementPasteOutcome outcome = await CreateService(editor: editor).PasteAsync(_scene, MediaTime.FromSeconds(10), 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome.AddFailure, Is.InstanceOf<ElementEditorSuspendedFailure>());
+            Assert.That(_scene.Children, Is.EquivalentTo(originals));
+            Assert.That(_history.UndoCount, Is.EqualTo(undoCount));
+            Assert.That(Directory.Exists(Path.Combine(_harness.BasePath, "resources")), Is.False, "no picture is written");
         });
     }
 

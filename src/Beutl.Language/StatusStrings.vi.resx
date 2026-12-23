@@ -70,9 +70,6 @@
   <data name="None" xml:space="preserve">
     <value>Không có</value>
   </data>
-  <data name="OpenAiJobs" xml:space="preserve">
-    <value>Mở tác vụ AI</value>
-  </data>
   <data name="ConnectedServices" xml:space="preserve">
     <value>Dịch vụ đã kết nối</value>
   </data>

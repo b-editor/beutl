@@ -22,7 +22,7 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
             CodexExecutablePath = { Value = Environment.ProcessPath! },
             DefaultRuntimeProviderId = { Value = "codex" }
         };
-        _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, config, home);
+        _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, config, home);
         _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
         Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
         _previous = TestShell.Editor.AgentWorkspaceHost;

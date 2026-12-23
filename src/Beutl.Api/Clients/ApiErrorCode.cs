@@ -62,31 +62,6 @@ public enum ApiErrorCode
 
     CannotDeleteReleaseAssets,
 
-    AiPlanRequired,
-
-    AiUsageLimitExceeded,
-
-    AiProviderError,
-
-    AiJobNotFound,
-
-    AiJobIsActive,
-
-    AiJobLimitReached,
-
-    AiRequestInProgress,
-
-    AiRequestWasDeleted,
-
-    /// <summary>The name this request was sent under belongs to a different request.</summary>
-    AiRequestChanged,
-
-    AiModelDoesNotSupportRequest,
-
-    AiModelUnavailable,
-
-    AiResultUnavailable,
-
     /// <summary>A settings sync document changed since the revision a write was based on.</summary>
     SettingsSyncConflict,
 

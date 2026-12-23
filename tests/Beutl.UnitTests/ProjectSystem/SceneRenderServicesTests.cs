@@ -167,8 +167,6 @@ public class SceneRenderServicesTests
     {
         Assert.That(async () => await ObjectTemplatePreviewRenderer.RenderPngAsync(null!, new AudioEffectGroup()),
             Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
-        Assert.That(async () => await ObjectTemplatePreviewRenderer.RenderElementsPngAsync(null!, [], default, default),
-            Throws.ArgumentNullException.With.Property("ParamName").EqualTo("services"));
     }
 
     [Test]

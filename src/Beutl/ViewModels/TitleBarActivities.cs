@@ -7,7 +7,7 @@ public enum TitleBarActivities
     None = 0,
     Startup = 1,
     Output = 2,
-    AiJob = 4,
+    Agent = 4,
     Update = 8,
     HtmlRenderer = 16,
 }

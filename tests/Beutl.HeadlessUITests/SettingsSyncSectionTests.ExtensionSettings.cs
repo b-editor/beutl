@@ -6,7 +6,6 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Extensibility;
@@ -58,7 +57,7 @@ public sealed partial class SettingsSyncSectionTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(
-                boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, true, true, true, false }));
+                boxes.Select(box => box.IsChecked), Is.EqualTo(new bool?[] { true, true, true, true, true, false }));
             Assert.That(extensionSettings.Content, Is.EqualTo(SettingsStrings.SettingsSync_ExtensionSettings));
             Assert.That(extensionSettings.IsEffectivelyVisible, Is.True);
             Assert.That(host.Sync.State.Value, Is.EqualTo(State.On));
@@ -93,7 +92,6 @@ public sealed partial class SettingsSyncSectionTests
         string files = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"settings-sync-documents-{Guid.NewGuid():N}");
         Directory.CreateDirectory(files);
         var preferences = new DefaultPreferences(Path.Combine(files, "preferences.json"));
-        var library = new PersistentPromptLibrary(Path.Combine(files, "ai-prompts", "account.json"));
         var packages = new PackageManager(
             new InstalledPackageRepository(),
             new ExtensionProvider(new ExtensionConfig()),
@@ -106,7 +104,6 @@ public sealed partial class SettingsSyncSectionTests
         packages.LoadBuiltInExtensions(1, [extension], null);
         var environment = new SettingsSyncTestEnvironment(_server, _time, machineName, additionalDocuments:
         [
-            new SettingsSyncPromptLibraryDocument(() => library),
             new SettingsSyncColorPalettesDocument(new ColorPaletteService(preferences)),
             new SettingsSyncPickerPinsDocument(preferences),
             new SettingsSyncBrowserDocument(new BrowserProfile(Path.Combine(files, "browser", "profile.json"))),

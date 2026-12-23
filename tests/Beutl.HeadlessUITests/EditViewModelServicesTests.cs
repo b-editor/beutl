@@ -1,7 +1,6 @@
 ﻿using Avalonia.Headless.NUnit;
 using Beutl.Editor.Services;
 using Beutl.Media.Proxy;
-using Beutl.NodeGraph.Generative;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -11,12 +10,11 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public sealed class EditViewModelServicesTests
 {
-    // Absent in the test shell, which starts no proxy store and has no main window for the AI clients.
+    // Absent in the test shell, which starts no proxy store and gives the editor no API client.
     private static readonly Type[] s_absentInTests =
     [
         typeof(IProxyStore), typeof(IProxyResolver), typeof(IProxyJobQueue), typeof(ProxyEvictionService),
-        typeof(IProxyStoreCapInfo), typeof(IGenerativePromptLibrary), typeof(IGenerativeModelCatalog),
-        typeof(IGenerativeNodeExecutor), typeof(Beutl.Api.BeutlApiApplication),
+        typeof(IProxyStoreCapInfo), typeof(Beutl.Api.BeutlApiApplication),
     ];
 
     [AvaloniaTest]

@@ -114,8 +114,10 @@ public class ProjectPackageServiceTests
         element.AddObject(new HtmlClip { Source = { Value = HtmlSource.Open(page) }, ClipId = { Value = string.Empty } });
         scene.Children.Add(element);
         scene.SourceParts.Set(page, [string.Empty, "deleted"]);
+        scene.SourceParts.Remember(page, new JsonObject { ["PageLength"] = 1 });
         // What no element of the scene is tied to any longer, which names a folder of this machine.
         scene.SourceParts.Set(Path.Combine(_testDir, "gone", "old.html"), [string.Empty]);
+        scene.SourceParts.Remember(Path.Combine(_testDir, "gone", "old.html"), new JsonObject { ["PageLength"] = 2 });
         CoreSerializer.StoreToUri(project, project.Uri!);
         string package = Path.Combine(_exportDir, "test.zip");
 
@@ -131,6 +133,8 @@ public class ProjectPackageServiceTests
             Assert.That(openedPage, Does.StartWith(_importDir));
             Assert.That(openedScene.SourceParts.Paths, Is.EqualTo(new[] { openedPage }));
             Assert.That(openedScene.SourceParts.Contains(openedPage, "deleted"), Is.True);
+            Assert.That(openedScene.SourceParts.ReadingOf(openedPage)?.ToJsonString(), Is.EqualTo("""{"PageLength":1}"""));
+            Assert.That(File.ReadAllText(openedScene.Uri!.LocalPath), Does.Not.Contain("old.html"));
         }
     }
 

@@ -557,12 +557,6 @@ Voulez-vous redémarrer l'application ?</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Fermez les fichiers dans l'éditeur avant de renommer ou de supprimer cet élément.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Le résultat de la transcription n'a pas pu être utilisé. Réessayer conserve la même requête payée. Vous pouvez abandonner ce résultat pour lancer une nouvelle requête ; la transcription suivante peut être facturée à nouveau.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Abandonner le résultat inutilisable</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Supprimer définitivement le dossier de ce projet et tout son contenu ? Cette action est irréversible.</value>
   </data>

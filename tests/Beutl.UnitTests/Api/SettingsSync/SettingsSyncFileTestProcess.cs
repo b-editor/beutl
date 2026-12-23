@@ -6,7 +6,6 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.SettingsSync;
 using Beutl.Editor.Components.WebBrowserTab;
@@ -17,9 +16,9 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Beutl.UnitTests.Api.SettingsSync;
 
 // A test process with every document this assembly can build, for the export to a file and the import from one
-// (#5196): settings and the shortcuts, and on files of the home the prompt library, the color palettes, the pickers'
-// pins, the browser's profile, the dock layouts and the settings of its extensions. The output presets are the app's,
-// and are tested with it.
+// (#5196): settings and the shortcuts, and on files of the home the color palettes, the pickers' pins, the browser's
+// profile, the dock layouts and the settings of its extensions. The output presets are the app's, and are tested with
+// it.
 internal sealed class SettingsSyncFileTestProcess : IDisposable
 {
     private int _nextPackageId = 1;
@@ -31,8 +30,6 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
         Directory.CreateDirectory(home);
         Preferences = new DefaultPreferences(Path.Combine(home, "preferences.json"));
         Palettes = new ColorPaletteService(Preferences);
-        Library = new PersistentPromptLibrary(Path.Combine(home, "ai-prompts", "account.json"));
-        CurrentLibrary = Library;
         Profile = new BrowserProfile(Path.Combine(home, "browser", "profile.json"));
         Layouts = new DockLayoutPresetService(Path.Combine(home, "dock-layout-presets.json"));
         Extensions = new ExtensionProvider(new ExtensionConfig());
@@ -49,7 +46,6 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
 
         Process = new SettingsSyncTestProcess(server, home, machineName, platform, additionalDocuments:
         [
-            new SettingsSyncPromptLibraryDocument(() => CurrentLibrary),
             new SettingsSyncColorPalettesDocument(Palettes),
             new SettingsSyncPickerPinsDocument(Preferences),
             new SettingsSyncBrowserDocument(Profile),
@@ -64,11 +60,6 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
     public DefaultPreferences Preferences { get; }
 
     public ColorPaletteService Palettes { get; }
-
-    public PersistentPromptLibrary Library { get; }
-
-    // The signed-in account's library as the document sees it, or none.
-    public PersistentPromptLibrary? CurrentLibrary { get; set; }
 
     public BrowserProfile Profile { get; }
 
@@ -92,8 +83,6 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
 
     public IEnumerable<string> LayoutNames => Layouts.Items.Select(item => item.Name.Value);
 
-    public IEnumerable<string> TemplateNames => Library.Templates.Select(template => template.Name);
-
     public Task SyncAsync() => Process.SyncAsync();
 
     // The cycle the end of an edit's window starts.
@@ -106,14 +95,6 @@ internal sealed class SettingsSyncFileTestProcess : IDisposable
     public void SetPins(string key, params string[] names) => Preferences.Set(key, JsonSerializer.Serialize(names));
 
     public string[] Pins(string key) => JsonSerializer.Deserialize<string[]>(Preferences.Get(key, "[]"))!;
-
-    // Records a prompt and pins it, which is when the file keeps it.
-    public PromptHistoryEntry Pin(PromptTaskKind taskKind, string prompt)
-    {
-        PromptHistoryEntry entry = Library.Record(taskKind, prompt);
-        Library.SetHistoryPinned(entry.Id, true);
-        return entry with { IsPinned = true };
-    }
 
     // The file an export writes now, as its content and as JSON.
     public async Task<byte[]> ExportAsync() => (await Service.ExportAsync()).Content;

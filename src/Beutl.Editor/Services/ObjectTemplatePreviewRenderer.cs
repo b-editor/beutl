@@ -25,8 +25,6 @@ public static class ObjectTemplatePreviewRenderer
     public const int PreviewWidth = 256;
     public const int PreviewHeight = 144;
 
-    private const int MaxRenderDimension = 2048;
-
     private const int MaxPreviewBytes = 256 * 1024;
     private const float MaxPreviewScale = 64f;
     private const byte BlankAlphaThreshold = 8;
@@ -73,34 +71,6 @@ public static class ObjectTemplatePreviewRenderer
             // A template must still be saveable when it cannot be drawn (missing sources, no GPU
             // for a GLSL effect, a plugin type that throws while composing).
             s_logger.LogDebug(ex, "Failed to render a preview for {Type}.", instance.GetType());
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Renders element previews at an explicit output density. The output dimensions are bounded
-    /// to keep callers from allocating an unbounded render target.
-    /// </summary>
-    internal static async ValueTask<byte[]?> RenderElementsPngAsync(
-        SceneRenderServices services, IReadOnlyList<Element> elements,
-        PixelSize frameSize,
-        PixelSize outputSize,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-
-        if (elements.Count == 0) return null;
-        ValidateOutputSize(outputSize);
-        try
-        {
-            return await RenderThread.Dispatcher.InvokeAsync(
-                () => RenderElements(services, elements, frameSize, outputSize, cancellationToken), ct: cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            s_logger.LogDebug(ex, "Failed to render caption template preview.");
             return null;
         }
     }
@@ -321,19 +291,6 @@ public static class ObjectTemplatePreviewRenderer
     }
 
     private static Size AvailableSize => new(PreviewWidth, PreviewHeight);
-
-    private static void ValidateOutputSize(PixelSize outputSize)
-    {
-        if (outputSize.Width <= 0 || outputSize.Height <= 0
-            || outputSize.Width > MaxRenderDimension
-            || outputSize.Height > MaxRenderDimension)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(outputSize),
-                outputSize,
-                $"Preview output must be positive and no larger than {MaxRenderDimension}x{MaxRenderDimension}.");
-        }
-    }
 
     // Assigning the live object to a fresh shape would tear it out of the edited scene's hierarchy,
     // so the sample shape only ever receives a detached copy.

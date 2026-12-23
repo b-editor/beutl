@@ -84,7 +84,7 @@ public sealed partial class EditTools
 
         Drawable source = RequireWrappableDrawable(location, objectId);
 
-        // The editor's copy: Ids of its own, its own file-backed objects and renewed values such as AI request keys.
+        // The editor's copy: Ids of its own, its own file-backed objects and renewed values.
         ObjectRegenerator.Regenerate(source, source.GetType(), out ICoreSerializable copy);
         var clone = (Drawable)copy;
         DrawableGroup group;

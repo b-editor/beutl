@@ -131,7 +131,7 @@ public sealed class ExtensionMcpToolTests
                 return new(McpToolResult.Json(JsonSerializer.SerializeToElement(new JsonObject())));
             }))]);
         await using var host = new AgentHostEndpoint(
-            TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new Beutl.Configuration.AiAgentConfig());
+            TestShell.Project, TestShell.Editor, new Beutl.Configuration.AiAgentConfig());
         try
         {
             await host.StartAsync();

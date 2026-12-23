@@ -81,35 +81,6 @@ public sealed class BeutlApiApplicationTests
     }
 
     [Test]
-    public async Task Constructor_RegistersBuiltInJobBehaviors()
-    {
-        using var httpClient = new HttpClient();
-        await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        IAiJobKindRegistry registry = app.GetResource<IAiJobKindRegistry>();
-        var runningVideo = new AiJob(
-            new AiJobId("job-1"),
-            AiJobKinds.Video,
-            AiJobStatuses.Running,
-            null,
-            null,
-            null,
-            null,
-            false,
-            DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow);
-
-        AiJobStatusSemantics status = registry.GetStatus(runningVideo);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(status.IsTerminal, Is.False);
-            Assert.That(status.ShouldPoll, Is.True);
-            Assert.That(status.Outcome, Is.Null);
-            Assert.That(registry.TryGetRefreshHandler(AiJobKinds.Video, out _), Is.True);
-        }
-    }
-
-    [Test]
     public void Constructor_NullHttpClient_Throws()
     {
         var extensionProvider = new ExtensionProvider(new Beutl.Configuration.ExtensionConfig());
@@ -198,11 +169,11 @@ public sealed class BeutlApiApplicationTests
     {
         using var httpClient = new HttpClient();
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        _ = app.GetResource<IAiJobMonitor>();
+        _ = app.GetResource<DiscoverService>();
 
         await Assert.DoesNotThrowAsync(async () => await app.DisposeAsync());
         await Assert.DoesNotThrowAsync(async () => await app.DisposeAsync());
-        Assert.Throws<ObjectDisposedException>(() => app.GetResource<IAiImageGenerationService>());
+        Assert.Throws<ObjectDisposedException>(() => app.GetResource<LibraryService>());
     }
 
     [Test]
@@ -323,67 +294,54 @@ public sealed class BeutlApiApplicationTests
 
         ApiTestAuthentication.SignIn(app, "second-user", "second-token");
 
-        AuthenticationRequiredException? failure =
-            await Assert.ThrowsAsync<AuthenticationRequiredException>(async () => await operation);
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(failure!.CurrentAttemptReservationIsKnownAbsent, Is.False);
-            Assert.That(authorization, Is.EqualTo("Bearer first-token"));
-        }
+        await Assert.ThrowsAsync<AuthenticationRequiredException>(async () => await operation);
+        Assert.That(authorization, Is.EqualTo("Bearer first-token"));
     }
 
     [Test]
-    public async Task AuthenticatedRequestScopeRejectsAccountSwitchBeforeDispatch()
+    public async Task AuthenticatedRequest_ForASwitchedAwayAccountIsNotDispatched()
     {
         using var httpClient = new HttpClient();
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         AuthenticatedUser first = ApiTestAuthentication.SignIn(app, "first-user", "first-token");
-        using IDisposable scope = AiAuthenticatedRequestScope.Enter(first);
         ApiTestAuthentication.SignIn(app, "second-user", "second-token");
         bool invoked = false;
 
-        AuthenticationRequiredException? failure = await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
+        await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
             app.SendAuthenticatedAsync(
                 (_, _) =>
                 {
                     invoked = true;
                     return Task.FromResult(1);
                 },
-                CancellationToken.None));
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(failure!.CurrentAttemptReservationIsKnownAbsent, Is.True);
-            Assert.That(invoked, Is.False);
-        }
+                CancellationToken.None,
+                first));
+        Assert.That(invoked, Is.False);
     }
 
     [Test]
-    public async Task AuthenticatedRequest_AccountSwitchAfterSendKeepsReservationOutcomeUnknown()
+    public async Task AuthenticatedRequest_AccountSwitchAfterSendDiscardsTheResult()
     {
         using var httpClient = new HttpClient();
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         ApiTestAuthentication.SignIn(app, "first-user", "first-token");
 
-        AuthenticationRequiredException? failure =
-            await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
-                app.SendAuthenticatedAsync(
-                    (_, _) =>
-                    {
-                        ApiTestAuthentication.SignIn(app, "second-user", "second-token");
-                        return Task.FromResult(1);
-                    },
-                    CancellationToken.None));
-
-        Assert.That(failure!.CurrentAttemptReservationIsKnownAbsent, Is.False);
+        await Assert.ThrowsAsync<AuthenticationRequiredException>(() =>
+            app.SendAuthenticatedAsync(
+                (_, _) =>
+                {
+                    ApiTestAuthentication.SignIn(app, "second-user", "second-token");
+                    return Task.FromResult(1);
+                },
+                CancellationToken.None));
     }
 
     [Test]
-    public async Task Dispose_CancelsActiveAuthenticatedRequestAndDisposesAiCapabilities()
+    public async Task Dispose_CancelsActiveAuthenticatedRequest()
     {
         using var httpClient = new HttpClient();
         await using var app = new BeutlApiApplication(httpClient, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
         ApiTestAuthentication.SignIn(app, "test-user", "token");
-        IAiEntitlementService service = app.GetResource<IAiEntitlementService>();
         var requestStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         Task operation = app.SendAuthenticatedAsync(
@@ -399,8 +357,6 @@ public sealed class BeutlApiApplicationTests
         await app.DisposeAsync();
 
         await Assert.CatchAsync<OperationCanceledException>(async () => await operation);
-        await Assert.ThrowsAsync<ObjectDisposedException>(async () =>
-            await service.RefreshAsync(CancellationToken.None));
     }
 
     private static void RegisterResource<T>(BeutlApiApplication app, T resource)

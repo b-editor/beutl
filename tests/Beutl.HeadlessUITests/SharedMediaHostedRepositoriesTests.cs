@@ -105,7 +105,7 @@ public sealed class SharedMediaHostedRepositoriesTests
                 new ExtensionProvider(new ExtensionConfig()),
                 new ViewConfig(),
                 new UpdateConfig());
-            AiTestSupport.SetAuthenticatedUser(api, "owner");
+            AccountTestSupport.SetAuthenticatedUser(api, "owner");
             using var sources = new AppRemoteProjectSources(
                 BeutlApplication.Current,
                 TestShell.Configuration.ViewConfig,
@@ -151,6 +151,6 @@ public sealed class SharedMediaHostedRepositoriesTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
-            => Task.FromResult(AiTestSupport.JsonResponse(HttpStatusCode.OK, json));
+            => Task.FromResult(AccountTestSupport.JsonResponse(HttpStatusCode.OK, json));
     }
 }

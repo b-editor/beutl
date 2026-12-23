@@ -40,6 +40,11 @@ internal sealed partial class LoadedProjects
     // front: it gets the registry of that window, and the file, as the project can be in the background there.
     public event Action<ProjectSessionRegistry, string>? RequestedElsewhere;
 
+    // A project's picture on the start page was renewed, raised on the thread that saved it.
+    public event Action<string>? ThumbnailSaved;
+
+    internal void PublishThumbnailSaved(string projectFile) => ThumbnailSaved?.Invoke(projectFile);
+
     // The window whose project is the application's ActiveProject; null before there is a window.
     //
     // ActiveProject is what that window shows. It is null while that window shows no project, even when another one

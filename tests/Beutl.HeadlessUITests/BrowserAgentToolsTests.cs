@@ -487,7 +487,7 @@ public sealed class BrowserAgentToolsTests
         HeadlessTestHelpers.Settle();
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
-        await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig());
+        await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig());
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
 
@@ -676,7 +676,7 @@ public sealed class BrowserAgentToolsTests
         HeadlessTestHelpers.Settle();
         var shownEditor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
-        await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig());
+        await using var host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig());
         await host.StartAsync();
         Guid thread = Guid.NewGuid();
         Assert.That(host.TurnHistory.TryBegin(thread, Guid.NewGuid(), ownEditor.HistoryManager, own.Uri!.LocalPath, ownEditor),

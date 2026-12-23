@@ -34,7 +34,7 @@ public sealed class ExtensionsPageUpdatesTests
         using var http = new HttpClient(store);
         await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig);
         if (signedIn)
-            AiTestSupport.SetAuthenticatedUser(app);
+            AccountTestSupport.SetAuthenticatedUser(app);
         var package = await app.GetResource<DiscoverService>().GetPackage(name, CancellationToken.None);
         MainViewModel main = TestShell.MainViewModel;
         using var row = new RemoteUserPackageViewModel(package, app, main.EditorService, main.ProjectService);

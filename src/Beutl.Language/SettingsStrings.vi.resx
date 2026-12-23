@@ -725,63 +725,6 @@
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
     <value>Cảnh báo trước khi commit phương tiện có dung lượng bằng hoặc lớn hơn mức này mà không có Git LFS</value>
   </data>
-  <data name="AiPlan" xml:space="preserve">
-    <value>Gói AI</value>
-  </data>
-  <data name="AiPlan_Plan" xml:space="preserve">
-    <value>Gói</value>
-  </data>
-  <data name="AiPlan_Pro" xml:space="preserve">
-    <value>Pro</value>
-  </data>
-  <data name="AiPlan_Free" xml:space="preserve">
-    <value>Miễn phí</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
-    <value>Trạng thái đăng ký</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
-    <value>Đang hoạt động</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
-    <value>Đã hủy</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
-    <value>Hủy vào cuối kỳ</value>
-  </data>
-  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
-    <value>Đã lên lịch hủy đăng ký của bạn. Các tính năng Pro vẫn khả dụng cho đến {0}.</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
-    <value>Cần xử lý thanh toán</value>
-  </data>
-  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
-    <value>Mức dùng hằng tháng</value>
-  </data>
-  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
-    <value>Còn lại trong tháng</value>
-  </data>
-  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
-    <value>Credit bổ sung</value>
-  </data>
-  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
-    <value>Credit đang chờ quyết toán</value>
-  </data>
-  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
-    <value>Quản lý / nạp thêm</value>
-  </data>
-  <data name="AiPlan_JoinPro" xml:space="preserve">
-    <value>Tham gia Pro</value>
-  </data>
-  <data name="AiPlan_Manage_Description" xml:space="preserve">
-    <value>Xem mức dùng AI hằng tháng và quản lý gói hoặc credit bổ sung của bạn.</value>
-  </data>
-  <data name="AiPlan_LoadFailed" xml:space="preserve">
-    <value>Không thể tải thông tin gói AI.</value>
-  </data>
-  <data name="AiPlan_Loading" xml:space="preserve">
-    <value>Đang tải gói AI…</value>
-  </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>Điều khiển từ điện thoại</value>
   </data>

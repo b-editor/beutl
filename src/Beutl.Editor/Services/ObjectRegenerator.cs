@@ -12,7 +12,7 @@ public static class ObjectRegenerator
         newInstance = (T)ObjectRegeneration.Copy(obj, typeof(T));
     }
 
-    // The JSON keeps what copies renew, such as AI nodes' request keys; only the overloads that build objects renew it.
+    // The JSON keeps what ICopyRenewable objects renew; only the overloads that build objects renew it.
     public static void Regenerate(ICoreSerializable obj, out string json)
     {
         json = ObjectRegeneration.ToJson(obj);

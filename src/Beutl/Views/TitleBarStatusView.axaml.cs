@@ -43,13 +43,4 @@ public sealed partial class TitleBarStatusView : UserControl
             viewModel.OpenAppUpdate();
         }
     }
-
-    private void OnOpenAiJobsClick(object? sender, RoutedEventArgs e)
-    {
-        StatusButton.Flyout?.Hide();
-        if (DataContext is TitleBarStatusViewModel viewModel)
-        {
-            viewModel.OpenAiJobCenter();
-        }
-    }
 }

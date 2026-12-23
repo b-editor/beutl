@@ -3,9 +3,7 @@ using Beutl.Graphics;
 using Beutl.JsonConverters;
 using Beutl.Media;
 using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.Serialization;
 using static Beutl.UnitTests.NodeGraph.NodeGraphTestHelpers;
@@ -31,25 +29,23 @@ public sealed class GroupNodeTemplatesTests
     }
 
     [Test]
-    public void ATemplateKeepsTheWorkflowAndLeavesTheResultsBehind()
+    public void ATemplateKeepsTheWorkflow()
     {
         var store = new GroupNodeTemplates(_directory);
-        var (group, prompt, image) = CreateGroup();
+        var (group, _, shape) = CreateGroup();
 
-        GroupNodeTemplate saved = store.Save(group, "Cat pipeline")!;
+        GroupNodeTemplate saved = store.Save(group, "Card pipeline")!;
         GroupNode copy = store.Instantiate(saved)!;
 
-        AiPromptNode copiedPrompt = copy.Group.Value.Nodes.OfType<AiPromptNode>().Single();
-        AiImageGenerationNode copiedImage = copy.Group.Value.Nodes.OfType<AiImageGenerationNode>().Single();
+        RectGeometryNode copiedRect = copy.Group.Value.Nodes.OfType<RectGeometryNode>().Single();
+        GeometryShapeNode copiedShape = copy.Group.Value.Nodes.OfType<GeometryShapeNode>().Single();
         Assert.Multiple(() =>
         {
-            Assert.That(store.List().Select(t => t.Name), Is.EqualTo(new[] { "Cat pipeline" }));
-            Assert.That(copiedPrompt.Prompt.Property!.GetValue(), Is.EqualTo("a cat"));
-            Assert.That(copiedImage.Prompt.Connection.Value.Value?.Output.Value.Value, Is.SameAs(copiedPrompt.Output),
+            Assert.That(store.List().Select(t => t.Name), Is.EqualTo(new[] { "Card pipeline" }));
+            Assert.That(copiedRect.Object.Value.Width.Value, Is.EqualTo(120));
+            Assert.That(copiedShape.Geometry.Connection.Value.Value?.Output.Value.Value, Is.SameAs(copiedRect.OutputPort),
                 "The connection inside the group points at the copy, not the original.");
-            Assert.That(copiedImage.Generations, Is.Empty, "Results are not part of the workflow.");
-            Assert.That(copiedImage.RequestKeySeed.Value, Is.Not.EqualTo(image.RequestKeySeed.Value));
-            Assert.That(copiedImage.Id.Value, Is.Not.EqualTo(image.Id.Value));
+            Assert.That(copiedShape.Id.Value, Is.Not.EqualTo(shape.Id.Value));
             Assert.That(copy.Id.Value, Is.Not.EqualTo(group.Id.Value));
         });
     }
@@ -59,7 +55,7 @@ public sealed class GroupNodeTemplatesTests
     {
         var store = new GroupNodeTemplates(_directory);
         var (group, _, _) = CreateGroup();
-        GroupNodeTemplate saved = store.Save(group, "Cat pipeline")!;
+        GroupNodeTemplate saved = store.Save(group, "Card pipeline")!;
 
         GroupNode first = store.Instantiate(saved)!;
         GroupNode second = store.Instantiate(saved)!;
@@ -67,16 +63,14 @@ public sealed class GroupNodeTemplatesTests
         graph.Nodes.Add(first);
         graph.Nodes.Add(second);
 
-        AiImageGenerationNode a = first.Group.Value.Nodes.OfType<AiImageGenerationNode>().Single();
-        AiImageGenerationNode b = second.Group.Value.Nodes.OfType<AiImageGenerationNode>().Single();
+        GeometryShapeNode a = first.Group.Value.Nodes.OfType<GeometryShapeNode>().Single();
+        GeometryShapeNode b = second.Group.Value.Nodes.OfType<GeometryShapeNode>().Single();
         Assert.Multiple(() =>
         {
             Assert.That(a.Id.Value, Is.Not.EqualTo(b.Id.Value));
-            Assert.That(a.Prompt.Id.Value, Is.Not.EqualTo(b.Prompt.Id.Value));
-            Assert.That(a.RequestKeySeed.Value, Is.Not.EqualTo(b.RequestKeySeed.Value),
-                "Two copies must not answer each other's paid requests.");
-            Assert.That(b.Prompt.Connection.Value.Value?.Output.Value.Value,
-                Is.SameAs(second.Group.Value.Nodes.OfType<AiPromptNode>().Single().Output));
+            Assert.That(a.Geometry.Id.Value, Is.Not.EqualTo(b.Geometry.Id.Value));
+            Assert.That(b.Geometry.Connection.Value.Value?.Output.Value.Value,
+                Is.SameAs(second.Group.Value.Nodes.OfType<RectGeometryNode>().Single().OutputPort));
             Assert.That(Ids(first).Intersect(Ids(second)), Is.Empty,
                 "No object anywhere in the two copies shares an identifier.");
         });
@@ -152,16 +146,15 @@ public sealed class GroupNodeTemplatesTests
         Assert.That(new GroupNodeTemplates(_directory).Instantiate(new GroupNodeTemplate("Broken", path)), Is.Null);
     }
 
-    private static (GroupNode Group, AiPromptNode Prompt, AiImageGenerationNode Image) CreateGroup()
+    private static (GroupNode Group, RectGeometryNode Rect, GeometryShapeNode Shape) CreateGroup()
     {
         var group = new GroupNode();
-        var prompt = new AiPromptNode();
-        prompt.Prompt.Property!.SetValue("a cat");
-        var image = new AiImageGenerationNode();
-        group.Group.Value.Nodes.Add(prompt);
-        group.Group.Value.Nodes.Add(image);
-        group.Group.Value.Connect(image.Prompt, prompt.Output);
-        image.Generations.Add(new GenerationRecord { Summary = { Value = "kept result" } });
-        return (group, prompt, image);
+        var rect = new RectGeometryNode();
+        rect.Object.Value.Width.Value = 120;
+        var shape = new GeometryShapeNode();
+        group.Group.Value.Nodes.Add(rect);
+        group.Group.Value.Nodes.Add(shape);
+        group.Group.Value.Connect(shape.Geometry, rect.OutputPort);
+        return (group, rect, shape);
     }
 }

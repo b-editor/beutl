@@ -70,9 +70,6 @@
   <data name="None" xml:space="preserve">
     <value>Keine</value>
   </data>
-  <data name="OpenAiJobs" xml:space="preserve">
-    <value>Offene KI-Aufträge</value>
-  </data>
   <data name="ConnectedServices" xml:space="preserve">
     <value>Verbundene Dienste</value>
   </data>

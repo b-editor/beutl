@@ -5,7 +5,7 @@ This subtree is the **non-UI editor logic** — undo / redo, project packaging, 
 ## What lives here
 
 - `HistoryManager.cs` / `HistoryTransaction.cs` / `HistoryEntry.cs` — undo / redo stack
-- `EditSession.cs` — `HistoryManager.BeginEdit` opens one session at a time; a gesture's changes made inside `Enter()` become one entry. Other writers (agent edits, generated results, added elements, restores) go through `RunAfterEditAsync` and run after the session closes
+- `EditSession.cs` — `HistoryManager.BeginEdit` opens one session at a time; a gesture's changes made inside `Enter()` become one entry. Other writers (agent edits, added elements, restores) go through `RunAfterEditAsync` and run after the session closes
 - `Operations/` — `ChangeOperation` commands that history records
 - `OperationSequenceGenerator.cs` — monotonically increasing sequence numbers for recorded operations
 - `AutoSaveService.cs` — saves after each history commit; called on the UI thread

@@ -557,12 +557,6 @@
   <data name="FileInUse" xml:space="preserve">
     <value>Закройте файлы в редакторе, прежде чем переименовывать или удалять этот элемент.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Не удалось использовать результат расшифровки. При повторе используется тот же оплаченный запрос. Вы можете отбросить этот результат и начать новый запрос; следующая расшифровка может быть оплачена снова.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Отбросить непригодный результат</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Безвозвратно удалить папку этого проекта и всё, что в ней находится? Это действие нельзя отменить.</value>
   </data>

@@ -558,6 +558,46 @@ public sealed class AgentThreadStoreTests
         }
     }
 
+    // A tab shows one thread that is not sent yet, so where the project has one, the scene's stays with the scene.
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnUnsentThreadOfASceneEditedOnItsOwnIsNotLost(bool projectHasOneToo)
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-lone-scene-");
+        try
+        {
+            string scene = Path.Combine(directory.FullName, "Lone", "Lone.scene");
+            string project = Path.Combine(directory.FullName, "Edit", "Edit.bep");
+            WriteProjectFile(scene, Guid.NewGuid());
+            WriteProjectFile(project, Guid.NewGuid());
+            var store = new AgentThreadStore(directory.FullName);
+            var drafts = new AgentDraftStore(directory.FullName);
+            var thread = await store.CreateAsync(scene, "codex", "Before the project", AgentPermissionMode.Auto);
+            await drafts.SaveByKeyAsync(scene, AgentDraftStore.DefaultDraftKey, new AgentDraft("For the scene", []));
+            if (projectHasOneToo)
+                await drafts.SaveByKeyAsync(project, AgentDraftStore.DefaultDraftKey, new AgentDraft("For the project", []));
+
+            store.SetProjectScenes(project, [scene]);
+
+            Assert.That((await store.ListAsync(project)).Select(item => item.Id), Is.EqualTo(new[] { thread.Id }));
+            Assert.That(await UnsentAsync(project), Is.EqualTo(projectHasOneToo ? "For the project" : "For the scene"));
+            Assert.That(await UnsentAsync(scene), Is.EqualTo(projectHasOneToo ? "For the scene" : null));
+
+            // The project's is sent, and its tab, which is still open, goes on empty.
+            await drafts.SaveByKeyAsync(project, AgentDraftStore.DefaultDraftKey, null);
+            await store.ListAsync(project);
+            Assert.That(await UnsentAsync(project), Is.Null);
+            Assert.That(await UnsentAsync(scene), Is.EqualTo(projectHasOneToo ? "For the scene" : null));
+
+            async Task<string?> UnsentAsync(string path)
+                => (await drafts.LoadByKeyAsync(path, AgentDraftStore.DefaultDraftKey)).Draft?.Prompt;
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task MovesThreadsKeptUnderEachFormerPathIntoTheProjectFolder()
     {

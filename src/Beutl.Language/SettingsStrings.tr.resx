@@ -725,63 +725,6 @@
   <data name="VersionControl_LargeMediaWarningThresholdMb_Description" xml:space="preserve">
     <value>Git LFS olmadan bu boyutta veya daha büyük medyayı commit etmeden önce uyar</value>
   </data>
-  <data name="AiPlan" xml:space="preserve">
-    <value>Yapay zekâ planı</value>
-  </data>
-  <data name="AiPlan_Plan" xml:space="preserve">
-    <value>Plan</value>
-  </data>
-  <data name="AiPlan_Pro" xml:space="preserve">
-    <value>Pro</value>
-  </data>
-  <data name="AiPlan_Free" xml:space="preserve">
-    <value>Ücretsiz</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus" xml:space="preserve">
-    <value>Abonelik durumu</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Active" xml:space="preserve">
-    <value>Etkin</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_Canceled" xml:space="preserve">
-    <value>İptal edildi</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_CancelScheduled" xml:space="preserve">
-    <value>Dönem sonunda iptal olur</value>
-  </data>
-  <data name="AiPlan_CancelScheduledNotice" xml:space="preserve">
-    <value>İptaliniz zamanlandı. Pro özellikleri şu tarihe kadar kullanılabilir kalır: {0}.</value>
-  </data>
-  <data name="AiPlan_SubscriptionStatus_ActionRequired" xml:space="preserve">
-    <value>Ödeme işlemi gerekli</value>
-  </data>
-  <data name="AiPlan_MonthlyUsage" xml:space="preserve">
-    <value>Aylık kullanım</value>
-  </data>
-  <data name="AiPlan_MonthlyRemaining" xml:space="preserve">
-    <value>Aylık kalan</value>
-  </data>
-  <data name="AiPlan_AdditionalCredits" xml:space="preserve">
-    <value>Ek krediler</value>
-  </data>
-  <data name="AiPlan_AdditionalCreditDebt" xml:space="preserve">
-    <value>Uzlaştırma bekleyen krediler</value>
-  </data>
-  <data name="AiPlan_ManageAndTopUp" xml:space="preserve">
-    <value>Yönet / yükle</value>
-  </data>
-  <data name="AiPlan_JoinPro" xml:space="preserve">
-    <value>Pro'ya katıl</value>
-  </data>
-  <data name="AiPlan_Manage_Description" xml:space="preserve">
-    <value>Aylık yapay zekâ kullanımını görüntüleyin ve planınızı veya ek kredilerinizi yönetin.</value>
-  </data>
-  <data name="AiPlan_LoadFailed" xml:space="preserve">
-    <value>Yapay zekâ planı bilgileri yüklenemedi.</value>
-  </data>
-  <data name="AiPlan_Loading" xml:space="preserve">
-    <value>Yapay zekâ planı yükleniyor…</value>
-  </data>
   <data name="RemoteControl" xml:space="preserve">
     <value>Telefondan denetle</value>
   </data>
