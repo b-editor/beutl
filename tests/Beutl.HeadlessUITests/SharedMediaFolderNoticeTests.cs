@@ -165,6 +165,12 @@ public sealed class SharedMediaFolderNoticeTests
                 arrived.Add(e);
         }
 
+        bool HasArrived()
+        {
+            lock (arrived)
+                return arrived.Count > 0;
+        }
+
         try
         {
             string origin = await CreateBareRepositoryAsync(git.GitPath, Path.Combine(work, "origin.git"));
@@ -219,9 +225,11 @@ public sealed class SharedMediaFolderNoticeTests
 
                 NotificationAction chosenItem = items[destinations.Count - 1];
                 chosenItem.Callback();
+                // The notice can close before the arrival is announced.
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => File.Exists(Path.Combine(chosen, "logo.png"))
-                        && folderNotice.CancellationToken.IsCancellationRequested,
+                        && folderNotice.CancellationToken.IsCancellationRequested
+                        && HasArrived(),
                     TimeSpan.FromSeconds(30),
                     "The folder did not download to the chosen destination.");
                 SharedMediaFolderArrivedEventArgs[] arrival;
