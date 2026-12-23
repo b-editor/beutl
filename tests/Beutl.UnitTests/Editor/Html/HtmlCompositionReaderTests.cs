@@ -471,6 +471,26 @@ public sealed class HtmlCompositionReaderTests
         }
     }
 
+    // The page can paint its own background over a clip that has a negative z-index.
+    [TestCase(null, null, null, 1)]
+    [TestCase(null, 3, null, null)]
+    // What the file has put there stays there, for as long as it is under the others.
+    [TestCase(-1, null, null, null)]
+    [TestCase(-1, -1, null, 0)]
+    // A clip that is not seen for that reason is seen again when another one goes under it.
+    [TestCase(null, -1, null, 1)]
+    public void A_clip_that_goes_under_all_others_goes_no_lower_than_0(int? moved, int? other, int? movedAfter, int? otherAfter)
+    {
+        IReadOnlyDictionary<string, int> found = HtmlClipLayers.FindZIndexes(
+        [
+            new HtmlStackedClip(new HtmlClipLayerInput("other", 0, 5, other, 0, null), 2, IsMoved: false),
+            new HtmlStackedClip(new HtmlClipLayerInput("moved", 0, 5, moved, 1, null), 1, IsMoved: true),
+        ]);
+
+        Assert.That(
+            (found.TryGetValue("moved", out int a) ? a : (int?)null, found.TryGetValue("other", out int b) ? b : (int?)null), Is.EqualTo((movedAfter, otherAfter)));
+    }
+
     [Test]
     public void However_clips_are_moved_on_the_timeline_the_page_paints_them_there_and_the_others_in_the_order_that_they_had()
     {
@@ -525,10 +545,8 @@ public sealed class HtmlCompositionReaderTests
                     }
 
                     Assert.That(found.GetValueOrDefault(a.Clip.Key, int.MaxValue), Is.Not.EqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is said to need another one: {state}");
-                    if (!a.IsMoved)
-                    {
-                        Assert.That(After(a.Clip).ZIndex ?? 0, Is.GreaterThanOrEqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is raised, if anything: {state}");
-                    }
+                    int least = a.IsMoved ? Math.Min(0, a.Clip.ZIndex ?? 0) : a.Clip.ZIndex ?? 0;
+                    Assert.That(After(a.Clip).ZIndex ?? 0, Is.GreaterThanOrEqualTo(least), $"{a.Clip.Key} is raised, if anything, or goes no lower than 0: {state}");
                 }
 
                 if (circle.Length == 0)
