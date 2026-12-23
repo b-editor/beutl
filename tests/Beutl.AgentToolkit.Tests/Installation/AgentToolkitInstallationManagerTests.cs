@@ -498,12 +498,16 @@ public sealed class AgentToolkitInstallationManagerTests
     }
 
     [Test]
-    public async Task Files_removed_by_hand_take_the_installation_off_the_list()
+    public async Task Files_removed_by_hand_take_the_installation_off_the_list([Values] bool isEarlierVersion)
     {
         string project = Project();
         AgentToolkitInstallationManager manager = Manager();
         await manager.InstallAsync(Request("cline", project));
+        await manager.InstallAsync(Request("opencode"));
+        if (isEarlierVersion)
+            ForgetInstallations();
         Directory.Delete(Path.Combine(project, ".agents"), recursive: true);
+        Directory.Delete(Path.Combine(_home, ".config"), recursive: true);
 
         Assert.That(manager.List(AgentToolkitOptionalGroups.None), Is.Empty);
     }
@@ -556,20 +560,38 @@ public sealed class AgentToolkitInstallationManagerTests
     }
 
     [Test]
-    public async Task What_is_on_a_disconnected_drive_stays_recorded_while_others_change()
+    public async Task What_is_on_a_disconnected_drive_stays_recorded_while_others_change([Values] bool isEarlierVersion)
     {
-        string project = Project(), other = Project("other");
+        string project = Project(), custom = Project("custom"), other = Project("other");
         AgentToolkitInstallationManager manager = Manager();
         await manager.InstallAsync(Request("claude-code", project));
+        await manager.InstallAsync(Request(AgentToolkitTarget.CustomAgentId, custom, overrides: new("my-skills", "my-agents")));
+        if (isEarlierVersion)
+            ForgetInstallations();
         Directory.Move(project, project + "-away");
+        Directory.Move(custom, custom + "-away");
         await manager.InstallAsync(Request("cursor", other));
-        await manager.UninstallAsync(Of(manager.List(AgentToolkitOptionalGroups.None), "cursor").Installation,
+        IReadOnlyList<AgentToolkitInstallationStatus> disconnected = manager.List(AgentToolkitOptionalGroups.None);
+        await manager.UninstallAsync(Of(disconnected, "cursor").Installation,
             destinations => Task.FromResult<AgentToolkitDestinations?>(destinations));
         Directory.Move(project + "-away", project);
+        Directory.Move(custom + "-away", custom);
 
-        AgentToolkitInstallationStatus status = manager.List(AgentToolkitOptionalGroups.None).Single();
-        Assert.That((status.HasSkills, status.HasSubagents, status.HasMcp, status.State),
-            Is.EqualTo((true, true, true, AgentToolkitInstallationState.UpToDate)));
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                disconnected.Where(status => status.State == AgentToolkitInstallationState.FolderMissing)
+                    .Select(status => status.Installation.Root),
+                Is.EquivalentTo(new[] { project, custom }));
+            Assert.That(
+                manager.List(AgentToolkitOptionalGroups.None).Select(status => (
+                    status.Installation.Root, (status.HasSkills, status.HasSubagents, status.HasMcp), status.State)),
+                Is.EquivalentTo(new[]
+                {
+                    (project, (true, true, true), AgentToolkitInstallationState.UpToDate),
+                    (custom, (true, true, true), AgentToolkitInstallationState.UpToDate),
+                }));
+        });
     }
 
     [Test]
