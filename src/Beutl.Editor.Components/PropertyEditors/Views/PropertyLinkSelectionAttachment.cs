@@ -10,7 +10,7 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 // Shows what a click does while a property is picked, at the top of a tab, and ends the picking on Esc. It also ends when
 // the last tab with rows to click goes away, and a link to another property on a press beside the rows. A tab that only
 // starts pickings does neither: a property tab can cover it.
-internal sealed class PropertyLinkSelectionAttachment : IDisposable
+internal sealed class PropertyLinkSelectionAttachment
 {
     private readonly Control _view;
     private readonly RevealHost _promptHost;
@@ -111,21 +111,5 @@ internal sealed class PropertyLinkSelectionAttachment : IDisposable
         }
 
         _selection.CancelLinkSelection();
-    }
-
-    public void Dispose()
-    {
-        _attached = false;
-        _view.RemoveHandler(InputElement.PointerPressedEvent, OnPointerPressed);
-        _view.AttachedToVisualTree -= OnAttachedToVisualTree;
-        _view.DetachedFromVisualTree -= OnDetachedFromVisualTree;
-        if (_topLevel is not null)
-        {
-            _topLevel.RemoveHandler(InputElement.KeyDownEvent, OnKeyDown);
-            _topLevel = null;
-        }
-
-        Unsubscribe();
-        _selection = null;
     }
 }

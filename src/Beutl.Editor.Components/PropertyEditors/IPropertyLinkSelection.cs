@@ -11,7 +11,7 @@ internal interface IPropertyLinkSelection
 
     // A link whose SetExpression failed; its menu shows the error, or the notification service does when the source
     // is no longer shown.
-    IReadOnlyReactiveProperty<PropertyLinkFailure?> Failure { get; }
+    IObservable<PropertyLinkFailure> Failure { get; }
 
     // What picks; null while nothing does and while a property looks for the one to follow.
     IPropertyPicker? Picker { get; }
@@ -64,8 +64,6 @@ internal sealed class PropertyLinkSource(
     public PropertyEditorViewModel Editor { get; } = editor;
 
     public IProperty Property { get; } = property;
-
-    public CoreObject Owner { get; } = owner;
 
     public IHierarchical? Hierarchy { get; } = owner as IHierarchical;
 

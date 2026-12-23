@@ -1,5 +1,7 @@
-﻿using Avalonia.Threading;
+﻿using System.Reactive.Subjects;
+using Avalonia.Threading;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Engine;
 using Beutl.Language;
 using Beutl.Services;
 using Reactive.Bindings;
@@ -11,7 +13,7 @@ namespace Beutl.Editor.Components.PropertyEditors;
 internal sealed class PropertyLinkSelectionService(INotificationService notifications) : IPropertyLinkSelection, IDisposable
 {
     private readonly ReactivePropertySlim<bool> _isSelecting = new();
-    private readonly ReactivePropertySlim<PropertyLinkFailure?> _failure = new();
+    private readonly Subject<PropertyLinkFailure> _failure = new();
     private PropertyLinkSource? _source;
     private IPropertyPicker? _picker;
     private int _viewsWithRows;
@@ -19,7 +21,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public IReadOnlyReactiveProperty<bool> IsSelectingLinkTarget => _isSelecting;
 
-    public IReadOnlyReactiveProperty<PropertyLinkFailure?> Failure => _failure;
+    public IObservable<PropertyLinkFailure> Failure => _failure;
 
     public IPropertyPicker? Picker => _picker;
 
@@ -108,25 +110,20 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
 
     public bool TryChooseLinkTarget(PropertyEditorViewModel target)
     {
+        if (!CanLinkTo(target)) return false;
+
         if (_picker is { } picker)
         {
-            if (!CanLinkTo(target)) return false;
-
             picker.Pick(target);
             // Other rows can be taken after it, so tell them.
             _isSelecting.ForceNotify();
             return true;
         }
 
-        // CanLinkTo has checked the property and its owner; these only bind them.
-        if (!CanLinkTo(target) || _source is not { } source
-            || target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
-            || targetProperty.GetOwnerObject() is not { } owner)
-        {
-            return false;
-        }
-
-        string expression = PropertyPaths.GetPropertyCode(owner, targetProperty);
+        // Without a picker, CanLinkTo holds only for a source and a target property that has an owner.
+        PropertyLinkSource source = _source!;
+        IProperty targetProperty = target.PropertyAdapter.GetEngineProperty()!;
+        string expression = PropertyPaths.GetPropertyCode(targetProperty.GetOwnerObject()!, targetProperty);
 
         bool set;
         string? error;
@@ -145,11 +142,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         {
             string message = error ?? MessageStrings.OperationFailed;
             if (source.Editor is { IsDisposed: false })
-            {
-                _failure.Value = new PropertyLinkFailure(source, message);
-                // The shown menu took it synchronously; a menu built later must not reopen an old error.
-                _failure.Value = null;
-            }
+                _failure.OnNext(new PropertyLinkFailure(source, message));
             else
                 notifications.ShowError(Strings.LinkToAnotherProperty, message);
         }
