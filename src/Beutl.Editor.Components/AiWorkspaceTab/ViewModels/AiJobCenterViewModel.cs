@@ -148,9 +148,8 @@ public sealed partial class AiJobCenterViewModel : IDisposable, IAsyncDisposable
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = job.Link(lifetimeOperation.CancellationToken);
-            CancellationToken token = cancellation.Token;
+            using var job = account = new AiAccountJobScope(_requestRecoveryContext, lifetimeOperation.CancellationToken);
+            CancellationToken token = job.Token;
             try
             {
                 using IDisposable scope = job.Enter(token);
@@ -197,9 +196,8 @@ public sealed partial class AiJobCenterViewModel : IDisposable, IAsyncDisposable
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = job.Link(lifetimeOperation.CancellationToken);
-            CancellationToken token = cancellation.Token;
+            using var job = account = new AiAccountJobScope(_requestRecoveryContext, lifetimeOperation.CancellationToken);
+            CancellationToken token = job.Token;
             await SubmitRetryAsync(item, job, token);
             item.MarkRetrySubmitted();
 

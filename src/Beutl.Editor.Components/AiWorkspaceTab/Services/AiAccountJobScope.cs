@@ -12,12 +12,14 @@ internal sealed class AiAccountJobScope : IDisposable
     private readonly AiRequestRecoveryContext? _context;
     private readonly AiAuthenticatedRequestIdentity? _identity;
     private readonly CancellationTokenSource _identityCancellation = new();
+    private readonly CancellationTokenSource _jobCancellation;
     private readonly Lock _gate = new();
     private Task? _cancelling;
     private bool _disposed;
 
-    public AiAccountJobScope(AiRequestRecoveryContext? context)
+    public AiAccountJobScope(AiRequestRecoveryContext? context, CancellationToken cancellationToken = default)
     {
+        _jobCancellation = Link(cancellationToken);
         _context = context;
         _identity = context?.GetRequiredIdentity();
         if (context is not null)
@@ -28,6 +30,9 @@ internal sealed class AiAccountJobScope : IDisposable
     }
 
     public string? AccountId => _identity?.AccountId;
+
+    // The job's own token, cancelled as well when the account changes.
+    public CancellationToken Token => _jobCancellation.Token;
 
     public bool AccountChanged => _context is not null
         && (_identityCancellation.IsCancellationRequested || _context.GetCurrentIdentity() != _identity);
@@ -77,6 +82,7 @@ internal sealed class AiAccountJobScope : IDisposable
             if (_disposed)
                 return;
             _disposed = true;
+            _jobCancellation.Dispose();
             if (_cancelling is null)
                 _identityCancellation.Dispose();
             else
