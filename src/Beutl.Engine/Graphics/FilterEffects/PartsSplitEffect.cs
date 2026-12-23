@@ -141,9 +141,17 @@ public partial class PartsSplitEffect : FilterEffect
     {
         // Contours are device px; convert path bounds to logical (/ w).
         float w = context.WorkingScale;
+        // A lone part is cut from nothing, so it keeps every pixel its outline runs through, edges as they were.
+        bool alone = pathes.Count == 1;
         foreach (SKPath skpath in pathes)
         {
             SKRect pathBounds = skpath.TightBounds;
+            if (alone)
+            {
+                pathBounds.Right += 1;
+                pathBounds.Bottom += 1;
+            }
+
             var bounds = new Rect(
                 target.Bounds.X + pathBounds.Left / w,
                 target.Bounds.Y + pathBounds.Top / w,
@@ -163,7 +171,8 @@ public partial class PartsSplitEffect : FilterEffect
             using (newCanvas.PushTransform(Matrix.CreateTranslation(-pathBounds.Left, -pathBounds.Top)))
             {
                 newCanvas.Clear();
-                newCanvas.Canvas.ClipPath(skpath, antialias: true);
+                if (!alone)
+                    newCanvas.Canvas.ClipPath(skpath, antialias: true);
 
                 newCanvas.DrawRenderTarget(srcRenderTarget, default);
             }
@@ -186,7 +195,7 @@ public partial class PartsSplitEffect : FilterEffect
                 (Unit.Default, _parts),
                 ApplyCore,
                 static (_, bounds) => bounds,
-                CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
         }
 
         partial void PostDispose(bool disposing) => _parts.Dispose();

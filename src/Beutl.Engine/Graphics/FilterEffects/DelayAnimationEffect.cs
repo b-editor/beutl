@@ -245,7 +245,8 @@ public partial class DelayAnimationEffect : FilterEffect
 
         protected override void ApplyTo(FilterEffectContext context)
         {
-            if (Effect == null) return;
+            // Delaying nothing changes nothing, but running the callback would still move the content's edges.
+            if (Effect == null || DoesNothing(Effect)) return;
 
             FilterEffect childEffect = Effect.RequireOriginal();
 
@@ -257,6 +258,10 @@ public partial class DelayAnimationEffect : FilterEffect
                 ApplyDelayed,
                 CustomFilterEffectOptions.AcceptsMaterializedTargets);
         }
+
+        private static bool DoesNothing(FilterEffect.Resource effect)
+            => !effect.IsEnabled
+               || (effect is FilterEffectGroup.Resource group && group.Children.All(DoesNothing));
     }
 }
 
