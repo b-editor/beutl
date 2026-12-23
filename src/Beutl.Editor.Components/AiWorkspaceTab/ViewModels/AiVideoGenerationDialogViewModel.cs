@@ -670,9 +670,8 @@ internal sealed partial class AiVideoGenerationDialogViewModel : IDisposable, IA
         AiAccountJobScope? account = null;
         try
         {
-            account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = account.Link(operation.CancellationToken);
-            CancellationToken requestToken = cancellation.Token;
+            account = new AiAccountJobScope(_requestRecoveryContext, operation.CancellationToken);
+            CancellationToken requestToken = account.Token;
             if (!operation.TryPublish(() =>
                 {
                     Error.Value = null;
