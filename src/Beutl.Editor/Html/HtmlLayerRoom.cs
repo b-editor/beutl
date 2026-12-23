@@ -35,7 +35,10 @@ internal readonly record struct HtmlClipNeighbor(double Start, double End, int L
 /// nothing, goes one layer higher.
 /// </para>
 /// <para>
-/// A sound goes on the next free layer, and moves nothing.
+/// A sound goes on the next free layer, and moves nothing. A clip that is seen goes on either side of the sounds of the others.
+/// </para>
+/// <para>
+/// What is locked stays. A layer with nothing but locked sounds is passed by what goes higher, and anything else that is locked leaves no room.
 /// </para>
 /// </remarks>
 /// <param name="Clips">The layers of the clips that did not stay, by key.</param>
@@ -117,6 +120,13 @@ internal sealed record HtmlLayerRoom(
             .Concat(taken)
             .Distinct()
             .ToDictionary(layer => layer);
+
+        // The layers that stay and have nothing that is seen, which what goes higher can pass without a change of the picture.
+        private readonly HashSet<int> _passable =
+        [
+            .. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))
+                .Except(clips.Where(clip => clip is { Stays: true, IsSound: false }).Select(clip => clip.To)),
+        ];
 
         public Dictionary<string, int> Moved
             => _places.Where(place => place.IsSet && !place.Move.Stays)
@@ -234,27 +244,33 @@ internal sealed record HtmlLayerRoom(
         private bool TryPutIn(int layer)
         {
             HashSet<int> full = [.. _now.Values, .. _places.Where(place => place.IsSet).Select(place => place.Layer)];
-            int end = layer;
-            while (full.Contains(end))
+            var shifts = new Dictionary<int, int>();
+            while (full.Contains(layer))
             {
-                end++;
+                int next = layer + 1;
+                while (_passable.Contains(next))
+                {
+                    next++;
+                }
+
+                shifts[layer] = next;
+                layer = next;
             }
 
-            int Shift(int other) => other >= layer && other < end ? other + 1 : other;
             // What cannot move is where it was.
-            if (held.Any(other => _now.ContainsKey(other) && Shift(other) != other))
+            if (shifts.Keys.Any(held.Contains))
             {
                 return false;
             }
 
             foreach (int key in _now.Keys.ToArray())
             {
-                _now[key] = Shift(_now[key]);
+                _now[key] = shifts.GetValueOrDefault(_now[key], _now[key]);
             }
 
             foreach (Place place in _places)
             {
-                place.Layer = Shift(place.Layer);
+                place.Layer = shifts.GetValueOrDefault(place.Layer, place.Layer);
             }
 
             return true;

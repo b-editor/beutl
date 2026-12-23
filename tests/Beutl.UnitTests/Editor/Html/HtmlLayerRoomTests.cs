@@ -167,6 +167,23 @@ public sealed class HtmlLayerRoomTests
     }
 
     [Test]
+    public void A_logo_passes_locked_sounds_above_it_to_make_room()
+    {
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(4, sound: true), Other(5)], held: [4])),
+                Is.EqualTo("clip 1 on 3, 3 to 5, 5 to 6"));
+            Assert.That(
+                Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(4, sound: true), Other(5)], held: [4, 5])), Is.EqualTo("clip 1 blocked"),
+                "the picture over the sounds is locked as well");
+            Assert.That(
+                Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(4, sound: true)])), Is.EqualTo("clip 1 on 3, 3 to 4, 4 to 5"),
+                "sounds that are not locked keep their place after the logo");
+        }
+    }
+
+    [Test]
     public void However_a_file_changes_no_two_elements_share_a_layer_and_what_a_person_has_put_over_a_clip_stays_over_it()
     {
         var random = new Random(6113);
@@ -197,7 +214,7 @@ public sealed class HtmlLayerRoomTests
                 }
             }
 
-            int[] held = random.Next(4) == 0 ? [others[random.Next(others.Count)].Layer] : [];
+            int[] held = random.Next(2) == 0 ? [others[random.Next(others.Count)].Layer] : [];
             for (int edit = 0; edit < 6; edit++)
             {
                 // The file gives a clip another time or another place, or gains one.
@@ -270,9 +287,11 @@ public sealed class HtmlLayerRoomTests
                     }
                 }
 
-                // What was on one layer still is, and what was above it is above it.
-                int[] kept = [.. others.Select(o => o.Layer).Concat(file.Where(c => layers.ContainsKey(c.Key) && !room.Clips.ContainsKey(c.Key)).Select(c => layers[c.Key])).Distinct().Order()];
-                Assert.That(kept.Select(Shift), Is.Ordered.And.Unique, state);
+                // What was on one layer still is, and what was above it is above it. Only locked sounds may be passed.
+                HtmlClipNeighbor[] stayed = [.. others, .. file.Where(c => layers.ContainsKey(c.Key) && !room.Clips.ContainsKey(c.Key)).Select(c => new HtmlClipNeighbor(c.Start, c.End, layers[c.Key], IsSound(c)))];
+                int[] kept = [.. stayed.Select(o => o.Layer).Distinct().Order()];
+                Assert.That(kept.Select(Shift), Is.Unique, state);
+                Assert.That(kept.Where(layer => !held.Contains(layer) || stayed.Any(o => o.Layer == layer && !o.IsSound)).Select(Shift), Is.Ordered, state);
                 others = [.. others.Select(other => other with { Layer = Shift(other.Layer) })];
                 layers = after;
             }

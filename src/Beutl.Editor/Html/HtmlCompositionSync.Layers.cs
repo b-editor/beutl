@@ -68,7 +68,8 @@ internal sealed partial class HtmlCompositionSync
             clips.Select(clip => clip.Element).OfType<Element>().Concat(leaving.Select(tied => tied.Element)), ReferenceEqualityComparer.Instance);
         HashSet<int> locked = [.. _scene.Layers.Where(layer => layer.IsLocked.Value).Select(layer => layer.ZIndex.Value)];
         HashSet<int> held = [.. locked, .. _scene.Children.Where(_scene.IsElementLocked).Select(element => element.ZIndex.Value)];
-        // Another composition moves as one, with the layers that are empty between its own, as its lanes are counted from its page.
+        // Another composition over the clips moves as one, with the layers that are empty between its own, as its lanes are counted from its
+        // page.
         IEnumerable<int> compositions = HtmlCompositionElements.FindPaths(_scene)
             .Where(other => !HtmlCompositionElements.SamePath(other, path))
             .Select(other => HtmlCompositionElements.Find(_scene, other).Select(tied => tied.Element.ZIndex.Value).ToArray())

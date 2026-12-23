@@ -2120,6 +2120,38 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void The_locked_sounds_of_a_person_are_in_nobodys_way()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("narration", 4, new SourceSound()).IsLocked.Value = true;
+        string edited = Gain(Composition, Clip("caption", lane: 3));
+        File.WriteAllText(_file, edited);
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+        Assert.That((At("caption").ZIndex.Value, At("narration").ZIndex.Value), Is.EqualTo((5, 4)), "the clip goes on the next layer");
+
+        // A logo right over that, and right under more sounds that are locked.
+        Put("logo", 6, new EllipseShape());
+        Put("music", 7, new SourceSound()).IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(edited, Clip("note", lane: 5)));
+        sync.Reconcile(_file);
+        Assert.That(
+            (At("caption").ZIndex.Value, At("note").ZIndex.Value, At("logo").ZIndex.Value, At("narration").ZIndex.Value, At("music").ZIndex.Value),
+            Is.EqualTo((5, 6, 8, 4, 7)));
+    }
+
+    [Test]
+    public void A_clip_with_a_lane_above_a_locked_logo_goes_on_a_free_layer_under_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("logo", 5, new EllipseShape()).IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 7)));
+
+        sync.Reconcile(_file);
+
+        Assert.That((At("caption").ZIndex.Value, At("logo").ZIndex.Value), Is.EqualTo((4, 5)));
+    }
+
+    [Test]
     public void A_clip_under_a_locked_logo_waits_until_there_is_room()
     {
         HtmlCompositionSync sync = Place();
