@@ -251,6 +251,14 @@ internal sealed class ColorGradingEmbeddableTool() : AgentEmbeddableTool(ColorGr
 
     public override Icon Icon => Icon.ColorBackground;
 
+    public override IToolContext? CreateContext(IEditorContext editor)
+    {
+        IToolContext? context = base.CreateContext(editor);
+        if (context is ColorGradingTabViewModel grading)
+            grading.IsEmbedded = true;
+        return context;
+    }
+
     private const double MaxViewHeight = 900;
     private const double ViewHeightStep = 30;
     private const double MinUsablePad = 80;
