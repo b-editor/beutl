@@ -363,9 +363,18 @@ public partial class GroupNode : GraphNode
         /// <summary>The group's own graph as last evaluated, for reading the nodes inside it.</summary>
         internal GraphSnapshot? InnerSnapshot => _innerSnapshot;
 
+        // The mirrored ports as built: the outputs, then the inputs, then a subclass's own ports and the nested ones. An
+        // edit on another thread can give the model more before a frame is evaluated.
+        private protected int MirroredOutputCount { get; private set; }
+
+        private protected IItemValue[] MirroredInputValues { get; private set; } = [];
+
         public override void Initialize(GraphCompositionContext context)
         {
             var node = RequireOriginal();
+            MirroredOutputCount = Members.TakeWhile(member => member is IOutputPort).Count();
+            int inputEnd = Members.Count(member => member is not INestedInputPort) - node.FixedPortCount;
+            MirroredInputValues = inputEnd > MirroredOutputCount ? ItemValues[MirroredOutputCount..inputEnd] : [];
             node.Group.Value.TopologyChanged += OnGroupTopologyChanged;
             _innerSnapshot = new GraphSnapshot();
             _innerSnapshot.Build(node.Group.Value, context);
@@ -395,24 +404,14 @@ public partial class GroupNode : GraphNode
             int groupInputSlotIndex = _innerSnapshot.FindSlotIndex(node.Group.Value.Input.Value);
             int groupOutputSlotIndex = _innerSnapshot.FindSlotIndex(node.Group.Value.Output.Value);
 
-            // The mirrored outputs, then the mirrored inputs, then a subclass's own ports. An edit on another thread can
-            // add ports before the snapshot holds values for them.
-            int outputCount = Math.Min(node.Group.Value.Output.Value?.Items.Count ?? 0, ItemValues.Length);
-            int inputEnd = Math.Min(node.Items.Count - node.FixedPortCount, ItemValues.Length);
-            if (groupInputSlotIndex >= 0)
-            {
-                if (_innerSnapshot.GetResource(groupInputSlotIndex) is GroupInput.Resource groupInputResource
-                    && inputEnd > outputCount)
-                {
-                    groupInputResource.OuterInputValues = ItemValues[outputCount..inputEnd];
-                }
-            }
+            if (_innerSnapshot.GetResource(groupInputSlotIndex) is GroupInput.Resource groupInputResource)
+                groupInputResource.OuterInputValues = MirroredInputValues;
 
             _innerSnapshot.Evaluate(context);
 
             if (groupOutputSlotIndex >= 0)
             {
-                for (int i = 0; i < outputCount; i++)
+                for (int i = 0; i < MirroredOutputCount; i++)
                 {
                     IItemValue? innerValue = _innerSnapshot.GetItemValue(groupOutputSlotIndex, i);
                     if (innerValue != null)

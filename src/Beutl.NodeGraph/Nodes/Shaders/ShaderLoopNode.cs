@@ -216,16 +216,14 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
             snapshot.Build(group, context);
             GroupInput? inputNode = group.Input.Value;
             GroupOutput? outputNode = group.Output.Value;
-            // The items hold the outputs, then the inputs that mirror the group's boundary. An edit on another thread can
-            // add ports before the snapshot holds values for them.
-            int outputCount = Math.Min(outputNode?.Items.Count ?? 0, ItemValues.Length);
-            int inputCount = Math.Min(inputNode?.Items.Count ?? 0, ItemValues.Length - outputCount);
+            int inputCount = Math.Min(inputNode?.Items.Count ?? 0, MirroredInputValues.Length);
+            int outputCount = MirroredOutputCount;
 
             var states = new IItemValue[inputCount];
             for (int i = 0; i < inputCount; i++)
             {
                 states[i] = inputNode!.Items[i].CreateItemValue();
-                states[i].PropagateFrom(ItemValues[outputCount + i]);
+                states[i].PropagateFrom(MirroredInputValues[i]);
             }
 
             ShaderLoopStep[]? steps = GetSteps(context, out string? error);

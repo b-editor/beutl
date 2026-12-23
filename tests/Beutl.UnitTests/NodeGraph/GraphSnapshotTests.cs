@@ -292,7 +292,7 @@ public sealed class GraphSnapshotTests
     // The editor adds ports on its own thread, between a render thread's build and its evaluation. Three are more than
     // a loop has of its own.
     [Test]
-    public void BoundaryPortsAddedAfterTheBuildDoNotFailTheEvaluation([Values] bool loop, [Values] bool addOutput)
+    public void BoundaryPortsAddedAfterTheBuildLeaveTheOthersTheirValues([Values] bool loop, [Values] bool addOutput)
     {
         var model = new GraphModel();
         GroupNode group = loop ? new ShaderRepeatNode() : new GroupNode();
@@ -305,20 +305,32 @@ public sealed class GraphSnapshotTests
             group.Group.Value.Nodes.Add(new GroupOutput());
         }
 
+        GroupInput input = group.Group.Value.Input.Value!;
+        GroupOutput output = group.Group.Value.Output.Value!;
+        int first = input.Items.Count;
+        for (int i = 0; i < 2; i++)
+        {
+            input.Items.Add(new GroupInput.GroupInputPort<float>());
+            ((IInputPort)group.Items[output.Items.Count + first + i]).Property!.SetValue(i + 1f);
+        }
+
         using var snapshot = new GraphSnapshot();
         snapshot.Build(model, CompositionContext.Default);
-        int before = group.Items.Count;
 
         for (int i = 0; i < 3; i++)
         {
             if (addOutput)
-                group.Group.Value.Output.Value!.Items.Add(new GroupOutput.GroupOutputPort<float>());
+                output.Items.Add(new GroupOutput.GroupOutputPort<float>());
             else
-                group.Group.Value.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float>());
+                input.Items.Add(new GroupInput.GroupInputPort<float>());
         }
 
-        Assert.That(group.Items, Has.Count.EqualTo(before + 3));
-        Assert.That(() => snapshot.Evaluate(CompositionContext.Default), Throws.Nothing);
+        snapshot.Evaluate(CompositionContext.Default);
+
+        GraphSnapshot inner = ((GroupNode.Resource)snapshot.GetResource(0)!).InnerSnapshot!;
+        int slot = inner.FindSlotIndex(input);
+        Assert.That(new[] { inner.GetItemValue(slot, first)?.GetBoxed(), inner.GetItemValue(slot, first + 1)?.GetBoxed() },
+            Is.EqualTo(new object[] { 1f, 2f }));
     }
 
     // A replay's passes run at their own times, so the time on screen has to travel apart from them.
