@@ -22,6 +22,9 @@ public sealed class BuiltInFilterEffectContractTests
     private const float Tolerance = 2f / 255f;
     private static readonly Size s_frame = new(64, 48);
 
+    // The color the gradient of the shape starts with.
+    private static readonly Color s_shapeColor = Color.FromArgb(255, 220, 80, 40);
+
     // Parts of the frame with edges at fractions of a pixel: inside the content, and across its two corners.
     private static readonly Rect[] s_regions =
     [
@@ -49,15 +52,43 @@ public sealed class BuiltInFilterEffectContractTests
         [typeof(NodeGraphFilterEffect)] = "It draws only through its own render node, from the graph a user builds.",
     };
 
-    // Settings under which an effect that records nothing by default does its work, so that there is a picture to compare.
+    // Settings under which an effect that changes nothing by default does its work, so that there is a picture to compare.
     private static readonly Dictionary<Type, Action<FilterEffect>> s_settings = new()
     {
         [typeof(Blur)] = e => ((Blur)e).Sigma.Value = new Size(2, 1.5f),
         [typeof(Brightness)] = e => ((Brightness)e).Amount.Value = 150,
+        [typeof(ChromaKey)] = e =>
+        {
+            var effect = (ChromaKey)e;
+            effect.Color.Value = s_shapeColor;
+            (effect.HueRange.Value, effect.SaturationRange.Value) = (40, 40);
+        },
+        [typeof(Clipping)] = e => (((Clipping)e).Left.Value, ((Clipping)e).Bottom.Value) = (2.3f, 1.6f),
+        [typeof(ColorGrading)] = e => ((ColorGrading)e).Contrast.Value = 50,
+        [typeof(ColorKey)] = e => (((ColorKey)e).Color.Value, ((ColorKey)e).Range.Value) = (s_shapeColor, 30),
+        // Even offsets: at 1.5x an odd one comes to half a pixel, and which pixel is read then depends on rounding (#6081).
+        [typeof(ColorShift)] = e => (((ColorShift)e).RedOffset.Value, ((ColorShift)e).BlueOffset.Value) =
+            (new PixelPoint(4, 2), new PixelPoint(-2, -2)),
         [typeof(CornerPin)] = e => ((CornerPin)e).TopLeft.Value = new RelativePoint(0.2f, 0.1f, RelativeUnit.Relative),
         [typeof(CSharpScriptEffect)] = e => ((CSharpScriptEffect)e).Script.Value = "Context.Blur(new Size(2, 2));",
+        [typeof(Curves)] = e => ((Curves)e).MasterCurve.Value =
+            new CurveMap([new CurveControlPoint(0, 0), new CurveControlPoint(0.4f, 0.8f), new CurveControlPoint(1, 1)]),
         [typeof(Dilate)] = e => (((Dilate)e).RadiusX.Value, ((Dilate)e).RadiusY.Value) = (2, 1),
+        [typeof(DisplacementMapEffect)] = e =>
+        {
+            var effect = (DisplacementMapEffect)e;
+            effect.DisplacementMap.Value = Brushes.White;
+            effect.Transform.Value = new DisplacementMapTranslateTransform { X = { Value = 3 }, Y = { Value = 2 } };
+        },
         [typeof(Erode)] = e => (((Erode)e).RadiusX.Value, ((Erode)e).RadiusY.Value) = (1, 1),
+        [typeof(FlatShadow)] = e =>
+        {
+            var effect = (FlatShadow)e;
+            effect.Brush.Value = Brushes.White;
+            (effect.Angle.Value, effect.Length.Value) = (30, 5);
+        },
+        [typeof(Gamma)] = e => ((Gamma)e).Amount.Value = 50,
+        [typeof(HighContrast)] = e => ((HighContrast)e).Contrast.Value = 50,
         [typeof(HueRotate)] = e => ((HueRotate)e).Angle.Value = 90,
         [typeof(Lighting)] = e => ((Lighting)e).Multiply.Value = Colors.Gray,
         [typeof(LutEffect)] = e => ((LutEffect)e).Source.Value = SwappingLut(),
@@ -78,13 +109,18 @@ public sealed class BuiltInFilterEffectContractTests
         },
         [typeof(RangeAnimatorEffect)] = e => ((RangeAnimatorEffect)e).Position.Value = new Point(3, 2),
         [typeof(Saturate)] = e => ((Saturate)e).Amount.Value = 30,
+        [typeof(SKSLScriptEffect)] = e => ((SKSLScriptEffect)e).Script.Value =
+            "uniform shader src; half4 main(float2 p) { return src.eval(p + float2(2, 1)).bgra; }",
+        [typeof(StrokeEffect)] = e => ((StrokeEffect)e).Pen.Value =
+            new Pen { Brush = { Value = Brushes.White }, Thickness = { Value = 3 } },
         [typeof(TransformEffect)] = e => ((TransformEffect)e).Transform.Value = new RotationTransform(20),
     };
 
-    // The effects that record nothing on a still shape however they are set.
-    private static readonly Dictionary<Type, string> s_recordNothing = new()
+    // The effects that leave a still, plain shape as it was however they are set.
+    private static readonly Dictionary<Type, string> s_leaveAShape = new()
     {
         [typeof(DepthMask)] = "It masks by depth, which a flat shape has none of.",
+        [typeof(LayerEffect)] = "It only gathers its targets into one, which a single shape already is.",
         [typeof(MotionBlur)] = "It blurs what moves, and the shape stands still.",
         [typeof(SteppedMotion)] = "It holds the time of what moves, and the shape stands still.",
     };
@@ -223,7 +259,7 @@ public sealed class BuiltInFilterEffectContractTests
     {
         FilterEffect effect = Create(type, s_settings);
         var failures = new List<string>();
-        bool acts = Records(effect).Length > 0;
+        bool acts = false;
         foreach (string input in new[] { "shape", "group", "split" })
         {
             foreach (float scale in new[] { 1f, 1.5f })
@@ -235,7 +271,7 @@ public sealed class BuiltInFilterEffectContractTests
 
                     Picture whole = Draw(effect, input, followed, scale, region: null);
                     if (!followed && input == "shape" && scale == 1)
-                        acts |= whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
+                        acts = whole.Difference(Draw(null, input, followed, scale, region: null)) > Tolerance;
 
                     foreach (Rect region in s_regions)
                     {
@@ -256,9 +292,9 @@ public sealed class BuiltInFilterEffectContractTests
             Assert.That(failures, Is.Empty,
                 "A part of the picture differs from the same part of the whole one. Fix what the effect declares about "
                 + "where it reads and keeps its input, or file an issue and list the case in s_knownDifferences.");
-            Assert.That(acts || s_recordNothing.ContainsKey(type), Is.True,
+            Assert.That(acts || s_leaveAShape.ContainsKey(type), Is.True,
                 "The effect does nothing on the input, so nothing was compared. Give it settings in s_settings under "
-                + "which it does its work, or list it in s_recordNothing with the reason.");
+                + "which it does its work, or list it in s_leaveAShape with the reason.");
         });
     }
 
@@ -360,7 +396,7 @@ public sealed class BuiltInFilterEffectContractTests
             StartPoint = { Value = new RelativePoint(0, 0, RelativeUnit.Relative) },
             EndPoint = { Value = new RelativePoint(1, 1, RelativeUnit.Relative) },
         };
-        fill.GradientStops.Add(new GradientStop(Color.FromArgb(255, 220, 80, 40), 0));
+        fill.GradientStops.Add(new GradientStop(s_shapeColor, 0));
         fill.GradientStops.Add(new GradientStop(Color.FromArgb(160, 30, 120, 230), 1));
         var shape = new RectShape();
         shape.Width.Value = width;
@@ -488,7 +524,8 @@ public sealed class BuiltInFilterEffectContractTests
                 }
             }
 
-            return largest;
+            // NaN is neither above nor below the tolerance, so a pixel that is not a number counts as off by any amount.
+            return float.IsNaN(largest) ? float.PositiveInfinity : largest;
         }
     }
 }
