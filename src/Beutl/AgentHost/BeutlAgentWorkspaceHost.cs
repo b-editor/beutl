@@ -255,10 +255,17 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             history => CanRevert(history, turnId), history => endpoint.TurnHistory.Revert(history, turnId), cancellationToken);
 
     public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
-        => RevertAsync(editor,
-            [.. HistoriesOf(turnIds).Where(scene => IsLost(scene.History) || AgentTurnHistoryTracker.FindApplied(scene.History, turnIds).Length > 0)],
-            history => AgentTurnHistoryTracker.CanRevert(history, turnIds),
+    {
+        (HistoryManager? History, string Scene)[] scenes = [.. HistoriesOf(turnIds).Where(scene =>
+            IsLost(scene.History) || AgentTurnHistoryTracker.FindApplied(scene.History, turnIds).Length > 0)];
+        // The conversation goes back with all of the scenes or not at all, so none is undone while another cannot be.
+        if (scenes.Any(scene => scene.History is not { } history || !IsAvailable(endpoint.FindEditor(history))))
+            return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.Unavailable, []));
+        if (scenes.Any(scene => !AgentTurnHistoryTracker.CanRevert(scene.History!, turnIds)))
+            return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.HistoryChanged, []));
+        return RevertAsync(editor, scenes, history => AgentTurnHistoryTracker.CanRevert(history, turnIds),
             history => AgentTurnHistoryTracker.Revert(history, turnIds), cancellationToken);
+    }
 
     private async Task<AgentTurnRevert> RevertAsync(
         IEditorContext editor, IReadOnlyList<(HistoryManager? History, string Scene)> scenes,

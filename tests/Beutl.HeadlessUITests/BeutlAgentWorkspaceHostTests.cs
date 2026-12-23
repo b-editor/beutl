@@ -458,6 +458,8 @@ public sealed class BeutlAgentWorkspaceHostTests
         endCard.Name.Value = "End card (user)";
         endCardHistory.Commit("Rename the end card");
         Assert.That(workspace.FindTurnEdits(editor, turns)!.Obstacle, Is.EqualTo(AgentStrings.SceneEditedSinceTurn));
+        Assert.That((await workspace.RevertTurnsAsync(editor, ids, CancellationToken.None)).Result, Is.EqualTo(AgentTurnRevertResult.HistoryChanged));
+        Assert.That(opening.Name.Value, Is.EqualTo("Opening 3"), "The other scene stays as it is then.");
         endCardHistory.Undo();
 
         // What the user has undone by hand is no longer there to undo: the whole third turn, and all that was done to the end card.
@@ -499,6 +501,9 @@ public sealed class BeutlAgentWorkspaceHostTests
         edits = workspace.FindTurnEdits(editor, [last])!;
         Assert.That((edits.TurnCount, edits.TransactionCount, edits.Changes.Count, edits.Obstacle),
             Is.EqualTo((1, 2, 1, AgentStrings.TurnEditsNotInHistory)));
+        Assert.That((await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { last.TurnId!.Value }, CancellationToken.None)).Result,
+            Is.EqualTo(AgentTurnRevertResult.Unavailable));
+        Assert.That(opening.Name.Value, Is.EqualTo("Opening 4"));
     }
 
     // Renames scenes as an agent does, through the live MCP server.
