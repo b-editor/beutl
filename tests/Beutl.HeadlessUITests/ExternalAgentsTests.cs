@@ -276,7 +276,8 @@ public sealed class ExternalAgentsTests
     [AvaloniaTest]
     public async Task The_first_window_offers_the_update_and_its_button_installs_it()
     {
-        await TestReset.ResetShellAsync();
+        // An app in which no window has opened yet: only the first one of an app shows the notices.
+        await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
         string record = AgentToolkitInstallManifestStore.GetDefaultPath();
         File.Delete(record);
         var installations = new AgentToolkitInstallationManager();
@@ -287,7 +288,7 @@ public sealed class ExternalAgentsTests
         {
             Installations = [.. installed.Installations!.Select(cursor => cursor with { Skills = cursor.Skills! with { Hash = "older" } })],
         });
-        var view = new MainView { DataContext = TestShell.MainViewModel };
+        var view = new MainView { DataContext = windows.First };
         var window = new Window { Width = 1000, Height = 600, Content = view, RequestedThemeVariant = ThemeVariant.Dark };
         using var notifications = new NotificationCapture(
             TestShell.Notifications, new NotificationService(new NotificationServiceHandler(() => view)).Show);
@@ -311,9 +312,9 @@ public sealed class ExternalAgentsTests
         }
         finally
         {
+            view.DataContext = null;
             window.Close();
             File.Delete(record);
-            await TestReset.ResetShellAsync();
         }
 
         async Task<Notification> ShownAsync(string title)
