@@ -36,6 +36,11 @@ public static class FileFormat
     /// data, or writes a type or member under a new name. New members and new types do not raise it,
     /// except a new type of expression: an older build has nothing to keep one in, so it drops the
     /// expression when it saves.
+    /// <para>
+    /// A migration that goes by the version a file records must give the same result when it runs twice. An
+    /// object edited back to exactly what its file says is not written, so the file keeps its lower version
+    /// and is migrated again when it is next read.
+    /// </para>
     /// </remarks>
     public const string Floor = "2.0.0-preview.22";
 
