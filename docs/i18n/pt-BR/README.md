@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _A aba Agent do Beutl reproduzindo em velocidade acelerada edições gravadas de um agente. O agente corrige um defeito que encontrou na própria renderização e, depois, o mesmo projeto é refinado manualmente._
 
-Para usar um agente fora da aba Agent, escolha **Install** ao lado do seu cliente em **Settings → AI Agents → External agents** para registrar o `beutl-agent`. Se o seu cliente não estiver na lista, use **Choose where to install**. Os clientes compatíveis com Skills sobre MCP descobrem as skills incluídas por meio dessa conexão. A ferramenta `get_started` fornece as URIs dos recursos, e a opção **Skills** instala cópias locais. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
+Para usar um agente fora da aba Agent, escolha **Install** ao lado do seu cliente em **Settings → AI Agents → External agents** para registrar o `beutl-agent`. Se o seu cliente não estiver na lista, use **Choose where to install**. Em alguns clientes, como o OpenCode, o Beutl não consegue registrar o servidor: adicione-o nas configurações do próprio cliente, com o comando exibido em **Choose where to install → Advanced**. Os clientes compatíveis com Skills sobre MCP descobrem as skills incluídas por meio dessa conexão. A ferramenta `get_started` fornece as URIs dos recursos, e a opção **Skills** instala cópias locais. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Extensões
 

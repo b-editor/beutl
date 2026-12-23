@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Karta Agent w Beutl odtwarzająca nagrane edycje agenta w przyspieszonym tempie. Agent poprawia usterkę znalezioną we własnym renderze, a następnie ten sam projekt jest dopracowywany ręcznie._
 
-Aby używać agenta poza kartą Agent, wybierz **Zainstaluj** obok swojego klienta w **Ustawienia → Agenci AI → Agenci zewnętrzni**, aby zarejestrować `beutl-agent`. Jeśli klienta nie ma na liście, użyj **Wybierz miejsce instalacji**. Klienci obsługujący Skills przez MCP wykrywają dołączone umiejętności przez to połączenie. Narzędzie `get_started` podaje identyfikatory URI zasobów, a opcja **Umiejętności** instaluje kopie lokalne. [Rozszerzenie MCP Skills](https://github.com/modelcontextprotocol/ext-skills)
+Aby używać agenta poza kartą Agent, wybierz **Zainstaluj** obok swojego klienta w **Ustawienia → Agenci AI → Agenci zewnętrzni**, aby zarejestrować `beutl-agent`. Jeśli klienta nie ma na liście, użyj **Wybierz miejsce instalacji**. W niektórych klientach, na przykład OpenCode, Beutl nie może zarejestrować serwera: dodaj go w ustawieniach samego klienta, używając polecenia widocznego w **Wybierz miejsce instalacji → Zaawansowane**. Klienci obsługujący Skills przez MCP wykrywają dołączone umiejętności przez to połączenie. Narzędzie `get_started` podaje identyfikatory URI zasobów, a opcja **Umiejętności** instaluje kopie lokalne. [Rozszerzenie MCP Skills](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Rozszerzenia
 
