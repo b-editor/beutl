@@ -1,4 +1,6 @@
-﻿using Beutl.Editor;
+﻿using Beutl.Audio;
+using Beutl.Audio.Effects;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -57,6 +59,41 @@ public class LayerAttributeServiceTests
     public void Constructor_NullHistoryManager_Throws()
     {
         Assert.Throws<ArgumentNullException>(() => new LayerAttributeService(null!));
+    }
+
+    // A scene in a project answers from the effects it has been told of, which every change has to reach.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void SetAudioMuted_Off_KeepsTheModelADuckingEffectReads(bool inProject)
+    {
+        if (inProject)
+            _ = new BeutlApplication { Projects = { new Project { Items = { _scene } } } };
+        var effect = new DuckingEffect();
+        var clip = new Element { ZIndex = { Value = 0 } };
+        clip.Objects.Add(new SourceSound { Effect = { Value = effect } });
+        var layer = new TimelineLayer { ZIndex = { Value = 2 } };
+        _scene.Layers.Add(layer);
+
+        bool KeptAfterMuting()
+        {
+            _service.SetAudioMuted(_scene, 2, true);
+            _service.SetAudioMuted(_scene, 2, false);
+            bool kept = _scene.Layers.Contains(layer);
+            if (!kept) _scene.Layers.Add(layer);
+            return kept;
+        }
+
+        Assert.That(KeptAfterMuting(), Is.False, "Nothing reads the layer yet.");
+
+        _scene.Children.Add(clip);
+        effect.SourceLayers.Add(layer);
+        Assert.That(KeptAfterMuting(), Is.True, "An effect added to the scene reads it.");
+
+        _scene.Children.Remove(clip);
+        Assert.That(KeptAfterMuting(), Is.False, "A removed effect reads nothing.");
+
+        _scene.Children.Add(clip);
+        Assert.That(KeptAfterMuting(), Is.True, "The effect is back.");
     }
 
     [Test]

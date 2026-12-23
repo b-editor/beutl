@@ -170,7 +170,7 @@ public sealed class CommandPaletteReviewTests
         provider.AddExtensions(-43004, [extension]);
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
-        var service = new CommandPaletteService(manager, new FixedHandlerProvider(new Handler(_ => Task.CompletedTask)), () => null, new EditorService(provider, TestShell.MainViewModel.AppServices), provider);
+        var service = new CommandPaletteService(manager, new FixedHandlerProvider(new Handler(_ => Task.CompletedTask)), () => null, new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions), provider);
         IReadOnlyList<PaletteCommand> snapshot = service.EnumerateCommands();
         manager.Unregister(extension);
         provider.RemoveExtensions(-43004).DrainAsync().AsTask().GetAwaiter().GetResult();

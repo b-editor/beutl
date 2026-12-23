@@ -4819,9 +4819,6 @@ when history recording is enabled.</value>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>The selected element has no analyzable video source.</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>A decoder is required to analyze video.</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>No video frames could be read.</value>
   </data>

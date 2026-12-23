@@ -12,9 +12,10 @@ namespace Beutl.Serialization;
 /// version that can read the file, into each root file it writes: the higher of what the file recorded
 /// when it was read and <see cref="Floor"/>, and in a project file at least what the other files of the
 /// project require. A project file also records <c>appVersion</c>, the version of Beutl that saved it
-/// last. Scene and element files do not, so that a newer version that saves them unchanged leaves them
-/// byte for byte as they were. The fields belong to the file, not to the object: they are not members,
-/// so an embedded or copied object carries neither.
+/// last. Scene and element files do not, and one that would differ only in a higher <c>minAppVersion</c>
+/// is not written, so that a newer version that saves them unchanged, also after <see cref="Floor"/> was
+/// raised, leaves them byte for byte as they were. The fields belong to the file, not to the object: they
+/// are not members, so an embedded or copied object carries neither.
 /// </para>
 /// <para>
 /// One gate reads every file the serializer reads an object from, and refuses one whose

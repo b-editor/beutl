@@ -4,7 +4,6 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Engine;
 using Beutl.Graphics;
-using Beutl.Graphics3D;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -16,7 +15,7 @@ namespace Beutl.Editor.Services;
 internal sealed class CutDetectionService(
     HistoryManager history,
     EditorConfig configuration,
-    DecoderRegistry? decoders = null)
+    DecoderRegistry decoders)
 {
     internal static bool CanAnalyze(Scene scene, Element element)
         => scene.Children.Contains(element)
@@ -51,11 +50,7 @@ internal sealed class CutDetectionService(
         return obj switch
         {
             DrawableTimeController => true,
-            DrawableGroup group => group.Children.Any(ContainsEnabledTimeController),
-            DrawableDecorator decorator => decorator.Children.Any(ContainsEnabledTimeController),
-            DrawableObject3D object3D => object3D.Children.Any(ContainsEnabledTimeController),
-            Extrusion3D extrusion => extrusion.Children.Any(ContainsEnabledTimeController),
-            SoundGroup soundGroup => soundGroup.Children.Any(ContainsEnabledTimeController),
+            INestedInputs container => container.NestedInputs.Any(ContainsEnabledTimeController),
             _ => false,
         };
     }
@@ -69,7 +64,6 @@ internal sealed class CutDetectionService(
     {
         cancellationToken.ThrowIfCancellationRequested();
         VideoCapture capture = Capture(scene, element, window) ?? throw new InvalidOperationException(Strings.CutDetection_NoVideo);
-        if (decoders is null) throw new InvalidOperationException(Strings.CutDetection_NoDecoder);
         return await new CutAnalyzer(decoders).AnalyzeClipAsync(capture, cancellationToken, progress)
             .ConfigureAwait(false);
     }
@@ -132,8 +126,8 @@ internal sealed class CutDetectionService(
                 Element[] targets = originals.Where(target => target.Start.Value < cut && cut < target.Range.End)
                     .ToArray();
                 if (targets.Length == 0) continue;
-                var split = ElementStructureService.SplitCore(scene, targets, cut,
-                    autoAdjustDuration: configuration.AutoAdjustSceneDuration.Value, decoders: decoders);
+                var split = ElementStructureService.SplitCore(scene, targets, cut, decoders,
+                    autoAdjustDuration: configuration.AutoAdjustSceneDuration.Value);
                 if (split.Count != targets.Length) throw new InvalidOperationException(Strings.CutDetection_ShortSegment);
                 changed = true;
             }

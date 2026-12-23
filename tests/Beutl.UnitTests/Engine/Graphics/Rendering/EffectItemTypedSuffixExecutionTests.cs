@@ -367,6 +367,41 @@ public sealed class EffectItemTypedSuffixExecutionTests
     }
 
     [Test]
+    public void A_geometry_that_selects_part_of_a_pixel_keeps_the_pixel()
+    {
+        Rect bounds = new(0, 0, 8, 6);
+        var selected = new Rect(1.75f, 0, 4.5f, 6);
+        using EffectTargets targets = CreateSolidTargets(bounds, Colors.Red);
+
+        FilterEffectStageFallbackExecutor.ApplyGeometry(
+            targets,
+            GeometryDescription.CreateRequestLocal(
+                session =>
+                {
+                    session.Canvas.Use(static canvas => canvas.Clear(Colors.Lime));
+                    session.SetOutputBounds(selected);
+                },
+                RenderBoundsContract.Identity,
+                RenderHitTestContract.AnyInput),
+            new(RenderIntent.Preview, RenderRequestPurpose.Auxiliary)
+            {
+                OutputScale = 1,
+                WorkingScale = 1,
+                MaxWorkingScale = 1,
+                Budget = BufferDimensionBudget.Resolve(BufferBudgetScope.Allocation),
+            });
+
+        EffectTarget target = targets.Single();
+        using Bitmap bitmap = target.RenderTarget!.Snapshot();
+        byte[] alphas = [.. Enumerable.Range(0, bitmap.Width).Select(x => bitmap.SKBitmap.GetPixel(x, 3).Alpha)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(target.Bounds, Is.EqualTo(selected));
+            Assert.That(alphas, Is.EqualTo(new byte[] { 255, 255, 255, 255, 255, 255 }), "pixels 1 to 6");
+        });
+    }
+
+    [Test]
     public void DelayAnimationEffect_ExecutesTypedChildEffect()
     {
         var child = new EffectItemSuffixCallbackFilterEffect(static (context, _) =>

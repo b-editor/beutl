@@ -181,8 +181,8 @@ public sealed partial class EasingCurveEditor : Control
         if (easing is null) return;
 
         DrawCurve(context, easing, range);
-        // Handles invite a drag; a read-only curve only shows its shape.
-        if (easing is SplineEasing spline && !IsReadOnly)
+        // Handles invite a drag; a curve that cannot be dragged only shows its shape.
+        if (GetEditableSpline() is { } spline)
         {
             DrawHandles(context, spline, range);
         }
@@ -583,7 +583,6 @@ public sealed partial class EasingCurveEditor : Control
 
     private void DrawHandles(DrawingContext context, SplineEasing spline, ValueRange range)
     {
-        using DrawingContext.PushedState _ = context.PushOpacity(GetEditableSpline() == null ? 0.5 : 1);
         var linePen = new Pen(HandleBrush, 1);
         DrawHandle(context, linePen, ToScreen(0, 0, range), spline.X1, spline.Y1, range, ControlPoint.First);
         DrawHandle(context, linePen, ToScreen(1, 1, range), spline.X2, spline.Y2, range, ControlPoint.Second);

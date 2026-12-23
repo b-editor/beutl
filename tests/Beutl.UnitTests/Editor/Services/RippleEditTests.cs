@@ -122,6 +122,8 @@ public class RippleEditTests
         Element afterSame = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), zIndex: 0);
         Element afterOther = AddElement(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2), zIndex: 1);
 
+        _history.Commit("Setup");
+        int before = _history.UndoCount;
         structure.Delete(_scene, [removed], ripple: true);
 
         Assert.Multiple(() =>
@@ -129,7 +131,7 @@ public class RippleEditTests
             Assert.That(_scene.Children, Does.Not.Contain(removed));
             Assert.That(afterSame.Start.Value, Is.EqualTo(MediaTime.Zero), "same-layer follower closes the gap");
             Assert.That(afterOther.Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)), "other-layer follower unaffected");
-            Assert.That(_history.UndoCount, Is.EqualTo(1));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         });
     }
 

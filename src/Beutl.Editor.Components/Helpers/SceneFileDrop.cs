@@ -102,14 +102,17 @@ internal static class SceneFileDrop
             case ElementSceneNotSavedFailure:
                 notifications.ShowWarning(Strings.AddElement, Strings.Paste_ProjectNotSaved);
                 break;
+            case ElementEditorSuspendedFailure:
+                notifications.ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+                break;
             case UnsupportedElementSourceFailure unsupported:
-                (logger ?? s_logger).LogWarning("Skipped unsupported dropped file: {FailureId}", unsupported.Id);
+                (logger ?? s_logger).LogWarning("Skipped an unsupported element source: {FailureId}", unsupported.Id);
                 notifications.ShowWarning(Strings.AddElement, Strings.Unsupported);
                 break;
             default:
                 (logger ?? s_logger).LogError(
                     failure?.Exception,
-                    "Failed to add dropped files: {FailureId}",
+                    "Failed to add elements: {FailureId}",
                     failure?.Id);
                 notifications.ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
                 break;

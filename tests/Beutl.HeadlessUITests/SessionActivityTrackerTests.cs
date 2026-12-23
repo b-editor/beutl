@@ -330,7 +330,7 @@ public sealed class SessionActivityTrackerTests
         var probe = new GatedGitInstallationProbe();
         var config = new VersionControlConfig();
         var locator = new GitInstallationLocator(config, probe, GitHostPlatform.Linux);
-        var editorService = new EditorService(new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices);
+        var editorService = new EditorService(new Beutl.Api.Services.ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions);
         SessionActivityTracker activity = editorService.ShellWorkspace.Activity;
         var coordinator = new VersionControlCoordinator(TestShell.Project, editorService, config, locator);
         try

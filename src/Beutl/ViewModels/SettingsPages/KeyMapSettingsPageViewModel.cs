@@ -97,6 +97,7 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
 
         var expanded = _allGroups.ToDictionary(group => group.Extension.GetType(), group => group.IsExpanded);
         _allGroups = _commandManager.GetDefinitions()
+            .Where(entry => entry.Definition.RunsFromKeys)
             .GroupBy(entry => entry.ExtensionType)
             .Select(entries =>
             {

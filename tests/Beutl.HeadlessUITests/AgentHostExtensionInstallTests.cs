@@ -582,7 +582,7 @@ public sealed class AgentHostExtensionInstallTests
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var app = new BeutlApiApplication(new HttpClient(store, disposeHandler: false), provider,
             TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices) { ApiApplication = app };
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app };
         return app;
     }
 

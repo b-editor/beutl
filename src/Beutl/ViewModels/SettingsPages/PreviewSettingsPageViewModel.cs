@@ -8,14 +8,23 @@ namespace Beutl.ViewModels.SettingsPages;
 
 public sealed class PreviewSettingsPageViewModel : IDisposable
 {
+    // The order the page lists the modes in: Auto first, then the others as they were listed before Auto existed. It
+    // differs from the modes' numbers, which settings files hold.
+    private static readonly UIToneMappingOperator[] s_toneMappingModeOrder =
+    [
+        UIToneMappingOperator.Auto,
+        UIToneMappingOperator.None,
+        UIToneMappingOperator.Reinhard,
+        UIToneMappingOperator.ACES,
+        UIToneMappingOperator.Hable,
+        UIToneMappingOperator.FitToDisplay
+    ];
+
     private readonly CompositeDisposable _disposables = [];
 
     public PreviewSettingsPageViewModel(EditorConfig config)
     {
-        ToneMappingMode = SettingBinding.Bind(
-            config.ToneMappingMode.GetObservable().Select(EditorConfig.GetToneMappingModeIndex),
-            config.SetToneMappingModeFromIndex,
-            _disposables);
+        ToneMappingMode = SettingBinding.BindIndex(config.ToneMappingMode, s_toneMappingModeOrder, _disposables);
 
         ToneMappingExposure = SettingBinding.Bind(
             config.ToneMappingExposure, v => (double)v, v => (float)v, _disposables);

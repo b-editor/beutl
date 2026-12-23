@@ -346,6 +346,55 @@ public class ElementViewDragCancellationTests
         }
     }
 
+    // The delete takes the clip's view off the screen, which ends the drag's edit session while the delete runs.
+    [AvaloniaTest]
+    public async Task DeletingAClipDuringItsDrag_DeletesItAndEndsTheDrag()
+    {
+        bool originalSnap = TestShell.Configuration.EditorConfig.IsTimelineSnapEnabled.Value;
+        TestShell.Configuration.EditorConfig.IsTimelineSnapEnabled.Value = false;
+        Window? window = null;
+        TimelineTabView? view = null;
+        try
+        {
+            (EditViewModel editor, ElementViewModel[] elements) = await OpenElements(grouped: false);
+            ElementViewModel clip = elements[0];
+            TimelineTabViewModel timeline = clip.Timeline;
+            editor.HistoryManager.Commit();
+            int undoCount = editor.HistoryManager.UndoCount;
+            view = new TimelineTabView { DataContext = timeline };
+            window = new Window { Content = view, Width = 1200, Height = 420 };
+            window.Show();
+            HeadlessTestHelpers.Render(5);
+            Border border = view.GetVisualDescendants().OfType<ElementView>().Single().FindControl<Border>("border")!;
+            Point press = border.TranslatePoint(new Point(border.Bounds.Width / 2, border.Bounds.Height / 2), window)!.Value;
+            Point moved = press + new Vector(MediaTime.FromSeconds(3).TimeToPixel(timeline.Options.Value.Scale), 0);
+            window.MouseMove(press);
+            window.MouseDown(press, MouseButton.Left);
+            window.MouseMove(moved, RawInputModifiers.LeftMouseButton);
+            HeadlessTestHelpers.Render(5);
+            Assert.That(editor.HistoryManager.IsEditing, Is.True, "The drag must hold an edit session.");
+
+            clip.Delete.Execute();
+            HeadlessTestHelpers.Settle(4);
+            window.MouseUp(moved, MouseButton.Left);
+            HeadlessTestHelpers.Settle(4);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.Scene.Children, Is.Empty);
+                Assert.That(editor.HistoryManager.IsEditing, Is.False);
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(undoCount + 1));
+            });
+            Assert.That(await editor.UndoAsync(), Is.True);
+            Assert.That(editor.Scene.Children.Single().Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        }
+        finally
+        {
+            TimelineTestHost.Close(view, window);
+            TestShell.Configuration.EditorConfig.IsTimelineSnapEnabled.Value = originalSnap;
+        }
+    }
+
     private static async Task<(EditViewModel Editor, ElementViewModel[] Elements)> OpenElements(bool grouped, int count = 1)
     {
         ElementDescription[] descriptions = Enumerable.Range(0, grouped ? 2 : count)

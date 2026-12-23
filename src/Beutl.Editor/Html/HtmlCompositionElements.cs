@@ -155,11 +155,13 @@ internal static class HtmlCompositionElements
         needsTie = false;
         HtmlClipInfo? clip = item.Clip;
         string? media = clip?.Source is { } src ? HtmlCompositionPlanner.ResolveLocalPath(folder, src) : null;
-        if (clip is { Kind: HtmlClipKind.Image } && media is not null && !item.KeepInPage)
+        // An image is Beutl's own only where the browser has said where the page puts it: without that, it would be drawn in the middle of
+        // the scene at the size of its file.
+        if (clip is { Kind: HtmlClipKind.Image } && media is not null && item.Layout is { } layout)
         {
             needsTie = true;
             var image = new SourceImage { Source = { Value = ImageSource.Open(media) } };
-            item.Layout?.ApplyTo(image);
+            layout.ApplyTo(image);
             return image;
         }
 
@@ -203,7 +205,8 @@ internal static class HtmlCompositionElements
             return sound;
         }
 
-        // The page draws the page and the clips of it; a media clip whose file is not local stays in the page, which cannot load it.
+        // The page draws the page and the clips of it, an image that has no layout among them; a media clip whose file is not local stays
+        // in the page, which cannot load it.
         var page = new HtmlClip
         {
             Source = { Value = HtmlSource.Open(plan.Path) },

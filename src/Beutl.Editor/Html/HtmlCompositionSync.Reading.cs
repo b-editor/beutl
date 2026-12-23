@@ -279,6 +279,8 @@ internal sealed partial class HtmlCompositionSync
         var deferred = new Dictionary<Guid, DeferredEdit>();
         var missingMedia = new HashSet<string>(StringComparer.Ordinal);
         var unremembered = new HashSet<string>(StringComparer.Ordinal);
+        // What the plan cannot say of the images and the videos that are made here, as no browser was asked about them.
+        var unasked = new List<string>();
         bool pageSkipped = false;
 
         void Skip(string id, Element? element = null)
@@ -372,6 +374,11 @@ internal sealed partial class HtmlCompositionSync
                     // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
                     matched.Add(created);
                     added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
+                    if (prepared is null && HtmlMediaLayouts.DescribeUnasked(plan, item) is { } note)
+                    {
+                        unasked.Add(note);
+                    }
+
                     if (item.Clip is { Kind: HtmlClipKind.Video })
                     {
                         if (item.Role == HtmlElementRole.Clip)
@@ -492,7 +499,8 @@ internal sealed partial class HtmlCompositionSync
             Interlocked.Decrement(ref _suppressed);
         }
 
-        if (added.Count > 0 && plan.LayoutNotes is { Count: > 0 } layoutNotes)
+        string[] layoutNotes = [.. plan.LayoutNotes ?? [], .. unasked];
+        if (added.Count > 0 && layoutNotes.Length > 0)
         {
             _host.Report(new HtmlCompositionReport(path, HtmlCompositionReportKind.MediaLayout, [], string.Join(" ", layoutNotes)));
         }
@@ -515,7 +523,7 @@ internal sealed partial class HtmlCompositionSync
             _host.Report(new HtmlCompositionReport(path, HtmlCompositionReportKind.CopiedElements, [], names));
         }
 
-        IReadOnlyList<string> notes = plan.Notes;
+        IReadOnlyList<string> notes = [.. plan.Notes, .. unasked];
         if (skipped.Count > 0)
         {
             string warning = $"Skipped clips with protected elements or locked layers: {string.Join(", ", skipped)}. Their file may differ from the timeline.";

@@ -19,7 +19,7 @@ internal sealed partial class ElementResizeService
         // operation — a partial roll would desync the grouped cuts it was asked to keep together.
         if (!CanRollPairs(scene, pairs)) return false;
 
-        TrimConstraints constraints = CreateTrimConstraints(scene, pairs, _configuration, decoders: _decoders);
+        TrimConstraints constraints = CreateTrimConstraints(scene, pairs, _configuration, _decoders);
         MediaTime clamped = constraints.Clamp(delta);
         if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
 
@@ -35,7 +35,7 @@ internal sealed partial class ElementResizeService
         }
         SlippableMedia.ApplyOffsetChanges(changes);
 
-        _historyManager.Commit(CommandNames.RollElements);
+        _historyManager.CommitUnlessJoined(CommandNames.RollElements);
         return true;
     }
 
@@ -53,7 +53,7 @@ internal sealed partial class ElementResizeService
 
         TrimConstraints constraints = CreateTrimConstraints(scene,
             lanes.Select(l => new ElementTrimPair(l.Front, l.Back)).ToArray(), _configuration,
-            lanes.SelectMany(l => l.Middles), decoders: _decoders);
+            _decoders, lanes.SelectMany(l => l.Middles));
         MediaTime clamped = constraints.Clamp(delta);
         if (clamped == MediaTime.Zero || !constraints.TryGetOffsetChanges(clamped, out var changes)) return false;
 
@@ -72,7 +72,7 @@ internal sealed partial class ElementResizeService
         }
         SlippableMedia.ApplyOffsetChanges(changes);
 
-        _historyManager.Commit(CommandNames.SlideElements);
+        _historyManager.CommitUnlessJoined(CommandNames.SlideElements);
         return true;
     }
 
@@ -125,7 +125,7 @@ internal sealed partial class ElementResizeService
     // The view keeps this snapshot for the gesture, including its integral caches.
     // Commit creates a fresh snapshot after validating membership and locks.
     internal static TrimConstraints CreateTrimConstraints(Scene scene, IReadOnlyList<ElementTrimPair> pairs, EditorConfig configuration,
-        IEnumerable<Element>? fixedElements = null, DecoderRegistry? decoders = null)
+        DecoderRegistry decoders, IEnumerable<Element>? fixedElements = null)
     {
         var fronts = new List<SlippableMedia.Target>();
         var backs = new List<SlippableMedia.Target>();
@@ -145,8 +145,8 @@ internal sealed partial class ElementResizeService
         for (int i = 0; i < pairs.Count; i++)
         {
             (Element front, Element back) = pairs[i];
-            List<SlippableMedia.Target> frontTargets = SlippableMedia.Collect(front, timingPeers, timingRoles: timingRoles, decoders: decoders);
-            List<SlippableMedia.Target> backTargets = SlippableMedia.Collect(back, timingPeers, timingRoles: timingRoles, decoders: decoders);
+            List<SlippableMedia.Target> frontTargets = SlippableMedia.Collect(front, decoders, timingPeers, timingRoles: timingRoles);
+            List<SlippableMedia.Target> backTargets = SlippableMedia.Collect(back, decoders, timingPeers, timingRoles: timingRoles);
             fronts.AddRange(frontTargets);
             backs.AddRange(backTargets);
             fixedOffsets.UnionWith(frontTargets.Select(t => t.Offset));
@@ -157,7 +157,7 @@ internal sealed partial class ElementResizeService
         if (movedElements.Count > 0)
         {
             foreach (Element element in movedElements)
-                middles.AddRange(SlippableMedia.Collect(element, timingPeers, timingRoles: timingRoles, decoders: decoders));
+                middles.AddRange(SlippableMedia.Collect(element, decoders, timingPeers, timingRoles: timingRoles));
             fixedOffsets.UnionWith(middles.Select(t => t.Offset));
         }
         return new TrimConstraints(min, max, fronts, backs, middles, fixedOffsets,

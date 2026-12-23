@@ -5,9 +5,10 @@ using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
-internal sealed class LayerAttributeService : ILayerAttributeService
+internal sealed class LayerAttributeService : ILayerAttributeService, IDisposable
 {
     private readonly HistoryManager _historyManager;
+    private SceneDuckingEffects? _duckingEffects;
 
     public LayerAttributeService(HistoryManager historyManager)
     {
@@ -115,12 +116,32 @@ internal sealed class LayerAttributeService : ILayerAttributeService
     // A model with only default attributes can still hold the identity of a Ducking source.
     // Alpha 0 covers both default(Color) (#00000000) and Colors.Transparent
     // (#00FFFFFF) — either renders as "no tint" in the layer header.
-    private static bool CanPruneLayerModel(Scene scene, TimelineLayer layer)
+    private bool CanPruneLayerModel(Scene scene, TimelineLayer layer)
         => layer is { IsLocked.Value: false, IsAudioMuted.Value: false, IsVideoMuted.Value: false, IsSolo.Value: false }
            && string.IsNullOrEmpty(layer.Name.Value)
            && layer.Color.Value.A == 0
-           && !scene.EnumerateAllChildren<DuckingEffect>()
-               .Any(effect => effect.SourceLayers.Any(source => source.Id == layer.Id.Value));
+           && !IsDuckingSource(scene, layer.Id.Value);
+
+    private bool IsDuckingSource(Scene scene, Guid layerId)
+    {
+        // A scene outside a project has nothing that reports its new effects, so it is walked.
+        if (scene.FindHierarchicalRoot() is not { } root)
+            return SceneDuckingEffects.Reads(scene.EnumerateAllChildren<DuckingEffect>(), layerId);
+
+        if (_duckingEffects?.Follows(scene, root) != true)
+        {
+            _duckingEffects?.Dispose();
+            _duckingEffects = new SceneDuckingEffects(scene, root);
+        }
+
+        return _duckingEffects.Reads(layerId);
+    }
+
+    public void Dispose()
+    {
+        _duckingEffects?.Dispose();
+        _duckingEffects = null;
+    }
 
     private static TimelineLayer? FindLayer(Scene scene, int zIndex)
     {

@@ -498,6 +498,12 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         IReadOnlyList<ElementCreationPlan> plans,
         IReadOnlyList<ElementAddItemResult> itemResults)
     {
+        // A pull, a branch switch or a save suspends the editor, and may do so while the elements are prepared.
+        if (!_context.IsEnabled.Value)
+        {
+            return new CommitValidationFailure(new ElementEditorSuspendedFailure());
+        }
+
         Scene currentScene = _context.Scene;
         if (!ReferenceEquals(scene, currentScene)
             || scene.Id.Value != expectedSceneId)

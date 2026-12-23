@@ -11,9 +11,6 @@ namespace Beutl.Services;
 // the thread that owns the projects.
 internal sealed class ProjectSessionRegistry : IDisposable
 {
-    private static readonly Lazy<ProjectSessionRegistry> s_current =
-        new(static () => new ProjectSessionRegistry(BeutlApplication.Current));
-
     private readonly ObservableCollection<ProjectSession> _sessions = [];
     private readonly ReactivePropertySlim<ProjectSession?> _activeSession = new();
     // Held weakly, as the registry holds the editor service that follows it.
@@ -33,10 +30,6 @@ internal sealed class ProjectSessionRegistry : IDisposable
         ActiveProject = _activeSession.Select(session => session?.Project).ToReadOnlyReactivePropertySlim();
         ledger.Join(this);
     }
-
-    // The registry of services made without one, such as those of a test, which all share it. A window of Beutl has its
-    // own.
-    public static ProjectSessionRegistry Current => s_current.Value;
 
     // The projects of every window, which this one's are a part of.
     public LoadedProjects Ledger { get; }
@@ -59,13 +52,12 @@ internal sealed class ProjectSessionRegistry : IDisposable
         if (project.HierarchicalParent is not null)
             throw new InvalidOperationException("The project already has a parent.");
 
-        if (project.Uri is { IsFile: true } uri)
-        {
-            if (Find(uri.LocalPath) is not null)
-                throw new InvalidOperationException($"A project at '{uri.LocalPath}' is already loaded.");
-            if (FindElsewhere(uri.LocalPath) is not null)
-                throw new InvalidOperationException($"Another window has the project at '{uri.LocalPath}'.");
-        }
+        if (project.Uri is not { IsFile: true } uri)
+            throw new InvalidOperationException("The project is not in a file.");
+        if (Find(uri.LocalPath) is not null)
+            throw new InvalidOperationException($"A project at '{uri.LocalPath}' is already loaded.");
+        if (FindElsewhere(uri.LocalPath) is not null)
+            throw new InvalidOperationException($"Another window has the project at '{uri.LocalPath}'.");
 
         var session = new ProjectSession(project, projectFonts);
         Ledger.Load(project);
@@ -116,11 +108,15 @@ internal sealed class ProjectSessionRegistry : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         foreach (ProjectSession session in _sessions)
         {
-            if (session.IsAt(file))
+            if (string.Equals(session.FilePath, file, StringComparison.Ordinal))
                 return session;
         }
 
-        return null;
+        if (_sessions.Count == 0)
+            return null;
+
+        string canonical = ProjectSession.Canonicalize(file);
+        return _sessions.FirstOrDefault(session => string.Equals(session.CanonicalFile, canonical, StringComparison.Ordinal));
     }
 
     // The other window that has the project at file, or null: it is loaded there, being opened, or closed by a

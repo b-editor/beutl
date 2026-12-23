@@ -94,7 +94,8 @@ public class ExpressionGlobals<T>(ExpressionContext context, IExpression<T>? bel
 
     private T ContinueLoop(MediaTime time, MediaTime boundary, bool loopOut) => below switch
     {
-        KeyFrameAnimation<T> animation => KeyFrameContinuation.Continue(animation, ValueAt(boundary), time, boundary, loopOut),
+        KeyFrameAnimation<T> animation => KeyFrameContinuation.Continue(
+            animation, ValueAt(boundary), time, Context.WithTime(boundary), loopOut),
         ILoopContinuation<T> source => source.Continue(Context.WithTime(boundary), time, loopOut),
         _ => ValueAt(boundary)
     };
@@ -111,11 +112,14 @@ public class ExpressionGlobals<T>(ExpressionContext context, IExpression<T>? bel
         return times.Distinct().Order().ToArray();
     }
 
-    private static IEnumerable<MediaTime> GetComponentKeyTimes(IReadOnlyList<IProperty> components)
+    private IEnumerable<MediaTime> GetComponentKeyTimes(IReadOnlyList<IProperty> components)
         => components.Select(component => component.GetKeyFrameAnimation()).OfType<IKeyFrameAnimation>().SelectMany(GetSceneKeyTimes);
 
-    private static IEnumerable<MediaTime> GetSceneKeyTimes(IKeyFrameAnimation animation)
-        => animation.KeyFrames.Select(key => animation.ToScene(key.KeyTime.Value));
+    private IEnumerable<MediaTime> GetSceneKeyTimes(IKeyFrameAnimation animation)
+    {
+        MediaTime origin = animation is IKeyFrameTimeOrigin timed ? timed.GetTimeOrigin(Context) : animation.ToScene(MediaTime.Zero);
+        return animation.KeyFrames.Select(key => key.KeyTime.Value + origin);
+    }
 
     private T ValueAt(MediaTime sceneTime)
     {

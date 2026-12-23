@@ -60,10 +60,9 @@ public sealed class ListPortDragBehavior : Behavior<NodePortPoint>
 
         if (e.ClickCount == 2)
         {
-            if (AssociatedObject.Tag is ConnectionViewModel connVM
-                && AssociatedObject.DataContext is NodePortViewModel portViewModel)
+            if (AssociatedObject.Tag is ConnectionViewModel connVM)
             {
-                portViewModel.DisconnectConnection(connVM);
+                connVM.Disconnect();
             }
             e.Handled = true;
             return;

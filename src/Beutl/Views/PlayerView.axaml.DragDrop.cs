@@ -188,6 +188,12 @@ public partial class PlayerView
             return result;
         }
 
+        if (result.Failure is ElementEditorSuspendedFailure)
+        {
+            Notifications.ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
+            return result;
+        }
+
         _logger.LogError(
             result.Failure?.Exception,
             "Failed to add a player drop: {FailureId}",

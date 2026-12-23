@@ -113,6 +113,40 @@ public sealed class ProjectIdleUnloaderTests
         }
     }
 
+    // A switch through the close chain takes a version-control lease that hides this, so this one moves the registry
+    // alone.
+    [AvaloniaTest]
+    public async Task A_project_left_long_after_its_last_work_stays_loaded_for_the_timeout_from_then()
+    {
+        await TestReset.ResetShellAsync();
+        try
+        {
+            (ProjectSession background, ProjectSession foreground, _) =
+                await LoadBackgroundAndForegroundAsync("left-late", edit: MediaTime.FromSeconds(7));
+            using var unloader = CreateUnloader(new EditorConfig());
+            SessionActivityTracker activity = Activity(background);
+            long lastWork = activity.LastIdleSince;
+            Registry.Activate(background);
+            Registry.Activate(foreground);
+            long left = TimeProvider.System.GetTimestamp();
+            Assert.That(activity.LastIdleSince, Is.EqualTo(lastWork), "No work ran for it while it was shown.");
+
+            await SweepAsync(unloader, Due(lastWork, s_timeout));
+            Assert.That(Registry.Sessions, Does.Contain(background), "It was left only just now.");
+            Assert.That(TestShell.Editor.TryGetInactiveTabs(background.Project, out EditorService.InactiveTabSet? aside),
+                Is.True);
+            var editor = (EditViewModel)aside!.Items.Single().Context.Value;
+            Assert.That(editor.HistoryManager.CanUndo, Is.True, "Its undo history is still there.");
+
+            await SweepAsync(unloader, Due(left, s_timeout));
+            Assert.That(Registry.Sessions, Is.EqualTo(new[] { foreground }));
+        }
+        finally
+        {
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_active_project_is_never_unloaded()
     {
@@ -391,11 +425,12 @@ public sealed class ProjectIdleUnloaderTests
 
                 Assert.That(await TestShell.Project.EnsureSessionAsync(file), Is.SameAs(background));
                 Assert.That(await TestShell.Project.EnsureSessionAsync(foreground.FilePath!), Is.SameAs(foreground));
+                long left = TimeProvider.System.GetTimestamp();
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => TestShell.Project.CurrentTransition is null && Registry.Sessions.All(s => !Activity(s).HasActiveLeases),
                     message: "The loaded projects did not settle.");
 
-                await SweepAsync(unloader, Due(activity.LastIdleSince, s_timeout));
+                await SweepAsync(unloader, Due(Math.Max(left, activity.LastIdleSince), s_timeout));
                 Assert.That((attempts, notifications.All.Count), Is.EqualTo((2, 2)));
                 Assert.That(Registry.Sessions, Does.Contain(background));
             }

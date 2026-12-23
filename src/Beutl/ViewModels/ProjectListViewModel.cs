@@ -29,6 +29,10 @@ public sealed class ProjectListViewModel : IDisposable
     private readonly MainViewModel? _owner;
     private readonly CompositeDisposable _subscriptions = [];
     private readonly HashSet<string> _removing = new(StringComparer.Ordinal);
+    // The loaded projects' files, as spelled and as resolved, so that marking the entries reads nothing from disk.
+    private readonly HashSet<string> _loadedFiles = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _loadedCanonicalFiles = new(StringComparer.Ordinal);
+    private readonly Dictionary<RecentProjectItem, IDisposable> _watchedItems = [];
     private bool _reconcileQueued;
     private bool _syncingSelection;
     // The newest selection made in the list, and whether its request is still under way. While it is, the list keeps
@@ -147,7 +151,6 @@ public sealed class ProjectListViewModel : IDisposable
         void OnTransitionCommitted(ProjectService.ProjectTransitionCommit commit)
         {
             awaitingActivation.Value = commit.Change == ProjectService.ProjectSessionChange.Deactivated;
-            UpdateLoaded();
         }
 
         SelectedItem = new ReactivePropertySlim<RecentProjectItem?>().AddTo(_subscriptions);
@@ -167,11 +170,11 @@ public sealed class ProjectListViewModel : IDisposable
         // An entry shows whether its project is loaded, by path: loading, closing and unloading an idle project
         // change it.
         ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged += OnLoadedProjectsChanged;
-        _items.CollectionChanged += OnLoadedProjectsChanged;
+        _items.CollectionChanged += OnItemsChanged;
         _subscriptions.Add(Disposable.Create(() =>
         {
             ((INotifyCollectionChanged)projectService.Sessions.Sessions).CollectionChanged -= OnLoadedProjectsChanged;
-            _items.CollectionChanged -= OnLoadedProjectsChanged;
+            _items.CollectionChanged -= OnItemsChanged;
         }));
         _feed.Bind(viewConfig, owner);
         SyncSelection();
@@ -559,36 +562,51 @@ public sealed class ProjectListViewModel : IDisposable
             Dispatcher.UIThread.Post(UpdateLoaded);
     }
 
+    // Only the entries that came or went are looked at; moving one changes nothing about it.
+    private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Move)
+            return;
+
+        bool reset = e.Action == NotifyCollectionChangedAction.Reset;
+        foreach (RecentProjectItem item in reset ? [.. _watchedItems.Keys] : e.OldItems?.Cast<RecentProjectItem>().ToArray() ?? [])
+        {
+            if (_watchedItems.Remove(item, out IDisposable? watched))
+                watched.Dispose();
+        }
+
+        foreach (RecentProjectItem item in reset ? _items : e.NewItems?.Cast<RecentProjectItem>() ?? [])
+        {
+            ShowLoaded(item);
+            _watchedItems[item] = item.CanonicalFile.Skip(1).Subscribe(_ =>
+            {
+                ShowLoaded(item);
+                if (!_latestRequestPending)
+                    SyncSelection();
+            });
+        }
+    }
+
+    private void ShowLoaded(RecentProjectItem item)
+        => item.IsLoaded.Value = !item.IsRemoteOnly
+                                 && (_loadedFiles.Contains(item.FullName)
+                                     || item.CanonicalFile.Value is { } canonical && _loadedCanonicalFiles.Contains(canonical));
+
     private void UpdateLoaded()
     {
         if (_disposed)
             return;
 
-        // IsLoaded's comparisons in Find's order, but one context resolves each file once and lists each folder once.
-        IReadOnlyList<ProjectSession> sessions = _projectService.Sessions.Sessions;
-        var canonicalSessions = new string?[sessions.Count];
-        FilePathComparison.ResolutionContext? paths = null;
-        foreach (RecentProjectItem item in _items)
-            item.IsLoaded.Value = !item.IsRemoteOnly && IsLoadedFile(item.FullName);
-
-        bool IsLoadedFile(string file)
+        _loadedFiles.Clear();
+        _loadedCanonicalFiles.Clear();
+        foreach (ProjectSession session in _projectService.Sessions.Sessions)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(file);
-            string? canonicalFile = null;
-            for (int i = 0; i < sessions.Count; i++)
-            {
-                if (sessions[i].FilePath is not { } path)
-                    continue;
-
-                paths ??= FilePathComparison.CreateResolutionContext();
-                canonicalSessions[i] ??= paths.ResolveCanonicalPath(path);
-                canonicalFile ??= paths.ResolveCanonicalPath(file);
-                if (string.Equals(canonicalSessions[i], canonicalFile, StringComparison.Ordinal))
-                    return true;
-            }
-
-            return false;
+            _loadedFiles.Add(session.FilePath);
+            _loadedCanonicalFiles.Add(session.CanonicalFile);
         }
+
+        foreach (RecentProjectItem item in _items)
+            ShowLoaded(item);
     }
 
     private void SyncSelection()
@@ -597,7 +615,10 @@ public sealed class ProjectListViewModel : IDisposable
             return;
 
         ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
-        RecentProjectItem? item = active is null ? null : _items.FirstOrDefault(i => !i.IsRemoteOnly && active.IsAt(i.FullName));
+        RecentProjectItem? item = active is null
+            ? null
+            : _items.FirstOrDefault(i => !i.IsRemoteOnly
+                                         && (i.FullName == active.FilePath || i.CanonicalFile.Value == active.CanonicalFile));
         if (ReferenceEquals(SelectedItem.Value, item))
             return;
 

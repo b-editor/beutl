@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Threading;
 using Beutl.Audio;
 using Beutl.Editor.Components.CutDetectionTab.ViewModels;
 using Beutl.Editor.Components.CutDetectionTab.Views;
@@ -12,6 +13,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -68,6 +70,86 @@ public class DetectCutsPreviewTests
             {
                 window.Close();
             }
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder.Object);
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public async Task ApplyingShowsTheSaveUntilItFinishes(bool markers, bool fail)
+    {
+        var (_, scene, editor) = await TestShell.OpenNewSceneAsync("detect-cuts-save");
+        string path = Path.Combine(TestShell.ProjectRoot(editor), "saved.testcuts");
+        File.WriteAllBytes(path, []);
+        var decoder = new Moq.Mock<IDecoderInfo>();
+        decoder.Setup(d => d.IsSupported(path)).Returns(true);
+        decoder.Setup(d => d.VideoExtensions()).Returns([".testcuts"]);
+        decoder.Setup(d => d.AudioExtensions()).Returns([]);
+        decoder.Setup(d => d.Open(path, Moq.It.IsAny<MediaOptions>())).Returns(() => new ShotReader());
+        TestShell.Decoders.Register(decoder.Object);
+        try
+        {
+            var source = new VideoSource();
+            source.ReadFrom(new Uri(path));
+            var element = new Element
+            {
+                Start = { Value = MediaTime.Zero },
+                Length = { Value = MediaTime.FromSeconds(3) },
+                Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "saved.belm")),
+            };
+            element.Objects.Add(new SourceVideo { Source = { Value = source } });
+            scene.AddChild(element, ElementOverlapHandling.Auto, true);
+            editor.HistoryManager.Commit("Setup");
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            using (await TestShell.Editor.BeginProjectFileWriteAsync(CancellationToken.None)) { }
+
+            using var tab = new CutDetectionTabViewModel(editor);
+            tab.Show(element);
+            CutDetectionViewModel model = tab.Analysis.Value!;
+            await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsBusy.Value);
+            model.ModeIndex.Value = markers ? 1 : 0;
+
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var release = new ManualResetEventSlim();
+            string written = markers ? ".scene" : ".belm";
+            using var faults = StorageWriteTransaction.InjectFaultsForTesting((step, target) =>
+            {
+                if (step != StorageWriteStep.Replace || !target.EndsWith(written, StringComparison.Ordinal)
+                    || !started.TrySetResult()) return;
+                if (!release.Wait(TimeSpan.FromSeconds(15))) throw new TimeoutException();
+                if (fail) throw new IOException("Injected save failure");
+            });
+
+            Task applying = tab.ApplyAsync();
+            try
+            {
+                Task first = await Task.WhenAny(started.Task, applying).WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.That(first, Is.SameAs(started.Task), model.Status.Value);
+                await HeadlessTestHelpers.WaitUntilAsync(() => model.IsBusy.Value);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(tab.IsApplying.Value, Is.True);
+                    Assert.That(model.Status.Value, Does.Contain(Strings.SilenceSplit_Saving));
+                });
+            }
+            finally
+            {
+                release.Set();
+                await applying;
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(model.IsBusy.Value || tab.IsApplying.Value, Is.False);
+                Assert.That(model.Status.Value, fail
+                    ? Does.StartWith(MessageStrings.UnableToSaveFile).And.Contain("Injected save failure")
+                    : Is.EqualTo(markers ? string.Format(Strings.CutDetection_MarkersAdded, 2) : Strings.Completed));
+            });
         }
         finally
         {

@@ -762,7 +762,7 @@ public class NewProjectTemplateTests
         IEnumerable<DockLayoutPresetItem>? savedLayouts = null)
     {
         return new CreateNewProjectViewModel(
-            projectService ?? new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
+            projectService ?? new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
             new NoGit(),
             TestShell.Configuration,
             location ?? NewLocation(),

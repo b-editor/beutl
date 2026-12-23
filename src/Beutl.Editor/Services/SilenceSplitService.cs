@@ -98,7 +98,7 @@ internal sealed partial class SilenceSplitService(HistoryManager history, Editor
                 MediaTime cut = cuts[i];
                 // Descending cuts only touch the original left pieces, never the added right pieces.
                 Element[] targets = originals.Where(e => e.Start.Value < cut && cut < e.Range.End).ToArray();
-                var split = ElementStructureService.SplitCore(scene, targets, cut, batch, configuration.AutoAdjustSceneDuration.Value, decoders);
+                var split = ElementStructureService.SplitCore(scene, targets, cut, decoders, batch, configuration.AutoAdjustSceneDuration.Value);
                 // Razor may skip a cut that leaves less than a frame. Roll back all cuts rather
                 // than silently deleting different intervals from the linked audio and video.
                 if (split.Count != targets.Length) throw new InvalidOperationException(Strings.SilenceSplit_ShortSegment);

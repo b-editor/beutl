@@ -17,10 +17,8 @@ public sealed class PerformanceSettingsPageViewModel : IDisposable
 
         IsFrameCacheEnabled = SettingBinding.Bind(editorConfig.IsFrameCacheEnabled, _disposables);
         FrameCacheMaxSize = SettingBinding.Bind(editorConfig.FrameCacheMaxSize, _disposables);
-        FrameCacheScale = SettingBinding.Bind(
-            editorConfig.FrameCacheScale, v => (int)v, index => (FrameCacheConfigScale)index, _disposables);
-        FrameCacheColorType = SettingBinding.Bind(
-            editorConfig.FrameCacheColorType, v => (int)v, index => (FrameCacheConfigColorType)index, _disposables);
+        FrameCacheScale = SettingBinding.BindIndex(editorConfig.FrameCacheScale, _disposables);
+        FrameCacheColorType = SettingBinding.BindIndex(editorConfig.FrameCacheColorType, _disposables);
 
         IsNodeCacheEnabled = SettingBinding.Bind(editorConfig.IsNodeCacheEnabled, _disposables);
         NodeCacheMaxPixels = SettingBinding.Bind(editorConfig.NodeCacheMaxPixels, _disposables);

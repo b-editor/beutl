@@ -141,7 +141,7 @@ public sealed class LoadedProjectsTests
             Assert.That(app.ActiveProject.Value, Is.SameAs(a.Project));
             Assert.That(app.Projects, Is.EqualTo(new[] { a.Project }), "What a window leaves loaded is unloaded.");
             Assert.That(c.Project.HierarchicalParent, Is.Null);
-            Assert.Throws<ObjectDisposedException>(() => second.Add(new Project(), TestShell.FontManager.Fork()));
+            Assert.Throws<ObjectDisposedException>(() => Add(second));
         });
 
         first.Dispose();
@@ -463,6 +463,10 @@ public sealed class LoadedProjectsTests
 
     private static ProjectSession Add(ProjectSessionRegistry registry, string? file = null)
         => registry.Add(
-            file is null ? new Project() : new Project { Uri = UriHelper.CreateFromPath(file) },
+            new Project
+            {
+                // A session holds a project that is in a file; nothing has to be there.
+                Uri = UriHelper.CreateFromPath(file ?? Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")),
+            },
             TestShell.FontManager.Fork());
 }

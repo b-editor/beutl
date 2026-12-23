@@ -30,6 +30,7 @@ using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
 using TextBlock = Beutl.Graphics.Shapes.TextBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -405,7 +406,7 @@ public class MultiElementPropertyTests
         using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
 
         PropertyEditorViewModel size = Editor(tab, Copy<RectShape>(tab).Width);
-        Assert.That(size, Is.InstanceOf<CombinedEditorViewModel<float, (float, float)>>());
+        Assert.That(size, Is.InstanceOf<SizeRow>());
         size.PrepareToEditAnimation();
 
         Assert.Multiple(() =>

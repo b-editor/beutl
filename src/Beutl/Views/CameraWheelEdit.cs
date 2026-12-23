@@ -1,0 +1,46 @@
+﻿using Avalonia.Threading;
+using Beutl.Editor;
+using Beutl.Language;
+
+namespace Beutl.Views;
+
+// Camera wheel steps that follow each other closely share one history entry.
+internal sealed class CameraWheelEdit
+{
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
+    private HistoryManager? _history;
+    private EditSession? _session;
+    private IDisposable? _beforeMutation;
+
+    public CameraWheelEdit() => _timer.Tick += (_, _) => Complete();
+
+    // Null while another edit owns history; the step is then committed on its own.
+    public IDisposable? Enter(HistoryManager history)
+    {
+        if (_session is not { IsOpen: true } || !ReferenceEquals(_history, history))
+        {
+            Complete();
+            if (history.IsEditing) return null;
+
+            _history = history;
+            _session = history.BeginYieldingEdit(CommandNames.TransformElement);
+            _beforeMutation = history.BeforeMutation.Subscribe(_ => Complete());
+        }
+
+        _timer.Stop();
+        _timer.Start();
+        return _session.Enter();
+    }
+
+    public void Complete()
+    {
+        _timer.Stop();
+        _beforeMutation?.Dispose();
+        _beforeMutation = null;
+        EditSession? session = _session;
+        _session = null;
+        _history = null;
+        if (session is { IsOpen: true })
+            session.Complete();
+    }
+}

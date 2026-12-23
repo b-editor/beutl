@@ -34,7 +34,9 @@ internal sealed class LocalRepositoryLocator(GitInstallationLocator installation
             {
                 if (HostedGitRemoteUrl.TryGetRepositoryId(origin, out Guid id)
                     && advertised.TryGetValue(id, out GitRepositorySummary? repository)
-                    && HostedGitRemoteUrl.TryParseAdvertised(origin, repository, out _))
+                    // The API's own origin names the repository too, as it does for a link.
+                    && (HostedGitRemoteUrl.TryParse(origin, out _)
+                        || HostedGitRemoteUrl.TryParseAdvertised(origin, repository, out _)))
                 {
                     matches.TryAdd(path, id);
                 }

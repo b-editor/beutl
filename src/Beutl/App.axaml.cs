@@ -70,7 +70,7 @@ public sealed class App : Application
     // Those of the application, which show in the window used last. Each main window has its own.
     private readonly INotificationService _notifications;
     private readonly AppUpdateController _appUpdateController;
-    private readonly ColorPaletteService _colorPalettes = ColorPaletteService.CreateDefault();
+    private readonly ColorPaletteService _colorPalettes = new(Preferences.Default, Preferences.DefaultStore.CanSave);
     private readonly EditorServiceRegistry _appServices;
     private readonly SharedMediaFolderService _sharedMediaFolderService;
     private readonly SharedMediaRepositoryService _sharedMediaRepositoryService;

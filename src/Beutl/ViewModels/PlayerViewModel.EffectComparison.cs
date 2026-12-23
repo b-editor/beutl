@@ -40,6 +40,8 @@ public partial class PlayerViewModel : IEffectComparisonSelection
     private EffectComparisonRenderScene? _comparisonRenderScene;
     private Ref<Bitmap>? _effectComparisonBefore;
     private Ref<Bitmap>? _effectComparisonAfter;
+    // Outputs of earlier splits. One is written again only once nothing else holds it, so no view sees it change.
+    private readonly List<Ref<Bitmap>> _comparisonSplits = [];
     private double _effectComparisonDivider = 0.5;
     private int _comparisonEditVersion;
 
@@ -189,6 +191,45 @@ public partial class PlayerViewModel : IEffectComparisonSelection
         _effectComparisonAfter?.Dispose();
         _effectComparisonBefore = before?.Clone();
         _effectComparisonAfter = after?.Clone();
+        if (before is null)
+            ReleaseComparisonSplits();
+    }
+
+    // A 4K HDR frame is about 66 MB, so the spare ones go when a drag of the divider or the comparison ends.
+    internal void ReleaseComparisonSplits()
+    {
+        lock (_effectComparisonLock)
+        {
+            foreach (Ref<Bitmap> split in _comparisonSplits)
+                split.Dispose();
+            _comparisonSplits.Clear();
+        }
+    }
+
+    private Ref<Bitmap> GetFreeSplit(Bitmap like)
+    {
+        foreach (Ref<Bitmap> split in _comparisonSplits)
+        {
+            Bitmap bitmap = split.Value;
+            if (split.RefCount == 1 && bitmap.Width == like.Width && bitmap.Height == like.Height
+                && bitmap.ColorType == like.ColorType && bitmap.AlphaType == like.AlphaType
+                && bitmap.ColorSpace == like.ColorSpace)
+            {
+                return split;
+            }
+        }
+
+        // The one shown, the one the last drawn frame still holds, and the next.
+        if (_comparisonSplits.Count == 3)
+        {
+            _comparisonSplits[0].Dispose();
+            _comparisonSplits.RemoveAt(0);
+        }
+
+        var created = Ref<Bitmap>.Create(new Bitmap(
+            like.Width, like.Height, like.ColorType, like.AlphaType, like.ColorSpace));
+        _comparisonSplits.Add(created);
+        return created;
     }
 
     private void ComposeEffectComparisonImage()
@@ -198,10 +239,15 @@ public partial class PlayerViewModel : IEffectComparisonSelection
 
         // Both frames come from the same renderer. Copy pixels at its native precision, including alpha,
         // so the same split can go through the regular SDR or HDR preview surface. Dragging reuses this pair.
-        using var split = Ref<Bitmap>.Create(after.Clone());
+        Ref<Bitmap> split = GetFreeSplit(after);
         int leftBytes = (int)Math.Round(after.Width * _effectComparisonDivider) * after.BytesPerPixel;
         for (int y = 0; y < after.Height; y++)
-            before.GetRow(y)[..leftBytes].CopyTo(split.Value.GetRow(y));
+        {
+            Span<byte> row = split.Value.GetRow(y);
+            before.GetRow(y)[..leftBytes].CopyTo(row);
+            after.GetRow(y)[leftBytes..].CopyTo(row[leftBytes..]);
+        }
+
         ReplaceImage(EffectComparisonImage, split);
     }
 

@@ -55,7 +55,7 @@ public static partial class CoreSerializer
             }
             // Finalize the captured JSON from completed I/O without reading the live model.
             beforeWrite?.Invoke(json, uri);
-            WriteJsonAtomically(uri.LocalPath, obj as Project, writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
+            WriteJsonAtomically(uri.LocalPath, obj, writer => json.WriteTo(writer, JsonHelper.SerializerOptions));
             RecordStoredVersion(obj, uri, storedVersion);
         };
     }
@@ -165,7 +165,7 @@ public static partial class CoreSerializer
             string? minAppVersion = null;
             WriteJsonAtomically(
                 uri.LocalPath,
-                obj as Project,
+                obj,
                 writer =>
                 {
                     JsonObject json = CreateStoredJson(obj, options, out minAppVersion);
@@ -272,7 +272,7 @@ public static partial class CoreSerializer
     }
 
     // Writes a project, scene or element file atomically, recorded in the active storage write transaction.
-    private static void WriteJsonAtomically(string path, Project? project, Action<Utf8JsonWriter> write)
+    private static void WriteJsonAtomically(string path, ICoreSerializable obj, Action<Utf8JsonWriter> write)
     {
         string? directory = Path.GetDirectoryName(path);
         if (directory != null)
@@ -280,7 +280,7 @@ public static partial class CoreSerializer
             Directory.CreateDirectory(directory);
         }
 
-        if (project != null)
+        if (obj is Project project)
         {
             // File sessions use the project's timestamp to detect changes to its referenced files.
             // Preserve that signal even when only scene/element contents changed during the save.
@@ -304,11 +304,14 @@ public static partial class CoreSerializer
         ReadOnlyMemory<byte> content = buffer.GetBuffer().AsMemory(0, checked((int)buffer.Length));
         try
         {
-            if (new FileInfo(path) is { Exists: true } file
-                && file.Length == content.Length
-                && File.ReadAllBytes(path).AsSpan().SequenceEqual(content.Span))
+            if (File.Exists(path))
             {
-                return;
+                byte[] existing = File.ReadAllBytes(path);
+                if (existing.AsSpan().SequenceEqual(content.Span)
+                    || (IsRootFile(obj) && RecordsOnlyALowerMinAppVersion(existing, content.Span)))
+                {
+                    return;
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -319,6 +322,46 @@ public static partial class CoreSerializer
 
         JsonHelper.WriteAtomically(path, writer => writer.WriteRawValue(content.Span, skipInputValidation: true),
             journal: true);
+    }
+
+    // Whether existing is content with a lower minAppVersion. It is left as it is, so that raising the floor does
+    // not rewrite every file whose content did not change.
+    private static bool RecordsOnlyALowerMinAppVersion(ReadOnlySpan<byte> existing, ReadOnlySpan<byte> content)
+    {
+        try
+        {
+            return FindMinAppVersion(existing, out Range recorded) is { } before
+                && FindMinAppVersion(content, out Range written) is { } after
+                && existing[..recorded.Start].SequenceEqual(content[..written.Start])
+                && existing[recorded.End..].SequenceEqual(content[written.End..])
+                && FileFormat.Compare(before, after) < 0;
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            // A file that does not parse is written again.
+            return false;
+        }
+    }
+
+    // The root object's minAppVersion and where its value is in json.
+    private static string? FindMinAppVersion(ReadOnlySpan<byte> json, out Range value)
+    {
+        var reader = new Utf8JsonReader(json);
+        while (reader.Read())
+        {
+            if (reader.CurrentDepth == 1
+                && reader.TokenType == JsonTokenType.PropertyName
+                && reader.ValueTextEquals(FileFormat.MinAppVersionKey)
+                && reader.Read()
+                && reader.TokenType == JsonTokenType.String)
+            {
+                value = (int)reader.TokenStartIndex..(int)reader.BytesConsumed;
+                return reader.GetString();
+            }
+        }
+
+        value = default;
+        return null;
     }
 
     private static void CopyReferencedStorageSources(

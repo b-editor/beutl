@@ -203,11 +203,6 @@ public sealed partial class ProjectService : IDisposable
             ? session.ProjectFonts
             : Fonts;
 
-    public ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications)
-        : this(configuration, fonts, notifications, ProjectSessionRegistry.Current)
-    {
-    }
-
     // editorService holds the editors of the same projects.
     internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
         EditorService editorService) : this(configuration, fonts, notifications, editorService.Sessions)
@@ -389,15 +384,7 @@ public sealed partial class ProjectService : IDisposable
     internal void CloseAllProjectsOrThrow()
     {
         Task close = CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            while (!close.IsCompleted)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Thread.Sleep(1);
-            }
-        }
-
+        MainViewModel.WaitOnUiThread(close);
         close.GetAwaiter().GetResult();
     }
 
@@ -721,21 +708,14 @@ public sealed partial class ProjectService : IDisposable
                         await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
                 }
 
-                if (previous is not null)
-                {
-                    // Validate before deactivating so an invalid project, or one that needs a newer Beutl, leaves
-                    // the current one active. Deactivating can save scenes or sidecars shared with this project
-                    // (a version-control snapshot does), so discard the preflight graph and load the committed
-                    // files once the deactivation completes.
-                    using (OpenSharedMediaFoldersScope())
-                        _ = CoreSerializer.RestoreFromUri<Project>(projectUri);
-                    await DeactivateSessionCoreAsync(previous, transition);
-                }
-
+                // Loaded before the active project is left, so one that is invalid, or needs a newer Beutl, leaves it
+                // active.
                 loaded = target = ReadSession(projectUri);
                 Project project = target.Project;
                 activity?.SetTag("appVersion", project.AppVersion);
                 activity?.SetTag("minVersion", project.MinAppVersion);
+                if (previous is not null)
+                    await DeactivateSessionCoreAsync(previous, transition);
             }
             else if (previous is not null)
             {

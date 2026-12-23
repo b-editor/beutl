@@ -159,6 +159,48 @@ public class ExportTests
         return editor;
     }
 
+    // An export prepares on a worker thread, while the user goes on opening, closing and reordering tabs.
+    [AvaloniaTest]
+    public async Task Clearing_the_caches_for_an_export_leaves_the_tabs_free_to_change([Values] bool closes)
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-cache-clear");
+        var second = new Scene(320, 240, "second")
+        {
+            Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(TestShell.ProjectRoot(editor), "second", "second.scene")),
+        };
+        Beutl.Serialization.CoreSerializer.StoreToUri(second, second.Uri);
+        TestShell.Project.CurrentProject.Value!.Items.Add(second);
+        TestShell.Editor.ActivateTabItem(second);
+        HeadlessTestHelpers.Settle();
+        using var output = new OutputViewModel(editor);
+        Beutl.Collections.ICoreList<EditorTabItem> tabs = TestShell.Editor.TabItems;
+        Assert.That(tabs, Has.Count.EqualTo(2));
+
+        using var release = new ManualResetEventSlim();
+        // Clearing a renderer waits for the render thread, which keeps the clearing in the middle of the tabs.
+        Beutl.Graphics.Rendering.RenderThread.Dispatcher.Dispatch(() => release.Wait(TimeSpan.FromSeconds(30)));
+        Task clearing = Task.Run(output.ClearEditViewModelCaches);
+        Task changing = Task.CompletedTask;
+        try
+        {
+            await Task.Delay(500);
+            if (closes)
+                changing = TestShell.Editor.CloseTabItem(tabs[1], saveChanges: false).AsTask();
+            else
+                tabs.Move(0, 1);
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        await HeadlessTestHelpers.WaitUntilAsync(
+            () => clearing.IsCompleted && changing.IsCompleted, TimeSpan.FromSeconds(30), "The caches were not cleared.");
+        await changing;
+        Assert.That(clearing.Exception, Is.Null);
+    }
+
     [AvaloniaTest]
     public async Task OutputViewModel_constructs_with_sane_defaults()
     {

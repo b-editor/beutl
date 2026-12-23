@@ -113,6 +113,8 @@ public sealed class RemoteUserPackageViewModel : IUserPackageViewModel
                     }
 
                     var packageId = new PackageIdentity(Package.Name, new NuGetVersion(release.Version.Value));
+                    if (!await _handler.EnsureProjectStillClosed(projectsHeld))
+                        return;
 
                     await _handler.UpdateOrQueueAsync(
                         Package.Name,

@@ -225,6 +225,7 @@ public sealed partial class SceneEditorExtension
         Func<EditViewModel, bool>? canExecute = null)
         => new(id, displayName, "", [])
         {
+            IsPaletteOnly = true,
             CanExecuteOn = canExecute is null ? null : (editor, _) => canExecute(editor),
             ExecuteOnAsync = (editor, execution) =>
                 execution.Interaction is { } interaction ? execute(editor, interaction) : Task.CompletedTask

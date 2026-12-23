@@ -570,9 +570,6 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         return Volatile.Read(ref _activeTicker)?.CurrentTime ?? _editorClock.CurrentTime.Value;
     }
 
-    internal (int AudioPassPosition, int RetainedPassCount)? GetLoopPlaybackState()
-        => Volatile.Read(ref _activeTicker)?.GetLoopPlaybackState();
-
     public void Play()
     {
         if (_isDisposing || _isPausing || IsPlaying.Value) return;

@@ -18,6 +18,7 @@ using Beutl.Editor.Components.AgentTab.Views;
 using Beutl.Language;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
+using FluentIcons.Common;
 
 namespace Beutl.HeadlessUITests;
 
@@ -80,7 +81,8 @@ public sealed class AgentTabPhase4Tests
             await HeadlessTestHelpers.WaitUntilAsync(() => Visible<AgentShimmerTextBlock>(view, "LiveTurnStatus")?.Text == AgentStrings.CompactingContext);
             finishCompaction.SetResult();
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == .12);
-            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Text, Is.EqualTo(AgentStrings.ContextCompacted));
+            // Its text is made in work posted to the UI thread, in the language of whoever runs that, so the icon tells it here.
+            Assert.That(model.Timeline.OfType<AgentTimelineDividerItem>().Single().Icon, Is.EqualTo(Icon.ArrowMinimize));
 
             ClickMenu(bar, AgentStrings.ClearContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext && ring.Progress == 0
@@ -114,7 +116,7 @@ public sealed class AgentTabPhase4Tests
             timeline.Clear();
             ClickMenu(bar, AgentStrings.CompactContext);
             await HeadlessTestHelpers.WaitUntilAsync(() => model.CanManageContext
-                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Text == AgentStrings.ContextCompacted);
+                && model.Timeline.OfType<AgentTimelineDividerItem>().Last().Icon == Icon.ArrowMinimize);
         }
         finally
         {

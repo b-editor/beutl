@@ -145,6 +145,7 @@ public partial class PlayerView
                 return false;
             if (!SetKeyFrameValue(keyFrames, delta))
                 property.Value = newValue;
+            InvalidateUncommittedFrames(property);
             return true;
         }
 
@@ -160,6 +161,7 @@ public partial class PlayerView
                 return false;
             if (!SetScalarKeyFrameValue(keyFrames, delta))
                 property.Value = newValue;
+            InvalidateUncommittedFrames(property);
             return true;
         }
 
@@ -1190,6 +1192,7 @@ public partial class PlayerView
             if (_isCameraOverride)
             {
                 camera.Target.Value = newTarget;
+                InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                 return true;
             }
 
@@ -1238,10 +1241,15 @@ public partial class PlayerView
 
         private void CommitEdit()
         {
-            foreach (IProperty follower in _followers)
-                ViewModel.InvalidateFollowerFrames(follower);
-            _followers.Clear();
+            InvalidateFollowers();
             EditViewModel.HistoryManager.Commit(CommandNames.TransformElement);
+        }
+
+        private void InvalidateFollowers()
+        {
+            foreach (IProperty follower in _followers)
+                ViewModel.InvalidateElementFrames(follower);
+            _followers.Clear();
         }
 
         // Input and timer callbacks can run before the UI-side IsPlaying subscription is delivered.
@@ -1270,6 +1278,9 @@ public partial class PlayerView
                 return;
             }
 
+            // An overriding camera is not the document's, so it has nothing to record.
+            using IDisposable? step = _isCameraOverride ? null : View._cameraWheelEdit.Enter(EditViewModel.HistoryManager);
+
             // Orthographic cameras zoom by scaling their view width rather than dollying along forward.
             if (_camera is OrthographicCamera ortho)
             {
@@ -1282,6 +1293,7 @@ public partial class PlayerView
                     if (_isCameraOverride)
                     {
                         ortho.Width.Value = newWidth;
+                        InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                     }
                     else
                     {
@@ -1289,7 +1301,7 @@ public partial class PlayerView
                         KeyFrameState<float>? widthKf = editedWidth is null
                             ? null
                             : FindKeyFramePair(editedWidth, Clock, EditViewModel.Scene);
-                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth))
+                        if (WriteScalar(editedWidth, widthKf, widthDelta, newWidth) && step is null)
                             CommitEdit();
                     }
                 }
@@ -1316,16 +1328,26 @@ public partial class PlayerView
             {
                 _camera.Position.Value = position + movement;
                 _camera.Target.Value = target + movement;
+                InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
             }
             else
             {
                 bool wrote = WriteVector3(editedPosition, posKeyFrame, movement, position + movement);
                 wrote |= WriteVector3(editedTarget, targetKeyFrame, movement, target + movement);
-                if (wrote)
+                if (wrote && step is null)
                     CommitEdit();
             }
 
             e.Handled = true;
+        }
+
+        // The history drops no frames until the commit. They go after the write, so a render under way cannot keep
+        // the old value's frame, and before the queued one looks for it.
+        private void InvalidateUncommittedFrames(IProperty edited)
+        {
+            ViewModel.InvalidateElementFrames(edited);
+            foreach (IProperty follower in _followers)
+                ViewModel.InvalidateElementFrames(follower);
         }
 
         public void OnKeyDown(KeyEventArgs e)
@@ -1401,6 +1423,7 @@ public partial class PlayerView
                 {
                     _camera.Position.Value = position + movement;
                     _camera.Target.Value = target + movement;
+                    InvalidateUncommittedFrames(_scene3D!.PreviewCameraOverride);
                 }
                 else
                 {

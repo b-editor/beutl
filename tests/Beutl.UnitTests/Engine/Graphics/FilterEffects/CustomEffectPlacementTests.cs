@@ -1,4 +1,5 @@
 ﻿using Beutl.Composition;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
@@ -183,6 +184,70 @@ public sealed class CustomEffectPlacementTests
             ? new FlatShadow { Angle = { Value = 180 }, Length = { Value = 5.5f } }
             : new StrokeEffect();
 
+    // Behind an effect that declares no bounds, a warp that changes nothing learns its input's bounds only while a
+    // preview frame renders, through a callback that draws nothing but hands its handles those bounds.
+    [Test]
+    public void A_capture_for_editing_handles_leaves_the_preview_as_it_was(
+        [Values(typeof(CornerPin), typeof(MeshWarp), typeof(Puppet))] Type effectType,
+        [Values(1, 2)] int renderScale,
+        [Values(0.2f, 0.7f)] float offset,
+        [Values] bool shadowed)
+    {
+        using Bitmap plain = Render(AfterUnboundedEffect(null, shadowed), renderScale, offset);
+        FilterEffect effect = Still(effectType);
+        using Bitmap withEffect = Render(AfterUnboundedEffect(effect, shadowed), renderScale, offset);
+
+        AssertSamePixels(plain, withEffect);
+        // Handles are in the drawable's own coordinates, where the content is 15.4 x 11.7 from the origin. The shadow
+        // reaches 3 px past its right edge and 2 px past its bottom, and is still a pending Skia filter at the capture.
+        Point[] handles = ((IEditingHandleProvider)effect).GetEditingHandles(new(MediaTime.Zero))
+            .Select(handle => handle.Position).ToArray();
+        var content = new Size(shadowed ? 18.4f : 15.4f, shadowed ? 13.7f : 11.7f);
+        Point expected = effect is Puppet
+            ? new Point(content.Width / 2, content.Height / 2)
+            : new Point(content.Width, content.Height);
+        Assert.Multiple(() =>
+        {
+            Assert.That(handles.Max(point => point.X), Is.EqualTo(expected.X).Within(0.01f));
+            Assert.That(handles.Max(point => point.Y), Is.EqualTo(expected.Y).Within(0.01f));
+            Assert.That(handles.Min(point => point.X), Is.EqualTo(effect is Puppet ? expected.X : 0).Within(0.01f));
+        });
+    }
+
+    [Test]
+    public void A_pin_picked_behind_an_effect_without_bounds_is_placed_on_the_content()
+    {
+        var puppet = (Puppet)Still(typeof(Puppet));
+        const float offset = 0.7f;
+        Puppet.PinPlacement? placement = RenderThread.Dispatcher.Invoke(() =>
+            puppet.CapturePinPlacement(() => Render(AfterUnboundedEffect(puppet), 1, offset).Dispose()));
+
+        PuppetPin? pin = placement?.CreatePin(new Point(15.4f * 0.25f, 5.85f));
+
+        Assert.That(pin, Is.Not.Null);
+        using var resource = (PuppetPin.Resource)pin!.ToResource(CompositionContext.Default);
+        Point position = resource.Position;
+        Assert.Multiple(() =>
+        {
+            Assert.That(position.X, Is.EqualTo(0.25f).Within(0.001f));
+            Assert.That(position.Y, Is.EqualTo(0.5f).Within(0.001f));
+        });
+    }
+
+    // A placement-keeping callback can be given whole-pixel bounds, with the content's own on the side.
+    [Test]
+    public void Editing_bounds_follow_the_content_of_a_target_laid_on_whole_pixels()
+    {
+        var content = new Rect(0.2f, 0, 15.4f, 11.7f);
+        using RenderTarget backing = CpuRenderTargets.Create(16, 12);
+        using var targets = new EffectTargets
+        {
+            new EffectTarget(backing, new Rect(0, 0, 16, 12)) { ContentBounds = content },
+        };
+
+        Assert.That(targets.CalculateContentBounds(), Is.EqualTo(content));
+    }
+
     // Runs the effect on content drawn at the given bounds and checks the bounds it goes on with are the ones the
     // effect declares for them.
     private static void AssertBoundsAfter(Rect content, FilterEffect effect)
@@ -319,6 +384,33 @@ public sealed class CustomEffectPlacementTests
     {
         var group = new FilterEffectGroup();
         group.Children.Add(new Blur { Sigma = { Value = new Size(1.5f, 1.5f) } });
+        if (tail != null)
+            group.Children.Add(tail);
+        return group;
+    }
+
+    private static FilterEffect Still(Type effectType)
+    {
+        var effect = (FilterEffect)Activator.CreateInstance(effectType)!;
+        if (effect is Puppet puppet)
+        {
+            var centre = new Point(0.5f, 0.5f);
+            puppet.Pins.Add(new PuppetPin { RestPosition = { Value = centre }, Position = { Value = centre } });
+        }
+
+        return effect;
+    }
+
+    private static FilterEffectGroup AfterUnboundedEffect(FilterEffect? tail, bool shadowed = false)
+    {
+        var group = new FilterEffectGroup();
+        group.Children.Add(new EffectItemSuffixCallbackFilterEffect(
+            static (context, _) => context.CustomEffectKeepingPlacement(0, static (_, _) => { })));
+        if (shadowed)
+            group.Children.Add(new EffectItemSuffixCallbackFilterEffect(static (context, _) => context.AppendSkiaFilter(
+                0,
+                static (_, input, _) => SKImageFilter.CreateDropShadow(3, 2, 0, 0, SKColors.Red, input),
+                static (_, bounds) => bounds.Union(bounds.Translate(new Point(3, 2))))));
         if (tail != null)
             group.Children.Add(tail);
         return group;

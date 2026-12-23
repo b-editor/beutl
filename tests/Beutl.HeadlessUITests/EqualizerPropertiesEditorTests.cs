@@ -9,11 +9,13 @@ using Beutl.Animation;
 using Beutl.Audio.Effects;
 using Beutl.Audio.Effects.Equalizer;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
 using Beutl.Editor.Components.EqualizerProperties.ViewModels;
 using Beutl.Editor.Components.EqualizerProperties.Views;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
+using Beutl.Language;
 using Beutl.PropertyAdapters;
 using Beutl.Services.StartupTasks;
 using Beutl.Testing.Headless;
@@ -74,6 +76,17 @@ public class EqualizerPropertiesEditorTests
         host.Drag(host.Curve.GetHandleCenter(band), grid.BottomLeft);
         Assert.That(band.Band.Frequency.Value, Is.EqualTo(EqualizerCurveEditor.MinFrequency).Within(0.01));
         Assert.That(band.Band.Gain.Value, Is.EqualTo(EqualizerCurveEditor.MinGain).Within(0.01));
+    }
+
+    [AvaloniaTest]
+    public void DraggingAHandleCommitsANamedHistoryEntry()
+    {
+        using var host = new EqualizerHost(400);
+        EqualizerBandItemViewModel band = host.ViewModel.Bands[2];
+
+        host.Drag(host.Curve.GetHandleCenter(band), host.Curve.PlotBounds.TopRight);
+
+        Assert.That(host.History.History.PeekUndo()!.DisplayName, Is.EqualTo(CommandNames.EditProperty));
     }
 
     [AvaloniaTest]
@@ -169,6 +182,24 @@ public class EqualizerPropertiesEditorTests
         }
     }
 
+    [AvaloniaTest]
+    public void APlayheadWithinAKeysFrameEditsThatKey()
+    {
+        using var host = new EqualizerHost(400);
+        var gain = host.Equalizer.Bands[3].Gain;
+        gain.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 3 } },
+                new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = 12 } }
+            }
+        });
+
+        // A millisecond past the key is still its frame.
+        Assert.That(host.ViewModel.Bands[3].GetEffectiveValue(gain, MediaTime.FromSeconds(1.001)), Is.EqualTo(3));
+    }
+
     private sealed class EqualizerHost : IDisposable
     {
         private readonly List<IPropertyEditorContext> _contexts = [];
@@ -181,7 +212,9 @@ public class EqualizerPropertiesEditorTests
             var factory = new Mock<IPropertyEditorFactory>();
             factory.Setup(f => f.CreateEditor(It.IsAny<IPropertyAdapter>())).Returns((IPropertyAdapter p) =>
                 PropertyEditorResolver.CreateContext(p, Extensions, PropertyEditorSurface.Panel));
-            ViewModel.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IPropertyEditorFactory), factory.Object)));
+            History = new PropertyEditorTestHost.HistoryScope(Equalizer);
+            ViewModel.Accept(new PropertyEditorTestHost.ServiceVisitor(
+                (typeof(IPropertyEditorFactory), factory.Object), (typeof(HistoryManager), History.History)));
             Assert.That(PropertyEditorHost.TryCreateControl(ViewModel, PropertyEditorSurface.Panel, out var control), Is.True);
             Editor = (EqualizerPropertiesEditor)control!;
             Editor.DataContext = ViewModel;
@@ -199,6 +232,7 @@ public class EqualizerPropertiesEditorTests
         }
 
         public EqualizerEffect Equalizer { get; } = new();
+        public PropertyEditorTestHost.HistoryScope History { get; }
         public EqualizerPropertiesViewModel ViewModel { get; }
         public EqualizerPropertiesEditor Editor { get; }
         public EqualizerCurveEditor Curve { get; }
@@ -220,6 +254,7 @@ public class EqualizerPropertiesEditorTests
         {
             Window.Close();
             foreach (var context in _contexts) context.Dispose();
+            History.Dispose();
         }
     }
 }

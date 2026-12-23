@@ -12,6 +12,8 @@ konwencji przestrzegamy.
   [`global.json`](../../../global.json) (`rollForward: latestFeature`). Zainstaluj
   odpowiedni SDK, aby kompilacja korzystała z tej samej wersji co CI.
 - **Git** z możliwością wypchnięcia gałęzi funkcji.
+- **Node.js 24** lub nowszy oraz **pnpm** lub **npm** w zmiennej `PATH` do
+  zbudowania aplikacji (zobacz [środowisko uruchomieniowe zewnętrznych agentów](../../development/external-agents.md)).
 - FFmpeg **nie** jest wymaganiem do kompilacji: działa jako osobny proces
   `Beutl.FFmpegWorker`, z którym komunikacja odbywa się przez IPC, i jest
   instalowany w czasie działania.

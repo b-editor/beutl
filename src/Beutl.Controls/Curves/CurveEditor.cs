@@ -45,7 +45,8 @@ public partial class CurveEditor : Control
 
     static CurveEditor()
     {
-        AffectsRender<CurveEditor>(PointsProperty, MarkerPositionProperty, MarkerRangeProperty, HoverPositionProperty);
+        AffectsRender<CurveEditor>(
+            PointsProperty, VisualizationProperty, MarkerPositionProperty, MarkerRangeProperty, HoverPositionProperty);
     }
 
     [GeneratedStyledProperty]
@@ -77,13 +78,21 @@ public partial class CurveEditor : Control
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == PointsProperty && VisualRoot is not null)
+        if (change.Property == PointsProperty)
         {
-            if (change.OldValue is INotifyCollectionChanged oldPoints)
-                oldPoints.CollectionChanged -= OnPointsCollectionChanged;
+            // A drag and a selection belong to the list they were made on.
+            if (_draggingIndex >= 0)
+                EndDrag();
+            _selectedIndex = -1;
 
-            if (change.NewValue is INotifyCollectionChanged newPoints)
-                newPoints.CollectionChanged += OnPointsCollectionChanged;
+            if (VisualRoot is not null)
+            {
+                if (change.OldValue is INotifyCollectionChanged oldPoints)
+                    oldPoints.CollectionChanged -= OnPointsCollectionChanged;
+
+                if (change.NewValue is INotifyCollectionChanged newPoints)
+                    newPoints.CollectionChanged += OnPointsCollectionChanged;
+            }
         }
         else if (change.Property == VisualizationRendererProperty)
         {

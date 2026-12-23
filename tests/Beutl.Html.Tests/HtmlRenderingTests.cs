@@ -270,6 +270,19 @@ public class HtmlRenderingTests
         FrameAssert.AssertPixel(after, 60, 60, 255, 0, 0, 255);
     }
 
+    // Chromium would load a lazy picture only near the viewport, while the seek waits for every picture (#6006).
+    [Test]
+    public async Task A_lazy_picture_far_below_the_viewport_holds_up_no_frame_and_is_there_when_the_page_scrolls_to_it()
+    {
+        await using HtmlPage page = await Open("lazy-image");
+
+        using HtmlPageFrame above = await page.RenderAsync(0);
+        using HtmlPageFrame there = await page.RenderAsync(1);
+
+        FrameAssert.AssertPixel(above, 60, 60, 0, 0, 0, 0);
+        FrameAssert.AssertPixel(there, 60, 60, 255, 0, 0, 255);
+    }
+
     [Test]
     public async Task Colors_that_the_page_paints_translucent_come_out_multiplied_by_alpha()
     {

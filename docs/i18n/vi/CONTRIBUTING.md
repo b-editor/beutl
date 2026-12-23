@@ -12,6 +12,8 @@ bản dựng cục bộ, cách kiểm thử và định dạng các thay đổi 
   [`global.json`](../../../global.json) (`rollForward: latestFeature`). Hãy cài
   SDK tương ứng để bản dựng phân giải cùng phiên bản mà CI sử dụng.
 - **Git**, với khả năng push một nhánh tính năng.
+- **Node.js 24** trở lên cùng **pnpm** hoặc **npm** trong `PATH` để dựng ứng
+  dụng (xem [môi trường chạy tác tử bên ngoài](../../development/external-agents.md)).
 - FFmpeg **không** phải là điều kiện tiên quyết để dựng: nó chạy như một tiến
   trình `Beutl.FFmpegWorker` riêng, được truy cập qua IPC, và được cài đặt khi
   chạy.

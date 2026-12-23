@@ -294,10 +294,10 @@ public class ExpressionValueTests
             transform.Y.SetKeyFrameAnimation(TestAnimations.Linear(20f, 60f, MediaTime.FromSeconds(1)));
         }
 
-        Assert.That(CombinedValueExpression<Point, float>.TryParse(
+        Assert.That(CombinedValueExpression<Point, float>.TryParseInCombinedContext(
             "(new Point(Value.X * 2 + ValueAtTime(Time - 0.5).Y, Value.Y)).X",
             out var expression, out var error), Is.True, error);
-        Assert.That(CombinedValueExpression<Point, float>.TryParse("new Point(Value.X, Value.Y)", out _, out var typeError), Is.False);
+        Assert.That(CombinedValueExpression<Point, float>.TryParseInCombinedContext("new Point(Value.X, Value.Y)", out _, out var typeError), Is.False);
         Assert.That(typeError, Does.Contain("float"));
 
         IExpression<float>? copy = Expression.CreateFromNode<float>(Expression.ToNode(expression!));

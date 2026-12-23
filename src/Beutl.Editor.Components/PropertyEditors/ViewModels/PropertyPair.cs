@@ -57,38 +57,29 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
 
     private static PropertyPair? Create(IProperty property, EngineObject owner)
     {
-        foreach (IProperty first in owner.Properties)
+        if (CombinedEditorAttribute.FindMembers(owner, property) is not [var first, ..] members) return null;
+
+        IPropertyAdapter[] adapters = [.. members.Select(member => PropertyAdapterFactory.CreateAdapter(member, owner))];
+        // The property panel's row shows this name, as the graph editor and the inline view do.
+        string name = first.GetAttributes()!.OfType<CombinedEditorAttribute>().First().GetName() ?? adapters[0].DisplayName;
+        // A width and a height are a size; two of anything else have an axis, which a point has. Three are a vector,
+        // whose type the namespaces of an expression do not hold, so its example names it in full.
+        bool isSize = first.Name.EndsWith("Width", StringComparison.Ordinal);
+        return adapters switch
         {
-            if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute) continue;
-
-            string[] others = attribute.OtherNames;
-            IProperty?[] members = [first, .. others.Select(name => owner.Properties.FirstOrDefault(other => other.Name == name))];
-            if ((!ReferenceEquals(first, property) && !others.Contains(property.Name)) || members.Contains(null)) continue;
-
-            IPropertyAdapter[] adapters = [.. members.Select(member => PropertyAdapterFactory.CreateAdapter(member!, owner))];
-            // The property panel's row shows this name, as the graph editor and the inline view do.
-            string name = attribute.GetName() ?? adapters[0].DisplayName;
-            // A width and a height are a size; two of anything else have an axis, which a point has. Three are a vector,
-            // whose type the namespaces of an expression do not hold, so its example names it in full.
-            bool isSize = first.Name.EndsWith("Width", StringComparison.Ordinal);
-            return adapters switch
-            {
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize
-                    => new PropertyPair<float, Graphics.Size>([a, b], name, "new Size(Sin(Time) * 100, 100)"),
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b]
-                    => new PropertyPair<float, Graphics.Point>([a, b], name, "new Point(Sin(Time) * 100, 0)"),
-                [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize
-                    => new PropertyPair<int, PixelSize>([a, b], name, "new PixelSize(100, 100)"),
-                [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b]
-                    => new PropertyPair<int, PixelPoint>([a, b], name, "new PixelPoint(100, 0)"),
-                [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b, IAnimatablePropertyAdapter<float> c]
-                    => new PropertyPair<float, Vector3>([a, b, c], name,
-                        "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"),
-                _ => null
-            };
-        }
-
-        return null;
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b] when isSize
+                => new PropertyPair<float, Graphics.Size>([a, b], name, "new Size(Sin(Time) * 100, 100)"),
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b]
+                => new PropertyPair<float, Graphics.Point>([a, b], name, "new Point(Sin(Time) * 100, 0)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b] when isSize
+                => new PropertyPair<int, PixelSize>([a, b], name, "new PixelSize(100, 100)"),
+            [IAnimatablePropertyAdapter<int> a, IAnimatablePropertyAdapter<int> b]
+                => new PropertyPair<int, PixelPoint>([a, b], name, "new PixelPoint(100, 0)"),
+            [IAnimatablePropertyAdapter<float> a, IAnimatablePropertyAdapter<float> b, IAnimatablePropertyAdapter<float> c]
+                => new PropertyPair<float, Vector3>([a, b, c], name,
+                    "new System.Numerics.Vector3((float)Sin(Time) * 100, 100, 100)"),
+            _ => null
+        };
     }
 
     // The properties, in the order the attribute names them.
@@ -179,13 +170,7 @@ internal abstract class PropertyPair : IAnimatablePropertyAdapter, IExpressionPr
             .DistinctUntilChanged();
 }
 
-internal abstract class PropertyPair<T>(IReadOnlyList<IAnimatablePropertyAdapter> adapters, string displayName, string expressionExample)
-    : PropertyPair(adapters, displayName, expressionExample)
-{
-    public abstract bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions, [NotNullWhen(false)] out string? error);
-}
-
-internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
+internal sealed class PropertyPair<T, TValue> : PropertyPair
     where T : struct
     where TValue : struct
 {
@@ -287,7 +272,7 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
         Update();
     }
 
-    public override bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions,
+    public bool TryParseExpression(string source, [NotNullWhen(true)] out IExpression<T>[]? expressions,
         [NotNullWhen(false)] out string? error)
         => ComponentExpression<TValue, T>.TryParse(source, out expressions, out error);
 
@@ -466,8 +451,10 @@ internal sealed class PropertyPair<T, TValue> : PropertyPair<T>
     private static Easing CopyOf(Easing easing)
         => easing.Copy();
 
+    public static T Component(TValue value, int index) => s_set.Components[index].Get(value);
+
     // The joined value of the properties' values, in the order of the properties.
-    private static TValue Compose(T[] values)
+    public static TValue Compose(T[] values)
     {
         TValue value = default;
         for (int i = 0; i < values.Length; i++)

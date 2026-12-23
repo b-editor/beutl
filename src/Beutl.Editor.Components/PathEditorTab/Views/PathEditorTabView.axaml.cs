@@ -36,6 +36,7 @@ public partial class PathEditorTabView : PathEditorViewBase
         InitializeComponent();
         PointProperties.Bind(DataContextProperty, this.GetObservable(DataContextProperty));
         InitializeEditor(canvas, view, delta => Matrix *= Matrix.CreateTranslation(delta), Zoom, Fit, ToolSlot);
+        PointPosition.OpenDragSession = Interaction.BeginSelectionPositionDrag;
         PathEditorInteraction.SetShortcutToolTip(ZoomOutButton, "zoomOut", Strings.PathEditor_ZoomOut);
         PathEditorInteraction.SetShortcutToolTip(ZoomValueButton, "resetZoom", Strings.ResetZoom);
         PathEditorInteraction.SetShortcutToolTip(ZoomInButton, "zoomIn", Strings.PathEditor_ZoomIn);
@@ -50,7 +51,12 @@ public partial class PathEditorTabView : PathEditorViewBase
             .Select(v => v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default))
             .Switch()
             .CombineLatest(view.GetObservable(PathGeometryControl.FigureProperty))
-            .Subscribe(_ => UpdateBackgroundGeometry());
+            .Subscribe(_ =>
+            {
+                UpdateBackgroundGeometry();
+                // A render follows every change, so this also reads the ones made elsewhere, such as an Undo.
+                Dispatcher.UIThread.Post(UpdatePointProperties);
+            });
 
         this.GetObservable(MatrixProperty)
             .Subscribe(m =>

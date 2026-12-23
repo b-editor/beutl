@@ -123,6 +123,36 @@ public sealed class LutLibraryStoreTests
     }
 
     [Test]
+    public async Task A_new_search_highlights_its_best_match_as_the_other_pickers_do()
+    {
+        Directory.CreateDirectory(_library);
+        LutTestFiles.WriteCube(Path.Combine(_library, "a.cube"));
+        LutTestFiles.WriteCube(Path.Combine(_library, "b.cube"));
+        using var viewModel = new LutLibraryPickerViewModel(LutLibraryStore.GetShared(_library), new NoThumbnails());
+        await viewModel.LoadAsync();
+        viewModel.SelectedItem.Value = viewModel.Items[1];
+
+        viewModel.SearchText.Value = "cube";
+        viewModel.FlushSearch();
+
+        Assert.That(viewModel.SelectedItem.Value?.DisplayName, Is.EqualTo("a"));
+    }
+
+    [Test]
+    public async Task A_search_typed_before_the_files_arrive_highlights_a_match()
+    {
+        Directory.CreateDirectory(_library);
+        LutTestFiles.WriteCube(Path.Combine(_library, "a.cube"));
+        using var viewModel = new LutLibraryPickerViewModel(LutLibraryStore.GetShared(_library), new NoThumbnails());
+        viewModel.SearchText.Value = "a";
+        viewModel.FlushSearch();
+
+        await viewModel.LoadAsync();
+
+        Assert.That(viewModel.SelectedItem.Value?.DisplayName, Is.EqualTo("a"));
+    }
+
+    [Test]
     public async Task A_pinned_item_is_persisted_and_restored_as_pinned()
     {
         Directory.CreateDirectory(_library);

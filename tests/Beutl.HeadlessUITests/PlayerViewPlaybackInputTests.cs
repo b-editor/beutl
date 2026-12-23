@@ -13,8 +13,11 @@ using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Graphics3D;
+using Beutl.Graphics3D.Camera;
 using Beutl.Graphics3D.Gizmo;
 using Beutl.Graphics3D.Primitives;
+using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
@@ -24,6 +27,7 @@ using Beutl.Views;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using Bitmap = Beutl.Media.Bitmap;
 using Vector3 = System.Numerics.Vector3;
 
 namespace Beutl.HeadlessUITests;
@@ -360,6 +364,120 @@ public partial class PlayerViewPlaybackInputTests
         {
             window.Close();
         }
+    }
+
+    [AvaloniaTest]
+    public async Task Wheel_steps_close_together_are_one_history_entry()
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        var camera = scene.Camera.Value!;
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            editor.HistoryManager.Commit();
+            int entries = editor.HistoryManager.UndoCount;
+            Vector3 position = camera.Position.Value;
+            Point point = PreviewCenter(view, window);
+
+            window.MouseWheel(point, new Vector(0, 1));
+            window.MouseWheel(point, new Vector(0, 1));
+            window.MouseWheel(point, new Vector(0, 1));
+            await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.UndoCount > entries);
+
+            Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(entries + 1));
+            Assert.That(camera.Position.Value, Is.Not.EqualTo(position));
+            editor.HistoryManager.Undo();
+            Assert.That(camera.Position.Value, Is.EqualTo(position));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_wheel_step_drops_cached_frames_before_it_is_recorded(bool orthographic)
+    {
+        EditViewModel editor = await OpenEditor();
+        Scene3D scene = await Add3DScene(editor);
+        if (orthographic)
+            scene.Camera.Value = new OrthographicCamera();
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            editor.HistoryManager.Commit();
+            int entries = editor.HistoryManager.UndoCount;
+            FrameCacheManager cache = editor.FrameCacheManager.Value;
+            cache.IsEnabled = true;
+            cache.Clear();
+            // The playhead is at 0; the frame at 30 is one the preview does not render again during the test.
+            using (Ref<Bitmap> stale = Ref<Bitmap>.Create(new Bitmap(16, 16)))
+            {
+                cache.Add(0, stale);
+                cache.Add(30, stale);
+            }
+
+            window.MouseWheel(PreviewCenter(view, window), new Vector(0, 1));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(entries), "The step is not recorded yet.");
+                Assert.That(HoldsStaleFrame(cache, 0), Is.False);
+                Assert.That(HoldsStaleFrame(cache, 30), Is.False);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    private static bool HoldsStaleFrame(FrameCacheManager cache, int frame)
+    {
+        if (!cache.TryGet(frame, out Ref<Bitmap>? cached))
+            return false;
+
+        using (cached)
+            return cached.Value.Width == 16;
+    }
+
+    [AvaloniaTest]
+    public async Task Closing_the_preview_records_the_last_wheel_step()
+    {
+        EditViewModel editor = await OpenEditor();
+        await Add3DScene(editor);
+        editor.GetRequiredService<IEditorSelection>().Select(editor.Scene.Children.Single());
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 800, Height = 600 };
+        int entries;
+        try
+        {
+            await PreparePreview(view, window);
+            editor.Player.IsMoveMode.Value = false;
+            editor.Player.IsCameraMode.Value = true;
+            editor.HistoryManager.Commit();
+            entries = editor.HistoryManager.UndoCount;
+            window.MouseWheel(PreviewCenter(view, window), new Vector(0, 1));
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(entries + 1));
     }
 
     [AvaloniaTest]

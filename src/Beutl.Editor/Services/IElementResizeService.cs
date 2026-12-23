@@ -1,5 +1,4 @@
-﻿using Beutl.Media.Decoding;
-using Beutl.ProjectSystem;
+﻿using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Services;
 
@@ -9,6 +8,7 @@ namespace Beutl.Editor.Services;
 /// Each method owns a single history commit boundary for one user-visible operation. The
 /// View handles per-pointer-frame preview via VM reactive properties; the service runs once
 /// on drag release with the final values.
+/// Inside <see cref="HistoryManager.ExecuteInTransaction"/> a call joins that transaction instead.
 /// <para>
 /// <see cref="Resize"/> writes the final (start, length, zIndex) per element in one
 /// transaction. <see cref="Roll"/> and <see cref="Slide"/> are the roll / slide trim
@@ -24,8 +24,6 @@ namespace Beutl.Editor.Services;
 /// </summary>
 public interface IElementResizeService
 {
-    protected DecoderRegistry? Decoders => null;
-
     void Resize(Scene scene, IReadOnlyList<ElementResizeRequest> requests, bool ripple = false);
 
     /// <summary>
@@ -34,72 +32,17 @@ public interface IElementResizeService
     /// stops where the next clip on its layer starts. Returns <see langword="false"/> without a history
     /// entry when the element is locked or its media has no original duration.
     /// </summary>
-    bool ResizeToOriginalDuration(Scene scene, Element element, bool ripple = false)
-    {
-        ArgumentNullException.ThrowIfNull(scene);
-        ArgumentNullException.ThrowIfNull(element);
-        return ResizeToOriginalDuration(scene, [element], ripple);
-    }
+    bool ResizeToOriginalDuration(Scene scene, Element element, bool ripple = false);
 
     /// <summary>
     /// Sets the length of each of <paramref name="elements"/> to its own media's original duration, as
     /// <see cref="ResizeToOriginalDuration(Scene, Element, bool)"/> does for one element. Locked elements and
     /// elements whose media has no original duration are left as they are. The latest clip grows first, so
     /// with <paramref name="ripple"/> an earlier selected clip's growth moves the selected clips after it
-    /// instead of growing over them. The default records one history entry per resized element; the
-    /// editor's service records one for all of them. Returns <see langword="false"/> without a history
-    /// entry when none of them can be resized.
+    /// instead of growing over them. One history entry records all of them. Returns <see langword="false"/>
+    /// without a history entry when none of them can be resized.
     /// </summary>
-    bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false)
-    {
-        bool resized = false;
-        foreach (Element element in OrderForOriginalDuration(scene, elements))
-        {
-            if (CreateOriginalDurationRequest(scene, element, ripple, Decoders) is { } request)
-            {
-                Resize(scene, [request], ripple);
-                resized = true;
-            }
-        }
-
-        return resized;
-    }
-
-    // Latest first: growing a clip never moves the selected clips before it, and with ripple an earlier
-    // clip's growth then shifts the later ones, which already have their new length.
-    internal static Element[] OrderForOriginalDuration(Scene scene, IReadOnlyList<Element> elements)
-    {
-        ArgumentNullException.ThrowIfNull(scene);
-        ArgumentNullException.ThrowIfNull(elements);
-        foreach (Element element in elements)
-        {
-            ArgumentNullException.ThrowIfNull(element, nameof(elements));
-        }
-
-        return [.. elements.Distinct().OrderByDescending(element => element.Start.Value)];
-    }
-
-    internal static ElementResizeRequest? CreateOriginalDurationRequest(
-        Scene scene, Element element, bool ripple, DecoderRegistry? decoders)
-    {
-        if (scene.IsElementLocked(element)
-            || SlippableMedia.GetOriginalDuration(element, decoders) is not { } originalDuration)
-        {
-            return null;
-        }
-
-        MediaTime duration = originalDuration.RoundToFrame(scene.GetFrameRate(), MidpointRounding.ToNegativeInfinity);
-        if (!ripple && element.GetAfter(element.ZIndex.Value, element.Range.End) is { } after)
-        {
-            MediaTime delta = after.Start.Value - element.Start.Value;
-            if (delta < duration)
-            {
-                duration = delta;
-            }
-        }
-
-        return new ElementResizeRequest(element, element.Start.Value, duration, element.ZIndex.Value) { ClampToSource = true };
-    }
+    bool ResizeToOriginalDuration(Scene scene, IReadOnlyList<Element> elements, bool ripple = false);
 
     /// <summary>
     /// Roll: moves the cut of every front/back pair by one shared delta, clamped to every pair's window, keeping

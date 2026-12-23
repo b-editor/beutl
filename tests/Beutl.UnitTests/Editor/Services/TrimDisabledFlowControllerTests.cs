@@ -129,7 +129,7 @@ public class TrimDisabledFlowControllerTests
         Element back = AddElement(slide ? 4 : 3, 4, CreateVideo(20));
         var service = new ElementResizeService(_harness.History, _testConfiguration.EditorConfig, decoders: _decoders);
         var pairs = new[] { new ElementTrimPair(front, back) };
-        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene, pairs, _testConfiguration.EditorConfig, middle == null ? null : [middle], decoders: _decoders).Clamp(Seconds(2));
+        MediaTime preview = ElementResizeService.CreateTrimConstraints(_harness.Scene, pairs, _testConfiguration.EditorConfig, _decoders, middle == null ? null : [middle]).Clamp(Seconds(2));
         bool applied = slide
             ? service.Slide(_harness.Scene, [new(front, [middle!], back)], Seconds(2))
             : service.Roll(_harness.Scene, pairs, Seconds(2));

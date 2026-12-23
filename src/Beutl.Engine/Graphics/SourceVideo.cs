@@ -80,10 +80,12 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public bool TryGetOriginalDuration(out MediaTime timeSpan, DecoderRegistry decoders)
     {
         using var resource = ToResource(new CompositionContext(MediaTime.Zero) { Decoders = decoders });
-        var ts = CalculateOriginalTime((Resource)resource);
-        if (ts.HasValue && ts.Value - OffsetPosition.Value > MediaTime.Zero)
+        // The offset is in the source's time, so it comes off before the speed applies.
+        if (((Resource)resource).Source is { } source
+            && source.Duration - OffsetPosition.Value is var left && left > MediaTime.Zero
+            && CalculateTimeToPlay((Resource)resource, left) is var ts && ts > MediaTime.Zero)
         {
-            timeSpan = ts.Value - OffsetPosition.Value;
+            timeSpan = ts;
             return true;
         }
         else
@@ -140,8 +142,11 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     {
         if (resource.Source == null) return null;
 
-        var duration = resource.Source.Duration;
+        return CalculateTimeToPlay(resource, resource.Source.Duration);
+    }
 
+    private MediaTime CalculateTimeToPlay(Resource resource, MediaTime duration)
+    {
         var anm = Speed.GetKeyFrameAnimation();
 
         // スピードのアニメーションまたはキーフレームが 1 つもない場合は、単純に逆変換する

@@ -41,13 +41,17 @@ public partial class PackageInstaller
             string name = StagedName(installed.Id, candidate.Version);
             string rejected = Path.Combine(hostDirectory, name + ".rejected");
             string ready = Path.Combine(directory, name + ".ready");
+            string unaccepted = Path.Combine(hostDirectory, name + ".unaccepted");
             bool CanStage() => (isCurrent?.Invoke() ?? true) && !File.Exists(rejected);
             using (await _apiApplication.Lock.LockAsync(token))
             {
                 if (!CanStage()) return ExtensionUpdateStageResult.Skipped;
             }
             if (Directory.Exists(ready)) return await FinishStagingAsync(ready).ConfigureAwait(false);
+            // A download waiting for a license is discarded, so it is not fetched again until the license is accepted.
+            if (IsAwaitingLicense(unaccepted)) return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
 
+            RemoveAbandonedDrafts(installed);
             // Publish the whole local feed together. Startup never selects a partially downloaded graph.
             string draft = Directory.CreateDirectory(Path.Combine(directory, $".preparing-{Guid.NewGuid():N}")).FullName;
             try
@@ -84,12 +88,16 @@ public partial class PackageInstaller
 
             async Task<ExtensionUpdateStageResult> FinishStagingAsync(string feed)
             {
-                bool accepted = AreExtensionLicensesAccepted(Directory.EnumerateFiles(feed, "*.nupkg"), token);
+                PackageIdentity[] waiting = [.. FindUnacceptedLicenses(Directory.EnumerateFiles(feed, "*.nupkg"), token)];
                 // A manual change during the download takes precedence over publishing its result.
                 using var lease = await _apiApplication.Lock.LockAsync(token);
                 token.ThrowIfCancellationRequested();
                 if (!CanStage()) return ExtensionUpdateStageResult.Skipped;
-                if (!accepted) return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
+                if (waiting.Length > 0)
+                {
+                    File.WriteAllLines(unaccepted, waiting.Select(p => $"{p.Id}/{p.Version.ToNormalizedString()}"));
+                    return ExtensionUpdateStageResult.RequiresLicenseAcceptance;
+                }
                 if (feed != ready)
                 {
                     try
@@ -105,7 +113,25 @@ public partial class PackageInstaller
             }
         });
 
+    // A Beutl that quit while preparing left its draft behind. A recent one can belong to another Beutl still at work.
+    private void RemoveAbandonedDrafts(PackageIdentity installed)
+    {
+        string package = Path.GetDirectoryName(ExtensionUpdateDirectory(installed))!;
+        if (!Directory.Exists(package)) return;
+        DateTime abandoned = DateTime.UtcNow.AddDays(-1);
+        // A folder that cannot be read must not keep the update from being prepared. The options skip hidden folders by
+        // default, and on macOS and Linux the dot makes the drafts hidden.
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        foreach (string draft in Directory.GetDirectories(package, ".preparing-*", options))
+        {
+            if (Directory.GetLastWriteTimeUtc(draft) < abandoned) DeleteIfExists(draft);
+        }
+    }
+
     private bool AreExtensionLicensesAccepted(IEnumerable<string> archives, CancellationToken token)
+        => !FindUnacceptedLicenses(archives, token).Any();
+
+    private IEnumerable<PackageIdentity> FindUnacceptedLicenses(IEnumerable<string> archives, CancellationToken token)
     {
         foreach (string archive in archives)
         {
@@ -113,9 +139,17 @@ public partial class PackageInstaller
             using var reader = new PackageArchiveReader(archive);
             if (reader.NuspecReader.GetRequireLicenseAcceptance()
                 && !_apiApplication.GetResource<AcceptedLicenseManager>().Accepted.ContainsKey(reader.GetIdentity()))
-                return false;
+                yield return reader.GetIdentity();
         }
-        return true;
+    }
+
+    private bool IsAwaitingLicense(string record)
+    {
+        if (!File.Exists(record)) return false;
+        var accepted = _apiApplication.GetResource<AcceptedLicenseManager>().Accepted;
+        return File.ReadLines(record).Any(line => line.Split('/') is [var id, var version]
+            && NuGetVersion.TryParse(version, out var parsed)
+            && !accepted.ContainsKey(new PackageIdentity(id, parsed)));
     }
 
     private async Task DownloadExtensionArchiveAsync(PackageIdentity candidate, Release release, string path, CancellationToken token)

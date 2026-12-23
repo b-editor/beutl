@@ -3,6 +3,12 @@ using Beutl.Validation;
 
 namespace Beutl.Animation;
 
+// Where local time 0 falls in an evaluation, which ToScene cannot tell: a start handle being dragged moves it.
+internal interface IKeyFrameTimeOrigin
+{
+    MediaTime GetTimeOrigin(EvaluationContext context);
+}
+
 // A KeyFrameAnimation<T> seen without its value type.
 public interface IKeyFrameAnimation : IPropertyAnimation
 {

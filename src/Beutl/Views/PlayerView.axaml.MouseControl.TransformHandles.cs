@@ -6,6 +6,7 @@ using Beutl.Controls;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Rendering;
@@ -878,15 +879,8 @@ public partial class PlayerView
                 AddElement(ensured.EditedRotation);
             }
 
-            Rational rate = EditViewModel.Player.GetFrameRate();
-            var ranges = new List<(int Start, int End)>(elements.Count);
             foreach (Element element in elements)
-            {
-                int st = (int)element.Start.Value.ToFrame(rate, MidpointRounding.ToNegativeInfinity);
-                int ed = (int)element.Range.End.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-                ranges.Add((st, ed));
-            }
-            EditViewModel.FrameCacheManager.Value.DeleteAndUpdateBlocks(ranges);
+                ((IFrameCacheInvalidator)EditViewModel).Invalidate(element.Range);
 
             void AddElement(IProperty<float>? property)
             {

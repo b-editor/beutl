@@ -39,7 +39,7 @@ namespace Beutl.Graphics3D;
 /// </para>
 /// </remarks>
 [Display(Name = nameof(GraphicsStrings.Extrusion3D), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
+public sealed partial class Extrusion3D : Object3D, IFlowInputOperator, INestedInputs
 {
     public Extrusion3D()
     {
@@ -139,6 +139,8 @@ public sealed partial class Extrusion3D : Object3D, IFlowInputOperator
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.Children), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<Drawable> Children { get; } = Property.CreateList<Drawable>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Children;
 
     FlowInputKind IFlowInputOperator.RequiredInput => FlowInputKind.Drawable;
 

@@ -176,10 +176,8 @@ public sealed partial class TimelineEditTools(
             history.ExecuteInTransaction(() =>
             {
                 Action? validate = scene.HasTransitions ? CaptureLockedTransitionValidation(scene) : null;
-                // The session records the mutation. An unsubscribed history lets services issue their
-                // own commits while the session can still roll back a rejected edit.
-                using var serviceHistory = new HistoryManager(new OperationSequenceGenerator());
-                result = edit(scene, serviceHistory);
+                // The services' own transactions join this one, so a rejected edit rolls back whole.
+                result = edit(scene, history);
                 if (result.Changed) validate?.Invoke();
             }, commandName, cancellationToken: cancellationToken);
             return (result.Changed, result);
