@@ -1,7 +1,5 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Clients;
-using Beutl.Api.Objects;
-using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;

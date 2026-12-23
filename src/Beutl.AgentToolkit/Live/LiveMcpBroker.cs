@@ -183,7 +183,7 @@ public sealed class LiveMcpBroker : ILoadedProjectLocator
 
         IReadOnlyList<AgentHostInstanceRegistration> registrations = _registry.Read();
 
-        // Tools that exist only inside an editor (scene discovery, AI generation, extension tools)
+        // Tools that exist only inside an editor (scene discovery, extension tools)
         // always need an instanceId. Every running instance is asked, oldest first, so a package
         // loaded in only one editor is still listed and one unresponsive editor hides nothing.
         if (registrations.Count > 0 && TryGetPeers(out AgentHostPeerClient? peers, out _))

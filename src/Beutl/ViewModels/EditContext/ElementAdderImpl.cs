@@ -151,7 +151,7 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
         if (runCommit is not null)
             return await runCommit(Commit, cancellationToken);
 
-        // A batch prepared while an edit session is open, such as an AI result, is added after the session ends.
+        // A batch prepared while an edit session is open is added after the session ends.
         ElementAddResult? result = null;
         await _context.HistoryManager.RunAfterEditAsync(() => result = Commit(), cancellationToken);
 

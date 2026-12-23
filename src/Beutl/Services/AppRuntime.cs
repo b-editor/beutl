@@ -1,7 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using Beutl.Agents;
 using Beutl.Api;
-using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;

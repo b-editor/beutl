@@ -1,11 +1,9 @@
-﻿using Avalonia.Controls;
-using Avalonia.Interactivity;
+﻿using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.NodeGraph.Nodes.Group;
-using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.NodeGraphTab.Views;
 

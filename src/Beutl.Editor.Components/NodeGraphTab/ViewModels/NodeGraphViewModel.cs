@@ -3,7 +3,6 @@ using Avalonia;
 using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Language;
-using Beutl.Logging;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
@@ -11,7 +10,6 @@ using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.NodeGraphTab.ViewModels;
