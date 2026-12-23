@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Editor.Html;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
@@ -1923,6 +1924,33 @@ public sealed class HtmlCompositionSyncTests
         sync.ReconcileAll();
         Assert.That(StackLayers(), Is.EqualTo((10, 11, 12, 13)));
         Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void A_file_that_a_person_gives_to_a_clip_which_a_lock_keeps_on_its_layer_stays_when_that_is_unlocked()
+    {
+        const string page = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <img id="picture" src="a.png" data-start="0" data-duration="10" data-track-index="1">
+              <section id="title" class="clip" data-start="0" data-duration="10" data-track-index="2">Title</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(page);
+        var layer = new TimelineLayer { ZIndex = { Value = 4 }, IsLocked = { Value = true } };
+        _scene.Layers.Add(layer);
+        IProperty<ImageSource?> Source() => At("picture").Objects.OfType<SourceImage>().Single().Source;
+        // The picture gets another file and the layer of the title, which would have to go to the locked one.
+        File.WriteAllText(_file, Edit(Edit(page, "a.png", "b.png"), "data-track-index=\"1\"", "data-track-index=\"2\""));
+        sync.Reconcile(_file);
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("b.png"));
+
+        Source().Value = ImageSource.Open(Path.Combine(_folder, "a.png"));
+        layer.IsLocked.Value = false;
+        sync.ReconcileAll();
+
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((3, 4)));
+        Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("a.png"));
     }
 
     [Test]

@@ -300,6 +300,19 @@ internal sealed partial class HtmlCompositionSync
                 ?? new DeferredEdit(placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : null, placement.Defaults);
         }
 
+        // Something locked keeps the clip on its layer. What the file says of its media it has been given, and is not given again later.
+        void SkipLayer(ReadClip clip)
+        {
+            Skip(clip.Item.ClipId);
+            Guid id = clip.Element.Id.Value;
+            if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, clip.Element, clip.Item.Clip!, out ClipRaw previous))
+            {
+                deferred[id] = new DeferredEdit(
+                    ToRaw(clip.Item.Clip!) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
+                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults);
+            }
+        }
+
         var copies = new List<HtmlCompositionElements.TiedElement>();
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
         MediaTime reached = MediaTime.Zero;
@@ -452,8 +465,7 @@ internal sealed partial class HtmlCompositionSync
             {
                 if (isBlocked)
                 {
-                    // What the file says of its layer is read again once the locked layer is unlocked.
-                    Skip(clip.Item.ClipId, clip.Reading == HtmlClipReading.Relayered ? clip.Element : null);
+                    SkipLayer(clip);
                     continue;
                 }
 
