@@ -337,6 +337,13 @@ public sealed partial class HistoryManager : IDisposable
             DrainQueuedEdits();
     }
 
+    // A service's own commit: inside ExecuteInTransaction the outer call commits what the service recorded.
+    internal void CommitUnlessJoined(string? name, [CallerArgumentExpression(nameof(name))] string? expression = null)
+    {
+        if (!IsInsideIsolatedAction())
+            Commit(name, expression);
+    }
+
     public void Rollback()
     {
         ThrowIfDisposed();
@@ -363,10 +370,17 @@ public sealed partial class HistoryManager : IDisposable
     /// <paramref name="action"/> as one isolated transaction.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The action is synchronous and must not call <see cref="Commit"/>, <see cref="Rollback"/>,
-    /// <see cref="Undo"/>, <see cref="Redo"/>, <see cref="Clear"/>, <see cref="JumpTo"/>, or this method.
+    /// <see cref="Undo"/>, <see cref="Redo"/>, <see cref="Clear"/> or <see cref="JumpTo"/>.
     /// Operations recorded while the pending entry is published, such as by an entry subscriber, are
     /// committed with the action.
+    /// </para>
+    /// <para>
+    /// A call of this method from inside the action joins the outer transaction: its action runs at once, its
+    /// name is ignored, and what it records is committed or rolled back with the outer action. When the outer
+    /// action catches an exception from it, what it recorded before failing stays in the transaction.
+    /// </para>
     /// </remarks>
     public void ExecuteInTransaction(
         Action action,
@@ -377,6 +391,13 @@ public sealed partial class HistoryManager : IDisposable
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(action);
         cancellationToken.ThrowIfCancellationRequested();
+        // Joined before BeforeMutation: a listener would commit, which the outer transaction refuses.
+        if (IsInsideIsolatedAction())
+        {
+            action();
+            return;
+        }
+
         FireBeforeMutation();
 
         HistoryOrigin transactionOrigin = HistoryOriginScope.CurrentOrUser;
@@ -430,6 +451,14 @@ public sealed partial class HistoryManager : IDisposable
             DrainQueuedEdits();
         }
     }
+
+    // Only the thread running the outer action holds _lock. Publication and rollback do not count.
+    private bool IsInsideIsolatedAction()
+        => Monitor.IsEntered(_lock)
+           && _activeIsolatedTransaction is not null
+           && ReferenceEquals(_activeIsolatedTransaction, _currentTransaction)
+           && _entryPublicationDepth == 0
+           && !IsInSessionScope_NoLock();
 
     private void ThrowIfHistoryControlIsBlocked_NoLock()
     {

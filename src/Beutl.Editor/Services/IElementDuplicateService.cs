@@ -7,6 +7,7 @@ namespace Beutl.Editor.Services;
 /// <summary>
 /// Selection-based and Alt+drag duplicate. File staging and group remap are in
 /// <see cref="DuplicateHelper"/>; each call commits one history entry.
+/// Inside <see cref="HistoryManager.ExecuteInTransaction"/> a call joins that transaction instead.
 /// </summary>
 public interface IElementDuplicateService
 {

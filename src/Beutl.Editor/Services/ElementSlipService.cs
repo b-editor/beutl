@@ -49,7 +49,7 @@ internal sealed class ElementSlipService : IElementSlipService
         if (PlanSlip(applicable, delta) is not { } plan) return false;
         SlippableMedia.ApplyOffsetChanges(plan.Changes);
 
-        _historyManager.Commit(CommandNames.SlipElement);
+        _historyManager.CommitUnlessJoined(CommandNames.SlipElement);
         return true;
     }
 
