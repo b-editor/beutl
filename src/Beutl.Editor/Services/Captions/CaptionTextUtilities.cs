@@ -16,13 +16,15 @@ internal static class CaptionTextUtilities
     // not know. SRT cannot mark one as words, and WebVTT's decoded text does not say whether it did.
     private static readonly string[] s_subtitleTags = ["b", "i", "u", "s", "font", "br", "c", "v", "lang", "ruby", "rt"];
 
-    public static IEnumerable<TextBlock> FindTextBlocks(Element element)
-        => element.Objects.SelectMany(FindTextBlocks);
+    // shownOnly leaves out what is turned off, itself or by a container around it, since the clip does not show it.
+    public static IEnumerable<TextBlock> FindTextBlocks(Element element, bool shownOnly = false)
+        => element.Objects.SelectMany(value => FindTextBlocks(value, shownOnly));
 
-    private static IEnumerable<TextBlock> FindTextBlocks(EngineObject value) => value switch
+    private static IEnumerable<TextBlock> FindTextBlocks(EngineObject value, bool shownOnly) => value switch
     {
+        _ when shownOnly && !value.IsEnabled.Value => [],
         TextBlock text => [text],
-        INestedInputs container => container.NestedInputs.SelectMany(FindTextBlocks),
+        INestedInputs container => container.NestedInputs.SelectMany(child => FindTextBlocks(child, shownOnly)),
         _ => [],
     };
 
