@@ -31,4 +31,32 @@ public sealed class UnlistableProjectFolderTests
             }
         }
     }
+
+    [AvaloniaTest]
+    [Platform(Exclude = "Win")]
+    public async Task A_project_under_a_folder_that_cannot_be_listed_opens()
+    {
+        await TestReset.ResetShellAsync();
+        string parent = Path.Combine(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}"), "parent");
+        string file = TwoMainWindows.WriteProject("inside", Path.Combine(parent, "inside"));
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixFileMode mode = File.GetUnixFileMode(parent);
+            File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+            try
+            {
+                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder.");
+
+                ProjectSession? session = await TestShell.Project.EnsureSessionAsync(file);
+
+                Assert.That(session?.FilePath, Is.EqualTo(file));
+            }
+            finally
+            {
+                await TestReset.ResetShellAsync();
+                File.SetUnixFileMode(parent, mode);
+            }
+        }
+    }
 }
