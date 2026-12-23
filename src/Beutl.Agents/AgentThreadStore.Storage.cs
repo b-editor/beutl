@@ -13,9 +13,6 @@ public sealed partial class AgentThreadStore
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentThreadStore>();
     private static readonly ConcurrentDictionary<string, Task<bool>> s_folderMoves = new();
-    // Folders of scenes that keep an unsent thread because their project has one too. They are left alone until the next
-    // start: a tab of the project would type over a draft that joined under it.
-    private static readonly ConcurrentDictionary<string, bool> s_waitingScenes = new();
     private readonly ConcurrentDictionary<string, ProjectFolder> _projectFolders = new();
 
     private readonly ConcurrentDictionary<string, string[]> _projectScenes = new();
@@ -79,13 +76,13 @@ public sealed partial class AgentThreadStore
             return;
         }
 
-        if (own == directory || s_waitingScenes.ContainsKey(own) || !Directory.Exists(own))
+        if (own == directory || !Directory.Exists(own))
             return;
 
-        if (!await s_folderMoves.GetOrAdd(own, _ => MoveThreadsAsync(own, directory, leavesUnsent: true)).ConfigureAwait(false))
-            s_waitingScenes[own] = true;
-        // The scene can be edited on its own again, so the next look moves what was written then.
-        s_folderMoves.TryRemove(own, out _);
+        // The scene can be edited on its own again, so the next look moves what was written then. One that kept an unsent
+        // thread is left alone until the next start: a tab of the project would type over a draft that joined under it.
+        if (await s_folderMoves.GetOrAdd(own, _ => MoveThreadsAsync(own, directory, leavesUnsent: true)).ConfigureAwait(false))
+            s_folderMoves.TryRemove(own, out _);
     }
 
     private static string CanonicalPath(string projectPath)
