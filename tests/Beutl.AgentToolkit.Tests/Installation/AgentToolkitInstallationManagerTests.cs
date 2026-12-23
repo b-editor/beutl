@@ -311,6 +311,31 @@ public sealed class AgentToolkitInstallationManagerTests
         });
     }
 
+    // As a dotfiles manager keeps it: the agent's file is a link to the configuration.
+    [Test]
+    public async Task An_unrecorded_registration_behind_a_link_is_listed_once_after_the_update()
+    {
+        string project = Project(), kept = Path.Combine(project, "kept.json"), config = Path.Combine(project, ".cursor", "mcp.json");
+        await Manager().InstallAsync(Request("cursor", project));
+        ForgetInstallations(forgetMcp: true);
+        File.Move(config, kept);
+        try
+        {
+            File.CreateSymbolicLink(config, kept);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Ignore("Symlink creation is unavailable.");
+        }
+
+        AgentToolkitInstallationManager manager = Manager();
+        await manager.UpdateAsync(manager.List(AgentToolkitOptionalGroups.None).Single(), s_server, AgentToolkitOptionalGroups.None);
+
+        Assert.That(
+            manager.List(AgentToolkitOptionalGroups.None).Select(status => (status.Installation.AgentId, status.HasMcp, status.State)),
+            Is.EqualTo(new[] { ("cursor", true, AgentToolkitInstallationState.UpToDate) }));
+    }
+
     [Test]
     [TestCase(true)]
     [TestCase(false)]

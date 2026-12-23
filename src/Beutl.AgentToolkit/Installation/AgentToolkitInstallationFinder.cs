@@ -70,24 +70,23 @@ internal static class AgentToolkitInstallationFinder
                 if (isCliExpected && places.CreateInstallation(agent, scope, root) is not { Skills: null, Subagents: null })
                     found.Add(new InstalledMcpTarget(target.CliLocation, IsConfigFile: false, 0));
             }
-            else if (target.McpConfigFileName is { } file && NamesServer(Path.Combine(target.McpConfigRoot, file)) is { } path)
+            else if (target.McpConfigFileName is { } file && FindServer(target.McpConfigRoot, file) is { } path)
             {
                 found.Add(new InstalledMcpTarget(path, IsConfigFile: true, 0) { ConfigFormat = target.McpConfigFormat });
             }
         }
     }
 
-    // The canonical path of a configuration file with a Beutl server in it.
-    private static string? NamesServer(string path)
+    // The path of a configuration file with a Beutl server in it, as an install records it: the update then replaces it.
+    private static string? FindServer(string root, string file)
     {
         try
         {
+            string path = AgentToolkitInstaller.GetSafeTargetPath(root, file);
             string text = File.Exists(path) ? File.ReadAllText(path) : "";
-            return AgentToolkitInstaller.ServerNames().Any(name => text.Contains(name, StringComparison.Ordinal))
-                ? FilePathComparison.ResolveCanonicalPath(path)
-                : null;
+            return AgentToolkitInstaller.ServerNames().Any(name => text.Contains(name, StringComparison.Ordinal)) ? path : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
