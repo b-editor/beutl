@@ -27,6 +27,7 @@ public sealed class EffectRecipePictureTests
         [typeof(LayerEffect)] = "It only gathers its targets into one, which a single shape already is.",
         [typeof(MotionBlur)] = "It blurs what moves, and the shape stands still.",
         [typeof(NodeGraphFilterEffect)] = "It draws the graph a user builds.",
+        [typeof(PartsSplitEffect)] = "A plain shape is one part, which it leaves as it was.",
         [typeof(SKSLScriptEffect)] = "Its script is a pass-through scaffold.",
         [typeof(SteppedMotion)] = "It holds the time of what moves, and the shape stands still.",
         [typeof(TextOnPathEffect)] = "It moves text only.",

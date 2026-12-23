@@ -58,6 +58,13 @@ public sealed class PartsSplitEdgeTests
             canvas.DrawRect(SKRect.Create(10, 8, 1, 20), paint);
             canvas.DrawRect(SKRect.Create(30, 20, 15, 11), paint);
         });
+        // Their outlines are a single point and a line there and back.
+        yield return Case("a pixel alone and a part one pixel high", 3, static (canvas, paint) =>
+        {
+            canvas.DrawRect(SKRect.Create(10, 8, 1, 1), paint);
+            canvas.DrawRect(SKRect.Create(8, 40, 20, 1), paint);
+            canvas.DrawRect(SKRect.Create(30, 20, 15, 11), paint);
+        });
 
         static TestCaseData Case(string name, int parts, Action<SKCanvas, SKPaint> draw)
             => new TestCaseData(parts, draw).SetArgDisplayNames(name);
