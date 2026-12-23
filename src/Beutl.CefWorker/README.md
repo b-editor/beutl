@@ -20,6 +20,8 @@ A page follows the HyperFrames contract: `window.__hf.duration` and `window.__hf
 there, and for each frame calls `seek(t)`, waits for what the seek leaves pending (a returned promise, fonts, images, media
 that are seeking), asks Chromium for begin frames until the page has run two animation frames, and copies the next paint
 into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the page draws nothing the pixels are transparent.
+Lazy loading is off (`blink-settings=lazyLoadEnabled=false`): Chromium would load an `<img loading="lazy">` only near the
+viewport, while the seek waits for every image, so one far below it would keep the frame from ever being drawn.
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
 page declares in `data-composition-variables`. The bindings in the markup are applied as HyperFrames applies them, while the
 page loads, so its scripts find them done: `data-var-text`, `data-var-src` on an image, video, audio or source element, and the
@@ -159,8 +161,9 @@ mode above the next picture of one can keep a frame from ever finishing (#5826).
 such `<img>` a still picture of the time of the seek, so a time shows the same picture however it was reached.
 
 - The time counts from the `data-start` of the closest element that has one, the image itself included, and from 0 without one.
-  Before the start the first picture shows; the number of rounds is the file's, and after the last one the last picture stays. A
-  picture lasts as long as Chromium shows it: a delay of 10 ms or less is 100 ms.
+  It is read as a clip's start: seconds, or the end of another clip (`intro + 0.5`), and inside a nested composition counted from
+  the start of that composition. Before the start the first picture shows; the number of rounds is the file's, and after the last
+  one the last picture stays. A picture lasts as long as Chromium shows it: a delay of 10 ms or less is 100 ms.
 - The helper reads the file as a stream into `ImageDecoder`, which says from the first bytes whether it moves. The type is that of
   the file's name, so a file that is named as another format can stay on its first picture. Pictures are decoded no further than the
   time has got, a still picture (a PNG under a `blob:` URL) is made when a time first asks for it, and up to 64 MiB of them are kept.

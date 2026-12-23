@@ -21,11 +21,8 @@ internal enum HtmlElementRole
 /// <param name="Layer">The layer counted from the layer of the page, which is 0.</param>
 /// <param name="Name">The name of the element.</param>
 /// <param name="Layout">
-/// Where the page puts the image or the video, which the element that Beutl draws it with is given; null for none, and for what the
-/// page draws.
-/// </param>
-/// <param name="KeepInPage">
-/// Whether an image that Beutl could draw is drawn by the page instead, because the page does to it what an image of Beutl's cannot.
+/// Where the page puts the image or the video, which the element that Beutl draws it with is given; null when the browser has not said
+/// where, and for what the page draws. An image without one is drawn by the page.
 /// </param>
 /// <param name="LengthIsGuess">
 /// Whether the length is the default, because the clip says none and the length of its media could not be found out; for the page,
@@ -41,7 +38,6 @@ internal sealed record HtmlPlannedElement(
     int Layer,
     string Name,
     HtmlMediaLayout? Layout = null,
-    bool KeepInPage = false,
     bool LengthIsGuess = false);
 
 /// <summary>The elements of a composition, as its file gives them.</summary>
