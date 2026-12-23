@@ -26,10 +26,11 @@ internal static class KeyFrameContinuation
     // component follows its unit schedule) and the value is rounded only once; samples close to the boundary would
     // round integer values to the same one. A track holds its boundary value without a key at the boundary, without
     // a segment beside it, or where it jumps at the boundary, since a jump has no velocity to carry on.
-    public static T Continue<T>(KeyFrameAnimation<T> animation, T held, MediaTime time, MediaTime boundary, bool loopOut)
+    public static T Continue<T>(
+        KeyFrameAnimation<T> animation, T held, MediaTime time, EvaluationContext boundary, bool loopOut)
     {
         IListProperty<IKeyFrame> keys = animation.KeyFrames;
-        MediaTime local = animation.ToLocal(boundary);
+        MediaTime local = boundary.Time - animation.GetTimeOrigin(boundary);
         int first = FindFirst(keys, local);
         int last = FindLast(keys, local);
         // Keys sharing the boundary time: the outermost one gives the value, and the innermost one ends the segment.
@@ -52,7 +53,7 @@ internal static class KeyFrameContinuation
             return value;
 
         long segment = Math.Abs((edge.KeyTime.Value - other.KeyTime.Value).Flicks);
-        double elapsed = slope * Math.Abs((time - boundary).Flicks) / segment;
+        double elapsed = slope * Math.Abs((time - boundary.Time).Flicks) / segment;
         if (animation.HierarchicalParent is not IComponentInterpolator<T> { InterpolatesLinearly: false }
             && ComponentAnimations.InterpolatesLinearly<T>())
             return ComponentAnimations.AddScaledDelta(value, other.Value.Value!, value, elapsed);
