@@ -51,7 +51,12 @@ public partial class PathEditorTabView : PathEditorViewBase
             .Select(v => v?.EditorContext.GetService<IPreviewPlayer>()?.AfterRendered ?? Observable.ReturnThenNever(Unit.Default))
             .Switch()
             .CombineLatest(view.GetObservable(PathGeometryControl.FigureProperty))
-            .Subscribe(_ => UpdateBackgroundGeometry());
+            .Subscribe(_ =>
+            {
+                UpdateBackgroundGeometry();
+                // A render follows every change, so this also reads the ones made elsewhere, such as an Undo.
+                Dispatcher.UIThread.Post(UpdatePointProperties);
+            });
 
         this.GetObservable(MatrixProperty)
             .Subscribe(m =>

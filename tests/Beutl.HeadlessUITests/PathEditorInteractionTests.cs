@@ -1355,6 +1355,73 @@ public class PathEditorInteractionTests
     }
 
     [AvaloniaTest]
+    public async Task The_selection_position_follows_changes_it_did_not_make()
+    {
+        using var editor = await Fixture.Create();
+        HistoryManager history = editor.Editor.HistoryManager;
+        editor.Click(80, 100);
+        editor.Click(180, 100, RawInputModifiers.Shift);
+        var box = editor.View.FindControl<Vector2Editor<float>>("PointPosition")!;
+        var first = (LineSegment)editor.Figure.Segments[0];
+        Task Shows(float x, string change) => HeadlessTestHelpers.WaitUntilAsync(
+            () => box.FirstValue == x, message: $"The box shows {box.FirstValue}, not {x}, after {change}.");
+        await Shows(130, "the selection");
+
+        // As another tab's property editor records it.
+        first.Point.Value = new BtlPoint(60, 100);
+        history.Commit();
+        await Shows(120, "an edit made elsewhere");
+        await editor.Editor.UndoAsync();
+        await Shows(130, "Undo");
+        await editor.Editor.RedoAsync();
+        await Shows(120, "Redo");
+
+        first.Point.SetKeyFrameAnimation(new KeyFrameAnimation<BtlPoint>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<BtlPoint> { Value = { Value = new(60, 100) }, KeyTime = { Value = MediaTime.Zero } },
+                new KeyFrame<BtlPoint> { Value = { Value = new(0, 100) }, KeyTime = { Value = MediaTime.FromSeconds(2) } },
+            },
+        });
+        history.Commit();
+        ((IEditorClock)editor.Editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(2));
+        await Shows(90, "a key frame moved the point");
+    }
+
+    // The renders that the typed digits cause read the box back while it is being typed in.
+    [AvaloniaTest]
+    public async Task Typing_a_selection_position_is_not_rewritten_by_the_renders_it_causes()
+    {
+        using var editor = await Fixture.Create();
+        editor.Click(80, 100);
+        editor.Click(180, 100, RawInputModifiers.Shift);
+        var box = editor.View.FindControl<Vector2Editor<float>>("PointPosition")!;
+        TextBox text = box.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PART_InnerFirstTextBox");
+        HeadlessTestHelpers.Render(2);
+        text.Focus();
+        text.SelectAll();
+
+        foreach (string typed in new[] { "1", "5", ".", "2", "5" })
+        {
+            editor.Window.KeyTextInput(typed);
+            for (int i = 0; i < 3; i++)
+            {
+                HeadlessTestHelpers.Render();
+                await Beutl.Graphics.Rendering.RenderThread.Dispatcher.InvokeAsync(static () => { });
+            }
+
+            HeadlessTestHelpers.Render();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text.Text, Is.EqualTo("15.25"));
+            Assert.That(((LineSegment)editor.Figure.Segments[0]).Point.Value.X, Is.EqualTo(15.25f - 50));
+        });
+    }
+
+    [AvaloniaTest]
     public async Task Bend_drag_on_an_edge_follows_the_pointer_and_undo_restores_the_line()
     {
         using var editor = await Fixture.Create();
