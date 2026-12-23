@@ -395,25 +395,24 @@ public partial class GroupNode : GraphNode
             int groupInputSlotIndex = _innerSnapshot.FindSlotIndex(node.Group.Value.Input.Value);
             int groupOutputSlotIndex = _innerSnapshot.FindSlotIndex(node.Group.Value.Output.Value);
 
+            // The mirrored outputs, then the mirrored inputs, then a subclass's own ports. An edit on another thread can
+            // add ports before the snapshot holds values for them.
+            int outputCount = Math.Min(node.Group.Value.Output.Value?.Items.Count ?? 0, ItemValues.Length);
+            int inputEnd = Math.Min(node.Items.Count - node.FixedPortCount, ItemValues.Length);
             if (groupInputSlotIndex >= 0)
             {
-                if (_innerSnapshot.GetResource(groupInputSlotIndex) is GroupInput.Resource groupInputResource)
+                if (_innerSnapshot.GetResource(groupInputSlotIndex) is GroupInput.Resource groupInputResource
+                    && inputEnd > outputCount)
                 {
-                    // The mirrored inputs, between the mirrored outputs and a subclass's own ports. An edit on another
-                    // thread can add one before the snapshot holds a value for it.
-                    int first = node.Group.Value.Output.Value?.Items.Count ?? 0;
-                    int end = Math.Min(node.Items.Count - node.FixedPortCount, ItemValues.Length);
-                    if (end > first)
-                        groupInputResource.OuterInputValues = ItemValues[first..end];
+                    groupInputResource.OuterInputValues = ItemValues[outputCount..inputEnd];
                 }
             }
 
             _innerSnapshot.Evaluate(context);
 
-            var outCount = node.Group.Value.Output.Value?.Items.Count ?? 0;
             if (groupOutputSlotIndex >= 0)
             {
-                for (int i = 0; i < outCount; i++)
+                for (int i = 0; i < outputCount; i++)
                 {
                     IItemValue? innerValue = _innerSnapshot.GetItemValue(groupOutputSlotIndex, i);
                     if (innerValue != null)

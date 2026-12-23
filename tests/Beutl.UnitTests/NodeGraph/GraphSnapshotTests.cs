@@ -289,24 +289,35 @@ public sealed class GraphSnapshotTests
         });
     }
 
-    // The editor adds a port on its own thread, between a render thread's build and its evaluation.
+    // The editor adds ports on its own thread, between a render thread's build and its evaluation. Three are more than
+    // a loop has of its own.
     [Test]
-    public void AGroupInputAddedAfterTheBuildDoesNotFailTheEvaluation()
+    public void BoundaryPortsAddedAfterTheBuildDoNotFailTheEvaluation([Values] bool loop, [Values] bool addOutput)
     {
         var model = new GraphModel();
-        var group = new GroupNode();
+        GroupNode group = loop ? new ShaderRepeatNode() : new GroupNode();
         model.Nodes.Add(group);
         // A group mirrors its inner ports only once it is attached.
         using SceneHistoryHarness scene = AttachToScene(model, "beutl-group-port");
-        var input = new GroupInput();
-        group.Group.Value.Nodes.Add(input);
-        input.Items.Add(new GroupInput.GroupInputPort<float>());
+        if (!loop)
+        {
+            group.Group.Value.Nodes.Add(new GroupInput());
+            group.Group.Value.Nodes.Add(new GroupOutput());
+        }
+
         using var snapshot = new GraphSnapshot();
         snapshot.Build(model, CompositionContext.Default);
+        int before = group.Items.Count;
 
-        input.Items.Add(new GroupInput.GroupInputPort<float>());
+        for (int i = 0; i < 3; i++)
+        {
+            if (addOutput)
+                group.Group.Value.Output.Value!.Items.Add(new GroupOutput.GroupOutputPort<float>());
+            else
+                group.Group.Value.Input.Value!.Items.Add(new GroupInput.GroupInputPort<float>());
+        }
 
-        Assert.That(group.Items, Has.Count.EqualTo(2));
+        Assert.That(group.Items, Has.Count.EqualTo(before + 3));
         Assert.That(() => snapshot.Evaluate(CompositionContext.Default), Throws.Nothing);
     }
 
