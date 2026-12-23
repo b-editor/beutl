@@ -1148,6 +1148,21 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void An_opacity_that_a_person_gave_a_picture_stays_theirs_after_the_page_shows_another_picture_with_the_same()
+    {
+        AddPhoto();
+        PhotoImage.Opacity.Value = 100f;
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+
+        RenamePhoto("b.png", "photo.png");
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(SmallPhoto.Replace("opacity 50", "opacity 100")));
+    }
+
+    [Test]
     public void A_picture_whose_file_a_variable_names_is_laid_out_a_moment_after_the_variable_changes()
     {
         AddPhoto(Composition

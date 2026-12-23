@@ -38,14 +38,21 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     public void KeepOn(HtmlClip tie)
     {
         ArgumentNullException.ThrowIfNull(tie);
-        ApplyTo(tie);
+        ApplyOpacityTo(tie);
+        KeepTransformOn(tie);
+    }
+
+    private void KeepTransformOn(HtmlClip tie)
+    {
+        ApplyTransformTo(tie);
         // The page draws the clip where it belongs, should a person switch it on.
         tie.Transform.Value!.IsEnabled.Value = false;
     }
 
     /// <summary>
     /// Puts a picture that is another one now where the page puts it. An opacity or a transform that is not as <paramref name="tie"/>,
-    /// the clip beside the picture, keeps it is what a person made of it, and stays.
+    /// the clip beside the picture, keeps it is what a person made of it, and stays. The clip keeps only what the picture was given, so
+    /// that a person's value that the page happens to give a later picture is still theirs.
     /// </summary>
     /// <returns>Whether the page's word was taken for either of the two.</returns>
     public bool ReplaceOn(Drawable picture, HtmlClip tie)
@@ -56,15 +63,16 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         bool transform = picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
                          && tie.Transform.Value is TransformGroup kept
                          && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
-        KeepOn(tie);
         if (opacity)
         {
             ApplyOpacityTo(picture);
+            ApplyOpacityTo(tie);
         }
 
         if (transform)
         {
             ApplyTransformTo(picture);
+            KeepTransformOn(tie);
         }
 
         return opacity || transform;
