@@ -760,10 +760,9 @@ internal class PackageOperationHandler
             session?.FilePath is { } file ? Path.GetFileNameWithoutExtension(file) : ExtensionsStrings.PackageInstaller,
             Strings.Output_WorkspaceBusy);
 
-    // Closes the projects loaded in the background, saving their edits as an idle unload does: the user is asked only
-    // about the active project, activeProject, since the project list never tells which projects are loaded. Nothing
-    // closes once activeProject is no longer the active one, and a project that becomes active meanwhile is left to the
-    // user. False when one of them stays loaded.
+    // Closes the projects loaded in the background, saving their edits as an idle unload does, so the user is asked only
+    // about the active project, activeProject. Nothing closes once activeProject is no longer the active one, and a
+    // project that becomes active meanwhile is left to the user. False when one of them stays loaded.
     private async Task<bool> CloseBackgroundProjectsAsync(Project? activeProject)
     {
         foreach (ProjectSession session in _projectService.Sessions.Sessions.ToArray())

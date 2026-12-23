@@ -12,6 +12,8 @@ seguiamo.
   [`global.json`](../../../global.json) (`rollForward: latestFeature`). Installare
   l'SDK corrispondente, così la build risolve la stessa versione usata dalla CI.
 - **Git**, con la possibilità di eseguire il push di un branch di funzionalità.
+- **Node.js 24** o successivo, con **pnpm** o **npm** nel `PATH`, per compilare
+  l'applicazione (vedere il [runtime degli agenti esterni](../../development/external-agents.md)).
 - FFmpeg **non** è un prerequisito per la build: viene eseguito come processo
   `Beutl.FFmpegWorker` separato, raggiunto tramite IPC, e viene installato a
   runtime.
