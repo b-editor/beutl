@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia.Data.Converters;
 using Avalonia.Interactivity;
 using Avalonia.Media.Immutable;
 using Beutl.Controls;
@@ -13,6 +14,9 @@ namespace Beutl.Editor.Components.PropertyEditors.Views;
 public sealed partial class GradientStopsEditor : UserControl
 {
     private readonly LiveEditDrag _drag = new();
+
+    public static IValueConverter CanDeleteStop { get; } =
+        new FuncValueConverter<int, bool>(count => count > GradientStopsSlider.MinimumStopCount);
 
     public GradientStopsEditor()
     {
@@ -57,12 +61,7 @@ public sealed partial class GradientStopsEditor : UserControl
 
     private void Delete_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is GradientStopsEditorViewModel viewModel
-            && viewModel.SelectedItem.Value is AM.GradientStop astop)
-        {
-            int index = viewModel.Stops.Value.IndexOf(astop);
-            viewModel.RemoveGradientStop(index);
-        }
+        if (slider.SelectedStop is { } stop) slider.DeleteStop(stop);
     }
 
     private void ColorPicker_ColorConfirmed(SimpleColorPickerButton sender, (AM.Color OldValue, AM.Color NewValue) args)
