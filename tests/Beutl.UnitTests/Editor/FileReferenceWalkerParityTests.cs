@@ -21,7 +21,10 @@ public class FileReferenceWalkerParityTests
 {
     public enum Place { Property, KeyFrameValue, NodePort, NodePortKeyFrame, Transition, ReferencedScene, SerializedMember }
 
-    public enum Walker { ExternalResourceCollector, MissingMediaFileUris, SerializedGraphTraversal, SerializedGraphPaths }
+    public enum Walker
+    {
+        ExternalResourceCollector, MissingMediaFileUris, ProjectAssetReferences, SerializedGraphTraversal, SerializedGraphPaths
+    }
 
     private string _projectDir = null!;
     private string _mediaDir = null!;
@@ -50,7 +53,9 @@ public class FileReferenceWalkerParityTests
 
         if (place == Place.ReferencedScene)
         {
-            Assert.That(Find(walker, scene), Is.Empty);
+            // Project assets are listed for the whole project, which holds both scenes.
+            if (walker != Walker.ProjectAssetReferences)
+                Assert.That(Find(walker, scene), Is.Empty);
             scene = scene.FindRequiredHierarchicalParent<Project>().Items.OfType<Scene>().Single(s => !ReferenceEquals(s, scene));
         }
 
@@ -99,10 +104,22 @@ public class FileReferenceWalkerParityTests
         Walker.ExternalResourceCollector => ExternalResourceCollector.Collect(scene, _projectDir).FileSources
             .Select(source => source.OriginalUri),
         Walker.MissingMediaFileUris => MissingMediaService.GetFileUris(new MediaReferenceIndex(scene).GetReferences()),
+        Walker.ProjectAssetReferences => ProjectAssetReferences
+            .Capture(ProjectOf(scene), [], [], CancellationToken.None).Sources.Keys.Select(source => source.Uri),
         Walker.SerializedGraphPaths => scene.Children.SelectMany(SerializedGraphPaths.EnumerateSerializedGraphDescendantPaths)
             .Select(item => item.Object).OfType<IFileSource>().Select(source => source.Uri),
         _ => SerializedGraphTraversal.Enumerate(scene).OfType<IFileSource>().Select(source => source.Uri),
     };
+
+    private static Project ProjectOf(Scene scene)
+    {
+        if (scene.FindHierarchicalParent<Project>() is { } project)
+            return project;
+
+        var created = new Project();
+        created.Items.Add(scene);
+        return created;
+    }
 
     private Uri AddFileIn(Scene scene, Place place)
     {

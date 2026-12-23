@@ -108,6 +108,11 @@ internal static partial class FormatManifest
             var text = new ManifestText();
             text.Raw(Header);
             text.Section(
+                "Format floor",
+                "FileFormat.Floor, the oldest Beutl that reads what this build writes. A pull request that raises it shows",
+                "here beside the names it changes.");
+            text.Line(FileFormat.Floor);
+            text.Section(
                 "Assemblies",
                 "The assemblies built from src/ that this manifest reads. FormatManifest.SkippedProjects says why the",
                 "other projects under src/ are left out.");
