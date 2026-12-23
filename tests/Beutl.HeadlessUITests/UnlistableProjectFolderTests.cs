@@ -96,6 +96,24 @@ public sealed class UnlistableProjectFolderTests
                     Assert.That(commit, Is.TypeOf<CommitResult.Committed>());
                     Assert.That(subject.Trim(), Is.EqualTo("change"));
                 });
+
+                // Reopening checks that the project's file is inside the project, which cannot be told here. What would
+                // close the project for a moment is therefore refused while it is still open.
+                string branch = (await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current")).Trim();
+                Assert.That(await TestShell.VersionControl.CreateBranchAsync("other"), Is.True);
+                TestShell.VersionControl.ConfirmSwitchBranchAsync = (_, _) => Task.FromResult(true);
+                using var notifications = new NotificationCapture(TestShell.Notifications);
+
+                bool switched = await TestShell.VersionControl.SwitchBranchAsync(branch);
+
+                string current = await GitTestSupport.RunGitAsync(git.GitPath, root, "branch", "--show-current");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(switched, Is.False);
+                    Assert.That(current.Trim(), Is.EqualTo("other"));
+                    Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath, Is.EqualTo(file));
+                    Assert.That(notifications.All, Has.Count.EqualTo(1));
+                });
             }
             finally
             {

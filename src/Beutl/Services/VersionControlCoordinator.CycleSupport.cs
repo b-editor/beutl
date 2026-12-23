@@ -268,6 +268,10 @@ internal partial class VersionControlCoordinator
         ProjectService.ProjectTransitionScope transition,
         CancellationToken cancellationToken)
     {
+        // ReopenProjectAsync checks this as well. Refused here, the project stays open.
+        if (TrackedProject?.Uri is { IsFile: true } projectUri && _state.OwnedService?.Repository is { } repository)
+            EnsureProjectFileIsPhysicallyContained(repository, projectUri.LocalPath);
+
         await transition.CloseProjectAsync(cancellationToken);
 
         if (TrackedProject is not null)
