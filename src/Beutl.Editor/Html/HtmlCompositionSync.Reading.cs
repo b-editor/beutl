@@ -535,9 +535,12 @@ internal sealed partial class HtmlCompositionSync
                 placement.Deferred = deferred;
                 placement.HasSkippedEdits = skipped.Count > 0;
                 placement.KnownClipIds = [.. plan.Elements.Select(item => item.ClipId).Except(missingMedia)];
+                // The page was asked about each picture that had another file when the plan was prepared, and has said what it can of it.
+                placement.AwaitsLayout = plan.Elements.Any(item =>
+                    !skipped.Contains(item.ClipId)
+                    && HasAnotherPicture(item, laidOut)
+                    && (prepared is null || !HasAnotherPicture(item, placement.LaidOut)));
                 placement.LaidOut = laidOut;
-                placement.AwaitsLayout = prepared is null
-                    && plan.Elements.Any(item => !skipped.Contains(item.ClipId) && HasAnotherPicture(item, laidOut));
                 if (missingMedia.Count > 0 && prepared is not null)
                 {
                     placement.Prepared = (text, prepared);

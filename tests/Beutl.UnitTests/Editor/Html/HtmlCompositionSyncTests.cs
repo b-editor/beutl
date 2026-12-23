@@ -1268,7 +1268,7 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void A_picture_that_undo_brought_back_is_laid_out_after_it_takes_another_file()
+    public void A_picture_that_undo_brought_back_is_laid_out_after_it_takes_another_file([Values] bool withAnImageMore)
     {
         AddPhoto();
         using var history = new HistoryHarness(_scene);
@@ -1278,8 +1278,14 @@ public sealed class HtmlCompositionSyncTests
         ReadPhoto();
         history.History.Undo();
 
-        // The scene had no element of it when the file was last read, so the first reading gives it the file and the second its place.
+        // The scene had no element of it when the file was last read, so the first reading gives it the file and the second its place, also
+        // where the page is asked about another image for the first.
         RenamePhoto("photo.png", "b.png");
+        if (withAnImageMore)
+        {
+            File.WriteAllText(_file, Text.Replace("</div>", """<img id="more" src="c.png" data-start="0" data-duration="2" data-track-index="5"></div>"""));
+        }
+
         ReadPhoto();
         ReadPhoto();
 
