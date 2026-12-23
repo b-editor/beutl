@@ -569,6 +569,32 @@ public sealed class AiAgentSettingsRuntimeTests
     }
 
     [AvaloniaTest]
+    public async Task An_edited_provider_is_asked_for_its_models_again()
+    {
+        var bridge = new AgentTabTestBridge
+        {
+            ModelCatalog = request => [new AgentModelDescriptor(request.Arguments![0], request.Arguments[0], "", request.ProviderId, [])],
+        };
+        await using var runtime = new AgentRuntimeManager(
+            bridge, new AgentThreadStore(BeutlHomeIsolation.CurrentHome!), new AgentBinaryLocator(probeVersions: false));
+        using var model = new AgentDefaultModelViewModel(new AiAgentConfig(), runtime);
+
+        string[] first = await OpenWithAsync("first"), edited = await OpenWithAsync("edited");
+
+        Assert.That((first, edited), Is.EqualTo((new[] { "first" }, new[] { "edited" })));
+
+        async Task<string[]> OpenWithAsync(string argument)
+        {
+            var provider = new AgentProviderDescriptor(
+                "local", AgentProviderKind.Acp, "Local agent", Environment.ProcessPath!, [argument]);
+            await model.SetProvidersAsync([Choice(provider)], isProbed: true);
+            await model.OpenAsync();
+            // The rows that leave the model open have no ID.
+            return [.. model.ModelRows.Select(row => row.Model.Id).Where(id => id.Length > 0)];
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_model_button_opens_the_picker_of_the_agent_tab()
     {
         var config = new AiAgentConfig();

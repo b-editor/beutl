@@ -81,6 +81,14 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
     // show until its CLI is asked.
     public async Task SetProvidersAsync(IReadOnlyList<AgentProviderChoice> providers, bool isProbed)
     {
+        // An edited command can reach another CLI, which is asked for its own models.
+        foreach (string id in _providers.Select(provider => provider.Descriptor)
+                     .Where(known => !providers.Any(provider => IsSameCommand(provider.Descriptor, known))).Select(known => known.Id))
+        {
+            _refreshedCatalogs.Remove(id);
+            _catalogs.Remove(id);
+        }
+
         _providers = providers;
         _isProbed = isProbed;
         Refresh();
@@ -153,6 +161,10 @@ internal sealed class AgentDefaultModelViewModel : AgentBindable, IAgentModelPic
         _lifetime.Cancel();
         _lifetime.Dispose();
     }
+
+    private static bool IsSameCommand(AgentProviderDescriptor first, AgentProviderDescriptor second)
+        => first.Id == second.Id && first.Command == second.Command
+           && (first.Arguments ?? []).SequenceEqual(second.Arguments ?? []);
 
     private static string? Read(string? setting) => string.IsNullOrWhiteSpace(setting) ? null : setting.Trim();
 
