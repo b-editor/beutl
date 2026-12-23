@@ -20,9 +20,8 @@ internal static class AiImageResults
     {
         try
         {
-            using var account = new AiAccountJobScope(context);
-            using CancellationTokenSource cancellation = account.Link(operation.CancellationToken);
-            CancellationToken requestToken = cancellation.Token;
+            using var account = new AiAccountJobScope(context, operation.CancellationToken);
+            CancellationToken requestToken = account.Token;
             (AiPendingJobState state, AiJob? job) = await AiPendingJobLookup.FindAsync(
                 jobs, jobKinds, context, attempt, account, requestToken);
             switch (state)

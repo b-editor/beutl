@@ -87,41 +87,15 @@ internal static class CaptionSceneImporter
         foreach (ElementDescription description in descriptions)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            Element[] elements;
-            bool keepsArrangement = description.Source is ElementSource.ElementSetTemplate;
-            switch (description.Source)
+            (Element[] elements, ImmutableHashSet<Guid>[] elementGroups) = ElementDescriptionMaterializer.Materialize(description);
+            if (!ElementDescriptionMaterializer.TryAddToScene(scene, elements,
+                    description.Source is ElementSource.ElementSetTemplate, firstFreeLayer, autoAdjustDuration))
             {
-                case ElementSource.EngineObject source:
-                    var value = source.Factory();
-                    elements = [ElementDescriptionMaterializer.CreateElementFor(description, value, description.ResolveName(value.GetType()))];
-                    break;
-                case ElementSource.ElementTemplate source:
-                    Element element = source.Factory();
-                    ElementDescriptionMaterializer.ApplyTemplatePlacement(element, description);
-                    elements = [element];
-                    break;
-                case ElementSource.ElementSetTemplate source:
-                    ElementSet set = source.Factory();
-                    elements = [.. set.Elements];
-                    GroupPlacement placement = ElementPlacementHelper.PlaceAt(elements, description.Start, description.Layer);
-                    ElementPlacementHelper.MoveTogether(elements, placement.StartDelta, placement.LayerDelta);
-                    groups.AddRange(set.Groups);
-                    break;
-                default:
-                    throw new NotSupportedException("Unsupported subtitle element source.");
+                throw new InvalidOperationException("No free place was found for elements that keep their arrangement.");
             }
 
-            ElementPlacementHelper.StackAboveScene(scene, firstFreeLayer, elements, keepsArrangement);
-            if (keepsArrangement)
-                ElementPlacementHelper.PlaceTogether(scene, elements);
-
-            foreach (Element element in elements)
-            {
-                if (scene.Uri is { } uri)
-                    element.Uri = ElementFileNaming.GetUri(uri, element.Id.Value);
-                scene.AddChild(element, keepsArrangement ? ElementOverlapHandling.Allow : ElementOverlapHandling.Auto, autoAdjustDuration);
-                added.Add(element);
-            }
+            added.AddRange(elements);
+            groups.AddRange(elementGroups);
         }
 
         scene.Groups.AddRange(groups);

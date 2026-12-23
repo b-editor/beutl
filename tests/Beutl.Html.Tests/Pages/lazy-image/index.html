@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  #site { position: absolute; top: 0; left: 0; }
+  img { position: absolute; top: 5000px; left: 20px; width: 80px; height: 80px; }
+</style>
+</head>
+<body>
+<!-- The picture is far below the viewport, where Chromium would not load a lazy one, until the seek scrolls the page to it. -->
+<div id="site"><img src="blue.png" loading="lazy" alt=""></div>
+<script>
+  window.__hf = {
+    duration: 2,
+    seek: function (t) { document.getElementById('site').style.transform = 'translateY(' + (-4980 * Math.min(t, 1)) + 'px)'; }
+  };
+</script>
+</body>
+</html>

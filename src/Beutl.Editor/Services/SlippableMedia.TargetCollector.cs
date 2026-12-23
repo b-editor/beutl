@@ -2,7 +2,6 @@
 using Beutl.Composition;
 using Beutl.Engine;
 using Beutl.Graphics;
-using Beutl.Graphics3D;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 
@@ -26,8 +25,7 @@ internal static partial class SlippableMedia
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
-        private readonly Dictionary<int, TimelineLayer> _layers = new();
-        private readonly bool _hasSolo;
+        private readonly SceneLayerSnapshot? _layers;
         private readonly int _sampleRate;
         private readonly HashSet<Element> _consumedPortalElements = new();
         private bool _opaqueConsumption;
@@ -49,9 +47,7 @@ internal static partial class SlippableMedia
             // within this batch, rather than reopening a decoder for every generated fragment.
             _sourceDurations = sourceDurations ?? batch?.SourceDurations ?? new(ReferenceEqualityComparer.Instance);
             _batch = batch;
-            if (_scene is { } layerScene)
-                foreach (TimelineLayer layer in layerScene.Layers) _layers.TryAdd(layer.ZIndex.Value, layer);
-            _hasSolo = _layers.Values.Any(layer => layer.IsSolo.Value);
+            _layers = _scene is { } layerScene ? SceneLayerSnapshot.Build(layerScene) : null;
             _sampleRate = _scene.GetSampleRate();
         }
 
@@ -223,17 +219,7 @@ internal static partial class SlippableMedia
             => candidate.Start.Value < _element.Range.End && _element.Start.Value < candidate.Range.End;
 
         private bool LayerVisible(Element candidate, CompositionTarget target)
-        {
-            _layers.TryGetValue(candidate.ZIndex.Value, out TimelineLayer? layer);
-            if (_hasSolo && (layer == null || !layer.IsSolo.Value)) return false;
-            if (layer == null) return true;
-            return target switch
-            {
-                CompositionTarget.Graphics => !layer.IsVideoMuted.Value,
-                CompositionTarget.Audio => !layer.IsAudioMuted.Value,
-                _ => !layer.IsVideoMuted.Value || !layer.IsAudioMuted.Value
-            };
-        }
+            => _layers?.ShouldSkip(candidate.ZIndex.Value, target) != true;
 
         private void CollectNode(Node node, bool referenced = false)
         {
@@ -271,23 +257,8 @@ internal static partial class SlippableMedia
                                 duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
                     }
                     break;
-                case SoundGroup group:
-                    foreach (Sound child in group.Children) CollectFrom(child);
-                    break;
-                case DrawableGroup group:
-                    foreach (Drawable child in group.Children) CollectFrom(child);
-                    break;
-                case DrawableDecorator decorator:
-                    foreach (Drawable child in decorator.Children) CollectFrom(child);
-                    break;
-                case Scene3D scene3D:
-                    foreach (Object3D child in scene3D.Objects) CollectFrom(child);
-                    break;
-                case Group3D group3D:
-                    foreach (Object3D child in group3D.Children) CollectFrom(child);
-                    break;
-                case DrawableObject3D card:
-                    foreach (Drawable child in card.Children) CollectFrom(child);
+                case INestedInputs container:
+                    foreach (EngineObject child in container.NestedInputs) CollectFrom(child);
                     break;
                 case DrawableTimeController controller:
                     Node? input = inputs?.FirstOrDefault();

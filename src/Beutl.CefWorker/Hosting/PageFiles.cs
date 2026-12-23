@@ -132,6 +132,7 @@ internal sealed class PageFiles
             ".json" or ".map" => "application/json",
             ".svg" => "image/svg+xml",
             ".png" => "image/png",
+            ".apng" => "image/apng",
             ".jpg" or ".jpeg" => "image/jpeg",
             ".gif" => "image/gif",
             ".webp" => "image/webp",

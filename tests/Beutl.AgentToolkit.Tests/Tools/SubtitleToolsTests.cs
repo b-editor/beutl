@@ -222,6 +222,23 @@ public sealed class SubtitleToolsTests
     }
 
     [Test]
+    public async Task Turned_off_text_is_listed_for_edits_and_left_out_of_an_export()
+    {
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());
+        FileEditingSession session = await CreateProjectAsync(server);
+        Element clip = TestWorkspace.AddElement(session.Scene, MediaTime.Zero, MediaTime.FromSeconds(1));
+        clip.AddObject(new TextBlock { Text = { Value = "Off" }, IsEnabled = { Value = false } });
+        session.History.Commit("Seed");
+
+        var listed = Success(await Call<ListSubtitlesResponse>(server.Client, "list_subtitles"));
+        var exported = await Call<ExportSubtitlesResponse>(server.Client, "export_subtitles",
+            ("outputPath", Path.Combine(TestWorkspace.CreateDirectory(), "off.srt")), ("layers", new[] { clip.ZIndex.Value }));
+
+        Assert.That(listed.Cues.Single().Text, Is.EqualTo("Off"));
+        Assert.That(exported.Error?.Code, Is.EqualTo(ErrorCode.ValidationRejected));
+    }
+
+    [Test]
     public async Task Import_uses_saved_element_set_placement_and_grouping()
     {
         await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(TestWorkspace.CreateDirectory());

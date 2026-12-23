@@ -22,8 +22,9 @@ internal sealed record HtmlCompositionServices(
 /// <remarks>
 /// <para>
 /// The page is asked at several times of the clip, because a page that moves or fades an element while it plays has no one place for
-/// it to be. An image that the page changes, or that has a style that a position, a size, an opacity and a 2D transform cannot say
-/// (a filter, a clip, a blend mode, a border), stays in the page, which draws it as it is. A video is Beutl's own element in any
+/// it to be. An image is Beutl's own element only where the browser has said where the page puts it: one that the page changes, or
+/// that has a style that a position, a size, an opacity and a 2D transform cannot say (a filter, a clip, a blend mode, a border),
+/// and one that no browser could be asked about, stays in the page, which draws it as it is. A video is Beutl's own element in any
 /// case, because the browser may not have its codec; what Beutl does not draw of it is said in the notes of the plan.
 /// </para>
 /// </remarks>
@@ -57,10 +58,7 @@ internal static class HtmlMediaLayouts
         var candidates = new List<HtmlPlannedElement>();
         foreach (HtmlPlannedElement item in plan.Elements)
         {
-            if (item.Role == HtmlElementRole.Clip
-                && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } src }
-                && HtmlCompositionPlanner.ResolveLocalPath(folder, src) is not null
-                && (include is null || include(item)))
+            if (IsLocalMedia(item, folder) && (include is null || include(item)))
             {
                 candidates.Add(item);
             }
@@ -77,7 +75,7 @@ internal static class HtmlMediaLayouts
         var layoutNotes = new List<string>();
         if (width <= 0 || height <= 0)
         {
-            layoutNotes.Add("The size of the page is not known, so the images and the videos are drawn without the layout the page gives them.");
+            layoutNotes.Add("The size of the page is not known, so the images stay drawn by the page and the videos are drawn without the layout the page gives them.");
             return plan with { Notes = [.. notes, .. layoutNotes], LayoutNotes = layoutNotes };
         }
 
@@ -88,7 +86,7 @@ internal static class HtmlMediaLayouts
         }
         catch (HtmlPageException ex)
         {
-            layoutNotes.Add($"The page could not be opened to see where it puts its images and videos, so they are drawn without that layout: {ex.Message}");
+            layoutNotes.Add($"The page could not be opened to see where it puts its images and videos, so the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}");
             return plan with { Notes = [.. notes, .. layoutNotes], LayoutNotes = layoutNotes };
         }
 
@@ -105,7 +103,7 @@ internal static class HtmlMediaLayouts
                 }
                 catch (HtmlPageException ex)
                 {
-                    layoutNotes.Add($"The page could not say where it puts '{item.ClipId}', so it is drawn without that layout: {ex.Message}");
+                    layoutNotes.Add($"The page could not say where it puts '{item.ClipId}', so from that clip on the images stay drawn by the page and the videos are drawn without that layout: {ex.Message}");
                     break;
                 }
 
@@ -120,6 +118,26 @@ internal static class HtmlMediaLayouts
             LayoutNotes = layoutNotes,
         };
     }
+
+    /// <summary>What is said of an image or a video whose element is made without having asked a browser; null for anything else.</summary>
+    public static string? DescribeUnasked(HtmlCompositionPlan plan, HtmlPlannedElement item)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(item);
+        if (!IsLocalMedia(item, Path.GetDirectoryName(plan.Path) ?? string.Empty))
+        {
+            return null;
+        }
+
+        return item.Clip!.Kind == HtmlClipKind.Image
+            ? $"The image '{item.ClipId}' stays drawn by the page: the page was not asked where it puts it."
+            : $"The video '{item.ClipId}' is drawn by Beutl without what the page does to it: the page was not asked where it puts it.";
+    }
+
+    // Whether Beutl can draw the item with an element of its own: an image or a video clip of a file in the composition's folder.
+    private static bool IsLocalMedia(HtmlPlannedElement item, string folder)
+        => item is { Role: HtmlElementRole.Clip, Clip: { Kind: HtmlClipKind.Image or HtmlClipKind.Video, Source: { } source } }
+           && HtmlCompositionPlanner.ResolveLocalPath(folder, source) is not null;
 
     private static HtmlPlannedElement Decide(
         IHtmlPage page,
@@ -144,7 +162,7 @@ internal static class HtmlMediaLayouts
             IReadOnlyList<HtmlClipMeasure>? measured = page.MeasureClips(time, null, [item.ClipId], cancellationToken);
             if (measured is null)
             {
-                // A page that cannot measure says nothing; the element is drawn without the layout, as before.
+                // A page that cannot measure says nothing: an image stays drawn by the page, and a video is drawn without the layout.
                 return item;
             }
 
@@ -232,7 +250,7 @@ internal static class HtmlMediaLayouts
             if (dropped.Count > 0)
             {
                 notes.Add($"The image '{item.ClipId}' stays drawn by the page: {string.Join(", ", dropped)}.");
-                return item with { KeepInPage = true };
+                return item;
             }
 
             return item with { Layout = layout };

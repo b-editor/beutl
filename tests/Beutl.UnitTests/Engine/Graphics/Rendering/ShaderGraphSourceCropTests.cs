@@ -4,6 +4,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Rendering;
 using Beutl.Graphics.Rendering.Cache;
 using Beutl.Graphics.Rendering.Requests;
+using Beutl.Graphics.Shaders;
 using Beutl.Media;
 using Beutl.UnitTests.Engine.Graphics.Backend;
 
@@ -103,5 +104,63 @@ public sealed class ShaderGraphSourceCropTests
                 bitmap.Save(Path.Combine(directory, $"whole-source-crop-{fraction}.png"));
             }
         });
+    }
+
+    // The source's edges at 10.75 and 31.25 cover the pixels 10 and 31 by a quarter.
+    [Test]
+    public void A_second_picture_reaches_the_pixels_the_source_covers_in_part()
+    {
+        VulkanTestEnvironment.EnsureAvailable();
+        VulkanTestEnvironment.InvokeOnRenderThread(() =>
+        {
+            ShaderGraphDescription graph = ShaderGraphBuilder.Build(0, static (builder, _) =>
+            {
+                ShaderImage picture = builder.ExternalImage("picture");
+                ShaderImage output = builder.Image2D("output", builder.Source);
+                builder.Fullscreen("read", ShaderProgram.Fullscreen(new ShaderSource("""
+                    #version 450
+                    layout(binding = 0) uniform sampler2D picture;
+                    layout(location = 0) out vec4 color;
+                    void main() { color = texelFetch(picture, ivec2(gl_FragCoord.xy), 0); }
+                    """)), pass =>
+                {
+                    pass.SampledImage(0, picture);
+                    pass.ColorAttachment(0, output);
+                });
+                return builder.Output(output);
+            });
+            using var root = new TwoPicturesRenderNode(graph);
+            root.AddChild(new RectangleRenderNode(new Rect(10.75f, 4, 20.5f, 10), Brushes.Resource.White, null));
+            root.AddChild(new RectangleRenderNode(new Rect(0, 0, 64, 24), Brushes.Resource.White, null));
+            using RenderTarget target = RenderTarget.Create(64, 24)!;
+            using var canvas = new ImmediateCanvas(target, RenderIntent.Delivery);
+            canvas.Clear();
+            using var renderer = new RenderNodeRenderer(root, new RenderNodeRenderRequest
+            {
+                Intent = RenderIntent.Delivery,
+                TargetDomain = new Rect(0, 0, 64, 24),
+                OutputScale = 1,
+                CacheOptions = RenderCacheOptions.Disabled
+            });
+
+            renderer.Render(canvas);
+
+            using Bitmap bitmap = target.Snapshot();
+            float[] alphas = [.. new[] { 9, 10, 11, 30, 31, 32 }
+                .Select(x => (float)bitmap.GetPixelSpan<Half>()[(8 * 64 + x) * 4 + 3])];
+            Assert.That(alphas, Is.EqualTo(new[] { 0f, 1f, 1f, 1f, 1f, 0f }).Within(0.01f), "alpha at x = 9, 10, 11, 30, 31, 32");
+        });
+    }
+
+    // Runs a graph over its first child, with the second as the picture the graph reads besides it.
+    private sealed class TwoPicturesRenderNode(ShaderGraphDescription graph) : ContainerRenderNode
+    {
+        public override void Process(RenderNodeContext context)
+        {
+            Rect domain = context.TargetDomain!.Value;
+            RenderFragmentHandle[] pictures = [.. context.Inputs
+                .Select(input => input.CanBeUsedAsValueInput ? input : context.Layer([input], domain))];
+            context.Publish(context.ShaderGraph(pictures[0], graph, new[] { pictures[1] }));
+        }
     }
 }

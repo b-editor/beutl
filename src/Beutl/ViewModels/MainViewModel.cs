@@ -63,26 +63,20 @@ public sealed partial class MainViewModel : BasePageViewModel
         string sessionId,
         Action<BeutlApiApplication>? shutdownHandoff,
         Func<TimeSpan, Task>? waitForPackageInstallerIdle = null)
-        : this(new AppRuntime(appServices, sessionId, shutdownHandoff, waitForPackageInstallerIdle), ownSessions: null)
+        : this(new AppRuntime(appServices, sessionId, shutdownHandoff, waitForPackageInstallerIdle))
     {
     }
 
     // app can be the runtime of other windows too, and this window has its own projects on the ledger of them all. The
-    // constructors above make a runtime for this window alone, which shares its projects with the services made beside
-    // it without a registry.
+    // constructors above make a runtime for this window alone.
     internal MainViewModel(AppRuntime app)
-        : this(app, new ProjectSessionRegistry(app.LoadedProjects))
-    {
-    }
-
-    private MainViewModel(AppRuntime app, ProjectSessionRegistry? ownSessions)
     {
         _app = app;
         _beutlClients = app.ApiApplication;
         _objectTemplateService = AppServices.GetRequiredService<ObjectTemplateService>();
         // Composition root: own the editor-session services here and thread the instances
         // down to child view models and services.
-        ProjectSessionRegistry sessions = ownSessions ?? ProjectSessionRegistry.Current;
+        var sessions = new ProjectSessionRegistry(app.LoadedProjects);
         var notifications = new WindowNotificationService(
             () => _editorService?.Window, AppServices.GetRequiredService<INotificationService>());
         Services = new MainWindowServices(AppServices, notifications);
@@ -93,7 +87,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             SharedMediaFolders = AppServices.GetService<SharedMediaFolderService>(),
         };
         IDisposable services = sessions.AddServices(_projectService, _editorService);
-        _ledgerEntries = ownSessions is null ? services : new CompositeDisposable(services, ownSessions);
+        _ledgerEntries = new CompositeDisposable(services, sessions);
         _editorService.ProjectFonts = _projectService.GetFonts;
         _editorService.ActivateLoadedProject = async project => project.Uri is { IsFile: true } uri
             && await _projectService.EnsureSessionAsync(uri.LocalPath) is { } session

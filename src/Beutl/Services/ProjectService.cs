@@ -203,11 +203,6 @@ public sealed partial class ProjectService : IDisposable
             ? session.ProjectFonts
             : Fonts;
 
-    public ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications)
-        : this(configuration, fonts, notifications, ProjectSessionRegistry.Current)
-    {
-    }
-
     // editorService holds the editors of the same projects.
     internal ProjectService(ViewConfig configuration, Media.FontManager fonts, INotificationService notifications,
         EditorService editorService) : this(configuration, fonts, notifications, editorService.Sessions)
@@ -389,15 +384,7 @@ public sealed partial class ProjectService : IDisposable
     internal void CloseAllProjectsOrThrow()
     {
         Task close = CloseAllProjectsAsync(closeProjectsOpenedWhileWaiting: true);
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            while (!close.IsCompleted)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Thread.Sleep(1);
-            }
-        }
-
+        MainViewModel.WaitOnUiThread(close);
         close.GetAwaiter().GetResult();
     }
 

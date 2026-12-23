@@ -92,8 +92,8 @@ public sealed class AgentHostAiToolsTests
     {
         await TestReset.ResetShellAsync();
         var endpoint = new AgentHostEndpoint(
-            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications),
-            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices),
+            new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions),
+            new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions),
             UnavailableAgentAiBackend.Instance,
             AvailablePort(),
             "test-token",
@@ -990,7 +990,7 @@ public sealed class AgentHostAiToolsTests
     {
         await TestReset.ResetShellAsync();
         using var jobs = new AgentAiJobManager();
-        var tools = CreateTools(new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices), jobs, new FakeBackend());
+        var tools = CreateTools(new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions), jobs, new FakeBackend());
 
         ToolResult<AgentAiJobSnapshot> result = await tools.GenerateImage("a lighthouse", waitSeconds: 0);
 

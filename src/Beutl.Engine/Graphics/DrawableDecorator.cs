@@ -8,7 +8,7 @@ namespace Beutl.Graphics;
 
 // Drawable継承しているが、Drawableのメソッドは使っていない
 [Display(Name = nameof(GraphicsStrings.DrawableDecorator), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class DrawableDecorator : Drawable, IFlowInputOperator
+public sealed partial class DrawableDecorator : Drawable, IFlowInputOperator, INestedInputs
 {
     public DrawableDecorator()
     {
@@ -19,6 +19,8 @@ public sealed partial class DrawableDecorator : Drawable, IFlowInputOperator
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.Children), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<Drawable> Children { get; } = Property.CreateList<Drawable>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Children;
 
     FlowInputKind IFlowInputOperator.RequiredInput => FlowInputKind.Drawable;
 

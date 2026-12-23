@@ -7,6 +7,7 @@ using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Html;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -66,6 +67,12 @@ public sealed class HtmlCompositionTimelineTests
     [AvaloniaTest]
     public async Task A_dropped_composition_puts_its_clips_on_the_timeline_as_elements_and_one_undo_takes_them_back()
     {
+        // An image is Beutl's own element only where a browser says where the page puts it, and the headless application has none.
+        Directory.CreateDirectory(Path.Combine(_folder, "media"));
+        WritePicture(Path.Combine(_folder, "media", "logo.png"));
+        IHtmlPageProvider? previous = TestShell.Decoders.HtmlPages;
+        TestShell.Decoders.HtmlPages = new InPlaceBrowser();
+        using IDisposable restore = System.Reactive.Disposables.Disposable.Create(() => TestShell.Decoders.HtmlPages = previous);
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("html-composition");
         editor.Scene.Duration.Value = MediaTime.FromSeconds(10);
@@ -210,7 +217,7 @@ public sealed class HtmlCompositionTimelineTests
 
     private static void WritePicture(string path)
     {
-        using var bitmap = new SKBitmap(64, 36);
+        using var bitmap = new SKBitmap(InPlaceBrowser.PictureWidth, InPlaceBrowser.PictureHeight);
         bitmap.Erase(new SKColor(0x20, 0x90, 0xd0));
         using SKData data = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 100);
         File.WriteAllBytes(path, data.ToArray());
@@ -235,5 +242,43 @@ public sealed class HtmlCompositionTimelineTests
         writer.Write("data"u8);
         writer.Write(bytes);
         writer.Write(new byte[bytes]);
+    }
+
+    // Puts every image where Beutl draws it by itself: at the size of the picture that this test writes, in the middle of the page. What
+    // it draws of a page is nothing.
+    private sealed class InPlaceBrowser : IHtmlPageProvider
+    {
+        public const int PictureWidth = 64;
+        public const int PictureHeight = 36;
+
+        public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken) => new Page(request);
+
+        private sealed class Page(HtmlPageRequest request) : IHtmlPage
+        {
+            public bool HasFrameContract => false;
+
+            public double? Duration => null;
+
+            public Beutl.Media.Bitmap Render(double seconds, string? variablesJson, CancellationToken cancellationToken)
+                => new(
+                    (int)(request.Width * request.DeviceScaleFactor), (int)(request.Height * request.DeviceScaleFactor),
+                    Beutl.Media.BitmapColorType.Bgra8888, Beutl.Media.BitmapAlphaType.Premul, Beutl.Media.BitmapColorSpace.Srgb);
+
+            public IReadOnlyList<HtmlClipMeasure>? MeasureClips(
+                double seconds, string? variablesJson, IReadOnlyList<string> clipIds, CancellationToken cancellationToken)
+            {
+                double x = (request.Width - PictureWidth) / 2d, y = (request.Height - PictureHeight) / 2d;
+                return
+                [
+                    .. clipIds.Select(id => new HtmlClipMeasure(
+                        id, true, "img", true, [x, y, PictureWidth, PictureHeight], [1, 0, 0, 1, x, y], [0, 0, PictureWidth, PictureHeight],
+                        "fill", "50% 50%", 1, PictureWidth, PictureHeight, [])),
+                ];
+            }
+
+            public void Dispose()
+            {
+            }
+        }
     }
 }

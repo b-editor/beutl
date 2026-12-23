@@ -15,6 +15,7 @@ using Beutl.Animation.Easings;
 using Beutl.Api.Services;
 using Beutl.Composition;
 using Beutl.Controls.PropertyEditors;
+using Beutl.Editor;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PathEditorTab;
@@ -1292,6 +1293,132 @@ public class PathEditorInteractionTests
             Assert.That(position.X, Is.InRange(30, editor.View.Bounds.Width - 30));
             Assert.That(position.Y, Is.InRange(30, editor.View.Bounds.Height - 30));
         }
+    }
+
+    [AvaloniaTest]
+    [TestCase("Escape")]
+    [TestCase("Undo")]
+    [TestCase("Release")]
+    public async Task A_header_drag_of_the_selection_position_is_one_gesture(string end)
+    {
+        using PointerLockScope pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        using var editor = await Fixture.Create();
+        // The window reads the pointer lock setting through this.
+        Beutl.Controls.ControlConfiguration.SetConfiguration(editor.Window, TestShell.Configuration);
+        HistoryManager history = editor.Editor.HistoryManager;
+        editor.Click(80, 100);
+        editor.Click(180, 100, RawInputModifiers.Shift);
+        // An earlier edit, which an Undo during the drag must keep.
+        editor.Key(Key.Right);
+        string before = CoreSerializer.SerializeToJsonObject(editor.Figure).ToJsonString();
+        int undoCount = history.UndoCount;
+        var header = editor.View.FindControl<Vector2Editor<float>>("PointPosition")!
+            .GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>()
+            .Single(t => t.Name == "PART_HeaderFirstTextBlock");
+        HeadlessTestHelpers.Render(2);
+        Point start = header.TranslatePoint(new(header.Bounds.Width / 2, header.Bounds.Height / 2), editor.Window)!.Value;
+        editor.Window.MouseDown(start, MouseButton.Left);
+        editor.Window.MouseMove(start + new Point(40, 0), RawInputModifiers.LeftMouseButton);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(CoreSerializer.SerializeToJsonObject(editor.Figure).ToJsonString(), Is.Not.EqualTo(before),
+            "precondition: the drag moved the points");
+
+        if (end == "Escape")
+            editor.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.None, null);
+        else if (end == "Undo")
+            await editor.Editor.UndoAsync();
+        if (end != "Release")
+        {
+            // A cancelled drag is over: the pointer moving on writes nothing.
+            editor.Window.MouseMove(start + new Point(80, 0), RawInputModifiers.LeftMouseButton);
+        }
+
+        editor.Window.MouseUp(start + new Point(80, 0), MouseButton.Left);
+        HeadlessTestHelpers.Render(3);
+
+        if (end == "Release")
+        {
+            Assert.That(history.UndoCount, Is.EqualTo(undoCount + 1), "The drag is one entry.");
+            await editor.Editor.UndoAsync();
+            HeadlessTestHelpers.Render(3);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(CoreSerializer.SerializeToJsonObject(editor.Figure).ToJsonString(), Is.EqualTo(before));
+            Assert.That(history.UndoCount, Is.EqualTo(undoCount));
+            Assert.That(editor.Selected, Has.Length.EqualTo(2), "The points stay selected.");
+            // A cancel shows the reverted position in the box.
+            if (end != "Release")
+                Assert.That(editor.View.FindControl<Vector2Editor<float>>("PointPosition")!.FirstValue, Is.EqualTo(131));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_selection_position_follows_changes_it_did_not_make()
+    {
+        using var editor = await Fixture.Create();
+        HistoryManager history = editor.Editor.HistoryManager;
+        editor.Click(80, 100);
+        editor.Click(180, 100, RawInputModifiers.Shift);
+        var box = editor.View.FindControl<Vector2Editor<float>>("PointPosition")!;
+        var first = (LineSegment)editor.Figure.Segments[0];
+        Task Shows(float x, string change) => HeadlessTestHelpers.WaitUntilAsync(
+            () => box.FirstValue == x, message: $"The box shows {box.FirstValue}, not {x}, after {change}.");
+        await Shows(130, "the selection");
+
+        // As another tab's property editor records it.
+        first.Point.Value = new BtlPoint(60, 100);
+        history.Commit();
+        await Shows(120, "an edit made elsewhere");
+        await editor.Editor.UndoAsync();
+        await Shows(130, "Undo");
+        await editor.Editor.RedoAsync();
+        await Shows(120, "Redo");
+
+        first.Point.SetKeyFrameAnimation(new KeyFrameAnimation<BtlPoint>
+        {
+            KeyFrames =
+            {
+                new KeyFrame<BtlPoint> { Value = { Value = new(60, 100) }, KeyTime = { Value = MediaTime.Zero } },
+                new KeyFrame<BtlPoint> { Value = { Value = new(0, 100) }, KeyTime = { Value = MediaTime.FromSeconds(2) } },
+            },
+        });
+        history.Commit();
+        ((IEditorClock)editor.Editor.GetService(typeof(IEditorClock))!).Seek(MediaTime.FromSeconds(2));
+        await Shows(90, "a key frame moved the point");
+    }
+
+    // The renders that the typed digits cause read the box back while it is being typed in.
+    [AvaloniaTest]
+    public async Task Typing_a_selection_position_is_not_rewritten_by_the_renders_it_causes()
+    {
+        using var editor = await Fixture.Create();
+        editor.Click(80, 100);
+        editor.Click(180, 100, RawInputModifiers.Shift);
+        var box = editor.View.FindControl<Vector2Editor<float>>("PointPosition")!;
+        TextBox text = box.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "PART_InnerFirstTextBox");
+        HeadlessTestHelpers.Render(2);
+        text.Focus();
+        text.SelectAll();
+
+        foreach (string typed in new[] { "1", "5", ".", "2", "5" })
+        {
+            editor.Window.KeyTextInput(typed);
+            for (int i = 0; i < 3; i++)
+            {
+                HeadlessTestHelpers.Render();
+                await Beutl.Graphics.Rendering.RenderThread.Dispatcher.InvokeAsync(static () => { });
+            }
+
+            HeadlessTestHelpers.Render();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(text.Text, Is.EqualTo("15.25"));
+            Assert.That(((LineSegment)editor.Figure.Segments[0]).Point.Value.X, Is.EqualTo(15.25f - 50));
+        });
     }
 
     [AvaloniaTest]

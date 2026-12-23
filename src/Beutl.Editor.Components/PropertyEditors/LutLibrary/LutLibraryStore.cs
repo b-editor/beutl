@@ -309,10 +309,8 @@ internal sealed class LutLibraryStore
                 };
             }
 
-            string json = JsonSerializer.Serialize(settings, s_jsonOptions);
-            string temporary = SettingsPath + ".tmp";
-            File.WriteAllText(temporary, json);
-            File.Move(temporary, SettingsPath, overwrite: true);
+            JsonHelper.WriteAtomically(
+                SettingsPath, writer => JsonSerializer.Serialize(writer, settings, s_jsonOptions), journal: false);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {

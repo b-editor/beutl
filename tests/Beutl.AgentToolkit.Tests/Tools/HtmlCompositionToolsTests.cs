@@ -249,4 +249,27 @@ public sealed class HtmlCompositionToolsTests
         ToolResult<ReloadFromDiskResponse> again = new EditTools(_manager).ReloadFromDisk();
         Assert.That(again.Value!.Compositions, Is.Null, "what has been told is not told twice");
     }
+
+    [Test]
+    public void Reload_from_disk_leaves_an_image_the_composition_gains_drawn_by_the_page_and_says_so()
+    {
+        Place();
+        _session.Save(skipConflictCheck: false);
+        File.WriteAllBytes(Path.Combine(_root, "owl.png"), []);
+        File.WriteAllText(_file, Composition.Replace(
+            "</div>", """<img id="owl" class="clip" src="owl.png" data-start="1" data-duration="3" data-track-index="3"></div>"""));
+
+        ToolResult<ReloadFromDiskResponse> result = new EditTools(_manager).ReloadFromDisk();
+
+        Assert.That(result.IsSuccess, Is.True, result.Error?.Message);
+        ReloadedComposition composition = result.Value!.Compositions!.Single();
+        Element owl = Named("owl");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(composition.Added, Is.EqualTo(new[] { "owl" }));
+            Assert.That(owl.Objects.OfType<SourceImage>(), Is.Empty, "Beutl's own image would be drawn in the middle of the scene");
+            Assert.That(owl.Objects.OfType<HtmlClip>().Single().ClipId.Value, Is.EqualTo("owl"));
+            Assert.That(composition.Notes, Has.Some.Contain("'owl' stays drawn by the page"));
+        }
+    }
 }

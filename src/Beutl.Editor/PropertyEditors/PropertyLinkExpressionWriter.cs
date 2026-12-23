@@ -1,11 +1,8 @@
 ﻿using System.Diagnostics.CodeAnalysis;
-using Beutl.Animation;
-using Beutl.Animation.Easings;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Language;
 using Beutl.ProjectSystem;
-using Beutl.PropertyAdapters;
 
 namespace Beutl.Editor.PropertyEditors;
 
@@ -58,16 +55,10 @@ internal sealed class PropertyLinkExpressionWriter<TValue> : PropertyLinkExpress
             return false;
         }
 
-        // CanReplace(null, [value, animation]): the kept value and animation must not still hold what could not be
-        // loaded, or the element stays protected and saving drops the link.
+        // The kept value and animation must not still hold what could not be loaded, or the element stays protected
+        // and saving drops the link.
         object? animation = (_adapter as IAnimatablePropertyAdapter)?.Animation;
-        bool canReplace = ElementEditability.CanRepair(_element, null, _scene)
-                          || ElementEditability.CanRepairDroppedValue(_element, _adapter.GetEngineProperty(), _scene)
-                          || (_adapter is EnginePropertyAdapter<Easing> { Object: KeyFrame keyFrame }
-                              && ElementEditability.CanRepair(_element, keyFrame, _scene));
-        if (canReplace
-            && !(_element is { IsRecoveryProtected: true }
-                 && SceneRecovery.HoldsRecoveryBlocker(new object?[] { _adapter.GetValue(), animation })))
+        if (ElementEditability.CanReplace(_element, null, new object?[] { _adapter.GetValue(), animation }, _adapter, _scene))
         {
             error = null;
             return true;

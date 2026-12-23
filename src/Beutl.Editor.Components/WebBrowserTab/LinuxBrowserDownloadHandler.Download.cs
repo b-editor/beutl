@@ -81,30 +81,16 @@ internal sealed partial class LinuxBrowserDownloadHandler
             CancellationToken cancellationToken)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (_saving) throw new InvalidOperationException("The native response can only be saved once.");
-            _saving = true;
-            _progress = progress;
-            (string stagingDirectory, string temporaryPath) = BrowserMediaDownload.CreateStagingPaths(directory);
-            try
+            return await BrowserMediaDownload.SaveStagedAsync(ref _saving, directory, async temporaryPath =>
             {
-                Directory.CreateDirectory(stagingDirectory);
-                using (cancellationToken.Register(Dispose))
+                _progress = progress;
+                await OnGlibAsync(() =>
                 {
-                    await OnGlibAsync(() =>
-                    {
-                        if (!IsDisposed) _owner._api.SetDestination(_download, temporaryPath);
-                    });
-                    await _finished.Task.WaitAsync(cancellationToken);
-                }
+                    if (!IsDisposed) _owner._api.SetDestination(_download, temporaryPath);
+                });
+                await _finished.Task.WaitAsync(cancellationToken);
                 return BrowserMediaDownload.PublishGeneratedFile(temporaryPath, directory, _fileName!, cancellationToken);
-            }
-            finally
-            {
-                Dispose();
-                // WebKit may still hold a canceled file; a failed cleanup must not hide the result.
-                try { Directory.Delete(stagingDirectory, true); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            }
+            }, Dispose, Dispose, cancellationToken);
         }
 
         public void Dispose()

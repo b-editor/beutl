@@ -223,13 +223,8 @@ public sealed class GraphSnapshot : IDisposable
             _resources[i] = resource;
             _resourceCount++;
 
-            _contexts[i] = new GraphCompositionContext(context.Time)
-            {
-                Resource = resource,
-                Snapshot = this,
-                DisableResourceShare = context.DisableResourceShare,
-                Conditions = context.Conditions,
-            };
+            _contexts[i] = new GraphCompositionContext(context.Time) { Resource = resource, Snapshot = this };
+            _contexts[i].Inherit(context);
         }
 
         return nodeToResourceIndex;
@@ -354,11 +349,9 @@ public sealed class GraphSnapshot : IDisposable
     {
         foreach (var ctx in _contexts)
         {
-            ctx.Time = context.Time;
-            ctx.DisplayTime = context.DisplayTime;
-            ctx.DisableResourceShare = context.DisableResourceShare;
-            ctx.Conditions = context.Conditions;
-            ctx.LoopStep = (context as GraphCompositionContext)?.LoopStep;
+            ctx.Inherit(context);
+            ctx.Outer = context as GraphCompositionContext;
+            ctx.LoopStep = ctx.Outer?.LoopStep;
 
             LoadAnimatedValues(ctx.Resource, ctx.Time);
 

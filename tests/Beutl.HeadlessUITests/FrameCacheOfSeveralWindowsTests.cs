@@ -204,7 +204,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
         var editorService = new EditorService(
             new Beutl.Api.Services.ExtensionProvider(new ExtensionConfig()),
             (_, _) => { },
-            TestShell.CreateEditorServices().Add<GlobalConfiguration>(() => TestShell.Configuration));
+            TestShell.CreateEditorServices().Add<GlobalConfiguration>(() => TestShell.Configuration), TestShell.Sessions);
 
         FrameCacheBudget budget = editorService.FrameCacheBudget;
 

@@ -8,6 +8,7 @@
 
 - **.NET SDK** — [`global.json`](../../../global.json) 中固定了 `11.0.100` 或更新的版本（`rollForward: latestFeature`）。请安装对应的 SDK，使构建解析到与 CI 相同的版本。
 - **Git**，并且能够推送功能分支。
+- 构建应用需要 `PATH` 中有 **Node.js 24** 或更新版本，以及 **pnpm** 或 **npm**（参见[外部代理运行时](../../development/external-agents.md)）。
 - FFmpeg **不是**构建的前提条件：它作为独立的 `Beutl.FFmpegWorker` 进程运行、通过 IPC 访问，并在运行时安装。
 
 Beutl 同时以 `net11.0` 和 `net11.0-windows` 为目标框架。仅限 Windows 的目标在 Windows 上构建；在 Linux/macOS 上，如果只需要单一框架，请使用 `-f net11.0`。

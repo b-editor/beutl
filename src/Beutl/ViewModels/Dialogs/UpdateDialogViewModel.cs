@@ -202,7 +202,7 @@ public class UpdateDialogViewModel
             if (await CreateInstallerLaunchAsync(relaunch: false) is not { } startInstaller)
                 return false;
 
-            // The update can be canceled while the script is written, and Cancel had nothing to clear yet.
+            // The update can be canceled while the script is written.
             if (_cts.IsCancellationRequested)
                 return false;
 
@@ -960,10 +960,6 @@ public class UpdateDialogViewModel
         if (_cts.IsCancellationRequested) return;
         _logger.LogInformation("Canceling update process");
         _cts.Cancel();
-        if (_installOnQuit)
-        {
-            _runtime?.SetUpdateOnQuit(null);
-        }
 
         if (Phase.Value is AppUpdatePhase.Preparing or AppUpdatePhase.Ready or AppUpdatePhase.Installing or AppUpdatePhase.Failed)
         {

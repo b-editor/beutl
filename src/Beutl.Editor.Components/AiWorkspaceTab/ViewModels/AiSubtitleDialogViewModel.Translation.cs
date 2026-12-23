@@ -32,9 +32,8 @@ public sealed partial class AiSubtitleDialogViewModel
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = job.Link(requestCts.Token);
-            CancellationToken requestToken = cancellation.Token;
+            using var job = account = new AiAccountJobScope(_requestRecoveryContext, requestCts.Token);
+            CancellationToken requestToken = job.Token;
             if (!IsCurrentCaptionDraftScope(draftScopeRevision))
                 return;
 
