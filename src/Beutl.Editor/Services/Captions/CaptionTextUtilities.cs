@@ -22,8 +22,7 @@ internal static class CaptionTextUtilities
     private static IEnumerable<TextBlock> FindTextBlocks(EngineObject value) => value switch
     {
         TextBlock text => [text],
-        DrawableGroup group => group.Children.SelectMany(FindTextBlocks),
-        DrawableDecorator decorator => decorator.Children.SelectMany(FindTextBlocks),
+        INestedInputs container => container.NestedInputs.SelectMany(FindTextBlocks),
         _ => [],
     };
 

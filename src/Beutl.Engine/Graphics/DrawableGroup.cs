@@ -9,7 +9,7 @@ using Beutl.Media;
 namespace Beutl.Graphics;
 
 [Display(Name = nameof(GraphicsStrings.Group), ResourceType = typeof(GraphicsStrings))]
-public sealed partial class DrawableGroup : Drawable, IFlowInputOperator
+public sealed partial class DrawableGroup : Drawable, IFlowInputOperator, INestedInputs
 {
     public DrawableGroup()
     {
@@ -20,6 +20,8 @@ public sealed partial class DrawableGroup : Drawable, IFlowInputOperator
     [SuppressResourceClassGeneration]
     [Display(Name = nameof(GraphicsStrings.Children), ResourceType = typeof(GraphicsStrings))]
     public IListProperty<Drawable> Children { get; } = Property.CreateList<Drawable>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Children;
 
     FlowInputKind IFlowInputOperator.RequiredInput => FlowInputKind.Drawable;
 

@@ -234,6 +234,20 @@ public class CutDetectionTests
         Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
     }
 
+    // A 3D scene draws the drawables on its cards, so a controller there retimes the video as well.
+    [Test]
+    public void CanAnalyze_WithAnEnabledTimeControllerOnACardIn3DScene_IsFalse()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-controller-card");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        element.Objects.Add(new Scene3D
+        {
+            Objects = { new Group3D { Children = { new DrawableObject3D { Children = { new DrawableTimeController() } } } } }
+        });
+
+        Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
+    }
+
     [Test]
     public void CanAnalyze_WithADisabledTimeController_IsTrue()
     {
