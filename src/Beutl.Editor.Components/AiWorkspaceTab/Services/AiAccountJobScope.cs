@@ -19,9 +19,9 @@ internal sealed class AiAccountJobScope : IDisposable
 
     public AiAccountJobScope(AiRequestRecoveryContext? context, CancellationToken cancellationToken = default)
     {
-        _jobCancellation = Link(cancellationToken);
         _context = context;
         _identity = context?.GetRequiredIdentity();
+        _jobCancellation = Link(cancellationToken);
         if (context is not null)
         {
             context.IdentityChanged += OnIdentityChanged;
@@ -77,12 +77,13 @@ internal sealed class AiAccountJobScope : IDisposable
     {
         if (_context is not null)
             _context.IdentityChanged -= OnIdentityChanged;
+        // Outside the lock, since it waits for a cancellation callback that is running.
+        _jobCancellation.Dispose();
         lock (_gate)
         {
             if (_disposed)
                 return;
             _disposed = true;
-            _jobCancellation.Dispose();
             if (_cancelling is null)
                 _identityCancellation.Dispose();
             else
