@@ -91,6 +91,10 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             watcher,
             _ => countingRunner);
 
+        // Windows can report what the commit wrote only after the watcher has started.
+        if (OperatingSystem.IsWindows())
+            await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
+        int callsBefore = countingRunner.StatusCallCount;
         await File.WriteAllTextAsync(siblingFile, "sibling change\n");
         await File.WriteAllTextAsync(siblingRuleFile, "*.tmp\n");
         await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
@@ -106,7 +110,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         {
             Assert.That(
                 callsAfterSiblingChange,
-                Is.Zero,
+                Is.EqualTo(callsBefore),
                 "Sibling writes and sibling rule files outside ProjectRoot must not refresh project status.");
             Assert.That(
                 countingRunner.StatusCallCount,
@@ -331,7 +335,8 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             watcher.EnableRaisingEvents = true;
         }
 
-        // The repository watcher ignores .tmp names, and Git ignores empty directories.
+        // A write burst can overflow the buffer of a watcher on Windows, which then drops events, so a marker that does not
+        // arrive is sent again.
         public async Task WaitForDeliveryAsync(TimeSpan timeout)
         {
             FileSystemWatcher[] watchers;
@@ -340,21 +345,26 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
                 watchers = [.. _watchers];
             }
 
-            var seen = new List<Task>();
-            foreach (FileSystemWatcher watcher in watchers)
+            using var limit = new CancellationTokenSource(timeout);
+            await Task.WhenAll(watchers.Select(watcher => SendMarkersAsync(watcher, limit.Token)));
+        }
+
+        // The repository watcher ignores .tmp names, and Git ignores empty directories.
+        private async Task SendMarkersAsync(FileSystemWatcher watcher, CancellationToken cancellationToken)
+        {
+            var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            while (!seen.Task.IsCompleted)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 string name = $"barrier-{Guid.NewGuid():N}.tmp";
-                var marker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 lock (_gate)
                 {
-                    _markers[name] = (watcher, marker);
+                    _markers[name] = (watcher, seen);
                 }
 
                 Directory.CreateDirectory(Path.Combine(watcher.Path, name));
-                seen.Add(marker.Task);
+                await Task.WhenAny(seen.Task, Task.Delay(TimeSpan.FromSeconds(2), cancellationToken));
             }
-
-            await Task.WhenAll(seen).WaitAsync(timeout);
         }
 
         private void OnCreated(object sender, FileSystemEventArgs e)

@@ -38,7 +38,7 @@ public class FFmpegReaderProxyAudioBufferTests
         }
         finally
         {
-            File.Delete(path);
+            TestFolders.DeleteFile(path);
         }
     }
 

@@ -395,7 +395,8 @@ public sealed class PuppetPinLinkRowTests
 
             int deleteRequests = 0;
             pinRow.DeleteRequested += (_, _) => deleteRequests++;
-            Button deleteButton = host.GetVisualDescendants().OfType<Button>().Single();
+            // The text box may bring buttons of its own scroll bars.
+            Button deleteButton = host.GetVisualDescendants().OfType<Button>().Single(button => button is not RepeatButton);
             deleteButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Multiple(() =>
             {

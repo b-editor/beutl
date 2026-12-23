@@ -73,7 +73,7 @@ public sealed class SharedMediaMissingMediaTests
             if (repositoryService is not null)
                 repositoryService.PullAttemptedForTesting = null;
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -135,7 +135,7 @@ public sealed class SharedMediaMissingMediaTests
             if (repositoryService is not null)
                 repositoryService.PullAttemptedForTesting = null;
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -190,7 +190,7 @@ public sealed class SharedMediaMissingMediaTests
             configuration.EditorConfig.SharedMediaFolders.Remove("plain");
             configuration.EditorConfig.SharedMediaFolders.Remove("absent");
             configuration.EditorConfig.SharedMediaFolders.Remove("nested");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -301,7 +301,7 @@ public sealed class SharedMediaMissingMediaTests
                 repositoryService.PullAttemptedForTesting = null;
             await TestReset.ResetShellAsync();
             configuration.EditorConfig.SharedMediaFolders.Remove("team");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -361,7 +361,7 @@ public sealed class SharedMediaMissingMediaTests
                 repositoryService.PullAttemptedForTesting = null;
             await TestReset.ResetShellAsync();
             configuration.EditorConfig.SharedMediaFolders.Remove("team");
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 

@@ -146,7 +146,7 @@ public sealed class SharedMediaFolderNoticeTests
             window?.Close();
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 
@@ -163,6 +163,12 @@ public sealed class SharedMediaFolderNoticeTests
         {
             lock (arrived)
                 arrived.Add(e);
+        }
+
+        bool HasArrived()
+        {
+            lock (arrived)
+                return arrived.Count > 0;
         }
 
         try
@@ -219,9 +225,11 @@ public sealed class SharedMediaFolderNoticeTests
 
                 NotificationAction chosenItem = items[destinations.Count - 1];
                 chosenItem.Callback();
+                // The notice can close before the arrival is announced.
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => File.Exists(Path.Combine(chosen, "logo.png"))
-                        && folderNotice.CancellationToken.IsCancellationRequested,
+                        && folderNotice.CancellationToken.IsCancellationRequested
+                        && HasArrived(),
                     TimeSpan.FromSeconds(30),
                     "The folder did not download to the chosen destination.");
                 SharedMediaFolderArrivedEventArgs[] arrival;
@@ -333,7 +341,7 @@ public sealed class SharedMediaFolderNoticeTests
             window?.Close();
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 
@@ -402,7 +410,7 @@ public sealed class SharedMediaFolderNoticeTests
         {
             configuration.EditorConfig.SharedMediaFolders.Remove("footage");
             await TestReset.ResetShellAsync();
-            if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+            if (Directory.Exists(work)) TestFolders.Delete(work);
         }
     }
 

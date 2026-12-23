@@ -1,4 +1,5 @@
 ﻿#if !WITHOUT_MEDIA_FOUNDATION
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Reactive.Linq;
 using System.Runtime.Versioning;
@@ -44,8 +45,8 @@ public sealed class MFEncoderSettingsTests
         TestGpu.RequireAnyDevice();
         var editor = await TestShell.OpenNewSceneEditorAsync("mf-preflight", 64, 48);
         editor.Scene.Duration.Value = MediaTime.FromSeconds(0.2);
-        var videoProbe = new ExportPassProbe { Target = CompositionTarget.Graphics };
-        var audioProbe = new ExportPassProbe { Target = CompositionTarget.Audio };
+        var videoProbe = new ExportPassProbe { Target = { Value = CompositionTarget.Graphics } };
+        var audioProbe = new ExportPassProbe { Target = { Value = CompositionTarget.Audio } };
         await TestShell.AddElementAsync(editor, () => videoProbe, MediaTime.Zero, editor.Scene.Duration.Value);
         await TestShell.AddElementAsync(editor, () => audioProbe, MediaTime.Zero, editor.Scene.Duration.Value);
         string missingPath = Path.Combine(TestShell.ProjectRoot(editor), missingVideo == true ? "missing.mov" : "missing.wav");
@@ -230,12 +231,16 @@ public sealed class MFEncoderSettingsTests
     }
 }
 
+// Counts by id, because an export evaluates a copy of the scene, whose objects keep theirs.
 internal sealed partial class ExportPassProbe : EngineObject, IFlowOperator
 {
-    private int _evaluationCount;
-    public CompositionTarget Target { get; init; }
-    public int EvaluationCount => Volatile.Read(ref _evaluationCount);
-    public override CompositionTarget GetCompositionTarget() => Target;
+    private static readonly ConcurrentDictionary<Guid, int> s_evaluations = new();
+
+    public ExportPassProbe() => ScanProperties<ExportPassProbe>();
+
+    public IProperty<CompositionTarget> Target { get; } = Property.CreateValue(CompositionTarget.Graphics);
+    public int EvaluationCount => s_evaluations.GetValueOrDefault(Id.Value);
+    public override CompositionTarget GetCompositionTarget() => Target.Value;
 
     public partial class Resource
     {
@@ -243,7 +248,7 @@ internal sealed partial class ExportPassProbe : EngineObject, IFlowOperator
         {
             // Final export uses its own resources; live preview must not affect these counts.
             if (context.DisableResourceShare)
-                Interlocked.Increment(ref obj._evaluationCount);
+                s_evaluations.AddOrUpdate(obj.Id.Value, 1, (_, count) => count + 1);
         }
     }
 }

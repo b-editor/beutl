@@ -40,7 +40,9 @@ internal static class TestExtensionPackages
                 name,
                 [CSharpSyntaxTree.ParseText(source)],
                 [
-                    .. Directory.GetFiles(runtimeDirectory, "System.*.dll").Select(file => MetadataReference.CreateFromFile(file)),
+                    // Windows keeps native libraries, such as System.IO.Compression.Native.dll, beside the managed ones.
+                    .. Directory.GetFiles(runtimeDirectory, "System.*.dll").Where(file => !file.EndsWith(".Native.dll", StringComparison.Ordinal))
+                        .Select(file => MetadataReference.CreateFromFile(file)),
                     MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
                     MetadataReference.CreateFromFile(typeof(Beutl.Extensibility.McpToolExtension).Assembly.Location),
                     .. references.Select(reference => MetadataReference.CreateFromFile(reference))

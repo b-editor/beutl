@@ -1322,11 +1322,12 @@ public class WebBrowserDownloadTests
         Dispatcher.UIThread.RunJobs();
         Assert.That(pending, Has.Count.EqualTo(1));
 
-        // The queued file waits in the notification and stays there when the page finishes loading again.
+        // The queued file waits in the notification and stays there when the page finishes loading again. On Windows the
+        // start of a load is always the page's own, never a frame's, so the file is held back until the page has loaded.
         view.OnNavigationStarted(null, new WebViewNavigationStartingEventArgs { Request = initial });
         pending[0].SetResult(null);
         Dispatcher.UIThread.RunJobs();
-        Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.True);
+        Assert.That(view.FindControl<Button>("ConfirmPageDownloadButton")!.IsVisible, Is.EqualTo(!OperatingSystem.IsWindows()));
         view.OnNavigationCompleted(null, new WebViewNavigationCompletedEventArgs { Request = initial, IsSuccess = true });
         Dispatcher.UIThread.RunJobs();
         Assert.That(pending, Has.Count.EqualTo(1));

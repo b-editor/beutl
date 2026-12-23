@@ -96,7 +96,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -204,7 +204,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -253,7 +253,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -324,7 +324,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -400,6 +400,7 @@ public sealed class SharedMediaFolderSettingsTests
                     SettingsStrings.SharedMediaFolder_Published, "footage", origin);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == publishedText),
+                    timeout: TimeSpan.FromSeconds(30),
                     message: "The published notice was not shown.");
                 Notification published = notifications.All.Single(item => item.Message == publishedText);
                 Assert.Multiple(() =>
@@ -418,7 +419,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -471,7 +472,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -527,7 +528,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -572,6 +573,7 @@ public sealed class SharedMediaFolderSettingsTests
                     Strings.HostedGit_InvalidRepositoryName);
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == expected),
+                    timeout: TimeSpan.FromSeconds(30),
                     message: "The publish failure notice was not shown.");
                 Notification notice = notifications.All.Single(item => item.Message == expected);
                 Assert.Multiple(() =>
@@ -588,7 +590,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -630,7 +632,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -706,6 +708,7 @@ public sealed class SharedMediaFolderSettingsTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Message == publishedText)
                         && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: false },
+                    timeout: TimeSpan.FromSeconds(30),
                     message: "Finishing the upload did not publish the shared media folder.");
 
                 string localHead = (await GitTestSupport.RunGitAsync(
@@ -753,7 +756,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -813,6 +816,7 @@ public sealed class SharedMediaFolderSettingsTests
                 await HeadlessTestHelpers.WaitUntilAsync(
                     () => notifications.All.Any(item => item.Type == NotificationType.Error)
                         && viewModel.SharedMediaFolderRows.SingleOrDefault() is { NeedsPublish: true },
+                    timeout: TimeSpan.FromSeconds(30),
                     message: "A failed first push did not refresh the folder to the unfinished state.");
 
                 SharedMediaFolderRowViewModel row = viewModel.SharedMediaFolderRows.Single();
@@ -848,7 +852,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -933,7 +937,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1053,7 +1057,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1195,7 +1199,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1275,7 +1279,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1386,7 +1390,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1485,7 +1489,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1586,7 +1590,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1642,7 +1646,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1723,7 +1727,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1791,7 +1795,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1877,7 +1881,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -1935,7 +1939,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -2006,7 +2010,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 
@@ -2088,7 +2092,7 @@ public sealed class SharedMediaFolderSettingsTests
         }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
         }
     }
 

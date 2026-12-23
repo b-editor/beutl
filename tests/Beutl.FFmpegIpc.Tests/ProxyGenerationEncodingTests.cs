@@ -50,7 +50,7 @@ public sealed class ProxyGenerationEncodingTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 
@@ -140,7 +140,7 @@ public sealed class ProxyGenerationEncodingTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 
@@ -245,7 +245,7 @@ public sealed class ProxyGenerationEncodingTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            TestFolders.Delete(root);
         }
     }
 

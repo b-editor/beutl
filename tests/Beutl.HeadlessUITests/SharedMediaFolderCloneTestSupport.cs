@@ -84,7 +84,7 @@ internal static class SharedMediaFolderCloneTestSupport
         File.WriteAllText(projectPath, json.ToJsonString());
 
         if (!keepFolder)
-            Directory.Delete(footage, recursive: true);
+            TestFolders.Delete(footage);
         await service.RefreshRemotesAsync(CancellationToken.None);
 
         await TestShell.Project.OpenProject(projectPath);
@@ -126,6 +126,6 @@ internal static class SharedMediaFolderCloneTestSupport
         TestShell.Configuration.EditorConfig.SharedMediaFolders.Remove("footage");
         await Service.RefreshRemotesAsync(CancellationToken.None);
         if (Directory.Exists(work))
-            Directory.Delete(work, recursive: true);
+            TestFolders.Delete(work);
     }
 }

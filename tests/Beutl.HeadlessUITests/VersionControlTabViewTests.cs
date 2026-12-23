@@ -261,8 +261,8 @@ public class VersionControlTabViewTests
     {
         await using RealGitScope git = await RealGitScope.StartAsync();
         var window = new Window { Width = 420, Height = 120 };
-        string? gitDirectory = null;
-        string? disabledGitDirectory = null;
+        string gitConfig = "";
+        string? savedConfig = null;
 
         try
         {
@@ -279,11 +279,10 @@ public class VersionControlTabViewTests
 
             IProjectVersionControlService service =
                 TestShell.VersionControl.CurrentService!;
-            gitDirectory = Path.Combine(service.Repository!.RepoRoot, ".git");
-            disabledGitDirectory = Path.Combine(
-                service.Repository.RepoRoot,
-                ".git-disabled-for-handler-test");
-            Directory.Move(gitDirectory, disabledGitDirectory);
+            // No Git command works with a broken configuration. Windows refuses to rename .git while the app watches it.
+            gitConfig = Path.Combine(service.Repository!.RepoRoot, ".git", "config");
+            savedConfig = File.ReadAllText(gitConfig);
+            File.WriteAllText(gitConfig, "[broken");
             using var notifications = new NotificationCapture(TestShell.Notifications);
 
             await view.HandleBranchFlyoutOpeningAsync();
@@ -304,13 +303,8 @@ public class VersionControlTabViewTests
         }
         finally
         {
-            if (gitDirectory is not null
-                && disabledGitDirectory is not null
-                && Directory.Exists(disabledGitDirectory)
-                && !Directory.Exists(gitDirectory))
-            {
-                Directory.Move(disabledGitDirectory, gitDirectory);
-            }
+            if (savedConfig is not null)
+                File.WriteAllText(gitConfig, savedConfig);
 
             window.Close();
         }

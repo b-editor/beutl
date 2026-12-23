@@ -64,7 +64,7 @@ public sealed class FFmpegEncodingColorSpaceTests
         }
         finally
         {
-            File.Delete(outputPath);
+            TestFolders.DeleteFile(outputPath);
         }
     }
 

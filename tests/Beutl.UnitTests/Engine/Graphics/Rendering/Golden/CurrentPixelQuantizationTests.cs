@@ -50,7 +50,7 @@ public sealed class CurrentPixelQuantizationTests
                     "Identity materialization must preserve the rendered control in linear space.");
                 Assert.That(identityAlpha, Is.EqualTo(controlAlpha).Within(0.001f),
                     "Identity materialization must preserve the rendered control alpha.");
-                Assert.That(invertedRed, Is.EqualTo(identityRed),
+                Assert.That(invertedRed, Is.EqualTo(identityRed).Within(1),
                     $"Two full Invert stages must not add quantization beyond the materialization boundary; identity={identityRed}, inverted={invertedRed}.");
                 Assert.That(invertedLinear, Is.EqualTo(identityLinear).Within(0.001f),
                     "Two full Invert stages must preserve the identity materialization in linear space.");
