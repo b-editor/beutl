@@ -93,6 +93,8 @@ internal sealed partial class AgentThreadController : AgentBindable
             IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
                 () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
             _project.Lifetime.ThrowIfCancellationRequested();
+            // What goes on now is taken from the runtime, and would be undone by an earlier state that came meanwhile.
+            _pendingBackgroundEvents.RemoveAll(static entry => entry is AgentBackgroundWorkChanged);
             _transcript.RestorePrepared(entries, merged, _host.Runtime.GetBackgroundWork(ThreadId));
             if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
                 _transcript.ResetContextUsage();

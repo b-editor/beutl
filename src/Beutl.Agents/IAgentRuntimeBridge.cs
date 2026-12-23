@@ -58,5 +58,7 @@ public interface IAgentRuntimeBridge : IAsyncDisposable
         Guid threadId, Guid turnId, string toolCallId, CancellationToken cancellationToken = default);
     Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default);
     Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default);
+    // OpenSessionAsync does so too, before a turn that a message starts.
+    Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default);
     Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default);
 }

@@ -308,6 +308,46 @@ public sealed class AgentRuntimeManagerTests
         }
     }
 
+    [Test]
+    public async Task AnAgentWithACommandInTheBackgroundIsToldOfAnotherModelAtOnceAndItsSessionClosesOnceItHasBeen()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-model-work-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Works", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "Render it", []);
+            var told = new ConcurrentQueue<(string?, string?)>();
+            var telling = new TaskCompletionSource();
+            bridge.OnSetModelAsync = (model, effort) =>
+            {
+                told.Enqueue((model, effort));
+                return telling.Task;
+            };
+            await runtime.SetModelAsync(project, thread.Id, "sonnet", "low");
+            Assert.That(told, Is.Empty, "The next message opens the session with it.");
+
+            bridge.Emit(Work(thread.Id, [new AgentBackgroundCall(Guid.NewGuid(), "render")]));
+            await WaitUntilAsync(() => runtime.GetBackgroundWork(thread.Id) is not null);
+            var changing = runtime.SetModelAsync(project, thread.Id, "opus", "high");
+            await WaitUntilAsync(() => !told.IsEmpty);
+            var closing = runtime.CloseSessionsAsync(project);
+            Assert.That((changing.IsCompleted, closing.IsCompleted), Is.EqualTo((false, false)));
+            telling.SetResult();
+            await changing;
+            await closing.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(told, Is.EqualTo(new[] { ("opus", "high") }));
+            Assert.That(bridge.ClosedSnapshot(), Is.EqualTo(new[] { thread.Id }));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     private static AgentBackgroundWorkChanged Work(Guid threadId, AgentBackgroundCall[] running, bool waitsForTurn = false)
         => new(threadId, null, DateTimeOffset.UtcNow, running, waitsForTurn);
 
@@ -1388,6 +1428,7 @@ public sealed class AgentRuntimeManagerTests
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
         public Func<IReadOnlyList<AgentModelDescriptor>>? OnListModels { get; set; }
         public Func<Guid, Guid, string, AgentBackgroundStopResult>? OnStopTask { get; set; }
+        public Func<string?, string?, Task>? OnSetModelAsync { get; set; }
         public int Opened { get; private set; }
 
         public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
@@ -1447,6 +1488,8 @@ public sealed class AgentRuntimeManagerTests
             => Task.FromResult(OnStopTask?.Invoke(threadId, turnId, toolCallId) ?? AgentBackgroundStopResult.Unsupported);
         public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default)
+            => OnSetModelAsync?.Invoke(model, reasoningEffort) ?? Task.CompletedTask;
         public async Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
         {
             if (OnCloseAsync is { } onClose)

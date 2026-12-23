@@ -1178,6 +1178,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         => Compact?.Invoke(threadId, turnId, cancellationToken) ?? Task.FromResult(new AgentCompactionResult(AgentCompactionStatus.Unsupported));
     public Task CancelTurnAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task SetPermissionModeAsync(Guid threadId, AgentPermissionMode mode, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SetModelAsync(Guid threadId, string? model, string? reasoningEffort, CancellationToken cancellationToken = default) => Task.CompletedTask;
     public List<Guid> ClosedSessions { get; } = [];
     public Task CloseSessionAsync(Guid threadId, CancellationToken cancellationToken = default)
     {

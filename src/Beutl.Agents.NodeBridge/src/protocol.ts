@@ -128,7 +128,7 @@ export type TimelineEvent = ScopedEvent
     | { type: "userQuestionRequested"; request: { requestId: string; threadId: string; turnId: string; questions: Question[] } }
     | { type: "userQuestionResolved"; requestId: string; answered: boolean }
     | { type: "composerSuggestionsChanged"; suggestions: ComposerSuggestion[] }
-    | { type: "backgroundWorkChanged"; running: BackgroundCall[]; waitsForTurn: boolean }
+    | { type: "backgroundWorkChanged"; running: BackgroundCall[]; waitsForTurn: boolean; mayGoOn: boolean }
     | { type: "turnStarted"; isContinuation?: boolean }
     | { type: "turnCancelled" }
     | { type: "turnPhaseChanged"; phase: TurnPhase; toolName?: string }
@@ -148,8 +148,9 @@ export interface AdapterHost {
     publishSuggestions(suggestions: ComposerSuggestion[]): void;
     // Tells what a call does whose turn has ended.
     publishLate(event: TimelineEvent, turnId: string): void;
-    // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn.
-    publishBackgroundWork(running: BackgroundCall[], waitsForTurn: boolean): void;
+    // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
+    // do so in a moment.
+    publishBackgroundWork(running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean): void;
     terminateProcess(pid: number): Promise<void>;
     disconnected(message: string): void;
 }

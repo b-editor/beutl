@@ -485,17 +485,24 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That((await bridge.RunTurnAsync(none, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
         Assert.That(timeline, Has.Count.EqualTo(before), "There was nothing to go on with yet.");
 
+        File.WriteAllText(Path.Combine(_directory.FullName, "claude-thinks"), "");
         File.WriteAllText(Path.Combine(_directory.FullName, "render-done"), "");
         await waits.WaitAsync(_timeout.Token);
         var ended = timeline.OfType<AgentToolCallCompleted>().Single();
         Assert.Multiple(() =>
         {
             Assert.That((ended.TurnId, ended.ToolCallId, ended.Status), Is.EqualTo((first.TurnId, "render-call", AgentToolStatus.Completed)));
+            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Select(work => work.HasWork), Is.All.True,
+                "The session is not idle between the end of the command and what the agent does then.");
             Assert.That(ReadMockLog(), Has.None.StartsWith("claude went on"), "Its tools wait for the turn that records what they edit.");
         });
 
+        File.WriteAllText(Path.Combine(_directory.FullName, "claude-thought"), "");
+        var idle = WaitForWork(bridge, work => !work.HasWork);
         var next = Turn(session, "") with { IsContinuation = true };
         Assert.That((await bridge.RunTurnAsync(next, _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().WaitsForTurn, Is.False);
+        await idle.WaitAsync(_timeout.Token);
         var entries = timeline.Where(entry => entry.TurnId == next.TurnId).ToArray();
         Assert.Multiple(() =>
         {
@@ -506,9 +513,33 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(requests.Single().TurnId, Is.EqualTo(next.TurnId));
             Assert.That(entries.OfType<AgentTurnCompleted>().Single().ContextUsage?.UsedTokens, Is.EqualTo(39),
                 "The totals by model are those of the whole session.");
-            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().HasWork, Is.False);
             Assert.That(ReadMockLog().Count(line => line.StartsWith("claude initialize") || line.StartsWith("claude resume")), Is.EqualTo(1));
         });
+    }
+
+    [Test]
+    public async Task AClaudeTurnWaitsForTheAnswerToAMessageThatCameAsItWasAboutToEnd()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentTurnPhaseChanged { Phase: AgentTurnPhase.RunningTool, ToolName: "Agent" })
+                File.WriteAllText(Path.Combine(_directory.FullName, "review-stopped"), "");
+            else if (entry is AgentToolCallCompleted { Status: AgentToolStatus.Cancelled })
+                stopped.TrySetResult();
+        };
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "leave an agent working");
+        var running = bridge.RunTurnAsync(turn, _timeout.Token);
+        await stopped.Task.WaitAsync(_timeout.Token);
+        Assert.That(await bridge.SteerTurnAsync(turn with { Text = "answer after a while" }, _timeout.Token), Is.True);
+        Assert.That((await running).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(timeline.Where(entry => entry is AgentAssistantMessageCompleted or AgentTurnCompleted).TakeLast(2).Select(entry => entry.GetType()),
+            Is.EqualTo(new[] { typeof(AgentAssistantMessageCompleted), typeof(AgentTurnCompleted) }));
+        Assert.That(timeline.OfType<AgentAssistantMessageCompleted>().Last().Text, Is.EqualTo("Single reply after thinking"));
     }
 
     [Test]
@@ -605,7 +636,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(await bridge.StopBackgroundTaskAsync(session.ThreadId, first.TurnId, "render-call", _timeout.Token),
             Is.EqualTo(AgentBackgroundStopResult.Requested));
         Assert.That(timeline.OfType<AgentToolCallCompleted>().Single().Status, Is.EqualTo(AgentToolStatus.Cancelled));
-        Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().HasWork, Is.False);
+        Assert.That(timeline.OfType<AgentBackgroundWorkChanged>().Last().Running, Is.Empty);
     }
 
     [Test]

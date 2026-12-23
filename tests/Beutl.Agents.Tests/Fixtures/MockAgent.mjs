@@ -393,6 +393,12 @@ function claudeGoesOn() {
     claudeBusy = true;
     claudeMessage("system", { subtype: "init", model: "claude-opus-test", slash_commands: [], skills: [] });
     claudeMessage("system", { subtype: "status", status: "requesting" });
+    // The model takes seconds to say something.
+    if (existsSync("claude-thinks")) whenFileExists("claude-thought", claudeEdits);
+    else claudeEdits();
+}
+
+function claudeEdits() {
     claudeMessage("assistant", { parent_tool_use_id: null, message: { id: "message-went-on", role: "assistant", content: [
         { type: "tool_use", name: "mcp__beutl__edit", id: "went-on-edit", input: { name: "Clip" } }] } });
     claudeMessage("control_request", { request_id: "mock-went-on-hook", request: {
@@ -515,6 +521,8 @@ function claude(frame) {
             claudeBackgroundTask("reviewer", "reviewer-call", "local_agent", "Review the shots");
             claudeSays("message-left", "The reviewer is at work.");
             claudeResult({ user_message_uuids: [frame.uuid], usage: { input_tokens: 10, output_tokens: 5 } });
+            // The CLI does not go on after an agent that was stopped.
+            whenFileExists("review-stopped", () => claudeTaskEnds("reviewer", "stopped", "Stopped"));
             whenFileExists("review-done", () => {
                 claudeMessage("assistant", { parent_tool_use_id: "reviewer-call", message: { id: "message-reviewer", role: "assistant",
                     content: [{ type: "text", text: "The second shot is too long" }] } });
@@ -523,6 +531,10 @@ function claude(frame) {
                 claudeSays("message-reviewed", "The review is done.");
                 claudeResult({ origin: { kind: "task-notification" }, usage: { input_tokens: 20, output_tokens: 7 } });
             });
+            return;
+        }
+        if (content === "answer after a while") {
+            setTimeout(() => claudeThinkingReply(frame.uuid), 2200);
             return;
         }
         if (content === "work until interrupted") {

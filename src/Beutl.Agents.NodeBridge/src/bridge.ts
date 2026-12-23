@@ -11,6 +11,7 @@ type Command =
     | { method: "suggestions/list"; params: SuggestionListOptions }
     | { method: "session/open"; params: SessionOptions }
     | { method: "session/setMode"; params: { threadId: string; mode: PermissionMode } }
+    | { method: "session/setModel"; params: { threadId: string; model?: string; reasoningEffort?: string } }
     | { method: "session/close"; params: { threadId: string } }
     | { method: "turn/run"; params: TurnRequest }
     | { method: "turn/compact"; params: Pick<TurnRequest, "threadId" | "turnId"> }
@@ -62,6 +63,9 @@ export async function handleCommand(commandJson: string): Promise<string> {
             if (session) await session.setMode(command.params.mode);
             break;
         }
+        case "session/setModel":
+            await sessions.get(command.params.threadId)?.adapter.setModel?.(command.params.model, command.params.reasoningEffort);
+            break;
         case "turn/run": {
             const session = requireSession(command.params.threadId);
             return JSON.stringify({ turnId: command.params.turnId, ...await session.run(command.params) });
@@ -221,8 +225,8 @@ class Session {
                 if (!this.closing) this.emit({ type: "composerSuggestionsChanged", suggestions });
             },
             publishLate: (event: TimelineEvent, turnId: string) => this.emit(event, turnId),
-            publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean) =>
-                this.emit({ type: "backgroundWorkChanged", running, waitsForTurn }),
+            publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean) =>
+                this.emit({ type: "backgroundWorkChanged", running, waitsForTurn, mayGoOn }),
             terminateProcess,
             disconnected: (message: string) => {
                 if (!this.opened || this.closing) return;

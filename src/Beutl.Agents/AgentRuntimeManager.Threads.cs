@@ -33,16 +33,20 @@ public sealed partial class AgentRuntimeManager
 
     public Task<(AgentThreadMetadata Thread, AgentThreadModelChanged? Change)> SetModelAsync(
         string projectPath, Guid threadId, string? model, string? effort, CancellationToken cancellationToken = default)
-        => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (_, ct) =>
+        => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: false, async (session, ct) =>
         {
             await FlushTimelineAsync().ConfigureAwait(false);
-            return await InTimelineAsync(async () =>
+            var result = await InTimelineAsync(async () =>
             {
                 var changed = await _store.SetModelAsync(projectPath, threadId, model, effort, ct).ConfigureAwait(false);
                 if (changed.Change is { } change)
                     NotifyObservers(change);
                 return changed;
             }).ConfigureAwait(false);
+            // The agent goes on by itself without the session being opened again, which would tell it.
+            if (session.BackgroundWork is { HasWork: true })
+                await _bridge.SetModelAsync(threadId, model, effort, ct).ConfigureAwait(false);
+            return result;
         }, cancellationToken);
 
     public Task<AgentThreadMetadata> RenameThreadAsync(

@@ -127,6 +127,10 @@
         "waitsForTurn": {
           "type": "boolean"
         },
+        "mayGoOn": {
+          "type": "boolean",
+          "default": false
+        },
         "threadId": {
           "type": "string",
           "format": "uuid"

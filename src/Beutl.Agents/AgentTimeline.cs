@@ -152,13 +152,15 @@ public sealed record AgentComposerSuggestionsChanged(
 public sealed record AgentBackgroundCall(Guid TurnId, string ToolCallId);
 
 // What a thread's provider does between turns: the commands that go on in the background, and whether the agent has gone on
-// by itself, as after one of them ended, and waits for a turn to do so in (AgentTurnRequest.IsContinuation). Not stored.
+// by itself, as after one of them ended, and waits for a turn to do so in (AgentTurnRequest.IsContinuation), or may do so in
+// a moment. Not stored.
 public sealed record AgentBackgroundWorkChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentBackgroundCall> Running, bool WaitsForTurn)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, IReadOnlyList<AgentBackgroundCall> Running, bool WaitsForTurn,
+    bool MayGoOn = false)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp)
 {
     [JsonIgnore]
-    public bool HasWork => WaitsForTurn || Running.Count > 0;
+    public bool HasWork => WaitsForTurn || MayGoOn || Running.Count > 0;
 }
 
 public sealed record AgentTurnStarted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)

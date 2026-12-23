@@ -266,18 +266,26 @@ public sealed partial class AgentRuntimeManager
     private async Task TryCloseIdleSessionAsync(Guid threadId, Session session, bool withWork, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        TaskCompletionSource? closing = null;
-        lock (session.Sync)
+        TaskCompletionSource closing;
+        while (true)
         {
-            if (session is { ProviderOpen: true, Active: null } && (withWork || session.BackgroundWork is not { HasWork: true })
-                && session.ClosingIdle is null && session.Gate.Wait(0))
+            lock (session.Sync)
             {
-                closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                session.ClosingIdle = closing;
+                if (session is not { ProviderOpen: true, Active: null } || (!withWork && session.BackgroundWork is { HasWork: true }))
+                    return;
+                if (session.Gate.Wait(0))
+                {
+                    closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    session.ClosingIdle = closing;
+                    break;
+                }
             }
+            if (!withWork)
+                return;
+            // Without a turn, something short holds the gate, such as a change of the model.
+            await session.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            session.Gate.Release();
         }
-        if (closing is null)
-            return;
         try
         {
             await CloseIdleSessionAsync(session, threadId, cancellationToken).ConfigureAwait(false);

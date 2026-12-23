@@ -10,6 +10,9 @@ type InitMessage = Extract<SDKMessage, { type: "system"; subtype: "init" }>;
 // How long a turn waits, once its last subagent has ended, for the CLI to go on with what the subagent found.
 const settleDelay = 2000;
 
+// How long the CLI may take to go on by itself after a command in the background has ended. It does so at once.
+const goOnDelay = 1000;
+
 export interface ClaudeConnectionOwner {
     readonly host: AdapterHost;
     readonly contextWindows: Map<string, number>;
@@ -37,7 +40,10 @@ export class ClaudeConnection {
     private running?: RunningTurn;
     private nextTurn = Promise.withResolvers<Turn>();
     private settling?: NodeJS.Timeout;
-    private published = "";
+    // Whether the CLI may go on by itself in a moment, once a command has ended, or the turn that it ended in.
+    private mayGoOn = false;
+    private idling?: NodeJS.Timeout;
+    private published = JSON.stringify([[], false, false]);
     private ended = false;
 
     constructor(private readonly owner: ClaudeConnectionOwner, start: (connection: ClaudeConnection) => Query) {
@@ -75,6 +81,8 @@ export class ClaudeConnection {
     steer(turn: Turn, content: string): boolean {
         const running = this.running;
         if (running?.turn !== turn || this.ended) return false;
+        // The turn goes on with it, whatever it had come to.
+        this.unsettle();
         running.expect(this.input.push(content, true));
         return true;
     }
@@ -151,7 +159,7 @@ export class ClaudeConnection {
         await Promise.resolve();
         try {
             for (let message; !this.ended && (message = this.pending[0]) !== undefined;) {
-                if (!this.running && isMainTurn(message)) {
+                if (!this.running && (isMainTurn(message) || (message.type === "system" && message.subtype === "init"))) {
                     this.waiting = true;
                     this.publishWork();
                     return;
@@ -260,15 +268,26 @@ export class ClaudeConnection {
         this.running = undefined;
         this.nextTurn = Promise.withResolvers<Turn>();
         this.events.endTurn();
+        this.publishWork();
         running.finished.resolve(result);
     }
 
     private publishWork(): void {
         const running = this.events.runningCommands;
-        const state = JSON.stringify([running, this.waiting]);
-        if (state === this.published || (this.published === "" && running.length === 0 && !this.waiting)) return;
+        const hasWork = running.length > 0 || this.waiting;
+        clearTimeout(this.idling);
+        if (hasWork || this.ended) {
+            this.mayGoOn = !this.ended;
+        } else if (this.mayGoOn && !this.running) {
+            this.idling = setTimeout(() => {
+                this.mayGoOn = false;
+                this.publishWork();
+            }, goOnDelay);
+        }
+        const state = JSON.stringify([running, this.waiting, this.mayGoOn]);
+        if (state === this.published) return;
         this.published = state;
-        this.owner.host.publishBackgroundWork(running, this.waiting);
+        this.owner.host.publishBackgroundWork(running, this.waiting, this.mayGoOn);
     }
 
     private contextWindow(model?: string): number {
