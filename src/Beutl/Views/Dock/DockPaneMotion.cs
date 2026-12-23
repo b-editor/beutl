@@ -136,10 +136,15 @@ internal sealed class DockPaneMotion
         _dock.LayoutUpdated -= OnLayoutUpdated;
         _expectsPass = false;
         _neighbors.Update();
+        // Where motion is reduced, a pane that comes in beside others only fades in.
+        bool fades = UiMotion.IsReduced(_dock) && UiMotion.CanFade(_dock)
+            && _places.Values.Any(place => place is { IsSettled: true, Pane: not null });
         foreach (PanePlace place in _places.Values.ToArray())
         {
-            if (place.Pane is not null)
+            if (place.Pane is { } pane)
             {
+                if (fades && !place.IsSettled && !pane.IsSplitter) UiMotion.FadeIn(pane, UiMotion.Normal);
+
                 // It got another tab after its last one had gone.
                 place.Keep(null);
                 place.IsSettled = true;

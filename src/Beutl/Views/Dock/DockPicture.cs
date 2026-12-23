@@ -48,5 +48,6 @@ internal interface IDockPictureKeeper
     // Whether it is in sight, so that a picture of it would be seen.
     bool WantsPicture { get; }
 
-    void KeepPicture(RenderTargetBitmap picture);
+    // The picture, and where in its dock the tool is: below a title, in a floating window.
+    void KeepPicture(RenderTargetBitmap picture, Point at);
 }

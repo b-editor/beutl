@@ -205,11 +205,13 @@ internal sealed class DockMotionScene : IDisposable
         return HeadlessTestHelpers.ReadPixel(frame, PixelPoint.FromPoint(point, Window.RenderScaling));
     }
 
+    public byte[] PixelsIn(Rect area) => PixelsIn(Window, area);
+
     // What the window shows in the area, one row of pixels after another.
-    public byte[] PixelsIn(Rect area)
+    public static byte[] PixelsIn(Window window, Rect area)
     {
-        (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(Window);
-        PixelRect rect = PixelRect.FromRect(area, Window.RenderScaling);
+        (byte[] pixels, int rowBytes, _) = HeadlessTestHelpers.CaptureFramePixels(window);
+        PixelRect rect = PixelRect.FromRect(area, window.RenderScaling);
         return [.. Enumerable.Range(rect.Y, rect.Height).SelectMany(y => pixels.AsSpan((y * rowBytes) + (rect.X * 4), rect.Width * 4).ToArray())];
     }
 

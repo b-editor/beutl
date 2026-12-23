@@ -164,6 +164,8 @@ internal sealed class ToolTabsPanel : StackPanel
     // Matches the slots with the tabs there are now.
     private void TakeStock(bool moves)
     {
+        // Where motion is reduced, a tab that comes in beside others only fades in.
+        bool fades = UiMotion.IsReduced(this) && UiMotion.CanFade(this) && _slots.Exists(slot => slot.IsShown);
         double at = 0;
         foreach (Slot slot in _slots)
         {
@@ -180,6 +182,7 @@ internal sealed class ToolTabsPanel : StackPanel
             if (slot is null)
             {
                 slot = new Slot { IsShown = tab.IsVisible, Turns = moves };
+                if (fades) UiMotion.FadeIn(tab, UiMotion.Normal);
             }
             else if (slot.IsShown != tab.IsVisible)
             {
@@ -302,10 +305,11 @@ internal sealed class ToolTabsPanel : StackPanel
         {
             // The pane goes with its last tab. Dock has hidden what is around the tool by now.
             if (this.FindAncestorOfType<ToolControl>() is { } tool
-                && tool.GetVisualAncestors().OfType<IDockPictureKeeper>().FirstOrDefault() is { WantsPicture: true } keeper
+                && tool.FindAncestorOfType<ToolDockControl>() is { } dock
+                && dock.GetVisualAncestors().OfType<IDockPictureKeeper>().FirstOrDefault() is { WantsPicture: true } keeper
                 && DockPicture.Take(tool) is { } picture)
             {
-                keeper.KeepPicture(picture);
+                keeper.KeepPicture(picture, tool.TranslatePoint(default, dock) ?? default);
             }
 
             return;

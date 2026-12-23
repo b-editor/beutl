@@ -12,6 +12,9 @@ namespace Beutl.Views.Dock;
 // last one in it, makes another control for the pane, which goes on from where it was.
 internal sealed class PanePlace(IDockable model)
 {
+    // Where the picture is in the pane.
+    private Point _pictureAt;
+
     // Whether the picture goes out to the left or upwards. It keeps to the edge that moves, as a pane that opens does.
     private bool _goesLeft;
     private bool _goesUp;
@@ -43,10 +46,11 @@ internal sealed class PanePlace(IDockable model)
 
     public IBrush? Background { get; init; }
 
-    public void Keep(RenderTargetBitmap? picture)
+    public void Keep(RenderTargetBitmap? picture, Point at = default)
     {
         Picture?.Dispose();
         Picture = picture;
+        _pictureAt = at;
     }
 
     // The pane shows again on the way out, and turns back from there.
@@ -92,8 +96,8 @@ internal sealed class PanePlace(IDockable model)
         Rect shown = Edges.ToPixels(scale);
         Size size = picture.Size;
         var origin = new Point(
-            _goesLeft ? shown.Right - size.Width : shown.X,
-            _goesUp ? shown.Bottom - size.Height : shown.Y);
+            _goesLeft ? shown.Right - size.Width : shown.X + _pictureAt.X,
+            _goesUp ? shown.Bottom - size.Height : shown.Y + _pictureAt.Y);
         if (Background is { } background) context.FillRectangle(background, shown);
         using (context.PushClip(shown))
             DockPicture.Draw(context, picture, origin);

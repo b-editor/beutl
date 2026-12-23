@@ -15,6 +15,8 @@ using Beutl.ViewModels.Dock;
 using Beutl.Views;
 using Beutl.Views.Dock;
 using Dock.Avalonia.Controls;
+using Dock.Model;
+using Dock.Model.Controls;
 using Dock.Model.Core;
 using static Beutl.HeadlessUITests.DockMotionScene;
 
@@ -55,7 +57,8 @@ public sealed class DockPaneMotionTests
         });
     }
 
-    // Nothing has moved yet in the first frame after a change, so a picture of what has gone looks just like it.
+    // Nothing has moved yet in the first frame after a change, so a picture of what has gone looks like it did. Its text can
+    // differ by a little where it has subpixel antialiasing, as on Linux.
     [AvaloniaTest]
     public void What_has_gone_looks_as_it_did_when_it_sets_off([Values(1, 1.5, 2)] double scaling)
     {
@@ -67,7 +70,7 @@ public sealed class DockPaneMotionTests
         byte[] before = scene.PixelsIn(content);
         scene.Factory.CloseDockable(scene.Right.ActiveDockable!);
         scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(3), "a pane");
+        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(16), "a pane");
         scene.Clock.Advance(Settled);
 
         // One in the middle that is not selected, so the line stays where it is.
@@ -78,7 +81,7 @@ public sealed class DockPaneMotionTests
         before = scene.PixelsIn(tab);
         scene.Factory.CloseDockable(scene.Center.VisibleDockables[1]);
         scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(tab)), Is.LessThan(3), "a tab");
+        Assert.That(Differ(before, scene.PixelsIn(tab)), Is.LessThan(16), "a tab");
         scene.Clock.Advance(Settled);
 
         var hidden = (ColoredTool)scene.Left.VisibleDockables![1];
@@ -91,7 +94,7 @@ public sealed class DockPaneMotionTests
         before = scene.PixelsIn(content);
         scene.Factory.HidePreviewingDockables(scene.Root);
         scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(3), "a hidden tool");
+        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(16), "a hidden tool");
         scene.Clock.Advance(Settled);
 
         scene.Factory.PinDockable(scene.Left.VisibleDockables[0]);
@@ -104,12 +107,49 @@ public sealed class DockPaneMotionTests
             Assert.That(MemoryMarshal.Cast<byte, int>(before).ToArray().Distinct().Count(), Is.GreaterThan(4), "Its name is there.");
             scene.Factory.PinDockable((ColoredTool)item.DataContext!);
             scene.Clock.NextFrame();
-            Assert.That(Differ(before, scene.PixelsIn(place)), Is.LessThan(3), which);
+            Assert.That(Differ(before, scene.PixelsIn(place)), Is.LessThan(16), which);
             scene.Clock.Advance(Settled);
         }
+    }
 
-        // By how much they differ at most. Drawing a picture over the same color can round a pixel by one.
-        static int Differ(byte[] one, byte[] other) => one.Zip(other, (a, b) => Math.Abs(a - b)).Max();
+    // A tool has a title above its tabs there, which Dock takes away before the last of them.
+    [AvaloniaTest]
+    public async Task What_has_gone_in_a_floating_window_stays_below_its_title()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-floating-picture");
+        var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
+        HostWindow? floating = null;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            BeutlDockFactory factory = editor.DockHost.Factory;
+            IDockable kept = factory.GetAnchoredDock(DockAnchor.Left)!.VisibleDockables![^1];
+            IDockable closed = factory.GetAnchoredDock(DockAnchor.Right)!.VisibleDockables![0];
+            factory.FloatDockable(kept);
+            HeadlessTestHelpers.Render(3);
+            floating = factory.HostWindows.OfType<HostWindow>().Single();
+            bool isSplit = new DockManager(new DockService())
+                .ValidateTool((ITool)closed, kept.Owner!, DragAction.Move, DockOperation.Right, bExecute: true);
+            Assert.That(isSplit, Is.True);
+            using var clock = new FrameClock(floating);
+            clock.Advance(Settled);
+            ToolControl tool = floating.GetVisualDescendants().OfType<ToolControl>().Single(tool => ReferenceEquals(tool.DataContext, closed.Owner));
+            var place = new Rect(tool.TranslatePoint(default, floating)!.Value, tool.Bounds.Size);
+            byte[] before = PixelsIn(floating, place);
+
+            factory.CloseDockable(closed);
+            clock.NextFrame();
+            Assert.That(Differ(before, PixelsIn(floating, place)), Is.LessThan(16));
+        }
+        finally
+        {
+            (floating as IHostWindow)?.Exit();
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     // A timeline that grew from no height at all would make its clips on the way.
@@ -241,6 +281,32 @@ public sealed class DockPaneMotionTests
     }
 
     [AvaloniaTest]
+    public void Where_motion_is_reduced_a_pane_that_opens_fades_in_its_place()
+    {
+        using var scene = new DockMotionScene(reduceMotion: true);
+        Assert.That(scene.Panes().Select(pane => pane.Opacity), Is.All.EqualTo(1), "What the dock starts with is there at once.");
+
+        var tool = (ColoredTool)scene.Center.VisibleDockables![1];
+        Assert.That(scene.Drop(tool, scene.Center, DockOperation.Right), Is.True);
+        List<double> opacities = [];
+        EachFrame(scene, () =>
+        {
+            DockPane opened = scene.Panes().Single(pane => ReferenceEquals(pane.Model, tool.Owner));
+            Assert.That(scene.PlaceOf(opened), Is.EqualTo(new Rect(opened.Goal.Position, opened.Goal.Size)));
+            Assert.That(scene.Panes().Where(pane => pane != opened).Select(pane => pane.Opacity), Is.All.EqualTo(1));
+            opacities.Add(opened.Opacity);
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(opacities[0], Is.LessThan(0.5));
+            Assert.That(opacities, Is.Ordered.Ascending);
+            Assert.That(opacities.Distinct().Count(), Is.GreaterThan(4));
+            Assert.That(opacities[^1], Is.EqualTo(1));
+        });
+    }
+
+    [AvaloniaTest]
     public void A_dragged_splitter_and_a_resized_window_take_the_panes_along_at_once()
     {
         using var scene = new DockMotionScene();
@@ -285,11 +351,13 @@ public sealed class DockPaneMotionTests
     }
 
     [AvaloniaTest]
-    public async Task Another_layout_is_in_place_at_once_and_fades_in()
+    public async Task Another_layout_is_in_place_at_once_and_fades_in([Values] bool reduceMotion)
     {
         await TestReset.ResetShellAsync();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-layout-fade");
         var window = new Window { Content = new EditView { DataContext = editor }, Width = 1200, Height = 700 };
+        bool reducedBefore = TestShell.Configuration.ViewConfig.ReduceMotion.Value;
+        TestShell.Configuration.ViewConfig.ReduceMotion.Value = reduceMotion;
         ControlConfiguration.SetConfiguration(window, TestShell.Configuration);
         try
         {
@@ -314,6 +382,7 @@ public sealed class DockPaneMotionTests
                 clock.NextFrame();
                 opacities.Add(dock.Opacity);
                 Assert.That(Places(), Is.EqualTo(places));
+                Assert.That(dock.GetVisualDescendants().OfType<DockPane>().Select(pane => pane.Opacity), Is.All.EqualTo(1));
             }
 
             Assert.Multiple(() =>
@@ -331,8 +400,12 @@ public sealed class DockPaneMotionTests
         {
             window.Close();
             HeadlessTestHelpers.Settle();
+            TestShell.Configuration.ViewConfig.ReduceMotion.Value = reducedBefore;
         }
     }
+
+    // By how much the pixels differ at most.
+    private static int Differ(byte[] one, byte[] other) => one.Zip(other, (a, b) => Math.Abs(a - b)).Max();
 
     private static void EachFrame(DockMotionScene scene, Action check, string change = "the change")
     {

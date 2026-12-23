@@ -41,7 +41,7 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
     // The only pane has none beside it to take its room, as in a floating window that closes with it.
     public bool WantsPicture => _place is not null && split.Motion is { CanMove: true } motion && motion.HasOthers(_place);
 
-    public void KeepPicture(RenderTargetBitmap picture)
+    public void KeepPicture(RenderTargetBitmap picture, Point at)
     {
         if (_place is null || split.Motion is not { } motion)
         {
@@ -49,7 +49,7 @@ internal sealed class DockPane(DockPanesControl split) : ContentPresenter, IDock
             return;
         }
 
-        _place.Keep(picture);
+        _place.Keep(picture, at);
         motion.ExpectPass();
     }
 

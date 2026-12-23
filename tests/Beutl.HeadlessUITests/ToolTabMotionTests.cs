@@ -165,7 +165,7 @@ public sealed class ToolTabMotionTests
     }
 
     [AvaloniaTest]
-    public void Where_motion_is_reduced_the_tabs_and_the_line_are_in_place_at_once()
+    public void Where_motion_is_reduced_the_tabs_and_the_line_are_in_place_at_once_and_a_new_tab_fades_in()
     {
         using var scene = new DockMotionScene(reduceMotion: true);
         IDockable last = scene.Center.VisibleDockables![1];
@@ -177,6 +177,18 @@ public sealed class ToolTabMotionTests
         {
             Assert.That(scene.DrawnX(scene.TabOf(last)), Is.EqualTo(start + scene.TabOf(added).Bounds.Width).Within(0.01));
             Assert.That(LineOf(scene, scene.Center).Bounds.X, Is.EqualTo(scene.TabOf(added).Bounds.X).Within(0.01));
+        });
+
+        List<double> opacities = EachFrame(scene, () =>
+        {
+            Assert.That(scene.TabOf(last).Opacity, Is.EqualTo(1));
+            return scene.TabOf(added).Opacity;
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(opacities[0], Is.LessThan(0.7));
+            Assert.That(opacities, Is.Ordered.Ascending);
+            Assert.That(opacities[^1], Is.EqualTo(1));
         });
 
         scene.Factory.CloseDockable(added);

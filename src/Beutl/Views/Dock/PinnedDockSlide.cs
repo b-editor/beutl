@@ -33,6 +33,7 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
 
     // What it showed, once it has gone.
     private RenderTargetBitmap? _picture;
+    private Point _pictureAt;
     private bool _expectsPass;
 
     public PinnedDockSlide()
@@ -47,10 +48,11 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
 
     public bool WantsPicture => _shown is not null && UiMotion.CanMove(this);
 
-    public void KeepPicture(RenderTargetBitmap picture)
+    public void KeepPicture(RenderTargetBitmap picture, Point at)
     {
         _picture?.Dispose();
         _picture = picture;
+        _pictureAt = at;
         ExpectPass();
     }
 
@@ -147,7 +149,7 @@ internal sealed class PinnedDockSlide : Decorator, IDockPictureKeeper
     private void Close(ShownTool tool, RenderTargetBitmap picture)
     {
         var place = new PanePlace(tool.Tool) { Edges = PaneEdges.At(tool.PlaceAfter(_way.Value)), Background = tool.Background };
-        place.Keep(picture);
+        place.Keep(picture, _pictureAt);
         place.Close(tool.Hidden);
         _closing.Add(place);
         _way.Set(0);
