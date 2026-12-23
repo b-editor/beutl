@@ -1,0 +1,130 @@
+﻿using System.Reflection;
+using Beutl.Animation;
+using Beutl.Composition;
+using Beutl.Editor.Services;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
+using Beutl.Media;
+using Beutl.Media.Decoding;
+using Beutl.ProjectSystem;
+using Beutl.UnitTests.Engine.Graphics.Rendering;
+using static Beutl.UnitTests.TestInfrastructure.TrimTestMedia;
+
+namespace Beutl.UnitTests.Editor.Services;
+
+// MediaTimeMapping repeats DrawableTimeController's time rules for slip, trim and split. These hold the copy to the
+// engine: a time property it does not know, or a rule it applies differently, fails here (#2569).
+[TestFixture]
+public class ControllerTimeParityTests
+{
+    private readonly DecoderRegistry _decoders = TestMediaHelper.CreateRegistry();
+
+    [Test]
+    public void EveryTimePropertyOfAControllerCountsAsATimeExpression()
+    {
+        PropertyInfo[] properties = typeof(DrawableTimeController)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(property => property.PropertyType.IsGenericType
+                && property.PropertyType.GetGenericTypeDefinition() == typeof(IExpressionProperty<>)
+                && property.Name != nameof(DrawableTimeController.Target))
+            .ToArray();
+        MethodInfo setExpression = typeof(ControllerTimeParityTests)
+            .GetMethod(nameof(SetExpression), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.That(properties, Is.Not.Empty);
+        foreach (PropertyInfo property in properties)
+        {
+            var controller = new DrawableTimeController();
+            setExpression.MakeGenericMethod(property.PropertyType.GenericTypeArguments[0])
+                .Invoke(null, [property.GetValue(controller)]);
+
+            Assert.That(MediaTimeMapping.HasTimeExpression(controller), Is.True, property.Name);
+        }
+    }
+
+    [TestCase("plain")]
+    [TestCase("offset")]
+    [TestCase("half speed")]
+    [TestCase("double speed")]
+    [TestCase("speed ramp")]
+    [TestCase("adjusted to an anchored target")]
+    [TestCase("reverse")]
+    [TestCase("loop")]
+    [TestCase("hold first frame")]
+    [TestCase("hold last frame")]
+    [TestCase("frame rate")]
+    [TestCase("frame rate on a split grid")]
+    [TestCase("offset, reverse and loop")]
+    public void TheEditorMapsAControllersTimeAsTheEngineDoes(string rule)
+    {
+        var video = CreateVideo(durationSeconds: 20);
+        var controller = new DrawableTimeController { Target = { Value = video } };
+        switch (rule)
+        {
+            case "offset":
+                controller.OffsetPosition.Value = Seconds(1);
+                break;
+            case "half speed":
+                controller.Speed.Value = 50;
+                break;
+            case "double speed":
+                controller.Speed.Value = 200;
+                break;
+            case "speed ramp":
+                controller.Speed.SetKeyFrameAnimation(CreateSpeedRamp(useGlobalClock: false));
+                break;
+            case "adjusted to an anchored target":
+                video.IsTimeAnchor.Value = true;
+                video.TimeRange.Value = TimeRange.FromSeconds(1, 4);
+                controller.AdjustTimeRange.Value = true;
+                break;
+            case "reverse":
+                controller.Reverse.Value = true;
+                break;
+            case "loop":
+                controller.Speed.Value = 200;
+                controller.Loop.Value = true;
+                break;
+            case "hold first frame":
+                controller.OffsetPosition.Value = Seconds(-2);
+                controller.HoldFirstFrame.Value = true;
+                break;
+            case "hold last frame":
+                controller.Speed.Value = 200;
+                controller.HoldLastFrame.Value = true;
+                break;
+            case "frame rate":
+                controller.FrameRate.Value = 4;
+                break;
+            case "frame rate on a split grid":
+                controller.FrameRate.Value = 4;
+                controller.GridOffset.Value = Seconds(0.1);
+                break;
+            case "offset, reverse and loop":
+                controller.OffsetPosition.Value = Seconds(1.5);
+                controller.Reverse.Value = true;
+                controller.Loop.Value = true;
+                break;
+        }
+
+        var element = new Element { Start = { Value = Seconds(2) }, Length = { Value = Seconds(6) } };
+        element.AddObject(controller);
+        element.AddObject(video);
+        var mapping = new MediaTimeMapping(element, video, video.Speed, [new(controller, video)], sampleRate: 60);
+
+        foreach (double local in new[] { 0, 0.3, 2.25, 4.9, 5.75 })
+        {
+            var context = new CompositionContext(element.Start.Value + Seconds(local)) { Decoders = _decoders };
+            using var resource = (DrawableTimeController.Resource)controller.ToResource(context);
+            // At 100% with no offset, the video asks for the time the controller gave it, from its own start.
+            MediaTime played = ((SourceVideo.Resource)resource.Target!).RequestedPosition;
+
+            Assert.That(mapping.MapControllerTime(Seconds(local)).Flicks, Is.EqualTo(played.Flicks).Within(1),
+                $"{rule} at {local}s");
+        }
+    }
+
+    private static void SetExpression<T>(object property)
+        => ((IExpressionProperty<T>)property).Expression = Expression.Create<T>("0");
+}
