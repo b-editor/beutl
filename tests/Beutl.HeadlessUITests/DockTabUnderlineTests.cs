@@ -105,7 +105,7 @@ public class DockTabUnderlineTests
             foreach (IDockable dockable in dock.VisibleDockables!.Reverse().ToArray())
             {
                 dock.ActiveDockable = dockable;
-                HeadlessTestHelpers.Render();
+                FrameClock.SkipMotion(window);
                 AssertUnderline(window, control, $"after selecting {dockable.Title}");
             }
         }
@@ -138,7 +138,7 @@ public class DockTabUnderlineTests
         window.MouseDown(center, MouseButton.Left);
         window.MouseUp(center, MouseButton.Left);
         HeadlessTestHelpers.Settle();
-        HeadlessTestHelpers.Render();
+        FrameClock.SkipMotion(window);
     }
 
     // Along the strip's bottom edge, the selected tab's accent underline is two pixels tall across the
@@ -147,7 +147,8 @@ public class DockTabUnderlineTests
     {
         ToolTabStrip strip = control.GetVisualDescendants().OfType<ToolTabStrip>().Single();
         ToolTabStripItem selected = strip.GetVisualDescendants().OfType<ToolTabStripItem>().Single(item => item.IsSelected);
-        Color accent = ((ISolidColorBrush)selected.BorderBrush!).Color;
+        Border line = strip.GetVisualDescendants().OfType<Border>().Single(border => border.Classes.Contains("toolTabUnderline"));
+        Color accent = ((ISolidColorBrush)line.Background!).Color;
         Assert.That(control.TryFindResource("DockSeparatorBrush", control.ActualThemeVariant, out object? separatorBrush), Is.True);
         Color separator = ((ISolidColorBrush)separatorBrush!).Color;
 

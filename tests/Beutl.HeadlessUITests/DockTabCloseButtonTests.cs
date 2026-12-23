@@ -248,7 +248,7 @@ public class DockTabCloseButtonTests
             window.MouseDown(closeCenter, MouseButton.Left);
             window.MouseUp(closeCenter, MouseButton.Left);
             HeadlessTestHelpers.Settle();
-            HeadlessTestHelpers.Render();
+            FrameClock.SkipMotion(window);
 
             ToolTabStripItem remainingTab = TabFor(view, leftDock.VisibleDockables[^1]);
             ToolControl control = remainingTab.GetVisualAncestors().OfType<ToolControl>().First();

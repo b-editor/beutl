@@ -265,7 +265,7 @@ public class ToolTabPlacementTests
             Rect before = ShrinkFromItsDefaultSize(window, bottom);
 
             CloseTabsIn(editor, bottom);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
             HeadlessCapture.SaveIfRequested(window, nameof(ToolTabPlacementTests), "emptied");
 
             Rect emptied = PaneBounds(window, bottom);
@@ -279,7 +279,7 @@ public class ToolTabPlacementTests
             });
 
             Assert.That(editor.OpenToolTab(new GraphEditorTabViewModel(editor)), Is.True);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
             HeadlessCapture.SaveIfRequested(window, nameof(ToolTabPlacementTests), "reopened");
 
             AssertSameBounds(PaneBounds(window, bottom), before, "it comes back where it was, at its size");
@@ -303,12 +303,12 @@ public class ToolTabPlacementTests
             IToolDock bottom = editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!;
             Rect before = ShrinkFromItsDefaultSize(window, bottom);
             CloseTabsIn(editor, bottom);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
 
             Assert.That(editor.DockHost.ApplyLayout(editor.DockHost.CaptureLayout()), Is.True);
             HeadlessTestHelpers.Render(3);
             Assert.That(editor.OpenToolTab(new GraphEditorTabViewModel(editor)), Is.True);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
 
             AssertSameBounds(
                 PaneBounds(window, editor.DockHost.Factory.GetAnchoredDock(DockAnchor.Bottom)!),
