@@ -434,7 +434,7 @@
     <value>Перетащите или используйте ↑ и ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Отправить, пока выполняется ход</value>
+    <value>Сообщения, отправленные во время хода</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Поставить продолжение в очередь ({0})</value>

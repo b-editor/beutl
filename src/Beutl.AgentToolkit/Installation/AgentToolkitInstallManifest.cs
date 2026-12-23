@@ -31,24 +31,51 @@ public sealed record InstalledMcpTarget(string Location, bool IsConfigFile, int 
 }
 
 /// <summary>
-/// Snapshot of the last settings-page install: the combined hash of the
-/// bundled assets that were installed, every asset file written and its
-/// content hash, the layout of the MCP entries, and the targets known to hold one.
-/// Enables update detection after an app update and safe cleanup of files a newer
-/// bundle no longer ships. <paramref name="McpLayout"/> advances only once every
-/// target in <paramref name="McpTargets"/> is current; manifests from before targets
-/// were recorded have none, so their layout can only be tracked as a whole.
-/// <paramref name="OptionalGroups"/> are the optional groups the install took
-/// (<see cref="AgentToolkitOptionalGroups"/>), none in manifests from before them:
-/// <paramref name="AssetsHash"/> covers the assets outside a group and those of these,
-/// so a change to a group left out asks for no reinstall.
+/// The skills or the subagents of one installation: their folder under its root, the
+/// <see cref="AgentToolkitInstallManifestStore.ComputeAssetsHash"/> of the bundled ones it took, and the optional
+/// groups among them. Without a hash, which an installation told from the files of an earlier manifest has none of,
+/// the recorded files say how current it is.
+/// </summary>
+public sealed record InstalledAssets(string Directory, string? Hash = null, IReadOnlyList<string>? OptionalGroups = null);
+
+/// <summary>
+/// One agent the toolkit was installed for, in one scope and folder. <see cref="AgentToolkitInstallManifest.Files"/>
+/// and <see cref="AgentToolkitInstallManifest.McpTargets"/> hold what was written; this says for whom, so that each
+/// can be shown, updated and removed on its own. A null component was not installed.
+/// </summary>
+public sealed record AgentToolkitInstallation(string AgentId, AgentInstallScope Scope, string Root)
+{
+    public InstalledAssets? Skills { get; init; }
+
+    public InstalledAssets? Subagents { get; init; }
+
+    // The Location of its entry in McpTargets.
+    public string? McpLocation { get; init; }
+
+    // The file and property set by hand for that entry, null where they are the agent's own.
+    public string? McpConfigFileName { get; init; }
+
+    public string? McpServersPropertyName { get; init; }
+}
+
+/// <summary>
+/// What Beutl installed for external agents: every asset file written and its content hash, the layout of the MCP
+/// entries, and the targets known to hold one. Enables update detection after an app update and safe cleanup of files a
+/// newer bundle no longer ships. <paramref name="McpLayout"/> advances only once every target in
+/// <paramref name="McpTargets"/> is current; manifests from before targets were recorded have none, so their layout can
+/// only be tracked as a whole.
+/// <paramref name="Installations"/> says which agents all of this was installed for. It is null in manifests from
+/// before it was recorded, for which <see cref="AgentToolkitInstallationFinder"/> tells them from the paths.
+/// <paramref name="AssetsHash"/> and <paramref name="OptionalGroups"/> are of the last install alone. They are written
+/// for the Beutl versions from before <paramref name="Installations"/>, which compare them with what they ship.
 /// </summary>
 public sealed record AgentToolkitInstallManifest(
     string AssetsHash,
     IReadOnlyList<InstalledFileRecord> Files,
     int McpLayout = 0,
     IReadOnlyList<InstalledMcpTarget>? McpTargets = null,
-    IReadOnlyList<string>? OptionalGroups = null)
+    IReadOnlyList<string>? OptionalGroups = null,
+    IReadOnlyList<AgentToolkitInstallation>? Installations = null)
 {
     /// <summary>
     /// The MCP entries the current installer writes. Manifests from earlier versions carry no
@@ -95,19 +122,6 @@ public static class AgentToolkitInstallManifestStore
         File.WriteAllText(path, JsonSerializer.Serialize(manifest, s_jsonOptions));
     }
 
-    public static bool IsUpdateAvailable(
-        AgentToolkitInstallManifest? manifest,
-        IEnumerable<AgentToolkitAsset> bundledAssets)
-    {
-        return manifest is not null
-               && (!string.Equals(
-                       manifest.AssetsHash,
-                       ComputeAssetsHash(bundledAssets.Offered(
-                           manifest.OptionalGroups?.ToHashSet(StringComparer.Ordinal) ?? AgentToolkitOptionalGroups.None)),
-                       StringComparison.Ordinal)
-                   || IsMcpLayoutOutdated(manifest));
-    }
-
     /// <summary>
     /// True when the recorded install wrote MCP entries of an earlier layout, so the agent
     /// configuration still needs the reinstall that replaces them.
@@ -115,37 +129,6 @@ public static class AgentToolkitInstallManifestStore
     public static bool IsMcpLayoutOutdated(AgentToolkitInstallManifest? manifest)
     {
         return manifest is not null && manifest.McpLayout < AgentToolkitInstallManifest.CurrentMcpLayout;
-    }
-
-    /// <summary>
-    /// The recorded targets an install of the current layout has not reached. A configuration
-    /// file that is gone has no entry left to replace.
-    /// </summary>
-    public static IReadOnlyList<InstalledMcpTarget> GetOutdatedMcpTargets(AgentToolkitInstallManifest? manifest)
-    {
-        return manifest?.McpTargets is { } targets
-            ? [.. targets.Where(target => target.Layout < AgentToolkitInstallManifest.CurrentMcpLayout && StillExists(target))]
-            : [];
-    }
-
-    /// <summary>
-    /// The targets to record after an install: the earlier ones with <paramref name="installed"/> in
-    /// place of its old record, without configuration files that are gone.
-    /// </summary>
-    public static IReadOnlyList<InstalledMcpTarget> UpdateMcpTargets(
-        IReadOnlyList<InstalledMcpTarget>? previous,
-        InstalledMcpTarget? installed)
-    {
-        InstalledMcpTarget[] kept = previous is null
-            ? []
-            : [.. previous.Where(target => StillExists(target)
-                                           && (installed is null || !PathComparer.Equals(target.Location, installed.Location)))];
-        return installed is null ? kept : [installed, .. kept];
-    }
-
-    private static bool StillExists(InstalledMcpTarget target)
-    {
-        return !target.IsConfigFile || !IsMissing(target.Location);
     }
 
     // File.Exists also returns false for access errors. Those records must survive for retry.
@@ -211,17 +194,12 @@ public static class AgentToolkitInstallManifestStore
                 continue;
             }
 
-            string onDiskHash;
-            try
-            {
-                onDiskHash = ComputeContentHash(File.ReadAllText(record.Path));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            if (IsUnedited(record) is not { } unedited)
             {
                 continue;
             }
 
-            if (!string.Equals(onDiskHash, record.Sha256, StringComparison.OrdinalIgnoreCase))
+            if (!unedited)
             {
                 edited?.Add(record);
                 continue;
@@ -239,6 +217,20 @@ public static class AgentToolkitInstallManifestStore
         }
 
         return deleted;
+    }
+
+    // Whether the file is as the install wrote it; null when it cannot be read.
+    internal static bool? IsUnedited(InstalledFileRecord record)
+    {
+        try
+        {
+            return string.Equals(
+                ComputeContentHash(File.ReadAllText(record.Path)), record.Sha256, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static int Depth(string path)

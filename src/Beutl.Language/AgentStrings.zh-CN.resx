@@ -214,7 +214,7 @@
     <value>拖动或使用 ↑ 和 ↓ 调整顺序</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>轮次运行时发送</value>
+    <value>轮次运行时发送的消息</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>将后续消息加入队列 ({0})</value>

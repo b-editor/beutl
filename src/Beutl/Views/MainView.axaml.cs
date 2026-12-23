@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using Beutl.AgentToolkit.Installation;
 using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.VersionControl.Views;
@@ -229,24 +228,21 @@ public sealed partial class MainView : UserControl, INotificationHost
 
         try
         {
-            (AgentToolkitInstallManifest? manifest, IReadOnlyList<AgentToolkitAsset> assets) = await Task.Run(() =>
-                (AgentToolkitInstallManifestStore.Load(AgentToolkitInstallManifestStore.GetDefaultPath()),
-                    (IReadOnlyList<AgentToolkitAsset>)BundledAgentToolkitAssets.Load()));
-
-            if (!AgentToolkitInstallManifestStore.IsUpdateAvailable(manifest, assets))
+            var updater = new ExternalAgentUpdater(viewModel.Configuration.AiAgentConfig);
+            IReadOnlyList<string> agents = await updater.FindAsync();
+            if (agents.Count == 0)
             {
                 return;
             }
 
-            (string title, string content) = AiAgentSettingsPageViewModel.BuildUpdateNotice(manifest);
             Notifications.ShowInformation(
-                title,
-                content,
+                SettingsStrings.AiAgents_UpdateAvailable_Title,
+                string.Format(SettingsStrings.AiAgents_UpdateAvailable_Content, ExternalAgentUpdater.JoinNames(agents)),
                 expiration: TimeSpan.FromSeconds(30),
                 actions:
                 [
-                    new(SettingsStrings.AiAgents_Reinstall,
-                        () => _ = ReinstallAgentToolkitAsync(viewModel))
+                    new(agents.Count > 1 ? SettingsStrings.AiAgents_ExternalUpdateAll : ExtensionsStrings.Update,
+                        () => _ = UpdateExternalAgentsAsync(updater))
                 ]);
         }
         catch (Exception ex)
@@ -255,22 +251,20 @@ public sealed partial class MainView : UserControl, INotificationHost
         }
     }
 
-    private async Task ReinstallAgentToolkitAsync(MainViewModel viewModel)
+    private async Task UpdateExternalAgentsAsync(ExternalAgentUpdater updater)
     {
         try
         {
-            using var settingsViewModel = new AiAgentSettingsPageViewModel(viewModel.Configuration.AiAgentConfig);
-            await settingsViewModel.InstallAsync();
-            // The entry to add by hand, when the agent's MCP configuration has comments Beutl keeps.
-            string message = settingsViewModel.ManualMcpSnippet.Value is { Length: > 0 } snippet
-                ? settingsViewModel.Status.Value + Environment.NewLine + snippet
-                : settingsViewModel.Status.Value;
-            Notifications.ShowInformation(SettingsStrings.AiAgents, message);
+            (string message, bool needsAttention) = await updater.UpdateAsync();
+            if (needsAttention)
+                Notifications.ShowWarning(SettingsStrings.AiAgents_ExternalAgents, message);
+            else
+                Notifications.ShowSuccess(SettingsStrings.AiAgents_ExternalAgents, message);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Agent toolkit reinstall failed.");
-            Notifications.ShowError(SettingsStrings.AiAgents, ex.Message);
+            _logger.LogError(ex, "Agent toolkit update failed.");
+            Notifications.ShowError(SettingsStrings.AiAgents_ExternalAgents, ex.Message);
         }
     }
 

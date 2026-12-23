@@ -7,7 +7,8 @@
              xmlns:lang="using:Beutl.Language"
              xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
              xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
-             x:DataType="vm:AgentTabViewModel">
+             x:Name="Root"
+             x:DataType="vm:IAgentModelPicker">
     <Grid RowDefinitions="Auto,Auto">
         <Grid x:Name="PickerBody" ColumnDefinitions="44,*,156" RowDefinitions="*,0" Height="306">
             <Border x:Name="ProviderRail" BorderThickness="0,0,1,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
@@ -62,6 +63,7 @@
                     </ScrollViewer>
                     <Button Grid.Row="1" x:Name="SetUpProvidersButton" Theme="{StaticResource ToolTabBarIconButtonTheme}"
                             Width="32" Height="32" Margin="0,2,0,8" Padding="0" HorizontalAlignment="Center"
+                            IsVisible="{Binding LeadsToSetup}"
                             Click="OnSetUpProviders"
                             ToolTip.Tip="{x:Static lang:AgentStrings.SetUpProviders}"
                             AutomationProperties.Name="{x:Static lang:AgentStrings.SetUpProviders}">
@@ -99,7 +101,10 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:AgentModelRow">
                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
-                                <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15" VerticalAlignment="Center" />
+                                <views:AgentProviderIcon Brand="{Binding Brand}" Width="15" Height="15" VerticalAlignment="Center"
+                                                         IsVisible="{Binding !IsAutomatic}" />
+                                <icons:FluentIcon Icon="Sparkle" FontSize="15" VerticalAlignment="Center" IsVisible="{Binding IsAutomatic}"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <TextBlock Grid.Column="1" Text="{Binding Model.DisplayName}" FontSize="12.5" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                             </Grid>
@@ -118,7 +123,7 @@
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                     </Border>
                     <Panel Grid.Row="1">
-                        <TextBlock Text="{x:Static lang:AgentStrings.EffortUnavailable}" Classes="agent-caption" Margin="4,6"
+                        <TextBlock Text="{Binding EffortHint}" Classes="agent-caption" Margin="4,6"
                                    TextWrapping="Wrap" IsVisible="{Binding !ModelEfforts.Count}" />
                         <ListBox x:Name="EffortRows" ItemsSource="{Binding ModelEfforts}"
                                  SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="0"
@@ -145,8 +150,9 @@
                 </Grid>
             </Border>
         </Grid>
-        <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="8,4">
-            <views:AgentPermissionModePicker HorizontalAlignment="Right" />
+        <Border Grid.Row="1" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="8,4"
+                IsVisible="{Binding #Root.Footer, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <ContentPresenter Content="{Binding #Root.Footer}" />
         </Border>
     </Grid>
 </UserControl>

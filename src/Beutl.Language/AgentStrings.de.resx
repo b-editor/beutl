@@ -434,7 +434,7 @@
     <value>Zum Neuanordnen ziehen oder ↑ und ↓ verwenden</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Senden, während eine Runde läuft</value>
+    <value>Während einer Runde gesendete Nachrichten</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Folgenachricht einreihen ({0})</value>

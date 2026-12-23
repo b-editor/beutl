@@ -110,13 +110,12 @@ public sealed class BeutlAgentWorkspaceHostTests
         var lockedThread = await runtime.CreateThreadAsync(project.Uri!.LocalPath, workspace.GetProviders()[1],
             "Existing conversation", AgentPermissionMode.Supervised, "previous-model");
         await left.SelectThreadAsync(lockedThread);
-        settings.RuntimeSettings.NewProviderId.Value = "local-acp";
-        settings.RuntimeSettings.NewProviderName.Value = "Local agent";
-        settings.RuntimeSettings.NewProviderCommand.Value = Environment.ProcessPath!;
+        settings.RuntimeSettings.NewProvider.Name.Value = "Local ACP";
+        settings.RuntimeSettings.NewProvider.Command.Value = Environment.ProcessPath!;
         settings.RuntimeSettings.AddProvider.Execute();
-        settings.RuntimeSettings.DefaultProvider.Value = settings.RuntimeSettings.ProviderChoices.Value.Single(p => p.Id == "local-acp");
+        config.DefaultRuntimeProviderId.Value = "local-acp";
         settings.RuntimeSettings.DefaultPermission.Value = settings.RuntimeSettings.PermissionChoices.Single(p => p.Mode == AgentPermissionMode.AutoAcceptEdits);
-        settings.RuntimeSettings.DefaultModel.Value = "new-model";
+        config.DefaultModel.Value = "new-model";
         await HeadlessTestHelpers.WaitUntilAsync(() => left.Providers.Any(p => p.Descriptor.Id == "local-acp" && p.IsAvailable)
             && right.SelectedProvider?.Descriptor.Id == "local-acp" && right.SelectedPermissionMode.Mode == AgentPermissionMode.AutoAcceptEdits);
 

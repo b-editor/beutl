@@ -582,13 +582,57 @@
     <value>AI エージェント</value>
     <comment/>
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>AI コーディングエージェント（Claude Code など）で Beutl プロジェクトを編集できるように、スキル・サブエージェント・MCP サーバー設定をエージェントのフォルダーへインストールします。</value>
-    <comment/>
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>外部エージェント</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>インストール先</value>
-    <comment/>
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Claude Code や Cursor など、Beutl の外で動くエージェントからもプロジェクトを編集できるように、スキルと MCP サーバーをインストールします。エージェントタブで使うだけなら不要です。</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>カスタム</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>最新</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>更新あり</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>要対応</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>フォルダーなし</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>インストール中…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>更新中…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>アンインストール中…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>すべて更新</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>アンインストール…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>ほかのエージェントも使っているため、次の場所は残します:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>フォルダーを選び直す…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>一覧から削除</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>インストール先を指定</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>ほかのエージェント、プロジェクト単位、一部のコンポーネントだけをインストールするときに使います。</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>コンポーネント</value>
@@ -607,7 +651,7 @@
     <comment/>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>HyperFrames（Apache-2.0）に基づく映像演出のガイドを、エージェントタブとインストールするスキルに追加します</value>
+    <value>HyperFrames（Apache-2.0）に基づく映像演出のガイドを、エージェントタブとインストールするスキルに追加します。</value>
     <comment/>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
@@ -615,7 +659,7 @@
     <comment/>
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>タイムライン・ルック・品質レビュー用の専用エージェント定義</value>
+    <value>タイムラインとルック用の専用エージェント定義</value>
     <comment/>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
@@ -626,12 +670,15 @@
     <value>（推奨）エージェントがインスタンスを指定すれば起動中の Beutl エディタを即時編集し、指定しなければプロジェクトファイルをヘッドレスで編集します</value>
     <comment/>
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>編集</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Live MCP の編集を追跡（実験的）</value>
+    <value>ライブ編集に追従（実験的）</value>
     <comment/>
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Live MCP クライアントが編集した要素へ選択・再生位置・タイムラインのスクロール・プロパティを移動し、render_still で描画したフレームへも移動します</value>
+    <value>エージェントが編集した要素や描画したフレームへ、選択、再生位置、スクロールを移動します。</value>
     <comment/>
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
@@ -639,7 +686,7 @@
     <comment/>
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>フォルダー名や MCP 設定ファイルの上書きと、MCP サーバーのコマンドライン。空欄の項目は選択中エージェントの既定値が使われます</value>
+    <value>フォルダー名や MCP 設定ファイルの上書きと、MCP サーバーのコマンドライン。空欄の項目は選択中エージェントの既定値が使われます。</value>
     <comment/>
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
@@ -659,7 +706,7 @@
     <comment/>
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>コマンド</value>
+    <value>MCP サーバーのコマンド</value>
     <comment/>
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
@@ -674,9 +721,6 @@
     <value>選択した Beutl の項目を削除しますか？ 編集済みのスキルとサブエージェントのファイルは残します。他のエージェントも同じフォルダーを使用している場合があります。</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>この配置先に Beutl のインストール記録はありません。</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>ファイルを {0} 件、MCP の登録を {2} 件削除しました。編集済み、またはアクセスできないファイルを {1} 件残しました。</value>
@@ -710,10 +754,6 @@
     <value>エージェント</value>
     <comment/>
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>ツールキットのインストール先となる AI コーディングエージェント（フォルダー規約はエージェントごとに追従します）</value>
-    <comment/>
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>カスタム（パスを手動指定）</value>
     <comment/>
@@ -722,24 +762,22 @@
     <value>インストール範囲</value>
     <comment/>
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>「プロジェクト」はプロジェクトフォルダーへ、「グローバル」はユーザープロファイルへインストールします</value>
-    <comment/>
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>プロジェクト</value>
     <comment/>
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>グローバル（ユーザープロファイル）</value>
+    <value>すべてのプロジェクト</value>
     <comment/>
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>ユーザープロファイルにインストールします。</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>選んだフォルダーだけにインストールします。</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>プロジェクトフォルダー</value>
-    <comment/>
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>エージェントを実行するリポジトリ／プロジェクトのフォルダー</value>
     <comment/>
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
@@ -750,14 +788,6 @@
     <value>先にプロジェクトフォルダーを選択してください。</value>
     <comment/>
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>インストール先パス</value>
-    <comment/>
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>選択中のエージェントと範囲での各コンポーネントの配置先</value>
-    <comment/>
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>このエージェントでは未対応</value>
     <comment/>
@@ -765,6 +795,9 @@
   <data name="AiAgents_McpManual" xml:space="preserve">
     <value>このエージェントの MCP 設定は自動書き込みに対応していません。エージェント側の設定で MCP サーバーを手動登録してください。</value>
     <comment/>
+  </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>{0} で登録します</value>
   </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>エージェントの CLI による MCP 登録に失敗しました。次のコマンドを手動で実行してください:
@@ -776,23 +809,15 @@
     <comment/>
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>AI エージェント用アセットの更新</value>
+    <value>外部エージェントの更新があります</value>
     <comment/>
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>このバージョンの Beutl には、インストール済みのものより新しいスキル／サブエージェントが同梱されています。保存済みの設定で今すぐ再インストールしますか？（配布先で手動編集したファイルは、置き換える前にバックアップされます）</value>
+    <value>このバージョンの Beutl には、{0} 用の新しいスキルや MCP サーバーの設定があります。編集したファイルは、置き換える前にバックアップされます。</value>
     <comment/>
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>MCP サーバーの構成が変わりました</value>
-    <comment/>
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Beutl がインストールする MCP サーバーは "beutl-agent" の 1 つになりました。エージェントが instanceId を指定すれば起動中の Beutl を、指定しなければプロジェクトファイルをヘッドレスで編集します。保存済みの設定で今すぐ再インストールしますか？エージェント設定から旧 "beutl-live" エントリとそのトークンが削除され、配布先で手動編集したファイルは、置き換える前にバックアップされます。</value>
-    <comment/>
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>再インストールで更新されるのは、設定の「AI エージェント」で選択中のエージェントだけです。次の導入先には古いエントリーが残っているので、それぞれ選択して再インストールしてください: {0}</value>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>{0} を更新しました。</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>再インストール</value>
@@ -1210,20 +1235,20 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>常に自動更新</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve">
-    <value>内蔵エージェントランタイム（AgentTab）</value>
+  <data name="AiAgents_NewThreads" xml:space="preserve">
+    <value>新しいスレッド</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
-    <value>既定のプロバイダー</value>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve">
+    <value>新しいスレッドで使うモデルと推論レベルです。</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
-    <value>既定の権限モード</value>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve">
+    <value>最初に利用できるプロバイダーの既定モデルを使います（いまは {0}）。</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
-    <value>既定のモデル</value>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve">
+    <value>利用できるプロバイダーがまだありません。</value>
   </data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
-    <value>プロバイダーの既定値</value>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve">
+    <value>モデルを選ぶと指定できます</value>
   </data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>自動</value>
@@ -1243,17 +1268,20 @@
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
     <value>見つかりません</value>
   </data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve">
+    <value>この PC で見つかりました · {0}</value>
+  </data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>実行ファイルの検出に失敗しました</value>
-  </data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
-    <value>インストール済み</value>
   </data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
     <value>未インストール</value>
   </data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
     <value>更新が必要</value>
+  </data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve">
+    <value>サインインが必要</value>
   </data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
     <value>確認できません</value>
@@ -1274,13 +1302,10 @@
     <value>プロバイダー</value>
   </data>
   <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
-    <value>エージェントタブで使うプロバイダーを追加します。CLI の既存のサインインをそのまま使います。</value>
+    <value>エージェントタブで使う AI です。CLI の既存のサインインをそのまま使います。</value>
   </data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
     <value>追加</value>
-  </data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
-    <value>インストールコマンドをコピー</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>プロバイダーを追加</value>
@@ -1288,11 +1313,11 @@
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
     <value>CLI のインストールが必要なプロバイダーや、コマンドを指定したプロバイダーを追加します。</value>
   </data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve">
+    <value>編集…</value>
+  </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>削除</value>
-  </data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve">
-    <value>ID</value>
   </data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
     <value>表示名</value>
@@ -1304,16 +1329,16 @@
     <value>引数を 1 行に 1 つ</value>
   </data>
   <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
-    <value>ID、表示名、コマンドを入力してください。</value>
-  </data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
-    <value>この ID のプロバイダーはすでに登録されています。</value>
+    <value>コマンドを入力してください。</value>
   </data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
     <value>保存されたカスタムプロバイダーを読み込めませんでした。ここで編集するには、Beutl の設定ファイルで CustomRuntimeProvidersJson を修正してください。</value>
   </data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>メッセージと通知</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>コンポーザーの送信キー</value>
+    <value>送信キー</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1324,8 +1349,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>通知</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter で改行します。</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter で改行します。</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>いまのターンが終わってから順に送ります。</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>実行中のターンにすぐ伝えます。</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>アプリ内通知</value>

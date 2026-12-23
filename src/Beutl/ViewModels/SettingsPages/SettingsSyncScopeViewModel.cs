@@ -385,9 +385,8 @@ internal sealed class SettingsSyncScopeViewModel : IDisposable
         if (!row.Keys.Any(SettingsSyncScopes.IsOwnEnvironmentOnly))
             return SettingsSyncRowPresentation.Editable;
 
-        string text = string.Join(
-            CultureInfo.CurrentCulture.TextInfo.ListSeparator + " ",
-            row.Keys.Select(key => SettingsSyncValueFormatter.Format(key, session.TryGetValue(key, out JsonNode? value) ? value : null)));
+        string text = SettingsSyncValueFormatter.Format(
+            row.Keys, key => session.TryGetValue(key, out JsonNode? value) ? value : null);
         return new SettingsSyncRowPresentation(
             SettingsSyncRowMode.ReadOnly, text,
             string.Format(SettingsStrings.SettingsScope_OnlyOnItsEnvironment, _selected.Label.Value));

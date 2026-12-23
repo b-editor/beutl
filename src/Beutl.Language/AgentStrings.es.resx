@@ -214,7 +214,7 @@
     <value>Arrastra o usa ↑ y ↓ para reordenar</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Enviar durante un turno activo</value>
+    <value>Mensajes enviados durante un turno</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Añadir a la cola ({0})</value>

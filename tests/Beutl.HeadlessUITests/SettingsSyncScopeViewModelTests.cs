@@ -616,6 +616,15 @@ public sealed class SettingsSyncScopeViewModelTests
             Assert.That(SettingsSyncValueFormatter.Format("AiAgent.ComposerSendKey", JsonValue.Create("Enter")),
                 Is.EqualTo(SettingsStrings.AiAgents_RuntimeComposerSendKeyEnter));
             Assert.That(SettingsSyncValueFormatter.Format("AiAgent.SteerOnSend", JsonValue.Create(true)), Is.EqualTo(AgentStrings.SteerNow));
+            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("")),
+                Is.EqualTo(SettingsStrings.AiAgents_RuntimeAuto));
+            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("claude")),
+                Is.EqualTo("Claude Code"));
+            // The name the user gave a provider of their own stays on its PC.
+            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultRuntimeProviderId", JsonValue.Create("my-agent")),
+                Is.EqualTo("my-agent"));
+            Assert.That(SettingsSyncValueFormatter.Format("AiAgent.DefaultReasoningEffort", JsonValue.Create("high")),
+                Is.EqualTo(AgentStrings.EffortHigh));
             Assert.That(SettingsSyncValueFormatter.Format("Update.ExtensionUpdates", JsonValue.Create(1)),
                 Is.EqualTo(SettingsStrings.ExtensionUpdates_WithAppUpdate));
             Assert.That(SettingsSyncValueFormatter.Format("Editor.PreviewGuideKinds", JsonValue.Create(3)),

@@ -485,11 +485,57 @@
   <data name="AiAgents" xml:space="preserve">
     <value>Tác nhân AI</value>
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>Thiết lập các tác nhân lập trình AI (như Claude Code) để chỉnh sửa dự án Beutl: cài các skill, tác nhân phụ và mục máy chủ MCP vào thư mục của tác nhân.</value>
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>Tác nhân bên ngoài</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>Đích cài đặt</value>
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Cài đặt skill và máy chủ MCP để các tác nhân bên ngoài Beutl, như Claude Code hoặc Cursor, cũng có thể chỉnh sửa dự án của bạn. Tab Tác nhân không cần phần này.</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>Tùy chỉnh</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>Mới nhất</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>Có bản cập nhật</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>Cần xử lý</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>Thiếu thư mục</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>Đang cài đặt…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>Đang cập nhật…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>Đang gỡ cài đặt…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>Cập nhật tất cả</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>Gỡ cài đặt…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>Các tác nhân khác cũng dùng những vị trí này nên chúng được giữ lại:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>Chọn lại thư mục…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>Gỡ khỏi danh sách</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>Chọn nơi cài đặt</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>Dành cho tác nhân khác, một dự án riêng hoặc chỉ một số thành phần.</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>Thành phần</value>
@@ -504,13 +550,13 @@
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Subagents" xml:space="preserve">
     <value>Tác nhân phụ</value>
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>Các định nghĩa tác nhân chuyên biệt cho tác vụ timeline, diện mạo và kiểm tra chất lượng</value>
+    <value>Các định nghĩa tác nhân chuyên biệt cho tác vụ timeline và diện mạo</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>Máy chủ MCP</value>
@@ -518,17 +564,20 @@
   <data name="AiAgents_Mcp_Description" xml:space="preserve">
     <value>Khuyến nghị: cho phép tác nhân chỉnh sửa trực tiếp một trình chỉnh sửa Beutl đang chạy khi nhắm vào một phiên bản, hoặc chỉnh các tệp dự án không giao diện trong trường hợp còn lại</value>
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>Chỉnh sửa</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Theo dõi chỉnh sửa MCP trực tiếp (thử nghiệm)</value>
+    <value>Theo dõi chỉnh sửa trực tiếp (thử nghiệm)</value>
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Đưa trình chỉnh sửa đến từng phần tử mà máy khách MCP trực tiếp chỉnh sửa — vùng chọn, đầu phát, cuộn timeline và thuộc tính — và đến từng khung hình mà nó kết xuất bằng render_still</value>
+    <value>Đưa vùng chọn, đầu phát và vị trí cuộn đến từng phần tử mà tác nhân chỉnh sửa và từng khung hình mà nó kết xuất.</value>
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
     <value>Nâng cao</value>
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>Ghi đè tên thư mục và tệp cấu hình MCP, cùng dòng lệnh của máy chủ MCP. Các trường để trống dùng mặc định của tác nhân đã chọn</value>
+    <value>Ghi đè tên thư mục và tệp cấu hình MCP, cùng dòng lệnh của máy chủ MCP. Các trường để trống dùng mặc định của tác nhân đã chọn.</value>
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
     <value>Thư mục skill</value>
@@ -543,7 +592,7 @@
     <value>Thuộc tính máy chủ</value>
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>Lệnh</value>
+    <value>Lệnh của máy chủ MCP</value>
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
     <value>Tham số (mỗi dòng một tham số)</value>
@@ -555,9 +604,6 @@
     <value>Gỡ các thành phần Beutl đã chọn? Các tệp kỹ năng và tác nhân phụ đã chỉnh sửa sẽ được giữ lại. Các tác nhân khác có thể dùng chung các thư mục này.</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>Không có bản cài đặt Beutl nào được ghi nhận tại các vị trí này.</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>Đã xóa {0} tệp và {2} đăng ký MCP. Đã giữ lại {1} tệp đã chỉnh sửa hoặc không thể truy cập.</value>
@@ -585,29 +631,26 @@
   <data name="AiAgents_Agent" xml:space="preserve">
     <value>Tác nhân</value>
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>Tác nhân lập trình AI cần cài bộ công cụ (quy ước thư mục theo từng tác nhân)</value>
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>Tùy chỉnh (đường dẫn thủ công)</value>
   </data>
   <data name="AiAgents_Scope" xml:space="preserve">
     <value>Phạm vi cài đặt</value>
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>Dự án cài vào thư mục dự án; Toàn cục cài vào hồ sơ người dùng của bạn</value>
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>Dự án</value>
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>Toàn cục (hồ sơ người dùng)</value>
+    <value>Tất cả dự án</value>
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>Cài đặt vào hồ sơ người dùng.</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>Chỉ cài đặt vào thư mục bạn chọn.</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>Thư mục dự án</value>
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>Kho lưu trữ hoặc thư mục dự án mà tác nhân chạy trong đó</value>
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
     <value>Chọn thư mục dự án</value>
@@ -615,17 +658,14 @@
   <data name="AiAgents_ProjectFolderMissing" xml:space="preserve">
     <value>Hãy chọn thư mục dự án trước.</value>
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>Nơi cài đặt</value>
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>Nơi tác nhân và phạm vi đã chọn đặt từng thành phần</value>
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>Tác nhân này không hỗ trợ</value>
   </data>
   <data name="AiAgents_McpManual" xml:space="preserve">
     <value>Không thể tự động ghi cấu hình MCP của tác nhân này. Hãy đăng ký máy chủ MCP thủ công trong cài đặt riêng của tác nhân.</value>
+  </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>Đăng ký bằng {0}</value>
   </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>Đăng ký MCP qua CLI của tác nhân không thành công. Hãy chạy lệnh thủ công:
@@ -635,19 +675,13 @@
     <value>Không tìm thấy tệp nhị phân máy chủ MCP bên cạnh ứng dụng. Hãy nhập một lệnh trong mục Nâng cao, hoặc cài đặt lại Beutl.</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>Tài nguyên tác nhân AI đã được cập nhật</value>
+    <value>Có bản cập nhật cho tác nhân bên ngoài</value>
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>Phiên bản Beutl này đi kèm các skill và tác nhân phụ mới hơn những gì bạn đã cài. Cài đặt lại chúng bây giờ với cài đặt đã lưu của bạn? Các tệp bạn đã tự chỉnh sửa ở đích sẽ được lưu thành bản sao lưu trước khi bị thay thế.</value>
+    <value>Phiên bản Beutl này có skill hoặc cài đặt MCP mới hơn cho {0}. Các tệp bạn đã chỉnh sửa được sao lưu trước khi bị thay thế.</value>
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Máy chủ MCP của Beutl đã thay đổi</value>
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>Beutl hiện cài một máy chủ MCP duy nhất "beutl-agent": nó chỉnh sửa Beutl đang chạy khi tác nhân truyền instanceId, và chỉnh các tệp dự án không giao diện trong trường hợp còn lại. Cài đặt lại ngay với cài đặt đã lưu của bạn? Mục "beutl-live" riêng và token của nó sẽ bị xóa khỏi cấu hình tác nhân, và các tệp bạn đã tự chỉnh sửa ở đích sẽ được lưu thành bản sao lưu trước khi bị thay thế.</value>
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>Cài đặt lại chỉ cập nhật tác nhân được chọn trong Cài đặt &gt; Tác nhân AI. Các đích này vẫn giữ một mục cũ hơn; hãy chọn từng đích ở đó và cài đặt lại: {0}</value>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>Đã cập nhật {0}.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>Cài đặt lại</value>
@@ -1045,20 +1079,20 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>Luôn tự động cập nhật</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve">
-    <value>Môi trường chạy tác nhân tích hợp (AgentTab)</value>
+  <data name="AiAgents_NewThreads" xml:space="preserve">
+    <value>Cuộc trò chuyện mới</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve">
-    <value>Nhà cung cấp mặc định</value>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve">
+    <value>Mô hình và mức suy luận dùng cho các cuộc trò chuyện mới.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve">
-    <value>Chế độ quyền mặc định</value>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve">
+    <value>Mô hình mặc định của nhà cung cấp khả dụng đầu tiên, hiện là {0}.</value>
   </data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve">
-    <value>Mô hình mặc định</value>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve">
+    <value>Chưa có nhà cung cấp nào khả dụng.</value>
   </data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve">
-    <value>Mặc định của nhà cung cấp</value>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve">
+    <value>Chọn mô hình để đặt mức này</value>
   </data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve">
     <value>Tự động</value>
@@ -1078,17 +1112,20 @@
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve">
     <value>Không tìm thấy</value>
   </data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve">
+    <value>Tìm thấy trên máy tính này · {0}</value>
+  </data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve">
     <value>Không thể kiểm tra tệp thực thi</value>
-  </data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve">
-    <value>Đã cài đặt</value>
   </data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve">
     <value>Chưa cài đặt</value>
   </data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve">
     <value>Cần cập nhật</value>
+  </data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve">
+    <value>Cần đăng nhập</value>
   </data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve">
     <value>Không thể kiểm tra</value>
@@ -1109,13 +1146,10 @@
     <value>Nhà cung cấp</value>
   </data>
   <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve">
-    <value>Thêm một nhà cung cấp để dùng trong tab Tác nhân. Beutl dùng phiên đăng nhập sẵn có của CLI.</value>
+    <value>AI dùng trong tab Tác nhân. Beutl dùng phiên đăng nhập sẵn có của CLI.</value>
   </data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve">
     <value>Thêm</value>
-  </data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve">
-    <value>Sao chép lệnh cài đặt</value>
   </data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve">
     <value>Thêm nhà cung cấp</value>
@@ -1123,11 +1157,11 @@
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve">
     <value>Thêm một nhà cung cấp có CLI vẫn cần cài đặt, hoặc bất kỳ nhà cung cấp nào khác bằng lệnh của nó.</value>
   </data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve">
+    <value>Chỉnh sửa…</value>
+  </data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve">
     <value>Gỡ bỏ</value>
-  </data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve">
-    <value>ID</value>
   </data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve">
     <value>Tên hiển thị</value>
@@ -1139,16 +1173,16 @@
     <value>Mỗi dòng một tham số</value>
   </data>
   <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve">
-    <value>Hãy nhập ID, tên hiển thị và lệnh.</value>
-  </data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve">
-    <value>Đã có một nhà cung cấp với ID này.</value>
+    <value>Hãy nhập lệnh.</value>
   </data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve">
     <value>Không thể đọc các nhà cung cấp tùy chỉnh đã lưu. Hãy sửa CustomRuntimeProvidersJson trong cấu hình Beutl để chỉnh chúng tại đây.</value>
   </data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>Tin nhắn và thông báo</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>Phím gửi trong ô soạn thảo</value>
+    <value>Phím gửi</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1159,8 +1193,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>Thông báo</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter để xuống dòng.</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter để xuống dòng.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>Được gửi lần lượt khi lượt hiện tại kết thúc.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>Được chuyển ngay đến tác nhân trong lượt hiện tại.</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Thông báo trong ứng dụng</value>

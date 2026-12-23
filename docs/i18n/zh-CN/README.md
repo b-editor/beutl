@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Beutl 的 Agent 标签页正在加速回放录制下来的代理编辑。代理修复了它在自己的渲染结果中发现的缺陷，随后由人手动对同一项目进行精修。_
 
-如果要在 Agent 标签页之外使用代理，请在 **Settings → AI Agents** 中选择你的客户端，启用 **MCP server**，然后点击 **Install** 注册 `beutl-agent`。支持 Skills over MCP 的客户端会通过该连接发现内置的技能。`get_started` 工具会提供资源 URI，**Skills** 选项则会安装技能的本地副本。[MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
+如果要在 Agent 标签页之外使用代理，请在 **Settings → AI Agents → External agents** 中点击客户端旁边的 **Install** 注册 `beutl-agent`。如果列表中没有你的客户端，请使用 **Choose where to install**。支持 Skills over MCP 的客户端会通过该连接发现内置的技能。`get_started` 工具会提供资源 URI，**Skills** 选项则会安装技能的本地副本。[MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
 ### 扩展
 

@@ -1,7 +1,9 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.Runtime.InteropServices;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -319,8 +321,14 @@ public class SettingsGroupTests
                         Point point = button.TranslatePoint(default, row)!.Value;
                         Assert.That(point.X + button.Bounds.Width, Is.LessThanOrEqualTo(row.Bounds.Width + 0.001), row.Header?.ToString());
                     }
-                    OptionsDisplayItem advanced = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
-                        .First(x => Equals(x.Header, Beutl.Language.SettingsStrings.AiAgents_Advanced));
+                    var advanced = page.FindControl<ToggleButton>("InstallAdvanced")!;
+                    advanced.IsChecked = true;
+                    HeadlessTestHelpers.Render(3);
+                    foreach (TextBox box in page.FindControl<Grid>("InstallAdvancedFields")!.Children.OfType<TextBox>())
+                    {
+                        if (box.IsVisible)
+                            Assert.That(box.Bounds.Width, Is.GreaterThan(120), $"{AutomationProperties.GetName(box)} at {width}");
+                    }
                     advanced.BringIntoView();
                     HeadlessTestHelpers.Render();
                     Capture(dialog, $"agent-details-{width}-{light}");

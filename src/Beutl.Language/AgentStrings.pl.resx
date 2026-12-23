@@ -434,7 +434,7 @@
     <value>Przeciągnij, aby zmienić kolejność, lub użyj ↑ i ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Wysyłanie podczas trwania tury</value>
+    <value>Wiadomości wysłane w trakcie tury</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Dodaj kolejną wiadomość do kolejki ({0})</value>

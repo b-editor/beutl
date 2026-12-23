@@ -434,7 +434,7 @@
     <value>Arraste para reordenar ou use ↑ e ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Enviar enquanto um turno está em execução</value>
+    <value>Mensagens enviadas durante um turno</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Colocar acompanhamento na fila ({0})</value>

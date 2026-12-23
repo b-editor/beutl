@@ -215,7 +215,7 @@ public sealed class SettingsDialogViewModel : IDisposable
             VersionControl = Page(() => new VersionControlSettingsPageViewModel(configuration.VersionControlConfig));
             Terminal = Page(() => new TerminalSettingsPageViewModel(configuration.TerminalConfig));
             AiAgent = Page(() => new AiAgentSettingsPageViewModel(
-                configuration.AiAgentConfig, owner._refreshAgentProviders, probesProviders: thisPC));
+                configuration.AiAgentConfig, owner._refreshAgentProviders, probesProviders: thisPC, runtime?.AgentRuntimeManager));
             Extensions = Page(() => new ExtensionsSettingsPageViewModel(owner._extensionProvider, owner._services, configuration,
                 thisPC ? owner._developmentBuilds : null));
             Information = Page(() => new InformationPageViewModel(configuration.UpdateConfig));

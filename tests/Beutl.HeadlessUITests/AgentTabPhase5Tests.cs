@@ -535,6 +535,8 @@ public sealed class AgentTabPhase5Tests
             Assert.That(notifications.IsChecked, Is.True);
             Assert.That(sound.IsChecked, Is.True);
             Capture(page, "phase5-settings-page");
+            sound.BringIntoView();
+            HeadlessTestHelpers.Render(3);
             Click(sound);
             Click(notifications);
             Assert.That(sound.IsEffectivelyEnabled, Is.False);

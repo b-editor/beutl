@@ -586,13 +586,57 @@
     <value>AI 에이전트</value>
     <comment />
   </data>
-  <data name="AiAgents_PageDescription" xml:space="preserve">
-    <value>Beutl 프로젝트를 편집하도록 AI 코딩 에이전트(예: Claude Code)를 설정합니다: 에이전트의 폴더에 스킬, 하위 에이전트, MCP 서버 항목을 설치합니다.</value>
-    <comment />
+  <data name="AiAgents_ExternalAgents" xml:space="preserve">
+    <value>외부 에이전트</value>
   </data>
-  <data name="AiAgents_Target" xml:space="preserve">
-    <value>설치 대상</value>
-    <comment />
+  <data name="AiAgents_ExternalAgents_Description" xml:space="preserve">
+    <value>Claude Code나 Cursor처럼 Beutl 밖에서 실행되는 에이전트도 프로젝트를 편집할 수 있도록 스킬과 MCP 서버를 설치합니다. 에이전트 탭만 사용한다면 필요하지 않습니다.</value>
+  </data>
+  <data name="AiAgents_ExternalCustom" xml:space="preserve">
+    <value>사용자 지정</value>
+  </data>
+  <data name="AiAgents_ExternalUpToDate" xml:space="preserve">
+    <value>최신</value>
+  </data>
+  <data name="AiAgents_ExternalOutdated" xml:space="preserve">
+    <value>업데이트 있음</value>
+  </data>
+  <data name="AiAgents_ExternalNeedsAttention" xml:space="preserve">
+    <value>조치 필요</value>
+  </data>
+  <data name="AiAgents_ExternalFolderMissing" xml:space="preserve">
+    <value>폴더 없음</value>
+  </data>
+  <data name="AiAgents_ExternalInstalling" xml:space="preserve">
+    <value>설치 중…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdating" xml:space="preserve">
+    <value>업데이트 중…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstalling" xml:space="preserve">
+    <value>제거 중…</value>
+  </data>
+  <data name="AiAgents_ExternalUpdateAll" xml:space="preserve">
+    <value>모두 업데이트</value>
+  </data>
+  <data name="AiAgents_ExternalUninstall" xml:space="preserve">
+    <value>제거…</value>
+  </data>
+  <data name="AiAgents_ExternalUninstallShared" xml:space="preserve">
+    <value>다른 에이전트도 사용하므로 다음 위치는 남겨 둡니다:
+{0}</value>
+  </data>
+  <data name="AiAgents_ExternalRelocate" xml:space="preserve">
+    <value>폴더 다시 선택…</value>
+  </data>
+  <data name="AiAgents_ExternalForget" xml:space="preserve">
+    <value>목록에서 제거</value>
+  </data>
+  <data name="AiAgents_InstallTo" xml:space="preserve">
+    <value>설치 위치 지정</value>
+  </data>
+  <data name="AiAgents_InstallTo_Description" xml:space="preserve">
+    <value>다른 에이전트, 프로젝트 하나 또는 일부 구성 요소만 설치할 때 사용합니다.</value>
   </data>
   <data name="AiAgents_Components" xml:space="preserve">
     <value>구성 요소</value>
@@ -611,15 +655,18 @@
     <comment />
   </data>
   <data name="AiAgents_Subagents_Description" xml:space="preserve">
-    <value>타임라인, 룩, 품질 검토 작업을 위한 전용 에이전트 정의</value>
+    <value>타임라인과 룩 작업을 위한 전용 에이전트 정의</value>
     <comment />
   </data>
+  <data name="AiAgents_Editing" xml:space="preserve">
+    <value>편집</value>
+  </data>
   <data name="AiAgents_FollowLiveMcpEdits" xml:space="preserve">
-    <value>Live MCP 편집 따라가기(실험적)</value>
+    <value>실시간 편집 따라가기(실험적)</value>
     <comment />
   </data>
   <data name="AiAgents_FollowLiveMcpEdits_Description" xml:space="preserve">
-    <value>Live MCP 클라이언트가 편집한 요소로 선택, 재생 위치, 타임라인 스크롤, 속성을 이동하고 render_still로 렌더링한 프레임으로도 이동합니다</value>
+    <value>에이전트가 편집한 요소와 렌더링한 프레임으로 선택, 재생 위치, 스크롤을 이동합니다.</value>
     <comment />
   </data>
   <data name="AiAgents_Advanced" xml:space="preserve">
@@ -627,7 +674,7 @@
     <comment />
   </data>
   <data name="AiAgents_Advanced_Description" xml:space="preserve">
-    <value>폴더 이름과 MCP 구성 파일, MCP 서버 명령줄에 대한 재정의입니다. 빈 필드는 선택한 에이전트의 기본값을 사용합니다</value>
+    <value>폴더 이름과 MCP 구성 파일, MCP 서버 명령줄에 대한 재정의입니다. 빈 필드는 선택한 에이전트의 기본값을 사용합니다.</value>
     <comment />
   </data>
   <data name="AiAgents_SkillsDirectory" xml:space="preserve">
@@ -647,7 +694,7 @@
     <comment />
   </data>
   <data name="AiAgents_McpCommand" xml:space="preserve">
-    <value>명령</value>
+    <value>MCP 서버 명령</value>
     <comment />
   </data>
   <data name="AiAgents_McpArguments" xml:space="preserve">
@@ -662,9 +709,6 @@
     <value>선택한 Beutl 구성 요소를 삭제하시겠습니까? 수정한 스킬 및 하위 에이전트 파일은 유지됩니다. 다른 에이전트도 같은 폴더를 사용할 수 있습니다.</value>
   </data>
 
-  <data name="AiAgents_NothingInstalled" xml:space="preserve">
-    <value>이 위치에 기록된 Beutl 설치 내역이 없습니다.</value>
-  </data>
 
   <data name="AiAgents_UninstallResult" xml:space="preserve">
     <value>파일 {0}개와 MCP 등록 {2}건을 삭제했습니다. 수정되었거나 접근할 수 없는 파일 {1}개는 유지했습니다.</value>
@@ -698,10 +742,6 @@
     <value>에이전트</value>
     <comment />
   </data>
-  <data name="AiAgents_Agent_Description" xml:space="preserve">
-    <value>도구 키트를 설치할 AI 코딩 에이전트(폴더 규칙은 각 에이전트를 따름)</value>
-    <comment />
-  </data>
   <data name="AiAgents_Agent_Custom" xml:space="preserve">
     <value>사용자 지정(수동 경로)</value>
     <comment />
@@ -710,24 +750,22 @@
     <value>설치 범위</value>
     <comment />
   </data>
-  <data name="AiAgents_Scope_Description" xml:space="preserve">
-    <value>프로젝트 설치는 프로젝트 폴더에, 전역 설치는 사용자 프로필에 설치합니다</value>
-    <comment />
-  </data>
   <data name="AiAgents_Scope_Project" xml:space="preserve">
     <value>프로젝트</value>
     <comment />
   </data>
   <data name="AiAgents_Scope_Global" xml:space="preserve">
-    <value>전역(사용자 프로필)</value>
+    <value>모든 프로젝트</value>
     <comment />
+  </data>
+  <data name="AiAgents_Scope_Global_Description" xml:space="preserve">
+    <value>사용자 프로필에 설치합니다.</value>
+  </data>
+  <data name="AiAgents_Scope_Project_Description" xml:space="preserve">
+    <value>선택한 폴더에만 설치합니다.</value>
   </data>
   <data name="AiAgents_ProjectFolder" xml:space="preserve">
     <value>프로젝트 폴더</value>
-    <comment />
-  </data>
-  <data name="AiAgents_ProjectFolder_Description" xml:space="preserve">
-    <value>에이전트가 실행되는 리포지토리 또는 프로젝트 폴더</value>
     <comment />
   </data>
   <data name="AiAgents_SelectProjectFolder" xml:space="preserve">
@@ -738,14 +776,6 @@
     <value>먼저 프로젝트 폴더를 선택하세요.</value>
     <comment />
   </data>
-  <data name="AiAgents_Destinations" xml:space="preserve">
-    <value>설치 대상 경로</value>
-    <comment />
-  </data>
-  <data name="AiAgents_Destinations_Description" xml:space="preserve">
-    <value>선택한 에이전트와 범위가 각 구성 요소를 배치하는 위치</value>
-    <comment />
-  </data>
   <data name="AiAgents_NotSupported" xml:space="preserve">
     <value>이 에이전트에서 지원하지 않음</value>
     <comment />
@@ -754,18 +784,24 @@
     <value>이 에이전트의 MCP 구성을 자동으로 작성할 수 없습니다. 에이전트 자체 설정에서 MCP 서버를 수동으로 등록하세요.</value>
     <comment />
   </data>
+  <data name="AiAgents_McpThroughCli" xml:space="preserve">
+    <value>{0}(으)로 등록합니다</value>
+  </data>
   <data name="AiAgents_CliFailed" xml:space="preserve">
     <value>에이전트의 CLI를 통한 MCP 등록에 실패했습니다. 명령을 수동으로 실행하세요:
 {0}</value>
     <comment />
   </data>
   <data name="AiAgents_UpdateAvailable_Title" xml:space="preserve">
-    <value>AI 에이전트 자산이 업데이트되었습니다</value>
+    <value>외부 에이전트 업데이트가 있습니다</value>
     <comment />
   </data>
   <data name="AiAgents_UpdateAvailable_Content" xml:space="preserve">
-    <value>이 버전의 Beutl에는 설치한 것보다 최신 스킬과 하위 에이전트가 포함되어 있습니다. 저장된 설정으로 지금 다시 설치하시겠습니까? 대상에서 직접 편집한 파일은 교체하기 전에 백업됩니다.</value>
+    <value>이 버전의 Beutl에는 {0}용 최신 스킬이나 MCP 설정이 있습니다. 편집한 파일은 교체하기 전에 백업됩니다.</value>
     <comment />
+  </data>
+  <data name="AiAgents_UpdateCompleted" xml:space="preserve">
+    <value>업데이트했습니다: {0}.</value>
   </data>
   <data name="AiAgents_Mcp" xml:space="preserve">
     <value>MCP 서버</value>
@@ -779,22 +815,11 @@
     <value>앱 옆에서 MCP 서버 바이너리를 찾을 수 없습니다. 고급에서 명령을 입력하거나 Beutl을 다시 설치하세요.</value>
     <comment />
   </data>
-  <data name="AiAgents_McpChanged_Title" xml:space="preserve">
-    <value>Beutl MCP 서버가 변경되었습니다</value>
-    <comment />
-  </data>
-  <data name="AiAgents_McpChanged_Content" xml:space="preserve">
-    <value>이제 Beutl은 단일 "beutl-agent" MCP 서버를 설치합니다. 에이전트가 instanceId를 전달하면 실행 중인 Beutl을 편집하고, 그렇지 않으면 프로젝트 파일을 헤드리스로 편집합니다. 저장된 설정으로 지금 다시 설치할까요? 별도의 "beutl-live" 항목과 해당 토큰은 에이전트 구성에서 제거되며, 대상에서 직접 편집한 파일은 교체하기 전에 백업됩니다.</value>
-    <comment />
-  </data>
-  <data name="AiAgents_McpTargetsNeedReinstall" xml:space="preserve">
-    <value>다시 설치하면 설정 &gt; AI 에이전트에서 선택한 에이전트만 업데이트됩니다. 다음 대상에는 아직 이전 항목이 남아 있으니 각각 선택해 다시 설치하세요: {0}</value>
-  </data>
   <data name="AiAgents_FilmCraftSkill" xml:space="preserve">
     <value>Film direction skill</value>
   </data>
   <data name="AiAgents_FilmCraftSkill_Description" xml:space="preserve">
-    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install</value>
+    <value>Adds film-direction guidance based on HyperFrames (Apache-2.0) to the Agent tab and to the skills you install.</value>
   </data>
   <data name="AiAgents_Reinstall" xml:space="preserve">
     <value>다시 설치</value>
@@ -1193,42 +1218,44 @@
   <data name="ExtensionUpdates_Always" xml:space="preserve">
     <value>항상 자동 업데이트</value>
   </data>
-  <data name="AiAgents_Runtime" xml:space="preserve"><value>기본 제공 에이전트 런타임</value></data>
-  <data name="AiAgents_RuntimeDefaultProvider" xml:space="preserve"><value>기본 제공자</value></data>
-  <data name="AiAgents_RuntimeDefaultPermission" xml:space="preserve"><value>기본 권한 모드</value></data>
-  <data name="AiAgents_RuntimeDefaultModel" xml:space="preserve"><value>기본 모델</value></data>
-  <data name="AiAgents_RuntimeProviderDefault" xml:space="preserve"><value>제공자 기본값</value></data>
+  <data name="AiAgents_NewThreads" xml:space="preserve"><value>새 대화</value></data>
+  <data name="AiAgents_DefaultModel_Description" xml:space="preserve"><value>새 대화에서 사용할 모델과 추론 수준입니다.</value></data>
+  <data name="AiAgents_DefaultModel_Automatic" xml:space="preserve"><value>사용 가능한 첫 번째 제공자의 기본 모델을 사용합니다(현재 {0}).</value></data>
+  <data name="AiAgents_DefaultModel_NoProvider" xml:space="preserve"><value>아직 사용할 수 있는 제공자가 없습니다.</value></data>
+  <data name="AiAgents_DefaultModel_EffortHint" xml:space="preserve"><value>모델을 선택하면 지정할 수 있습니다</value></data>
   <data name="AiAgents_RuntimeAuto" xml:space="preserve"><value>자동</value></data>
   <data name="AiAgents_RuntimeRecheck" xml:space="preserve"><value>다시 확인</value></data>
   <data name="AiAgents_RuntimeSelectExecutable" xml:space="preserve"><value>에이전트 실행 파일 선택</value></data>
   <data name="AiAgents_RuntimeChecking" xml:space="preserve"><value>확인 중…</value></data>
   <data name="AiAgents_RuntimeAvailable" xml:space="preserve"><value>사용 가능 · {0}</value></data>
   <data name="AiAgents_RuntimeNotFound" xml:space="preserve"><value>찾을 수 없음</value></data>
+  <data name="AiAgents_FoundOnThisComputer" xml:space="preserve"><value>이 컴퓨터에서 찾음 · {0}</value></data>
   <data name="AiAgents_RuntimeProbeFailed" xml:space="preserve"><value>실행 파일을 확인할 수 없습니다</value></data>
-  <data name="AiAgents_RuntimeStateInstalled" xml:space="preserve"><value>설치됨</value></data>
   <data name="AiAgents_RuntimeStateNotInstalled" xml:space="preserve"><value>설치되지 않음</value></data>
   <data name="AiAgents_RuntimeStateOutdated" xml:space="preserve"><value>업데이트 필요</value></data>
+  <data name="AiAgents_RuntimeStateSignIn" xml:space="preserve"><value>로그인 필요</value></data>
   <data name="AiAgents_RuntimeStateFailed" xml:space="preserve"><value>확인할 수 없음</value></data>
   <data name="AiAgents_RuntimeOutdatedDetail" xml:space="preserve"><value>v{0} · v{1} 이상 필요 · {2}</value></data>
   <data name="AiAgents_RuntimeChooseExecutable" xml:space="preserve"><value>실행 파일 선택…</value></data>
   <data name="AiAgents_RuntimeUseDetectedExecutable" xml:space="preserve"><value>자동 감지로 되돌리기</value></data>
   <data name="AiAgents_RuntimeAddByCommand" xml:space="preserve"><value>명령으로 추가</value></data>
   <data name="AiAgents_RuntimeProviders" xml:space="preserve"><value>제공자</value></data>
-  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve"><value>에이전트 탭에서 사용할 제공자를 추가합니다. Beutl은 CLI에 이미 있는 로그인을 사용합니다.</value></data>
+  <data name="AiAgents_RuntimeProviders_Description" xml:space="preserve"><value>에이전트 탭에서 사용하는 AI입니다. Beutl은 CLI에 이미 있는 로그인을 사용합니다.</value></data>
   <data name="AiAgents_RuntimeProviderAdd" xml:space="preserve"><value>추가</value></data>
-  <data name="AiAgents_RuntimeCopyInstall" xml:space="preserve"><value>설치 명령 복사</value></data>
   <data name="AiAgents_RuntimeAddProvider" xml:space="preserve"><value>제공자 추가</value></data>
   <data name="AiAgents_RuntimeAddProvider_Description" xml:space="preserve"><value>CLI 설치가 필요한 제공자나 명령으로 지정한 제공자를 추가합니다.</value></data>
+  <data name="AiAgents_RuntimeEdit" xml:space="preserve"><value>편집…</value></data>
   <data name="AiAgents_RuntimeRemove" xml:space="preserve"><value>제거</value></data>
-  <data name="AiAgents_RuntimeId" xml:space="preserve"><value>ID</value></data>
   <data name="AiAgents_RuntimeDisplayName" xml:space="preserve"><value>표시 이름</value></data>
   <data name="AiAgents_RuntimeCommand" xml:space="preserve"><value>명령</value></data>
   <data name="AiAgents_RuntimeArgumentsPlaceholder" xml:space="preserve"><value>한 줄에 인수 하나</value></data>
-  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve"><value>ID, 표시 이름, 명령을 입력하세요.</value></data>
-  <data name="AiAgents_RuntimeDuplicateId" xml:space="preserve"><value>이 ID를 사용하는 제공자가 이미 있습니다.</value></data>
+  <data name="AiAgents_RuntimeRequiredFields" xml:space="preserve"><value>명령을 입력하세요.</value></data>
   <data name="AiAgents_RuntimeInvalidProviders" xml:space="preserve"><value>저장된 사용자 지정 제공자를 읽을 수 없습니다. 여기서 편집하려면 Beutl 설정의 CustomRuntimeProvidersJson을 수정하세요.</value></data>
+  <data name="AiAgents_Messages" xml:space="preserve">
+    <value>메시지 및 알림</value>
+  </data>
   <data name="AiAgents_RuntimeComposerSendKey" xml:space="preserve">
-    <value>메시지 전송 키</value>
+    <value>전송 키</value>
   </data>
   <data name="AiAgents_RuntimeComposerSendKeyEnter" xml:space="preserve">
     <value>Enter</value>
@@ -1239,8 +1266,17 @@
   <data name="AiAgents_RuntimeComposerSendKeyCommandEnter" xml:space="preserve">
     <value>⌘+Enter</value>
   </data>
-  <data name="AiAgents_Notifications" xml:space="preserve">
-    <value>알림</value>
+  <data name="AiAgents_SendKey_EnterDescription" xml:space="preserve">
+    <value>Shift+Enter로 줄을 바꿉니다.</value>
+  </data>
+  <data name="AiAgents_SendKey_CommandDescription" xml:space="preserve">
+    <value>Enter로 줄을 바꿉니다.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Queue" xml:space="preserve">
+    <value>현재 턴이 끝나면 차례로 보냅니다.</value>
+  </data>
+  <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
+    <value>현재 턴에 바로 전달합니다.</value>
   </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>앱 내 알림</value>

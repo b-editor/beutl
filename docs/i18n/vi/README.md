@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/ba4720a7-014f-4b61-9cfd-6c88c66a425c
 
 _Tab Agent của Beutl phát lại tua nhanh các chỉnh sửa đã ghi của một tác nhân. Tác nhân sửa một lỗi mà nó phát hiện trong chính bản kết xuất của mình, sau đó chính dự án đó được tinh chỉnh bằng tay._
 
-Để dùng một tác nhân bên ngoài tab Agent, hãy chọn ứng dụng khách của bạn trong **Settings → AI Agents**, bật **MCP server** và chọn **Install** để đăng ký `beutl-agent`. Các ứng dụng khách hỗ trợ Skills qua MCP sẽ khám phá các skill đi kèm thông qua kết nối đó. Công cụ `get_started` cung cấp các URI tài nguyên, và tùy chọn **Skills** cài đặt các bản sao cục bộ. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
+Để dùng một tác nhân bên ngoài tab Agent, hãy chọn **Install** bên cạnh ứng dụng khách của bạn trong **Settings → AI Agents → External agents** để đăng ký `beutl-agent`. Nếu ứng dụng khách của bạn không có trong danh sách, hãy dùng **Choose where to install**. Các ứng dụng khách hỗ trợ Skills qua MCP sẽ khám phá các skill đi kèm thông qua kết nối đó. Công cụ `get_started` cung cấp các URI tài nguyên, và tùy chọn **Skills** cài đặt các bản sao cục bộ. [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)
 
 ### Tiện ích mở rộng
 

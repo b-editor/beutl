@@ -214,7 +214,7 @@
     <value>끌거나 ↑ 및 ↓ 키로 순서 변경</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>턴 실행 중 보내기</value>
+    <value>턴 실행 중에 보낸 메시지</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>후속 메시지를 대기열에 추가 ({0})</value>

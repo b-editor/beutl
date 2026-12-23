@@ -76,54 +76,6 @@ public sealed class AgentToolkitInstallManifestTests
     }
 
     [Test]
-    public void Update_is_available_only_when_a_manifest_exists_and_hashes_differ()
-    {
-        AgentToolkitAsset[] assets = [new(AgentToolkitAssetKind.Skill, "a/SKILL.md", "alpha")];
-        string hash = AgentToolkitInstallManifestStore.ComputeAssetsHash(assets);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                AgentToolkitInstallManifestStore.IsUpdateAvailable(null, assets),
-                Is.False);
-            Assert.That(
-                AgentToolkitInstallManifestStore.IsUpdateAvailable(
-                    new AgentToolkitInstallManifest(hash, [], AgentToolkitInstallManifest.CurrentMcpLayout), assets),
-                Is.False);
-            Assert.That(
-                AgentToolkitInstallManifestStore.IsUpdateAvailable(
-                    new AgentToolkitInstallManifest("stale", [], AgentToolkitInstallManifest.CurrentMcpLayout), assets),
-                Is.True);
-        });
-    }
-
-    // The hash covers the optional groups the install took: a change to one it left out asks for no reinstall, a change to
-    // one it took does, and manifests from before optional groups took none.
-    [Test]
-    public void Update_detection_covers_only_the_optional_groups_the_install_took()
-    {
-        AgentToolkitAsset core = new(AgentToolkitAssetKind.Skill, "a/SKILL.md", "alpha");
-        AgentToolkitAsset optional = new(AgentToolkitAssetKind.Skill, "b/SKILL.md", "beta") { OptionalGroup = "group" };
-        AgentToolkitAsset[] changed = [core, optional with { Content = "beta, synced" }];
-        var leftOut = new AgentToolkitInstallManifest(
-            AgentToolkitInstallManifestStore.ComputeAssetsHash([core]), [], AgentToolkitInstallManifest.CurrentMcpLayout);
-        var taken = new AgentToolkitInstallManifest(
-            AgentToolkitInstallManifestStore.ComputeAssetsHash([core, optional]), [],
-            AgentToolkitInstallManifest.CurrentMcpLayout, OptionalGroups: ["group"]);
-        string path = Path.Combine(_tempRoot, "manifest.json");
-        AgentToolkitInstallManifestStore.Save(path, taken);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(leftOut, [core, optional]), Is.False);
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(leftOut, changed), Is.False);
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(taken, [core, optional]), Is.False);
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(taken, changed), Is.True);
-            Assert.That(AgentToolkitInstallManifestStore.Load(path)!.OptionalGroups, Is.EqualTo(new[] { "group" }));
-        });
-    }
-
-    [Test]
     public void Manifests_written_before_the_unified_mcp_server_request_a_reinstall()
     {
         AgentToolkitAsset[] assets = [new(AgentToolkitAssetKind.Skill, "a/SKILL.md", "alpha")];
@@ -142,11 +94,8 @@ public sealed class AgentToolkitInstallManifestTests
             Assert.That(legacy, Is.Not.Null);
             Assert.That(legacy!.McpLayout, Is.EqualTo(0));
             Assert.That(AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(legacy), Is.True);
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(legacy, assets), Is.True,
-                "Matching assets must not hide the MCP layout change.");
             Assert.That(current!.McpLayout, Is.EqualTo(AgentToolkitInstallManifest.CurrentMcpLayout));
             Assert.That(AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(current), Is.False);
-            Assert.That(AgentToolkitInstallManifestStore.IsUpdateAvailable(current, assets), Is.False);
             Assert.That(AgentToolkitInstallManifestStore.IsMcpLayoutOutdated(null), Is.False);
         });
     }
@@ -159,12 +108,7 @@ public sealed class AgentToolkitInstallManifestTests
 
         AgentToolkitInstallManifest? manifest = AgentToolkitInstallManifestStore.Load(path);
 
-        Assert.Multiple(() =>
-        {
-            Assert.That(manifest!.McpTargets, Is.Null);
-            Assert.That(AgentToolkitInstallManifestStore.GetOutdatedMcpTargets(manifest), Is.Empty);
-            Assert.That(AgentToolkitInstallManifestStore.UpdateMcpTargets(manifest.McpTargets, null), Is.Empty);
-        });
+        Assert.That(manifest!.McpTargets, Is.Null);
     }
 
     [Test]
@@ -180,47 +124,6 @@ public sealed class AgentToolkitInstallManifestTests
         AgentToolkitInstallManifestStore.Save(path, new AgentToolkitInstallManifest("a", [], 1, targets));
 
         Assert.That(AgentToolkitInstallManifestStore.Load(path)!.McpTargets, Is.EqualTo(targets));
-    }
-
-    [Test]
-    public void Outdated_targets_are_the_earlier_layouts_that_can_still_be_reinstalled()
-    {
-        string file = Path.Combine(_tempRoot, ".mcp.json");
-        File.WriteAllText(file, "{}");
-        var oldFile = new InstalledMcpTarget(file, IsConfigFile: true, 0);
-        var oldCli = new InstalledMcpTarget("Claude Code (Global)", IsConfigFile: false, 0);
-        var goneFile = new InstalledMcpTarget(Path.Combine(_tempRoot, "gone.json"), IsConfigFile: true, 0);
-        var current = new InstalledMcpTarget(Path.Combine(_tempRoot, "current.json"), IsConfigFile: true, AgentToolkitInstallManifest.CurrentMcpLayout);
-        File.WriteAllText(current.Location, "{}");
-
-        IReadOnlyList<InstalledMcpTarget> outdated = AgentToolkitInstallManifestStore.GetOutdatedMcpTargets(
-            new AgentToolkitInstallManifest("a", [], 0, [oldFile, oldCli, goneFile, current]));
-
-        Assert.That(outdated, Is.EqualTo(new[] { oldFile, oldCli }));
-    }
-
-    [Test]
-    public void An_install_replaces_its_own_record_and_keeps_the_others()
-    {
-        string file = Path.Combine(_tempRoot, ".mcp.json");
-        string other = Path.Combine(_tempRoot, "other.json");
-        File.WriteAllText(file, "{}");
-        File.WriteAllText(other, "{}");
-        var old = new InstalledMcpTarget(file, IsConfigFile: true, 0);
-        var otherOld = new InstalledMcpTarget(other, IsConfigFile: true, 0);
-        var goneFile = new InstalledMcpTarget(Path.Combine(_tempRoot, "gone.json"), IsConfigFile: true, 0);
-        var cli = new InstalledMcpTarget("Claude Code (Global)", IsConfigFile: false, 0);
-        var installed = old with { Layout = AgentToolkitInstallManifest.CurrentMcpLayout };
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(
-                AgentToolkitInstallManifestStore.UpdateMcpTargets([old, otherOld, goneFile, cli], installed),
-                Is.EquivalentTo(new[] { installed, otherOld, cli }));
-            Assert.That(
-                AgentToolkitInstallManifestStore.UpdateMcpTargets([old, otherOld, goneFile, cli], null),
-                Is.EquivalentTo(new[] { old, otherOld, cli }), "An install that wrote no entry changes no record.");
-        });
     }
 
     [Test]

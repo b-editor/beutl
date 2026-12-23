@@ -434,7 +434,7 @@
     <value>Trascinare per riordinare o usare ↑ e ↓</value>
   </data>
   <data name="ActiveRunSendAction" xml:space="preserve">
-    <value>Invio durante l'esecuzione di un turno</value>
+    <value>Messaggi inviati durante un turno</value>
   </data>
   <data name="QueuePromptShortcut" xml:space="preserve">
     <value>Accoda follow-up ({0})</value>

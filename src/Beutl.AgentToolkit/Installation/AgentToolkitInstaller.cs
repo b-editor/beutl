@@ -28,18 +28,11 @@ public static class AgentToolkitInstaller
                 continue;
             }
 
-            string relativePath = asset.RelativePath;
-            string content = asset.Content;
-            if (asset.Kind == AgentToolkitAssetKind.Subagent
-                && options.SubagentFormat == SubagentFileFormat.CodexToml)
-            {
-                relativePath = Path.ChangeExtension(relativePath, ".toml");
-                content = CodexSubagentConverter.Convert(
-                    asset.Content,
-                    Path.GetFileNameWithoutExtension(asset.RelativePath));
-            }
-
-            string targetPath = GetAssetTargetPath(agentRoot, options, asset.Kind, relativePath);
+            (string relativePath, string content) = Render(asset, options.SubagentFormat);
+            // The file itself, not the way to it: one agent's skills folder can be a link to another's, and both then have
+            // the same files.
+            string targetPath = FilePathComparison.ResolveCanonicalPath(
+                GetAssetTargetPath(agentRoot, options, asset.Kind, relativePath));
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
             if (await BackUpEditedFileAsync(targetPath, content, options.PreviousFiles, cancellationToken)
                     .ConfigureAwait(false) is { } backup)
@@ -83,6 +76,17 @@ public static class AgentToolkitInstaller
             McpConfigPath = manualMcpEdit is null ? mcpConfigPath : null,
             BackedUpFiles = backedUpFiles,
         };
+    }
+
+    // The file an asset is installed as, which for a subagent of Codex is TOML.
+    internal static (string RelativePath, string Content) Render(AgentToolkitAsset asset, SubagentFileFormat subagentFormat)
+    {
+        if (asset.Kind != AgentToolkitAssetKind.Subagent || subagentFormat != SubagentFileFormat.CodexToml)
+            return (asset.RelativePath, asset.Content);
+
+        return (
+            Path.ChangeExtension(asset.RelativePath, ".toml"),
+            CodexSubagentConverter.Convert(asset.Content, Path.GetFileNameWithoutExtension(asset.RelativePath)));
     }
 
     internal static string[] ServerNames() => [AgentToolkitInstallOptions.DefaultServerName, .. ObsoleteServerNames()];
