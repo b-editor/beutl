@@ -3,7 +3,7 @@ import { isAbsolute, normalize } from "node:path";
 import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
 import { fallbackContextWindow } from "./claudeEvents.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type Turn, type TurnRequest, type TurnResult, errorMessage, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type SessionPoint, type Turn, type TurnRequest, type TurnResult, errorMessage, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
 
 const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
 
@@ -20,6 +20,7 @@ function sameExecutable(a: string, b: string): boolean {
 
 export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private sessionId?: string;
+    private lastEntryId?: string;
     private connection?: ClaudeConnection;
     // The connection that was given up last. The next one resumes the same session, so it waits for this one to end.
     private closing: Promise<void> = Promise.resolve();
@@ -39,6 +40,10 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
 
     get waitsForTurn(): boolean {
         return this.connection?.waitsForTurn === true;
+    }
+
+    get lastPoint(): SessionPoint | undefined {
+        return this.sessionId && this.lastEntryId ? { sessionId: this.sessionId, entryId: this.lastEntryId } : undefined;
     }
 
     async open(): Promise<void> {
@@ -103,7 +108,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     }
 
     async compact(turn: Turn): Promise<CompactionResult> {
-        if (!this.sessionId) return { status: "unsupported" };
+        if (!this.sessionId && !this.host.options.forkFrom) return { status: "unsupported" };
         let compacted = false;
         const result = await this.runCore(turn, "/compact", () => { compacted = true; });
         return result.status === "completed" && !compacted ? { status: "unsupported" } : result;
@@ -217,7 +222,12 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
         }
     }
 
+    saveEntry(id: string): void {
+        this.lastEntryId = id;
+    }
+
     private options(connection: ClaudeConnection): Options {
+        const { forkFrom } = this.host.options;
         const servers = Object.fromEntries(this.host.options.mcpServers.map((server): [string, McpServerConfig] => [
             server.name, { type: "stdio", command: server.command, args: server.args, env: server.env },
         ]));
@@ -226,7 +236,9 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             ...this.baseOptions(child => { connection.process = child; }),
             model: this.model,
             effort: effortLevel(this.effort),
-            resume: this.sessionId,
+            // A session that branches off gets an ID of its own when it starts, which every later run resumes.
+            ...(this.sessionId ? { resume: this.sessionId }
+                : forkFrom && { resume: forkFrom.sessionId, resumeSessionAt: forkFrom.entryId, forkSession: true }),
             includePartialMessages: true,
             forwardSubagentText: true,
             permissionMode: permissionMode(this.mode, connection.canBypassPermissions),

@@ -72,6 +72,27 @@
   </data>
   <data name="HistoryChanged" xml:space="preserve"><value>场景历史已更改，无法一次撤销本轮更改。</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>原始编辑器会话不可用。</value></data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>同时撤销场景编辑并重新生成</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>保留编辑并重新生成</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>场景也回到此消息之前并编辑</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>场景保持不变并编辑</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>将撤销 {0} 轮的 {1} 项编辑</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>本轮之后场景已被编辑</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>撤销历史中已没有这些编辑</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve"><value>本轮已停止。</value></data>
   <data name="TurnStoppedProjectLeft" xml:space="preserve"><value>由于项目已关闭、移到其他窗口或已重命名，本轮已停止。</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>无法保存本轮的编辑次数。</value></data>

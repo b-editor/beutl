@@ -186,6 +186,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>The original editor session is unavailable.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Undo the scene edits and regenerate</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Keep the edits and regenerate</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Take the scene back too and edit</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Leave the scene as it is and edit</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Scene edits to undo: {1} (turns: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>The scene was edited after this turn</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>The edits are no longer in the undo history</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Turn stopped.</value>
   </data>

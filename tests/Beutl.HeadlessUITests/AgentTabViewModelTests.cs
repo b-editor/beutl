@@ -1067,6 +1067,21 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public bool CanRevertTurn(IEditorContext editor, Guid turnId) => _revertibleTurn == turnId;
 
+    // Stands in for what the scenes hold of the turns' edits.
+    public Func<IReadOnlyList<AgentTurnHistoryRecorded>, AgentTurnEdits?>? TurnEdits { get; set; }
+    public List<Guid[]> RevertedTurns { get; } = [];
+    public List<Guid> ForgottenTurns { get; } = [];
+
+    public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns) => TurnEdits?.Invoke(turns);
+
+    public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
+    {
+        RevertedTurns.Add([.. turnIds]);
+        return Task.FromResult(new AgentTurnRevert(RevertResult, UnrevertedScenes));
+    }
+
+    public void ForgetTurn(Guid turnId) => ForgottenTurns.Add(turnId);
+
     public event EventHandler? TurnHistoryChanged;
 
     // Stands in for an edit or undo in a scene a turn edited, after which only revertibleTurn can be reverted.

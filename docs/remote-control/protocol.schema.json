@@ -807,6 +807,13 @@
           ],
           "default": null
         },
+        "lastEntryId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
         "threadId": {
           "type": "string",
           "format": "uuid"

@@ -1,12 +1,15 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using Beutl.Controls;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Logging;
 using FluentIcons.Avalonia.Fluent;
+using FluentIcons.Common;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
@@ -88,11 +91,61 @@ internal sealed partial class AgentTimelineView : UserControl
 
     private async void OnEditMessage(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AgentUserItem item } && DataContext is AgentTabViewModel model)
-        {
-            await model.EditFromMessageAsync(item);
+        if (sender is not Button { DataContext: AgentUserItem item } button || DataContext is not AgentTabViewModel model)
+            return;
+        if (await GoBackAsync(button, PlacementMode.BottomEdgeAlignedRight, model.AskToEditFrom(item), () => model.EditFromMessageAsync(item)))
             this.FindAncestorOfType<AgentTabView>()?.FocusComposer();
+    }
+
+    // Runs an action that takes turns out of the conversation, at once or as the menu's choice says. Returns false when the
+    // user closed the menu without one.
+    private static async Task<bool> GoBackAsync(Button button, PlacementMode placement, AgentGoBackMenu? menu, Func<Task> go)
+    {
+        if (menu is not null)
+        {
+            if (await ChooseAsync(button, placement, menu) is not { } choice)
+                return false;
+            go = choice;
         }
+        await go();
+        return true;
+    }
+
+    private static async Task<Func<Task>?> ChooseAsync(Button button, PlacementMode placement, AgentGoBackMenu menu)
+    {
+        var choice = new TaskCompletionSource<Func<Task>?>();
+        var flyout = new MenuFlyout { Placement = placement };
+        flyout.Items.Add(CreateChoice(Icon.ArrowUndo, menu.RevertLabel, menu.RevertDetail, menu.CanRevert, () => choice.TrySetResult(menu.RevertAsync)));
+        flyout.Items.Add(CreateChoice(menu.KeepIcon, menu.KeepLabel, null, true, () => choice.TrySetResult(menu.KeepAsync)));
+        flyout.Closed += (_, _) => choice.TrySetResult(null);
+
+        // The message's actions stay while the pointer is over the menu, and Esc finds it as it does the tab's other popups.
+        var footer = button.GetVisualAncestors().OfType<StackPanel>().FirstOrDefault(panel => panel.Classes.Contains("agent-message-footer"));
+        footer?.Classes.Add("menu-open");
+        FlyoutBase.SetAttachedFlyout(button, flyout);
+        flyout.ShowAt(button);
+        try
+        {
+            return await choice.Task;
+        }
+        finally
+        {
+            footer?.Classes.Remove("menu-open");
+            button.ClearValue(FlyoutBase.AttachedFlyoutProperty);
+        }
+    }
+
+    private static MenuItem CreateChoice(Icon icon, string label, string? detail, bool isEnabled, Action choose)
+    {
+        var text = new StackPanel { MaxWidth = 320 };
+        text.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap });
+        if (detail is not null)
+            text.Children.Add(new TextBlock { Classes = { "agent-caption" }, Text = detail, TextWrapping = TextWrapping.Wrap });
+        var item = new MenuItem { Header = text, Icon = new FluentIcon { Icon = icon, FontSize = 16 }, IsEnabled = isEnabled };
+        AutomationProperties.SetName(item, label);
+        AutomationProperties.SetHelpText(item, detail);
+        item.Click += (_, _) => choose();
+        return item;
     }
 
     private async void OnForkMessage(object? sender, RoutedEventArgs e)
@@ -103,8 +156,8 @@ internal sealed partial class AgentTimelineView : UserControl
 
     private async void OnRetryMessage(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: AgentAssistantItem item } && DataContext is AgentTabViewModel model)
-            await model.RetryMessageAsync(item);
+        if (sender is Button { DataContext: AgentAssistantItem item } button && DataContext is AgentTabViewModel model)
+            await GoBackAsync(button, PlacementMode.BottomEdgeAlignedLeft, model.AskToRetry(item), () => model.RetryMessageAsync(item));
     }
 
     private static async void OnOpenSentImage(object? sender, RoutedEventArgs e)

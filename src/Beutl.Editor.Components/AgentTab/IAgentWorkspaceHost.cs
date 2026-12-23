@@ -62,6 +62,11 @@ internal interface IAgentWorkspaceHost
     // Raised when a history that holds a finished turn changes, in any scene, so a card can ask CanRevertTurn again.
     event EventHandler? TurnHistoryChanged;
     Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
+    // For a conversation that goes back before turns, all of them together. Null when the scenes hold none of their edits.
+    AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns);
+    Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken);
+    // The turn has left its thread, so the agent is not told what became of its edits.
+    void ForgetTurn(Guid turnId);
 }
 
 internal sealed record AgentMentionCandidate(AgentContextMention Mention, string Detail);
@@ -79,3 +84,7 @@ internal enum AgentTurnRevertResult
 
 // The scenes whose edits stayed, when a turn that edited several scenes could revert only some of them.
 internal sealed record AgentTurnRevert(AgentTurnRevertResult Result, IReadOnlyList<string> UnrevertedScenes);
+
+// What scenes hold of turns' edits. Changes describes it to the agent, the newest last. Obstacle says why it cannot be undone,
+// or is null when it can.
+internal sealed record AgentTurnEdits(int TurnCount, int TransactionCount, IReadOnlyList<string> Changes, string? Obstacle);

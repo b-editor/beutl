@@ -72,6 +72,27 @@
   </data>
   <data name="HistoryChanged" xml:space="preserve"><value>장면 기록이 변경되었습니다. 이번 턴을 한꺼번에 되돌릴 수 없습니다.</value></data>
   <data name="RevertUnavailable" xml:space="preserve"><value>원래 편집기 세션을 사용할 수 없습니다.</value></data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>장면 편집도 실행 취소하고 다시 생성</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>편집을 유지하고 다시 생성</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>장면도 이 메시지 전으로 되돌리고 편집</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>장면은 그대로 두고 편집</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>{0}개 턴의 편집 {1}개를 실행 취소합니다</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>이 턴 이후에 장면이 편집되었습니다</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>실행 취소 기록에 편집이 남아 있지 않습니다</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve"><value>턴을 중지했습니다.</value></data>
   <data name="TurnStoppedProjectLeft" xml:space="preserve"><value>프로젝트가 닫히거나 다른 창으로 옮겨지거나 이름이 바뀌어 이 턴을 중지했습니다.</value></data>
   <data name="HistorySaveFailed" xml:space="preserve"><value>턴의 편집 횟수를 저장할 수 없습니다.</value></data>

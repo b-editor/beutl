@@ -17,6 +17,7 @@ export interface ClaudeConnectionOwner {
     readonly host: AdapterHost;
     readonly contextWindows: Map<string, number>;
     saveSession(id: string): void;
+    saveEntry(id: string): void;
     sessionStarted(messages: Query, message: InitMessage): Promise<void>;
     commandsChanged(message: Extract<SDKMessage, { type: "system"; subtype: "commands_changed" }>): void;
     connectionEnded(connection: ClaudeConnection): void;
@@ -186,6 +187,8 @@ export class ClaudeConnection {
             this.owner.commandsChanged(message);
         }
         if (startsMainTurn(message)) this.unsettle();
+        if ((message.type === "assistant" || message.type === "user") && !message.parent_tool_use_id && message.uuid)
+            this.owner.saveEntry(message.uuid);
         this.events.accept(message);
         if (message.type !== "system") return;
         this.publishWork();

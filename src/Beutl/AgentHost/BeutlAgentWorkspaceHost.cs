@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
@@ -249,20 +250,39 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         => IsAvailable(endpoint.FindEditor(history)) && endpoint.TurnHistory.CanRevert(history, turnId);
 
     // Reverts the turn in every scene whose history still allows it; the scenes it cannot reach keep the turn's edits.
-    public async Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+    public Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+        => RevertAsync(editor, endpoint.TurnHistory.HistoriesToRevert(turnId),
+            history => CanRevert(history, turnId), history => endpoint.TurnHistory.Revert(history, turnId), cancellationToken);
+
+    public Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken)
+    {
+        (HistoryManager? History, string Scene)[] scenes = [.. HistoriesOf(turnIds).Where(scene =>
+            IsLost(scene.History) || AgentTurnHistoryTracker.FindApplied(scene.History, turnIds).Length > 0)];
+        // The conversation goes back with all of the scenes or not at all, so none is undone while another cannot be.
+        if (scenes.Any(scene => scene.History is not { } history || !IsAvailable(endpoint.FindEditor(history))))
+            return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.Unavailable, []));
+        if (scenes.Any(scene => !AgentTurnHistoryTracker.CanRevert(scene.History!, turnIds)))
+            return Task.FromResult(new AgentTurnRevert(AgentTurnRevertResult.HistoryChanged, []));
+        return RevertAsync(editor, scenes, history => AgentTurnHistoryTracker.CanRevert(history, turnIds),
+            history => AgentTurnHistoryTracker.Revert(history, turnIds), cancellationToken);
+    }
+
+    private async Task<AgentTurnRevert> RevertAsync(
+        IEditorContext editor, IReadOnlyList<(HistoryManager? History, string Scene)> scenes,
+        Func<HistoryManager, bool> canRevert, Func<HistoryManager, AgentTurnRevertResult> revert, CancellationToken cancellationToken)
     {
         if (editor is not EditViewModel edit || !IsAvailable(edit))
             return new(AgentTurnRevertResult.Unavailable, []);
 
         var results = new List<(string Scene, AgentTurnRevertResult Result)>();
-        foreach (var (history, scene) in endpoint.TurnHistory.HistoriesToRevert(turnId))
+        foreach (var (history, scene) in scenes)
         {
             var result = AgentTurnRevertResult.Unavailable;
             if (history is not null && endpoint.FindEditor(history) is { } owner && IsAvailable(owner))
             {
                 result = await owner.ExecuteGuardedHistoryMutationAsync(
-                    () => CanRevert(history, turnId),
-                    () => owner.IsEnabled.Value ? endpoint.TurnHistory.Revert(history, turnId) : AgentTurnRevertResult.Unavailable,
+                    () => canRevert(history),
+                    () => owner.IsEnabled.Value ? revert(history) : AgentTurnRevertResult.Unavailable,
                     cancellationToken);
             }
             results.Add((scene, result));
@@ -277,6 +297,59 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             return new(AgentTurnRevertResult.PartlyReverted, unreverted);
         return new(results.Any(item => item.Result == AgentTurnRevertResult.HistoryChanged)
             ? AgentTurnRevertResult.HistoryChanged : AgentTurnRevertResult.Unavailable, unreverted);
+    }
+
+    public void ForgetTurn(Guid turnId) => endpoint.TurnHistory.Forget(turnId);
+
+    public AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns)
+    {
+        var turnIds = turns.Select(turn => turn.TurnId).OfType<Guid>().ToHashSet();
+        var lost = turns.Where(turn => turn.TurnId is { } id
+            && endpoint.TurnHistory.HistoriesOf(id)?.All(scene => !IsLost(scene.History)) != true).ToArray();
+        string? obstacle = lost.Length > 0 ? AgentStrings.TurnEditsNotInHistory : null;
+        var changes = lost.SelectMany(DescribeRecordedEdits).ToList();
+        var editedTurns = lost.Select(turn => turn.TurnId).ToHashSet();
+        int count = lost.Sum(turn => turn.TransactionCount);
+
+        // The record of a turn covers all of its scenes, those included that are still open.
+        turnIds.ExceptWith(editedTurns.OfType<Guid>());
+        foreach (var (history, _) in HistoriesOf(turnIds))
+        {
+            if (IsLost(history) || endpoint.FindEditor(history) is not { } owner
+                || AgentTurnHistoryTracker.FindApplied(history, turnIds) is not { Length: > 0 } applied)
+                continue;
+            if (!IsAvailable(owner))
+                obstacle ??= AgentStrings.EditorUnavailable;
+            else if (!AgentTurnHistoryTracker.CanRevert(history, turnIds))
+                obstacle ??= AgentStrings.SceneEditedSinceTurn;
+            changes.AddRange(DescribeEdits(applied, owner.Scene).Select(change =>
+                ReferenceEquals(owner, editor) || change.StartsWith("Scene '", StringComparison.Ordinal)
+                    ? change : $"Scene '{owner.Scene.Name.Value}': {change}"));
+            editedTurns.UnionWith(applied.Select(edit => edit.Origin.TurnId));
+            count += applied.Length;
+        }
+        return count > 0 ? new(editedTurns.Count, count, changes, obstacle) : null;
+    }
+
+    // The editor of the scene has closed: its edits are in the scene, without a history that could undo them. So are those of
+    // a turn that ran before Beutl was restarted, of which the tracker does not know.
+    private bool IsLost([NotNullWhen(false)] HistoryManager? history) => history is null || endpoint.FindEditor(history) is null;
+
+    // Each once, though its scene can have had another name in every turn.
+    private IReadOnlyList<(HistoryManager? History, string Scene)> HistoriesOf(IEnumerable<Guid> turnIds)
+        => [.. turnIds.SelectMany(id => endpoint.TurnHistory.HistoriesOf(id) ?? []).DistinctBy(scene => scene.History)];
+
+    // The newest changes, as many as an agent can make use of.
+    private static IEnumerable<string> DescribeEdits(HistoryTransaction[] edits, Scene scene)
+        => edits.Reverse().SelectMany(edit => HistoryChangeSummarizer.SummarizeStrings(edit, scene) is { Count: > 0 } changes
+                ? changes.Reverse() : [HistoryChangeSummarizer.TransactionDisplayName(edit) ?? "Edit"])
+            .Take(40).Reverse();
+
+    private static IEnumerable<string> DescribeRecordedEdits(AgentTurnHistoryRecorded turn)
+    {
+        string changes = string.Join(", ", (turn.Changes ?? []).Distinct());
+        string scenes = string.Join(", ", (turn.Scenes ?? []).Select(scene => $"'{scene.Scene}'"));
+        yield return $"{turn.TransactionCount} edits" + (scenes.Length > 0 ? $" of {scenes}" : "") + (changes.Length > 0 ? $": {changes}" : "");
     }
 
     private async Task<IReadOnlyList<McpServerSpec>> GetMcpServersAsync(
@@ -361,11 +434,11 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
     // What other actors changed since this thread's last edit, so a later turn knows the scene moved
     // under it. Read-only: never commits, undoes or flushes history.
-    private static (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
+    private (IReadOnlyList<AgentManualEditSummary>? Edits, int? UndoneSelfEditsCount) CaptureOutsideEdits(
         EditViewModel editor, Guid threadId)
     {
-        HistoryOutsideEditsSnapshot snapshot =
-            editor.HistoryManager.CaptureOutsideEditsSnapshot(HistoryOrigin.ForAgentTurn(threadId));
+        HistoryOrigin self = HistoryOrigin.ForAgentTurn(threadId);
+        HistoryOutsideEditsSnapshot snapshot = editor.HistoryManager.CaptureOutsideEditsSnapshot(self);
 
         List<AgentManualEditSummary>? edits = null;
         // The commit-order boundary marks where this thread's work starts; without one every earlier
@@ -384,7 +457,9 @@ internal sealed partial class BeutlAgentWorkspaceHost(
 
         // With the agent's edits undone there is no self anchor in the undo stack; report the redo
         // depth instead of listing the user's unrelated earlier history.
-        return (edits, snapshot.UndoneSelfEditsCount > 0 ? snapshot.UndoneSelfEditsCount : null);
+        int undone = snapshot.UndoneSelfEditsCount
+            - snapshot.Redo.Count(edit => edit.Origin.IsSameActor(self) && endpoint.TurnHistory.IsForgotten(edit));
+        return (edits, undone > 0 ? undone : null);
     }
 
     private static AgentManualEditSummary SummarizeEdit(HistoryTransaction transaction, Scene scene, bool pending = false)

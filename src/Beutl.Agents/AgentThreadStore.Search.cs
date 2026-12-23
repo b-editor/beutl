@@ -58,14 +58,8 @@ public sealed partial class AgentThreadStore
     internal static string OneLine(string text)
         => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-    internal static string TruncateOneLine(string text, int maxLength)
-    {
-        string line = OneLine(text);
-        if (line.Length <= maxLength)
-            return line;
-        int end = AdjustEndForSurrogate(line, maxLength - 1);
-        return line[..end] + "…";
-    }
+    internal static string Truncate(string text, int maxLength)
+        => text.Length <= maxLength ? text : text[..AdjustEndForSurrogate(text, maxLength - 1)] + "…";
 
     private static int AdjustEndForSurrogate(string text, int end)
         => end > 0 && char.IsHighSurrogate(text[end - 1]) ? end - 1 : end;

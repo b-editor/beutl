@@ -9,6 +9,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Services;
+using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -356,30 +357,8 @@ public sealed class BeutlAgentWorkspaceHostTests
         var thread = await runtime.CreateThreadAsync(projectPath, provider, "Two scenes", workspace.DefaultPermissionMode);
         var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
             (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
-        bridge.Script = async (request, ct) =>
-        {
-            var mcp = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
-            await endpoint.StartAsync(ct);
-            await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
-            {
-                Endpoint = endpoint.EndpointUri!,
-                TransportMode = HttpTransportMode.StreamableHttp,
-                AdditionalHeaders = new Dictionary<string, string>
-                {
-                    ["Authorization"] = "Bearer " + endpoint.Token,
-                    [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![AgentHostPeerClient.AgentThreadEnvironmentVariable]
-                }
-            }), cancellationToken: ct);
-            foreach (Scene scene in new[] { opening, endCard })
-            {
-                AgentHostTestHelpers.Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
-                {
-                    ["sceneId"] = scene.Id.Value.ToString("D"),
-                    ["schemaVersion"] = "1",
-                    ["patch"] = new JsonObject { ["Name"] = scene.Name.Value + " (agent)" }
-                }, cancellationToken: ct));
-            }
-        };
+        bridge.Script = (_, ct) => RenameAsync(endpoint, bridge, ct,
+            (opening, opening.Name.Value + " (agent)"), (endCard, endCard.Name.Value + " (agent)"));
 
         var first = new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename both scenes");
         await workspace.RunTurnAsync(editor, projectPath, provider, first, callbacks, CancellationToken.None);
@@ -420,5 +399,137 @@ public sealed class BeutlAgentWorkspaceHostTests
         var rest = await workspace.RevertTurnAsync(editor, second.TurnId, CancellationToken.None);
         Assert.That(rest.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
         Assert.That(endCard.Name.Value, Is.EqualTo("End card"));
+    }
+
+    [AvaloniaTest]
+    public async Task GoingBackBeforeTurnsUndoesAllTheirEditsOrSaysWhyItCannotAndTheAgentHearsNothingOfIt()
+    {
+        await TestReset.ResetShellAsync();
+        string home = BeutlHomeIsolation.CurrentHome!;
+        string directory = Path.Combine(home, "go-back-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        Project project = (await TestShell.Project.CreateProject(640, 360, new Rational(30), 44100, "Opening", directory))!;
+        Scene opening = project.Items.OfType<Scene>().Single();
+        opening.Name.Value = "Opening";
+        Scene endCard = ProjectOperations.AddScene(project, new SceneCreateOptions(
+            640, 360, TimeSpan.Zero, TimeSpan.FromSeconds(5), "End card"));
+        ProjectOperations.Save(project);
+        TestShell.Editor.ActivateTabItem(opening);
+        HeadlessTestHelpers.Settle();
+        var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
+
+        await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
+            AgentHostTestHelpers.AvailablePort(), "go-back-token", registryDirectory: Path.Combine(home, "go-back-endpoint"));
+        var bridge = new AgentTabTestBridge();
+        await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
+        var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint,
+            new AiAgentConfig { CodexExecutablePath = { Value = Environment.ProcessPath! } }, home);
+        var provider = workspace.GetProviders().Single(item => item.Id == "codex");
+        string projectPath = project.Uri!.LocalPath;
+        var thread = await runtime.CreateThreadAsync(projectPath, provider, "Names", workspace.DefaultPermissionMode);
+        var callbacks = new AgentTurnCallbacks(_ => { }, (_, _) => Task.FromResult(AgentPermissionDecision.RejectOnce),
+            (_, _) => Task.FromResult<IReadOnlyDictionary<string, string[]>>(new Dictionary<string, string[]>()));
+        AgentContextSnapshot? context = null;
+        async Task RunAsync(params (Scene, string)[] names)
+        {
+            bridge.Script = (request, ct) =>
+            {
+                context = request.Context;
+                return names.Length > 0 ? RenameAsync(endpoint, bridge, ct, names) : Task.CompletedTask;
+            };
+            await workspace.RunTurnAsync(editor, projectPath, provider,
+                new AgentTurnRequest(thread.Id, Guid.NewGuid(), "Rename") { IncludeSceneContext = true }, callbacks, CancellationToken.None);
+        }
+        await RunAsync((opening, "Opening 1"));
+        await RunAsync((opening, "Opening 2"), (endCard, "End card 2"));
+        await RunAsync((opening, "Opening 3"));
+        var turns = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Skip(1).ToArray();
+        var ids = turns.Select(turn => turn.TurnId!.Value).ToHashSet();
+
+        var edits = workspace.FindTurnEdits(editor, turns)!;
+        Assert.Multiple(() =>
+        {
+            Assert.That((edits.TurnCount, edits.TransactionCount, edits.Obstacle), Is.EqualTo((2, 3, (string?)null)));
+            Assert.That(edits.Changes, Has.Count.EqualTo(3).And.Some.Contains("End card 2").And.Some.Contains("Opening 3"));
+        });
+
+        TestShell.Editor.TryGetTabItem(endCard, out var endCardTab);
+        var endCardHistory = ((EditViewModel)endCardTab!.Context.Value).HistoryManager;
+        endCard.Name.Value = "End card (user)";
+        endCardHistory.Commit("Rename the end card");
+        Assert.That(workspace.FindTurnEdits(editor, turns)!.Obstacle, Is.EqualTo(AgentStrings.SceneEditedSinceTurn));
+        Assert.That((await workspace.RevertTurnsAsync(editor, ids, CancellationToken.None)).Result, Is.EqualTo(AgentTurnRevertResult.HistoryChanged));
+        Assert.That(opening.Name.Value, Is.EqualTo("Opening 3"), "The other scene stays as it is then.");
+        endCardHistory.Undo();
+
+        // What the user has undone by hand is no longer there to undo: the whole third turn, and all that was done to the end card.
+        editor.HistoryManager.Undo();
+        endCardHistory.Undo();
+        edits = workspace.FindTurnEdits(editor, turns)!;
+        Assert.That((edits.TurnCount, edits.TransactionCount, edits.Obstacle), Is.EqualTo((1, 1, (string?)null)));
+        var reverted = await workspace.RevertTurnsAsync(editor, ids, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(reverted.Result, Is.EqualTo(AgentTurnRevertResult.Reverted));
+            Assert.That((opening.Name.Value, endCard.Name.Value), Is.EqualTo(("Opening 1", "End card")));
+            Assert.That(workspace.FindTurnEdits(editor, turns), Is.Null);
+        });
+
+        // A turn that left the conversation takes what became of its edits with it.
+        await RunAsync();
+        Assert.That(context!.UndoneSelfEditsCount, Is.EqualTo(2));
+        foreach (Guid id in ids)
+            workspace.ForgetTurn(id);
+        await RunAsync();
+        Assert.That(context!.UndoneSelfEditsCount, Is.Null);
+
+        var earlier = new AgentTurnHistoryRecorded(thread.Id, Guid.NewGuid(), DateTimeOffset.UtcNow, 3, ["Move title", "Agent edit", "Agent edit"],
+            [new("Opening", 3)]);
+        edits = workspace.FindTurnEdits(editor, [earlier])!;
+        Assert.Multiple(() =>
+        {
+            Assert.That((edits.TransactionCount, edits.Obstacle), Is.EqualTo((3, AgentStrings.TurnEditsNotInHistory)), "Beutl has restarted since.");
+            Assert.That(edits.Changes, Is.EqualTo(new[] { "3 edits of 'Opening': Move title, Agent edit" }));
+        });
+
+        // One of the two scenes of the turn has closed, so its record stands for both.
+        await RunAsync((opening, "Opening 4"), (endCard, "End card 4"));
+        var last = (await runtime.LoadTimelineAsync(projectPath, thread.Id)).OfType<AgentTurnHistoryRecorded>().Last();
+        Assert.That(workspace.FindTurnEdits(editor, [last]), Has.Property("TransactionCount").EqualTo(2).And.Property("Obstacle").Null);
+        await TestShell.Editor.CloseTabItem(endCard);
+        HeadlessTestHelpers.Settle();
+        edits = workspace.FindTurnEdits(editor, [last])!;
+        Assert.That((edits.TurnCount, edits.TransactionCount, edits.Changes.Count, edits.Obstacle),
+            Is.EqualTo((1, 2, 1, AgentStrings.TurnEditsNotInHistory)));
+        Assert.That((await workspace.RevertTurnsAsync(editor, new HashSet<Guid> { last.TurnId!.Value }, CancellationToken.None)).Result,
+            Is.EqualTo(AgentTurnRevertResult.Unavailable));
+        Assert.That(opening.Name.Value, Is.EqualTo("Opening 4"));
+    }
+
+    // Renames scenes as an agent does, through the live MCP server.
+    private static async Task RenameAsync(
+        AgentHostEndpoint endpoint, AgentTabTestBridge bridge, CancellationToken cancellationToken, params (Scene Scene, string Name)[] names)
+    {
+        var mcp = (StdioMcpServerSpec)bridge.OpenedSession!.McpServers.Single();
+        await endpoint.StartAsync(cancellationToken);
+        await using var client = await McpClient.CreateAsync(new HttpClientTransport(new HttpClientTransportOptions
+        {
+            Endpoint = endpoint.EndpointUri!,
+            TransportMode = HttpTransportMode.StreamableHttp,
+            AdditionalHeaders = new Dictionary<string, string>
+            {
+                ["Authorization"] = "Bearer " + endpoint.Token,
+                [AgentHostPeerClient.AgentThreadHeader] = mcp.Env![AgentHostPeerClient.AgentThreadEnvironmentVariable]
+            }
+        }), cancellationToken: cancellationToken);
+        foreach (var (scene, name) in names)
+        {
+            AgentHostTestHelpers.Success(await client.CallToolAsync("apply_edit", new Dictionary<string, object?>
+            {
+                ["sceneId"] = scene.Id.Value.ToString("D"),
+                ["schemaVersion"] = "1",
+                ["patch"] = new JsonObject { ["Name"] = name }
+            }, cancellationToken: cancellationToken));
+        }
     }
 }

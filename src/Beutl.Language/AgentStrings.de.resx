@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>Die ursprüngliche Editorsitzung ist nicht verfügbar.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Szenenänderungen rückgängig machen und neu erzeugen</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Änderungen behalten und neu erzeugen</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Auch die Szene zurücksetzen und bearbeiten</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Szene so lassen und bearbeiten</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Rückgängig zu machende Änderungen: {1} (Runden: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>Die Szene wurde nach dieser Runde bearbeitet</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>Die Änderungen stehen nicht mehr im Rückgängig-Verlauf</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Runde gestoppt.</value>
   </data>

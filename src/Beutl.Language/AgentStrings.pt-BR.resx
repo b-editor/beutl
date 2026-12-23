@@ -184,6 +184,27 @@
   <data name="RevertUnavailable" xml:space="preserve">
     <value>A sessão original do editor não está disponível.</value>
   </data>
+  <data name="RetryTurnRevertingScene" xml:space="preserve">
+    <value>Desfazer as edições da cena e gerar novamente</value>
+  </data>
+  <data name="RetryTurnKeepingScene" xml:space="preserve">
+    <value>Manter as edições e gerar novamente</value>
+  </data>
+  <data name="EditFromHereRevertingScene" xml:space="preserve">
+    <value>Voltar também a cena a este ponto e editar</value>
+  </data>
+  <data name="EditFromHereKeepingScene" xml:space="preserve">
+    <value>Deixar a cena como está e editar</value>
+  </data>
+  <data name="TurnEditsToUndo" xml:space="preserve">
+    <value>Edições a desfazer: {1} (turnos: {0})</value>
+  </data>
+  <data name="SceneEditedSinceTurn" xml:space="preserve">
+    <value>A cena foi editada depois deste turno</value>
+  </data>
+  <data name="TurnEditsNotInHistory" xml:space="preserve">
+    <value>As edições não estão mais no histórico de desfazer</value>
+  </data>
   <data name="TurnStopped" xml:space="preserve">
     <value>Turno interrompido.</value>
   </data>

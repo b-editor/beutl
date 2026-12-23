@@ -19,6 +19,8 @@ public sealed record AgentThreadMetadata(
     DateTimeOffset? LastReadAt = null,
     DateTimeOffset? LastActivityAt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false,
+    AgentSessionPoint? ForkFrom = null,
+    IReadOnlyList<AgentKeptEdits>? KeptEdits = null,
     int Version = AgentThreadStore.FormatVersion)
 {
     [JsonIgnore]
@@ -28,6 +30,14 @@ public sealed record AgentThreadMetadata(
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
 }
+
+// An entry of a provider's own record of a conversation: the last message of a Claude session, or a turn of a Codex thread.
+// Another session of the provider can branch off after it. A thread's ForkFrom is where its next session does so; without
+// one, or once the provider has lost the entry, RestorePreviousMessages stands in for it.
+public sealed record AgentSessionPoint(string SessionId, string EntryId);
+
+// What turns edited that left the conversation while the scene kept it, and the turn whose message told the agent so.
+public sealed record AgentKeptEdits(IReadOnlyList<string> Changes, Guid? ToldInTurnId = null);
 
 public sealed record AgentThreadSearchHit(AgentThreadMetadata Thread, string MatchSnippet);
 
@@ -226,8 +236,10 @@ public sealed record AgentTurnHistoryRecorded(
     IReadOnlyList<AgentTurnSceneEdits>? Scenes = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
+// LastEntryId comes at the end of a turn, of which it is the last entry (AgentSessionPoint).
 public sealed record AgentSessionStateChanged(
-    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentSessionState State, string? ExternalSessionId = null)
+    Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentSessionState State, string? ExternalSessionId = null,
+    string? LastEntryId = null)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Message,

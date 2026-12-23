@@ -654,12 +654,19 @@ public sealed class AgentTabPhase1Tests
         workspace.Bridge.SupportsSteer = false;
         using var model = workspace.CreateWorkspace(workspace.Editor);
         await model.InitializeAsync();
-        workspace.Bridge.Script = (request, ct) => request.Text.StartsWith("Wait", StringComparison.Ordinal)
-            ? Task.Delay(Timeout.InfiniteTimeSpan, ct) : Task.CompletedTask;
+        // A message shows before the agent has it, and one that is stopped on the way goes back into the queue.
+        int reached = 0;
+        workspace.Bridge.Script = (request, ct) =>
+        {
+            if (!request.Text.StartsWith("Wait", StringComparison.Ordinal))
+                return Task.CompletedTask;
+            Interlocked.Increment(ref reached);
+            return Task.Delay(Timeout.InfiniteTimeSpan, ct);
+        };
 
         model.Prompt = "Wait until stopped";
         Task first = model.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentUserItem>().Any());
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref reached) == 1);
         model.Prompt = "Leave this in the queue";
         await model.SendAsync();
         await model.StopAsync();
@@ -668,8 +675,7 @@ public sealed class AgentTabPhase1Tests
 
         model.Prompt = "Wait for the promoted input";
         Task second = model.SendAsync();
-        await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentUserItem>()
-            .Any(item => item.Text == "Wait for the promoted input"));
+        await HeadlessTestHelpers.WaitUntilAsync(() => Volatile.Read(ref reached) == 2);
         model.Prompt = "Promote this next";
         await model.SendAsync();
         await model.PromoteQueuedMessageAsync(model.QueuedMessages[1]);

@@ -17,7 +17,7 @@ function captureMentionPrompt(prompt) {
 }
 const message = (method, params, id) => send({ ...(provider === "acp" ? { jsonrpc: "2.0" } : {}), id, method, params });
 const reply = (id, result) => send({ ...(provider === "acp" ? { jsonrpc: "2.0" } : {}), id, result });
-const sessionId = provider + "-saved-session";
+let sessionId = provider + "-saved-session";
 const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
 let active;
 let turnNumber = 0;
@@ -190,7 +190,7 @@ function codex(frame) {
                 assert.ok(args.some(arg => arg.startsWith("mcp_servers.beutl=") && arg.includes('command = "tool-host"')));
             }
             mark("codex initialize");
-            reply(id, {});
+            reply(id, { userAgent: `beutl/${process.env.BEUTL_MOCK_CODEX_VERSION ?? "0.179.0"} (Mock 1.0)` });
             break;
         case "initialized":
             mark(method);
@@ -201,10 +201,23 @@ function codex(frame) {
             assert.equal(params.approvalPolicy, "on-request");
             assert.equal(params.sandbox, "workspace-write");
             if (method === "thread/resume") {
+                if (params.threadId === "codex-forked-session") sessionId = params.threadId;
                 assert.equal(params.threadId, sessionId);
                 assert.equal(params.excludeTurns, true);
             }
             mark(method);
+            reply(id, { thread: { id: sessionId } });
+            break;
+        case "thread/fork":
+            assert.equal(params.approvalPolicy, "on-request");
+            assert.equal(params.sandbox, "workspace-write");
+            assert.equal(params.excludeTurns, true);
+            mark(`fork ${params.threadId} ${params.lastTurnId}`);
+            if (params.lastTurnId === "lost-entry") {
+                send({ id, error: { code: -32600, message: "turn not found: lost-entry" } });
+                break;
+            }
+            sessionId = "codex-forked-session";
             reply(id, { thread: { id: sessionId } });
             break;
         case "model/list": {
@@ -348,7 +361,8 @@ function codex(frame) {
     }
 }
 
-const claudeSession = "be530115-3fe5-4006-a233-8631ece46abc";
+const claudeSession = args.includes("--fork-session") ? "5d0c7a1e-90b4-4f0e-8a53-1c2f6f1f7b11"
+    : args.find(arg => arg.startsWith("--resume="))?.split("=")[1] ?? "be530115-3fe5-4006-a233-8631ece46abc";
 const claudeMessage = (type, value) => send({ type, uuid: randomUUID(), session_id: claudeSession, ...value });
 const claudeCommands = [
     { name: "compact", description: "Summarize the conversation", argumentHint: "<focus>", builtin: true },
@@ -468,7 +482,9 @@ function claude(frame) {
         assert.ok(process.env.CLAUDE_CONFIG_DIR);
         claudePreToolHook = request.hooks?.PreToolUse?.[0]?.hookCallbackIds?.[0];
         const resume = args.find(arg => arg.startsWith("--resume="));
-        mark(resume ? "claude " + resume.slice(2) : "claude initialize");
+        const forkedAt = args.find(arg => arg.startsWith("--resume-session-at="))?.split("=")[1];
+        assert.equal(forkedAt !== undefined, args.includes("--fork-session"));
+        mark(forkedAt ? `fork ${resume.split("=")[1]} ${forkedAt}` : resume ? "claude " + resume.slice(2) : "claude initialize");
         const effort = args.find(arg => arg.startsWith("--effort="));
         if (effort) mark("claude " + effort.slice(2));
         claudeMessage("control_response", {
@@ -492,6 +508,16 @@ function claude(frame) {
         mark("claude prompt");
         assert.equal(discovering, false);
         const content = frame.message.content;
+        if (args.includes("--resume-session-at=lost-entry")) {
+            claudeMessage("result", { subtype: "error_during_execution", is_error: true,
+                errors: ["No message found with message.uuid of: lost-entry"], user_message_uuids: [frame.uuid] });
+            return;
+        }
+        if (typeof content === "string" && content.startsWith("phase4 handoff")) {
+            mark("handoff=" + JSON.stringify(content));
+            claudeThinkingReply(frame.uuid);
+            return;
+        }
         if (awaitingClaudeSteer) {
             assert.equal(content, "Keep only the title");
             assert.equal(frame.priority, "now");

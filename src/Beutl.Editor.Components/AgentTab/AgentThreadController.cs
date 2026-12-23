@@ -96,7 +96,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             // What goes on now is taken from the runtime, and would be undone by an earlier state that came meanwhile.
             _pendingBackgroundEvents.RemoveAll(static entry => entry is AgentBackgroundWorkChanged);
             _transcript.RestorePrepared(entries, merged, _host.Runtime.GetBackgroundWork(ThreadId));
-            if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
+            if (thread is { RestorePreviousMessages: true, ExternalSessionId: null, ForkFrom: null })
                 _transcript.ResetContextUsage();
         }
         finally
@@ -251,8 +251,9 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
     }
 
+    // keptEdits is what the turns that are left out edited, as far as the scene still holds it.
     public async Task<AgentThreadMetadata?> ForkThreadAsync(
-        Guid? turnId, string title, bool includeTurn, CancellationToken cancellationToken)
+        Guid? turnId, string title, bool includeTurn, CancellationToken cancellationToken, IReadOnlyList<string>? keptEdits = null)
     {
         if (!TryBeginConfiguration())
             return null;
@@ -260,7 +261,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         try
         {
             var thread = await _host.Runtime.ForkThreadAsync(
-                _project.ProjectPath, ThreadId, turnId, title, includeTurn, cancellationToken);
+                _project.ProjectPath, ThreadId, turnId, title, includeTurn, cancellationToken, keptEdits);
             _project.PublishMetadata(thread);
             return thread;
         }
@@ -270,7 +271,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
     }
 
-    public async Task RewindTurnAsync(Guid turnId, CancellationToken cancellationToken, AgentQueuedMessage? retry = null)
+    public async Task RewindTurnAsync(
+        Guid turnId, CancellationToken cancellationToken, AgentQueuedMessage? retry = null, IReadOnlyList<string>? keptEdits = null)
     {
         if (!TryBeginConfiguration())
             return;
@@ -278,14 +280,20 @@ internal sealed partial class AgentThreadController : AgentBindable
         _restoringTranscript = true;
         try
         {
-            var (thread, entries) = await _host.Runtime.RewindTurnAsync(_project.ProjectPath, ThreadId, turnId, cancellationToken);
+            var (thread, entries) = await _host.Runtime.RewindTurnAsync(
+                _project.ProjectPath, ThreadId, turnId, cancellationToken, keptEdits);
+            // What the agent did by itself after the turn goes with it.
+            foreach (Guid removed in Timeline.Select(item => item.TurnId).OfType<Guid>()
+                .Except(entries.Select(entry => entry.TurnId).OfType<Guid>()))
+                _host.ForgetTurn(removed);
             // The rewind is already on disk. Use the project's lifetime from here, so closing the tab that asked for
             // the rewind cannot leave another tab's shared transcript showing the messages that were removed.
             IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
                 () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
             _project.Lifetime.ThrowIfCancellationRequested();
             _transcript.RestorePrepared(entries, merged);
-            _transcript.ResetContextUsage();
+            if (thread.ForkFrom is null)
+                _transcript.ResetContextUsage();
             _project.PublishMetadata(thread);
         }
         finally
