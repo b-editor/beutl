@@ -529,9 +529,11 @@ public sealed class AgentToolkitInstallationManagerTests
         AgentToolkitInstallationManager manager = Manager();
         await manager.InstallAsync(Request("cline", project));
         await manager.InstallAsync(Request("opencode"));
+        await manager.InstallAsync(Request("warp", project, skills: false));
         if (isEarlierVersion)
             ForgetInstallations();
         Directory.Delete(Path.Combine(project, ".agents"), recursive: true);
+        Directory.Delete(Path.Combine(project, ".warp"), recursive: true);
         Directory.Delete(Path.Combine(_home, ".config"), recursive: true);
 
         Assert.That(manager.List(AgentToolkitOptionalGroups.None), Is.Empty);

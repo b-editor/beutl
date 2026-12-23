@@ -178,8 +178,8 @@ internal static class AgentToolkitInstallationFinder
                 => AgentToolkitInstallManifestStore.IsMissing(path) && Directory.Exists(GetRoot(place));
         }
 
-        // The project or the user profile that a folder or a configuration file is in, by the names the agents have for
-        // it there. One that was named by hand is right in the project.
+        // The project or the user profile that a folder or a configuration file is in, by the longest of the names the
+        // agents have for it there: .warp/.mcp.json, not .mcp.json. One that was named by hand is right in the project.
         private static string? GetRoot(string place)
             => AgentCatalog.Agents
                    .SelectMany(agent => new[]
@@ -188,7 +188,8 @@ internal static class AgentToolkitInstallationFinder
                        agent.GlobalSkillsDirectory, agent.GlobalSubagentsDirectory, agent.GlobalMcp?.ConfigFileName,
                    })
                    .Select(name => TrimEnd(place, name))
-                   .FirstOrDefault(root => root is not null)
+                   .OfType<string>()
+                   .MinBy(root => root.Length)
                ?? Path.GetDirectoryName(place);
 
         public Places Without(AgentToolkitInstallation installation)
