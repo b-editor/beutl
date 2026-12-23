@@ -93,7 +93,7 @@ internal sealed partial class HtmlCompositionSync
         return found;
     }
 
-    private static JsonNode? WithoutIds(JsonNode? node)
+    internal static JsonNode? WithoutIds(JsonNode? node)
     {
         switch (node)
         {

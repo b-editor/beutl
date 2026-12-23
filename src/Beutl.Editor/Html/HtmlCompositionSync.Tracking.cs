@@ -317,13 +317,24 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>The clips that the elements of the scene stand for as the file was last read, which are not new when it changes.</summary>
         public HashSet<string> KnownClipIds { get; set; } = new(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The file that the picture of each clip was laid out for, for the pictures that Beutl draws, by the id of the clip.
+        /// </summary>
+        public Dictionary<string, LaidOutPicture> LaidOut { get; set; } = new(StringComparer.Ordinal);
+
+        /// <summary>Whether a picture was given another file since, and the page is to be asked about it.</summary>
+        public bool AwaitsLayout { get; set; }
+
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
 
         /// <summary>The elements that followed the file when it was last read, by id.</summary>
         public HashSet<Guid> Followed { get; set; } = [];
 
-        /// <summary>The plan of the text of the file, with the new images and videos laid out, made before the scene is changed.</summary>
+        /// <summary>
+        /// The plan of the text of the file, with the images and videos that are new or have another file laid out, made before the scene is
+        /// changed.
+        /// </summary>
         public (string Text, HtmlCompositionPlan Plan)? Prepared { get; set; }
 
         /// <summary>Whether the watcher said it lost its folder or its events, which is a reason to start another.</summary>
@@ -345,6 +356,11 @@ internal sealed partial class HtmlCompositionSync
 
         public Element Owner { get; } = owner;
     }
+
+    /// <summary>
+    /// The file that a picture was laid out for, or null when it was given another one since, with whether that was a step of history.
+    /// </summary>
+    private readonly record struct LaidOutPicture(string? Source, bool IsStep = false);
 
     private readonly record struct ClipRaw(
         int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);

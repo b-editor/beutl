@@ -33,7 +33,8 @@ internal enum HtmlElementContent
 /// An element belongs to a composition when it holds an <see cref="HtmlClip"/> whose <see cref="HtmlClip.ClipId"/> is set: the clip
 /// id names the clip of the file that the element stands for, and the clip's source names the file. An element of a page or of a
 /// clip that the page draws holds that clip as what it draws. An element of an image, a video or a sound holds Beutl's own media
-/// object, and that clip next to it, switched off, so that the file is found by whatever finds the files of a project.
+/// object, and that clip next to it, switched off, so that the file is found by whatever finds the files of a project. Beside a picture
+/// it also keeps the opacity and the transform that the page gave the picture (<see cref="HtmlMediaLayout.KeepOn"/>).
 /// </para>
 /// <para>A scene holds one placement of a file. Which elements of it are which is read from what the elements hold.</para>
 /// </remarks>
@@ -139,12 +140,14 @@ internal static class HtmlCompositionElements
         element.AddObject(content);
         if (needsTie)
         {
-            element.AddObject(new HtmlClip
+            var tie = new HtmlClip
             {
                 Source = { Value = HtmlSource.Open(plan.Path) },
                 ClipId = { Value = item.ClipId },
                 IsEnabled = { Value = false },
-            });
+            };
+            item.Layout?.KeepOn(tie);
+            element.AddObject(tie);
         }
 
         return element;

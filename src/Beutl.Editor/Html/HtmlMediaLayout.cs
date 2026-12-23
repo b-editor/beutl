@@ -1,6 +1,8 @@
-﻿using Beutl.Graphics;
+﻿using System.Text.Json.Nodes;
+using Beutl.Graphics;
 using Beutl.Graphics.Transformation;
 using Beutl.Media.Html;
+using Beutl.Serialization;
 
 namespace Beutl.Editor.Html;
 
@@ -25,18 +27,67 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     public void ApplyTo(Drawable drawable)
     {
         ArgumentNullException.ThrowIfNull(drawable);
-        if (Opacity < 1 - Tolerance / 100)
+        ApplyOpacityTo(drawable);
+        ApplyTransformTo(drawable);
+    }
+
+    /// <summary>
+    /// Keeps the layout on the clip beside a picture, which is switched off and draws nothing (<see cref="HtmlCompositionElements"/>):
+    /// what the picture has and this clip has not is what a person made of it.
+    /// </summary>
+    public void KeepOn(HtmlClip tie)
+    {
+        ArgumentNullException.ThrowIfNull(tie);
+        ApplyOpacityTo(tie);
+        KeepTransformOn(tie);
+    }
+
+    // Switched off: the page draws the clip where it belongs, should a person switch it on.
+    private void KeepTransformOn(HtmlClip tie) => tie.Transform.Value = CreateTransform(isEnabled: false);
+
+    /// <summary>
+    /// Puts a picture that is another one now where the page puts it. An opacity or a transform that is not as <paramref name="tie"/>,
+    /// the clip beside the picture, keeps it is what a person made of it, and stays. The clip keeps only what the picture was given, so
+    /// that a person's value that the page happens to give a later picture is still theirs.
+    /// </summary>
+    /// <returns>Whether the page's word was taken for either of the two.</returns>
+    public bool ReplaceOn(Drawable picture, HtmlClip tie)
+    {
+        ArgumentNullException.ThrowIfNull(picture);
+        ArgumentNullException.ThrowIfNull(tie);
+        bool opacity = picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
+        bool transform = picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
+                         && tie.Transform.Value is TransformGroup kept
+                         && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
+        if (opacity)
         {
-            drawable.Opacity.Value = (float)(Math.Clamp(Opacity, 0, 1) * 100);
+            ApplyOpacityTo(picture);
+            ApplyOpacityTo(tie);
         }
 
-        if (drawable.Transform.Value is not TransformGroup group)
+        if (transform)
         {
-            group = new TransformGroup();
-            drawable.Transform.Value = group;
+            ApplyTransformTo(picture);
+            KeepTransformOn(tie);
         }
 
-        group.Children.Clear();
+        return opacity || transform;
+    }
+
+    // With their keyframes, expressions and switches, so that any of a person's tells.
+    private static JsonNode? ChildrenOf(TransformGroup group)
+        => HtmlCompositionSync.WithoutIds(CoreSerializer.SerializeToJsonObject(group)[nameof(TransformGroup.Children)]);
+
+    private void ApplyOpacityTo(Drawable drawable)
+        => drawable.Opacity.Value = Opacity < 1 - Tolerance / 100 ? (float)(Math.Clamp(Opacity, 0, 1) * 100) : 100;
+
+    // Always a group of its own, and not other items in the one that is there: history puts a value back whatever came after it, and cannot take
+    // an item out of a list where a change that it did not record has put others.
+    private void ApplyTransformTo(Drawable drawable) => drawable.Transform.Value = CreateTransform(isEnabled: true);
+
+    private TransformGroup CreateTransform(bool isEnabled)
+    {
+        var group = new TransformGroup { IsEnabled = { Value = isEnabled } };
         bool noTurn = Math.Abs(M12) < Tolerance / 100 && Math.Abs(M21) < Tolerance / 100;
         if (noTurn)
         {
@@ -55,6 +106,8 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         {
             group.Children.Add(new MatrixTransform(new Matrix((float)M11, (float)M12, (float)M21, (float)M22, (float)M31, (float)M32)));
         }
+
+        return group;
     }
 
     /// <summary>

@@ -154,6 +154,22 @@ public sealed class HtmlMediaLayoutTests
     }
 
     [Test]
+    public void The_clip_beside_a_picture_keeps_where_the_page_put_it_and_is_not_moved_by_that_when_it_is_switched_on()
+    {
+        Element pic = Named(Prepare(new FakeProvider((_, id) => id == "pic" ? Shown("pic", opacity: 0.5) : null)), "pic");
+
+        HtmlClip tie = pic.Objects.OfType<HtmlClip>().Single();
+        var kept = (TransformGroup)tie.Transform.Value!;
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(tie.IsEnabled.Value, Is.False);
+            Assert.That(tie.Opacity.Value, Is.EqualTo(50f).Within(0.01));
+            Assert.That(kept.Children.Select(c => c.GetType()), Is.EqualTo(TransformOf(pic).Children.Select(c => c.GetType())));
+            Assert.That(kept.IsEnabled.Value, Is.False, "the page draws the clip where it belongs already");
+        }
+    }
+
+    [Test]
     public void An_image_that_Beutl_cannot_open_stays_in_the_page_whatever_size_the_browser_gives_it()
     {
         // The browser has loaded the picture, at 40 by 20 pixels, and the decoders of Beutl cannot open it.
