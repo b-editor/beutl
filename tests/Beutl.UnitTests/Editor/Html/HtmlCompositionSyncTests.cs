@@ -1047,12 +1047,13 @@ public sealed class HtmlCompositionSyncTests
     {
         get
         {
-            SourceImage image = PhotoImage;
-            var transforms = ((TransformGroup)image.Transform.Value!).Children;
+            Drawable picture = At("photo").Objects.OfType<Drawable>().Single(obj => obj is SourceImage or SourceVideo);
+            MediaSource source = picture is SourceVideo video ? video.Source.Value! : ((SourceImage)picture).Source.Value!;
+            var transforms = ((TransformGroup)picture.Transform.Value!).Children;
             var move = (TranslateTransform)transforms[0];
             var scale = (ScaleTransform)transforms[1];
             return FormattableString.Invariant(
-                $"{Path.GetFileName(image.Source.Value!.Uri.LocalPath)}: {scale.ScaleX.Value:0.##} x {scale.ScaleY.Value:0.##} % at ({move.X.Value:0.##}, {move.Y.Value:0.##}), opacity {image.Opacity.Value:0.##}");
+                $"{Path.GetFileName(source.Uri.LocalPath)}: {scale.ScaleX.Value:0.##} x {scale.ScaleY.Value:0.##} % at ({move.X.Value:0.##}, {move.Y.Value:0.##}), opacity {picture.Opacity.Value:0.##}");
         }
     }
 
@@ -1220,6 +1221,237 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((FileOf(), ScaleOf(), video.Speed.Value), Is.EqualTo(("b.png", 50f, 50f)));
     }
 
+    // A page with a title over the photo, which has to go to the next layer when the file puts the photo on the lane of the title.
+    private static string UnderATitle(string photo) => $"""
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          {photo}
+          <section id="title" class="clip" data-start="0" data-duration="10" data-track-index="2">Title</section>
+        </div>
+        """;
+
+    // As above, with a variable that names the file of the photo.
+    private static string BoundUnderATitle(string photo) => $$"""
+        <html data-composition-variables='[{"id":"picture","type":"string","default":"photo.png"}]'><body>{{UnderATitle(photo)}}</body></html>
+        """;
+
+    // Puts the photo on the lane of the title, which cannot make way for it: the next layer has a logo of a person's, and is locked.
+    private void MoveThePhotoIntoALock()
+    {
+        int above = At("title").ZIndex.Value + 1;
+        _scene.Children.Add(new Element { Name = { Value = "logo" }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = above } });
+        _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = above }, IsLocked = { Value = true } });
+        File.WriteAllText(_file, Edit(Text, "data-track-index=\"1\"", "data-track-index=\"2\""));
+    }
+
+    private void FollowWithin(TimeSpan readDelay)
+    {
+        _sync!.Dispose();
+        _sync = new HtmlCompositionSync(_scene, _host) { Watches = false, WriteDelay = TimeSpan.FromHours(1), ReadDelay = readDelay };
+        _sync.Start();
+    }
+
+    [Test]
+    public void A_picture_is_laid_out_a_moment_after_a_variable_gives_it_another_file_also_where_a_lock_keeps_its_layer_or_its_sound([Values] bool sound)
+    {
+        AddPhoto(BoundUnderATitle(sound
+            ? """<video id="photo" data-var-src="picture" data-has-audio="true" data-start="0" data-duration="10" data-track-index="1"></video>"""
+            : """<img id="photo" data-var-src="picture" data-start="0" data-duration="10" data-track-index="1">"""));
+        FollowWithin(TimeSpan.FromMilliseconds(50));
+        int layer = At("photo").ZIndex.Value;
+        _host.Run(() =>
+        {
+            if (sound)
+            {
+                At("photo (audio)").IsLocked.Value = true;
+            }
+            else
+            {
+                MoveThePhotoIntoALock();
+                ReadPhoto();
+            }
+
+            ((HtmlTextVariable)PageOf(At("film")).Variables.Single()).Value.Value = "b.png";
+            _sync!.Flush();
+            Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"), "nobody waits for the browser to see the new file");
+        });
+
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        Assert.That(_host.Run(() => (Photo, At("photo").ZIndex.Value)), Is.EqualTo((LargePhoto, layer)));
+    }
+
+    [Test]
+    public void Undo_goes_back_through_a_reload_that_laid_a_picture_out_after_a_variable_gave_it_another_file([Values] bool locked)
+    {
+        AddPhoto(BoundUnderATitle("""<img id="photo" data-var-src="picture" data-start="0" data-duration="10" data-track-index="1">"""));
+        using var history = new HistoryHarness(_scene);
+        // Something else of the composition that is locked is held back at every reading.
+        At("title").IsLocked.Value = locked;
+        history.History.Commit();
+        void FollowTheVariable()
+        {
+            _sync!.Flush();
+            ReadPhoto();
+            history.History.Commit();
+        }
+
+        File.WriteAllText(_file, Edit(Text, "\"default\":\"photo.png\"", "\"default\":\"b.png\""));
+        ReadPhoto();
+        history.History.Commit();
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+        ((HtmlTextVariable)PageOf(At("film")).Variables.Single()).Value.Value = "c.png";
+        history.History.Commit();
+        FollowTheVariable();
+        Assert.That(Photo, Is.EqualTo(LargePhoto.Replace("b.png", "c.png")));
+
+        history.History.Undo();
+        FollowTheVariable();
+        Assert.That(Photo, Is.EqualTo(LargePhoto), "undo of the variable");
+        history.History.Undo();
+        FollowTheVariable();
+
+        Assert.That(Photo, Is.EqualTo(SmallPhoto), "undo of the reload");
+    }
+
+    [Test]
+    public void Undo_of_a_reload_leaves_a_picture_the_place_for_the_file_that_a_variable_had_given_it()
+    {
+        AddPhoto(BoundUnderATitle("""<img id="photo" data-var-src="picture" data-start="0" data-duration="10" data-track-index="1">"""));
+        using var history = new HistoryHarness(_scene);
+        ((HtmlTextVariable)PageOf(At("film")).Variables.Single()).Value.Value = "b.png";
+        history.History.Commit();
+        _sync!.Flush();
+        int layer = At("title").ZIndex.Value;
+
+        // The file is written before the page was asked, so one reading puts the title on another layer and the picture in its place.
+        File.WriteAllText(_file, Edit(Text, "data-track-index=\"2\"", "data-track-index=\"5\""));
+        ReadPhoto();
+        history.History.Commit();
+        Assert.That((Photo, At("title").ZIndex.Value), Is.EqualTo((LargePhoto, layer + 3)));
+
+        history.History.Undo();
+
+        Assert.That((Photo, At("title").ZIndex.Value), Is.EqualTo((LargePhoto, layer)));
+    }
+
+    [Test]
+    public void A_picture_that_a_lock_has_kept_on_its_layer_since_the_project_was_opened_is_laid_out_with_another_file()
+    {
+        AddPhoto(UnderATitle("""<img id="photo" src="photo.png" data-start="0" data-duration="10" data-track-index="1">"""));
+        SaveAndReload();
+        MoveThePhotoIntoALock();
+        Follow();
+
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
+    public void A_video_whose_speed_a_person_is_changing_takes_another_file_after_that_is_written_also_where_a_lock_keeps_its_layer()
+    {
+        AddPhoto(UnderATitle("""<video id="photo" src="photo.png" data-start="0" data-duration="10" data-track-index="1"></video>"""));
+        SourceVideo video = At("photo").Objects.OfType<SourceVideo>().Single();
+        video.Speed.Value = 50f;
+        MoveThePhotoIntoALock();
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Is.EqualTo(SmallPhoto), "the file and the place go together");
+
+        _sync!.Flush();
+        ReadPhoto();
+
+        Assert.That((Photo, video.Speed.Value), Is.EqualTo((LargePhoto, 50f)));
+    }
+
+    [Test]
+    public void A_picture_is_laid_out_where_a_person_edits_another_clip_while_the_page_is_asked_about_it()
+    {
+        FakePages pages = AddPhoto();
+        FollowWithin(TimeSpan.FromMilliseconds(50));
+        // The answer is about the text before that edit, so the page has to be asked again.
+        pages.Opening = () =>
+        {
+            pages.Opening = null;
+            _host.Run(() =>
+            {
+                At("title").Start.Value = MediaTime.FromSeconds(2);
+                _sync!.Flush();
+            });
+        };
+        RenamePhoto("photo.png", "b.png");
+
+        _host.Run(() => _sync!.Reconcile(_file));
+
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        Assert.That(_host.Run(() => Photo), Is.EqualTo(LargePhoto));
+        Assert.That(pages.Opening, Is.Null, "the edit came while the page was asked");
+    }
+
+    [Test]
+    public void A_picture_that_was_put_back_to_what_the_files_of_the_scene_hold_is_laid_out_after_it_takes_its_file_again()
+    {
+        AddPhoto();
+        FollowWithin(TimeSpan.FromMilliseconds(50));
+        JsonNode saved = _scene.SourceParts.ReadingOf(_file)!;
+        using var history = new HistoryHarness(_scene);
+        RenamePhoto("photo.png", "b.png");
+        _host.Run(() =>
+        {
+            ReadPhoto();
+            history.History.Commit();
+            Assert.That(Photo, Is.EqualTo(LargePhoto));
+            using (_sync!.PauseWriting())
+            {
+                history.History.Undo();
+                _scene.SourceParts.Remember(_file, saved);
+            }
+
+            Assert.That(Photo, Is.EqualTo(SmallPhoto));
+            _sync.ReadAgainFromScene();
+        });
+
+        SpinWait.SpinUntil(() => _host.Run(() => Photo) == LargePhoto, TimeSpan.FromSeconds(10));
+        Assert.That(_host.Run(() => Photo), Is.EqualTo(LargePhoto));
+    }
+
+    [Test]
+    public void The_browser_is_not_asked_about_a_locked_picture_each_time_another_clip_is_edited()
+    {
+        FakePages pages = AddPhoto();
+        FollowWithin(TimeSpan.FromMilliseconds(5));
+        int opened = 0;
+        _host.Run(() =>
+        {
+            At("photo").IsLocked.Value = true;
+            RenamePhoto("photo.png", "b.png");
+            ReadPhoto();
+            pages.Opening = () => Interlocked.Increment(ref opened);
+            At("title").Start.Value = MediaTime.FromSeconds(2);
+            _sync!.Flush();
+        });
+
+        Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref opened) > 0, TimeSpan.FromMilliseconds(300)), Is.False);
+    }
+
+    [Test]
+    public void The_file_is_not_read_over_and_over_where_a_lock_holds_something_back_and_no_browser_can_be_asked()
+    {
+        AddPhoto();
+        _host.Services = null;
+        FollowWithin(TimeSpan.FromMilliseconds(5));
+        At("intro").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(Text, "data-start=\"0\"   data-duration=\"3\"", "data-start=\"0\"   data-duration=\"2\""));
+        RenamePhoto("photo.png", "b.png");
+        int readings = 0;
+        _sync!.Reconciled += (_, _) => Interlocked.Increment(ref readings);
+
+        _host.Run(() => _sync.Reconcile(_file));
+
+        Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"));
+        Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref readings) > 2, TimeSpan.FromMilliseconds(300)), Is.False);
+    }
+
     [Test]
     public void A_picture_that_the_page_could_not_be_asked_about_is_asked_about_when_the_file_changes_again()
     {
@@ -1254,7 +1486,8 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void Undo_takes_back_the_place_of_a_picture_with_its_file_where_the_page_was_asked_after_the_file_was_read([Values] bool editedMeanwhile)
+    public void Undo_takes_back_the_place_of_a_picture_with_its_file_where_the_page_was_asked_after_the_file_was_read(
+        [Values(null, "b.png", "c.png")] string? namedMeanwhile)
     {
         AddPhoto();
         using var history = new HistoryHarness(_scene);
@@ -1264,8 +1497,10 @@ public sealed class HtmlCompositionSyncTests
         _sync!.Reconcile(_file);
         history.History.Commit();
         Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"));
-        if (editedMeanwhile)
+        if (namedMeanwhile is not null)
         {
+            // A person's edit is written before the page has answered, which reads what the file names by then.
+            RenamePhoto("b.png", namedMeanwhile);
             At("title").Start.Value = MediaTime.FromSeconds(2);
             history.History.Commit();
             _sync.Flush();
@@ -1273,7 +1508,7 @@ public sealed class HtmlCompositionSyncTests
 
         ReadPhoto();
         history.History.Commit();
-        Assert.That(Photo, Is.EqualTo(LargePhoto));
+        Assert.That(Photo, Is.EqualTo(LargePhoto.Replace("b.png", namedMeanwhile ?? "b.png")));
 
         while (history.History.CanUndo)
         {
@@ -2996,8 +3231,14 @@ public sealed class HtmlCompositionSyncTests
         /// <summary>Whether the page cannot be opened, as when a script of it never ends.</summary>
         public bool Fails { get; set; }
 
+        /// <summary>What happens in the editor while the page is opened.</summary>
+        public Action? Opening { get; set; }
+
         public IHtmlPage Open(HtmlPageRequest request, CancellationToken cancellationToken)
-            => Fails ? throw new HtmlPageException("The page did not answer.") : new Page(this);
+        {
+            Opening?.Invoke();
+            return Fails ? throw new HtmlPageException("The page did not answer.") : new Page(this);
+        }
 
         private sealed class Page(FakePages owner) : IHtmlPage
         {

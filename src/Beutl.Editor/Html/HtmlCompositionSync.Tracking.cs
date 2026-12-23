@@ -320,13 +320,10 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>
         /// The file that the picture of each clip was laid out for, for the pictures that Beutl draws, by the id of the clip.
         /// </summary>
-        public Dictionary<string, string?> LaidOut { get; set; } = new(StringComparer.Ordinal);
+        public Dictionary<string, LaidOutPicture> LaidOut { get; set; } = new(StringComparer.Ordinal);
 
         /// <summary>Whether a picture was given another file since, and the page is to be asked about it.</summary>
         public bool AwaitsLayout { get; set; }
-
-        /// <summary>The name of the step of history that gave it the file; null where that was no step.</summary>
-        public string? AwaitedStep { get; set; }
 
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
@@ -359,6 +356,11 @@ internal sealed partial class HtmlCompositionSync
 
         public Element Owner { get; } = owner;
     }
+
+    /// <summary>
+    /// The file that a picture was laid out for, or null when it was given another one since, with whether that was a step of history.
+    /// </summary>
+    private readonly record struct LaidOutPicture(string? Source, bool IsStep = false);
 
     private readonly record struct ClipRaw(
         int? TrackIndex, int? ZIndex, string? Source, double? MediaStart, double? PlaybackRate, double? Volume);

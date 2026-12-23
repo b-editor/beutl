@@ -42,12 +42,8 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         KeepTransformOn(tie);
     }
 
-    private void KeepTransformOn(HtmlClip tie)
-    {
-        ApplyTransformTo(tie);
-        // The page draws the clip where it belongs, should a person switch it on.
-        tie.Transform.Value!.IsEnabled.Value = false;
-    }
+    // Switched off: the page draws the clip where it belongs, should a person switch it on.
+    private void KeepTransformOn(HtmlClip tie) => tie.Transform.Value = CreateTransform(isEnabled: false);
 
     /// <summary>
     /// Puts a picture that is another one now where the page puts it. An opacity or a transform that is not as <paramref name="tie"/>,
@@ -85,15 +81,13 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     private void ApplyOpacityTo(Drawable drawable)
         => drawable.Opacity.Value = Opacity < 1 - Tolerance / 100 ? (float)(Math.Clamp(Opacity, 0, 1) * 100) : 100;
 
-    private void ApplyTransformTo(Drawable drawable)
-    {
-        if (drawable.Transform.Value is not TransformGroup group)
-        {
-            group = new TransformGroup();
-            drawable.Transform.Value = group;
-        }
+    // Always a group of its own, and not other items in the one that is there: history puts a value back whatever came after it, and cannot take
+    // an item out of a list where a change that it did not record has put others.
+    private void ApplyTransformTo(Drawable drawable) => drawable.Transform.Value = CreateTransform(isEnabled: true);
 
-        group.Children.Clear();
+    private TransformGroup CreateTransform(bool isEnabled)
+    {
+        var group = new TransformGroup { IsEnabled = { Value = isEnabled } };
         bool noTurn = Math.Abs(M12) < Tolerance / 100 && Math.Abs(M21) < Tolerance / 100;
         if (noTurn)
         {
@@ -112,6 +106,8 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
         {
             group.Children.Add(new MatrixTransform(new Matrix((float)M11, (float)M12, (float)M21, (float)M22, (float)M31, (float)M32)));
         }
+
+        return group;
     }
 
     /// <summary>
