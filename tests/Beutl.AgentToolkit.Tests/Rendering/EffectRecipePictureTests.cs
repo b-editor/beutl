@@ -54,6 +54,11 @@ public sealed class EffectRecipePictureTests
         if (group.Children.Count == 1 && s_leaveAShape.TryGetValue(group.Children[0].GetType(), out string? reason))
             Assert.Ignore(reason);
 
+        // How far a shake moves the shape is worked out from its Id, which is new in each run. About one in thirty hardly moves it at the
+        // time of the picture.
+        foreach (ShakeEffect shake in group.Children.OfType<ShakeEffect>())
+            shake.Id.Value = new Guid("00000001-0000-0000-0000-000000000000");
+
         byte[] plain = Render(null);
         byte[] filtered = Render(group);
 
