@@ -1582,7 +1582,7 @@ public partial class PlayerView
             _isCameraOverride = PlayerViewModel.IsPreviewCameraOverrideActive(scene3D);
             _camera = PlayerViewModel.GetActiveCamera3D(scene3D);
             if (ViewModel.IsCameraMode.Value)
-                scene3D.ShowLightMarkers.Value = true;
+                ViewModel.SetPreviewState(scene3D.ShowLightMarkers, true);
         }
 
         private Scene3D.Resource? PrepareScene3DForPick()
