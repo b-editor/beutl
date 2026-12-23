@@ -40,16 +40,22 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
         }
     }
 
+    // Storing a credential fails: a folder stands where the cache wants its socket.
+    private async Task BlockCredentialCacheAsync()
+    {
+        // Git runs the helper in a shell, to which a backslash is an escape.
+        string socket = Path.Combine(Root, "credential-socket").Replace('\\', '/');
+        Directory.CreateDirectory(socket);
+        await RunGitAsync("config", "--local", "credential.helper", $"cache --socket {socket} --timeout=3600");
+    }
+
     [Test]
     public async Task Hosted_connection_does_not_reject_removed_local_origin_urls()
     {
         const string original = "https://example.invalid/other.git";
         const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
         await RunGitAsync("remote", "add", "origin", original);
-        string blockedSocket = Path.Combine(Root, "credential-socket");
-        Directory.CreateDirectory(blockedSocket);
-        await RunGitAsync("config", "--local", "credential.helper",
-            $"cache --socket {blockedSocket} --timeout=3600");
+        await BlockCredentialCacheAsync();
         using var service = CreateService();
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
 
@@ -113,10 +119,7 @@ public sealed class RemoteOperationsTests : RealGitTestRepository
     public async Task Hosted_connection_without_origin_checks_the_proposed_url()
     {
         const string selected = "https://git.example.invalid/api/v3/git/a3a8927c-bcf4-4f6e-91f4-64897320378e.git";
-        string blockedSocket = Path.Combine(Root, "credential-socket");
-        Directory.CreateDirectory(blockedSocket);
-        await RunGitAsync("config", "--local", "credential.helper",
-            $"cache --socket {blockedSocket} --timeout=3600");
+        await BlockCredentialCacheAsync();
         using var service = CreateService();
         GitRemoteUrl remote = GitRemoteUrl.WithHostedCredentials(new Uri(selected), "example-token");
 
