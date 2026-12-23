@@ -1,5 +1,4 @@
-﻿using Beutl.Media;
-using SkiaSharp;
+﻿using SkiaSharp;
 
 namespace Beutl.Editor.Services;
 
@@ -34,23 +33,6 @@ internal static class ImageDecodeValidator
         }
     }
 
-    private static FileStream OpenValidatedFile(string path, long maxEncodedBytes)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        FileStream stream = File.OpenRead(path);
-        try
-        {
-            ValidateEncoded(stream, maxEncodedBytes);
-            stream.Position = 0;
-            return stream;
-        }
-        catch
-        {
-            stream.Dispose();
-            throw;
-        }
-    }
-
     public static void Validate(SKImageInfo info)
         => ValidateDimensions(info.Width, info.Height);
 
@@ -62,11 +44,5 @@ internal static class ImageDecodeValidator
         {
             throw new InvalidDataException("The image dimensions are unsupported.");
         }
-    }
-
-    public static Bitmap LoadValidatedBitmap(string path, long maxEncodedBytes)
-    {
-        using FileStream stream = OpenValidatedFile(path, maxEncodedBytes);
-        return Bitmap.FromStream(stream);
     }
 }

@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using System.Runtime.CompilerServices;
+using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Editor;
 using Beutl.Extensibility;
@@ -14,7 +15,7 @@ public sealed class ProjectShapeContractTests
 {
     [TestCase(typeof(RenderNode))]
     [TestCase(typeof(ContextCommandDefinition))]
-    [TestCase(typeof(AiModelCatalog))]
+    [TestCase(typeof(BeutlApiApplication))]
     [TestCase(typeof(HistoryManager))]
     [TestCase(typeof(CoreSerializer))]
     [TestCase(typeof(Element))]

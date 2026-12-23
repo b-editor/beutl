@@ -66,7 +66,7 @@ public sealed class ObjectTemplateItem(
                 return null;
             }
 
-            // The property editors apply instances as they are, so each gets its own Ids and AI request keys.
+            // The property editors apply instances as they are, so each gets its own Ids and renewed state.
             ObjectRegenerator.Regenerate(instance, instance.GetType(), out ICoreSerializable copy);
             return copy;
         }
