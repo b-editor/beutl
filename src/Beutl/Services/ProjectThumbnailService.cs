@@ -57,10 +57,6 @@ internal sealed class ProjectThumbnailService
     // Test seam: lets tests await the background thumbnail upload triggered by a push.
     internal Task PendingSync => Volatile.Read(ref _pendingSync);
 
-    // Raised with the project file once its picture is renewed, on the thread that saved it, so the lists that show
-    // the picture read it again.
-    internal static event Action<string>? Saved;
-
     internal static string GetPath(string projectFile)
         => EditorConstants.GetProjectSidecarPath(projectFile, EditorConstants.ThumbnailFolder, ".png");
 
@@ -78,8 +74,6 @@ internal sealed class ProjectThumbnailService
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (!thumbnail.Save(path, EncodedImageFormat.Png))
             throw new InvalidOperationException("The thumbnail could not be encoded.");
-
-        Saved?.Invoke(projectFile);
     }
 
     private async Task OnProjectClosingAsync(
@@ -97,7 +91,7 @@ internal sealed class ProjectThumbnailService
             return;
         }
 
-        await CaptureAndSaveAsync(editor, projectUri.LocalPath, cancellationToken);
+        await CaptureAndSaveAsync(editor, projectUri.LocalPath, _projectService.Sessions.Ledger, cancellationToken);
     }
 
     private void OnPushSucceeded(object? sender, VersionControlCoordinator.PushSucceededEventArgs args)
@@ -218,7 +212,7 @@ internal sealed class ProjectThumbnailService
                 : null);
         if (editor is not null)
         {
-            await CaptureAndSaveAsync(editor, projectFile, cancellationToken);
+            await CaptureAndSaveAsync(editor, projectFile, _projectService.Sessions.Ledger, cancellationToken);
         }
     }
 
@@ -226,6 +220,7 @@ internal sealed class ProjectThumbnailService
     internal static async Task CaptureAndSaveAsync(
         EditViewModel editor,
         string projectFile,
+        LoadedProjects ledger,
         CancellationToken cancellationToken)
     {
         Task<Bitmap?> drawing = editor.Player.DrawThumbnailFrame();
@@ -234,7 +229,12 @@ internal sealed class ProjectThumbnailService
             using Bitmap? frame = await drawing.WaitAsync(s_drawLimit, cancellationToken);
             if (frame is not null)
             {
-                await Task.Run(() => Save(frame, projectFile), cancellationToken);
+                await Task.Run(() =>
+                {
+                    Save(frame, projectFile);
+                    // The lists that show the picture read it again.
+                    ledger.PublishThumbnailSaved(projectFile);
+                }, cancellationToken);
             }
         }
         catch (Exception ex)

@@ -201,6 +201,13 @@ public sealed partial class MainViewModel : BasePageViewModel
     // injected singletons via their DataContext.
     internal ProjectService ProjectService => _projectService;
 
+    // A hosted repository deleted through one project list of this window, so the others stop listing it: each
+    // lists the repositories it fetched itself.
+    internal event Action<RecentProjectsFeed, Guid>? HostedRepositoryDeleted;
+
+    internal void PublishHostedRepositoryDeleted(RecentProjectsFeed sender, Guid repositoryId)
+        => HostedRepositoryDeleted?.Invoke(sender, repositoryId);
+
     internal EditorService EditorService => _editorService;
 
     // The version control of the window's projects.
@@ -285,7 +292,8 @@ public sealed partial class MainViewModel : BasePageViewModel
                 // Suspended before anything is awaited, so no edit lands between the request and the copy.
                 guards.Push(workspace.SuspendEditors());
                 if (shown is not null && project.Uri is { IsFile: true } projectUri)
-                    await ProjectThumbnailService.CaptureAndSaveAsync(shown, projectUri.LocalPath, cancellationToken);
+                    await ProjectThumbnailService.CaptureAndSaveAsync(
+                        shown, projectUri.LocalPath, _projectService.Sessions.Ledger, cancellationToken);
 
                 guards.Push(await workspace.BeginProjectFileWriteAsync(cancellationToken));
                 foreach (EditViewModel editor in editors)
