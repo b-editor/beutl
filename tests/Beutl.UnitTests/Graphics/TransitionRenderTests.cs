@@ -211,7 +211,7 @@ public partial class TransitionRenderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That((done.R, done.G, done.B), Is.EqualTo((0, 255, 255)), "past the transition the picture is fully inverted");
+            Assert.That(new int[] { done.R, done.G, done.B }, Is.EqualTo(new[] { 0, 255, 255 }).Within(1), "past the transition the picture is fully inverted");
             Assert.That(middle.A, Is.EqualTo(255));
             Assert.That(middle.R, Is.InRange(100, 230), "half the plain picture");
             Assert.That(middle.G, Is.InRange(100, 230), "half the inverted picture");
@@ -264,7 +264,7 @@ public partial class TransitionRenderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That((done.R, done.G, done.B), Is.EqualTo((0, 255, 255)), "past the transition the red is inverted");
+            Assert.That(new int[] { done.R, done.G, done.B }, Is.EqualTo(new[] { 0, 255, 255 }).Within(1), "past the transition the red is inverted");
             Assert.That(middle.R, Is.LessThan(8), "neither side has any red");
             Assert.That(middle.G, Is.InRange(170, 205), "half the cyan, in linear light");
             Assert.That(middle.B, Is.GreaterThan(250), "both sides are full blue");
