@@ -124,8 +124,8 @@ internal sealed partial class HtmlCompositionSync
         return ReconcileText(placement, text, historyName);
     }
 
-    // For a text that has been read: lays out the pictures that got another file in it, once the page has been asked about them. It belongs
-    // to what gave them the file, and is not a step of history of its own.
+    // For a text that has been read: lays out the pictures that got another file in it, once the page has been asked about them. It is a step
+    // of history where what gave them the file was one, so that undo does not leave the file before in the place of this one.
     private HtmlCompositionChanges LayOutPrepared(Placement placement, string text)
     {
         lock (_gate)
@@ -136,7 +136,7 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        return ReconcileText(placement, text, historyName: null);
+        return ReconcileText(placement, text, placement.AwaitedStep);
     }
 
     private HtmlCompositionChanges ReconcileText(Placement placement, string text, string? historyName)
@@ -164,6 +164,7 @@ internal sealed partial class HtmlCompositionSync
             _host.Edit(Apply, historyName);
         }
 
+        placement.AwaitedStep = placement.AwaitsLayout ? historyName ?? placement.AwaitedStep : null;
         placement.LastText = text;
         if (!changes.IsEmpty || changes.LostAdditions.Count > 0 || changes.Copies.Count > 0 || changes.Notes.Count > 0)
         {
@@ -266,9 +267,8 @@ internal sealed partial class HtmlCompositionSync
         => item is { Role: HtmlElementRole.Clip, Clip: { } clip }
            && laidOut.TryGetValue(item.ClipId, out string? source) && source != clip.Source;
 
-    // The file that the picture of each clip was laid out for, for the pictures that Beutl draws. One that was given another file and not laid
-    // out for it, as the page was not asked or did not say, keeps the one before, or none where that is not known: the page is asked again
-    // when the file is read the next time.
+    // The file that the picture of each clip was laid out for, for the pictures that Beutl draws. One that was given another file here and not
+    // laid out for it, as the page was not asked or did not say, has none: the page is asked again when the file is read the next time.
     private Dictionary<string, string?> ReadLaidOut(
         Placement placement, HtmlCompositionPlan plan, HashSet<string> placed, HashSet<string> skipped, HashSet<string> given)
     {
@@ -285,13 +285,17 @@ internal sealed partial class HtmlCompositionSync
             {
                 laidOut[clip.Id] = clip.Source;
             }
+            else if (given.Contains(clip.Id))
+            {
+                laidOut[clip.Id] = null;
+            }
             else if (placement.LaidOut.TryGetValue(clip.Id, out string? before))
             {
                 laidOut[clip.Id] = before;
             }
             else if (!skipped.Contains(clip.Id))
             {
-                laidOut[clip.Id] = given.Contains(clip.Id) ? null : clip.Source;
+                laidOut[clip.Id] = clip.Source;
             }
         }
 

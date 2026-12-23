@@ -314,6 +314,9 @@ internal sealed partial class HtmlCompositionSync
         /// <summary>Whether a picture was given another file since, and the page is to be asked about it.</summary>
         public bool AwaitsLayout { get; set; }
 
+        /// <summary>The name of the step of history that gave it the file; null where that was no step.</summary>
+        public string? AwaitedStep { get; set; }
+
         /// <summary>The copies of the element of a clip that were said not to follow the file, by the id of the element.</summary>
         public HashSet<Guid> ReportedCopies { get; } = [];
 

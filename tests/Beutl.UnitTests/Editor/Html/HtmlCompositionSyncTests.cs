@@ -1253,6 +1253,57 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void Undo_takes_back_the_place_of_a_picture_with_its_file_where_the_page_was_asked_after_the_file_was_read([Values] bool editedMeanwhile)
+    {
+        AddPhoto();
+        using var history = new HistoryHarness(_scene);
+        RenamePhoto("photo.png", "b.png");
+
+        // As when the file is written once more while the page is asked, whose answer is about the text before.
+        _sync!.Reconcile(_file);
+        history.History.Commit();
+        Assert.That(Photo, Does.StartWith("b.png: 250 x 250 %"));
+        if (editedMeanwhile)
+        {
+            At("title").Start.Value = MediaTime.FromSeconds(2);
+            history.History.Commit();
+            _sync.Flush();
+        }
+
+        ReadPhoto();
+        history.History.Commit();
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+
+        while (history.History.CanUndo)
+        {
+            history.History.Undo();
+        }
+
+        Assert.That(Photo, Is.EqualTo(SmallPhoto));
+    }
+
+    [Test]
+    public void A_video_that_takes_the_file_again_that_undo_took_from_it_is_laid_out_again()
+    {
+        AddPhoto(Composition.Replace(
+            "</div>", """<video id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="4"></video></div>"""));
+        SourceVideo video = At("photo").Objects.OfType<SourceVideo>().Single();
+        using var history = new HistoryHarness(_scene);
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        history.History.Commit();
+        history.History.Undo();
+
+        File.WriteAllText(_file, Text.Replace("src=\"b.png\"", "src=\"b.png\" data-playback-rate=\"2\""));
+        ReadPhoto();
+        ReadPhoto();
+
+        bool another = Path.GetFileName(video.Source.Value!.Uri.LocalPath) == "b.png";
+        float scale = ((TransformGroup)video.Transform.Value!).Children.OfType<ScaleTransform>().Single().ScaleX.Value;
+        Assert.That(scale, Is.EqualTo(another ? 50f : 250f), "the file and the place go together");
+    }
+
+    [Test]
     public void A_picture_whose_file_changed_while_the_project_was_closed_is_laid_out_after_it_is_opened()
     {
         AddPhoto();
