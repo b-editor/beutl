@@ -165,6 +165,7 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
         UnsubscribeSource();
         _picker = null;
         _isSelecting.Dispose();
-        _failure.Dispose();
+        // Completed, not disposed: a menu that asks late gets no error instead of an exception.
+        _failure.OnCompleted();
     }
 }
