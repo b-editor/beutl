@@ -1,6 +1,7 @@
 ﻿using System.Collections.ObjectModel;
 using System.Reactive.Concurrency;
 using Avalonia.Threading;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Logging;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -482,25 +483,27 @@ public sealed class CommandPaletteViewModel : IDisposable
         }
 
         PaletteSearchText english = command.EnglishSearchText;
-        int best = -1;
-        UpdateScore(ref best, command.DisplayName, english.DisplayName, query, baseScore: 100);
-        UpdateScore(ref best, command.Description, english.Description, query, baseScore: 60);
-        UpdateScore(ref best, command.CategoryName, english.CategoryName, query, baseScore: 40);
-        return best;
+        (string Text, int BaseScore)[] texts =
+        [
+            (SearchWords.Fold(command.DisplayName), 100), (SearchWords.Fold(english.DisplayName), 100),
+            (SearchWords.Fold(command.Description), 60), (SearchWords.Fold(english.Description), 60),
+            (SearchWords.Fold(command.CategoryName), 40), (SearchWords.Fold(english.CategoryName), 40),
+        ];
+        int Best(string needle) => texts.Max(text => ScoreText(text.Text, needle, text.BaseScore));
+
+        int phrase = Best(SearchWords.Fold(query));
+        string[] words = SearchWords.Parse(query).Words;
+        if (phrase >= 0 || words.Length < 2) return phrase;
+
+        // The words apart rank below the typed phrase anywhere, and by their weakest.
+        int weakest = words.Min(Best);
+        return weakest < 0 ? -1 : weakest / 4;
     }
 
-    private static void UpdateScore(ref int best, string? localized, string? english, string query, int baseScore)
+    private static int ScoreText(string haystack, string needle, int baseScore)
     {
-        best = Math.Max(best, ScoreText(localized, query, baseScore, StringComparison.CurrentCultureIgnoreCase));
-        best = Math.Max(best, ScoreText(english, query, baseScore, StringComparison.InvariantCultureIgnoreCase));
-    }
-
-    private static int ScoreText(string? haystack, string needle, int baseScore, StringComparison comparison)
-    {
-        if (string.IsNullOrEmpty(haystack)) return -1;
-
-        int idx = haystack.IndexOf(needle, comparison);
-        if (idx < 0) return -1;
+        int idx = haystack.IndexOf(needle, StringComparison.Ordinal);
+        if (idx < 0 || haystack.Length == 0) return -1;
 
         int score = baseScore;
         if (idx == 0)

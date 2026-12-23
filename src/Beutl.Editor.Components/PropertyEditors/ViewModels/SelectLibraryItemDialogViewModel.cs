@@ -370,14 +370,9 @@ public class SelectLibraryItemDialogViewModel : SearchablePickerViewModel<Librar
         }
         else
         {
-            string[] segments = SearchText.Value.Split(' ')
-                .Select(x => x.Trim())
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .ToArray();
-
+            SearchWords words = SearchWords.Parse(SearchText.Value);
             var filtered = _allReferenceItems
-                .Where(x => segments.Any(s =>
-                    x.DisplayName.Contains(s, StringComparison.OrdinalIgnoreCase)))
+                .Where(x => words.Match(x.DisplayName))
                 .ToArray();
 
             ReferenceItems.AddRange(filtered);

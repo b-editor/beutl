@@ -21,6 +21,7 @@ public class MarkerSearchTests
         {
             Assert.That(MarkerSearch.Find(scene, "  OPENING  ").Select(x => x.Marker), Is.EqualTo(new Marker[] { marker, noteMatch }));
             Assert.That(MarkerSearch.Find(scene, "ロゴ").Single().Marker, Is.SameAs(marker));
+            Assert.That(MarkerSearch.Find(scene, "ろご　opening").Single().Marker, Is.SameAs(marker));
             Assert.That(MarkerSearch.Find(scene, "  "), Has.Length.EqualTo(2));
             Assert.That(MarkerSearch.Find(scene, "Owner label"), Is.Empty);
             Assert.That(MarkerSearch.Find(scene, "no match"), Is.Empty);

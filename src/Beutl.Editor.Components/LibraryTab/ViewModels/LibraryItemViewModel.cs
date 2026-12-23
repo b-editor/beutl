@@ -117,6 +117,16 @@ public class LibraryItemViewModel
 
     public int Match(Regex[] regexes)
     {
+        IEnumerable<string> typeNames = Data switch
+        {
+            SingleTypeLibraryItem item => [item.ImplementationType.Name],
+            MultipleTypeLibraryItem item => item.Types.Values.Select(type => type.Name),
+            GraphNodeRegistry.RegistryItem item => [item.Type.Name],
+            _ => []
+        };
+        if (!RegexHelper.MatchesAll(regexes, [DisplayName, Description, Type, FullDisplayName, .. typeNames]))
+            return 0;
+
         // 配点は適当
         int result = 0;
         if (RegexHelper.IsMatch(regexes, DisplayName))

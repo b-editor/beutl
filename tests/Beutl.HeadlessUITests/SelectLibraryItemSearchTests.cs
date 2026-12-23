@@ -124,6 +124,25 @@ public sealed class SelectLibraryItemSearchTests
     }
 
     [AvaloniaTest]
+    public async Task A_search_of_two_words_lists_only_what_has_both()
+    {
+        Task<PinnableLibraryItem[]> catalog = Task.FromResult(new[]
+        {
+            CreateItem(typeof(RectShape), "Shape"),
+            CreateItem(typeof(EllipseShape), "Ellipse", "A rounded shape"),
+        });
+        var picker = CreateViewModel(catalog, catalog);
+        using var showAll = picker.ShowAll;
+        using var searchText = picker.SearchText;
+        await picker.SearchTask;
+
+        picker.SearchText.Value = "rounded shape";
+        picker.FlushSearch();
+
+        Assert.That(picker.Items.Select(item => item.DisplayName), Is.EqualTo(new[] { "Ellipse" }));
+    }
+
+    [AvaloniaTest]
     public async Task A_pin_survives_reopening_and_sorts_before_a_higher_scoring_result()
     {
         const string key = "LibraryService.PinnedItems";

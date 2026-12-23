@@ -7,6 +7,7 @@ using System.Reactive.Linq;
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using Beutl.Composition;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services;
 using Beutl.Engine;
@@ -486,8 +487,7 @@ internal sealed class Scene3DTabViewModel : IToolContext
         var matches = new List<Scene3DItemViewModel>();
         if (searching)
         {
-            string text = SearchText.Value;
-            AddMatches(Roots, text, matches);
+            AddMatches(Roots, SearchWords.Parse(SearchText.Value), matches);
         }
 
         bool oldUpdating = _updatingTree;
@@ -506,14 +506,14 @@ internal sealed class Scene3DTabViewModel : IToolContext
 
     private static void AddMatches(
         IEnumerable<Scene3DItemViewModel> rows,
-        string text,
+        SearchWords words,
         List<Scene3DItemViewModel> matches)
     {
         foreach (Scene3DItemViewModel row in rows)
         {
-            if (row.Name.Value.Contains(text, StringComparison.OrdinalIgnoreCase))
+            if (words.Match(row.Name.Value))
                 matches.Add(row);
-            AddMatches(row.Children, text, matches);
+            AddMatches(row.Children, words, matches);
         }
     }
 

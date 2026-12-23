@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using Beutl.Controls.PropertyEditors;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels;
@@ -63,14 +64,12 @@ public sealed class CommandPalettePromptViewModel : IDisposable
         }
         else
         {
-            string query = value.Trim();
+            SearchWords words = SearchWords.Parse(value);
             CommandPaletteChoiceViewModel? previous = SelectedChoice.Value;
             FilteredChoices.Clear();
             foreach (CommandPaletteChoiceViewModel choice in _choices)
             {
-                if (query.Length == 0
-                    || choice.Label.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-                    || choice.Description?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true)
+                if (words.Match(choice.Label, choice.Description))
                 {
                     FilteredChoices.Add(choice);
                 }
