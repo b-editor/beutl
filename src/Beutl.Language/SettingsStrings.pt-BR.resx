@@ -1109,7 +1109,7 @@
     <value>Notificações no aplicativo</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Mostra aprovações, perguntas e resultados de turnos de conversas em segundo plano.</value>
+    <value>Mostra aprovações, perguntas e resultados de turnos de conversas que não estão à vista, também enquanto você usa outro aplicativo.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Som de notificação</value>

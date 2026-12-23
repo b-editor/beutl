@@ -221,7 +221,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         if (_draftLoaded && thread?.Id == _selectedThread?.Id)
         {
             ApplyThread(thread, preserveDraft: true);
-            if (thread is not null && (IsSelected.Value || markRead))
+            if (thread is not null && (IsInSight || markRead))
                 await _sessions.MarkReadAsync(_host.Runtime, thread.Id, ct);
             return;
         }
@@ -275,7 +275,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         AttachController(controller);
         ApplyThread(thread is null ? null : _threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread);
         await RestoreDraftAsync(draft.Draft, ct);
-        if (thread is not null && (IsSelected.Value || markRead))
+        if (thread is not null && (IsInSight || markRead))
             await _sessions.MarkReadAsync(_host.Runtime, thread.Id, ct);
     }
 

@@ -1109,7 +1109,7 @@
     <value>Notifications dans l'application</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Affiche les approbations, les questions et les résultats de tours issus des fils d'arrière-plan.</value>
+    <value>Affiche les approbations, les questions et les résultats de tours des fils qui ne sont pas visibles, y compris lorsque vous utilisez une autre application.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Son de notification</value>

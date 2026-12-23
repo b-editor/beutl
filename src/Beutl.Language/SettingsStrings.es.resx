@@ -1189,7 +1189,7 @@
     <value>Notificaciones en la aplicación</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Muestra las solicitudes de aprobación, las preguntas y los resultados de hilos en segundo plano.</value>
+    <value>Muestra las solicitudes de aprobación, las preguntas y los resultados de los hilos que no están a la vista, también mientras usas otra aplicación.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Sonido de notificación</value>

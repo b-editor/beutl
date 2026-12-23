@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Controls;
@@ -624,6 +625,103 @@ public sealed class AgentTabPhase5Tests
         }
     }
 
+    // Beutl behind another app, or minimized: the tab is still the selected one, but nobody looks at it.
+    [AvaloniaTest]
+    public async Task ASelectedTabNotifiesWhileItsWindowIsNotInUse()
+    {
+        var notifications = new RecordingNotifications();
+        var sound = new RecordingSound();
+        var editor = new Mock<IEditorContext>();
+        editor.Setup(context => context.GetService(typeof(INotificationService))).Returns(notifications);
+        await using var workspace = new AgentTabTestWorkspace(sound)
+        {
+            Editor = editor.Object,
+            DefaultPermissionMode = AgentPermissionMode.Supervised
+        };
+        workspace.Bridge.Script = async (request, ct) => await workspace.Bridge.AskPermissionAsync(request, "Edit", null, ct);
+        var store = new AgentThreadStore(workspace.Root);
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (_, window) = Open(model);
+        try
+        {
+            model.IsSelected.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() => window.IsActive);
+
+            model.Prompt = "Trim the intro";
+            Task turn = model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasActivePermission);
+            Assert.That(notifications.Items, Is.Empty, "The window is in use, so the card in it is enough.");
+            Assert.That(sound.Count, Is.Zero);
+
+            Deactivate(window);
+            model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            Guid threadId = model.SelectedThread!.Id;
+            Assert.Multiple(() =>
+            {
+                Assert.That(notifications.Items.Select(item => item.Title), Is.EqualTo(new[] { AgentStrings.NotificationCompleted }));
+                Assert.That(sound.Count, Is.EqualTo(1));
+                Assert.That(model.Header.Value, Is.EqualTo(string.Format(AgentStrings.UnreadTabHeader, AgentStrings.Title)));
+                Assert.That(model.SelectedThread.IsUnread, Is.True);
+            });
+
+            model.Prompt = "Now the outro";
+            turn = model.SendAsync();
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.HasActivePermission);
+            Assert.Multiple(() =>
+            {
+                Assert.That(notifications.Items.Select(item => item.Title),
+                    Is.EqualTo(new[] { AgentStrings.NotificationCompleted, AgentStrings.NotificationApproval }));
+                Assert.That(sound.Count, Is.EqualTo(2));
+                Assert.That(model.Header.Value, Is.EqualTo(string.Format(AgentStrings.AttentionTabHeader, AgentStrings.Title)));
+            });
+
+            Activate(window);
+            Assert.That(model.Header.Value, Is.EqualTo(AgentStrings.Title), "Coming back to the window shows the thread.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => !model.SelectedThread!.IsUnread);
+            Assert.That((await store.GetAsync(workspace.ProjectPath, threadId))!.IsUnread, Is.False);
+
+            model.ActivePermission!.Respond(AgentPermissionDecision.AllowOnce);
+            await turn.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.That(notifications.Items, Has.Count.EqualTo(2));
+            Assert.That(sound.Count, Is.EqualTo(2));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
+    // The tab stays selected in an editor that the window does not show, such as one of another scene.
+    [AvaloniaTest]
+    public async Task ASelectedTabNotifiesWhileNoWindowShowsIt()
+    {
+        var notifications = new RecordingNotifications();
+        var editor = new Mock<IEditorContext>();
+        editor.Setup(context => context.GetService(typeof(INotificationService))).Returns(notifications);
+        await using var workspace = new AgentTabTestWorkspace { Editor = editor.Object };
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var (_, window) = Open(model);
+        try
+        {
+            model.IsSelected.Value = true;
+            await HeadlessTestHelpers.WaitUntilAsync(() => window.IsActive);
+            window.Content = null;
+            HeadlessTestHelpers.Render();
+
+            model.Prompt = "Trim the intro";
+            await model.SendAsync();
+
+            Assert.That(notifications.Items.Select(item => item.Title), Is.EqualTo(new[] { AgentStrings.NotificationCompleted }));
+        }
+        finally
+        {
+            Close(window);
+        }
+    }
+
     [AvaloniaTest]
     public async Task ShortcutsCyclePermissionsFocusPickersAndRespectPreedit()
     {
@@ -862,6 +960,12 @@ public sealed class AgentTabPhase5Tests
         public string Path => _directory.FullName;
         public void Dispose() => _directory.Delete(recursive: true);
     }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "HandleActivated")]
+    private static extern void Activate(WindowBase window);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "HandleDeactivated")]
+    private static extern void Deactivate(WindowBase window);
 
     private sealed class RecordingNotifications : INotificationService
     {

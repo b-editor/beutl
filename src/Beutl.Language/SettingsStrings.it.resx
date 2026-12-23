@@ -1109,7 +1109,7 @@
     <value>Notifiche nell'app</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Mostra approvazioni, domande e risultati dei turni dai thread in background.</value>
+    <value>Mostra approvazioni, domande e risultati dei turni dai thread non in vista, anche mentre usi un'altra app.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Suono di notifica</value>

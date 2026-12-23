@@ -1109,7 +1109,7 @@
     <value>Benachrichtigungen in der App</value>
   </data>
   <data name="AiAgents_EnableNotifications_Description" xml:space="preserve">
-    <value>Genehmigungen, Fragen und Rundenergebnisse aus Hintergrund-Threads anzeigen.</value>
+    <value>Genehmigungen, Fragen und Rundenergebnisse aus Threads anzeigen, die gerade nicht zu sehen sind, auch während Sie eine andere App verwenden.</value>
   </data>
   <data name="AiAgents_EnableNotificationSound" xml:space="preserve">
     <value>Benachrichtigungston</value>
