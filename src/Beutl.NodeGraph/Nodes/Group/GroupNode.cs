@@ -399,18 +399,12 @@ public partial class GroupNode : GraphNode
             {
                 if (_innerSnapshot.GetResource(groupInputSlotIndex) is GroupInput.Resource groupInputResource)
                 {
-                    var outputNodePortCount = node.Group.Value.Output.Value?.Items.Count ?? 0;
-                    var inputCount = node.Items.Count - outputNodePortCount;
-                    if (inputCount > 0)
-                    {
-                        var outerValues = new IItemValue[inputCount];
-                        for (int i = 0; i < inputCount; i++)
-                        {
-                            outerValues[i] = ItemValues[outputNodePortCount + i];
-                        }
-
-                        groupInputResource.OuterInputValues = outerValues;
-                    }
+                    // The mirrored inputs, between the mirrored outputs and a subclass's own ports. An edit on another
+                    // thread can add one before the snapshot holds a value for it.
+                    int first = node.Group.Value.Output.Value?.Items.Count ?? 0;
+                    int end = Math.Min(node.Items.Count - node.FixedPortCount, ItemValues.Length);
+                    if (end > first)
+                        groupInputResource.OuterInputValues = ItemValues[first..end];
                 }
             }
 

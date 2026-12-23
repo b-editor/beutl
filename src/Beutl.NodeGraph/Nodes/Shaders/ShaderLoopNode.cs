@@ -242,10 +242,11 @@ public abstract partial class ShaderLoopNode : GroupNode, IShaderPictureOwner
                     {
                         Resource = this,
                         Snapshot = context.Snapshot,
-                        Outer = context.Outer,
-                        DisableResourceShare = context.DisableResourceShare,
-                        Conditions = context.Conditions
+                        Outer = context.Outer
                     };
+                    stepContext.Inherit(context);
+                    // A pass can run at a time of its own, so the one on screen is pinned before it moves.
+                    stepContext.DisplayTime = context.DisplayedTime;
                     GraphSnapshot current = snapshot;
                     int outputSlot = -1;
                     for (int index = 0; index < steps.Length; index++)
