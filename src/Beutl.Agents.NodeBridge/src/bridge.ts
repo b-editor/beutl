@@ -136,9 +136,10 @@ async function listSuggestions(options: SuggestionListOptions): Promise<Composer
         adapter => !(adapter instanceof ClaudeAdapter), adapter => adapter.listSuggestions());
 }
 
+// A session whose agent has ended would start it again in the project, whose settings can run commands. The folder given has none.
 async function readLimits(options: SuggestionListOptions): Promise<UsageLimit[]> {
     return await listFromProvider(options, "The agent did not report its usage limits.",
-        () => true, async adapter => await adapter.readLimits?.() ?? []);
+        adapter => adapter.isRunning === true, async adapter => await adapter.readLimits?.() ?? []);
 }
 
 // Asks the thread's open session when it can answer, and otherwise a discovery adapter that sends no prompt.

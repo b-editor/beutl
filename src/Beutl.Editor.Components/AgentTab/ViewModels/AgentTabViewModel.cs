@@ -276,6 +276,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
         AttachController(controller);
         ApplyThread(thread is null ? null : _threads.FirstOrDefault(item => item.Id == thread.Id) ?? thread);
+        if (Transcript.LimitedTurnId is not null)
+            _ = RequestUsageLimitsAsync();
         await RestoreDraftAsync(draft.Draft, ct);
         if (thread is not null && (IsInSight || markRead))
             await _sessions.MarkReadAsync(_host.Runtime, thread.Id, ct);

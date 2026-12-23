@@ -185,6 +185,8 @@ export interface Adapter {
     open(): Promise<void>;
     listModels(providerId: string): ModelDescriptor[] | Promise<ModelDescriptor[]>;
     listSuggestions(): Promise<ComposerSuggestion[]>;
+    // Whether the agent's process runs, so that asking it starts none.
+    readonly isRunning?: boolean;
     // None without a plan, as with an API key.
     readLimits?(): Promise<UsageLimit[]>;
     run(turn: Turn): Promise<TurnResult>;

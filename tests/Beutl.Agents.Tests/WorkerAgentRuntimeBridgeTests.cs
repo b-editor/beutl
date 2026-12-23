@@ -535,6 +535,16 @@ public sealed class WorkerAgentRuntimeBridgeTests
             Assert.That(stopped.OfType<AgentAssistantMessageCompleted>(), Is.Empty, "The agent said nothing.");
             Assert.That(known, Is.EqualTo(Limits(100, isReached: true)));
         });
+
+        if (kind != AgentProviderKind.ClaudeCode)
+            return;
+        // The failed turn has ended the CLI. It is not started again in the project for that, but where the request says.
+        string home = Directory.CreateDirectory(Path.Combine(_directory.FullName, "home")).FullName;
+        int asked = Asked();
+        await bridge.ReadUsageLimitsAsync(new AgentUsageLimitRequest(
+            kind, session.ExecutablePath, home, session.Arguments, Provider("62", startsNoSession: true).Environment, thread.Id), ct);
+        // The stand-in writes its log where it runs.
+        Assert.That((Asked(), File.ReadAllLines(Path.Combine(home, "mock-agent.log")).Count(line => line == "claude get_usage")), Is.EqualTo((asked, 1)));
     }
 
     [TestCase(AgentProviderKind.Codex, "codex")]

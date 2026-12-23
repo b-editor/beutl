@@ -92,6 +92,10 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             "Claude Code did not report its capabilities.");
     }
 
+    get isRunning(): boolean {
+        return this.connection !== undefined;
+    }
+
     async readLimits(): Promise<UsageLimit[]> {
         const limits = this.connection ? await planLimits(this.connection.messages)
             : await this.discover(planLimits, "Claude Code did not report its usage limits.");

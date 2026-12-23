@@ -9,6 +9,7 @@ namespace Beutl.Editor.Components.AgentTab;
 internal sealed class AgentQueuedMessage(
     IEditorContext? editor, AgentProviderDescriptor provider, string text, bool includeSceneContext,
     IReadOnlyList<AgentUserAttachment> attachments, string[] providerSkills, IReadOnlyList<AgentContextMention>? mentions)
+    : AgentBindable
 {
     // The project's thread sessions move it to an open tab's editor when its own tab closes.
     public IEditorContext? Editor { get; set; } = editor;
@@ -23,7 +24,15 @@ internal sealed class AgentQueuedMessage(
             attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
     // When the message is sent by itself: once a usage limit has reset. Until then the queue passes it over.
-    public DateTimeOffset? SendAt { get; set; }
+    public DateTimeOffset? SendAt
+    {
+        get;
+        set
+        {
+            if (Set(ref field, value))
+                Notify(nameof(SendAtLabel));
+        }
+    }
     // A little longer than that, as the provider's clock and this one differ.
     public bool IsKeptForLater => SendAt is { } time && DateTimeOffset.UtcNow < time.AddSeconds(30);
     public string? SendAtLabel => SendAt is { } time

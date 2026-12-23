@@ -124,6 +124,10 @@ export class CodexAdapter implements Adapter {
         }));
     }
 
+    get isRunning(): boolean {
+        return this.rpc !== undefined;
+    }
+
     async readLimits(): Promise<UsageLimit[]> {
         const rpc = this.rpc ?? await this.startServer();
         try {
@@ -131,8 +135,8 @@ export class CodexAdapter implements Adapter {
             const plans = Object.values(rateLimitsByLimitId ?? {});
             return (plans.length ? plans : [rateLimits]).flatMap(planLimits);
         } catch (error) {
-            // Refused without a sign-in that has a plan.
-            if (error instanceof CodexRpcError) return [];
+            // An invalid request without a sign-in that has a plan.
+            if (error instanceof CodexRpcError && error.code === -32600) return [];
             throw error;
         }
     }

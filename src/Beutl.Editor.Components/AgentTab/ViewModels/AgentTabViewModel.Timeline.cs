@@ -466,8 +466,6 @@ internal sealed partial class AgentTabViewModel
         Notify(nameof(BackgroundCommands), nameof(Subagents));
         OnTranscriptChanged(null, new PropertyChangedEventArgs(null));
         OnControllerChanged(null, new PropertyChangedEventArgs(null));
-        if (Transcript.LimitedTurnId is not null)
-            _ = RequestUsageLimitsAsync();
         UpdateExports();
     }
 

@@ -281,6 +281,37 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task ATurnThatEndsWhileTheLimitsAreReadHasTheLastWord()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-limits-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            AgentUsageLimit[] reached = [new(100, 300, IsReached: true)];
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentUsageLimitsChanged(request.ThreadId, null, DateTimeOffset.UtcNow, reached));
+                return null;
+            };
+            var answer = new TaskCompletionSource<IReadOnlyList<AgentUsageLimit>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnReadUsageLimitsAsync = _ => answer.Task;
+            Task reading = runtime.RequestUsageLimitsAsync(codex);
+            var thread = await runtime.CreateThreadAsync(project, codex, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, codex, "Cut it", []);
+            answer.SetResult([new(99, 300)]);
+            await reading;
+            Assert.That(runtime.GetUsageLimits(codex.Id)!.Limits, Is.EqualTo(reached));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ACommandThatOutlivesItsTurnCanBeStoppedAndTellsHowItEnds()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-background-late-");
