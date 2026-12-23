@@ -177,7 +177,7 @@ internal sealed partial class RenderRequestExecutor
                 using var canvas = CreateValueCanvas(aligned);
                 using (canvas.PushTransform(aligned.RasterAlignmentTransform))
                 {
-                    canvas.ClipRect(source.CompleteBounds);
+                    canvas.ClipRectCoveringDevicePixels(source.CompleteBounds);
                     foreach (MaterializedRenderValue value in values)
                         canvas.DrawRenderTargetScaledWithoutFlush(value.Target, value.RasterBounds);
                 }
