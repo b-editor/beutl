@@ -6,6 +6,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
+using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -436,6 +437,40 @@ public class ElementSlipServiceTests
         {
             Assert.That(applied, Is.True);
             Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+    }
+
+    [TestCase(nameof(DrawableObject3D))]
+    [TestCase(nameof(Scene3D))]
+    [TestCase(nameof(Group3D))]
+    [TestCase(nameof(Extrusion3D))]
+    public void Slip_VideoOn3DCard_ShiftsOffsetPositionAndCommits(string outermost)
+    {
+        Element element = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        SourceVideo video = CreateVideo(durationSeconds: 5);
+        var card = new DrawableObject3D();
+        if (outermost != nameof(Extrusion3D)) card.Children.Add(video);
+        element.Objects.Add(outermost switch
+        {
+            nameof(DrawableObject3D) => card,
+            nameof(Scene3D) => new Scene3D { Objects = { card } },
+            nameof(Extrusion3D) => new Scene3D { Objects = { new Extrusion3D { Children = { new DrawableGroup { Children = { video } } } } } },
+            _ => new Scene3D { Objects = { new Group3D { Children = { card } } } },
+        });
+        _history.Commit();
+        int before = _history.UndoCount;
+        MediaTime? longest = SlippableMedia.GetOriginalDuration(element, _decoders);
+
+        bool applied = _service.Slip(_scene, [element], MediaTime.FromSeconds(10));
+
+        Assert.Multiple(() =>
+        {
+            // The clip starts at 1 s, so it can grow until the 5 s source ends.
+            Assert.That(longest, Is.EqualTo(MediaTime.FromSeconds(4)));
+            Assert.That(applied, Is.True);
+            // A nested video runs on the scene clock, so the clip reaches 3 s of the 5 s source.
+            Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
         });
     }

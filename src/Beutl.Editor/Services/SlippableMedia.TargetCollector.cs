@@ -12,7 +12,7 @@ internal static partial class SlippableMedia
     private sealed class TargetCollector
     {
         private readonly Element _element;
-        private readonly DecoderRegistry? _decoders;
+        private readonly DecoderRegistry _decoders;
         private readonly Scene? _scene;
         private readonly IReadOnlySet<Element>? _timingPeers;
         private readonly bool _ignoreLoops;
@@ -25,16 +25,15 @@ internal static partial class SlippableMedia
         private readonly List<DrawableTimeController> _disabledFlowControllers = new();
         private readonly HashSet<object> _path = new();
         private readonly List<MediaTimeMapping.ControllerLink> _controllers = new();
-        private readonly Dictionary<int, TimelineLayer> _layers = new();
-        private readonly bool _hasSolo;
+        private readonly SceneLayerSnapshot? _layers;
         private readonly int _sampleRate;
         private readonly HashSet<Element> _consumedPortalElements = new();
         private bool _opaqueConsumption;
 
-        public TargetCollector(Element element, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
+        public TargetCollector(Element element, DecoderRegistry decoders, IReadOnlySet<Element>? timingPeers, bool ignoreLoops,
             IReadOnlyDictionary<Element, MediaTimeMapping.TrimRole>? timingRoles,
             IReadOnlySet<DrawableTimeController>? reenabledControllers = null, Dictionary<ITimeMappedSource, MediaTime?>? sourceDurations = null,
-            bool forResize = false, SplitBatch? batch = null, DecoderRegistry? decoders = null)
+            bool forResize = false, SplitBatch? batch = null)
         {
             _element = element;
             _decoders = decoders;
@@ -48,9 +47,7 @@ internal static partial class SlippableMedia
             // within this batch, rather than reopening a decoder for every generated fragment.
             _sourceDurations = sourceDurations ?? batch?.SourceDurations ?? new(ReferenceEqualityComparer.Instance);
             _batch = batch;
-            if (_scene is { } layerScene)
-                foreach (TimelineLayer layer in layerScene.Layers) _layers.TryAdd(layer.ZIndex.Value, layer);
-            _hasSolo = _layers.Values.Any(layer => layer.IsSolo.Value);
+            _layers = _scene is { } layerScene ? SceneLayerSnapshot.Build(layerScene) : null;
             _sampleRate = _scene.GetSampleRate();
         }
 
@@ -79,8 +76,8 @@ internal static partial class SlippableMedia
                 var enabled = new HashSet<DrawableTimeController>();
                 for (int i = 0; i < _disabledFlowControllers.Count; i++)
                     if ((state & (1 << i)) != 0) enabled.Add(_disabledFlowControllers[i]);
-                var collector = new TargetCollector(_element, _timingPeers, _ignoreLoops, _timingRoles, enabled, _sourceDurations,
-                    batch: _batch, decoders: _decoders);
+                var collector = new TargetCollector(_element, _decoders, _timingPeers, _ignoreLoops, _timingRoles, enabled, _sourceDurations,
+                    batch: _batch);
                 foreach (Target reenabled in collector.Collect())
                 {
                     Target[] owners = targetsByOffset[reenabled.Offset].ToArray();
@@ -106,7 +103,7 @@ internal static partial class SlippableMedia
             // All re-enabling states use the same pre-edit media. Keep only its
             // duration in this operation's cache so each reader is opened once
             // and its temporary resource is still disposed immediately.
-            duration = source.GetSourceDuration(_decoders!);
+            duration = source.GetSourceDuration(_decoders);
             _sourceDurations.Add(source, duration);
             return duration;
         }
@@ -222,17 +219,7 @@ internal static partial class SlippableMedia
             => candidate.Start.Value < _element.Range.End && _element.Start.Value < candidate.Range.End;
 
         private bool LayerVisible(Element candidate, CompositionTarget target)
-        {
-            _layers.TryGetValue(candidate.ZIndex.Value, out TimelineLayer? layer);
-            if (_hasSolo && (layer == null || !layer.IsSolo.Value)) return false;
-            if (layer == null) return true;
-            return target switch
-            {
-                CompositionTarget.Graphics => !layer.IsVideoMuted.Value,
-                CompositionTarget.Audio => !layer.IsAudioMuted.Value,
-                _ => !layer.IsVideoMuted.Value || !layer.IsAudioMuted.Value
-            };
-        }
+            => _layers?.ShouldSkip(candidate.ZIndex.Value, target) != true;
 
         private void CollectNode(Node node, bool referenced = false)
         {
@@ -270,14 +257,8 @@ internal static partial class SlippableMedia
                                 duration, _timingPeers, _ignoreLoops, _timingRoles, portalInput), _element.Length.Value));
                     }
                     break;
-                case SoundGroup group:
-                    foreach (Sound child in group.Children) CollectFrom(child);
-                    break;
-                case DrawableGroup group:
-                    foreach (Drawable child in group.Children) CollectFrom(child);
-                    break;
-                case DrawableDecorator decorator:
-                    foreach (Drawable child in decorator.Children) CollectFrom(child);
+                case INestedInputs container:
+                    foreach (EngineObject child in container.NestedInputs) CollectFrom(child);
                     break;
                 case DrawableTimeController controller:
                     Node? input = inputs?.FirstOrDefault();

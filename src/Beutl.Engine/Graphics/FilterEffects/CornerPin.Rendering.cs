@@ -328,8 +328,9 @@ public sealed partial class CornerPin
     {
         RenderTarget source = target.RenderTarget!;
         source.PrepareForSampling(RenderTargetSamplingIntent.SameContextTextureSampling(output.RenderTarget!.RawValue.Context));
-        using SurfaceSnapshot.Lease snapshot = SurfaceSnapshot.Take(source.Value);
-        if (snapshot.Image is not { } image) return context.ReportSamplingFailure(target.Placement.DeviceBounds, s_logger);
+        using SurfaceSnapshot.Lease? snapshot = SurfaceSnapshot.TryTake(source.Value);
+        if (snapshot is null) return context.ReportSamplingFailure(target.Placement.DeviceBounds, s_logger);
+        SKImage image = snapshot.Image;
 
         RenderPlacement src = target.Placement;
         RenderPlacement dst = output.Placement;
@@ -419,7 +420,7 @@ public sealed partial class CornerPin
             {
                 if (capture is { } pendingCapture)
                     context.CustomEffect(pendingCapture, EffectEditingFrames.CaptureOnly, static (_, bounds) => bounds,
-                        CustomFilterEffectOptions.AcceptsMaterializedTargets);
+                        CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets);
                 return;
             }
 

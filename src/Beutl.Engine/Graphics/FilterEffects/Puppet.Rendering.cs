@@ -17,13 +17,13 @@ public sealed partial class Puppet
     {
         if (context.Targets.Count == 0) return;
 
+        Rect bounds = context.Targets.CalculateContentBounds();
         using EffectTarget? composite = context.Targets.Count > 1 ? LayerEffect.CreateComposite(context) : null;
         EffectTarget source = composite ?? context.Targets[0];
-        Rect bounds = source.Bounds;
         if (!EffectEditingFrames.HasArea(bounds) || !source.IsMaterialized) return;
 
         state.Editing?.Capture(bounds);
-        if (state.Cache.GetOrCreate(source, state.Rest, context.GetInputIdentity()) is not { } prepared) return;
+        if (state.Cache.GetOrCreate(source, state.Rest, context.GetInputIdentity(), bounds) is not { } prepared) return;
 
         (PuppetMesh mesh, PuppetDeformer deformer) = prepared;
         Vector2[] deformed = state.Cache.Deform(deformer, bounds.Size, state.Positions);
@@ -111,7 +111,8 @@ public sealed partial class Puppet
             if (!moves && placement is null)
             {
                 if (editing is { } capture && !capture.Capture(context.Bounds))
-                    context.CustomEffect(capture, CaptureOnly, static (_, bounds) => bounds);
+                    context.CustomEffect(capture, CaptureOnly, static (_, bounds) => bounds,
+                        CustomFilterEffectOptions.KeepsPlacement | CustomFilterEffectOptions.AcceptsMaterializedTargets);
                 return;
             }
 
@@ -123,15 +124,18 @@ public sealed partial class Puppet
             }
             else
             {
+                // Only picks a pin: nothing moves.
                 context.CustomEffect(
                     state,
                     Apply,
                     static (_, bounds) => bounds,
-                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput);
+                    CustomFilterEffectOptions.ReusesWorkForUnchangedInput
+                    | CustomFilterEffectOptions.KeepsPlacement
+                    | CustomFilterEffectOptions.AcceptsMaterializedTargets);
             }
         }
 
         private static void CaptureOnly(EffectEditingFrames.Pending capture, CustomFilterEffectContext context)
-            => capture.Capture(context.Targets.CalculateCompleteBounds());
+            => capture.Capture(context.Targets.CalculateContentBounds());
     }
 }

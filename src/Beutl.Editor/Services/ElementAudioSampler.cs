@@ -1,5 +1,4 @@
 ﻿using Beutl.Audio;
-using Beutl.Audio.Composing;
 using Beutl.Audio.Graph;
 using Beutl.Media;
 using Beutl.Media.Decoding;
@@ -32,87 +31,49 @@ internal static class ElementAudioSampler
             return [];
         }
 
-        // Composition reads the live scene's graph, so composition and its cleanup both stay on the thread that
-        // owns the scene; callers move the analysis itself to the pool.
-        TaskScheduler owner = SynchronizationContext.Current is null
-            ? TaskScheduler.Current
-            : TaskScheduler.FromCurrentSynchronizationContext();
         var samples = new float[totalSamples];
-        var services = new SceneRenderServices(fonts, decoders);
-        var composer = new Composer { SampleRate = sampleRate, ChannelLayout = scene.GetChannelLayout() };
-        var compositor = new SceneCompositor(scene, services) { ForceOriginalSource = true };
-        try
+        ElementAudioComposition composition = await ElementAudioComposition.CreateAsync(
+            fonts, scene, element, sampleRate, decoders, cancellationToken).ConfigureAwait(false);
+        await using var _ = composition.ConfigureAwait(false);
+
+        int reported = -1;
+        for (int written = 0; written < totalSamples;)
         {
-            int reported = -1;
-            for (int written = 0; written < totalSamples;)
+            cancellationToken.ThrowIfCancellationRequested();
+            int count = Math.Min(sampleRate, totalSamples - written);
+            var window = new TimeRange(
+                range.Start + MediaTime.FromSamples(written, sampleRate),
+                AudioProcessContext.GetDurationForSampleCount(count, sampleRate));
+
+            using (AudioBuffer? buffer = await composition.ComposeAsync(window, cancellationToken).ConfigureAwait(false))
+                MixDown(buffer, samples.AsSpan(written, count));
+
+            written += count;
+            int percent = (int)((long)written * 100 / totalSamples);
+            if (percent != reported)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                int count = Math.Min(sampleRate, totalSamples - written);
-                int destination = written;
-                var window = new TimeRange(
-                    range.Start + MediaTime.FromSamples(written, sampleRate),
-                    AudioProcessContext.GetDurationForSampleCount(count, sampleRate));
-
-                await Task.Factory.StartNew(
-                    () => ComposeWindow(window, count, destination),
-                    cancellationToken,
-                    TaskCreationOptions.DenyChildAttach,
-                    owner).ConfigureAwait(false);
-
-                written += count;
-                int percent = (int)((long)written * 100 / totalSamples);
-                if (percent != reported)
-                {
-                    reported = percent;
-                    progress?.Report(percent);
-                }
+                reported = percent;
+                progress?.Report(percent);
             }
-        }
-        finally
-        {
-            await Task.Factory.StartNew(
-                () =>
-                {
-                    try
-                    {
-                        composer.Dispose();
-                    }
-                    finally
-                    {
-                        compositor.Dispose();
-                    }
-                },
-                CancellationToken.None,
-                TaskCreationOptions.DenyChildAttach,
-                owner).ConfigureAwait(false);
         }
 
         return samples;
+    }
 
-        void ComposeWindow(TimeRange window, int count, int destination)
+    // Mix every channel: after pan and routing, one channel alone can be silent.
+    private static void MixDown(AudioBuffer? buffer, Span<float> target)
+    {
+        if (buffer is not { SampleCount: > 0, ChannelCount: > 0 })
+            return;
+
+        int copied = Math.Min(target.Length, buffer.SampleCount);
+        float scale = 1f / buffer.ChannelCount;
+        for (int channel = 0; channel < buffer.ChannelCount; channel++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            using var reads = new AudioReadScope();
-            using AudioBuffer? buffer = composer.Compose(window, compositor.EvaluateElementAudio(element, window));
-            if (reads.HasFailures)
+            Span<float> source = buffer.GetChannelData(channel)[..copied];
+            for (int i = 0; i < copied; i++)
             {
-                throw new InvalidDataException("Audio could not be read.");
-            }
-
-            if (buffer is { SampleCount: > 0, ChannelCount: > 0 })
-            {
-                // Mix every channel: after pan and routing, one channel alone can be silent.
-                int copied = Math.Min(count, buffer.SampleCount);
-                Span<float> target = samples.AsSpan(destination, copied);
-                float scale = 1f / buffer.ChannelCount;
-                for (int channel = 0; channel < buffer.ChannelCount; channel++)
-                {
-                    Span<float> source = buffer.GetChannelData(channel)[..copied];
-                    for (int i = 0; i < copied; i++)
-                    {
-                        target[i] += source[i] * scale;
-                    }
-                }
+                target[i] += source[i] * scale;
             }
         }
     }

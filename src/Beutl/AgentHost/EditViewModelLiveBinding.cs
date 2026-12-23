@@ -115,10 +115,11 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
             // A queued edit drains only after the user's gesture ends; it still belongs to its caller.
             using (HistoryOriginScope.Enter(origin))
             {
-                if (turn is null)
-                    InvokeAndFollow(action);
-                else
-                    turn.TrackEdit(editViewModel.HistoryManager, () => InvokeAndFollow(action), editViewModel.Scene.Name.Value);
+                RunTracked(turn, () =>
+                {
+                    action();
+                    return 0;
+                });
             }
         }
 
@@ -203,7 +204,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
                 HistoryManager history = editViewModel.HistoryManager;
                 return await editViewModel.ExecuteGuardedHistoryMutationAsync(
                     () => shouldPause(history),
-                    () => TrackEdit(turn, history, () => InvokeAndFollow(() => operation(history))),
+                    () => RunTracked(turn, () => operation(history)),
                     cancellationToken);
             }
         }
@@ -216,12 +217,13 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         return await Dispatcher.UIThread.InvokeAsync(async () => await ExecuteCoreAsync());
     }
 
-    private TResult TrackEdit<TResult>(AgentTurnHistoryTracker.Turn? turn, HistoryManager history, Func<TResult> operation)
+    // The turn records the edit in its undo, and the follower then shows where it landed.
+    private TResult RunTracked<TResult>(AgentTurnHistoryTracker.Turn? turn, Func<TResult> operation)
     {
         if (turn is null)
-            return operation();
+            return InvokeAndFollow(operation);
         TResult result = default!;
-        turn.TrackEdit(history, () => result = operation(), editViewModel.Scene.Name.Value);
+        turn.TrackEdit(editViewModel.HistoryManager, () => result = InvokeAndFollow(operation), editViewModel.Scene.Name.Value);
         return result;
     }
 

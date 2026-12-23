@@ -7,11 +7,11 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 namespace Beutl.Editor.Components.AgentTab.Views;
 
 // A card bound to live objects of the Agent tab's scene. It is built each time it is shown, and built again after a watched
-// object leaves or comes back, or once a target it never found can be found after a history change.
+// object leaves or comes back, or once a target it never found can be found after the scene changes.
 internal abstract class AgentLiveCard : Border
 {
     private readonly List<IHierarchical> _watched = [];
-    private IDisposable? _historyWatch;
+    private readonly List<IDisposable> _retries = [];
     private bool _rebindPending;
 
     // Builds the card for the tab that shows it, releasing what it built before.
@@ -41,20 +41,28 @@ internal abstract class AgentLiveCard : Border
         _watched.Add(item);
     }
 
-    // After each history change, builds the card again once canResolve finds the missing target.
-    protected void RetryOnHistory(IObservable<System.Reactive.Unit> historyChanged, Func<bool> canResolve)
+    // After changes, builds the card again once canResolve finds the missing target. One search waits at a time, since
+    // adding many elements at once reports each of them.
+    protected void RetryOn(IObservable<System.Reactive.Unit> changes, Func<bool> canResolve)
     {
-        _historyWatch = historyChanged.Subscribe(_ => Dispatcher.UIThread.Post(() =>
+        int waiting = 0;
+        _retries.Add(changes.Subscribe(_ =>
         {
-            if (this.IsAttachedToVisualTree() && canResolve())
-                ScheduleRebuild();
-        }, DispatcherPriority.Background));
+            if (Interlocked.Exchange(ref waiting, 1) != 0) return;
+            Dispatcher.UIThread.Post(() =>
+            {
+                Interlocked.Exchange(ref waiting, 0);
+                if (this.IsAttachedToVisualTree() && canResolve())
+                    ScheduleRebuild();
+            }, DispatcherPriority.Background);
+        }));
     }
 
     protected void Unwatch()
     {
-        _historyWatch?.Dispose();
-        _historyWatch = null;
+        foreach (IDisposable retry in _retries)
+            retry.Dispose();
+        _retries.Clear();
         foreach (IHierarchical item in _watched)
         {
             item.AttachedToHierarchy -= OnHierarchyChanged;

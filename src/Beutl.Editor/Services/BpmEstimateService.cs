@@ -36,8 +36,10 @@ internal static class BpmEstimateService
             return null;
         }
 
+        // Read once: the clip can be moved while its audio is composed.
+        MediaTime start = element.Start.Value;
         var range = new TimeRange(
-            element.Start.Value,
+            start,
             MediaTime.FromSamples(totalSamples, sampleRate));
         float[] samples = await ElementAudioSampler.ReadMonoAsync(
             scene,
@@ -51,7 +53,7 @@ internal static class BpmEstimateService
 
         var analyzer = new AudioRhythmAnalyzer(decoders);
         AudioRhythmAnalysis analysis = await Task.Run(
-            () => analyzer.AnalyzePcm(samples, sampleRate),
+            () => analyzer.AnalyzePcm(samples, sampleRate, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         if (!(analysis.EstimatedBpm > 0) || analysis.BeatTimesSeconds.Count == 0)
         {
@@ -60,7 +62,7 @@ internal static class BpmEstimateService
 
         // The grid repeats, so only the first beat's phase within a beat matters.
         double bpm = Math.Round(analysis.EstimatedBpm, 2, MidpointRounding.AwayFromZero);
-        double firstBeatSceneSeconds = element.Start.Value.ToSeconds() + analysis.BeatTimesSeconds[0];
+        double firstBeatSceneSeconds = start.ToSeconds() + analysis.BeatTimesSeconds[0];
         double offset = MapOffsetSeconds(firstBeatSceneSeconds, 60d / bpm);
         return new BpmEstimate(bpm, offset);
     }

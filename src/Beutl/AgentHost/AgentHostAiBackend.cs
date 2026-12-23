@@ -86,9 +86,8 @@ internal sealed class AgentHostAiBackend(
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(recoveryContext);
-            using CancellationTokenSource cancellation = job.Link(cancellationToken);
-            return await TranscribeCoreAsync(path, language, modelId, progress, job, cancellation.Token, retry)
+            using var job = account = new AiAccountJobScope(recoveryContext, cancellationToken);
+            return await TranscribeCoreAsync(path, language, modelId, progress, job, job.Token, retry)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is AuthenticationRequiredException || account?.AccountChanged == true)

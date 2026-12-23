@@ -7,7 +7,6 @@ using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
-using ExtensionGuard = Beutl.Api.Services.ExtensionGuard;
 
 namespace Beutl.Editor.Components.CutDetectionTab.ViewModels;
 
@@ -22,6 +21,8 @@ public sealed class CutDetectionTabViewModel : AnalysisTabViewModel
     // Stays the concrete type so the XAML and the tests keep their bindings.
     public ReactivePropertySlim<CutDetectionViewModel?> Analysis { get; } = new();
 
+    protected override bool TracksSaveProgress => true;
+
     public static void Open(IEditorContext editor, Element element)
         => AnalysisTabViewModel.Open<CutDetectionTabViewModel>(editor, element, static e => new CutDetectionTabViewModel(e),
             static (scene, el) => CutDetectionViewModel.CanAnalyze(scene, el));
@@ -30,10 +31,13 @@ public sealed class CutDetectionTabViewModel : AnalysisTabViewModel
 
     protected override string FormatFailure(Exception error) => string.Format(Strings.CutDetection_Failed, error.Message);
 
+    // The cuts were found; it is the file that could not be written.
+    protected override string FormatSaveFailure(Exception error) => $"{MessageStrings.UnableToSaveFile} {error.Message}";
+
     protected override IAnalysisPreview CreateAnalysis(Element element, HistoryManager history)
         => new CutDetectionViewModel(Editor.GetRequiredService<Scene>(), element, history,
             Editor.GetRequiredService<GlobalConfiguration>().EditorConfig,
-            Editor.GetService<IPreviewPlayer>(), ExtensionGuard.FindService<DecoderRegistry>(Editor));
+            Editor.GetRequiredService<DecoderRegistry>(), Editor.GetService<IPreviewPlayer>());
 
     protected override void CopySettings(IAnalysisPreview previous, IAnalysisPreview next)
     {

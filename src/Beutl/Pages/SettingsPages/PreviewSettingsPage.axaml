@@ -49,7 +49,7 @@
 
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.ToneMappingMode_Description}" Header="{x:Static lang:SettingsStrings.ToneMappingMode}" local:SettingsSyncRow.Keys="Editor.ToneMappingMode">
                             <ctrls:OptionsDisplayItem.ActionButton>
-                                <!-- In the order of EditorConfig.SetToneMappingModeFromIndex. -->
+                                <!-- In the order of PreviewSettingsPageViewModel.s_toneMappingModeOrder. -->
                                 <ComboBox MinWidth="250" SelectedIndex="{CompiledBinding ToneMappingMode.Value}">
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.ToneMappingMode_Auto}" />
                                     <ComboBoxItem Content="{x:Static lang:SettingsStrings.ToneMappingMode_None}" />

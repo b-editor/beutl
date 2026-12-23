@@ -118,6 +118,7 @@ public class ElementStructureServiceTests
     {
         Element e1 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         Element e2 = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
+        _history.Commit("Setup");
         int before = _history.UndoCount;
 
         _service.Delete(_scene, [e1, e2]);
@@ -127,6 +128,71 @@ public class ElementStructureServiceTests
             Assert.That(_scene.Children, Does.Not.Contain(e1));
             Assert.That(_scene.Children, Does.Not.Contain(e2));
             Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        });
+    }
+
+    [TestCase("delete")]
+    [TestCase("group")]
+    [TestCase("ungroup")]
+    public void AnEditPendingBeforeTheCall_KeepsAnEntryOfItsOwn(string operation)
+    {
+        Element e1 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        Element e2 = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
+        Element unrelated = AddElement(MediaTime.FromSeconds(9), MediaTime.FromSeconds(2));
+        if (operation == "ungroup")
+            _service.Group(_scene, [e1.Id.Value, e2.Id.Value]);
+        _history.Commit("Setup");
+        int before = _history.UndoCount;
+        unrelated.Name.Value = "pending";
+
+        if (operation == "delete") _service.Delete(_scene, [e1]);
+        else if (operation == "group") _service.Group(_scene, [e1.Id.Value, e2.Id.Value]);
+        else _service.Ungroup(_scene, [e1.Id.Value, e2.Id.Value]);
+
+        Assert.That(_history.UndoCount, Is.EqualTo(before + 2));
+        _history.Undo();
+        Assert.That(unrelated.Name.Value, Is.EqualTo("pending"), "Undoing the operation keeps the earlier edit.");
+    }
+
+    [TestCase("group")]
+    [TestCase("ungroup")]
+    public void ACallWithNothingToChange_LeavesThePendingEditPending(string operation)
+    {
+        Element alone = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        _history.Commit("Setup");
+        int before = _history.UndoCount;
+        alone.Name.Value = "pending";
+
+        if (operation == "group") _service.Group(_scene, [alone.Id.Value]);
+        else _service.Ungroup(_scene, [alone.Id.Value]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_history.UndoCount, Is.EqualTo(before));
+            Assert.That(_history.HasPendingOperations, Is.True);
+        });
+    }
+
+    [Test]
+    public void DeleteAndSplit_InsideOneTransaction_MakeOneEntry()
+    {
+        Element removed = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
+        Element split = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4));
+        _history.Commit("Setup");
+        int before = _history.UndoCount;
+
+        _history.ExecuteInTransaction(() =>
+        {
+            _service.Delete(_scene, [removed]);
+            _service.Split(_scene, [split], MediaTime.FromSeconds(7));
+        }, "Both");
+
+        Assert.That(_history.UndoCount, Is.EqualTo(before + 1));
+        _history.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_scene.Children, Is.EquivalentTo(new[] { removed, split }));
+            Assert.That(split.Length.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
         });
     }
 
@@ -335,6 +401,7 @@ public class ElementStructureServiceTests
     {
         Element e1 = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         Element e2 = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
+        _history.Commit("Setup");
         int before = _history.UndoCount;
         int groupsBefore = _scene.Groups.Count;
 
@@ -534,6 +601,7 @@ public class ElementStructureServiceTests
         Element locked = AddElement(MediaTime.FromSeconds(1), MediaTime.FromSeconds(2));
         locked.IsLocked.Value = true;
         Element free = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(2));
+        _history.Commit("Setup");
         int before = _history.UndoCount;
 
         _service.Delete(_scene, [locked, free]);

@@ -594,6 +594,79 @@ public class FormatFloorTests
         });
     }
 
+    // An update that raised the floor would otherwise rewrite every scene and element file for one line.
+    [TestCase(LoneSave.Scene)]
+    [TestCase(LoneSave.Element)]
+    [TestCase(LoneSave.AutoSavedElement)]
+    [TestCase(LoneSave.PreparedElement)]
+    public void A_file_whose_content_did_not_change_keeps_its_bytes_after_the_floor_rose(LoneSave save)
+    {
+        SaveProject();
+        foreach (string path in RootFiles)
+        {
+            SetVersionFields(path, null, OlderMinAppVersion);
+        }
+
+        Project project = LoadProject();
+        Scene scene = (Scene)project.Items.Single();
+        Element element = scene.Children.Single();
+        byte[] sceneBefore = File.ReadAllBytes(_scenePath);
+        byte[] elementBefore = File.ReadAllBytes(_elementPath);
+
+        Save(save, scene, element);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.ReadAllBytes(_scenePath), Is.EqualTo(sceneBefore));
+            Assert.That(File.ReadAllBytes(_elementPath), Is.EqualTo(elementBefore));
+            Assert.That((string?)Read(_projectPath)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
+        });
+
+        if (save == LoneSave.Scene) scene.Duration.Value += MediaTime.FromSeconds(1);
+        else element.Name.Value = "Edited element";
+        Save(save, scene, element);
+
+        string changed = save == LoneSave.Scene ? _scenePath : _elementPath;
+        Assert.That((string?)Read(changed)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
+    }
+
+    // Only a lower minimum is left as it is: one that cannot be read would refuse the file the next time.
+    [Test]
+    public void A_file_given_a_minimum_that_cannot_be_read_is_written_again()
+    {
+        SaveProject();
+        Project project = LoadProject();
+        Element element = ((Scene)project.Items.Single()).Children.Single();
+        SetVersionFields(_elementPath, null, "unknown-version");
+
+        CoreSerializer.StoreToUri(element, element.Uri!);
+
+        Assert.That((string?)Read(_elementPath)["minAppVersion"], Is.EqualTo(FileFormat.Floor));
+    }
+
+    private static void Save(LoneSave save, Scene scene, Element element)
+    {
+        switch (save)
+        {
+            case LoneSave.Scene:
+                CoreSerializer.StoreToUri(scene, scene.Uri!);
+                break;
+            case LoneSave.Element:
+                CoreSerializer.StoreToUri(element, element.Uri!);
+                break;
+            case LoneSave.AutoSavedElement:
+                using (var autoSave = new AutoSaveService())
+                {
+                    autoSave.SaveObjects([element]);
+                }
+
+                break;
+            case LoneSave.PreparedElement:
+                CoreSerializer.PrepareStoreToUri(element, new HashSet<string>())();
+                break;
+        }
+    }
+
     private void SaveProject(Element? element = null)
     {
         var project = new Project { Uri = new Uri(_projectPath) };

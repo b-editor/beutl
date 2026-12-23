@@ -9,7 +9,7 @@ using Beutl.Media.Source;
 namespace Beutl.Audio;
 
 [Display(Name = nameof(AudioStrings.SoundGroup), ResourceType = typeof(AudioStrings))]
-public sealed partial class SoundGroup : Sound, IFlowInputOperator
+public sealed partial class SoundGroup : Sound, IFlowInputOperator, INestedInputs
 {
     public SoundGroup()
     {
@@ -19,6 +19,8 @@ public sealed partial class SoundGroup : Sound, IFlowInputOperator
 
     [SuppressResourceClassGeneration]
     public IListProperty<Sound> Children { get; } = Property.CreateList<Sound>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Children;
 
     FlowInputKind IFlowInputOperator.RequiredInput => FlowInputKind.Sound;
 

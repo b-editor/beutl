@@ -454,14 +454,13 @@ public sealed partial class AiSubtitleDialogViewModel : IDisposable, IAsyncDispo
         AiAccountJobScope? account = null;
         try
         {
-            using var job = account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = job.Link(requestCts.Token);
+            using var job = account = new AiAccountJobScope(_requestRecoveryContext, requestCts.Token);
             if (!IsCurrentCaptionDraftScope(draftScopeRevision))
                 return;
 
             Error.Value = null;
             IsTranscribing.Value = true;
-            await TranscribeSelectedSourceAsync(source, operation, job, cancellation.Token);
+            await TranscribeSelectedSourceAsync(source, operation, job, job.Token);
         }
         catch (Exception) when (account?.AccountChanged == true)
         {

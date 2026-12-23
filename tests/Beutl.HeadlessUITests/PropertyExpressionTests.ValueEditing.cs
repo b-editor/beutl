@@ -30,6 +30,7 @@ using Moq;
 using Reactive.Bindings;
 using AvaPoint = Avalonia.Point;
 using Point = Beutl.Graphics.Point;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
 using RelativePoint = Beutl.Graphics.RelativePoint;
 using RelativeRect = Beutl.Graphics.RelativeRect;
 using RelativeUnit = Beutl.Graphics.RelativeUnit;
@@ -1018,12 +1019,12 @@ public partial class PropertyExpressionTests
         HeadlessCapture.SaveIfRequested(host.Window, nameof(PropertyExpressionTests), $"cancel-{typeof(T).Name}-drag");
     }
 
-    private static CombinedEditorViewModel<float, (float, float)> CreateCombinedPointEditor(TranslateTransform transform)
+    private static PointRow CreateCombinedPointEditor(TranslateTransform transform)
     {
         var contexts = new List<IPropertyEditorContext>();
         PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(transform),
             [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
-        var row = contexts.OfType<CombinedEditorViewModel<float, (float, float)>>().Single();
+        var row = contexts.OfType<PointRow>().Single();
         foreach (IPropertyEditorContext context in contexts)
         {
             if (!ReferenceEquals(context, row)) context.Dispose();

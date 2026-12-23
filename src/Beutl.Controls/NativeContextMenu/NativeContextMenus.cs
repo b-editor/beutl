@@ -8,7 +8,9 @@ using Avalonia.Input;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Beutl.Configuration;
+using Beutl.Logging;
 using FluentAvalonia.UI.Controls;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Controls.NativeContextMenu;
 
@@ -94,14 +96,16 @@ internal static class NativeContextMenus
             session.End();
     }
 
+    // Internal so that a test on Linux CI finds a rename in an Avalonia update.
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_LastPointerPosition")]
-    private static extern PixelPoint? GetLastPointerPosition(TopLevel topLevel);
+    internal static extern PixelPoint? GetLastPointerPosition(TopLevel topLevel);
 
     [SupportedOSPlatform("macos")]
     private sealed class Session(
         AvaloniaObject owner, Popup popup, Control presenter, Control target, TopLevel topLevel,
         IMacOSTopLevelPlatformHandle handle, Func<IReadOnlyList<ContextMenuEntry>?> read, Action close)
     {
+        private static readonly ILogger s_logger = Log.CreateLogger<Session>();
         private readonly Dictionary<AvaloniaObject, ContextMenuEntry> _tracked = [];
         private MacOSContextMenu? _menu;
         private bool _ended;
@@ -127,6 +131,23 @@ internal static class NativeContextMenus
         {
             if (_ended) return;
 
+            try
+            {
+                ShowNativeMenu();
+            }
+            catch (Exception ex)
+            {
+                s_logger.LogError(ex, "Failed to show a native context menu.");
+                // The Avalonia menu, open and unseen until now, takes over.
+                Untrack();
+                _menu?.Cancel();
+                s_sessions.Remove(owner);
+                Restore();
+            }
+        }
+
+        private void ShowNativeMenu()
+        {
             // Only layout turns the items into containers, and a pending render can hold it back.
             presenter.UpdateLayout();
             if (read() is not { Count: > 0 } entries)
@@ -135,11 +156,13 @@ internal static class NativeContextMenus
                 return;
             }
 
+            // Read before the native menu exists, so that a failure here leaves nothing behind.
+            PixelPoint? pointer = popup.Placement == PlacementMode.Pointer ? GetLastPointerPosition(topLevel) : null;
             _menu = new MacOSContextMenu(entries, handle.GetNSViewRetained(), topLevel.ActualThemeVariant);
             Track(entries);
             var offset = new Point(popup.HorizontalOffset, popup.VerticalOffset);
-            if (popup.Placement == PlacementMode.Pointer && GetLastPointerPosition(topLevel) is { } pointer)
-                _menu.Show(topLevel.PointToClient(pointer) + offset, true, OnClosed);
+            if (pointer is { } position)
+                _menu.Show(topLevel.PointToClient(position) + offset, true, OnClosed);
             else
                 _menu.Show(GetLocation(_menu.Size, offset), false, OnClosed);
         }

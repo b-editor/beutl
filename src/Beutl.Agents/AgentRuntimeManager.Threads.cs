@@ -2,6 +2,10 @@
 
 public sealed partial class AgentRuntimeManager
 {
+    // Names the scenes a project has, so that threads kept for one of them while it was edited alone join the project's.
+    public void SetProjectScenes(string projectPath, IEnumerable<string> scenePaths)
+        => _store.SetProjectScenes(projectPath, scenePaths);
+
     public Task<IReadOnlyList<AgentThreadMetadata>> ListThreadsAsync(string projectPath, CancellationToken cancellationToken = default)
         => _store.ListAsync(projectPath, cancellationToken);
 

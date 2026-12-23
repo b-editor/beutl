@@ -7,6 +7,9 @@ using Beutl.Editor.Observers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
+using Vector3Row = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, System.Numerics.Vector3, (float, float, float)>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -64,8 +67,9 @@ internal static class PropertyEditorTestHost
         => Flatten(contexts, includeGroups: false)
             .SelectMany<IPropertyEditorContext?, IPropertyEditorContext?>(context => context switch
             {
-                CombinedEditorViewModel<float, (float, float)> combined => combined.Components,
-                CombinedEditorViewModel<float, (float, float, float)> combined => combined.Components,
+                PointRow combined => combined.Components,
+                SizeRow combined => combined.Components,
+                Vector3Row combined => combined.Components,
                 _ => [context]
             })
             .OfType<NumberEditorViewModel<float>>()

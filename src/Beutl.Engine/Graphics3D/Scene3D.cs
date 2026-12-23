@@ -17,7 +17,7 @@ namespace Beutl.Graphics3D;
 /// A Drawable that renders a 3D scene.
 /// </summary>
 [Display(Name = nameof(GraphicsStrings.Scene3D), ResourceType = typeof(GraphicsStrings))]
-public partial class Scene3D : Drawable, IFlowInputOperator
+public partial class Scene3D : Drawable, IFlowInputOperator, INestedInputs
 {
     public Scene3D()
     {
@@ -44,6 +44,8 @@ public partial class Scene3D : Drawable, IFlowInputOperator
     [Display(Name = nameof(GraphicsStrings.Scene3D_Objects), ResourceType = typeof(GraphicsStrings))]
     [SuppressResourceClassGeneration]
     public IListProperty<Object3D> Objects { get; } = Property.CreateList<Object3D>();
+
+    IEnumerable<EngineObject> INestedInputs.NestedInputs => Objects;
 
     /// <summary>
     /// Gets the lights in this scene.

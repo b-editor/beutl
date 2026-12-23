@@ -29,6 +29,7 @@ using Moq;
 using Reactive.Bindings;
 using FluentIcon = FluentIcons.Avalonia.Fluent.FluentIcon;
 using Point = Avalonia.Point;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
 using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -235,7 +236,7 @@ public partial class PropertyExpressionTests
         var contexts = new List<IPropertyEditorContext>();
         PropertyEditorResolver.CreateContexts(PropertyAdapterFactory.CreateAdapters(scope.Shape),
             [PropertyEditorExtension.Instance], PropertyEditorSurface.Panel, contexts.Add);
-        using var combined = contexts.OfType<CombinedEditorViewModel<float, (float, float)>>().First();
+        using var combined = contexts.OfType<SizeRow>().First();
         foreach (IPropertyEditorContext context in contexts)
             if (!ReferenceEquals(context, combined)) context.Dispose();
         combined.Accept(scope.Services);

@@ -8,6 +8,7 @@ using Beutl.NodeGraph;
 using Beutl.NodeGraph.Composition;
 using Beutl.NodeGraph.Nodes;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.UnitTests.TestInfrastructure;
 using static Beutl.UnitTests.NodeGraph.NodeGraphTestHelpers;
 
@@ -134,6 +135,28 @@ public sealed class GraphSnapshotTests
         snapshot.Evaluate(CompositionContext.Default);
         Assert.That(probe.LastThickness, Is.EqualTo(17f));
         Assert.That(probe.LastOpacity, Is.EqualTo(80f));
+    }
+
+    // The UI thread marks the snapshot dirty while the render thread may be building it.
+    [Test]
+    public void AChangeMadeDuringABuildIsBuiltNextTime()
+    {
+        var model = new GraphModel();
+        var probe = new InitializeProbeNode();
+        model.Nodes.Add(probe);
+        using var snapshot = new GraphSnapshot();
+        probe.Initializing = () =>
+        {
+            probe.Initializing = null;
+            snapshot.MarkDirty();
+        };
+
+        snapshot.Build(model, CompositionContext.Default);
+        snapshot.Build(model, CompositionContext.Default);
+        Assert.That(probe.Initializations, Is.EqualTo(2));
+
+        snapshot.Build(model, CompositionContext.Default);
+        Assert.That(probe.Initializations, Is.EqualTo(2), "Without a change there is nothing to rebuild.");
     }
 
     [Test]
@@ -265,6 +288,70 @@ public sealed class GraphSnapshotTests
             Assert.That(node.CapturedContexts[1].TargetDomain, Is.EqualTo(secondContext.TargetDomain));
         });
     }
+
+    // The editor adds ports on its own thread, between a render thread's build and its evaluation. Three are more than
+    // a loop has of its own.
+    [Test]
+    public void BoundaryPortsAddedAfterTheBuildLeaveTheOthersTheirValues([Values] bool loop, [Values] bool addOutput)
+    {
+        var model = new GraphModel();
+        GroupNode group = loop ? new ShaderRepeatNode() : new GroupNode();
+        model.Nodes.Add(group);
+        // A group mirrors its inner ports only once it is attached.
+        using SceneHistoryHarness scene = AttachToScene(model, "beutl-group-port");
+        if (!loop)
+        {
+            group.Group.Value.Nodes.Add(new GroupInput());
+            group.Group.Value.Nodes.Add(new GroupOutput());
+        }
+
+        GroupInput input = group.Group.Value.Input.Value!;
+        GroupOutput output = group.Group.Value.Output.Value!;
+        int first = input.Items.Count;
+        for (int i = 0; i < 2; i++)
+        {
+            input.Items.Add(new GroupInput.GroupInputPort<float>());
+            ((IInputPort)group.Items[output.Items.Count + first + i]).Property!.SetValue(i + 1f);
+        }
+
+        using var snapshot = new GraphSnapshot();
+        snapshot.Build(model, CompositionContext.Default);
+
+        for (int i = 0; i < 3; i++)
+        {
+            if (addOutput)
+                output.Items.Add(new GroupOutput.GroupOutputPort<float>());
+            else
+                input.Items.Add(new GroupInput.GroupInputPort<float>());
+        }
+
+        snapshot.Evaluate(CompositionContext.Default);
+
+        GraphSnapshot inner = ((GroupNode.Resource)snapshot.GetResource(0)!).InnerSnapshot!;
+        int slot = inner.FindSlotIndex(input);
+        Assert.That(new[] { inner.GetItemValue(slot, first)?.GetBoxed(), inner.GetItemValue(slot, first + 1)?.GetBoxed() },
+            Is.EqualTo(new object[] { 1f, 2f }));
+    }
+
+    // A replay's passes run at their own times, so the time on screen has to travel apart from them.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void LoopPassesKeepTheDisplayedTime(bool replay)
+    {
+        var model = new GraphModel();
+        ShaderLoopNode loop = replay ? new ShaderReplayNode() : new ShaderRepeatNode();
+        model.Nodes.Add(loop);
+        var probe = new ContextCaptureNode();
+        loop.Group.Value.Nodes.Add(probe);
+        using var snapshot = new GraphSnapshot();
+        var context = new CompositionContext(MediaTime.FromSeconds(1)) { DisplayTime = MediaTime.FromSeconds(3) };
+
+        snapshot.Build(model, context);
+        snapshot.Evaluate(context);
+
+        Assert.That(probe.CapturedContexts.Select(captured => captured.DisplayedTime),
+            Is.Not.Empty.And.All.EqualTo(MediaTime.FromSeconds(3)));
+    }
 }
 
 internal sealed partial class NestedCycleProbeNode : GraphNode
@@ -288,6 +375,23 @@ internal sealed partial class NestedCycleProbeNode : GraphNode
             node.EvaluationCount++;
             node.LastInput = Input;
             Output = 42f;
+        }
+    }
+}
+
+internal sealed partial class InitializeProbeNode : GraphNode
+{
+    public Action? Initializing { get; set; }
+
+    public int Initializations { get; set; }
+
+    public partial class Resource
+    {
+        public override void Initialize(GraphCompositionContext context)
+        {
+            InitializeProbeNode node = RequireOriginal();
+            node.Initializations++;
+            node.Initializing?.Invoke();
         }
     }
 }
@@ -333,7 +437,8 @@ internal sealed partial class ContextCaptureNode : GraphNode
                 context.DisableResourceShare,
                 context.PreferProxy,
                 context.PreferredProxyPreset,
-                context.TargetDomain));
+                context.TargetDomain,
+                context.DisplayedTime));
         }
     }
 }
@@ -342,4 +447,5 @@ internal readonly record struct CapturedGraphContext(
     bool DisableResourceShare,
     bool PreferProxy,
     ProxyPreset PreferredProxyPreset,
-    Rect? TargetDomain);
+    Rect? TargetDomain,
+    MediaTime DisplayedTime);

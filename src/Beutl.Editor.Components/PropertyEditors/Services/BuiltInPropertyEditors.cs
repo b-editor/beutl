@@ -45,10 +45,16 @@ internal static class BuiltInPropertyEditors
 
         // PropertyPair says which value the properties make: two float or int properties a point or a size, and three
         // float properties a Vector3.
-        Combined<float, (float, float)>(registry, v => [v.Item1, v.Item2], v => (v[0], v[1]), () => new Vector2Editor<float>());
-        Combined<int, (int, int)>(registry, v => [v.Item1, v.Item2], v => (v[0], v[1]), () => new Vector2Editor<int>());
-        Combined<float, (float, float, float)>(registry, v => [v.Item1, v.Item2, v.Item3], v => (v[0], v[1], v[2]),
-            () => new Vector3Editor<float>());
+        Combined<float, Graphics.Point, (float, float)>(registry,
+            v => (v.X, v.Y), e => new(e.Item1, e.Item2), () => new Vector2Editor<float>());
+        Combined<float, Graphics.Size, (float, float)>(registry,
+            v => (v.Width, v.Height), e => new(e.Item1, e.Item2), () => new Vector2Editor<float>());
+        Combined<int, PixelPoint, (int, int)>(registry,
+            v => (v.X, v.Y), e => new(e.Item1, e.Item2), () => new Vector2Editor<int>());
+        Combined<int, PixelSize, (int, int)>(registry,
+            v => (v.Width, v.Height), e => new(e.Item1, e.Item2), () => new Vector2Editor<int>());
+        Combined<float, System.Numerics.Vector3, (float, float, float)>(registry,
+            v => (v.X, v.Y, v.Z), e => new(e.Item1, e.Item2, e.Item3), () => new Vector3Editor<float>());
 
         Number<byte>(registry);
         Number<decimal>(registry);
@@ -116,7 +122,7 @@ internal static class BuiltInPropertyEditors
         Add<ICoreList<GradientStop>>(registry, p => new GradientStopsEditorViewModel(p), () => new GradientStopsEditor());
         Add<ICoreList<PuppetPin>>(registry, p => new ListEditorViewModel<PuppetPin>(p), () => new PuppetPinsEditor());
         Add(registry, typeof(ICoreList<Reference<TimelineLayer>>),
-            p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources && sources.GetOwnerObject() is DuckingEffect
+            p => p.GetEngineProperty() is IListProperty<Reference<TimelineLayer>> sources
                 ? new DuckingSourceLayersEditorViewModel(p, sources)
                 : null,
             _ => new DuckingSourceLayersEditor());
@@ -148,20 +154,19 @@ internal static class BuiltInPropertyEditors
         Add(registry, typeof(CoreObject), p => Create(typeof(CoreObjectEditorViewModel<>), p.PropertyType, p), _ => new CoreObjectListItemEditor(), listItemOnly: true);
     }
 
-    // split and compose turn the editor's value into the value of each property and back; the editor shows as many
-    // properties as split gives values.
-    private static void Combined<T, TTuple>(
-        PropertyEditorRegistry registry, Func<TTuple, T[]> split, Func<T[], TTuple> compose, Func<Control> createControl)
+    // The row of the properties that make a TValue, which toEdit and fromEdit turn into the editor's value and back.
+    private static void Combined<T, TValue, TEdit>(PropertyEditorRegistry registry,
+        Func<TValue, TEdit> toEdit, Func<TEdit, TValue> fromEdit, Func<Control> createControl)
         where T : struct, INumber<T>
-        where TTuple : struct
+        where TValue : struct
+        where TEdit : struct
     {
-        int count = split(default).Length;
         registry.Add(new PropertyEditorRegistration
         {
             Tier = PropertyEditorTier.Match,
-            Match = properties => MatchCombined<T>(properties, count),
-            CreateContext = properties => new CombinedEditorViewModel<T, TTuple>(
-                [.. properties.Cast<IAnimatablePropertyAdapter<T>>()], split, compose),
+            Match = MatchCombined<T, TValue>,
+            CreateContext = properties => new CombinedEditorViewModel<T, TValue, TEdit>(
+                [.. properties.Cast<IAnimatablePropertyAdapter<T>>()], toEdit, fromEdit),
             CreateControl = (_, _) => createControl(),
             Connect = Connect,
             IsStandard = true,
@@ -170,21 +175,22 @@ internal static class BuiltInPropertyEditors
         });
     }
 
-    // Waits until the panel reaches the first property, so that the row takes its place. count is the number of
-    // properties the row's editor shows. The row is a view of the PropertyPair of its first property, so it takes the
-    // properties that pair joins.
-    private static IReadOnlyList<IPropertyAdapter> MatchCombined<T>(IReadOnlyList<IPropertyAdapter> properties, int count)
+    // Waits until the panel reaches the first property, so that the row takes its place. The row is a view of the
+    // PropertyPair of its first property, so it takes the properties that pair joins.
+    private static IReadOnlyList<IPropertyAdapter> MatchCombined<T, TValue>(IReadOnlyList<IPropertyAdapter> properties)
+        where T : struct
+        where TValue : struct
     {
         if (properties.FirstOrDefault() is not IAnimatablePropertyAdapter<T> first
             || !first.GetAttributes().OfType<CombinedEditorAttribute>().Any()
             || first.GetEngineProperty() is not { } property
-            || PropertyPair.Find(property) is not { } pair
-            || pair.Properties.Count != count
+            || PropertyPair.Find(property) is not PropertyPair<T, TValue> pair
             || !ReferenceEquals(pair.Properties[0], property))
         {
             return [];
         }
 
+        int count = pair.Properties.Count;
         var matched = new List<IPropertyAdapter>(count) { first };
         for (int i = 1; i < count; i++)
         {

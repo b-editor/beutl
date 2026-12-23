@@ -7,10 +7,10 @@ using Avalonia.Interactivity;
 
 namespace Beutl.Controls.PropertyEditors;
 
-// The drag of a number box, or of a slider over one, for VectorEditorBase and NumberSliderEditor. A press waits; once it
-// has travelled 3 px it scrubs the value as a drag of the header does, and a press that does not travel edits the text,
-// as a click does. A move with the button up or a lost capture ends the press as its release would, since the release
-// then never reaches the box. The editor supplies what differs:
+// The drag of a number box, of a slider over one, or of a header. A press waits; once it has travelled 3 px it scrubs
+// the value, and a press that does not travel edits the text, as a click does. A header (beginOnPress) is not clicked:
+// it scrubs from the press, leaves the capture to it and ends at any release. A move with the button up or a lost
+// capture ends a press as its release would, since the release then never reaches it. The editor supplies what differs:
 // - began, scrub and ended: the scrub's start, each step and its confirmation;
 // - clicked: the text editing of a press that did not travel;
 // - stopped: resets the editor's drag state when the scrub ends;
@@ -22,11 +22,12 @@ internal sealed class NumberBoxDrag(
     Action began,
     NumberBoxDrag.ScrubStep scrub,
     Action ended,
-    Action<Control> clicked,
+    Action<Control>? clicked = null,
     Action? stopped = null,
     Func<Control, bool>? canArm = null,
     Func<bool>? canBegin = null,
-    Action? left = null)
+    Action? left = null,
+    bool beginOnPress = false)
 {
     private HeaderScrubGesture _gesture;
 
@@ -37,7 +38,13 @@ internal sealed class NumberBoxDrag(
     public bool IsHeld => _gesture.IsHeld;
 
     public void Subscribe(Control box, CompositeDisposable disposables, RoutingStrategies routes)
-        => new ScrubHeaderHandlers(OnPressed, OnReleased, OnMoved, OnCaptureLost, routes).SubscribePointer(box, disposables);
+        => Handlers(routes).SubscribePointer(box, disposables);
+
+    public void SubscribeHeader(TextBlock? header, CompositeDisposable disposables, RoutingStrategies routes)
+        => Handlers(routes).Subscribe(header, disposables);
+
+    private ScrubHeaderHandlers Handlers(RoutingStrategies routes)
+        => new(OnPressed, OnReleased, OnMoved, OnCaptureLost, routes);
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -51,6 +58,14 @@ internal sealed class NumberBoxDrag(
 
         e.Handled = true;
         editor.EndTextEditing();
+        if (beginOnPress)
+        {
+            began();
+            _gesture.Begin(box, point.Position);
+            editor.BeginValueDrag(box, e.Pointer, Stop);
+            return;
+        }
+
         _gesture.Arm(point.Position);
         e.Pointer.Capture(box);
     }
@@ -82,14 +97,15 @@ internal sealed class NumberBoxDrag(
 
     private void OnReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (sender is not Control box || !_gesture.IsHeld || e.InitialPressMouseButton != MouseButton.Left)
+        if (sender is not Control box || !_gesture.IsHeld
+            || (!beginOnPress && e.InitialPressMouseButton != MouseButton.Left))
             return;
 
         e.Handled = true;
         bool click = _gesture.IsArmed;
         End();
         if (click)
-            clicked(box);
+            clicked?.Invoke(box);
 
         // Only an unlocked pointer can be released away from the box, and then nothing else says that it has left.
         if (!new Rect(box.Bounds.Size).Contains(e.GetPosition(box)))

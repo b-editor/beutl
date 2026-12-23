@@ -20,10 +20,19 @@ A page follows the HyperFrames contract: `window.__hf.duration` and `window.__hf
 there, and for each frame calls `seek(t)`, waits for what the seek leaves pending (a returned promise, fonts, images, media
 that are seeking), asks Chromium for begin frames until the page has run two animation frames, and copies the next paint
 into the shared-memory slot of the host. Premultiplied BGRA, sRGB; where the page draws nothing the pixels are transparent.
+Lazy loading is off (`blink-settings=lazyLoadEnabled=false`): Chromium would load an `<img loading="lazy">` only near the
+viewport, while the seek waits for every image, so one far below it would keep the frame from ever being drawn.
 Variables reach the page as `window.__hfVariables`, and through `window.__hyperframes.getVariables()` over the defaults the
 page declares in `data-composition-variables`. The bindings in the markup are applied as HyperFrames applies them, while the
 page loads, so its scripts find them done: `data-var-text`, `data-var-src` on an image, video, audio or source element, and the
 `--id` custom property of each string, number and boolean on the root element, and on a composition whose own `style` sets it.
+
+Chromium runs with `run-all-compositor-stages-before-draw`, so that one begin frame commits, activates and draws what the page
+changed; without it the frame that is copied can be the one before (#5958). The copy is asked for with `Invalidate`, which the
+capture can drop when it comes soon after another one, so the wait for it starts at 25 ms and doubles up to 250 ms. An answer that
+comes after the wait has run out, but before the worker asks again, is taken: asking again would copy two frames for one render into
+textures. `BEUTL_CEF_TEST_DROP_REFRESHES=<n>` makes the worker ignore the answers to the first n requests of each render, which
+`HtmlRefreshBackoffCefTests` use.
 
 A page reads its variables while it loads, so a frame with other values loads the page again, and a page that takes its length
 from a variable has another. The length is read again at the end of every seek, in the script of the seek, and every answer to a
@@ -130,11 +139,9 @@ anything that can change a pixel is seen to have changed since the question befo
 
 The worker's own writes (the isolation style, the picture behind the clips) are left out. Whatever moves without a write, or is not seen,
 makes the page one that cannot be told, and its frames carry no stamp, so they are drawn every time as they were: a canvas, a video, an
-audio, a frame, a picture that can move (a GIF, APNG, WebP or AVIF, by its name or its type, in a `src`, a `srcset`, a `picture`, an SVG
-`image`, or a `url()` of a style sheet, of one that it imports, or of a `style` attribute; nothing says that a file of these kinds is
-still without decoding it), an animation that runs on its own, a callback of an animation frame that is pending (a loop that copies
-what the seek stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page
-would do it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
+audio, a frame, an animation that runs on its own, a callback of an animation frame that is pending (a loop that copies what the seek
+stored, and a seek that leaves its writes to a frame: the question is asked before the next frame, which is where the page would do
+it), a font or a picture that is still loading, a shadow tree, a box that is observed (`ResizeObserver`,
 `IntersectionObserver`), a style sheet of more than 4000 rules, more than 64 animations that a script made. The cases the watch does not
 see are a seek that defers its writes to a timer, state that is not written (focus, a selection, a popover), and `setKeyframes()` on a
 CSS animation or transition. The watch cannot see these, so a page that does one of them still has its frames stamped, and may be given
@@ -146,61 +153,21 @@ still is drawn for none. A render over a picture of what is behind the clips is 
 
 ### A picture that moves
 
-A page that shows an animated GIF or WebP in an `<img>` used to stall on the first frame after it was left alone for a while (150 ms
-was enough), and now and then on a frame drawn right after another: the browser did not run the next animation frame, and the frame timed
-out after the frame timeout, 30 s (#5826). A picture that is hidden (`display: none`, `visibility: hidden`) or outside the viewport, a CSS
-`background-image` and a still picture never did it.
+An animated GIF, WebP, APNG or AVIF moves in the `src` of an `<img>`. Held in any other way (a CSS background, `srcset`,
+`<picture>`, an SVG `<image>`, an `<iframe>`) it shows its first picture.
 
-The cause is in the scheduler of the page's compositor, which runs in the full-pipeline mode (`run-all-compositor-stages-before-draw`) so that
-one begin frame commits, activates and draws. When the next frame of a picture is due it asks for a tree of its own, which has to be drawn
-before another tree is activated, and the scheduler merges that tree with the commit that is coming, unless the last commit it saw was one
-without updates. The last frame of the worker's barrier always is such a one. Then it makes the tree at once, the commit of the seek makes a
-second, and the second cannot be activated before the first is drawn. In this mode the first is drawn at the end of the frame, which is held
-back for as long as a tree waits: the frame never ends, CEF drops every begin frame that is sent while one is unfinished, and the page runs
-no more animation frames. A picture is due after any pause, which is why the first frame after one stalled.
+Chromium animates no picture (`blink-settings=imageAnimationPolicy=2`): it would play them by the clock of the machine, and in the
+mode above the next picture of one can keep a frame from ever finishing (#5826). Instead the helper that seeks the page gives each
+such `<img>` a still picture of the time of the seek, so a time shows the same picture however it was reached.
 
-The worker looks after a page that shows such a picture, and only that page. It tells one when it serves the file: a page reaches nothing
-but its own files and data it carries itself, so a picture that moves is one of the files, and its format says so (a GIF with a second
-picture, a WebP with the animation flag of its header, a PNG with an animation control before its data, an AVIF with the brand `avis`).
-A picture that a page builds as it runs, or that it carries as a `data:` URL, is not told, and its page is drawn as every other is. Every
-other page is left as it was for the begin frame, the waits before the next render and the restart, because what is done for a picture
-costs a page without one: with the extra begin frame and the waits below on every page, frames drawn in a row (1280x720, Apple M3)
-took 50 % longer on average for a page whose seek moves a box (4.8 ms to
-7.2 ms, and the 95th percentile of a frame went from 5 ms to 30 ms, for a begin frame with nothing to draw makes the next ones wait for
-the browser's pacing), 2.3 times as long for a page of gradients and shadows, and 7.9 times for a page with a loop of animation frames of
-its own (4.8 ms to 38 ms).
-
-For a page that shows one, the worker does three things. After it has taken a frame it sends one more begin frame while the page has
-nothing to commit, which makes the scheduler forget the commit without updates, so that the next frame merges the picture's tree with its
-own commit. The begin frame goes out 4 ms after the capture (or as long as the capture took, if that was longer): the browser has not always
-finished the frame that the pixels were taken from, which is so on Linux, where the compositor draws in software, and CEF drops a begin
-frame that is sent before it has, so that one sent at once did nothing there (found by running the tests in a Linux container: every frame
-after a pause stalled; of 1,150 frames after a pause 1 ms was not enough for 6, 2 ms for 1, and 4 ms for none). The next render does not
-change the page until that frame is over (1 ms), which would give it a commit, and does not ask for its pixels until what the frame drew
-has been delivered (4 ms, or twice as long as the last request for pixels took), which would be taken for them: a render that comes soon
-after another waits, and one that comes later does not. A page can be closed during either wait (the worker closes a page without waiting for
-the render that is under way, and a close takes the browser's host with it): the render then leaves the begin frame out, or ends without
-asking for its pixels. `BEUTL_CEF_FRAME_GAP_MS` is the 4 ms, which `HtmlAnimatedPictureCefTests` use to hold a render in those waits and
-close its page there. A render over a picture of what is behind the clips takes the picture away after that frame, for the same reason.
-A page that has a loop of animation frames of its own gets nothing from the begin frame, since each of its begin frames carries a commit
-that may have no updates. So a barrier that has not ended after 250 ms hides the browser and shows it again,
-which makes the compositor abort the draw that never came and activate the tree that waits; the barrier is then run again. It does so only
-where the page's main thread answers a call within 20 ms (an answer that came later does not count, even if the worker, kept from
-the processor, found it there when it woke up): a page that is running a script of its own that takes long has a slow frame and
-is not stuck, and starting its frame again would not help it, while a frame that is stuck on the compositor has nothing to run in the
-page. That happens once for a barrier, and the time the barrier then takes is remembered (a slow page is given four times as long from then
-on). The page sees its visibility change. `BEUTL_CEF_STUCK_MS` is the 250 ms, and 0 turns that off, which `HtmlAnimatedPictureCefTests` use
-to tell the two apart.
-
-The request for the pixels (`Invalidate`) is another care that every page gets. The capture of the browser's frames can drop a request
-that comes soon after another capture, and then sends nothing until a begin frame has drawn something, which made one frame in thirty wait
-a quarter of a second for a page with a picture that moves (and one in a hundred for a page with a loop of animation frames of its own).
-The wait for a capture now starts at 25 ms for every page that refreshes its frame and doubles up to 250 ms. A capture that is slow and not dropped can answer
-after the wait has run out and before the worker retries; that frame is taken as the one that was asked for instead of asking again,
-which would copy two frames for one render into textures (a test of the shared textures counts the copies, and failed now and then on
-Windows). A capture that is still on its way when the next request is made comes back as the frame before (about once in three thousand
-frames drawn in a row, before the render waited for it), which is what the 4 ms are for. `BEUTL_CEF_TEST_DROP_REFRESHES=<n>` makes the
-worker ignore the frames that answer the first n requests of each render, which `HtmlRefreshBackoffCefTests` use to tell the waits apart.
+- The time counts from the `data-start` of the closest element that has one, the image itself included, and from 0 without one.
+  It is read as a clip's start: seconds, or the end of another clip (`intro + 0.5`), and inside a nested composition counted from
+  the start of that composition. Before the start the first picture shows; the number of rounds is the file's, and after the last
+  one the last picture stays. A picture lasts as long as Chromium shows it: a delay of 10 ms or less is 100 ms.
+- The helper reads the file as a stream into `ImageDecoder`, which says from the first bytes whether it moves. The type is that of
+  the file's name, so a file that is named as another format can stay on its first picture. Pictures are decoded no further than the
+  time has got, a still picture (a PNG under a `blob:` URL) is made when a time first asks for it, and up to 64 MiB of them are kept.
+- A page may set `src` itself at any time; the new file is then read. An image that cannot be decoded stays as it is.
 
 ### Several renders at once
 

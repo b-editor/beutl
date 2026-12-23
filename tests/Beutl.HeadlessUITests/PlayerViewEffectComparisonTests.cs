@@ -27,6 +27,7 @@ using Beutl.Graphics3D;
 using Beutl.Graphics3D.Primitives;
 using Beutl.Language;
 using Beutl.Media;
+using Beutl.Media.Source;
 using Beutl.Models;
 using Beutl.ProjectSystem;
 using Beutl.Services.PrimitiveImpls;
@@ -310,6 +311,36 @@ public sealed class PlayerViewEffectComparisonTests
         {
             gate.Dispose();
         }
+    }
+
+    // A 4K HDR frame is about 66 MB, too much to allocate at every move of the divider.
+    [AvaloniaTest]
+    public async Task Moving_the_divider_reuses_images_that_nothing_else_holds()
+    {
+        using var host = await ComparisonHost.OpenAsync();
+        var (_, _, player, view, blur, _, _) = host;
+        ChooseBlur(player, blur);
+        await WaitForComparison(view);
+        using Ref<Bitmap> held = player.EffectComparisonImage.Value!.Clone();
+        byte[] heldPixels = held.Value.GetPixelSpan().ToArray();
+
+        var images = new HashSet<Bitmap>(ReferenceEqualityComparer.Instance);
+        for (int i = 1; i <= 10; i++)
+        {
+            player.SetEffectComparisonDivider(i / 20.0);
+            HeadlessTestHelpers.Render();
+            images.Add(player.EffectComparisonImage.Value!.Value);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(held.Value.GetPixelSpan().SequenceEqual(heldPixels), Is.True);
+            Assert.That(images, Has.Count.LessThanOrEqualTo(3));
+        });
+        player.SetEffectComparisonDivider(0);
+        Assert.That(ComparisonMatchesNormal(player, expected: true), Is.True);
+        player.SetEffectComparisonDivider(1);
+        Assert.That(ComparisonMatchesNormal(player, expected: false), Is.True);
     }
 
     // Each paused render used to capture the whole scene and build a new comparison renderer, even for a seek (#4898).

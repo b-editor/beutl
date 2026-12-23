@@ -21,7 +21,7 @@ RECORD = RUNTIMES / "build.json"
 RIDS = ("osx-arm64", "osx-x64")
 DYLIB = "libBeutlAVF.dylib"
 # What BuildSwiftDylib in BeutlAVF.targets rebuilds from, besides Package.swift.
-SOURCE_SUFFIXES = {".swift", ".h", ".c", ".modulemap"}
+SOURCE_SUFFIXES = {".swift", ".h", ".c", ".m", ".modulemap"}
 REBUILD = f"Rebuild it on macOS with `dotnet build {PROJECT}`, then commit the dylibs together with {RECORD.name}."
 
 

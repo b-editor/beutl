@@ -14,7 +14,7 @@ public class ProjectSessionRegistryTests
     {
         var app = new BeutlApplication();
         var registry = new ProjectSessionRegistry(app);
-        var project = new Project();
+        var project = NewProject();
         FontManager fonts = TestShell.FontManager.Fork();
 
         ProjectSession session = registry.Add(project, fonts);
@@ -37,8 +37,8 @@ public class ProjectSessionRegistryTests
     {
         var app = new BeutlApplication();
         var registry = new ProjectSessionRegistry(app);
-        ProjectSession first = registry.Add(new Project(), TestShell.FontManager.Fork());
-        ProjectSession second = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession first = registry.Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession second = registry.Add(NewProject(), TestShell.FontManager.Fork());
         var activeProjects = new List<Project?>();
         using IDisposable subscription = registry.ActiveProject.Subscribe(activeProjects.Add);
 
@@ -62,7 +62,7 @@ public class ProjectSessionRegistryTests
     {
         var app = new BeutlApplication();
         var registry = new ProjectSessionRegistry(app);
-        ProjectSession session = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession session = registry.Add(NewProject(), TestShell.FontManager.Fork());
         Project? seen = null;
         using IDisposable subscription = registry.ActiveSession.Subscribe(active =>
         {
@@ -80,8 +80,8 @@ public class ProjectSessionRegistryTests
     {
         var app = new BeutlApplication();
         var registry = new ProjectSessionRegistry(app);
-        ProjectSession active = registry.Add(new Project(), TestShell.FontManager.Fork());
-        ProjectSession other = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession active = registry.Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession other = registry.Add(NewProject(), TestShell.FontManager.Fork());
         registry.Activate(active);
 
         Assert.That(registry.Remove(active), Is.True);
@@ -102,8 +102,8 @@ public class ProjectSessionRegistryTests
     public void Removing_an_inactive_session_keeps_the_active_one()
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
-        ProjectSession active = registry.Add(new Project(), TestShell.FontManager.Fork());
-        ProjectSession other = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession active = registry.Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession other = registry.Add(NewProject(), TestShell.FontManager.Fork());
         registry.Activate(active);
 
         registry.Remove(other);
@@ -115,7 +115,7 @@ public class ProjectSessionRegistryTests
     public void A_project_is_loaded_once()
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
-        var project = new Project();
+        var project = NewProject();
         registry.Add(project, TestShell.FontManager.Fork());
 
         Assert.Throws<InvalidOperationException>(() => registry.Add(project, TestShell.FontManager.Fork()));
@@ -143,7 +143,7 @@ public class ProjectSessionRegistryTests
     [AvaloniaTest]
     public void A_project_that_has_a_parent_is_not_loaded()
     {
-        var project = new Project();
+        var project = NewProject();
         _ = new BeutlApplication { Projects = { project } };
         var app = new BeutlApplication();
         var registry = new ProjectSessionRegistry(app);
@@ -161,7 +161,7 @@ public class ProjectSessionRegistryTests
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
         ProjectSession unloaded = new ProjectSessionRegistry(new BeutlApplication())
-            .Add(new Project(), TestShell.FontManager.Fork());
+            .Add(NewProject(), TestShell.FontManager.Fork());
 
         Assert.Throws<InvalidOperationException>(() => registry.Activate(unloaded));
         Assert.That(registry.ActiveSession.Value, Is.Null);
@@ -171,13 +171,13 @@ public class ProjectSessionRegistryTests
     public void Find_looks_a_session_up_by_its_project()
     {
         var registry = new ProjectSessionRegistry(new BeutlApplication());
-        ProjectSession session = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession session = registry.Add(NewProject(), TestShell.FontManager.Fork());
 
         Assert.Multiple(() =>
         {
             Assert.That(registry.Find(session.Project), Is.SameAs(session));
             Assert.That(registry.Find(new Project()), Is.Null);
-            Assert.That(session.FilePath, Is.Null);
+            Assert.That(session.FilePath, Is.EqualTo(session.Project.Uri!.LocalPath));
         });
     }
 
@@ -188,8 +188,8 @@ public class ProjectSessionRegistryTests
         var registry = new ProjectSessionRegistry(new BeutlApplication());
         var service = new ProjectService(
             new Beutl.Configuration.ViewConfig(), TestShell.FontManager, TestShell.Notifications, registry);
-        ProjectSession first = registry.Add(new Project(), TestShell.FontManager.Fork());
-        ProjectSession second = registry.Add(new Project(), TestShell.FontManager.Fork());
+        ProjectSession first = registry.Add(NewProject(), TestShell.FontManager.Fork());
+        ProjectSession second = registry.Add(NewProject(), TestShell.FontManager.Fork());
 
         Assert.Multiple(() =>
         {
@@ -264,4 +264,8 @@ public class ProjectSessionRegistryTests
             Assert.That(project!.HierarchicalParent, Is.Null);
         });
     }
+
+    // A session holds a project that is in a file; nothing has to be there.
+    private static Project NewProject()
+        => new() { Uri = Beutl.Serialization.UriHelper.CreateFromPath(Path.Combine(Path.GetTempPath(), $"beutl-session-{Guid.NewGuid():N}.bep")) };
 }

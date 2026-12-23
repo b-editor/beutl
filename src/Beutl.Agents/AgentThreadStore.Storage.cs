@@ -15,6 +15,8 @@ public sealed partial class AgentThreadStore
     private static readonly ConcurrentDictionary<string, Task> s_folderMoves = new();
     private readonly ConcurrentDictionary<string, ProjectFolder> _projectFolders = new();
 
+    private readonly ConcurrentDictionary<string, string[]> _projectScenes = new();
+
     private sealed record ProjectFolder(DateTime WriteTime, long Length, string Directory);
 
     // Named after the Id the project's file keeps, so a moved or renamed project keeps its threads.
@@ -49,7 +51,37 @@ public sealed partial class AgentThreadStore
         string former = PathDirectory(CanonicalPath(projectPath));
         if (former != directory && Directory.Exists(former))
             await s_folderMoves.GetOrAdd(former, _ => MoveThreadsAsync(former, directory)).ConfigureAwait(false);
+        if (_projectScenes.TryGetValue(CanonicalPath(projectPath), out string[]? scenes))
+        {
+            foreach (string scene in scenes)
+                await JoinSceneThreadsAsync(scene, directory).ConfigureAwait(false);
+        }
         return directory;
+    }
+
+    // A scene edited outside a project keeps its threads under its own Id; they join the project that has it.
+    internal void SetProjectScenes(string projectPath, IEnumerable<string> scenePaths)
+        => _projectScenes[CanonicalPath(projectPath)] = [.. scenePaths];
+
+    private async Task JoinSceneThreadsAsync(string scenePath, string directory)
+    {
+        string own;
+        try
+        {
+            own = ProjectDirectory(scenePath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            s_logger.LogWarning(ex, "Could not look for the agent threads of a scene.");
+            return;
+        }
+
+        if (own == directory || !Directory.Exists(own))
+            return;
+
+        await s_folderMoves.GetOrAdd(own, _ => MoveThreadsAsync(own, directory)).ConfigureAwait(false);
+        // The scene can be edited on its own again, so the next look moves what was written then.
+        s_folderMoves.TryRemove(own, out _);
     }
 
     private static string CanonicalPath(string projectPath)
@@ -107,7 +139,7 @@ public sealed partial class AgentThreadStore
         }
         catch (Exception ex)
         {
-            s_logger.LogWarning(ex, "Could not move the agent threads kept for a project's former location.");
+            s_logger.LogWarning(ex, "Could not move agent threads into their project's folder.");
         }
     }
 

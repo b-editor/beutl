@@ -81,7 +81,7 @@ public sealed partial class MeshWarp : FilterEffect, IEditingStageProvider, ICom
     }
 
     /// <summary>Resets the base mesh or the mesh keyframe on the current frame to its rest grid.</summary>
-    public void ResetMesh(MediaTime time)
+    internal void ResetMesh(MediaTime time)
         => EditMesh(ResolveEvaluationTime(time), grid => MeshWarpGrid.CreateIdentity(grid.Rows, grid.Columns));
 
     public IReadOnlyList<EditingHandle> GetEditingHandles(EditingHandleQuery query)

@@ -1,7 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 using Beutl.NodeGraph.Generative;
-using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -68,10 +67,9 @@ public sealed class ObjectTemplateItem(
                 return null;
             }
 
-            // A template saved before AI results were left out still holds the request key of the node it was
-            // saved from, and the property editors apply instances as they are, so each one gets a key of its own.
-            ObjectRegeneration.RenewCopiedValues(instance);
-            return instance;
+            // The property editors apply instances as they are, so each gets its own Ids and AI request keys.
+            ObjectRegenerator.Regenerate(instance, instance.GetType(), out ICoreSerializable copy);
+            return copy;
         }
         catch
         {

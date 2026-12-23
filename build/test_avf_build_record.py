@@ -16,6 +16,7 @@ class VerifyTests(unittest.TestCase):
         self.write(self.package / "Sources/CBeutlAVFTypes/include/BeutlAVFTypes.h", "// header\n")
         self.write(self.package / "Sources/CBeutlAVFTypes/include/module.modulemap", "// map\n")
         self.write(self.package / "Sources/CBeutlAVFTypes/BeutlAVFTypes.c", "// shim\n")
+        self.write(self.package / "Sources/CBeutlAVFShim/BeutlAVFShim.m", "// shim\n")
         self.write(self.package / "Tests/BeutlAVFTests/ReaderTests.swift", "// test\n")
         for rid in record.RIDS:
             self.write(record.dylib_path(self.root, rid), "binary")
@@ -43,6 +44,7 @@ class VerifyTests(unittest.TestCase):
             "Sources/CBeutlAVFTypes/include/BeutlAVFTypes.h",
             "Sources/CBeutlAVFTypes/include/module.modulemap",
             "Sources/CBeutlAVFTypes/BeutlAVFTypes.c",
+            "Sources/CBeutlAVFShim/BeutlAVFShim.m",
         ):
             with self.subTest(source):
                 path = self.package / source

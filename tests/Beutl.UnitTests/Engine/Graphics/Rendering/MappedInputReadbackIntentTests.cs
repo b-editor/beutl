@@ -32,6 +32,32 @@ public sealed class MappedInputReadbackIntentTests
             Throws.Nothing);
     }
 
+    [TestCase(RenderIntent.Preview)]
+    [TestCase(RenderIntent.Delivery)]
+    public void UnreadableSourceSkipsTheShaderAndDropsThePreviewFrame(RenderIntent intent)
+    {
+        using var factory = new FailureTestTargetFactory();
+        using var pool = new RenderTargetPool(factory);
+        using RenderTargetLeaseSession session = pool.BeginSession(intent);
+        using RenderTarget unreadable = RenderTarget.CreateNull(4, 3);
+        using var targets = new EffectTargets { new EffectTarget(unreadable, new Rect(0, 0, 4, 3)) };
+        CustomFilterEffectContext context = CreateContext(targets, intent, session);
+        using EffectTarget destination = context.CreateTargetLike(targets[0]);
+        bool ran = false;
+        bool Sample() => context.UseMappedInputShader(targets[0], destination, 0, (_, _) => ran = true);
+
+        if (intent == RenderIntent.Delivery)
+            Assert.That(Sample, Throws.TypeOf<InvalidOperationException>().With.Message.Contains("delivery render fails"));
+        else
+            Assert.That(Sample(), Is.False);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ran, Is.False);
+            Assert.That(session.ContentDropObserved, Is.EqualTo(intent == RenderIntent.Preview));
+        });
+    }
+
     [Test]
     public void PreviewReplacementAllocationFailureKeepsTheSource()
     {

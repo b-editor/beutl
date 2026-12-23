@@ -1,15 +1,14 @@
-﻿using System.Reactive.Linq;
-using Beutl.Configuration;
+﻿using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Reactive.Bindings;
-using Reactive.Bindings.Extensions;
 
 namespace Beutl.Editor.Components.PropertyEditors.LutLibrary;
 
-// Feeds the library item picker with the LUT files, where a pin is a favorite. The file list loads in the
-// background; thumbnails are asked for only by the tiles that show them.
-internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, ILutLibraryFolderPicker, IDisposable
+// Feeds the library item picker with the LUT files, where a pin is a favorite the library keeps. The file list loads in
+// the background; thumbnails are asked for only by the tiles that show them.
+internal sealed class LutLibraryPickerViewModel
+    : SearchablePickerViewModel<string>, ILibraryItemPickerViewModel, ILutLibraryFolderPicker, IDisposable
 {
     private static readonly TimeSpan s_searchDelay = TimeSpan.FromMilliseconds(100);
     private static readonly string[] s_noCategories = [];
@@ -17,15 +16,11 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
     private readonly LutLibraryStore _store;
     private readonly ILutThumbnailSource _thumbnails;
     private readonly Func<Task<string?>>? _chooseFolder;
-    private readonly CompositeDisposable _disposables = [];
     private readonly Dictionary<string, LutLibraryThumbnailSource> _sources = new(LutLibraryStore.PathComparer);
+    private readonly HashSet<string> _favorites = new(LutLibraryStore.PathComparer);
     private readonly CancellationTokenSource _thumbnailCancellation = new();
     private readonly Func<IReadOnlyList<LutLibraryFile>> _scan;
-    private IReadOnlyList<LutLibraryFile> _files = [];
-    private string _appliedSearchText = string.Empty;
-    private string? _highlightedPath;
     private int _loadGeneration;
-    private bool _updating;
     private bool _disposed;
 
     public LutLibraryPickerViewModel(
@@ -42,34 +37,16 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
         ILutThumbnailSource thumbnails,
         Func<Task<string?>>? chooseFolder,
         Func<IReadOnlyList<LutLibraryFile>>? scan)
+        : base(pinnedItemsKey: null, s_searchDelay)
     {
         _store = store;
         _thumbnails = thumbnails;
         _chooseFolder = chooseFolder;
         _scan = scan ?? store.Scan;
         ShowTiles.Value = Preferences.Default.Get(SelectLibraryItemDialogViewModel.ShowTilesKey, true);
-        SearchText.Skip(1)
-            .Throttle(s_searchDelay)
-            .ObserveOnUIDispatcher()
-            .Subscribe(_ => FlushSearch())
-            .DisposeWith(_disposables);
         ShowTiles.Skip(1)
-            .Subscribe(value => Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, value))
-            .DisposeWith(_disposables);
-        SelectedItem.Subscribe(item =>
-        {
-            if (!_updating && item?.UserData is LutLibraryPickerItem entry)
-            {
-                _highlightedPath = entry.Path;
-            }
-        }).DisposeWith(_disposables);
+            .Subscribe(value => Preferences.Default.Set(SelectLibraryItemDialogViewModel.ShowTilesKey, value));
     }
-
-    public ReactiveCollection<PinnableLibraryItem> Items { get; } = [];
-
-    public ReactiveProperty<string?> SearchText { get; } = new();
-
-    public ReactiveProperty<PinnableLibraryItem?> SelectedItem { get; } = new();
 
     public IReadOnlyList<string> Categories => s_noCategories;
 
@@ -91,6 +68,8 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
 
     public ReactiveProperty<bool> IsBusy { get; } = new();
 
+    protected override bool PinnedItemsFirst => true;
+
     public async Task LoadAsync()
     {
         if (_disposed)
@@ -106,8 +85,15 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
             if (_disposed || generation != _loadGeneration)
                 return;
 
-            _files = files;
-            UpdateItems();
+            _favorites.Clear();
+            _favorites.UnionWith(files.Where(file => file.IsFavorite).Select(file => file.Path));
+            SetEntries(files.Select(CreateEntry));
+
+            // The files can arrive after the text was typed: a search confirms from what is shown.
+            if (SelectedItem.Value == null && !string.IsNullOrWhiteSpace(SearchText.Value))
+            {
+                SelectedItem.Value = Items.FirstOrDefault();
+            }
         }
         catch (Exception)
         {
@@ -119,23 +105,6 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
                 IsBusy.Value = false;
         }
     }
-
-    public void FlushSearch()
-    {
-        if (_disposed)
-            return;
-
-        string text = SearchText.Value ?? string.Empty;
-        if (string.Equals(text, _appliedSearchText, StringComparison.Ordinal))
-            return;
-
-        _appliedSearchText = text;
-        UpdateItems();
-    }
-
-    public void Pin(PinnableLibraryItem item) => SetPinned(item, pinned: true);
-
-    public void Unpin(PinnableLibraryItem item) => SetPinned(item, pinned: false);
 
     public async Task AddFolderAsync()
     {
@@ -175,83 +144,47 @@ internal sealed class LutLibraryPickerViewModel : ILibraryItemPickerViewModel, I
 
         _disposed = true;
         CancelThumbnailWork();
-        _disposables.Dispose();
     }
 
-    private void SetPinned(PinnableLibraryItem item, bool pinned)
-    {
-        if (_disposed || item.UserData is not LutLibraryPickerItem entry)
-            return;
+    protected override bool IsPinned(string pinName) => _favorites.Contains(pinName);
 
-        _store.SetFavorite(entry.Path, pinned);
-        _files = _files
-            .Select(file => LutLibraryStore.PathComparer.Equals(file.Path, entry.Path)
-                ? file with { IsFavorite = pinned }
-                : file)
-            .ToArray();
-        UpdateItems();
+    protected override void SavePin(string pinName, bool pinned)
+    {
+        if (pinned)
+            _favorites.Add(pinName);
+        else
+            _favorites.Remove(pinName);
+
+        _store.SetFavorite(pinName, pinned);
     }
 
-    private void UpdateItems()
+    // Every word has to be in the file's name or folder.
+    protected override Func<string, int?>? Search(string searchText)
     {
-        string? selectedPath = _highlightedPath;
-        LutLibraryFile[] matches = _files
-            .Where(file => Matches(file, _appliedSearchText))
-            .OrderByDescending(file => file.IsFavorite)
-            .ThenBy(file => file.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
+        if (string.IsNullOrWhiteSpace(searchText))
+            return null;
 
-        _updating = true;
-        try
-        {
-            Items.Clear();
-            foreach (LutLibraryFile file in matches)
-            {
-                if (!_sources.TryGetValue(file.Path, out LutLibraryThumbnailSource? source))
-                {
-                    source = new LutLibraryThumbnailSource(
-                        file.Path, _thumbnails, _thumbnailCancellation.Token);
-                    _sources[file.Path] = source;
-                }
-
-                string description = file.IsError
-                    ? Strings.LutLibraryInvalidFile
-                    : Path.GetDirectoryName(file.Path) ?? string.Empty;
-                Items.Add(new PinnableLibraryItem(
-                    Path.GetFileNameWithoutExtension(file.Path),
-                    file.IsFavorite,
-                    new LutLibraryPickerItem(file.Path, file.IsError),
-                    description)
-                {
-                    Thumbnail = file.IsError ? null : source
-                });
-            }
-        }
-        finally
-        {
-            _updating = false;
-        }
-
-        SelectedItem.Value = selectedPath != null
-            ? Items.FirstOrDefault(item => item.UserData is LutLibraryPickerItem entry
-                && LutLibraryStore.PathComparer.Equals(entry.Path, selectedPath))
-            : null;
-
-        // A search confirms from what is shown even after the list was rebuilt under the typed text.
-        if (SelectedItem.Value == null && !string.IsNullOrWhiteSpace(_appliedSearchText))
-        {
-            SelectedItem.Value = Items.FirstOrDefault();
-        }
+        string[] words = searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return text => words.All(word => text.Contains(word, StringComparison.OrdinalIgnoreCase)) ? 0 : null;
     }
 
-    private static bool Matches(LutLibraryFile file, string search)
+    private SearchablePickerEntry<string> CreateEntry(LutLibraryFile file)
     {
-        if (string.IsNullOrWhiteSpace(search))
-            return true;
+        if (!_sources.TryGetValue(file.Path, out LutLibraryThumbnailSource? source))
+        {
+            source = new LutLibraryThumbnailSource(file.Path, _thumbnails, _thumbnailCancellation.Token);
+            _sources[file.Path] = source;
+        }
 
-        string haystack = $"{file.Name} {Path.GetDirectoryName(file.Path)}";
-        return search
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .All(segment => haystack.Contains(segment, StringComparison.OrdinalIgnoreCase));
+        string? folder = Path.GetDirectoryName(file.Path);
+        return new SearchablePickerEntry<string>(
+            new LutLibraryPickerItem(file.Path, file.IsError),
+            Path.GetFileNameWithoutExtension(file.Path),
+            file.Path,
+            $"{file.Name} {folder}",
+            file.IsError ? Strings.LutLibraryInvalidFile : folder ?? string.Empty)
+        {
+            Thumbnail = file.IsError ? null : source
+        };
     }
 }

@@ -7,28 +7,17 @@ namespace Beutl.Editor.Services;
 /// <summary>
 /// Selection-based and Alt+drag duplicate. File staging and group remap are in
 /// <see cref="DuplicateHelper"/>; each call commits one history entry.
+/// Inside <see cref="HistoryManager.ExecuteInTransaction"/> a call joins that transaction instead.
 /// </summary>
 public interface IElementDuplicateService
 {
-    DuplicateOutcome DuplicateAtClickedPosition(
-        Scene scene,
-        IReadOnlyList<Element> sources,
-        MediaTime clickedFrame,
-        int clickedLayer);
-
-    /// <summary>
-    /// Duplicates sources whose groups are not those of the scene, such as clips from the clipboard.
-    /// </summary>
-    /// <param name="sourceGroups">The groups of the sources, which take the place of the scene's.</param>
+    /// <param name="sourceGroups">The clipboard's groups in place of the scene's, or <see langword="null"/>.</param>
     DuplicateOutcome DuplicateAtClickedPosition(
         Scene scene,
         IReadOnlyList<Element> sources,
         MediaTime clickedFrame,
         int clickedLayer,
-        IReadOnlyCollection<ImmutableHashSet<Guid>> sourceGroups)
-    {
-        return DuplicateAtClickedPosition(scene, sources, clickedFrame, clickedLayer);
-    }
+        IReadOnlyCollection<ImmutableHashSet<Guid>>? sourceGroups);
 
     bool DuplicateAtPosition(
         Scene scene,

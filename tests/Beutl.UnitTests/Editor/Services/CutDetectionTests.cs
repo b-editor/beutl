@@ -234,6 +234,20 @@ public class CutDetectionTests
         Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
     }
 
+    // A 3D scene draws the drawables on its cards, so a controller there retimes the video as well.
+    [Test]
+    public void CanAnalyze_WithAnEnabledTimeControllerOnACardIn3DScene_IsFalse()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-controller-card");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        element.Objects.Add(new Scene3D
+        {
+            Objects = { new Group3D { Children = { new DrawableObject3D { Children = { new DrawableTimeController() } } } } }
+        });
+
+        Assert.That(CutDetectionService.CanAnalyze(h.Scene, element), Is.False);
+    }
+
     [Test]
     public void CanAnalyze_WithADisabledTimeController_IsTrue()
     {
@@ -315,6 +329,76 @@ public class CutDetectionTests
         await model.AnalyzeAsync();
 
         Assert.That(model.Status.Value, Is.EqualTo(Strings.CutDetection_Stale));
+    }
+
+    // Detection reads only the clip's file, so an edit elsewhere in the scene cannot change its result.
+    [Test]
+    public async Task Analyze_EditsThatDoNotReachTheClip_KeepTheResult()
+    {
+        using var h = new SceneHistoryHarness("cut-detection-unrelated-edit");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        Element other = h.AddElement(Seconds(4), Seconds(1), zIndex: 1);
+        bool edited = false;
+        _decoder.ReaderFactory = () => new CutTestReader(onFrameRead: _ =>
+        {
+            if (edited) return;
+            edited = true;
+            other.IsVisibleInOutput.Value = false;
+        });
+        using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
+
+        await model.AnalyzeAsync();
+        Assert.That(model.CanApply.Value, Is.True);
+
+        h.AddElement(Seconds(6), Seconds(1), zIndex: 2);
+        h.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 1 }, IsVideoMuted = { Value = true } });
+
+        Assert.That(model.CanApply.Value, Is.True);
+    }
+
+    [TestCase("speed")]
+    [TestCase("linked")]
+    [TestCase("group")]
+    [TestCase("removed")]
+    [TestCase("frame rate")]
+    public async Task Analyze_AChangeToWhatTheResultDependsOn_MakesItStale(string change)
+    {
+        using var h = new SceneHistoryHarness("cut-detection-related-edit");
+        Element element = AddShots(h, Seconds(0), Seconds(3), Seconds(0));
+        Element other = h.AddElement(Seconds(4), Seconds(1), zIndex: 1);
+        if (change == "linked")
+        {
+            h.Scene.Groups.Add([element.Id.Value, other.Id.Value]);
+        }
+
+        using var model = new CutDetectionViewModel(h.Scene, element, h.History, new EditorConfig(), decoders: _decoders);
+        await model.AnalyzeAsync();
+        Assert.That(model.CanApply.Value, Is.True);
+
+        switch (change)
+        {
+            case "speed":
+                element.Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+                break;
+            case "linked":
+                other.IsVisibleInOutput.Value = false;
+                break;
+            case "group":
+                h.Scene.Groups.Add([element.Id.Value, other.Id.Value]);
+                break;
+            case "removed":
+                h.Scene.Children.Remove(element);
+                break;
+            default:
+                h.Scene.FrameRate.Value = new Rational(60, 1);
+                break;
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.CanApply.Value, Is.False);
+            Assert.That(model.Status.Value, Is.EqualTo(Strings.CutDetection_Stale));
+        });
     }
 
     [Test]

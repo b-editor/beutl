@@ -53,7 +53,9 @@ internal static class TriangleWarpRenderer
         RenderTarget source = target.RenderTarget!;
         source.PrepareForSampling(
             RenderTargetSamplingIntent.SameContextTextureSampling(output.RenderTarget!.RawValue.Context));
-        using SurfaceSnapshot.Lease snapshot = SurfaceSnapshot.Take(source.Value);
+        using SurfaceSnapshot.Lease? snapshot = SurfaceSnapshot.TryTake(source.Value);
+        if (snapshot is null)
+            return context.ReportSamplingFailure(target.Placement.DeviceBounds, logger);
 
         RenderPlacement src = target.Placement;
         RenderPlacement dst = output.Placement;

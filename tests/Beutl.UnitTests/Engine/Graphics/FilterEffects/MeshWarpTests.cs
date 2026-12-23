@@ -599,7 +599,8 @@ public sealed class MeshWarpTests
             KeyFrames = { Key(0, animated.Mesh.Value) }
         });
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = animated } };
-        animated.BeginEditingHandleDrag("0", new(MediaTime.FromSeconds(1)))(new Point(-10, 0));
+        var bounds = new Rect(0, 0, 100, 100);
+        animated.BeginEditingHandleDrag("0", new(MediaTime.FromSeconds(1)) { FallbackBounds = bounds })(new Point(-10, 0));
         var inserted = (KeyFrame<MeshWarpGrid>)animated.Mesh.GetKeyFrameAnimation()!.KeyFrames[1];
         Assert.That(inserted.Easing.Value, Is.TypeOf<Beutl.Animation.Easings.SplineEasing>());
         GC.KeepAlive(shape);
@@ -608,7 +609,7 @@ public sealed class MeshWarpTests
         MeshWarpGrid before = exprEffect.Mesh.Value;
         exprEffect.Mesh.Expression = new ConstantMeshExpression(before);
         var exprShape = new RectShape { Width = { Value = 100 }, Height = { Value = 100 }, FilterEffect = { Value = exprEffect } };
-        exprEffect.BeginEditingHandleDrag("0", new(MediaTime.Zero))(new Point(-20, 0));
+        exprEffect.BeginEditingHandleDrag("0", new(MediaTime.Zero) { FallbackBounds = bounds })(new Point(-20, 0));
         Assert.That(exprEffect.Mesh.Value, Is.EqualTo(before));
         GC.KeepAlive(exprShape);
     }
@@ -625,14 +626,17 @@ public sealed class MeshWarpTests
     }
 
     [Test]
-    public void UnrenderedHandlesUseTheOwningDrawablesMeasuredSizeAndIgnoreStrength()
+    public void UnrenderedHandlesUseOnlyTheHostsBoundsAndIgnoreStrength()
     {
         var effect = Create(1, 1);
         effect.Strength.Value = 0;
         effect.Mesh.Value = effect.Mesh.Value.WithPoint(0, new Point(-0.25f, 0));
         var shape = new RectShape { Width = { Value = 100 }, Height = { Value = 64 }, FilterEffect = { Value = effect } };
 
-        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)).Select(handle => handle.Position),
+        // A host passes no bounds where the drawable's own size is in another coordinate space.
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero)), Is.Empty);
+        Assert.That(effect.GetEditingHandles(new(MediaTime.Zero) { FallbackBounds = new Rect(0, 0, 100, 64) })
+                .Select(handle => handle.Position),
             Is.EqualTo(new Point[] { new(-25, 0), new(100, 0), new(0, 64), new(100, 64) }));
         GC.KeepAlive(shape);
     }

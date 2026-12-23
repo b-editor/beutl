@@ -82,7 +82,7 @@ public sealed class AutomaticExtensionUpdateTests
                 else
                 {
                     setting.Value = ExtensionUpdateMode.NotifyOnly;
-                    var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices));
+                    var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions));
                     await startup.WaitAll().WaitAsync(TimeSpan.FromSeconds(20));
                     Assert.That(store.Downloads, Is.Zero);
                     setting.Value = ExtensionUpdateMode.Always;
@@ -97,8 +97,8 @@ public sealed class AutomaticExtensionUpdateTests
             // The store can be offline on the next launch.
             using var offline = new HttpClient(new StoreHandler(TestStore.CreatePackageResponse(installed.Id)));
             await using var restarted = new BeutlApiApplication(offline, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, TestShell.MainViewModel.AppServices);
-            var editor = new EditorService(restarted.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices);
-            var projects = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications);
+            var editor = new EditorService(restarted.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions);
+            var projects = new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions);
             var handler = new PackageOperationHandler(restarted, editor, projects);
             Task<bool> Apply(NuGetVersion target) => handler.TryApplyStagedExtensionUpdateAsync(installed, target, () => Task.CompletedTask);
             Assert.That(await Apply(NuGetVersion.Parse("9.0.0")), Is.False);
@@ -231,7 +231,7 @@ public sealed class AutomaticExtensionUpdateTests
             Directory.CreateDirectory(Helper.LocalSourcePath);
             File.WriteAllBytes(dependencyFile, dependencyBytes);
             TestPackages.CreateExtracted(installed, false, true, cleanup);
-            var handler = new PackageOperationHandler(app, new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications));
+            var handler = new PackageOperationHandler(app, new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions), new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
             handler.InstalledPackageRepository.UpgradePackagesAndDeferNotifications(installed)();
             var manager = app.GetResource<PackageManager>();
             var result = await manager.StageExtensionUpdatesAsync(host, true, default, [installed]);
@@ -255,6 +255,97 @@ public sealed class AutomaticExtensionUpdateTests
             Assert.That((await manager.StageExtensionUpdatesAsync(host, true, default, [installed])).Staged, Is.EqualTo(1));
             Assert.That(await Apply(), Is.True);
             Assert.That(handler.InstalledPackageRepository.ExistsPackage(candidate), Is.True);
+        }
+        finally
+        {
+            setting.Value = previous;
+            TestPackages.Delete(cleanup);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Preparing_an_update_removes_the_drafts_an_earlier_run_left()
+    {
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        var installed = new PackageIdentity($"Drafts.{Guid.NewGuid():N}", new NuGetVersion(1, 0, 0));
+        var candidate = new PackageIdentity(installed.Id, new NuGetVersion(2, 0, 0));
+        var host = NuGetVersion.Parse(BeutlApplication.Version);
+        string updates = Path.Combine(Helper.AppRoot, "extensionUpdates", installed.Id.ToLowerInvariant());
+        using var store = new UpdateStore(candidate, TestPackages.CreateExtensionNupkg(candidate));
+        using var http = new HttpClient(store, false);
+        await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false));
+        var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
+        var previous = setting.Value;
+        try
+        {
+            setting.Value = ExtensionUpdateMode.Always;
+            app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(installed)();
+            string left = Draft("0.9.0", "left");
+            Directory.SetLastWriteTimeUtc(left, DateTime.UtcNow.AddDays(-2));
+            // Another Beutl may be preparing this one right now.
+            string recent = Draft("1.0.0", "recent");
+
+            await app.GetResource<PackageManager>().StageExtensionUpdatesAsync(host, false, default, [installed]);
+
+            Assert.That(Directory.Exists(left), Is.False);
+            Assert.That(Directory.Exists(recent), Is.True);
+        }
+        finally
+        {
+            setting.Value = previous;
+            TestPackages.Delete([updates]);
+        }
+
+        string Draft(string version, string name)
+        {
+            string draft = Directory.CreateDirectory(Path.Combine(updates, version, host.ToNormalizedString(), $".preparing-{name}")).FullName;
+            File.WriteAllText(Path.Combine(draft, "partial.nupkg"), "partial");
+            return draft;
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_version_awaiting_license_acceptance_is_not_downloaded_again(bool licenseOnDependency)
+    {
+        using var registration = new AppRootFileBackup("installedPackages.json");
+        using var licenses = new AppRootFileBackup("accepted-licenses.json");
+        var installed = new PackageIdentity($"Unaccepted.{Guid.NewGuid():N}", new NuGetVersion(1, 0, 0));
+        var candidate = new PackageIdentity(installed.Id, new NuGetVersion(2, 0, 0));
+        var dependency = new PackageIdentity(installed.Id + ".Dependency", installed.Version);
+        byte[] dependencyBytes = TestPackages.CreateExtensionNupkg(dependency, requireLicenseAcceptance: licenseOnDependency);
+        byte[] candidateBytes = TestPackages.CreateExtensionNupkg(candidate, dependency: dependency, requireLicenseAcceptance: !licenseOnDependency);
+        var host = NuGetVersion.Parse(BeutlApplication.Version);
+        string dependencyFile = Helper.GetNupkgFilePath(dependency.Id, dependency.Version.ToString());
+        var cleanup = new List<string> { Path.Combine(Helper.AppRoot, "extensionUpdates", installed.Id.ToLowerInvariant()), dependencyFile };
+        using var store = new UpdateStore(candidate, candidateBytes);
+        BeutlApiApplication Launch() => new(new HttpClient(store, false), new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false));
+        var setting = TestShell.Configuration.UpdateConfig.ExtensionUpdates;
+        var previous = setting.Value;
+        try
+        {
+            setting.Value = ExtensionUpdateMode.WithAppUpdate;
+            Directory.CreateDirectory(Helper.LocalSourcePath);
+            File.WriteAllBytes(dependencyFile, dependencyBytes);
+            await using (var app = Launch())
+            {
+                app.GetResource<InstalledPackageRepository>().UpgradePackagesAndDeferNotifications(installed)();
+                await app.GetResource<PackageManager>().StageExtensionUpdatesAsync(host, true, default, [installed]);
+                Assert.That(store.Downloads, Is.EqualTo(1));
+            }
+
+            await using var restarted = Launch();
+            var manager = restarted.GetResource<PackageManager>();
+            var waiting = await manager.StageExtensionUpdatesAsync(host, true, default, [installed]);
+            Assert.That(store.Downloads, Is.EqualTo(1));
+            Assert.That(waiting.Staged, Is.Zero);
+            Assert.That(waiting.Remaining.Single().Package.Name, Is.EqualTo(installed.Id));
+
+            using var reader = new PackageArchiveReader(new MemoryStream(licenseOnDependency ? dependencyBytes : candidateBytes));
+            restarted.GetResource<AcceptedLicenseManager>().Accepts([(reader.GetIdentity(), reader.NuspecReader.GetLicenseMetadata()!)]);
+            Assert.That((await manager.StageExtensionUpdatesAsync(host, true, default, [installed])).Staged, Is.EqualTo(1));
+            Assert.That(store.Downloads, Is.EqualTo(2));
         }
         finally
         {
@@ -363,7 +454,7 @@ public sealed class AutomaticExtensionUpdateTests
                 await before.GetResource<PackageInstaller>().StageExtensionUpdateAsync(other, release, host, true, default);
             }
             await using var app = new BeutlApiApplication(http, new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, false), services: TestShell.MainViewModel.AppServices);
-            var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices), "0.0.1");
+            var startup = new Startup(app, new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(app.GetResource<ExtensionProvider>(), TestShell.MainViewModel.AppServices, TestShell.Sessions), "0.0.1");
             var manager = app.GetResource<PackageManager>();
             try
             {

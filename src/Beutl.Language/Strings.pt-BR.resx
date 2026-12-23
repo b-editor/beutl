@@ -4818,9 +4818,6 @@ quando o registro do histórico está ativado.</value>
   <data name="CutDetection_NoVideo" xml:space="preserve">
     <value>O elemento selecionado não tem origem de vídeo analisável.</value>
   </data>
-  <data name="CutDetection_NoDecoder" xml:space="preserve">
-    <value>É necessário um decodificador para analisar o vídeo.</value>
-  </data>
   <data name="CutDetection_NoFrames" xml:space="preserve">
     <value>Não foi possível ler nenhum quadro de vídeo.</value>
   </data>

@@ -29,17 +29,17 @@ public partial class Player
     /// content only while <see cref="IsFooterRevealed"/>.
     /// </summary>
     [GeneratedStyledProperty]
-    public partial bool IsFrameOnly { get; set; }
+    internal partial bool IsFrameOnly { get; set; }
 
     /// <summary>Gets whether the footer shows over the content in the frame-only view.</summary>
     [GeneratedDirectProperty]
-    public partial bool IsFooterRevealed { get; private set; }
+    internal partial bool IsFooterRevealed { get; private set; }
 
     /// <summary>
     /// Shows the footer in the frame-only view, and hides it again once the pointer has been still for a while and
     /// nothing in it is in use.
     /// </summary>
-    public void RevealFooter()
+    internal void RevealFooter()
     {
         if (!IsFrameOnly)
             return;
@@ -54,7 +54,7 @@ public partial class Player
     /// Keeps the footer shown until the returned object is disposed, as while a list opened from it is open: the list
     /// lies outside the control, so the pointer over it leaves the footer.
     /// </summary>
-    public IDisposable HoldFooterRevealed()
+    internal IDisposable HoldFooterRevealed()
     {
         _revealHolds++;
         RevealFooter();

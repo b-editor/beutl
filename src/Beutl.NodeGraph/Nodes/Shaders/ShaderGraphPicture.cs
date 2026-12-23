@@ -76,7 +76,7 @@ internal sealed class ShaderGraphPicture : IWirePicture
 
     public void Update(ShaderGraphValue<ShaderImage> image, GraphNode owner, INodeMember output, GraphCompositionContext context)
     {
-        IShaderPictureOwner? explainer = FindExplainer(owner, output);
+        IShaderPictureOwner? explainer = FindExplainer(owner, output, image, context);
         ShaderGraphDescription? description = null;
         RenderNode? source = null;
         IReadOnlyList<RenderNode> externals = [];
@@ -138,18 +138,66 @@ internal sealed class ShaderGraphPicture : IWirePicture
         }
     }
 
-    // The node whose output became the picture, or, through a plain group that shows nothing of its own, the node inside
-    // whose output reaches the group's.
-    private static IShaderPictureOwner? FindExplainer(GraphNode node, INodeMember output)
+    // The node whose output became the picture, or, behind nodes that only hand it on, the node that made it: a plain
+    // group leads to the node inside, and any other node back along the input that holds the same value, which for a
+    // group's input is one of the group's own.
+    private static IShaderPictureOwner? FindExplainer(
+        GraphNode node, INodeMember output, object wire, GraphCompositionContext context)
     {
+        GraphSnapshot snapshot = context.Snapshot;
+        GraphCompositionContext? outer = context.Outer;
         while (node is not IShaderPictureOwner)
         {
-            if (node is not GroupNode group || group.FindInnerSource(output) is not { } inner) return null;
-            (node, output) = inner;
+            (GraphNode Node, INodeMember Output)? next;
+            if (node is GroupNode group && group.FindInnerSource(output) is { } inner)
+            {
+                outer = snapshot.GetContext(snapshot.FindSlotIndex(group));
+                if (outer?.Resource is not GroupNode.Resource { InnerSnapshot: { } body })
+                    return null;
+
+                snapshot = body;
+                next = inner;
+            }
+            else if (node is GroupInput && outer is not null)
+            {
+                snapshot = outer.Snapshot;
+                next = FindHandedOn(outer.Resource.RequireOriginal(), wire, snapshot);
+                outer = outer.Outer;
+            }
+            else
+            {
+                next = FindHandedOn(node, wire, snapshot);
+            }
+
+            if (next is not { } step) return null;
+            (node, output) = step;
         }
 
         return (IShaderPictureOwner)node;
     }
+
+    private static (GraphNode Node, INodeMember Output)? FindHandedOn(GraphNode node, object wire, GraphSnapshot snapshot)
+    {
+        int slot = snapshot.FindSlotIndex(node);
+        for (int i = 0; slot >= 0 && i < node.Items.Count; i++)
+        {
+            if (node.Items[i] is IInputPort port
+                && ReferenceEquals(snapshot.GetItemValue(slot, i)?.GetBoxed(), wire)
+                && FindSource(port) is { } source)
+            {
+                return source;
+            }
+        }
+
+        return null;
+    }
+
+    private static (GraphNode Node, INodeMember Output)? FindSource(IInputPort port)
+        => port.Connection.Value.Value is { } connection
+           && connection.Output.Value.Value is INodeMember source
+           && source.FindHierarchicalParent<GraphNode>() is { } node
+            ? (node, source)
+            : null;
 
     public void Dispose()
     {

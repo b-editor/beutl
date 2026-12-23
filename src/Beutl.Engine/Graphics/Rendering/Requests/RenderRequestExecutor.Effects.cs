@@ -351,7 +351,6 @@ internal sealed partial class RenderRequestExecutor
                     {
                         using EffectTargets targets = CreateEffectTargets(
                             inputs,
-                            payload.TakesParts,
                             ResolveCallbackReadRegion(payload, inputs, requiredRegion, fragment.EffectiveScale.Value),
                             fragment.EffectiveScale.Value);
                         using var builder = new SKImageFilterBuilder();
@@ -499,12 +498,10 @@ internal sealed partial class RenderRequestExecutor
         }
 
         // One effect target per value, spanning its complete bounds when its raster holds them and its bounds
-        // otherwise. In a segment that takes parts, a part keeps the complete bounds of the value it stands for, and one
-        // handed to a callback that declares where it reads spans the value within readRegion on the pixels the whole
-        // value would have at density.
+        // otherwise. A part keeps the complete bounds of the value it stands for, and one handed to a callback that
+        // declares where it reads spans the value within readRegion on the pixels the whole value would have at density.
         private static EffectTargets CreateEffectTargets(
             IReadOnlyList<MaterializedRenderValue> inputs,
-            bool takesParts,
             Rect? readRegion,
             float density = 1)
         {
@@ -517,7 +514,7 @@ internal sealed partial class RenderRequestExecutor
                     bool hasCompleteBacking = input.RasterBounds.Contains(input.CompleteBounds);
                     Rect bounds = hasCompleteBacking ? input.CompleteBounds : input.Bounds;
                     Rect? completeBounds = null;
-                    if (!hasCompleteBacking && takesParts)
+                    if (!hasCompleteBacking)
                     {
                         completeBounds = input.CompleteBounds;
                         // The value holds nothing within its complete bounds outside its own, where the flush ahead of the

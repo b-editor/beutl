@@ -29,6 +29,7 @@ using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
+using SizeRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Size, (float, float)>;
 
 namespace Beutl.HeadlessUITests;
 
@@ -438,7 +439,7 @@ public sealed class RecoveryProtectedElementEditorTests
         tab.Element.Value = element;
         HeadlessTestHelpers.Settle();
         var combined = PropertyEditorTestHost.Flatten(tab.Items[0].Properties, includeGroups: false)
-            .OfType<CombinedEditorViewModel<float, (float, float)>>().Single();
+            .OfType<SizeRow>().Single();
         Assert.That(PropertyEditorHost.TryCreateControl(combined, PropertyEditorSurface.Panel, out Control? control), Is.True);
         control!.DataContext = combined;
         var window = new Window { Width = 480, Height = 300, Content = control };

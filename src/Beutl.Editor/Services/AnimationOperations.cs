@@ -65,6 +65,19 @@ internal static class AnimationOperations
                ?? keyFrames[Math.Clamp(keyFrames.IndexAtOrCount(keyTime), 0, keyFrames.Count - 1)];
     }
 
+    // What a drag on the preview edits: the keyframe on the playhead's frame, else the two around it, which it moves by
+    // the same amount.
+    internal static (KeyFrame<T>? Previous, KeyFrame<T>? Next) FindKeyFramePair<T>(
+        KeyFrameAnimation<T> animation, MediaTime time, Rational rate)
+    {
+        MediaTime keyTime = animation.ToLocal(time).RoundToFrame(rate, MidpointRounding.AwayFromZero);
+        if (animation.KeyFrames.FindKeyFrameOnFrame(keyTime, rate) is KeyFrame<T> atFrame)
+            return (atFrame, null);
+
+        (IKeyFrame? previous, IKeyFrame? next) = animation.KeyFrames.GetPreviousAndNextKeyFrame(keyTime);
+        return (previous as KeyFrame<T>, next as KeyFrame<T>);
+    }
+
     // InsertKeyFrame<T> for an animation whose value type is known only at run time.
     public static IKeyFrame? InsertKeyFrame(IKeyFrameAnimation animation, Easing? easing, MediaTime keyTime, ILogger logger,
         EngineObject? fallbackOwner = null, Scene? fallbackScene = null)

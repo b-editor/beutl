@@ -52,19 +52,15 @@ internal sealed class EffectEditingFrames
             return _frames.TryGetValue(displayedTime, out frame);
     }
 
-    // The captured frame, else the host's bounds, else the parent drawable's measured bounds, at the displayed time.
+    // The captured frame, else the host's bounds. A host passes none where the drawable's own size is in another
+    // coordinate space, so the effect waits for a captured frame instead of measuring its parent.
     public (Rect Bounds, MediaTime Time) GetEditingFrame(FilterEffect effect, EditingHandleQuery query)
     {
         MediaTime time = query.Time;
         if (effect.IsEnabled.Value && TryGet(time, out var frame))
             return frame;
-        if (HasArea(query.FallbackBounds))
-            return (query.FallbackBounds, time);
 
-        if (effect.FindHierarchicalParent<Drawable>() is not { } drawable) return (Rect.Empty, time);
-
-        using Drawable.Resource resource = drawable.ToResource(new CompositionContext(time));
-        return (new Rect(resource.Measure(Size.Infinity)), time);
+        return (HasArea(query.FallbackBounds) ? query.FallbackBounds : Rect.Empty, time);
     }
 
     public void Clear()
@@ -82,7 +78,7 @@ internal sealed class EffectEditingFrames
     internal static void CaptureOnly(Pending capture, CustomFilterEffectContext context)
     {
         if (context is { Intent: RenderIntent.Preview, Purpose: RenderRequestPurpose.Frame })
-            capture.Capture(context.Targets.CalculateCompleteBounds());
+            capture.Capture(context.Targets.CalculateContentBounds());
     }
 
     internal static void CaptureRendered(Pending? capture, CustomFilterEffectContext context, Rect bounds)

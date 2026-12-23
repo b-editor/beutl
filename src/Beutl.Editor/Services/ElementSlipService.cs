@@ -40,7 +40,7 @@ internal sealed class ElementSlipService : IElementSlipService
             if (!scene.Children.Contains(element)) continue;
             if (scene.IsElementLocked(element)) continue;
 
-            List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, decoders: _decoders);
+            List<SlippableMedia.Target> targets = SlippableMedia.Collect(element, _decoders);
             if (targets.Count == 0) continue;
 
             applicable.AddRange(targets);
@@ -49,7 +49,7 @@ internal sealed class ElementSlipService : IElementSlipService
         if (PlanSlip(applicable, delta) is not { } plan) return false;
         SlippableMedia.ApplyOffsetChanges(plan.Changes);
 
-        _historyManager.Commit(CommandNames.SlipElement);
+        _historyManager.CommitUnlessJoined(CommandNames.SlipElement);
         return true;
     }
 

@@ -1,9 +1,12 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Controls;
+using Beutl.Editor.Components.LibraryThumbnails;
 using Beutl.Editor.Services.LibraryThumbnails;
 using Beutl.Graphics.Effects;
+using Beutl.Logging;
 using Beutl.Media.Source;
 using Beutl.Serialization;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.PropertyEditors.LutLibrary;
 
@@ -21,6 +24,7 @@ internal interface ILutThumbnailSource
 internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
 {
     private const int DefaultConcurrency = 3;
+    private readonly ILogger _logger = Log.CreateLogger<LutThumbnailCache>();
 
     private readonly SemaphoreSlim _slots;
     private readonly Func<CancellationToken, Task<LibraryThumbnailSubject?>>? _capture;
@@ -88,7 +92,7 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
             if (_entries.TryGetValue(key, out Task<Bitmap?>? existing))
                 return existing;
 
-            _subject ??= CaptureAsync();
+            _subject ??= LibraryThumbnailSet.CaptureAsync(_capture, _logger, _disposeCancellation.Token);
             var completion = new TaskCompletionSource<Bitmap?>(
                 TaskCreationOptions.RunContinuationsAsynchronously);
             _entries.Add(key, completion.Task);
@@ -106,22 +110,6 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
                 TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
             return completion.Task;
-        }
-    }
-
-    // Content that cannot be captured leaves the tiles on the sample.
-    private async Task<LibraryThumbnailSubject?> CaptureAsync()
-    {
-        if (_capture == null)
-            return null;
-
-        try
-        {
-            return await _capture(_disposeCancellation.Token);
-        }
-        catch (Exception)
-        {
-            return null;
         }
     }
 
@@ -181,14 +169,10 @@ internal sealed class LutThumbnailCache : ILutThumbnailSource, IDisposable
         }
     }
 
-    // The file is read here only to tell an unreadable one apart: a LutEffect without a LUT it can read draws the
-    // content unchanged, which would pass for an identity LUT.
+    // Only files the scan could read get a tile, and drawing reads the file again, so it is not checked here.
     private static async Task<Bitmap?> RenderAsync(
         SceneRenderServices services, string path, LibraryThumbnailSubject? subject, CancellationToken cancellationToken)
     {
-        if (!LutLibraryStore.CanRead(path))
-            return null;
-
         var source = new CubeSource();
         source.ReadFrom(UriHelper.CreateFromPath(path));
         using LibraryThumbnailSheet? sheet = await LibraryThumbnailRenderer.RenderAsync(

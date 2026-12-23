@@ -264,7 +264,7 @@ public class TrimSpeedTests
         media.Speed.SetKeyFrameAnimation(animation);
         MediaTime requested = MediaTime.FromSeconds(2);
         MediaTime preview = ElementResizeService.CreateTrimConstraints(_scene,
-            [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, [middle], decoders: _decoders).Clamp(requested);
+            [new ElementTrimPair(front, back)], _testConfiguration.EditorConfig, _decoders, [middle]).Clamp(requested);
 
         Assert.That(_resize.Slide(_scene, [new ElementSlideLane(front, [middle], back)], requested), Is.True);
 

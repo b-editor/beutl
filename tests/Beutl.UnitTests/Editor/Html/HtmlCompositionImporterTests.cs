@@ -106,7 +106,7 @@ public sealed class HtmlCompositionImporterTests
         File.WriteAllText(_file, Composition.Replace(
             "<html>", """<html data-composition-variables='[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]'>"""));
 
-        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file, InPlaceBrowser.Services);
 
         var drawing = import.Elements.Select(e => (Element: e, Clips: e.Objects.OfType<HtmlClip>().Where(c => c.IsEnabled.Value).ToList())).ToList();
         using (Assert.EnterMultipleScope())
@@ -265,7 +265,7 @@ public sealed class HtmlCompositionImporterTests
     [Test]
     public void Media_clips_are_elements_of_Beutls_own_media_with_the_clip_tied_beside_them_and_switched_off()
     {
-        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file, InPlaceBrowser.Services);
         Element Named(string name) => import.Elements.Single(e => e.Name.Value == name);
 
         SourceVideo video = Named("demo").Objects.OfType<SourceVideo>().Single();
@@ -297,7 +297,7 @@ public sealed class HtmlCompositionImporterTests
     [Test]
     public void The_parts_of_the_composition_are_told_by_what_the_elements_hold()
     {
-        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file, InPlaceBrowser.Services);
         var scene = new Scene(1920, 1080, "s");
         HtmlCompositionImporter.Add(scene, import, e => new Uri(Path.Combine(_folder, e.Id.Value.ToString("N") + ".belm")), autoAdjustDuration: true);
 

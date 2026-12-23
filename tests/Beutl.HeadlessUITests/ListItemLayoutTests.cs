@@ -29,6 +29,7 @@ using Beutl.PropertyAdapters;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using static Beutl.HeadlessUITests.PropertyEditorTestHost;
+using PointRow = Beutl.Editor.Components.PropertyEditors.ViewModels.CombinedEditorViewModel<float, Beutl.Graphics.Point, (float, float)>;
 using TextBlock = Avalonia.Controls.TextBlock;
 
 namespace Beutl.HeadlessUITests;
@@ -297,8 +298,8 @@ public sealed class ListItemLayoutTests
             window.Show();
             await Settle();
             TransformListItemEditor item = Item(window, move);
-            CombinedEditorViewModel<float, (float, float)> pair = ((TransformEditorViewModel)item.DataContext!).Properties.Value!
-                .Properties.OfType<CombinedEditorViewModel<float, (float, float)>>().Single();
+            PointRow pair = ((TransformEditorViewModel)item.DataContext!).Properties.Value!
+                .Properties.OfType<PointRow>().Single();
             pair.SeparateComponents();
             await Settle();
 

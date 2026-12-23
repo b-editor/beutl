@@ -50,21 +50,23 @@ internal sealed partial class EditorWorkspace
     private readonly string? _projectDirectory;
     private string? _repositoryRoot;
 
+    // A folder that cannot be resolved, such as one under a folder that may not be listed, keeps its spelling.
+    private static string CanonicalFolder(string folder)
+    {
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(folder));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        }
+    }
+
     // The Git worktree the project's version control works in, canonical; set by the coordinator tracking it.
     internal void SetRepositoryRoot(string? repositoryRoot)
     {
-        string? canonical = null;
-        if (repositoryRoot is not null)
-        {
-            try
-            {
-                canonical = Path.TrimEndingDirectorySeparator(FilePathComparison.ResolveCanonicalPath(repositoryRoot));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                canonical = Path.TrimEndingDirectorySeparator(Path.GetFullPath(repositoryRoot));
-            }
-        }
+        string? canonical = repositoryRoot is null ? null : CanonicalFolder(repositoryRoot);
 
         lock (_workspaceOperationSync)
         {

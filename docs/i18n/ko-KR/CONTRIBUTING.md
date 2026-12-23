@@ -8,6 +8,7 @@
 
 - **.NET SDK** — [`global.json`](../../../global.json)에 `11.0.100` 이상 버전으로 고정되어 있습니다(`rollForward: latestFeature`). 빌드가 CI와 같은 버전을 사용하도록 이에 맞는 SDK를 설치하세요.
 - 기능 브랜치를 푸시할 수 있는 **Git**.
+- 앱을 빌드하려면 `PATH`에 **Node.js 24** 이상과 **pnpm** 또는 **npm**이 있어야 합니다([외부 에이전트 런타임](../../development/external-agents.md) 참고).
 - FFmpeg는 빌드에 필요하지 **않습니다**. FFmpeg는 IPC로 통신하는 별도의 `Beutl.FFmpegWorker` 프로세스에서 실행되며, 런타임에 설치됩니다.
 
 Beutl은 `net11.0`과 `net11.0-windows`를 함께 대상으로 합니다. Windows 전용 대상은 Windows에서 빌드되며, Linux/macOS에서 단일 프레임워크가 필요한 경우에는 `-f net11.0`을 사용하세요.

@@ -112,5 +112,6 @@ public partial class PlayerView
         if (_effectComparisonDrag is { Captured: var captured } pointer && captured == effectComparisonDivider)
             pointer.Capture(null);
         _effectComparisonDrag = null;
+        (DataContext as PlayerViewModel)?.ReleaseComparisonSplits();
     }
 }

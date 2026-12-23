@@ -3,6 +3,8 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.Configuration;
 
@@ -39,6 +41,9 @@ public sealed class DefaultPreferences : IPreferences
         Load();
     }
 
+    // False when the file is there but could not be read: this instance started empty and never writes over it.
+    internal bool CanSave { get; private set; } = true;
+
     // Raised with the key after Set saved it, on the thread that called Set. Settings sync (#5190) records the pinned
     // items from it; SetWithoutNotifying does not raise it.
     internal event Action<string>? Edited;
@@ -66,6 +71,9 @@ public sealed class DefaultPreferences : IPreferences
                 _preferences.TryRemove(key, out _);
             else
                 _preferences[key] = value;
+
+            if (!CanSave)
+                return;
 
             Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
 
@@ -129,6 +137,12 @@ public sealed class DefaultPreferences : IPreferences
         }
         catch (JsonException)
         {
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            CanSave = false;
+            Log.CreateLogger<DefaultPreferences>()
+                .LogWarning(ex, "Could not read the preferences, so they are not saved this session.");
         }
     }
 

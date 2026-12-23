@@ -188,7 +188,7 @@ public sealed class RemoteProjectCatalogTests
         sources.Raise(opening);
         sources.Raise(opening);
         sources.Raise(null);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         await Task.Delay(100);
         Assert.That(changes, Has.Count.EqualTo(1), "a burst sends one message");
         changes.TryDequeue(out var started);
@@ -202,14 +202,14 @@ public sealed class RemoteProjectCatalogTests
 
         sources.Threads[plain] = [Thread(unread: true)];
         sources.Raise(plain);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var thread);
         Assert.That(thread!.Changed.Select(project => (project.Name, project.ThreadCount, project.UnreadThreadCount)),
             Is.EqualTo(new[] { ("Plain", 1, 1) }), "a new thread renews only that project's counts");
 
         sources.Recent.Reverse();
         sources.Raise(null);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var reordered);
         Assert.That(reordered!.Changed, Is.Empty);
         Assert.That(reordered.Order, Is.EqualTo(list.Select(project => project.Id).Reverse()));
@@ -217,7 +217,7 @@ public sealed class RemoteProjectCatalogTests
         sources.Recent.Remove(opening);
         sources.Open.Add(plain);
         sources.Raise(null);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var removed);
         Assert.Multiple(() =>
         {
@@ -264,7 +264,7 @@ public sealed class RemoteProjectCatalogTests
         sources.Open.Add(copy);
         sources.Raise(null);
         await catalog.ListAsync(CancellationToken.None);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         Assert.That(changes.Single().Changed.Select(project => (project.Name, project.IsOpen)), Is.EqualTo(new[] { ("Copy", true) }));
     }
 
@@ -289,7 +289,7 @@ public sealed class RemoteProjectCatalogTests
         var list = (await catalog.ListAsync(CancellationToken.None)).Projects;
         Assert.That(list[0].ThreadCount, Is.Zero, "read before the thread started");
         await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty,
-            message: "The change made while the first list was read was not sent.");
+            message: "The change made while the first list was read was not sent.", pump: false);
         Assert.That(changes.Single().Changed.Select(project => (project.ThreadCount, project.UnreadThreadCount)),
             Is.EqualTo(new[] { (1, 1) }), "the count read across the change is not kept");
     }
@@ -313,7 +313,7 @@ public sealed class RemoteProjectCatalogTests
         // Opening the copy puts it first.
         sources.Recent.Reverse();
         sources.Raise(null);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var reordered);
         var again = (await catalog.ListAsync(CancellationToken.None)).Projects;
         Assert.Multiple(() =>
@@ -327,7 +327,7 @@ public sealed class RemoteProjectCatalogTests
         sources.Threads[original] = more;
         sources.Threads[copy] = more;
         sources.Raise(original);
-        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty);
+        await HeadlessTestHelpers.WaitUntilAsync(() => !changes.IsEmpty, pump: false);
         changes.TryDequeue(out var added);
         Assert.That(added!.Changed.Select(project => (project.Name, project.ThreadCount)),
             Is.EquivalentTo(new[] { ("Original", 2), ("Copy", 2) }));

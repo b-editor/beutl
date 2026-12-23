@@ -30,8 +30,9 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
     protected PropertyEditorViewModel(IPropertyAdapter<TValue> property)
         : base(property)
     {
+        // A joined row writes through an editor of each property; its own keyframes only view theirs.
         EditingKeyFrame = base.EditingKeyFrame
-            .Select(x => x as KeyFrame<TValue>)
+            .Select(x => property is IJoinedPropertyAdapter ? null : x as KeyFrame<TValue>)
             .ToReadOnlyReactiveProperty()
             .DisposeWith(Disposables);
 
@@ -96,29 +97,15 @@ public abstract class PropertyEditorViewModel<TValue> : PropertyEditorViewModel
         IObservable<int> edits = Observable.FromEventPattern(h => property.Edited += h, h => property.Edited -= h)
             .Select(_ => 0);
 
-        if (property.GetOwnerObject() is { } owner)
+        if (property.GetOwnerObject() is { } owner && CombinedEditorAttribute.FindMembers(owner, property) is { } members)
         {
-            foreach (IProperty first in owner.Properties)
+            foreach (IProperty sibling in members)
             {
-                if (first.GetAttributes()?.OfType<CombinedEditorAttribute>().FirstOrDefault() is not { } attribute)
+                if (ReferenceEquals(sibling, property))
                     continue;
 
-                string[] others = attribute.OtherNames;
-                if (!ReferenceEquals(first, property) && !others.Contains(property.Name))
-                    continue;
-
-                foreach (IProperty sibling in owner.Properties)
-                {
-                    if (ReferenceEquals(sibling, property))
-                        continue;
-
-                    if (ReferenceEquals(sibling, first) || others.Contains(sibling.Name))
-                    {
-                        edits = edits.Merge(Observable.FromEventPattern(h => sibling.Edited += h, h => sibling.Edited -= h)
-                            .Select(_ => 0));
-                    }
-                }
-                break;
+                edits = edits.Merge(Observable.FromEventPattern(h => sibling.Edited += h, h => sibling.Edited -= h)
+                    .Select(_ => 0));
             }
         }
 

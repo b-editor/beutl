@@ -59,9 +59,8 @@ internal sealed partial class AiVideoGenerationDialogViewModel
         _runningRequest = operation;
         try
         {
-            using var account = new AiAccountJobScope(_requestRecoveryContext);
-            using CancellationTokenSource cancellation = account.Link(operation.CancellationToken);
-            CancellationToken requestToken = cancellation.Token;
+            using var account = new AiAccountJobScope(_requestRecoveryContext, operation.CancellationToken);
+            CancellationToken requestToken = account.Token;
             (AiPendingJobState state, AiJob? job) = await AiPendingJobLookup.FindAsync(
                 _jobs, _jobKinds, _requestRecoveryContext, attempt, account, requestToken);
             if (state is AiPendingJobState.Succeeded or AiPendingJobState.Running)
