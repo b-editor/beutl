@@ -4,7 +4,6 @@ using Beutl.AgentToolkit.Rendering;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Api.Services;
 using Beutl.Configuration;
-using Beutl.Graphics.Rendering;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -42,11 +41,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
     }
 
     // A preview render still waiting on the render thread would put a frame back after the export's clear.
-    private static void WaitForPreviewRenders()
-    {
-        HeadlessTestHelpers.Settle();
-        RenderThread.Dispatcher.Invoke(static () => { });
-    }
+    private static void WaitForPreviewRenders() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
 
     private static bool Contains(FrameCacheManager manager, int frame)
     {
