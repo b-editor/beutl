@@ -91,6 +91,10 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
             watcher,
             _ => countingRunner);
 
+        // Windows can report what the commit wrote only after the watcher has started.
+        if (OperatingSystem.IsWindows())
+            await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
+        int callsBefore = countingRunner.StatusCallCount;
         await File.WriteAllTextAsync(siblingFile, "sibling change\n");
         await File.WriteAllTextAsync(siblingRuleFile, "*.tmp\n");
         await Task.Delay(RepositoryWatcher.DebounceInterval + TimeSpan.FromSeconds(1));
@@ -106,7 +110,7 @@ public class RepositoryWatcherStressTests : RealGitTestRepository
         {
             Assert.That(
                 callsAfterSiblingChange,
-                Is.Zero,
+                Is.EqualTo(callsBefore),
                 "Sibling writes and sibling rule files outside ProjectRoot must not refresh project status.");
             Assert.That(
                 countingRunner.StatusCallCount,
