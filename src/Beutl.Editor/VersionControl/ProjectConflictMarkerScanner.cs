@@ -59,7 +59,7 @@ internal static class ProjectConflictMarkerScanner
         var budget = new ScanBudget(maxBytesPerFile, maxBytesPerInvocation);
         var scannedFiles = new HashSet<string>(StringComparer.Ordinal);
         string fullProjectFile = Path.GetFullPath(projectFile);
-        string canonicalProjectFile = ResolveOrKeep(fullProjectFile);
+        string canonicalProjectFile = RepositoryInfo.ResolveOrKeep(fullProjectFile);
         switch (await ScanOnceAsync(
                         projectRoot,
                         canonicalProjectFile,
@@ -130,7 +130,7 @@ internal static class ProjectConflictMarkerScanner
                     continue;
                 }
 
-                switch (await ScanOnceAsync(projectRoot, ResolveOrKeep(file), scannedFiles, budget, cancellationToken)
+                switch (await ScanOnceAsync(projectRoot, RepositoryInfo.ResolveOrKeep(file), scannedFiles, budget, cancellationToken)
                             .ConfigureAwait(false))
                 {
                     case FileScan.ConflictFound:
@@ -218,7 +218,7 @@ internal static class ProjectConflictMarkerScanner
             if (info.LinkTarget is not null
                 || info.Length <= 0
                 || !FilePathComparison.IsSameOrDescendantCanonicalPath(
-                    Path.TrimEndingDirectorySeparator(ResolveOrKeep(projectRoot)), ResolveOrKeep(info.FullName)))
+                    Path.TrimEndingDirectorySeparator(RepositoryInfo.ResolveOrKeep(projectRoot)), RepositoryInfo.ResolveOrKeep(info.FullName)))
             {
                 return false;
             }
@@ -232,20 +232,6 @@ internal static class ProjectConflictMarkerScanner
                   or NotSupportedException)
         {
             return false;
-        }
-    }
-
-    // Under a folder that cannot be listed the strict resolution fails, and the path as it is given is the best there
-    // is, as for a project's folder.
-    private static string ResolveOrKeep(string path)
-    {
-        try
-        {
-            return FilePathComparison.ResolveCanonicalPath(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return Path.GetFullPath(path);
         }
     }
 

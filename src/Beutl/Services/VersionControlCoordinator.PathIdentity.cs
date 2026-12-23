@@ -6,7 +6,7 @@ internal partial class VersionControlCoordinator
 {
     private static bool PathsEqual(string left, string right)
     {
-        return FilePathComparison.AreSameCanonicalPath(left, right);
+        return RepositoryInfo.AreSamePath(left, right);
     }
 
     private static bool NullablePathsEqual(string? left, string? right)
