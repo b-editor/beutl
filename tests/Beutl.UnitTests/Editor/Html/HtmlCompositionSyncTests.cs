@@ -1857,6 +1857,27 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(StackLayers(), Is.EqualTo((layer, 2, 2, 3)));
     }
 
+    [TestCase("music", "one")]
+    [TestCase("one", "music")]
+    public void A_scene_that_starts_earlier_does_not_share_the_layer_of_a_locked_sound(string first, string second)
+    {
+        var clips = new Dictionary<string, string>
+        {
+            ["music"] = """<audio id="music" src="m.mp3" data-start="0" data-duration="3" data-track-index="1"></audio>""",
+            ["one"] = """<section id="one" class="clip" data-start="3" data-duration="3" data-track-index="1">One</section>""",
+        };
+        string page = $"""<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">{clips[first]}{clips[second]}</div>""";
+        HtmlCompositionSync sync = PlaceStack(page);
+        Assert.That((At("music").ZIndex.Value, At("one").ZIndex.Value), Is.EqualTo((2, 2)), "they play one after the other");
+        At("music").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(page, "data-start=\"3\"", "data-start=\"2.5\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That(At("music").ZIndex.Value, Is.EqualTo(2));
+        Assert.That(At("one").ZIndex.Value, Is.Not.EqualTo(2).And.GreaterThan(At("film").ZIndex.Value));
+    }
+
     [Test]
     public void A_locked_clip_stays_on_its_layer_and_the_others_go_around_it()
     {

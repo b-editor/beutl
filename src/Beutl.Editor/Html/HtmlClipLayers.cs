@@ -80,14 +80,22 @@ internal static class HtmlClipLayers
                 }
             }
 
-            // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
-            int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
-            int ceiling = staying
-                .Where(other => s_paintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
-                .Select(other => held[other.Key] - 1)
-                .DefaultIfEmpty(preferred)
-                .Min();
-            int chosen = held.TryGetValue(clip.Key, out int own) ? own : Math.Max(floor, Math.Min(preferred, ceiling));
+            if (!held.TryGetValue(clip.Key, out int chosen))
+            {
+                // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
+                int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
+                int ceiling = staying
+                    .Where(other => s_paintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
+                    .Select(other => held[other.Key] - 1)
+                    .DefaultIfEmpty(preferred)
+                    .Min();
+                chosen = Math.Max(floor, Math.Min(preferred, ceiling));
+                while (staying.Any(other => held[other.Key] == chosen && Overlaps(clip, other)))
+                {
+                    chosen++;
+                }
+            }
+
             layers[clip.Key] = chosen;
             placed.Add((clip, chosen));
         }
@@ -137,6 +145,7 @@ internal static class HtmlClipLayers
         }
 
         HtmlPlacedClip[] pictures = [.. clips.Where(c => !c.IsSound)];
+        HtmlPlacedClip[] heldSounds = [.. clips.Where(c => c.IsSound && c.Reading == HtmlClipReading.Held)];
         foreach (HtmlPlacedClip clip in pictures.Where(c => c.Reading == HtmlClipReading.Relayered))
         {
             Move(clip);
@@ -144,7 +153,7 @@ internal static class HtmlClipLayers
 
         foreach (HtmlPlacedClip clip in pictures.Where(c => c.Reading == HtmlClipReading.Retimed))
         {
-            if (pictures.Any(other => Clash(clip, other)))
+            if (pictures.Concat(heldSounds).Any(other => Clash(clip, other)))
             {
                 Move(clip);
             }
