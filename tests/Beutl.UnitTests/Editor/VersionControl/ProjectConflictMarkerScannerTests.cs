@@ -54,6 +54,39 @@ public class ProjectConflictMarkerScannerTests
         Assert.That(result, Is.EqualTo(conflictFile));
     }
 
+    // Such as another user's home with mode 711 above the project.
+    [Test]
+    [Platform(Exclude = "Win")]
+    public async Task FindFirstAsync_scans_a_project_under_a_folder_that_cannot_be_listed()
+    {
+        string parent = Path.Combine(_root, "parent");
+        string projectFile = Path.Combine(parent, "project", "project.bep");
+        string conflictFile = Path.Combine(parent, "project", "elements", "conflict.belm");
+        Directory.CreateDirectory(Path.GetDirectoryName(conflictFile)!);
+        await File.WriteAllTextAsync(projectFile, "{}\n");
+        await File.WriteAllTextAsync(conflictFile, LfConflict);
+        if (!OperatingSystem.IsWindows())
+        {
+            UnixFileMode mode = File.GetUnixFileMode(parent);
+            File.SetUnixFileMode(parent, UnixFileMode.UserExecute);
+            try
+            {
+                Assume.That(() => Directory.GetFileSystemEntries(parent), Throws.TypeOf<UnauthorizedAccessException>(),
+                    "This user can list every folder.");
+
+                string? result = await ProjectConflictMarkerScanner.FindFirstAsync(
+                    projectFile,
+                    CancellationToken.None);
+
+                Assert.That(result, Is.EqualTo(conflictFile));
+            }
+            finally
+            {
+                File.SetUnixFileMode(parent, mode);
+            }
+        }
+    }
+
     [Test]
     public async Task FindFirstAsync_scans_a_scenes_media_fingerprint_file_but_no_other_json()
     {
