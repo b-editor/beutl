@@ -78,13 +78,15 @@ public class RenderTargetThreadAffinityTests
     {
         using var occupied = new ManualResetEventSlim(false);
         using var release = new ManualResetEventSlim(false);
-        WeakReference<SKSurface> abandoned = Abandon();
+        WeakReference<SKSurface>? abandoned = null;
         SKSurface? surface;
 
         try
         {
+            // Abandoned by the blocker itself: a collection at any time after that finds the render thread occupied.
             RenderThread.Dispatcher.Dispatch(() =>
             {
+                abandoned = Abandon();
                 occupied.Set();
                 release.Wait(TimeSpan.FromSeconds(30));
             });
@@ -93,7 +95,7 @@ public class RenderTargetThreadAffinityTests
             GC.Collect();
             GC.WaitForPendingFinalizers();
 
-            Assert.That(abandoned.TryGetTarget(out surface), Is.True, "the target's finalizer never queued the release");
+            Assert.That(abandoned!.TryGetTarget(out surface), Is.True, "the target's finalizer never queued the release");
             Assert.That(surface!.Handle, Is.Not.EqualTo(IntPtr.Zero),
                 "the surface was released while the render thread was blocked, so a finalizer released it on its own thread");
         }
@@ -106,11 +108,12 @@ public class RenderTargetThreadAffinityTests
             "the queued release should still run once the render thread drains it");
     }
 
-    // Out of the test's frame, so that nothing on its stack keeps the target alive.
+    // Out of the caller's frame, so that nothing on its stack keeps the target alive.
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference<SKSurface> Abandon()
     {
-        CreateOnRenderThread(out SKSurface surface);
+        var surface = SKSurface.CreateNull(4, 4);
+        _ = new ProbeRenderTarget(surface);
         return new WeakReference<SKSurface>(surface, trackResurrection: true);
     }
 
