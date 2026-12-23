@@ -8,8 +8,9 @@ namespace Beutl.Html.Tests;
 
 /// <summary>
 /// An animated GIF, WebP or APNG in an <c>&lt;img&gt;</c> shows the picture of the time of the frame, counted from the start of the clip that
-/// holds the image and not by the browser's clock (#5982). The page says what its pictures hold; a frame is read back as the letters of the
-/// colors that its pictures show, from left to right.
+/// holds the image and not by the browser's clock (#5982), a start that follows another clip or counts inside a nested composition included
+/// (#6016). The page says what its pictures hold; a frame is read back as the letters of the colors that its pictures show, from left to
+/// right.
 /// </summary>
 [TestFixture]
 [NonParallelizable]
@@ -39,12 +40,13 @@ public class HtmlPictureTimeCefTests
         await using HtmlPage page = await OpenAsync(variablesJson: null);
 
         // The pictures: a GIF, the same GIF in a clip that starts at 1 s, a WebP in a clip that starts at 0.5 s, an APNG that is itself a
-        // clip that starts at 0.2 s, a data: GIF, a still PNG and a GIF whose pictures ask for no time. The times go on and go back, onto
-        // the edges of pictures and past the last round of a file.
+        // clip that starts at 0.2 s, a data: GIF, a still PNG, a GIF whose pictures ask for no time, the GIF in a clip that follows another
+        // (1.1 s) and the GIF in a clip of a nested composition (1.5 s). The times go on and go back, onto the edges of pictures and past
+        // the last round of a file.
         foreach ((double time, string shown) in new[]
                  {
-                     (0.05, "RRRGWAR"), (1.25, "YGGBWAR"), (0.15, "GRRGCAG"), (0.85, "RRRBWAB"), (3.0, "MMBGWAR"), (0.0, "RRRGWAR"),
-                     (0.45, "YRRBWAG"), (2.0, "MGBGWAB"), (1.65, "MYBGWAG"), (0.35, "BRRBCAR"), (100.0, "MMBRWAG"),
+                     (0.05, "RRRGWARRR"), (1.25, "YGGBWARGR"), (0.15, "GRRGCAGRR"), (0.85, "RRRBWABRR"), (3.0, "MMBGWARMM"), (0.0, "RRRGWARRR"),
+                     (0.45, "YRRBWAGRR"), (2.0, "MGBGWABGY"), (1.65, "MYBGWAGYG"), (0.35, "BRRBCARRR"), (100.0, "MMBRWAGMM"),
                  })
         {
             using HtmlPageFrame frame = await page.RenderAsync(time);
