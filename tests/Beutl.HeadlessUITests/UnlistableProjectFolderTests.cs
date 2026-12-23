@@ -13,7 +13,7 @@ public sealed class UnlistableProjectFolderTests
     {
         string parent = Path.Combine(TestShell.NewWorkspace($"unlistable-{Guid.NewGuid():N}"), "parent");
         string file = TwoMainWindows.WriteProject("inside", Path.Combine(parent, "inside"));
-        var editors = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices);
+        var editors = new EditorService(TestShell.Extensions, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         if (!OperatingSystem.IsWindows())
         {
             UnixFileMode mode = File.GetUnixFileMode(parent);

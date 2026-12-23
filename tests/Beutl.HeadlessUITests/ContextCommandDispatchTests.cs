@@ -156,7 +156,7 @@ public class ContextCommandDispatchTests
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
-        var editorService = new EditorService(extensionProvider, TestShell.MainViewModel.AppServices);
+        var editorService = new EditorService(extensionProvider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         var service = new CommandPaletteService(
             manager,
             new FixedHandlerProvider(handler),

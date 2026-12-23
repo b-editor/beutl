@@ -94,7 +94,7 @@ public class CommandPaletteViewLayoutTests
         var extension = new SearchExtension();
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         provider.AddExtensions(-45009, [extension]);
-        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices);
+        var editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions);
         var manager = new ContextCommandManager(new ContextCommandSettingsStore(), new NotificationService());
         manager.Register(extension);
         var handler = new Handler(async execution =>

@@ -331,7 +331,7 @@ public sealed class AgentHostMediaToolsTests
             : type == typeof(DecoderRegistry) ? decoders
             : type == typeof(GlobalConfiguration) ? config
             : TestShell.MainViewModel.AppServices.GetService(type));
-        var editor = new EditorService(TestShell.MainViewModel.ExtensionProvider, services.Object);
+        var editor = new EditorService(TestShell.MainViewModel.ExtensionProvider, services.Object, TestShell.Sessions);
         ProxyGeneratorRegistry.Register(factory);
         try
         {

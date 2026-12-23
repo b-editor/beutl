@@ -741,7 +741,7 @@ public sealed class AgentHostStoreToolsTests
         var app = new BeutlApiApplication(new HttpClient(store, disposeHandler: false), provider,
             TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
         AiTestSupport.SetAuthenticatedUser(app, FakeDeveloperStore.User);
-        editor = new EditorService(provider, TestShell.MainViewModel.AppServices) { ApiApplication = app };
+        editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app };
         return app;
     }
 
