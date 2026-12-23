@@ -38,7 +38,8 @@ internal readonly record struct HtmlClipNeighbor(double Start, double End, int L
 /// A sound goes on the next free layer, and moves nothing. A clip that is seen goes on either side of the sounds of the others.
 /// </para>
 /// <para>
-/// What is locked stays. A layer with nothing but locked sounds is passed by what goes higher, and anything else that is locked leaves no room.
+/// What is locked stays. A locked layer on which nothing is seen, as it has only sounds or nothing at all, is passed by what goes higher.
+/// Anything else that is locked leaves no room.
 /// </para>
 /// </remarks>
 /// <param name="Clips">The layers of the clips that did not stay, by key.</param>
@@ -122,7 +123,7 @@ internal sealed record HtmlLayerRoom(
             .ToDictionary(layer => layer);
 
         // The layers that stay and have no element that is seen.
-        private readonly HashSet<int> _heldSounds = [.. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))];
+        private readonly HashSet<int> _heldUnseen = [.. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))];
 
         public Dictionary<string, int> Moved
             => _places.Where(place => place.IsSet && !place.Move.Stays)
@@ -238,7 +239,7 @@ internal sealed record HtmlLayerRoom(
 
         // Whether what goes higher passes the layer: it stays, and nothing on it is seen, so that the picture is the same.
         private bool IsPassed(int layer)
-            => _heldSounds.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
+            => _heldUnseen.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
 
         // Moves what is on the layer, and on the ones above it up to the first that holds nothing, one layer higher.
         private bool TryPutIn(int layer)

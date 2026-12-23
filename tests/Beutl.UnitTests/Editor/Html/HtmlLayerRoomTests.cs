@@ -167,7 +167,7 @@ public sealed class HtmlLayerRoomTests
     }
 
     [Test]
-    public void A_logo_passes_locked_sounds_above_it_to_make_room()
+    public void A_logo_passes_locked_layers_above_it_on_which_nothing_is_seen()
     {
         using (Assert.EnterMultipleScope())
         {
@@ -177,6 +177,9 @@ public sealed class HtmlLayerRoomTests
             Assert.That(
                 Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(4, sound: true), Other(5)], held: [4, 5])), Is.EqualTo("clip 1 blocked"),
                 "the picture over the sounds is locked as well");
+            Assert.That(
+                Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(5)], taken: [4], locked: [4])), Is.EqualTo("clip 1 on 3, 3 to 5, 5 to 6"),
+                "the locked layer is empty");
             Assert.That(
                 Describe(Make([On(2, 0), To(3, 1)], [Other(3), Other(4, sound: true)])), Is.EqualTo("clip 1 on 3, 3 to 4, 4 to 5"),
                 "sounds that are not locked keep their place after the logo");
