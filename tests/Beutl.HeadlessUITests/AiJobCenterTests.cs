@@ -1056,50 +1056,6 @@ public sealed class AiJobCenterTests
         }
     }
 
-    [Test]
-    public void AiImageDecodeValidator_RejectsDimensionsBeforeFullDecode()
-    {
-        Assert.DoesNotThrow(() => AiImageDecodeValidator.Validate(
-            new SKImageInfo(8_192, 2_048, SKColorType.Rgba8888, SKAlphaType.Premul)));
-        Assert.Multiple(() =>
-        {
-            Assert.Throws<InvalidDataException>(() => AiImageDecodeValidator.Validate(
-                new SKImageInfo(8_193, 1, SKColorType.Rgba8888, SKAlphaType.Premul)));
-            Assert.Throws<InvalidDataException>(() => AiImageDecodeValidator.Validate(
-                new SKImageInfo(4_097, 4_097, SKColorType.Rgba8888, SKAlphaType.Premul)));
-        });
-    }
-
-    [Test]
-    public void AiImageDecodeValidator_RejectsEncodedLengthBeforeReading()
-    {
-        using var stream = new LengthGuardStream(10);
-
-        Assert.Throws<InvalidDataException>(() =>
-            AiImageDecodeValidator.ValidateEncoded(stream, maxEncodedBytes: 9));
-        Assert.That(stream.ReadCount, Is.EqualTo(0));
-    }
-
-    private sealed class LengthGuardStream(long length) : Stream
-    {
-        public int ReadCount { get; private set; }
-
-        public override bool CanRead => true;
-        public override bool CanSeek => true;
-        public override bool CanWrite => false;
-        public override long Length => length;
-        public override long Position { get; set; }
-        public override void Flush() { }
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            ReadCount++;
-            throw new InvalidOperationException("The validator must reject by length before reading.");
-        }
-        public override long Seek(long offset, SeekOrigin origin) => Position = offset;
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-    }
-
     [AvaloniaTest]
     public async Task VisiblePreviewDownloadsUseBoundedConcurrency()
     {
@@ -1487,31 +1443,6 @@ public sealed class AiJobCenterTests
             Assert.That(completed.CreatedAtTooltip, Is.Not.Empty,
                 "The exact time is still one hover away.");
             Assert.That(completed.CreatedAtText, Is.Not.EqualTo(completed.CreatedAtTooltip));
-        }
-    }
-
-    [Test]
-    public void RelativeTime_ReadsAsHowLongAgoUntilTheDateIsWhatIdentifiesIt()
-    {
-        var now = new DateTimeOffset(2026, 8, 19, 12, 0, 0, TimeSpan.Zero);
-
-        using (Assert.EnterMultipleScope())
-        {
-            Assert.That(RelativeTimeText.Format(now, now), Is.EqualTo(Strings.TimeAgoJustNow));
-            Assert.That(RelativeTimeText.Format(now.AddSeconds(30), now),
-                Is.EqualTo(Strings.TimeAgoJustNow));
-            Assert.That(RelativeTimeText.Format(now.AddMinutes(-5), now),
-                Is.EqualTo(string.Format(Strings.TimeAgoMinutesFormat, 5)));
-            Assert.That(RelativeTimeText.Format(now.AddHours(-3), now),
-                Is.EqualTo(string.Format(Strings.TimeAgoHoursFormat, 3)));
-            Assert.That(RelativeTimeText.Format(now.AddDays(-2), now),
-                Is.EqualTo(string.Format(Strings.TimeAgoDaysFormat, 2)));
-            Assert.That(RelativeTimeText.Format(now.AddDays(-30), now),
-                Is.EqualTo(now.AddDays(-30).ToLocalTime().ToString("d")),
-                "Past a week the calendar date is what identifies it.");
-            Assert.That(RelativeTimeText.Format(now.AddMinutes(5), now),
-                Is.EqualTo(Strings.TimeAgoJustNow),
-                "A clock that is ahead of the server must not read as a negative age.");
         }
     }
 

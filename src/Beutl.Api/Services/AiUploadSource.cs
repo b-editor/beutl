@@ -57,7 +57,7 @@ public sealed class AiUploadSource
         long length = new FileInfo(fullPath).Length;
         return new AiUploadSource(
             fileName,
-            AiMediaTypes.Get(fullPath),
+            FileMediaTypes.Get(fullPath),
             cancellationToken =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -83,7 +83,7 @@ public sealed class AiUploadSource
     /// bytes that actually go out.
     /// </remarks>
     public static AiUploadSource FromBytes(string fileName, ReadOnlyMemory<byte> bytes)
-        => FromBytes(fileName, AiMediaTypes.Get(fileName), bytes);
+        => FromBytes(fileName, FileMediaTypes.Get(fileName), bytes);
 
     public static AiUploadSource FromBytes(
         string fileName,

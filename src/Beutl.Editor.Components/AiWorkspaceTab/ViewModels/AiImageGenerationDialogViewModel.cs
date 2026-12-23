@@ -641,7 +641,7 @@ internal sealed partial class AiImageGenerationDialogViewModel : IDisposable, IA
         try
         {
             using var stream = new MemoryStream(preview.Bytes.ToArray(), writable: false);
-            AiImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
+            ImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
             image = Ref<Bitmap>.Create(Bitmap.FromStream(stream));
         }
         catch (Exception ex)

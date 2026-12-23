@@ -24,7 +24,7 @@ internal static class AiRequestRules
     {
         (int expandedWidth, int expandedHeight, int horizontal, int vertical) =
             AiImageEditTasks.GetOutpaintDimensions(sourceWidth, sourceHeight, expansionPercent);
-        AiImageDecodeValidator.ValidateDimensions(expandedWidth, expandedHeight);
+        ImageDecodeValidator.ValidateDimensions(expandedWidth, expandedHeight);
         return (expandedWidth, expandedHeight, horizontal, vertical);
     }
 

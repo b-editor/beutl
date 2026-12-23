@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -102,7 +103,7 @@ public sealed partial class AiJobCenterViewModel
         using SKCodec codec = SKCodec.Create(encodedContent)
             ?? throw new InvalidDataException("Failed to inspect the AI preview image.");
         SKImageInfo sourceInfo = codec.Info;
-        AiImageDecodeValidator.Validate(sourceInfo);
+        ImageDecodeValidator.Validate(sourceInfo);
 
         const int maxDimension = 512;
         double scale = Math.Min(1d, Math.Min(

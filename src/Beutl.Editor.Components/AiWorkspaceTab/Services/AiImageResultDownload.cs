@@ -1,4 +1,5 @@
 ﻿using Beutl.Api.Services;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -40,7 +41,7 @@ internal static class AiImageResultDownload
             await content.CopyToAsync(contentUri, stream, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             stream.Position = 0;
-            AiImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
+            ImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
             stream.Position = 0;
             return stream;
         }

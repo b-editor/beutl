@@ -1,9 +1,9 @@
 ﻿using Beutl.Media;
 using SkiaSharp;
 
-namespace Beutl.Editor.Services.AI;
+namespace Beutl.Editor.Services;
 
-internal static class AiImageDecodeValidator
+internal static class ImageDecodeValidator
 {
     internal const int MaxDimension = 8_192;
     internal const long MaxPixels = 16_777_216;
@@ -14,17 +14,17 @@ internal static class AiImageDecodeValidator
         if (maxEncodedBytes < 0)
             throw new ArgumentOutOfRangeException(nameof(maxEncodedBytes));
         if (!encoded.CanSeek)
-            throw new InvalidDataException("AI image data must be seekable before decoding.");
+            throw new InvalidDataException("Image data must be seekable before decoding.");
 
         long origin = encoded.Position;
         try
         {
             if (encoded.Length - origin > maxEncodedBytes)
-                throw new InvalidDataException("The AI image is too large.");
+                throw new InvalidDataException("The image is too large.");
             using SKData data = SKData.Create(encoded)
-                ?? throw new InvalidDataException("Failed to inspect the AI image.");
+                ?? throw new InvalidDataException("Failed to inspect the image.");
             using SKCodec codec = SKCodec.Create(data)
-                ?? throw new InvalidDataException("Failed to inspect the AI image.");
+                ?? throw new InvalidDataException("Failed to inspect the image.");
             Validate(codec.Info);
             return (codec.Info.Width, codec.Info.Height);
         }
@@ -60,7 +60,7 @@ internal static class AiImageDecodeValidator
             || width > MaxDimension || height > MaxDimension
             || (long)width * height > MaxPixels)
         {
-            throw new InvalidDataException("The AI image dimensions are unsupported.");
+            throw new InvalidDataException("The image dimensions are unsupported.");
         }
     }
 

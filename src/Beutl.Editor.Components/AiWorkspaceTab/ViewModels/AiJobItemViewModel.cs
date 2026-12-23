@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Services.AI;
 using Beutl.Logging;
 using Beutl.Media;

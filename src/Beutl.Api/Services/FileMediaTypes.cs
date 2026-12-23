@@ -1,6 +1,6 @@
 ﻿namespace Beutl.Api.Services;
 
-internal static class AiMediaTypes
+internal static class FileMediaTypes
 {
     public static string Get(string filePath)
     {

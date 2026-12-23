@@ -1,5 +1,4 @@
 ﻿using Beutl.Editor;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.IO;
 using Beutl.Logging;
 using Beutl.ProjectSystem;
@@ -22,6 +21,10 @@ internal static class UnsavedSceneStorage
 
     public static string GetElementDirectory(Guid sceneId)
         => Path.Combine(GetDirectory(sceneId), "elements");
+
+    // Where saving an unsaved scene moves the files it owns, beside the scene file.
+    public static string GetResourceDirectoryIn(string sceneDirectory)
+        => Path.Combine(sceneDirectory, "resources", "ai");
 
     public static void Cleanup(Guid sceneId)
     {
@@ -116,7 +119,7 @@ internal static class UnsavedSceneStorage
                     }
                     catch (Exception ex)
                     {
-                        s_logger.LogWarning(ex, "Failed to restore an AI resource URI after save failed.");
+                        s_logger.LogWarning(ex, "Failed to restore a resource URI after save failed.");
                     }
                 }
             }
@@ -171,7 +174,7 @@ internal static class UnsavedSceneStorage
             FilePathComparison.ResolutionContext paths,
             string ownedRoot)
         {
-            string destinationDirectory = AiResultImporter.GetResourceDirectoryIn(
+            string destinationDirectory = GetResourceDirectoryIn(
                 Path.GetDirectoryName(sceneUri.LocalPath)!);
             var groups = new Dictionary<string, List<(IFileSource Source, Uri Original)>>(StringComparer.Ordinal);
             var seen = new HashSet<IFileSource>(ReferenceEqualityComparer.Instance);

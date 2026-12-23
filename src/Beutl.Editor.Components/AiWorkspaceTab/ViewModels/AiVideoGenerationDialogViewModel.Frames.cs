@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -139,7 +140,7 @@ internal sealed partial class AiVideoGenerationDialogViewModel
             try
             {
                 preview = Ref<Bitmap>.Create(
-                    AiImageDecodeValidator.LoadValidatedBitmap(path, AiRequestLimits.MaxFrameUploadBytes));
+                    ImageDecodeValidator.LoadValidatedBitmap(path, AiRequestLimits.MaxFrameUploadBytes));
             }
             catch (Exception ex)
             {

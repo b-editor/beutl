@@ -7,6 +7,7 @@ using Beutl.AgentToolkit.Sessions;
 using Beutl.AgentToolkit.Tools;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics;
 using Beutl.Media;
@@ -790,7 +791,7 @@ internal sealed class AgentHostAiTools(
         {
             // Size and dimensions are checked before decoding, as the AI dialogs check them, so a
             // small file that would decode to a huge picture is refused unread.
-            using Bitmap bitmap = AiImageDecodeValidator.LoadValidatedBitmap(full, maxBytes);
+            using Bitmap bitmap = ImageDecodeValidator.LoadValidatedBitmap(full, maxBytes);
             using var stream = new MemoryStream();
             if (!bitmap.Save(stream, EncodedImageFormat.Png))
                 throw new ReconcileException(new ToolError(ErrorCode.MediaUnsupported, $"'{path}' could not be read as a picture.", target));
@@ -800,7 +801,7 @@ internal sealed class AgentHostAiTools(
         {
             throw new ReconcileException(new ToolError(
                 ErrorCode.MediaUnsupported,
-                $"'{path}' is not a picture the AI service accepts: it must be a readable image of at most {maxBytes / (1024 * 1024)} MB and {AiImageDecodeValidator.MaxDimension} pixels a side.",
+                $"'{path}' is not a picture the AI service accepts: it must be a readable image of at most {maxBytes / (1024 * 1024)} MB and {ImageDecodeValidator.MaxDimension} pixels a side.",
                 target));
         }
         catch (Exception ex) when (ex is IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)

@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Graphics;
 using Beutl.Language;
@@ -986,7 +987,7 @@ internal sealed class AiGenerativeNodeExecutor(
         try
         {
             using var stream = new MemoryStream(preview.Bytes.ToArray(), writable: false);
-            AiImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
+            ImageDecodeValidator.ValidateEncoded(stream, AiRequestLimits.MaxImageUploadBytes);
             progress.Report(new GenerativeProgress(null, Ref<Bitmap>.Create(Bitmap.FromStream(stream))));
         }
         catch (Exception ex)

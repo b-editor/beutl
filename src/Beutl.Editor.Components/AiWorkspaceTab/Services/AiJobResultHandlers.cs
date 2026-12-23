@@ -217,7 +217,7 @@ internal sealed class ImageAiJobResultCapabilities(Func<string> getDisplayName)
             checked((int)AiRequestLimits.MaxImageUploadBytes));
         await context.CopyContentToAsync(job.ContentUri!, content, cancellationToken);
         content.Position = 0;
-        AiImageDecodeValidator.ValidateEncoded(content, AiRequestLimits.MaxImageUploadBytes);
+        ImageDecodeValidator.ValidateEncoded(content, AiRequestLimits.MaxImageUploadBytes);
         using Bitmap bitmap = Bitmap.FromStream(content);
 
         IAiJobResultEditorContext editor = context.Editor;

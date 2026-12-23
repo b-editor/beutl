@@ -490,7 +490,7 @@ internal sealed partial class AiImageEditDialogViewModel : IDisposable, IAsyncDi
             try
             {
                 // Validate before the path subscription releases the current previews.
-                using Bitmap validated = AiImageDecodeValidator.LoadValidatedBitmap(
+                using Bitmap validated = ImageDecodeValidator.LoadValidatedBitmap(
                     droppedPath,
                     AiRequestLimits.MaxImageUploadBytes);
             }
@@ -538,7 +538,7 @@ internal sealed partial class AiImageEditDialogViewModel : IDisposable, IAsyncDi
         try
         {
             OriginalImage.Value = Ref<Bitmap>.Create(
-                AiImageDecodeValidator.LoadValidatedBitmap(
+                ImageDecodeValidator.LoadValidatedBitmap(
                     filePath,
                     AiRequestLimits.MaxImageUploadBytes));
             SelectedComparisonMode.Value = ComparisonModes[1];
@@ -701,7 +701,7 @@ internal sealed partial class AiImageEditDialogViewModel : IDisposable, IAsyncDi
         if (expansionPercent is < 1 or > 100)
             throw new ArgumentOutOfRangeException(nameof(expansionPercent));
 
-        using Bitmap source = AiImageDecodeValidator.LoadValidatedBitmap(
+        using Bitmap source = ImageDecodeValidator.LoadValidatedBitmap(
             filePath,
             AiRequestLimits.MaxImageUploadBytes);
         (int expandedWidth, int expandedHeight, int horizontal, int vertical) =

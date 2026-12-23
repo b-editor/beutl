@@ -3,7 +3,6 @@ using Beutl.Agents;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Services;
-using Beutl.Editor.Services.AI;
 using Beutl.RemoteControl;
 using SkiaSharp;
 
@@ -156,7 +155,7 @@ internal sealed class RemoteThreadActions(IRemoteAgentHosts hosts, RemoteProject
             using var codec = SKCodec.Create(header);
             if (codec is null || codec.EncodedFormat != SKEncodedImageFormat.Jpeg)
                 return false;
-            AiImageDecodeValidator.Validate(codec.Info);
+            ImageDecodeValidator.Validate(codec.Info);
             using var imageStream = new MemoryStream(bytes, writable: false);
             using var bitmap = SKBitmap.Decode(imageStream);
             return bitmap is { Width: > 0, Height: > 0 };

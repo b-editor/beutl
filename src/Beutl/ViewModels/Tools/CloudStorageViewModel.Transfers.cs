@@ -249,7 +249,7 @@ internal sealed partial class CloudStorageViewModel : IFileBrowserStorageDropTar
             try
             {
                 var started = await RetryTransferAsync(() => _clients.SendAuthenticatedAsync((auth, ct) => _clients.Storage.StartUpload(auth,
-                    new { id = uploadId, name = file.Name, mimeType = AiMediaTypes.Get(file.Name), size = length }, ct), token, context.User), token);
+                    new { id = uploadId, name = file.Name, mimeType = FileMediaTypes.Get(file.Name), size = length }, ct), token, context.User), token);
                 int partSize = started.Value.PartSize;
                 if (started.Value.Id != uploadId || partSize is < 1 or > 16 * 1024 * 1024 || started.Value.PartCount != (length + partSize - 1) / partSize)
                     throw new InvalidDataException("Invalid multipart upload response.");

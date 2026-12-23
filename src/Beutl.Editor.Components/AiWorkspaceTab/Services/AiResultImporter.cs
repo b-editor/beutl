@@ -302,12 +302,8 @@ internal sealed class AiResultImporter
         string projectDirectory = scene.Uri?.LocalPath is { } scenePath
             ? Path.GetDirectoryName(scenePath)!
             : UnsavedSceneStorage.GetDirectory(scene.Id.Value);
-        return GetResourceDirectoryIn(projectDirectory);
+        return UnsavedSceneStorage.GetResourceDirectoryIn(projectDirectory);
     }
-
-    // Where AI results live beside a scene file; saving an unsaved scene moves them to the same place.
-    internal static string GetResourceDirectoryIn(string sceneDirectory)
-        => Path.Combine(sceneDirectory, "resources", "ai");
 
     private static string NormalizeVideoExtension(string extension)
     {

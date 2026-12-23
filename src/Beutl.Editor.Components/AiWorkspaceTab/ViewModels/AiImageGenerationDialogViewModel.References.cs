@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 using Beutl.Editor.Services.AI;
 using Beutl.Media;
 using Beutl.Media.Source;
@@ -228,7 +229,7 @@ internal sealed partial class AiImageGenerationDialogViewModel
 
             return new AiReferenceImageViewModel(
                 path,
-                Ref<Bitmap>.Create(AiImageDecodeValidator.LoadValidatedBitmap(
+                Ref<Bitmap>.Create(ImageDecodeValidator.LoadValidatedBitmap(
                     path,
                     AiRequestLimits.MaxImageUploadBytes)),
                 RemoveReferenceImage);
