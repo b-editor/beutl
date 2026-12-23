@@ -279,6 +279,7 @@ public sealed class AppUpdateControllerTests
             vm?.Cancel();
             release.TrySetResult();
             if (vm?.UpdateTask is { } task) await task;
+            view.DataContext = null;
             window.Close();
         }
     }

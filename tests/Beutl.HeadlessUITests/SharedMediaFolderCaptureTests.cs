@@ -597,6 +597,7 @@ public sealed class SharedMediaFolderCaptureTests
             {
                 missingWindow?.Close();
                 if (TestShell.Editor.Window == window) TestShell.Editor.Window = null;
+                view.DataContext = null;
                 window.Close();
             }
         }
@@ -676,6 +677,7 @@ public sealed class SharedMediaFolderCaptureTests
             finally
             {
                 if (TestShell.Editor.Window == window) TestShell.Editor.Window = null;
+                view.DataContext = null;
                 window.Close();
             }
         }
