@@ -2670,6 +2670,133 @@ public sealed class HtmlCompositionSyncTests
         Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((6, 10)));
     }
 
+    // ---------------------------------------------------------------- a clip that a person puts on another layer
+
+    // The badge is over the title, and plays on after the caption, which is over the title too, has ended.
+    private const string Titles = """
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+          <section id="background" class="clip" data-start="0" data-duration="10" data-track-index="0">Background</section>
+          <section id="title" class="clip" data-start="0" data-duration="6" data-track-index="2">Title</section>
+          <section id="badge" class="clip" data-start="4" data-duration="6" data-track-index="3">Badge</section>
+          <section id="caption" class="clip" data-start="0" data-duration="3" data-track-index="4">Caption</section>
+        </div>
+        """;
+
+    private (int Background, int Title, int Badge, int Caption) TitleLayers()
+        => (At("background").ZIndex.Value, At("title").ZIndex.Value, At("badge").ZIndex.Value, At("caption").ZIndex.Value);
+
+    // The file with a z-index of its own on some clips.
+    private static string Raise(string html, params (string Id, int ZIndex)[] clips)
+        => clips.Aggregate(html, (text, clip) => System.Text.RegularExpressions.Regex.Replace(
+            text, $"(<section id=\"{clip.Id}\"[^>]*)>", $"$1 style=\"z-index: {clip.ZIndex}\">"));
+
+    [Test]
+    public void A_clip_that_a_person_puts_under_another_does_not_send_that_one_over_a_third()
+    {
+        HtmlCompositionSync sync = PlaceStack(Titles);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 5)));
+        using var history = new HistoryHarness(_scene);
+        At("caption").ZIndex.Value = 2;
+        history.History.Commit();
+
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 2)), "nothing but the caption is on another layer");
+            Assert.That(
+                Text, Is.EqualTo(Raise(Edit(Titles, "data-track-index=\"4\"", "data-track-index=\"1\""), ("title", 1), ("badge", 1))),
+                "the title goes over the caption, and the badge over the title");
+        }
+
+        history.History.Undo();
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 5)));
+            Assert.That(Text, Is.EqualTo(Raise(Titles, ("title", 1), ("badge", 1), ("caption", 1))));
+        }
+    }
+
+    [Test]
+    public void The_clips_over_one_that_a_person_moves_stay_on_layers_that_the_file_would_not_give_them()
+    {
+        string page = System.Text.RegularExpressions.Regex.Replace(Titles, " data-track-index=\"\\d\"", string.Empty);
+        const string lines = """<section id="one" class="clip" data-start="0" data-duration="10">1</section><section id="two" class="clip" data-start="0" data-duration="10">2</section>""";
+        HtmlCompositionSync sync = PlaceStack(Edit(page, "<section id=\"title\"", lines + "<section id=\"title\""));
+        File.WriteAllText(_file, page);
+        sync.Reconcile(_file);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 5)), "the two clips under the title are gone, and nothing has moved");
+
+        At("caption").ZIndex.Value = 2;
+        sync.Flush();
+
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)));
+        SaveAndReload();
+        Follow();
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)), "after the project was opened again too");
+    }
+
+    [Test]
+    public void The_place_that_the_file_gives_a_clip_is_read_though_a_person_has_just_put_another_under_it()
+    {
+        string page = Raise(Titles, ("title", 3));
+        HtmlCompositionSync sync = PlaceStack(page);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 6, 4, 5)));
+        // An agent puts the title back under the badge, which has not been read when the move is written.
+        File.WriteAllText(_file, Titles);
+        At("caption").ZIndex.Value = 2;
+
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 2)));
+            Assert.That(Text, Is.EqualTo(Raise(Edit(Titles, "data-track-index=\"4\"", "data-track-index=\"1\""), ("title", 1), ("badge", 1))));
+        }
+    }
+
+    [Test]
+    public void A_locked_clip_over_one_that_a_person_moves_stays_on_its_layer_after_it_is_unlocked()
+    {
+        string page = System.Text.RegularExpressions.Regex.Replace(Titles, " data-track-index=\"\\d\"", string.Empty);
+        const string lines = """<section id="one" class="clip" data-start="0" data-duration="10">1</section><section id="two" class="clip" data-start="0" data-duration="10">2</section>""";
+        HtmlCompositionSync sync = PlaceStack(Edit(page, "<section id=\"title\"", lines + "<section id=\"title\""));
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, page);
+        sync.Reconcile(_file);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 5)));
+
+        At("caption").ZIndex.Value = 2;
+        sync.Flush();
+        At("title").IsLocked.Value = false;
+        sync.ReconcileAll();
+
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)));
+    }
+
+    [Test]
+    public void A_sound_is_neither_over_nor_under_the_clips_that_a_person_moves()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)));
+
+        // The title stays over both scenes, but goes under the sound, and the sound goes under everything after that.
+        At("one").ZIndex.Value = 7;
+        At("two").ZIndex.Value = 7;
+        At("title").ZIndex.Value = 8;
+        sync.Flush();
+        string moved = Edit(Stack.Replace("data-track-index=\"1\"", "data-track-index=\"6\"", StringComparison.Ordinal), "data-track-index=\"2\"", "data-track-index=\"7\"");
+        Assert.That(Text, Is.EqualTo(moved));
+
+        At("music").ZIndex.Value = 1;
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Edit(moved, "data-track-index=\"9\"", "data-track-index=\"0\"")));
+            Assert.That(StackLayers(), Is.EqualTo((1, 7, 7, 8)));
+        }
+    }
+
     // ---------------------------------------------------------------- room for the clips among the elements of a person
 
     // An element of a person's own, for as long as the composition lasts.

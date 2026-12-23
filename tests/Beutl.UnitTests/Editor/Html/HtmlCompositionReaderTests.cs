@@ -470,4 +470,83 @@ public sealed class HtmlCompositionReaderTests
             }
         }
     }
+
+    [Test]
+    public void However_clips_are_moved_on_the_timeline_the_page_paints_them_there_and_the_others_in_the_order_that_they_had()
+    {
+        var random = new Random(6135);
+        HtmlClipLayerInput Clip(int order)
+        {
+            double start = random.Next(12) / 2d;
+            return new HtmlClipLayerInput(
+                order.ToString(), start, start + (random.Next(1, 7) / 2d), random.Next(3) == 0 ? random.Next(-2, 3) : null, order, random.Next(3) == 0 ? null : random.Next(6));
+        }
+
+        static bool PaintsOver(HtmlClipLayerInput a, HtmlClipLayerInput b) => HtmlClipLayers.PaintOrder.Compare(a, b) > 0;
+        int raises = 0, circles = 0;
+        for (int round = 0; round < 300; round++)
+        {
+            HtmlClipLayerInput[] file = [.. Enumerable.Range(0, 7).Select(Clip)];
+            Dictionary<string, int> layers = HtmlClipLayers.Assign(file).ToDictionary();
+            // In some rounds the timeline has no element for one of the clips, or has not taken the last z-index of one yet.
+            string? missing = random.Next(3) == 0 ? file[random.Next(file.Length)].Key : null;
+            for (int edit = 0; edit < 8; edit++)
+            {
+                if (random.Next(4) == 0)
+                {
+                    int index = random.Next(file.Length);
+                    file[index] = file[index] with { ZIndex = random.Next(-2, 3) };
+                }
+
+                HashSet<string> moved = [.. Enumerable.Range(0, random.Next(1, 4)).Select(_ => file[random.Next(file.Length)].Key).Where(key => key != missing)];
+                foreach (string key in moved)
+                {
+                    layers[key] = random.Next(1, 10);
+                }
+
+                HtmlStackedClip[] clips = [.. file.Select(clip => new HtmlStackedClip(clip, clip.Key == missing ? null : layers[clip.Key], moved.Contains(clip.Key)))];
+                bool IsOver(HtmlStackedClip a, HtmlStackedClip b)
+                    => HtmlClipLayers.Overlaps(a.Clip, b.Clip) && (a.IsMoved || b.IsMoved ? a.Layer > b.Layer : PaintsOver(a.Clip, b.Clip));
+                HtmlStackedClip[] circle = clips;
+                while (circle.Where(a => circle.Any(b => IsOver(a, b))).ToArray() is var rest && rest.Length < circle.Length)
+                {
+                    circle = rest;
+                }
+
+                IReadOnlyDictionary<string, int> found = HtmlClipLayers.FindZIndexes(clips);
+
+                HtmlClipLayerInput After(HtmlClipLayerInput clip) => found.TryGetValue(clip.Key, out int z) ? clip with { ZIndex = z } : clip;
+                string state = $"round {round}, edit {edit}\n{string.Join("\n", clips)}\n{string.Join(", ", found)}";
+                foreach (HtmlStackedClip a in clips)
+                {
+                    foreach (HtmlStackedClip b in clips.Where(b => IsOver(a, b) && (a.IsMoved || b.IsMoved || circle.Length == 0)))
+                    {
+                        Assert.That(PaintsOver(After(a.Clip), After(b.Clip)), Is.True, $"{a.Clip.Key} is over {b.Clip.Key}: {state}");
+                    }
+
+                    Assert.That(found.GetValueOrDefault(a.Clip.Key, int.MaxValue), Is.Not.EqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is said to need another one: {state}");
+                    if (!a.IsMoved)
+                    {
+                        Assert.That(After(a.Clip).ZIndex ?? 0, Is.GreaterThanOrEqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is raised, if anything: {state}");
+                    }
+                }
+
+                if (circle.Length == 0)
+                {
+                    Assert.That(HtmlClipLayers.FindZIndexes([.. clips.Select(clip => clip with { Clip = After(clip.Clip) })]), Is.Empty, $"nothing is left to do: {state}");
+                    if (!clips.Any(a => clips.Any(b => IsOver(a, b) && !PaintsOver(a.Clip, b.Clip))))
+                    {
+                        Assert.That(found, Is.Empty, $"nothing was to do: {state}");
+                    }
+                }
+
+                raises += found.Keys.Count(key => !moved.Contains(key));
+                circles += circle.Length > 0 ? 1 : 0;
+                file = [.. file.Select(After)];
+            }
+        }
+
+        Assert.That(raises, Is.GreaterThan(100));
+        Assert.That(circles, Is.GreaterThan(20));
+    }
 }

@@ -427,6 +427,52 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_clip_that_is_put_under_another_on_the_timeline_is_the_only_one_that_moves_and_one_undo_puts_it_back()
+    {
+        // The badge is over the title, and plays on after the caption, which is over the title too, has ended.
+        File.WriteAllText(_file, """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="480">
+              <section id="background" class="clip" data-start="0" data-duration="10" data-track-index="0">Background</section>
+              <section id="title" class="clip" data-start="0" data-duration="6" data-track-index="2">Title</section>
+              <section id="badge" class="clip" data-start="4" data-duration="6" data-track-index="3">Badge</section>
+              <section id="caption" class="clip" data-start="0" data-duration="3" data-track-index="4">Caption</section>
+            </div>
+            """);
+        EditViewModel editor = await OpenAsync("html-put-under");
+        (int Title, int Badge, int Caption) Layers()
+            => (Named(editor, "title").ZIndex.Value, Named(editor, "badge").ZIndex.Value, Named(editor, "caption").ZIndex.Value);
+        Assert.That(Layers(), Is.EqualTo((3, 4, 5)));
+        TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
+        model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
+        var view = new TimelineTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "put-under-before");
+
+            // The file is written a moment after the move, and read again at once.
+            Named(editor, "caption").ZIndex.Value = 2;
+            editor.HistoryManager.Commit();
+            await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"3\" data-track-index=\"1\""));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "put-under-after");
+            Assert.That(Layers(), Is.EqualTo((3, 4, 2)));
+
+            editor.HistoryManager.Undo();
+            await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"3\" data-track-index=\"4\""));
+            Assert.That(Layers(), Is.EqualTo((3, 4, 5)));
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task The_timeline_shows_the_elements_of_a_composition_before_and_after_an_agent_changed_its_file()
     {
         EditViewModel editor = await OpenAsync("html-reload-timeline");
