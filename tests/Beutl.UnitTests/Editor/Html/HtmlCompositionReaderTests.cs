@@ -409,4 +409,52 @@ public sealed class HtmlCompositionReaderTests
         Assert.That(layers["v#audio"], Is.EqualTo(2));
         Assert.That(layers["w"], Is.EqualTo(1));
     }
+
+    [Test]
+    public void However_a_file_changes_the_clips_that_play_together_are_in_paint_order_and_no_other_clip_moves()
+    {
+        var random = new Random(6098);
+        HtmlClipLayerInput Clip(int order) => new(
+            order.ToString(), random.Next(12) / 2d, 0, random.Next(3) == 0 ? random.Next(-2, 3) : null, order, random.Next(3) == 0 ? null : random.Next(6));
+        HtmlClipLayerInput Timed(HtmlClipLayerInput clip) => clip with { End = clip.Start + (random.Next(1, 7) / 2d) };
+        bool InWay(HtmlPlacedClip a, HtmlPlacedClip b)
+        {
+            if (!HtmlClipLayers.Overlaps(a.Clip, b.Clip) || a.Layer == b.Layer) return a.Layer == b.Layer && HtmlClipLayers.Overlaps(a.Clip, b.Clip);
+            bool under = (a.Clip.ZIndex ?? 0, a.Clip.Order).CompareTo((b.Clip.ZIndex ?? 0, b.Clip.Order)) < 0;
+            return !a.IsSound && !b.IsSound && under != a.Layer < b.Layer;
+        }
+
+        for (int round = 0; round < 200; round++)
+        {
+            HtmlClipLayerInput[] file = [.. Enumerable.Range(0, 7).Select(i => Timed(Clip(i)))];
+            IReadOnlyDictionary<string, int> first = HtmlClipLayers.Assign(file);
+            HtmlPlacedClip[] placed = [.. file.Select((clip, i) => new HtmlPlacedClip(clip, first[clip.Key], i % 4 == 0, HtmlClipReading.Same))];
+            for (int edit = 0; edit < 10; edit++)
+            {
+                int index = random.Next(placed.Length);
+                HtmlPlacedClip changed = placed[index];
+                HtmlClipLayerInput another = Timed(Clip(index));
+                placed = [.. placed.Select(clip => clip with { Reading = HtmlClipReading.Same })];
+                placed[index] = random.Next(2) == 0
+                    ? changed with { Clip = changed.Clip with { Start = another.Start, End = another.End }, Reading = HtmlClipReading.Retimed }
+                    : changed with { Clip = changed.Clip with { ZIndex = another.ZIndex, TrackIndex = another.TrackIndex }, Reading = HtmlClipReading.Relayered };
+
+                IReadOnlyDictionary<string, int> moved = HtmlClipLayers.Rearrange(placed);
+
+                HtmlPlacedClip[] after = [.. placed.Select(clip => clip with { Layer = moved.GetValueOrDefault(clip.Clip.Key, clip.Layer) })];
+                string all = string.Join("\n", after);
+                foreach (HtmlPlacedClip a in after)
+                {
+                    Assert.That(after.Where(b => b.Clip.Key != a.Clip.Key && InWay(a, b)), Is.Empty, $"round {round}, edit {edit}: {a}\n{all}");
+                }
+
+                if (!placed.Any(b => b.Clip.Key != changed.Clip.Key && InWay(placed[index], b)) && placed[index].Reading == HtmlClipReading.Retimed)
+                {
+                    Assert.That(moved, Is.Empty, $"round {round}, edit {edit}: nothing was in the way\n{all}");
+                }
+
+                placed = after;
+            }
+        }
+    }
 }
