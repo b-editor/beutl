@@ -70,9 +70,6 @@
   <data name="None" xml:space="preserve">
     <value>Yok</value>
   </data>
-  <data name="OpenAiJobs" xml:space="preserve">
-    <value>Yapay zekâ işlerini aç</value>
-  </data>
   <data name="ConnectedServices" xml:space="preserve">
     <value>Bağlı hizmetler</value>
   </data>

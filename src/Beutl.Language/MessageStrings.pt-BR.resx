@@ -557,12 +557,6 @@ Deseja reiniciar o aplicativo?</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Feche os arquivos no editor antes de renomear ou excluir este item.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Não foi possível usar o resultado da transcrição. Tentar de novo mantém a mesma solicitação já paga. Você pode descartar este resultado para iniciar uma nova solicitação; a próxima transcrição pode ser cobrada novamente.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Descartar resultado inutilizável</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Excluir permanentemente a pasta deste projeto e tudo o que há nela? Isso não pode ser desfeito.</value>
   </data>

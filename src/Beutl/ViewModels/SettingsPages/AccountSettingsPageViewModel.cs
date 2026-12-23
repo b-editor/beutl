@@ -1,10 +1,6 @@
 ﻿using Beutl.Api;
 using Beutl.Api.Clients;
-using Beutl.Api.Objects;
-using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -25,36 +21,24 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
     private readonly LifetimeCancellationSource _lifetimeCts = new();
     private readonly BeutlApiApplication _clients;
     private readonly ReactivePropertySlim<CancellationTokenSource?> _cts = new();
-    private readonly IAiEntitlementService _entitlements;
-    private readonly IAiPlanCoordinator _aiPlanCoordinator;
-    private readonly object _entitlementsLoadGate = new();
-    private CancellationTokenSource? _entitlementsLoadCts;
-    private long _entitlementsLoadVersion;
     private bool _disposed;
 
-    public AccountSettingsPageViewModel(INotificationService notifications,
-        BeutlApiApplication clients,
-        IAiPlanCoordinator aiPlanCoordinator)
-        : this(notifications, clients, aiPlanCoordinator, null)
+    public AccountSettingsPageViewModel(INotificationService notifications, BeutlApiApplication clients)
+        : this(notifications, clients, null)
     {
     }
 
     // settingsSync is null when the home's sync files cannot be used; the section then says so.
+    // openUri replaces the browser in tests.
     internal AccountSettingsPageViewModel(INotificationService notifications,
         BeutlApiApplication clients,
-        IAiPlanCoordinator aiPlanCoordinator,
         SettingsSyncService? settingsSync,
-        RemoteControlService? remoteControl = null)
+        RemoteControlService? remoteControl = null,
+        Action<Uri>? openUri = null)
     {
         _notifications = notifications;
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
-        _aiPlanCoordinator = aiPlanCoordinator
-            ?? throw new ArgumentNullException(nameof(aiPlanCoordinator));
-        _entitlements = clients.GetResource<IAiEntitlementService>();
-        Usage = new AiUsageViewModel(_entitlements.Entitlements).DisposeWith(_disposables);
-        _clients.AuthenticatedUser
-            .Subscribe(HandleAuthenticatedUserChanged)
-            .DisposeWith(_disposables);
+        openUri ??= OpenWithShell;
 
         SigningIn = _cts.Select(x => x != null)
             .ToReadOnlyReactivePropertySlim()
@@ -104,54 +88,9 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
         SignOut.Subscribe(() => _clients.SignOut()).DisposeWith(_disposables);
 
         OpenAccountSettings = new();
-        OpenAccountSettings.Subscribe(_aiPlanCoordinator.OpenAccountSettings).DisposeWith(_disposables);
-
-        OpenAiPlan = new();
-        OpenAiPlan.Subscribe(_aiPlanCoordinator.OpenAiPlan).DisposeWith(_disposables);
-
-        IObservable<AiEntitlements?> currentEntitlements = _entitlements.Entitlements;
-
-        PlanName = currentEntitlements
-            .Select(x => string.Equals(x?.Plan, "pro", StringComparison.Ordinal)
-                ? SettingsStrings.AiPlan_Pro
-                : SettingsStrings.AiPlan_Free)
-            .ToReadOnlyReactivePropertySlim(SettingsStrings.AiPlan_Free)
-            .DisposeWith(_disposables);
-
-        SubscriptionStatus = currentEntitlements
-            // A portal cancellation keeps the status on "active" until the period
-            // ends, so the scheduled flag is what the user needs to see.
-            .Select(x => x is { CancelAtPeriodEnd: true }
-                ? SettingsStrings.AiPlan_SubscriptionStatus_CancelScheduled
-                : x?.SubscriptionStatus switch
-                {
-                    "active" => SettingsStrings.AiPlan_SubscriptionStatus_Active,
-                    "canceled" => SettingsStrings.AiPlan_SubscriptionStatus_Canceled,
-                    "incomplete_expired" or null => null,
-                    _ => SettingsStrings.AiPlan_SubscriptionStatus_ActionRequired,
-                })
-            .ToReadOnlyReactivePropertySlim<string?>()
-            .DisposeWith(_disposables);
-
-        CancelScheduledNotice = currentEntitlements
-            .Select(x => x is { CancelAtPeriodEnd: true, CurrentPeriodEnd: { } periodEnd }
-                ? string.Format(
-                    SettingsStrings.AiPlan_CancelScheduledNotice,
-                    periodEnd.ToLocalTime().ToString("d"))
-                : null)
-            .ToReadOnlyReactivePropertySlim<string?>()
-            .DisposeWith(_disposables);
-
-        HasCancelScheduledNotice = CancelScheduledNotice
-            .Select(notice => notice is not null)
-            .ToReadOnlyReactivePropertySlim(false)
-            .DisposeWith(_disposables);
-
-        AiPlanActionText = currentEntitlements
-            .Select(entitlements => IsManageableSubscription(entitlements?.SubscriptionStatus)
-                ? SettingsStrings.AiPlan_ManageAndTopUp
-                : SettingsStrings.AiPlan_JoinPro)
-            .ToReadOnlyReactivePropertySlim(SettingsStrings.AiPlan_JoinPro)
+        // The site this client talks to, so a build pointed at a local server opens that server's page.
+        OpenAccountSettings.Subscribe(() => openUri(
+                new Uri(new Uri(BeutlApiApplication.BaseUrl, UriKind.Absolute), "account/manage")))
             .DisposeWith(_disposables);
 
         Refresh = new AsyncReactiveCommand(IsLoading.Select(x => !x));
@@ -172,8 +111,6 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
                             await user.Profile.RefreshAsync(_lifetimeCts.Token);
                         }
                     }
-
-                    await LoadEntitlementsAsync();
                 }
                 catch (Exception ex)
                 {
@@ -213,79 +150,22 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
 
     public ReactiveCommand OpenAccountSettings { get; }
 
-    public ReactiveCommand OpenAiPlan { get; }
-
-    public ReadOnlyReactivePropertySlim<string> PlanName { get; }
-
-    public ReadOnlyReactivePropertySlim<string?> SubscriptionStatus { get; }
-
-    public ReadOnlyReactivePropertySlim<string?> CancelScheduledNotice { get; }
-
-    public ReadOnlyReactivePropertySlim<bool> HasCancelScheduledNotice { get; }
-
-    internal AiUsageViewModel Usage { get; }
-
     internal SettingsSyncSectionViewModel SettingsSync { get; }
 
     public RemoteControlSectionViewModel RemoteControl { get; }
-
-    public ReadOnlyReactivePropertySlim<string> AiPlanActionText { get; }
 
     public ReactivePropertySlim<bool> IsLoading { get; } = new();
 
     public AsyncReactiveCommand Refresh { get; }
 
-    // Called when the app regains focus. The UI coordinator only reports a pending
-    // reload after the plan page was opened, so returning from an unrelated
-    // window costs no request.
-    public void NotifyReturnedToApplication()
-    {
-        lock (_entitlementsLoadGate)
-        {
-            if (_disposed)
-                return;
-        }
-
-        _ = RefreshAfterExternalPlanChangeAsync();
-    }
-
-    private async Task RefreshAfterExternalPlanChangeAsync()
-    {
-        try
-        {
-            await _aiPlanCoordinator.RefreshIfPendingAsync(_lifetimeCts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to reload AI plan information.");
-        }
-    }
-
-    public ReactivePropertySlim<bool> IsAiPlanLoading { get; } = new(false);
-
-    public ReactivePropertySlim<string?> AiPlanError { get; } = new();
-
     public override void Dispose()
     {
-        CancellationTokenSource? entitlementLoad;
-        lock (_entitlementsLoadGate)
-        {
-            if (_disposed)
-                return;
+        if (_disposed)
+            return;
 
-            _disposed = true;
-            _entitlementsLoadVersion++;
-            entitlementLoad = _entitlementsLoadCts;
-            _entitlementsLoadCts = null;
-        }
-        CancelEntitlementLoad(entitlementLoad);
+        _disposed = true;
         _lifetimeCts.Cancel();
         _disposables.Dispose();
-        IsAiPlanLoading.Dispose();
-        AiPlanError.Dispose();
         _lifetimeCts.Dispose();
     }
 
@@ -325,119 +205,8 @@ public sealed class AccountSettingsPageViewModel : BasePageViewModel
         }
     }
 
-    private async Task LoadEntitlementsAsync()
+    private static void OpenWithShell(Uri uri)
     {
-        var authenticatedUser = _clients.AuthenticatedUser.Value;
-        if (authenticatedUser == null)
-            return;
-
-        CancellationTokenSource operationCts;
-        CancellationTokenSource? previousOperation;
-        long operationVersion;
-        lock (_entitlementsLoadGate)
-        {
-            if (_disposed)
-                return;
-
-            operationCts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
-            previousOperation = _entitlementsLoadCts;
-            _entitlementsLoadCts = operationCts;
-            operationVersion = ++_entitlementsLoadVersion;
-            IsAiPlanLoading.Value = true;
-            AiPlanError.Value = null;
-        }
-        CancelEntitlementLoad(previousOperation);
-        try
-        {
-            await _entitlements.RefreshAsync(operationCts.Token);
-        }
-        catch (OperationCanceledException) when (operationCts.IsCancellationRequested)
-        {
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load AI plan information.");
-            SetEntitlementLoadError(
-                authenticatedUser,
-                operationCts,
-                operationVersion);
-        }
-        finally
-        {
-            lock (_entitlementsLoadGate)
-            {
-                if (IsCurrentEntitlementLoad(
-                        authenticatedUser,
-                        operationCts,
-                        operationVersion))
-                {
-                    IsAiPlanLoading.Value = false;
-                    _entitlementsLoadCts = null;
-                }
-            }
-            operationCts.Dispose();
-        }
-    }
-
-    private void HandleAuthenticatedUserChanged(AuthenticatedUser? user)
-    {
-        CancellationTokenSource? previousOperation;
-        lock (_entitlementsLoadGate)
-        {
-            if (_disposed)
-                return;
-
-            _entitlementsLoadVersion++;
-            previousOperation = _entitlementsLoadCts;
-            _entitlementsLoadCts = null;
-            IsAiPlanLoading.Value = false;
-            AiPlanError.Value = null;
-        }
-        CancelEntitlementLoad(previousOperation);
-        if (user != null)
-        {
-            _ = LoadEntitlementsAsync();
-        }
-    }
-
-    private bool IsCurrentEntitlementLoad(
-        AuthenticatedUser authenticatedUser,
-        CancellationTokenSource operationCts,
-        long operationVersion)
-    {
-        return !_disposed
-            && operationVersion == _entitlementsLoadVersion
-            && ReferenceEquals(_entitlementsLoadCts, operationCts)
-            && ReferenceEquals(_clients.AuthenticatedUser.Value, authenticatedUser);
-    }
-
-    private void SetEntitlementLoadError(
-        AuthenticatedUser authenticatedUser,
-        CancellationTokenSource operationCts,
-        long operationVersion)
-    {
-        lock (_entitlementsLoadGate)
-        {
-            if (IsCurrentEntitlementLoad(authenticatedUser, operationCts, operationVersion))
-            {
-                AiPlanError.Value = SettingsStrings.AiPlan_LoadFailed;
-            }
-        }
-    }
-
-    private static void CancelEntitlementLoad(CancellationTokenSource? cancellationTokenSource)
-    {
-        try
-        {
-            cancellationTokenSource?.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
-    }
-
-    internal static bool IsManageableSubscription(string? status)
-    {
-        return status is not null and not "canceled" and not "incomplete_expired";
+        Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true, Verb = "open" });
     }
 }

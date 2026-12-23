@@ -9,10 +9,11 @@ using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transitions;
 using Beutl.Media;
 using Beutl.NodeGraph;
-using Beutl.NodeGraph.Generative;
 using Beutl.NodeGraph.Nodes;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.NodeGraph.Nodes.Group;
+using Beutl.NodeGraph.Nodes.Shaders;
+using Beutl.NodeGraph.Nodes.Utilities;
+using Beutl.NodeGraph.Nodes.Utilities.Struct;
 using Beutl.ProjectSystem;
 using Beutl.Serialization;
 using static Beutl.UnitTests.NodeGraph.NodeGraphTestHelpers;
@@ -199,21 +200,20 @@ public partial class PropertyConversionGoldenTests
         graph.Nodes.Add(new SceneNode());
         graph.Nodes.Add(new GroupNode());
 
-        var generative = new AiImageGenerationNode();
-        generative.Seed.Property!.SetValue(1234);
-        var record = new GenerationRecord
-        {
-            Fingerprint = { Value = "fingerprint" },
-            ParameterFingerprint = { Value = "parameters" },
-            ModelId = { Value = "model" },
-            Seed = { Value = 7 },
-            Summary = { Value = "kept result" },
-            CreatedAt = { Value = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero) },
-            IsPinned = { Value = true },
-        };
-        generative.Generations.Add(record);
-        generative.ActiveGenerationId.Value = record.Id.Value;
-        graph.Nodes.Add(generative);
+        // Text, enum and whole number port values, a list input fed by a connection, a saved member that is not a
+        // port, and text and image monitors.
+        var data = new ShaderDataNode();
+        data.Text.Property!.SetValue("1 2 3");
+        data.DataType.Property!.SetValue(ShaderDataType.Int32);
+        graph.Nodes.Add(data);
+        var size = new PixelSizeNode();
+        size.Width.Property!.SetValue(1234);
+        graph.Nodes.Add(size);
+        var expression = new ExpressionNode();
+        expression.Expression.Property!.SetValue("Inputs.Length");
+        graph.Nodes.Add(expression);
+        graph.Connect(expression.InputPort, Source(graph, 42, "Count"));
+        graph.Nodes.Add(new PreviewNode());
         Evaluate(graph);
         return graph;
     }

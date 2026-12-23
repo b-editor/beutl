@@ -15,13 +15,8 @@ internal enum SessionActivityKind
     AutoSave,
     // Work of the version control tracking the project, including a save snapshot waiting for the gate.
     VersionControl,
-    // An AI generation, edit or subtitle run started from one of the project's editors, or by a generative node
-    // of one of its scenes.
-    AiGeneration,
     // An agent thread running a turn on the project.
     AgentThread,
-    // An AI job an agent started on the project.
-    AgentAiJob,
     // Preview playback of one of the project's scenes, until its render loop has drained.
     Playback,
     // A media-fingerprint scan of a scene editor, from the moment it is queued until its file is written.
@@ -133,16 +128,6 @@ internal sealed class SessionActivityTracker
         return new Lease(this, kind);
     }
 
-    // Keeps the session busy while active last reported true, until active completes or fails, or the returned
-    // subscription is disposed.
-    internal IDisposable HoldWhile(IObservable<bool> active, SessionActivityKind kind)
-    {
-        ArgumentNullException.ThrowIfNull(active);
-        var hold = new Hold(this, kind);
-        hold.Attach(active.Subscribe(hold));
-        return hold;
-    }
-
     private void End(SessionActivityKind kind)
     {
         bool idle;
@@ -166,70 +151,6 @@ internal sealed class SessionActivityTracker
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0)
                 owner.End(kind);
-        }
-    }
-
-    private sealed class Hold(SessionActivityTracker owner, SessionActivityKind kind) : IObserver<bool>, IDisposable
-    {
-        private readonly object _sync = new();
-        private IDisposable? _lease;
-        private IDisposable? _subscription;
-        private bool _stopped;
-
-        public void Attach(IDisposable subscription)
-        {
-            bool stopped;
-            lock (_sync)
-            {
-                stopped = _stopped;
-                if (!stopped)
-                    _subscription = subscription;
-            }
-
-            if (stopped)
-                subscription.Dispose();
-        }
-
-        public void OnNext(bool value)
-        {
-            IDisposable? released = null;
-            lock (_sync)
-            {
-                if (value && !_stopped)
-                {
-                    _lease ??= owner.Begin(kind);
-                }
-                else
-                {
-                    released = _lease;
-                    _lease = null;
-                }
-            }
-
-            released?.Dispose();
-        }
-
-        public void OnCompleted() => Stop();
-
-        public void OnError(Exception error) => Stop();
-
-        public void Dispose() => Stop();
-
-        private void Stop()
-        {
-            IDisposable? lease;
-            IDisposable? subscription;
-            lock (_sync)
-            {
-                _stopped = true;
-                lease = _lease;
-                subscription = _subscription;
-                _lease = null;
-                _subscription = null;
-            }
-
-            lease?.Dispose();
-            subscription?.Dispose();
         }
     }
 }

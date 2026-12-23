@@ -91,7 +91,6 @@ public partial class BeutlApiApplication
     {
         ArgumentNullException.ThrowIfNull(send);
         cancellationToken.ThrowIfCancellationRequested();
-        expectedUser ??= AiAuthenticatedRequestScope.Current;
 
         using AuthenticatedSessionContext context = await CreateAuthenticatedSessionAsync(
                 expectedUser,
@@ -101,18 +100,7 @@ public partial class BeutlApiApplication
         try
         {
             T value = await send(context.Authorization, context.CancellationToken).ConfigureAwait(false);
-            try
-            {
-                EnsureAuthenticationSessionCurrent(context, cancellationToken);
-            }
-            catch (AuthenticationRequiredException ex)
-            {
-                // The endpoint already returned. Its job may have been reserved even though the
-                // authentication generation changed before the caller could observe the result.
-                throw new AuthenticationRequiredException(
-                    currentAttemptReservationIsKnownAbsent: false,
-                    ex);
-            }
+            EnsureAuthenticationSessionCurrent(context, cancellationToken);
             return new AuthenticatedApiResult<T>(value, context.User);
         }
         catch (OperationCanceledException) when (
@@ -120,10 +108,7 @@ public partial class BeutlApiApplication
             && !context.ApplicationToken.IsCancellationRequested
             && !cancellationToken.IsCancellationRequested)
         {
-            // Cancellation can race with the server accepting the request. Keep any idempotency
-            // key until an authoritative endpoint response says that no job was reserved.
-            throw new AuthenticationRequiredException(
-                currentAttemptReservationIsKnownAbsent: false);
+            throw new AuthenticationRequiredException();
         }
     }
 

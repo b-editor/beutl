@@ -2,7 +2,6 @@
 using Beutl.AgentHost;
 using Beutl.AgentToolkit.Sessions;
 using Beutl.Editor;
-using Beutl.Editor.Components.NodeGraphTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
@@ -17,24 +16,6 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class EditSessionWriterTests
 {
-    [AvaloniaTest]
-    public async Task A_generative_result_waits_for_the_open_edit_session()
-    {
-        await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("session-generative");
-        var host = new EditorGenerativeRunHost(editor);
-        bool applied = false;
-        EditSession session = editor.HistoryManager.BeginEdit("Drag");
-
-        Task result = host.InvokeOnUIThreadAsync(() => applied = true);
-        await HeadlessTestHelpers.WaitUntilAsync(() => editor.HistoryManager.QueuedEditCount == 1, TimeSpan.FromSeconds(60));
-        Assert.That(applied, Is.False);
-
-        session.Complete();
-        await result.WaitAsync(TimeSpan.FromMinutes(1));
-        Assert.That(applied, Is.True);
-    }
-
     [AvaloniaTest]
     public async Task An_element_batch_waits_for_the_open_edit_session()
     {

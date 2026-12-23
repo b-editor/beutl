@@ -4,9 +4,8 @@ namespace Beutl.AgentToolkit.Live;
 
 /// <summary>
 /// The tools that take a <c>sceneId</c> inside a running editor: headless tools whose counterpart
-/// there takes a scene instead of a file session, and the editor's own AI generation tools. The
-/// editor's scene router and the installed server share this set, so the schema the server
-/// advertises is exactly what the editor accepts.
+/// there takes a scene instead of a file session. The editor's scene router and the installed server
+/// share this set, so the schema the server advertises is exactly what the editor accepts.
 /// </summary>
 public static class AgentHostSceneRouting
 {
@@ -34,14 +33,12 @@ public static class AgentHostSceneRouting
         "measure_frame_differences", "compare_scene_with_media", "check_scene", "export_video", "add_scene", "save_project"
     ], StringComparer.Ordinal);
 
-    // Tools that accept sceneId but also work without one. The AI generation tools exist only in the
-    // editor; they save next to the scene sceneId names, or the selected tab's scene without one. get_started
-    // summarizes the Elements of the scene it is given.
+    // Tools that accept sceneId but also work without one. get_started summarizes the Elements of the
+    // scene it is given.
     public static readonly FrozenSet<string> SceneOptional = FrozenSet.ToFrozenSet(
     [
         "get_started", "read_operation_status", "list_compositions", "render_composition_patch",
-        "measure_audio_loudness", "detect_cuts",
-        "generate_image", "edit_image", "generate_video", "edit_video"
+        "measure_audio_loudness", "detect_cuts"
     ], StringComparer.Ordinal);
 
     public static bool AcceptsScene(string toolName)

@@ -224,7 +224,7 @@ public sealed class AgentExportTests
         (_, _scene, _editor) = await TestShell.OpenNewSceneAsync("agent-export", duration: MediaTime.FromSeconds(1));
         _encoder = new HeldEncoder();
         _notifications = new NotificationCapture(TestShell.Notifications);
-        _host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance, new AiAgentConfig())
+        _host = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, new AiAgentConfig())
         {
             Encoders = new EncoderRegistration(_encoder)
         };

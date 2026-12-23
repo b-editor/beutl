@@ -28,7 +28,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     private const double TraceTail = 9;
     private const double TraceEdge = 0.8;
 
-    // The output and AI animations share one 4 x 4 grid of dots, so a hand-over between them keeps every dot in place.
+    // The output and agent animations share one 4 x 4 grid of dots, so a hand-over between them keeps every dot in place.
     private const int DotSide = 4;
     private const int DotCount = DotSide * DotSide;
     private const double DotPitch = BoxSize / DotSide;
@@ -40,7 +40,7 @@ public sealed partial class TitleBarActivityIndicator : Control
         TitleBarActivities.Output,
         TitleBarActivities.Update,
         TitleBarActivities.HtmlRenderer,
-        TitleBarActivities.AiJob,
+        TitleBarActivities.Agent,
         TitleBarActivities.Startup,
     ];
 
@@ -347,7 +347,7 @@ public sealed partial class TitleBarActivityIndicator : Control
                 case TitleBarActivities.Output:
                     DrawFrameGrid(context, _time, foreground, accent);
                     break;
-                case TitleBarActivities.AiJob:
+                case TitleBarActivities.Agent:
                     DrawDotWave(context, _time, accent);
                     break;
                 case TitleBarActivities.Update:

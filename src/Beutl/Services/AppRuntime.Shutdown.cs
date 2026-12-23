@@ -165,12 +165,9 @@ internal sealed partial class AppRuntime
 
     public void DisposeNotifiers()
     {
-        AiJobCompletionNotifier.Dispose();
         _settingsSyncLanguageNotifier?.Dispose();
         _settingsSyncExtensionsNotifier?.Dispose();
     }
-
-    public void DisposeAiRequestRecovery() => AiRequestRecoveryContext.Dispose();
 
     public async Task DisposeProxyMediaServicesAsync()
     {

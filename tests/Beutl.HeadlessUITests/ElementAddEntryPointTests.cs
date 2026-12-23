@@ -931,7 +931,7 @@ public class ElementAddEntryPointTests
                 Task paste = timeline.Paste.ExecuteAsync();
                 FAMenuFlyoutItem[] choices = await WaitForTemplateMenuAsync(window);
                 Assert.That(choices.Select(item => item.Text), Does.Contain(savedCaptionTemplate!.Name.Value));
-                HeadlessTestHelpers.Click(choices.Single(item => item.Text == Strings.AiSubtitle_DefaultTemplate));
+                HeadlessTestHelpers.Click(choices.Single(item => item.Text == Strings.Subtitle_DefaultTemplate));
                 await paste.WaitAsync(TimeSpan.FromSeconds(5));
             }
             else
@@ -1534,10 +1534,14 @@ public class ElementAddEntryPointTests
     {
         const string Srt = "1\n00:00:01,000 --> 00:00:02,000\nこんにちは\n";
         byte[] utf16 = [.. Encoding.Unicode.GetPreamble(), .. Encoding.Unicode.GetBytes(Srt)];
-        CaptionDocumentSerializer serializer = AiTestSupport.CreateCaptionCatalog().Serializer;
+        CaptionDocumentSerializer serializer = CreateCaptionSerializer();
 
         Assert.That(serializer.ImportFile(utf16, CaptionFormats.Srt).Document![0].Text, Is.EqualTo("こんにちは"));
     }
+
+    private static CaptionDocumentSerializer CreateCaptionSerializer()
+        => CaptionCatalog.ComposeWithDefaultElementFactory(
+            "Default", [], new DefaultTextCaptionElementFactory(Beutl.Media.FontFamily.Default)).Serializer;
 
     // Windows' code page wins over a regional format that disagrees with it. Other systems have only the locale.
     [Test]
@@ -1558,7 +1562,7 @@ public class ElementAddEntryPointTests
         try
         {
             byte[] bytes = legacy.GetBytes($"1\n00:00:01,000 --> 00:00:02,000\n{text}\n");
-            CaptionDocumentSerializer serializer = AiTestSupport.CreateCaptionCatalog().Serializer;
+            CaptionDocumentSerializer serializer = CreateCaptionSerializer();
 
             Assert.That(serializer.ImportFile(bytes, CaptionFormats.Srt).Document![0].Text, Is.EqualTo(text));
         }
@@ -1621,8 +1625,8 @@ public class ElementAddEntryPointTests
             {
                 Assert.That(Texts().Select(text => text.Text.Value), Is.EqualTo(new[] { "Hello", "World", "Again", "Once more" }));
                 Assert.That(Texts().Select(text => text.Size.Value), Is.All.EqualTo(123f));
-                Assert.That(firstNames, Is.EqualTo(new[] { Strings.AiSubtitle_Template, Strings.AiSubtitle_DefaultTemplate, saved.Name.Value }));
-                Assert.That(secondNames, Is.EqualTo(new[] { Strings.AiSubtitle_Template, saved.Name.Value, Strings.AiSubtitle_DefaultTemplate }));
+                Assert.That(firstNames, Is.EqualTo(new[] { Strings.Subtitle_Template, Strings.Subtitle_DefaultTemplate, saved.Name.Value }));
+                Assert.That(secondNames, Is.EqualTo(new[] { Strings.Subtitle_Template, saved.Name.Value, Strings.Subtitle_DefaultTemplate }));
                 Assert.That(firstOffer[0].IsEffectivelyEnabled, Is.False);
                 Assert.That(window.OpenedPopups, Is.Empty);
                 Assert.That(activated, Is.True);
@@ -2495,7 +2499,7 @@ public class ElementAddEntryPointTests
         List<ElementDescription> descriptions = [.. others];
         await CaptionFileImport.AppendDescriptionsAsync(
             timeline.Scene, files, descriptions,
-            CaptionPresentationDefaults.CreateDefaultText(Strings.AiSubtitle_DefaultTemplate),
+            CaptionPresentationDefaults.CreateDefaultText(Strings.Subtitle_DefaultTemplate),
             TestShell.Notifications, CancellationToken.None);
         if (descriptions.Count > 0)
             await timeline.AddElementsWithResultAsync(descriptions);

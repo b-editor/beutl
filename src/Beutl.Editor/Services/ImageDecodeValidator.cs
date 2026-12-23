@@ -1,0 +1,48 @@
+﻿using SkiaSharp;
+
+namespace Beutl.Editor.Services;
+
+internal static class ImageDecodeValidator
+{
+    internal const int MaxDimension = 8_192;
+    internal const long MaxPixels = 16_777_216;
+
+    public static (int Width, int Height) ValidateEncoded(Stream encoded, long maxEncodedBytes)
+    {
+        ArgumentNullException.ThrowIfNull(encoded);
+        if (maxEncodedBytes < 0)
+            throw new ArgumentOutOfRangeException(nameof(maxEncodedBytes));
+        if (!encoded.CanSeek)
+            throw new InvalidDataException("Image data must be seekable before decoding.");
+
+        long origin = encoded.Position;
+        try
+        {
+            if (encoded.Length - origin > maxEncodedBytes)
+                throw new InvalidDataException("The image is too large.");
+            using SKData data = SKData.Create(encoded)
+                ?? throw new InvalidDataException("Failed to inspect the image.");
+            using SKCodec codec = SKCodec.Create(data)
+                ?? throw new InvalidDataException("Failed to inspect the image.");
+            Validate(codec.Info);
+            return (codec.Info.Width, codec.Info.Height);
+        }
+        finally
+        {
+            encoded.Position = origin;
+        }
+    }
+
+    public static void Validate(SKImageInfo info)
+        => ValidateDimensions(info.Width, info.Height);
+
+    public static void ValidateDimensions(int width, int height)
+    {
+        if (width <= 0 || height <= 0
+            || width > MaxDimension || height > MaxDimension
+            || (long)width * height > MaxPixels)
+        {
+            throw new InvalidDataException("The image dimensions are unsupported.");
+        }
+    }
+}

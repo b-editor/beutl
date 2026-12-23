@@ -46,8 +46,8 @@
                 <TextBlock MaxWidth="320"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource SystemFillColorCriticalBrush}"
-                           IsVisible="{Binding NodeGraph.Value.GenerativeError.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
-                           Text="{Binding NodeGraph.Value.GenerativeError.Value, FallbackValue={x:Null}}"
+                           IsVisible="{Binding NodeGraph.Value.TemplateError.Value, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}"
+                           Text="{Binding NodeGraph.Value.TemplateError.Value, FallbackValue={x:Null}}"
                            TextTrimming="CharacterEllipsis" />
             </StackPanel>
             </Grid>

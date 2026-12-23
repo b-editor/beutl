@@ -1,6 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Agents;
-using Beutl.Editor.Services.AI;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -98,7 +98,7 @@ internal sealed class AgentImagePreview : IDisposable
             using Stream? stream = open();
             if (stream is null)
                 return false;
-            AiImageDecodeValidator.ValidateEncoded(stream, maxBytes);
+            ImageDecodeValidator.ValidateEncoded(stream, maxBytes);
             return true;
         }
         catch (Exception ex) when (IsImageFailure(ex))
@@ -114,7 +114,7 @@ internal sealed class AgentImagePreview : IDisposable
             using Stream? stream = open();
             if (stream is null)
                 return null;
-            var (width, height) = AiImageDecodeValidator.ValidateEncoded(stream, maxBytes);
+            var (width, height) = ImageDecodeValidator.ValidateEncoded(stream, maxBytes);
             if (maxWidth is null && maxHeight is null)
                 return new Bitmap(stream);
             int limitWidth = maxWidth ?? int.MaxValue;

@@ -7,7 +7,6 @@ using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.NodeGraph;
 using Beutl.NodeGraph.Nodes;
-using Beutl.NodeGraph.Nodes.Generative;
 using Beutl.NodeGraph.Nodes.Group;
 using Beutl.NodeGraph.Nodes.Shaders;
 using Beutl.ProjectSystem;
@@ -20,7 +19,6 @@ public sealed class NodeGraphApplyTests
 {
     [TestCase(typeof(TransformNode))]
     [TestCase(typeof(TextNode))]
-    [TestCase(typeof(AiImageGenerationNode))]
     public void Apply_edit_of_the_unchanged_document_succeeds(Type nodeType)
     {
         (Scene scene, _) = CreateScene(nodeType);
@@ -34,7 +32,6 @@ public sealed class NodeGraphApplyTests
 
     [TestCase(typeof(TransformNode))]
     [TestCase(typeof(TextNode))]
-    [TestCase(typeof(AiImageGenerationNode))]
     public void Apply_edit_next_to_the_node_applies(Type nodeType)
     {
         (Scene scene, NodeGraphDrawable drawable) = CreateScene(nodeType);

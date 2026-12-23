@@ -192,7 +192,7 @@ public sealed class SubtitleTools(
     private CaptionTemplate ReadTemplate(string? templateId)
     {
         if (templateId is null)
-            return CaptionPresentationDefaults.CreateDefaultText(Strings.AiSubtitle_DefaultTemplate);
+            return CaptionPresentationDefaults.CreateDefaultText(Strings.Subtitle_DefaultTemplate);
         if (!Guid.TryParse(templateId, out Guid id) || id == Guid.Empty)
             throw ReconcileException.Rejected(Strings.TemplateInvalidId, nameof(templateId));
         ObjectTemplateItem template = templates.FindById(id)

@@ -516,7 +516,7 @@ public sealed class ProjectIdleUnloaderTests
             startWork = (context, _) =>
             {
                 if (ReferenceEquals(context.Session, background))
-                    work ??= activity.Begin(SessionActivityKind.AgentAiJob);
+                    work ??= activity.Begin(SessionActivityKind.ToolWork);
                 return Task.CompletedTask;
             };
             TestShell.Project.ClosingPreparing += startWork;
@@ -569,7 +569,7 @@ public sealed class ProjectIdleUnloaderTests
             startWork = (context, _) =>
             {
                 if (ReferenceEquals(context.Session, background))
-                    work ??= activity.Begin(SessionActivityKind.AgentAiJob);
+                    work ??= activity.Begin(SessionActivityKind.ToolWork);
                 return Task.CompletedTask;
             };
             TestShell.Project.ClosingPreparing += startWork;

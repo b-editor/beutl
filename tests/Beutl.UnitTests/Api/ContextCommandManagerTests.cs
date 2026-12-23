@@ -315,4 +315,34 @@ public class ContextCommandManagerTests
             Assert.That(store.Restore("timeline.delete").Single().Gestures, Is.EqualTo(new[] { KeyGesture.Parse("Shift+Delete") }));
         });
     }
+    [Test]
+    public void Gestures_saved_for_commands_nothing_registers_do_not_disturb_the_others()
+    {
+        var json = new JsonObject
+        {
+            ["Windows"] = new JsonObject
+            {
+                ["main.openAiImageGeneration"] = "Ctrl+Shift+G",
+                ["main.openAiImageEdit"] = new JsonArray("Ctrl+Shift+E"),
+                ["main.openAiVideoGeneration"] = new JsonArray("V", null),
+                ["main.openAiVideoEditing"] = "Ctrl+Shift+W",
+                ["main.openAiSubtitles"] = "Escape",
+                ["main.openAiJobCenter"] = new JsonArray("F1"),
+                [CommandId] = "F1",
+            },
+        };
+        var manager = CreateManager(json);
+
+        manager.Register(new TestViewExtension());
+        ContextCommandEntry entry = manager.GetDefinitions<TestViewExtension>().Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(GesturesFor(entry, OSPlatform.Windows),
+                Is.EqualTo(new[] { KeyGesture.Parse("F1"), KeyGesture.Parse("Escape") }));
+            Assert.That(manager.GetDefinitions().Select(command => command.Definition.Id),
+                Has.None.StartsWith("main.openAi"));
+        });
+    }
+
 }

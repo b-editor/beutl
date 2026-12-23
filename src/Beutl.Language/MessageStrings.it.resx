@@ -557,12 +557,6 @@ Acquisiti {1} fotogrammi (scartati {2}).</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Chiudere i file nell'editor prima di rinominare o eliminare questo elemento.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Impossibile usare il risultato della trascrizione. Riprovare mantiene la stessa richiesta a pagamento. È possibile scartare questo risultato per avviare una nuova richiesta; la trascrizione successiva potrebbe essere addebitata di nuovo.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Scarta risultato inutilizzabile</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Eliminare definitivamente la cartella di questo progetto e tutto il suo contenuto? L'operazione non può essere annullata.</value>
   </data>

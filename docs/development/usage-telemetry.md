@@ -40,8 +40,8 @@ another OTLP/HTTP collector, such as a local one at `http://localhost:4318`, set
 | `editor.history` | Successful undo, redo or history jump |
 | `effect.used` | Enabled audio/video effect type, once per editor lifetime |
 
-Tool command discovery is limited to built-in assemblies. Nested AI workflows and
-file-browser cloud storage are included; third-party commands are not inspected.
+Tool command discovery is limited to built-in assemblies. File-browser cloud
+storage is included; third-party commands are not inspected.
 Add click-handler coverage with a **literal**, never bound,
 `UsageTracking.Feature="Tool.Feature"` in XAML. Do not record project/file names,
 paths, URLs, prompts, search terms, terminal input, parameters, property values,

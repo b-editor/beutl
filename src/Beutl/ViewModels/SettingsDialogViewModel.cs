@@ -4,7 +4,6 @@ using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
 using Beutl.Editor.VersionControl;
 using Beutl.Services;
 using Beutl.ViewModels.SettingsPages;
@@ -36,14 +35,12 @@ public sealed class SettingsDialogViewModel : IDisposable
     public SettingsDialogViewModel(IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
-        IAiPlanCoordinator aiPlanCoordinator,
         Action? refreshAgentProviders = null,
         EditorService? editors = null)
         : this(
             services,
             clients,
             extensionProvider,
-            aiPlanCoordinator,
             requestIdentity: null,
             refreshAgentProviders: refreshAgentProviders,
             editors: editors)
@@ -53,7 +50,6 @@ public sealed class SettingsDialogViewModel : IDisposable
     internal SettingsDialogViewModel(IServiceProvider services,
         BeutlApiApplication clients,
         ExtensionProvider extensionProvider,
-        IAiPlanCoordinator aiPlanCoordinator,
         Func<CancellationToken, Task<GitIdentity?>>? requestIdentity,
         Action? refreshAgentProviders = null,
         EditorService? editors = null)
@@ -69,10 +65,9 @@ public sealed class SettingsDialogViewModel : IDisposable
             : new DevelopmentExtensionReloader(clients.GetResource<PackageManager>(),
                 clients.GetResource<InstalledPackageRepository>(), editors, _notifications);
         var configuration = services.GetRequiredService<GlobalConfiguration>();
-        ArgumentNullException.ThrowIfNull(aiPlanCoordinator);
         // The pages without synced settings always act on this PC.
         _account = new(() => new AccountSettingsPageViewModel(
-            _notifications, clients, aiPlanCoordinator, services.GetService<SettingsSyncService>(),
+            _notifications, clients, services.GetService<SettingsSyncService>(),
             services.GetService<RemoteControlService>()));
         _privacy = new(() => new PrivacySettingsPageViewModel(configuration.TelemetryConfig));
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));

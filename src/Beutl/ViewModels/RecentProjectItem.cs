@@ -1,7 +1,7 @@
 ﻿using Avalonia.Media.Imaging;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
-using Beutl.Editor.Components.AiWorkspaceTab.Services;
+using Beutl.Editor.Components.Helpers;
 using Beutl.Language;
 using Beutl.Services;
 using FluentIcons.Common;

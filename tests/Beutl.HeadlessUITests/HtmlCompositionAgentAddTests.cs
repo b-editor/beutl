@@ -67,7 +67,7 @@ public sealed class HtmlCompositionAgentAddTests
     }
 
     private static AgentHostEndpoint CreateEndpoint()
-        => new(TestShell.Project, TestShell.Editor, UnavailableAgentAiBackend.Instance,
+        => new(TestShell.Project, TestShell.Editor,
             AvailablePort(), "test-token",
             registryDirectory: Path.Combine(BeutlHomeIsolation.CurrentHome!, "html-agent-add-" + Guid.NewGuid().ToString("N")));
 

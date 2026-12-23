@@ -557,12 +557,6 @@ Bạn có muốn khởi động lại ứng dụng không?</value>
   <data name="FileInUse" xml:space="preserve">
     <value>Hãy đóng các tệp trong trình chỉnh sửa trước khi đổi tên hoặc xóa mục này.</value>
   </data>
-  <data name="AiRejectedTranscriptionResult" xml:space="preserve">
-    <value>Không thể dùng kết quả phiên âm. Thử lại sẽ giữ nguyên yêu cầu đã trả phí. Bạn có thể bỏ kết quả này để bắt đầu yêu cầu mới; lần phiên âm tiếp theo có thể bị tính phí lần nữa.</value>
-  </data>
-  <data name="AiDiscardRejectedTranscriptionResult" xml:space="preserve">
-    <value>Bỏ kết quả không dùng được</value>
-  </data>
   <data name="ConfirmDeleteProjectFolderFromDisk" xml:space="preserve">
     <value>Xóa vĩnh viễn thư mục của dự án này và mọi thứ trong đó? Không thể hoàn tác thao tác này.</value>
   </data>

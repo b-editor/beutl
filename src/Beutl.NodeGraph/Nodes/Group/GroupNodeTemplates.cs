@@ -1,7 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Nodes;
 using Beutl.Logging;
-using Beutl.NodeGraph.Generative;
 using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 
@@ -11,9 +10,8 @@ namespace Beutl.NodeGraph.Nodes.Group;
 public sealed record GroupNodeTemplate(string Name, string FilePath);
 
 /// <summary>
-/// Saves group nodes as reusable templates and inserts copies of them. A template is the
-/// workflow, not its results: generation history and idempotency keys are left out. Identifiers are
-/// renewed when a copy is added, so a template can be added any number of times.
+/// Saves group nodes as reusable templates and inserts copies of them. Identifiers are renewed when a copy
+/// is added, so a template can be added any number of times.
 /// </summary>
 public sealed class GroupNodeTemplates(string directory)
 {
@@ -44,7 +42,6 @@ public sealed class GroupNodeTemplates(string directory)
             return null;
 
         JsonObject json = CoreSerializer.SerializeToJsonObject(group);
-        GenerativeNode.StripResults(json);
         System.IO.Directory.CreateDirectory(Directory);
         string path = UniquePath(name);
         File.WriteAllText(path, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -53,7 +50,7 @@ public sealed class GroupNodeTemplates(string directory)
 
     /// <summary>
     /// The group as it was saved, identifiers included. Adding it to a graph takes a copy made the
-    /// way elements are duplicated, which gives it identifiers and request keys of its own.
+    /// way elements are duplicated, which gives it identifiers of its own.
     /// </summary>
     public GroupNode? Load(GroupNodeTemplate template)
     {
@@ -72,14 +69,6 @@ public sealed class GroupNodeTemplates(string directory)
             s_logger.LogWarning(ex, "Failed to load node template {Path}.", template.FilePath);
             return null;
         }
-    }
-
-    /// <summary>Gives every AI node in the group a key of its own, so no copy shares a request.</summary>
-    public static void RenewRequestKeys(GroupNode group)
-    {
-        ArgumentNullException.ThrowIfNull(group);
-        foreach (GenerativeNode node in group.Group.Value.EnumerateGraphs().SelectMany(graph => graph.Nodes).OfType<GenerativeNode>())
-            node.RenewRequestKey();
     }
 
     private string UniquePath(string name)

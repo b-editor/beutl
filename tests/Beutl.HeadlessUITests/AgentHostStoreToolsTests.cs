@@ -345,7 +345,7 @@ public sealed class AgentHostStoreToolsTests
         var store = new FakeDeveloperStore();
         store.Add(PackageId);
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        AiTestSupport.SetAuthenticatedUser(app, null);
+        AccountTestSupport.SetAuthenticatedUser(app, null);
         var tools = new AgentHostStoreTools(editor);
 
         ToolError? error = tool switch
@@ -740,7 +740,7 @@ public sealed class AgentHostStoreToolsTests
         var provider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
         var app = new BeutlApiApplication(new HttpClient(store, disposeHandler: false), provider,
             TestShell.Configuration.ViewConfig, TestShell.Configuration.UpdateConfig, () => new HttpClient(store, disposeHandler: false));
-        AiTestSupport.SetAuthenticatedUser(app, FakeDeveloperStore.User);
+        AccountTestSupport.SetAuthenticatedUser(app, FakeDeveloperStore.User);
         editor = new EditorService(provider, TestShell.MainViewModel.AppServices, TestShell.Sessions) { ApiApplication = app };
         return app;
     }

@@ -1,9 +1,7 @@
 ﻿using System.Reactive.Linq;
 using Beutl.Api;
-using Beutl.Api.Objects;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
-using Beutl.UnitTests.TestInfrastructure;
 using Reactive.Bindings;
 
 namespace Beutl.UnitTests.Api;
@@ -11,15 +9,12 @@ namespace Beutl.UnitTests.Api;
 [TestFixture]
 public class SharedApiStateSubscriptionTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task SharedState_AllowsConcurrentSubscriptionAndDisposal(bool authentication)
+    [Test]
+    public async Task SharedState_AllowsConcurrentSubscriptionAndDisposal()
     {
         using var http = new HttpClient();
         await using var application = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        IObservable<object?> state = authentication
-            ? application.AuthenticatedUser.Select(user => (object?)user)
-            : application.GetResource<IAiEntitlementService>().Entitlements.Select(snapshot => (object?)snapshot);
+        IObservable<object?> state = application.AuthenticatedUser.Select(user => (object?)user);
         const int workerCount = 4;
         const int subscriptionsPerWorker = 5000;
         using var start = new Barrier(workerCount);
@@ -53,8 +48,8 @@ public class SharedApiStateSubscriptionTests
         int expectedValue = initialReplay ? 1 : 2;
         IDisposable? subscription = initialReplay ? null : state.Subscribe(OnValue);
 
-        // Catalog publication and job updates read Value under their own lock,
-        // while the authentication callback needs that same lock.
+        // A consumer reads Value under its own lock while the subscriber callback
+        // needs that same lock.
         Task<object?> reader = Task.Factory.StartNew(() =>
         {
             lock (consumerGate)
@@ -100,74 +95,6 @@ public class SharedApiStateSubscriptionTests
 
             Monitor.Exit(consumerGate);
         }
-    }
-
-    [TestCase(false)]
-    [TestCase(true)]
-    public async Task SharedState_EntitlementCallbackCanChangeAuthenticationSubscriptions(bool dispose)
-    {
-        using var http = new HttpClient();
-        await using var application = new BeutlApiApplication(http, new ExtensionProvider(new Beutl.Configuration.ExtensionConfig()), new Beutl.Configuration.ViewConfig(), new Beutl.Configuration.UpdateConfig());
-        AuthenticatedUser owner = ApiTestAuthentication.SignIn(application);
-
-        using var entitlementCallbackEntered = new ManualResetEventSlim();
-        using var authenticationCallbackEntered = new ManualResetEventSlim();
-        using var subscriptionChanged = new ManualResetEventSlim();
-        TimeSpan timeout = TimeSpan.FromSeconds(5);
-        using IDisposable authenticationCallback = application.AuthenticatedUser.Subscribe(user =>
-        {
-            if (user is not null)
-                return;
-
-            authenticationCallbackEntered.Set();
-            // Bound the wait so a regression fails instead of deadlocking.
-            if (!subscriptionChanged.Wait(timeout))
-                throw new TimeoutException("The entitlement callback could not change authentication subscriptions.");
-        });
-        using var store = new AiEntitlementStore(application);
-        using IDisposable existingSubscription = application.AuthenticatedUser.Subscribe(_ => { });
-        var snapshots = new List<AiEntitlements?>();
-        using IDisposable entitlementSubscription = store.Entitlements.Subscribe(snapshot =>
-        {
-            snapshots.Add(snapshot);
-            if (snapshot is null)
-                return;
-
-            entitlementCallbackEntered.Set();
-            if (!authenticationCallbackEntered.Wait(timeout))
-                throw new TimeoutException("The authentication notification did not start.");
-
-            if (dispose)
-                existingSubscription.Dispose();
-            else
-            {
-                using IDisposable nextSubscription = application.AuthenticatedUser.Subscribe(user =>
-                    Assert.That(user, Is.Null));
-            }
-            subscriptionChanged.Set();
-        });
-        var entitlement = new AiEntitlements("pro", "active", null, null, false, true,
-            new AiBalance(new AiMonthlyUsage(0, 100, false), 1, false), new AiOperationAvailability([]));
-        Task publication = Task.Factory.StartNew(
-            () => store.ApplyEntitlements(entitlement, owner),
-            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        Task signOut = Task.Factory.StartNew(() =>
-        {
-            if (!entitlementCallbackEntered.Wait(timeout))
-                throw new TimeoutException("The entitlement notification did not start.");
-
-            application.SignOut(deleteFile: false);
-        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-
-        await Task.WhenAll(publication, signOut).WaitAsync(timeout + timeout);
-        // An old account's delayed response must not restore the cleared snapshot.
-        store.ApplyEntitlements(entitlement, owner);
-        Assert.Multiple(() =>
-        {
-            Assert.That(application.AuthenticatedUser.Value, Is.Null);
-            Assert.That(store.Entitlements.Value, Is.Null);
-            Assert.That(snapshots, Is.EqualTo(new AiEntitlements?[] { null, entitlement, null }));
-        });
     }
 
     [Test]

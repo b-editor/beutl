@@ -9,11 +9,9 @@ using Beutl.Api;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.OutputTab;
-using Beutl.NodeGraph.Generative;
 using Beutl.Pages;
 using Beutl.ProjectSystem;
 using Beutl.Services;
-using Beutl.Services.AI;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Services.SleepPrevention;
 using Beutl.Services.Tutorials;
@@ -471,28 +469,6 @@ public sealed class MainWindowsTests
                 Assert.That(asking.ProjectService.Sessions.Sessions, Has.Count.EqualTo(1), file);
             });
         }
-    }
-
-    // The executor of another window would keep one of that window's projects busy, and this one could be unloaded while a
-    // node generates for it.
-    [AvaloniaTest]
-    public async Task A_node_that_generates_keeps_the_project_of_its_own_window_busy()
-    {
-        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(2);
-        await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("other"));
-        await TwoMainWindows.OpenProjectAsync(windows[1], TwoMainWindows.WriteProject("generating"));
-        windows.Use(windows[0]);
-        EditViewModel editor = TwoMainWindows.EditorOf(windows[1]);
-
-        var executor = (AiGenerativeNodeExecutor)editor.GetService(typeof(IGenerativeNodeExecutor))!;
-        using (executor.BeginActivity!())
-        {
-            Assert.That(CountGenerations(windows[1]), Is.EqualTo(1));
-            Assert.That(CountGenerations(windows[0]), Is.Zero);
-        }
-
-        static int CountGenerations(MainViewModel window)
-            => window.EditorService.ActiveWorkspace.Value.Activity.CountOf(SessionActivityKind.AiGeneration);
     }
 
     // Beutl can run for days with other windows open, so nothing that they share may keep one that has closed.

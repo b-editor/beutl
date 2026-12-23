@@ -10,7 +10,7 @@ namespace Beutl.Editor.Services.Captions;
 internal static class CaptionFileImport
 {
     private static readonly Lazy<CaptionCatalog> s_catalog = new(() => CaptionCatalog.ComposeWithDefaultElementFactory(
-        Strings.AiSubtitle_DefaultTemplate, [], CaptionPresentationDefaults.ElementFactory));
+        Strings.Subtitle_DefaultTemplate, [], CaptionPresentationDefaults.ElementFactory));
 
     // A file's cues keep the length it gives them, however short.
     private static readonly MediaTime s_shortestCue = MediaTime.FromSeconds(0.001);
@@ -25,7 +25,7 @@ internal static class CaptionFileImport
     public static IReadOnlyList<CaptionTemplate> GetTemplates(ObjectTemplateService templates)
     {
         CaptionCatalog catalog = CaptionCatalog.ComposeWithDefaultElementFactory(
-            Strings.AiSubtitle_DefaultTemplate, CaptionCatalog.FindObjectTemplates(templates),
+            Strings.Subtitle_DefaultTemplate, CaptionCatalog.FindObjectTemplates(templates),
             CaptionPresentationDefaults.ElementFactory);
         return [.. catalog.Templates.Templates.Select(item => catalog.Templates.GetTemplate(item.Id))];
     }

@@ -28,7 +28,7 @@ public sealed class BeutlAgentWorkspaceHostTests
         string home = BeutlHomeIsolation.CurrentHome!;
         var config = new AiAgentConfig();
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "runtime-settings-token",
+            AgentHostTestHelpers.AvailablePort(), "runtime-settings-token",
             registryDirectory: Path.Combine(home, "runtime-settings-endpoint"));
         await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
         var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
@@ -59,7 +59,7 @@ public sealed class BeutlAgentWorkspaceHostTests
             string scene = editor.Scene.Uri!.LocalPath;
             string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
             await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-                UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "lone-scene-token",
+                AgentHostTestHelpers.AvailablePort(), "lone-scene-token",
                 registryDirectory: Path.Combine(home, "lone-scene-endpoint"));
             await using var runtime = new AgentRuntimeManager(new AgentTabTestBridge(), new AgentThreadStore(home));
             var workspace = new BeutlAgentWorkspaceHost(runtime, endpoint, config, home);
@@ -92,7 +92,7 @@ public sealed class BeutlAgentWorkspaceHostTests
             StdioCommand = { Value = "test-mcp" }
         };
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "stage3-test-token",
+            AgentHostTestHelpers.AvailablePort(), "stage3-test-token",
             registryDirectory: Path.Combine(home, "stage3-endpoint"));
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
@@ -163,7 +163,7 @@ public sealed class BeutlAgentWorkspaceHostTests
             CodexExecutablePath = { Value = Environment.ProcessPath! },
         };
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "film-craft-token",
+            AgentHostTestHelpers.AvailablePort(), "film-craft-token",
             registryDirectory: Path.Combine(home, "film-craft-endpoint"));
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
@@ -235,7 +235,7 @@ public sealed class BeutlAgentWorkspaceHostTests
             CustomRuntimeProvidersJson = { Value = """[{"id":"custom","displayName":"Custom","command":"acp","arguments":["serve"]}]""" }
         };
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "stage2-test-token",
+            AgentHostTestHelpers.AvailablePort(), "stage2-test-token",
             registryDirectory: Path.Combine(home, "stage2-endpoint"));
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));
@@ -346,7 +346,7 @@ public sealed class BeutlAgentWorkspaceHostTests
         var editor = (EditViewModel)TestShell.Editor.SelectedTabItem.Value!.Context.Value;
 
         await using var endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor,
-            UnavailableAgentAiBackend.Instance, AgentHostTestHelpers.AvailablePort(), "turn-scenes-token",
+            AgentHostTestHelpers.AvailablePort(), "turn-scenes-token",
             registryDirectory: Path.Combine(home, "turn-scenes-endpoint"));
         var bridge = new AgentTabTestBridge();
         await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(home));

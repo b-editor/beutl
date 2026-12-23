@@ -220,7 +220,7 @@ public sealed class AgentHostExtensionPublishTests
             _ => WritePackage("1.2.0"),
         };
         await using BeutlApiApplication app = store.CreateApplication(null, out EditorService editor);
-        if (problem == "signed-out") AiTestSupport.SetAuthenticatedUser(app, null);
+        if (problem == "signed-out") AccountTestSupport.SetAuthenticatedUser(app, null);
         // The Store refuses the refresh token, which ends the sign-in.
         if (problem == "expired") SignInExpired(app);
         var tools = new AgentHostExtensionTools(editor, TestShell.Project);

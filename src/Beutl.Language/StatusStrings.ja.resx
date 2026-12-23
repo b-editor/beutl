@@ -26,7 +26,6 @@
   <data name="Done" xml:space="preserve"><value>完了</value></data>
   <data name="RunningCount" xml:space="preserve"><value>{0}件実行中</value></data>
   <data name="None" xml:space="preserve"><value>なし</value></data>
-  <data name="OpenAiJobs" xml:space="preserve"><value>AIジョブを開く</value></data>
   <data name="ConnectedServices" xml:space="preserve"><value>連携サービス</value></data>
   <data name="LiveMcp" xml:space="preserve"><value>Live MCP</value></data>
   <data name="Stopped" xml:space="preserve"><value>停止中</value></data>

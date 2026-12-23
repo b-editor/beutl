@@ -175,19 +175,6 @@ internal sealed partial class AppRuntime
     // With the last window, which nothing takes the place of.
     public void DisposeProjectPalettes() => _projectPalettes.Dispose();
 
-    // A finished job belongs to no window, so its notification opens the job center in the one used last when the user
-    // clicks. It is a tool of a scene's editor: a window without one, as on the start screen, leaves it to the window that was
-    // used before it and has one. With none nothing happens.
-    public void OpenAiJobCenter()
-    {
-        if (_windows.FindLast(static window => window.ShowsSceneEditor) is not { } window)
-            return;
-
-        window.OpenAiJobCenter();
-        if (!ReferenceEquals(window, LastUsedWindow) && window.EditorService.Window is { } shown)
-            MainWindows.BringToFront(shown);
-    }
-
     // The extensions for the window used last, whose projects close before packages change. Null while none is open.
     public ExtensionsPageViewModel? CreateExtensionsPage()
         => LastUsedWindow is { } window
