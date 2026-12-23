@@ -105,7 +105,7 @@ internal sealed partial class HtmlCompositionSync
             throw new IOException($"The composition '{path}' could not be read.");
         }
 
-        HtmlCompositionChanges changes = ApplyText(placement, current);
+        HtmlCompositionChanges changes = ApplyText(placement, current, makesRoom: false);
         placement.LastText = current;
         List<HtmlCompositionElements.TiedElement> clips =
             [.. HtmlCompositionElements.Find(_scene, path).Where(tied => !ReferenceEquals(tied.Element, element))];

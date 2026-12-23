@@ -324,7 +324,9 @@ internal sealed partial class HtmlCompositionSync
     private static bool IsNewMedia(HtmlPlannedElement item, HashSet<string> known)
         => item.Role == HtmlElementRole.Clip && item.Clip is { Kind: HtmlClipKind.Image or HtmlClipKind.Video } && !known.Contains(item.ClipId);
 
-    private HtmlCompositionChanges ApplyText(Placement placement, string text)
+    // makesRoom says whether the other elements of the scene make room for the clips. For a page that an agent adds they do not: the agent has
+    // said which layer it goes on, and its clips may share theirs with what is there, as any element that an agent adds may.
+    private HtmlCompositionChanges ApplyText(Placement placement, string text, bool makesRoom = true)
     {
         string path = placement.Path;
         HtmlCompositionPlan? prepared = null;
@@ -356,6 +358,8 @@ internal sealed partial class HtmlCompositionSync
         // What the plan cannot say of the images and the videos that are made here, as no browser was asked about them.
         var unasked = new List<string>();
         bool pageSkipped = false;
+        // The layers of the scene whose content went to another one, to make room.
+        IReadOnlyDictionary<int, int> shifted = new Dictionary<int, int>();
 
         void Skip(string id, Element? element = null)
         {
@@ -364,12 +368,20 @@ internal sealed partial class HtmlCompositionSync
             if (element is not null) Defer(id, element);
         }
 
+        // A clip that cannot get an element now, which is tried again when the file is read the next time.
+        void LeaveOut(HtmlPlannedElement item)
+        {
+            if (item.Role == HtmlElementRole.Clip) missingMedia.Add(item.ClipId);
+            unremembered.Add(PartOf(item));
+            Skip(item.ClipId);
+        }
+
         // Something locked keeps the clip on its layer. What the file says of its media it has been given, and is not given again later.
-        void SkipLayer(ReadClip clip)
+        void SkipLayer(ReadClip clip, Element element)
         {
             Skip(clip.Item.ClipId);
-            Guid id = clip.Element.Id.Value;
-            if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, clip.Element, clip.Item.Clip!, out ClipRaw previous))
+            Guid id = element.Id.Value;
+            if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, element, clip.Item.Clip!, out ClipRaw previous))
             {
                 // Where its media was held back too, it stays compared with all that it was last given.
                 deferred.TryAdd(id, new DeferredEdit(
@@ -409,7 +421,7 @@ internal sealed partial class HtmlCompositionSync
             bool comparesLayers = placement.LastText is not null || placement.Raw.Count > 0;
             // What something locked kept on its layer the last time is compared with the other clips again.
             bool wasBlocked = placement.HasSkippedEdits;
-            // The clips of the file that have an element, for their layers.
+            // The clips of the file, with the elements that they have.
             var clips = new List<ReadClip>();
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
             var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
@@ -433,46 +445,14 @@ internal sealed partial class HtmlCompositionSync
                         continue;
                     }
 
-                    // A video whose picture could not be added must not leave an orphan sound.
-                    if (_scene.IsLayerLocked(pageLayer + item.Layer)
-                        || (item.Role == HtmlElementRole.Audio && item.Clip is { Kind: HtmlClipKind.Video }
-                            && !pictures.ContainsKey(item.ClipId)))
+                    if (_scene.IsLayerLocked(pageLayer + item.Layer))
                     {
-                        if (item.Role == HtmlElementRole.Clip) missingMedia.Add(item.ClipId);
-                        unremembered.Add(PartOf(item));
-                        Skip(item.ClipId);
+                        LeaveOut(item);
                         continue;
                     }
 
-                    Element created = HtmlCompositionElements.Create(plan, item);
-                    created.ZIndex.Value += pageLayer;
-                    if (_host.GetElementUri(created) is { } uri)
-                    {
-                        created.Uri = uri;
-                    }
-
-                    _scene.AddChild(created, ElementOverlapHandling.Allow, _host.AutoAdjustDuration);
-                    // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
-                    matched.Add(created);
-                    clips.Add(new ReadClip(item, created, HtmlClipReading.Relayered));
-                    added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
-                    if (prepared is null && HtmlMediaLayouts.DescribeUnasked(plan, item) is { } note)
-                    {
-                        unasked.Add(note);
-                    }
-
-                    if (item.Clip is { Kind: HtmlClipKind.Video })
-                    {
-                        if (item.Role == HtmlElementRole.Clip)
-                        {
-                            pictures[item.ClipId] = created;
-                        }
-                        else if (item.Role == HtmlElementRole.Audio && pictures.TryGetValue(item.ClipId, out Element? picture))
-                        {
-                            _scene.Groups.Add(ImmutableHashSet.Create(picture.Id.Value, created.Id.Value));
-                        }
-                    }
-
+                    // Its element is made when its layer is known.
+                    clips.Add(new ReadClip(item, null, HtmlClipReading.Relayered));
                     continue;
                 }
 
@@ -535,24 +515,7 @@ internal sealed partial class HtmlCompositionSync
                 _scene.ExtendDurationToCover(reached, _host.AutoAdjustDuration);
             }
 
-            List<(ReadClip Clip, int Layer)> moves = FindNewLayers(clips, pageLayer);
-            // Where one of them cannot move, none does: another one may go where that would have made way for it.
-            bool isBlocked = moves.Any(move => _scene.IsLayerLocked(move.Layer));
-            foreach ((ReadClip clip, int layer) in moves)
-            {
-                if (isBlocked)
-                {
-                    SkipLayer(clip);
-                    continue;
-                }
-
-                clip.Element.ZIndex.Value = layer;
-                if (!added.Contains(clip.Item.ClipId) && !updated.Contains(clip.Item.ClipId))
-                {
-                    updated.Add(clip.Item.ClipId);
-                }
-            }
-
+            var leaving = new List<HtmlCompositionElements.TiedElement>();
             foreach (HtmlCompositionElements.TiedElement gone in tied.Where(t => !matched.Contains(t.Element)))
             {
                 // Another element already stands for this clip, so this one is a copy of it (it was duplicated or pasted). It is left as it
@@ -576,6 +539,77 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
+                leaving.Add(gone);
+            }
+
+            HtmlLayerRoom room = ArrangeLayers(path, clips, leaving, pageLayer, makesRoom);
+            ShiftLayers(
+                room.Shifts,
+                new HashSet<Element>(
+                    clips.Where(clip => room.Clips.ContainsKey(clip.Key)).Select(clip => clip.Element).OfType<Element>(), ReferenceEqualityComparer.Instance));
+            foreach (ReadClip clip in clips)
+            {
+                if (clip.Element is not { } element)
+                {
+                    continue;
+                }
+
+                if (room.Blocked.Contains(clip.Key))
+                {
+                    SkipLayer(clip, element);
+                }
+                else if (room.Clips.TryGetValue(clip.Key, out int layer) && layer != element.ZIndex.Value)
+                {
+                    element.ZIndex.Value = layer;
+                    if (!updated.Contains(clip.Item.ClipId))
+                    {
+                        updated.Add(clip.Item.ClipId);
+                    }
+                }
+            }
+
+            foreach (ReadClip clip in clips.Where(clip => clip.Element is null))
+            {
+                HtmlPlannedElement item = clip.Item;
+                // A video whose picture could not be added must not leave an orphan sound.
+                if ((item.Clip is not null && !room.Clips.ContainsKey(clip.Key))
+                    || (item.Role == HtmlElementRole.Audio && missingMedia.Contains(item.ClipId)))
+                {
+                    LeaveOut(item);
+                    continue;
+                }
+
+                Element created = HtmlCompositionElements.Create(plan, item);
+                created.ZIndex.Value = room.Clips.GetValueOrDefault(clip.Key, pageLayer + item.Layer);
+                if (_host.GetElementUri(created) is { } uri)
+                {
+                    created.Uri = uri;
+                }
+
+                _scene.AddChild(created, ElementOverlapHandling.Allow, _host.AutoAdjustDuration);
+                // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
+                matched.Add(created);
+                added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
+                if (prepared is null && HtmlMediaLayouts.DescribeUnasked(plan, item) is { } note)
+                {
+                    unasked.Add(note);
+                }
+
+                if (item.Clip is { Kind: HtmlClipKind.Video })
+                {
+                    if (item.Role == HtmlElementRole.Clip)
+                    {
+                        pictures[item.ClipId] = created;
+                    }
+                    else if (item.Role == HtmlElementRole.Audio && pictures.TryGetValue(item.ClipId, out Element? picture))
+                    {
+                        _scene.Groups.Add(ImmutableHashSet.Create(picture.Id.Value, created.Id.Value));
+                    }
+                }
+            }
+
+            foreach (HtmlCompositionElements.TiedElement gone in leaving)
+            {
                 string[] additions = DescribeAdditions(gone.Element);
                 if (additions.Length > 0)
                 {
@@ -587,6 +621,7 @@ internal sealed partial class HtmlCompositionSync
                 removed.Add(gone.ClipId.Length == 0 ? Path.GetFileNameWithoutExtension(path) : gone.ClipId);
             }
 
+            shifted = room.Shifts;
             // A copy of an element is not the page's to give a default to: its variables are its own.
             List<string> redrawn = SyncVariables(
                 placement,
@@ -660,6 +695,12 @@ internal sealed partial class HtmlCompositionSync
         }
 
         IReadOnlyList<string> notes = [.. plan.Notes, .. unasked];
+        if (shifted.Count > 0)
+        {
+            string layers = string.Join(", ", shifted.OrderBy(entry => entry.Key).Select(entry => $"{entry.Key} to {entry.Value}"));
+            notes = [.. notes, $"To make room for clips of the file, what else was on some layers went to higher ones: {layers}."];
+        }
+
         if (skipped.Count > 0)
         {
             string warning = $"Skipped clips with protected elements or locked layers: {string.Join(", ", skipped)}. Their file may differ from the timeline.";

@@ -54,8 +54,8 @@ internal static class HtmlClipLayers
     /// <summary>The highest lane that a clip's <c>data-track-index</c> is taken to ask for.</summary>
     public const int MaxLane = 99;
 
-    // The clip that comes first is painted under the other.
-    private static readonly Comparer<HtmlClipLayerInput> s_paintOrder = Comparer<HtmlClipLayerInput>.Create(
+    /// <summary>Puts the clip that is painted under another before it.</summary>
+    public static readonly Comparer<HtmlClipLayerInput> PaintOrder = Comparer<HtmlClipLayerInput>.Create(
         (a, b) => (a.ZIndex ?? 0, a.Order, a.SubOrder).CompareTo((b.ZIndex ?? 0, b.Order, b.SubOrder)));
 
     public static IReadOnlyDictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips) => Assign(clips, []);
@@ -65,7 +65,7 @@ internal static class HtmlClipLayers
     private static Dictionary<string, int> Assign(IEnumerable<HtmlClipLayerInput> clips, Dictionary<string, int> held)
     {
         ArgumentNullException.ThrowIfNull(clips);
-        HtmlClipLayerInput[] ordered = [.. clips.Order(s_paintOrder)];
+        HtmlClipLayerInput[] ordered = [.. clips.Order(PaintOrder)];
         var layers = new Dictionary<string, int>(StringComparer.Ordinal);
         var placed = new List<(HtmlClipLayerInput Clip, int Layer)>(ordered.Length);
         HtmlClipLayerInput[] staying = [.. ordered.Where(clip => held.ContainsKey(clip.Key))];
@@ -85,7 +85,7 @@ internal static class HtmlClipLayers
                 // A lane is a row the timeline draws; one above what a timeline shows is the last, and the layers in between are not walked.
                 int preferred = clip.TrackIndex is { } track ? Math.Max(BaseLayer + 1, Math.Min(track, MaxLane) + 1) : BaseLayer + 1;
                 int ceiling = staying
-                    .Where(other => s_paintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
+                    .Where(other => PaintOrder.Compare(other, clip) > 0 && Overlaps(clip, other))
                     .Select(other => held[other.Key] - 1)
                     .DefaultIfEmpty(preferred)
                     .Min();
@@ -141,7 +141,7 @@ internal static class HtmlClipLayers
             }
 
             int side = layers[a.Clip.Key].CompareTo(layers[b.Clip.Key]);
-            return side == 0 || (!a.IsSound && !b.IsSound && side > 0 != s_paintOrder.Compare(a.Clip, b.Clip) > 0);
+            return side == 0 || (!a.IsSound && !b.IsSound && side > 0 != PaintOrder.Compare(a.Clip, b.Clip) > 0);
         }
 
         HtmlPlacedClip[] pictures = [.. clips.Where(c => !c.IsSound)];
@@ -192,6 +192,9 @@ internal static class HtmlClipLayers
     /// Whether two clips play at the same time for longer than a millisecond. Times are written with six decimals, so clips that touch can
     /// overlap by under a microsecond.
     /// </summary>
-    public static bool Overlaps(HtmlClipLayerInput a, HtmlClipLayerInput b)
-        => Math.Min(a.End, b.End) - Math.Max(a.Start, b.Start) > 0.001;
+    public static bool Overlaps(HtmlClipLayerInput a, HtmlClipLayerInput b) => Overlaps(a.Start, a.End, b.Start, b.End);
+
+    /// <summary>As the other overload, for two times in seconds.</summary>
+    public static bool Overlaps(double startA, double endA, double startB, double endB)
+        => Math.Min(endA, endB) - Math.Max(startA, startB) > 0.001;
 }

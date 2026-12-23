@@ -6,6 +6,7 @@ using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.Media;
 using Beutl.Media.Html;
@@ -2613,20 +2614,20 @@ public sealed class HtmlCompositionSyncTests
             </div>
             """;
         HtmlCompositionSync sync = PlaceStack(page);
-        var layer = new TimelineLayer { ZIndex = { Value = 4 }, IsLocked = { Value = true } };
-        _scene.Layers.Add(layer);
+        Element logo = Put("logo", 4, new EllipseShape());
+        logo.IsLocked.Value = true;
         IProperty<ImageSource?> Source() => At("picture").Objects.OfType<SourceImage>().Single().Source;
-        // The picture gets another file and the layer of the title, which would have to go to the locked one.
-        File.WriteAllText(_file, Edit(Edit(page, "a.png", "b.png"), "data-track-index=\"1\"", "data-track-index=\"2\""));
+        // The picture gets another file and goes over the title, where there is no room for it under the logo.
+        File.WriteAllText(_file, Edit(Edit(page, "a.png", "b.png"), "data-track-index=\"1\"", "data-track-index=\"1\" style=\"z-index: 5\""));
         sync.Reconcile(_file);
-        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value, logo.ZIndex.Value), Is.EqualTo((2, 3, 4)));
         Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("b.png"));
 
         Source().Value = ImageSource.Open(Path.Combine(_folder, "a.png"));
-        layer.IsLocked.Value = false;
+        logo.IsLocked.Value = false;
         sync.ReconcileAll();
 
-        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((3, 4)));
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value, logo.ZIndex.Value), Is.EqualTo((4, 3, 5)));
         Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("a.png"));
     }
 
@@ -2667,6 +2668,226 @@ public sealed class HtmlCompositionSyncTests
         File.WriteAllText(_file, Text.Replace("data-track-index=\"1\"", "data-track-index=\"0\"").Replace("data-track-index=\"5\"", "data-track-index=\"4\""));
         sync.Reconcile(_file);
         Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((6, 10)));
+    }
+
+    // ---------------------------------------------------------------- room for the clips among the elements of a person
+
+    // An element of a person's own, for as long as the composition lasts.
+    private Element Put(string name, int layer, EngineObject content, Scene? scene = null)
+    {
+        var element = new Element { Name = { Value = name }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = layer } };
+        element.Objects.Add(content);
+        (scene ?? _scene).AddChild(element, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        return element;
+    }
+
+    private static string Gain(string composition, string clip) => Edit(composition, "\n</div>", clip + "\n</div>");
+
+    private static string Clip(string id, int lane, double start = 1, double duration = 2)
+        => FormattableString.Invariant($"""<section id="{id}" class="clip" data-start="{start}" data-duration="{duration}" data-track-index="{lane}">{id}</section>""");
+
+    [Test]
+    public void A_clip_that_the_file_gains_goes_under_a_logo_that_a_person_has_put_over_the_clips()
+    {
+        HtmlCompositionSync sync = Place();
+        Assert.That(Layers(), Is.EqualTo(new Dictionary<string, int> { ["film"] = 0, ["intro"] = 2, ["next"] = 2, ["title"] = 3 }));
+        Put("logo", 4, new EllipseShape());
+        // What is right above the logo goes with it. What is over an empty layer stays, but goes on taking its matte from the logo.
+        Put("frame", 5, new EllipseShape());
+        Element masked = Put("masked", 7, new EllipseShape());
+        masked.MatteSourceKind.Value = MatteSourceKind.Layer;
+        masked.MatteSourceZIndex.Value = 4;
+        _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = 4 }, Name = { Value = "Logo" } });
+        using var history = new HistoryHarness(_scene);
+        string edited = Gain(Composition, Clip("caption", lane: 3));
+        File.WriteAllText(_file, edited);
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        history.History.Commit();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                Layers(),
+                Is.EqualTo(new Dictionary<string, int> { ["film"] = 0, ["intro"] = 2, ["next"] = 2, ["title"] = 3, ["caption"] = 4, ["logo"] = 5, ["frame"] = 6, ["masked"] = 7 }));
+            Assert.That(_scene.Layers.Single().ZIndex.Value, Is.EqualTo(5), "the name of the layer goes with the logo");
+            Assert.That(masked.MatteSourceZIndex.Value, Is.EqualTo(5));
+            Assert.That(changes.Added, Is.EqualTo(new[] { "caption" }));
+            Assert.That(changes.Updated, Is.Empty);
+            Assert.That(changes.Notes, Has.Some.Contains("4 to 5, 5 to 6"));
+        }
+
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(edited));
+        Assert.That(sync.Reconcile(_file).IsEmpty, Is.True);
+
+        history.History.Undo();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(
+                Layers(),
+                Is.EqualTo(new Dictionary<string, int> { ["film"] = 0, ["intro"] = 2, ["next"] = 2, ["title"] = 3, ["logo"] = 4, ["frame"] = 5, ["masked"] = 7 }));
+            Assert.That(_scene.Layers.Single().ZIndex.Value, Is.EqualTo(4));
+            Assert.That(masked.MatteSourceZIndex.Value, Is.EqualTo(4));
+        }
+    }
+
+    [Test]
+    public void A_scene_that_the_file_lets_fade_into_the_next_stays_under_a_logo()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        Put("logo", 13, new EllipseShape());
+        File.WriteAllText(_file, Edit(Stack, "data-start=\"3\" data-duration=\"3\"", "data-start=\"2.5\" data-duration=\"3.5\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That((StackLayers(), At("logo").ZIndex.Value), Is.EqualTo(((10, 11, 12, 13), 14)));
+    }
+
+    [Test]
+    public void An_element_that_a_person_has_put_between_two_clips_stays_between_them()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        At("title").ZIndex.Value = 13;
+        Put("sticker", 12, new EllipseShape());
+        sync.Flush();
+        File.WriteAllText(_file, Edit(Text, "data-start=\"3\" data-duration=\"3\"", "data-start=\"2.5\" data-duration=\"3.5\""));
+
+        sync.Reconcile(_file);
+        Assert.That((StackLayers(), At("sticker").ZIndex.Value), Is.EqualTo(((10, 11, 12, 14), 13)));
+
+        // The lanes of the file are lower than the layers now, which puts no clip on the other side of the sticker.
+        File.WriteAllText(_file, Edit(Text, "id=\"title\" class=\"clip\" style=\"z-index: 0\"", "id=\"title\" class=\"clip\" style=\"z-index: 5\""));
+        sync.Reconcile(_file);
+        Assert.That((StackLayers(), At("sticker").ZIndex.Value), Is.EqualTo(((10, 11, 12, 14), 13)));
+    }
+
+    [Test]
+    public void A_page_that_is_written_anew_with_other_clips_stays_under_a_logo()
+    {
+        WriteMediaFiles();
+        // The sound is on a layer above the logo, which says nothing of the clips that are seen.
+        File.WriteAllText(_file, Gain(Composition, """<audio id="music" src="m.mp3" data-start="0" data-duration="10" data-track-index="5"></audio>"""));
+        HtmlCompositionSync sync = Place();
+        Assert.That(At("music").ZIndex.Value, Is.EqualTo(6));
+        Put("logo", 4, new EllipseShape());
+        File.WriteAllText(_file, """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+            </div>
+            """.Replace("</div>", string.Concat(Enumerable.Range(0, 5).Select(lane => Clip($"part-{lane}", lane))) + "</div>"));
+
+        sync.Reconcile(_file);
+
+        Assert.That(
+            Layers(),
+            Is.EqualTo(new Dictionary<string, int> { ["film"] = 0, ["part-0"] = 1, ["part-1"] = 2, ["part-2"] = 3, ["part-3"] = 4, ["part-4"] = 5, ["logo"] = 6 }));
+    }
+
+    [Test]
+    public void The_sound_of_a_person_is_not_moved_for_a_clip()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("narration", 4, new SourceSound());
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 3)));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        Assert.That((At("caption").ZIndex.Value, At("narration").ZIndex.Value), Is.EqualTo((5, 4)));
+        Assert.That(changes.Notes, Has.None.Contains("make room"));
+    }
+
+    [Test]
+    public void The_locked_sounds_of_a_person_are_in_nobodys_way()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("narration", 4, new SourceSound()).IsLocked.Value = true;
+        string edited = Gain(Composition, Clip("caption", lane: 3));
+        File.WriteAllText(_file, edited);
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+        Assert.That((At("caption").ZIndex.Value, At("narration").ZIndex.Value), Is.EqualTo((5, 4)), "the clip goes on the next layer");
+
+        // A logo right over that, and right under more sounds that are locked.
+        Put("logo", 6, new EllipseShape());
+        Put("music", 7, new SourceSound()).IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(edited, Clip("note", lane: 5)));
+        sync.Reconcile(_file);
+        Assert.That(
+            (At("caption").ZIndex.Value, At("note").ZIndex.Value, At("logo").ZIndex.Value, At("narration").ZIndex.Value, At("music").ZIndex.Value),
+            Is.EqualTo((5, 6, 8, 4, 7)));
+    }
+
+    [Test]
+    public void A_clip_with_a_lane_above_a_locked_logo_goes_on_a_free_layer_under_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("logo", 5, new EllipseShape()).IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 7)));
+
+        sync.Reconcile(_file);
+
+        Assert.That((At("caption").ZIndex.Value, At("logo").ZIndex.Value), Is.EqualTo((4, 5)));
+    }
+
+    [Test]
+    public void A_clip_under_a_locked_logo_waits_until_there_is_room()
+    {
+        HtmlCompositionSync sync = Place();
+        Element logo = Put("logo", 4, new EllipseShape());
+        logo.IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 3)));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Names(), Does.Not.Contain("caption"));
+            Assert.That(logo.ZIndex.Value, Is.EqualTo(4));
+            Assert.That(changes.Notes, Has.Some.Contains("locked").And.Contains("caption"));
+        }
+
+        logo.IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That((At("caption").ZIndex.Value, logo.ZIndex.Value), Is.EqualTo((4, 5)));
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void A_video_that_has_no_room_under_a_locked_logo_leaves_no_sound_without_its_picture()
+    {
+        WriteMediaFiles();
+        HtmlCompositionSync sync = Place();
+        Element logo = Put("logo", 4, new EllipseShape());
+        logo.IsLocked.Value = true;
+        File.WriteAllText(_file, Gain(Composition, """<video id="demo" src="a.mp4" data-start="1" data-duration="2" data-has-audio="true" data-track-index="3"></video>"""));
+
+        sync.Reconcile(_file);
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next", "title", "logo" }));
+
+        logo.IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That((At("demo").ZIndex.Value, logo.ZIndex.Value, At("demo (audio)").ZIndex.Value), Is.EqualTo((4, 5, 6)), "the sound goes on the next free layer");
+    }
+
+    [Test]
+    public void Another_composition_over_the_clips_moves_as_one_and_its_file_is_not_written()
+    {
+        HtmlCompositionSync sync = Place();
+        string over = Path.Combine(_folder, "over.html");
+        string other = Composition.Replace("id=\"intro\"", "id=\"a\"").Replace("\"intro + 0.5\"", "\"a + 0.5\"").Replace("id=\"next\"", "id=\"b\"").Replace("id=\"title\"", "id=\"c\"");
+        File.WriteAllText(over, other);
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(over), _host.GetElementUri, autoAdjustDuration: true);
+        Assert.That((At("over").ZIndex.Value, At("a").ZIndex.Value, At("c").ZIndex.Value), Is.EqualTo((4, 6, 7)));
+        // The layer over its page is empty, and does not take what is under it: its lanes are counted from its page.
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 3)));
+
+        sync.Reconcile(_file);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("caption").ZIndex.Value, Is.EqualTo(4));
+            Assert.That((At("over").ZIndex.Value, At("a").ZIndex.Value, At("c").ZIndex.Value), Is.EqualTo((5, 7, 8)));
+            Assert.That(File.ReadAllText(over), Is.EqualTo(other));
+        }
     }
 
     // ---------------------------------------------------------------- what the scene remembers of the file
