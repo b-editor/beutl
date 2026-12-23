@@ -667,7 +667,18 @@ public sealed partial class SchemaGenerator
                 puppet.Pins.Add(CreatePuppetPin(new Point(0.5f, 0.5f), new Point(0.5f, 0.5f)));
                 puppet.Pins.Add(CreatePuppetPin(new Point(0.8f, 0.5f), new Point(0.8f, 0.42f)));
                 break;
+            case Curves curves:
+                // An S-curve: darker shadows and brighter highlights.
+                curves.MasterCurve.Value = new CurveMap(
+                [
+                    new CurveControlPoint(0, 0),
+                    new CurveControlPoint(0.25f, 0.16f),
+                    new CurveControlPoint(0.75f, 0.84f),
+                    new CurveControlPoint(1, 1),
+                ]);
+                break;
             case PathFollowEffect pathFollow:
+                pathFollow.Geometry.Value = PathGeometry.Parse("M 0 0 Q 100 -80 200 0");
                 pathFollow.Progress.Value = 42;
                 pathFollow.FollowRotation.Value = true;
                 break;
