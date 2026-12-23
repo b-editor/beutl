@@ -343,7 +343,9 @@ public sealed class SceneSubtitleExportTests
     private static MenuItem FileMenu(Window window)
     {
         Menu menu = ((MainView)window.Content!).FindControl<Menu>("MenuBar")!;
+        // macOS hides this menu. One that opens before its first layout does not close on a click.
         menu.IsVisible = true;
+        HeadlessTestHelpers.Render();
         return menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, Strings.File));
     }
 
