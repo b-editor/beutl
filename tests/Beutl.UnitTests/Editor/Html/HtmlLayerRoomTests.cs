@@ -184,6 +184,16 @@ public sealed class HtmlLayerRoomTests
     }
 
     [Test]
+    public void A_logo_does_not_pass_a_clip_that_has_just_been_put_on_the_layer_of_locked_sounds()
+    {
+        // The file moves clip 0, which is over the logo, to the layer of a sound that has ended by then, and gains a clip under the logo.
+        HtmlLayerRoom room = Make(
+            [To(4, 0, from: 5, 2, 5), On(2, 1, 0, 1), To(3, 2, null, 0, 1)], [Other(3), Other(4, 0, 1, sound: true)], held: [4]);
+
+        Assert.That(Describe(room), Is.EqualTo("clip 0 on 4, clip 2 blocked"));
+    }
+
+    [Test]
     public void However_a_file_changes_no_two_elements_share_a_layer_and_what_a_person_has_put_over_a_clip_stays_over_it()
     {
         var random = new Random(6113);
@@ -278,6 +288,14 @@ public sealed class HtmlLayerRoomTests
                             Assert.That(
                                 file.Any(b => b.Key != a.Key && !IsSound(b) && HtmlClipLayers.Overlaps(a, b) && after[b.Key] >= Shift(other.Layer) && after[b.Key] < after[a.Key]),
                                 Is.True, $"{other} stays over {a.Key}, unless that is painted over a clip which is over the element\n{state}");
+                        }
+
+                        if (!other.IsSound && !IsSound(a) && layers.TryGetValue(a.Key, out own) && own > other.Layer && after[a.Key] < Shift(other.Layer))
+                        {
+                            Assert.That(
+                                file.Any(b => b.Key != a.Key && !IsSound(b) && HtmlClipLayers.Overlaps(a, b) && HtmlClipLayers.PaintOrder.Compare(b, a) > 0
+                                    && (after[b.Key] <= Shift(other.Layer) || (layers.TryGetValue(b.Key, out int was) && was < other.Layer))),
+                                Is.True, $"{other} stays under {a.Key}, unless that is painted under a clip which is under the element\n{state}");
                         }
                     }
 

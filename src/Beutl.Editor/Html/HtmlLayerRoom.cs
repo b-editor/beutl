@@ -121,12 +121,8 @@ internal sealed record HtmlLayerRoom(
             .Distinct()
             .ToDictionary(layer => layer);
 
-        // The layers that stay and have nothing that is seen, which what goes higher can pass without a change of the picture.
-        private readonly HashSet<int> _passable =
-        [
-            .. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))
-                .Except(clips.Where(clip => clip is { Stays: true, IsSound: false }).Select(clip => clip.To)),
-        ];
+        // The layers that stay and have no element that is seen.
+        private readonly HashSet<int> _heldSounds = [.. held.Except(neighbors.Where(neighbor => !neighbor.IsSound).Select(neighbor => neighbor.Layer))];
 
         public Dictionary<string, int> Moved
             => _places.Where(place => place.IsSet && !place.Move.Stays)
@@ -240,6 +236,10 @@ internal sealed record HtmlLayerRoom(
             return isOver == isUnder ? place.Layer <= _now[neighbor.Layer] : isOver;
         }
 
+        // Whether what goes higher passes the layer: it stays, and nothing on it is seen, so that the picture is the same.
+        private bool IsPassed(int layer)
+            => _heldSounds.Contains(layer) && !_places.Any(place => place.IsSet && !place.Move.IsSound && place.Layer == layer);
+
         // Moves what is on the layer, and on the ones above it up to the first that holds nothing, one layer higher.
         private bool TryPutIn(int layer)
         {
@@ -248,7 +248,7 @@ internal sealed record HtmlLayerRoom(
             while (full.Contains(layer))
             {
                 int next = layer + 1;
-                while (_passable.Contains(next))
+                while (IsPassed(next))
                 {
                     next++;
                 }
