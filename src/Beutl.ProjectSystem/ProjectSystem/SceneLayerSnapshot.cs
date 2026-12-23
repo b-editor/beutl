@@ -39,6 +39,12 @@ internal sealed class SceneLayerSnapshot
         _byZIndex.TryGetValue(zIndex, out TimelineLayer? layer);
         if (!ignoreSolo && _hasSolo && (layer is null || !layer.IsSolo.Value)) return true;
         if (layer is null) return false;
-        return target == CompositionTarget.Graphics ? layer.IsVideoMuted.Value : layer.IsAudioMuted.Value;
+        return target switch
+        {
+            CompositionTarget.Graphics => layer.IsVideoMuted.Value,
+            CompositionTarget.Audio => layer.IsAudioMuted.Value,
+            // An object that is neither, such as a portal's input, is out only when both are muted.
+            _ => layer.IsVideoMuted.Value && layer.IsAudioMuted.Value,
+        };
     }
 }
