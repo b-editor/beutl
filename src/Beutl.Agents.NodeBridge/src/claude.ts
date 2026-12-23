@@ -1,17 +1,16 @@
-import { query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { randomUUID } from "node:crypto";
+import { query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
 import { isAbsolute, normalize } from "node:path";
-import { ClaudeEvents, claudeTokenUsage, fallbackContextWindow } from "./claudeEvents.js";
+import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
+import { fallbackContextWindow } from "./claudeEvents.js";
 import { ProviderProcess } from "./process.js";
 import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type Turn, type TurnRequest, type TurnResult, errorMessage, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
 
 const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
 
-function combineStderr(message: string, stderr: string): string {
-    if (!stderr) return message;
-    if (!message) return stderr;
-    return message.toLowerCase().includes(stderr.toLowerCase()) ? message : `${message}\n${stderr}`;
-}
+// How long a tool that the CLI uses by itself waits for a turn, in seconds. It is refused then, before the hook that waits
+// is given up, which would let the tool run.
+const turnDeadline = 60;
+const hookTimeout = turnDeadline + 30;
 
 function sameExecutable(a: string, b: string): boolean {
     const left = normalize(a);
@@ -19,19 +18,27 @@ function sameExecutable(a: string, b: string): boolean {
     return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right;
 }
 
-export class ClaudeAdapter implements Adapter {
+export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private sessionId?: string;
-    private process?: ProviderProcess;
-    private active?: Query;
-    private input?: ClaudeTurnInput;
-    private events?: ClaudeEvents;
+    private connection?: ClaudeConnection;
+    // The connection that was given up last. The next one resumes the same session, so it waits for this one to end.
+    private closing: Promise<void> = Promise.resolve();
+    private stopDiscovery?: () => Promise<void>;
     private mode: PermissionMode;
+    private model?: string;
+    private effort?: string;
     private skillNames = new Map<string, string>();
-    private readonly contextWindows = new Map<string, number>();
+    readonly contextWindows = new Map<string, number>();
 
-    constructor(private readonly host: AdapterHost) {
+    constructor(readonly host: AdapterHost) {
         this.sessionId = host.options.externalSessionId;
         this.mode = host.options.permissionMode;
+        this.model = host.options.model;
+        this.effort = host.options.reasoningEffort;
+    }
+
+    get waitsForTurn(): boolean {
+        return this.connection?.waitsForTurn === true;
     }
 
     async open(): Promise<void> {
@@ -76,143 +83,74 @@ export class ClaudeAdapter implements Adapter {
             if (!abortController.signal.aborted)
                 await new Promise<void>(resolve => abortController.signal.addEventListener("abort", () => resolve(), { once: true }));
         }
-        const messages = this.active = query({ prompt: idlePrompt(), options: { ...this.baseOptions(), abortController } });
+        let child: ProviderProcess | undefined;
+        const messages = query({ prompt: idlePrompt(), options: { ...this.baseOptions(started => { child = started; }), abortController } });
+        this.stopDiscovery = async () => {
+            messages.close();
+            await child?.stop();
+        };
         try {
             return await withTimeout(read(messages), 5000, timeoutMessage);
         } finally {
             abortController.abort();
             messages.close();
-            this.active = undefined;
+            this.stopDiscovery = undefined;
         }
     }
 
     async run(turn: Turn): Promise<TurnResult> {
-        return this.runCore(turn);
+        return await this.runCore(turn, turn.request.isContinuation ? undefined : this.formatPrompt(turn.request));
     }
 
     async compact(turn: Turn): Promise<CompactionResult> {
         if (!this.sessionId) return { status: "unsupported" };
         let compacted = false;
-        const result = await this.runCore(turn, () => { compacted = true; });
+        const result = await this.runCore(turn, "/compact", () => { compacted = true; });
         return result.status === "completed" && !compacted ? { status: "unsupported" } : result;
     }
 
-    private async runCore(turn: Turn, onManualCompact?: () => void): Promise<TurnResult> {
-        const input = this.input = new ClaudeTurnInput(turn);
-        input.push(onManualCompact ? "/compact" : this.formatPrompt(turn.request));
-        const closeInput = () => input.close();
-        turn.signal.addEventListener("abort", closeInput, { once: true });
-        const translate = this.events = new ClaudeEvents(turn, model => this.contextWindows.get(model ?? "") ?? fallbackContextWindow(model),
-            onManualCompact);
-        try {
-            turn.signal.throwIfAborted();
-            const messages = this.active = query({ prompt: input, options: this.options(turn) });
-            for await (const message of messages) {
-                if (message.type === "system" && message.subtype === "init") {
-                    this.saveSession(message.session_id);
-                    translate.model ??= message.model;
-                    turn.reportUsage({ model: message.model });
-                    const commands = await withTimeout(messages.supportedCommands(), 2000,
-                        "Claude Code did not report its commands.").catch(() => []);
-                    this.publishSuggestions(suggestions(commands, message.slash_commands, message.skills));
-                } else if (message.type === "system" && message.subtype === "commands_changed") {
-                    this.publishSuggestions(suggestions(message.commands));
-                }
-                if (message.type === "result") {
-                    const result = await this.handleResult(message, messages, turn, input, translate, onManualCompact !== undefined);
-                    if (result) return result;
-                    continue;
-                }
-                translate.accept(message);
-            }
+    private async runCore(turn: Turn, content?: string, onManualCompact?: () => void): Promise<TurnResult> {
+        if (this.connection?.ignoresGrants && !this.connection.hasRunningWork) this.disconnect();
+        let connection = this.connection;
+        if (!connection) {
+            await this.closing;
             if (turn.signal.aborted) return { status: "cancelled" };
-            const stderr = await this.process?.readRecentStderr() ?? "";
-            return { status: "failed", error: combineStderr("Claude Code ended without a result.", stderr) };
-        } catch (error) {
-            if (turn.signal.aborted) return { status: "cancelled" };
-            const stderr = await this.process?.readRecentStderr() ?? "";
-            return { status: "failed", error: combineStderr(errorMessage(error), stderr) };
-        } finally {
-            turn.signal.removeEventListener("abort", closeInput);
-            input.close();
-            this.input = undefined;
-            this.events = undefined;
-            this.active?.close();
-            this.active = undefined;
-            const child = this.process;
-            this.process = undefined;
-            if (child) {
-                try {
-                    await withTimeout(child.closed, 1500, "Claude Code did not exit after closing the query.");
-                } catch {
-                    await child.stop();
-                }
-            }
+            connection = this.connection = new ClaudeConnection(this,
+                connection => query({ prompt: connection.input, options: this.options(connection) }));
         }
+        const result = await connection.run(turn, content, onManualCompact);
+        // The next turn starts the CLI anew after a failure, which a new sign-in or a repaired setting may have ended.
+        if (result.status === "failed" && !connection.hasRunningWork) this.disconnect();
+        return result;
     }
 
-    private async handleResult(
-        message: Extract<SDKMessage, { type: "result" }>,
-        messages: Query,
-        turn: Turn,
-        input: ClaudeTurnInput,
-        translate: ClaudeEvents,
-        isManualCompact: boolean,
-    ): Promise<TurnResult | undefined> {
-        this.saveSession(message.session_id);
-        if (turn.signal.aborted) return { status: "cancelled" };
-        if (!input.includesAllSteers(message)) return undefined;
-        const models = Object.entries(message.modelUsage ?? {});
-        for (const [model, usage] of models) {
-            if (usage.contextWindow > 0) this.contextWindows.set(model, usage.contextWindow);
-        }
-        if (message.subtype === "success" && !message.is_error) {
-            const model = translate.model ?? models[0]?.[0];
-            const totals = claudeTokenUsage(message.usage);
-            const modelUsage = models.find(([key]) => key === model)?.[1]
-                ?? (models.length === 1 ? models[0][1] : undefined);
-            const window = this.contextWindows.get(model ?? "") ?? fallbackContextWindow(model);
-            if (turn.contextUsage) {
-                const usage = turn.contextUsage;
-                // A compaction boundary reports the old window. Ask the session for the new size.
-                const current = usage.usedTokens === undefined && typeof messages.getContextUsage === "function"
-                    ? await withTimeout(messages.getContextUsage({ detail: "summary" }), 1800,
-                        "Claude Code did not report context usage.").catch(() => undefined)
-                    : undefined;
-                turn.reportContextUsage(current
-                    ? { ...claudeTokenUsage(current.apiUsage ?? undefined), usedTokens: current.totalTokens,
-                        contextWindowTokens: current.maxTokens > 0 ? current.maxTokens : window }
-                    : { ...usage, contextWindowTokens: window });
-            } else if (!isManualCompact && (message.num_turns === 1 || message.num_turns === undefined)) {
-                const counts = modelUsage ? claudeTokenUsage({
-                    input_tokens: modelUsage.inputTokens, output_tokens: modelUsage.outputTokens,
-                    cache_read_input_tokens: modelUsage.cacheReadInputTokens,
-                    cache_creation_input_tokens: modelUsage.cacheCreationInputTokens,
-                }) : totals;
-                if (counts.inputTokens !== undefined)
-                    turn.reportContextUsage({ ...counts, usedTokens: counts.inputTokens + (counts.outputTokens ?? 0),
-                        contextWindowTokens: window });
-            }
-            turn.reportUsage({ ...totals, model });
-            turn.durationMs = message.duration_ms;
-            return { status: "completed" };
-        }
-        const error = message.subtype === "success" ? message.result : message.errors.join("\n");
-        return { status: "failed", error: error || message.subtype };
+    private disconnect(gracePeriod = 1500): void {
+        const connection = this.connection;
+        if (!connection) return;
+        this.connection = undefined;
+        this.closing = connection.close(gracePeriod).catch(error => console.error(errorMessage(error)));
+    }
+
+    connectionEnded(connection: ClaudeConnection): void {
+        if (this.connection === connection) this.disconnect();
+    }
+
+    async sessionStarted(messages: Query, message: Extract<SDKMessage, { type: "system"; subtype: "init" }>): Promise<void> {
+        const commands = await withTimeout(messages.supportedCommands(), 2000,
+            "Claude Code did not report its commands.").catch(() => []);
+        this.publishSuggestions(suggestions(commands, message.slash_commands, message.skills));
+    }
+
+    commandsChanged(message: Extract<SDKMessage, { type: "system"; subtype: "commands_changed" }>): void {
+        this.publishSuggestions(suggestions(message.commands));
     }
 
     async steer(turn: Turn, request: TurnRequest): Promise<boolean> {
-        return this.input?.turn === turn && this.input.push(this.formatPrompt(request), true);
+        return this.connection?.steer(turn, this.formatPrompt(request)) === true;
     }
 
     async stopBackgroundTask(toolCallId: string): Promise<BackgroundStopResult> {
-        const query = this.active;
-        if (!query || !this.events) return "unavailable";
-        if (typeof query.stopTask !== "function") return "unsupported";
-        const taskId = this.events.runningTaskId(toolCallId);
-        if (!taskId) return "unavailable";
-        await withTimeout(query.stopTask(taskId), 5000, "Claude Code did not acknowledge the stop request.");
-        return "requested";
+        return await this.connection?.stopTask(toolCallId) ?? "unavailable";
     }
 
     private formatPrompt(request: TurnRequest): string {
@@ -229,61 +167,88 @@ export class ClaudeAdapter implements Adapter {
         this.host.publishSuggestions(entries);
     }
 
-    async cancel(): Promise<void> {
-        await this.active?.interrupt();
+    async cancel(): Promise<boolean> {
+        return await this.connection?.cancel() === true;
     }
 
     async close(): Promise<void> {
-        this.input?.close();
-        this.active?.close();
-        await this.process?.stop();
+        this.disconnect(500);
+        await Promise.all([this.stopDiscovery?.(), this.closing]);
     }
 
     async setMode(mode: PermissionMode): Promise<void> {
+        if (mode === this.mode) return;
         this.mode = mode;
+        // What was allowed for the session ends with the mode it was allowed in, and only a new CLI forgets it. While this one
+        // has a command in the background, it asks for each call instead.
+        if (this.connection?.hasGrants) {
+            if (!this.connection.hasRunningWork) {
+                this.disconnect();
+                return;
+            }
+            this.connection.ignoresGrants = true;
+        }
+        await this.change(({ messages, canBypassPermissions }) => messages.setPermissionMode(permissionMode(mode, canBypassPermissions)));
     }
 
-    private saveSession(id: string): void {
+    async setModel(model?: string, effort?: string): Promise<void> {
+        const [previousModel, previousEffort] = [this.model, this.effort];
+        this.model = model;
+        this.effort = effort;
+        if (model !== previousModel) await this.change(({ messages }) => messages.setModel(model));
+        if (effort !== previousEffort) await this.change(({ messages }) => messages.applyFlagSettings({ effortLevel: effortLevel(effort) ?? null }));
+    }
+
+    // Changes a setting of the open CLI. One that cannot take it gives way to a new one, which starts with it.
+    private async change(apply: (connection: ClaudeConnection) => Promise<unknown>): Promise<void> {
+        if (!this.connection) return;
+        try {
+            await withTimeout(apply(this.connection), 3000, "Claude Code did not take a changed setting.");
+        } catch (error) {
+            console.error(errorMessage(error));
+            this.disconnect();
+        }
+    }
+
+    saveSession(id: string): void {
         if (id && id !== this.sessionId) {
             this.sessionId = id;
             this.host.saveSessionId(id);
         }
     }
 
-    private options(turn: Turn): Options {
-        const { mcpServers, model, reasoningEffort } = this.host.options;
-        const servers = Object.fromEntries(mcpServers.map((server): [string, McpServerConfig] => [
+    private options(connection: ClaudeConnection): Options {
+        const servers = Object.fromEntries(this.host.options.mcpServers.map((server): [string, McpServerConfig] => [
             server.name, { type: "stdio", command: server.command, args: server.args, env: server.env },
         ]));
-
-        const effort: Options["effort"] = reasoningEffort === "low" || reasoningEffort === "medium"
-            || reasoningEffort === "high" || reasoningEffort === "xhigh" || reasoningEffort === "max" ? reasoningEffort : undefined;
-        const permissionMode: Options["permissionMode"] = this.mode === "fullAccess" ? "bypassPermissions"
-            : this.mode === "auto" ? "auto"
-            : this.mode === "autoAcceptEdits" ? "acceptEdits"
-            : "default";
+        connection.canBypassPermissions = this.mode === "fullAccess";
         return {
-            ...this.baseOptions(),
-            model,
-            effort,
+            ...this.baseOptions(child => { connection.process = child; }),
+            model: this.model,
+            effort: effortLevel(this.effort),
             resume: this.sessionId,
             includePartialMessages: true,
             forwardSubagentText: true,
-            abortController: turn.controller,
-            permissionMode,
-            allowDangerouslySkipPermissions: this.mode === "fullAccess",
+            permissionMode: permissionMode(this.mode, connection.canBypassPermissions),
+            allowDangerouslySkipPermissions: connection.canBypassPermissions,
             mcpServers: servers,
             mcpServersDelivery: "initialize",
-            canUseTool: this.permission(turn),
+            canUseTool: this.permission(connection),
             hooks: {
-                PreToolUse: [{ hooks: [async input => {
+                PreToolUse: [{ onFailure: "block", timeout: hookTimeout, hooks: [async input => {
                     if (input.hook_event_name !== "PreToolUse") return {};
-                    if (input.tool_name !== "AskUserQuestion" && (this.mode !== "supervised" || readTools.has(input.tool_name)))
+                    // The CLI goes on by itself after a command in the background. Its tools wait for the turn that records
+                    // what they edit. Subagents have one, but for the ones of the CLI's own housekeeping.
+                    const hasTurn = input.agent_id !== undefined
+                        || await withTimeout(connection.whenTurn(), turnDeadline * 1000, "").then(() => true, () => false);
+                    const asks = this.mode === "supervised" || connection.ignoresGrants;
+                    if (hasTurn && input.tool_name !== "AskUserQuestion" && (!asks || readTools.has(input.tool_name)))
                         return {};
                     return {
                         hookSpecificOutput: {
                             hookEventName: "PreToolUse",
-                            permissionDecision: "ask",
+                            permissionDecision: hasTurn ? "ask" : "deny",
+                            permissionDecisionReason: hasTurn ? undefined : "Beutl is not ready for this yet.",
                         },
                     };
                 }] }],
@@ -291,7 +256,7 @@ export class ClaudeAdapter implements Adapter {
         };
     }
 
-    private baseOptions(): Options {
+    private baseOptions(started: (child: ProviderProcess) => void): Options {
         const { executablePath, workingDirectory, environment } = this.host.options;
         return {
             pathToClaudeCodeExecutable: executablePath,
@@ -305,8 +270,9 @@ export class ClaudeAdapter implements Adapter {
                 const cliArgs = sameExecutable(command, executablePath) ? args
                     : args[0] && sameExecutable(args[0], executablePath) ? args.slice(1) : undefined;
                 if (!cliArgs) throw new Error("Claude SDK attempted to launch an unexpected executable.");
-                const child = this.process = new ProviderProcess(
+                const child = new ProviderProcess(
                     this.host, executablePath, [...(this.host.options.arguments ?? []), ...cliArgs], cwd, env);
+                started(child);
                 const stop = () => { void child.stop(); };
                 signal.addEventListener("abort", stop, { once: true });
                 void child.closed.then(() => signal.removeEventListener("abort", stop));
@@ -316,9 +282,10 @@ export class ClaudeAdapter implements Adapter {
         };
     }
 
-    private permission(turn: Turn): CanUseTool {
+    private permission(connection: ClaudeConnection): CanUseTool {
         return async (name, input, options) => {
-            if (options.signal.aborted || turn.signal.aborted)
+            const turn = options.agentID ? connection.turn : await connection.whenTurn();
+            if (!turn || options.signal.aborted || turn.signal.aborted)
                 return { behavior: "deny", message: "The turn was cancelled." };
 
             if (name === "AskUserQuestion")
@@ -341,12 +308,11 @@ export class ClaudeAdapter implements Adapter {
                     { decision: "rejectAlways", label: "Reject for session" },
                 ],
             });
-            return isAllowed(decision)
-                ? {
-                    behavior: "allow", updatedInput: input, toolUseID: options.toolUseID,
-                    updatedPermissions: decision === "allowAlways" && !options.suppressAlwaysAllowRule ? options.suggestions : undefined,
-                }
-                : { behavior: "deny", message: "Permission denied by Beutl.", toolUseID: options.toolUseID };
+            if (!isAllowed(decision))
+                return { behavior: "deny", message: "Permission denied by Beutl.", toolUseID: options.toolUseID };
+            const updatedPermissions = decision === "allowAlways" && !options.suppressAlwaysAllowRule ? options.suggestions : undefined;
+            if (updatedPermissions?.length) connection.hasGrants = true;
+            return { behavior: "allow", updatedInput: input, toolUseID: options.toolUseID, updatedPermissions };
         };
     }
 
@@ -376,52 +342,18 @@ export class ClaudeAdapter implements Adapter {
     }
 }
 
-class ClaudeTurnInput implements AsyncIterable<SDKUserMessage> {
-    private readonly queued: SDKUserMessage[] = [];
-    private readonly pendingSteers = new Set<string>();
-    private available = Promise.withResolvers<void>();
-    private closed = false;
-
-    constructor(readonly turn: Turn) {}
-
-    push(content: string, steer = false): boolean {
-        if (this.closed) return false;
-        const uuid = randomUUID();
-        if (steer) this.pendingSteers.add(uuid);
-        this.queued.push({
-            type: "user", uuid, message: { role: "user", content }, parent_tool_use_id: null,
-            ...(steer && { priority: "now", origin: { kind: "human" } }),
-        });
-        this.available.resolve();
-        return true;
+// Only a CLI that was started for full access can switch to it. Any other asks for each call, and Beutl allows them all.
+function permissionMode(mode: PermissionMode, canBypass: boolean): NonNullable<Options["permissionMode"]> {
+    switch (mode) {
+        case "fullAccess": return canBypass ? "bypassPermissions" : "default";
+        case "auto": return "auto";
+        case "autoAcceptEdits": return "acceptEdits";
+        default: return "default";
     }
+}
 
-    includesAllSteers(result: Extract<SDKMessage, { type: "result" }>): boolean {
-        if (this.pendingSteers.size === 0) return true;
-        const ids = result.user_message_uuids ?? (result.user_message_uuid ? [result.user_message_uuid] : undefined);
-        // Older CLIs report a single result without input IDs.
-        if (!ids) return true;
-        for (const id of ids) this.pendingSteers.delete(id);
-        return this.pendingSteers.size === 0;
-    }
-
-    async *[Symbol.asyncIterator](): AsyncGenerator<SDKUserMessage> {
-        while (!this.closed) {
-            const message = this.queued.shift();
-            if (message) {
-                yield message;
-            } else {
-                this.available = Promise.withResolvers<void>();
-                await this.available.promise;
-            }
-        }
-    }
-
-    close(): void {
-        this.closed = true;
-        this.queued.length = 0;
-        this.available.resolve();
-    }
+function effortLevel(effort?: string): Options["effort"] {
+    return effort === "low" || effort === "medium" || effort === "high" || effort === "xhigh" || effort === "max" ? effort : undefined;
 }
 
 function suggestions(commands: Awaited<ReturnType<Query["supportedCommands"]>>, names: string[] = [], skills: string[] = []): ComposerSuggestion[] {

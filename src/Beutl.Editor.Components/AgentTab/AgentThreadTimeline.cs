@@ -19,6 +19,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     private readonly Dictionary<Guid, AgentPlanItem> _plans = new();
     private readonly Dictionary<Guid, AgentTurnStatsItem> _turnHeaders = new();
     private readonly Dictionary<Guid, AgentAssistantItem> _replyCandidates = new();
+    // The turns that no message began, so there is none to send again.
+    private readonly HashSet<Guid> _unaskedTurns = [];
     private readonly Func<AgentToolItem, Task>? _stopWork;
     private readonly string? _projectDirectory;
     private Guid? _stopWorkTurn;
@@ -66,12 +68,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     {
         if (_stopWorkTurn == turnId)
             return;
+        Guid? previous = _stopWorkTurn;
+        _stopWorkTurn = turnId;
         foreach (var tool in _tools.Values)
         {
-            if (tool.TurnId == _stopWorkTurn || tool.TurnId == turnId)
-                tool.StopAction = turnId.HasValue && tool.TurnId == turnId ? _stopWork : null;
+            if (tool.TurnId == previous || tool.TurnId == turnId)
+                UpdateStopAction(tool);
         }
-        _stopWorkTurn = turnId;
     }
 
     public bool ContainsTool(AgentToolItem tool)
@@ -84,9 +87,12 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     // MergeAdjacentDeltas off the UI thread and then build the timeline items here, on the thread that owns them.
     // The original entries give an interrupted turn its real last timestamp; the merged run keeps the first one so
     // that its item starts and replays from where it began.
-    internal void RestorePrepared(IReadOnlyList<AgentTimelineEvent> entries, IReadOnlyList<AgentTimelineEvent> mergedEntries)
+    // work is what still goes on in the background, whose commands have no end in the entries yet.
+    internal void RestorePrepared(IReadOnlyList<AgentTimelineEvent> entries, IReadOnlyList<AgentTimelineEvent> mergedEntries,
+        AgentBackgroundWorkChanged? work = null)
     {
         Clear();
+        SetInBackground(work?.Running);
         var permissions = new Dictionary<string, AgentPermissionRequest>(StringComparer.Ordinal);
         foreach (var entry in mergedEntries)
         {
@@ -125,7 +131,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                      .Where(entry => entry.TurnId is { } id && _turnHeaders.TryGetValue(id, out var header) && header.IsRunning)
                      .GroupBy(entry => entry.TurnId).Select(turn => turn.Last()).ToArray())
             FinishActivity(end);
-        Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress).Select(tool => tool.TurnId).Distinct()];
+        Guid?[] interrupted = [.. _tools.Values.Where(tool => tool.IsInProgress && !IsInBackground(tool))
+            .Select(tool => tool.TurnId).Distinct()];
         foreach (Guid? turnId in interrupted)
             FinishTools(turnId, AgentToolStatus.Cancelled);
         if (interrupted.Length > 0)
@@ -187,6 +194,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
 
     public void Clear()
     {
+        _inBackground.Clear();
         ResetBackgroundWork(null);
         ClearActivity();
         foreach (var tool in _tools.Values)
@@ -203,6 +211,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _plans.Clear();
         _turnHeaders.Clear();
         _replyCandidates.Clear();
+        _unaskedTurns.Clear();
+        _inBackground.Clear();
         _sending = null;
         ContextUsage = null;
         _timeline.Clear();
@@ -233,9 +243,18 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         // Approval and question cards come from runtime callbacks. The persisted stream also includes automatically decided requests.
         switch (entry)
         {
+            case AgentBackgroundWorkChanged work:
+                ApplyBackgroundWork(work.Running);
+                break;
             case AgentTurnStarted turnStarted:
                 ResetBackgroundWork(turnStarted.TurnId);
                 StartActivity(turnStarted);
+                if (turnStarted is { IsContinuation: true, TurnId: { } unasked })
+                {
+                    _unaskedTurns.Add(unasked);
+                    _timeline.Add(new AgentTimelineDividerItem(unasked, AgentStrings.ContinuedAfterBackgroundWork, Icon.ArrowForward));
+                    AddTurnHeader(unasked, turnStarted.Timestamp, segment: 0);
+                }
                 break;
             case AgentUserMessage user:
                 ResetBackgroundWork(user.TurnId);
@@ -255,9 +274,8 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                     _timeline.Add(new AgentUserItem(user));
                 if (user.TurnId is { } turnId)
                 {
-                    var header = new AgentTurnStatsItem(turnId, segment == 0 ? _activityStartedAt : user.Timestamp, segment);
-                    _turnHeaders[turnId] = header;
-                    _timeline.Add(header);
+                    _unaskedTurns.Remove(turnId);
+                    AddTurnHeader(turnId, segment == 0 ? _activityStartedAt : user.Timestamp, segment);
                 }
                 break;
             case AgentAssistantTextDelta text:
@@ -382,7 +400,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 if (turnCompleted.TurnId is { } completedId && _replyCandidates.Remove(completedId, out var assistant)
                     && !string.IsNullOrWhiteSpace(assistant.Text))
                 {
-                    assistant.MarkFinal();
+                    assistant.MarkFinal(canRetry: !_unaskedTurns.Contains(completedId));
                     if (_turnHeaders.TryGetValue(completedId, out var section)
                         && _timeline.IndexOf(assistant) < _timeline.IndexOf(section))
                     {
@@ -405,6 +423,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 AddNotice(cancelled.TurnId, AgentStrings.TurnStopped, FAInfoBarSeverity.Informational);
                 break;
         }
+    }
+
+    private void AddTurnHeader(Guid turnId, DateTimeOffset startedAt, int segment)
+    {
+        var header = new AgentTurnStatsItem(turnId, startedAt, segment);
+        _turnHeaders[turnId] = header;
+        _timeline.Add(header);
     }
 
     private void RecordReplyCandidate(AgentTimelineEvent entry, AgentAssistantItem message, AgentToolItem? parent)
@@ -453,8 +478,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
             {
                 ProjectDirectory = _projectDirectory
             };
-            if (_stopWorkTurn.HasValue && entry.TurnId == _stopWorkTurn)
-                tool.StopAction = _stopWork;
+            UpdateStopAction(tool);
             _tools.Add(key, tool);
         }
         else if (description is not null)
@@ -519,9 +543,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
         _timeline.Add(new AgentNoticeItem(turnId, message, severity));
     }
 
+    // Ends what the turn did not, but for the commands that go on in the background.
     private void FinishTools(Guid? turnId, AgentToolStatus status)
     {
-        foreach (var tool in _tools.Values.Where(tool => tool.TurnId == turnId))
+        foreach (var tool in _tools.Values.Where(tool => tool.TurnId == turnId && !IsInBackground(tool)))
         {
             tool.FinishIfRunning(status);
             UpdateGrouping(tool);

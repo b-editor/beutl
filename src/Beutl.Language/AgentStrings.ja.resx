@@ -612,6 +612,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>コンテキストをクリアしました</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>バックグラウンド作業の結果を受けて続行</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>プロバイダ変更 · {0} → {1}</value>
   </data>

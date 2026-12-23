@@ -294,6 +294,47 @@ public sealed class AgentThreadStoreTests
         }
     }
 
+    // A command that a turn left in the background ends among the entries of the turns that follow.
+    [Test]
+    public async Task ForksAndRewindsKeepWhatACommandInTheBackgroundCameToAndNotTheTurnsAroundIt()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-fork-background-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var thread = await store.CreateAsync(project, "claude", "Render", AgentPermissionMode.Supervised);
+            Guid[] turns = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+            var now = DateTimeOffset.UtcNow;
+            foreach (Guid turn in turns)
+            {
+                await store.AppendAsync(project, new AgentTurnStarted(thread.Id, turn, now));
+                await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, now, $"Prompt {Array.IndexOf(turns, turn)}"));
+                if (turn == turns[0])
+                    await store.AppendAsync(project, new AgentToolCallStarted(thread.Id, turn, now, "render", "Bash", IsBackground: true));
+                if (turn == turns[1])
+                    await store.AppendAsync(project, new AgentToolCallCompleted(thread.Id, turns[0], now, "render", AgentToolStatus.Completed));
+                await store.AppendAsync(project, new AgentTurnCompleted(thread.Id, turn, now));
+            }
+
+            var fork = await store.ForkThreadAsync(project, thread.Id, turns[0], "Fork");
+            var forked = await store.ReadTimelineAsync(project, fork.Id);
+            Assert.Multiple(() =>
+            {
+                Assert.That(forked.Select(entry => entry.TurnId), Is.All.EqualTo(turns[0]));
+                Assert.That(forked.Last(), Is.TypeOf<AgentToolCallCompleted>());
+                Assert.That(forked, Has.Count.EqualTo(5));
+            });
+
+            var rewound = await store.RewindTurnAsync(project, thread.Id, turns[1]);
+            Assert.That(rewound.Timeline.Select(entry => entry with { ThreadId = fork.Id }), Is.EqualTo(forked));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     [Test]
     public async Task ForkAndRewindSaveTheRequestedTurnBoundaryAndClearResumeState()
     {

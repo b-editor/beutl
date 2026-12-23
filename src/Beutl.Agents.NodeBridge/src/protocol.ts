@@ -73,6 +73,8 @@ export interface ModelDescriptor {
 export interface TurnRequest extends UserMessage {
     threadId: string;
     turnId: string;
+    // Takes what the agent does by itself, as after a command in the background has ended. Nothing is sent to it.
+    isContinuation?: boolean;
     context?: unknown;
     bundledSkills?: { name: string; instructions: string }[];
     providerSkills?: string[];
@@ -107,6 +109,9 @@ export interface ToolOutput {
 
 export interface Subagent { role?: string; description?: string }
 
+// A call that goes on in the background after the turn that made it.
+export interface BackgroundCall { turnId: string; toolCallId: string }
+
 type ScopedEvent = { parentToolCallId?: string } & (
     | { type: "reasoningDelta"; text: string }
     | { type: "assistantTextDelta" | "assistantMessageCompleted"; text: string; messageId?: string }
@@ -123,7 +128,9 @@ export type TimelineEvent = ScopedEvent
     | { type: "userQuestionRequested"; request: { requestId: string; threadId: string; turnId: string; questions: Question[] } }
     | { type: "userQuestionResolved"; requestId: string; answered: boolean }
     | { type: "composerSuggestionsChanged"; suggestions: ComposerSuggestion[] }
-    | { type: "turnStarted" | "turnCancelled" }
+    | { type: "backgroundWorkChanged"; running: BackgroundCall[]; waitsForTurn: boolean }
+    | { type: "turnStarted"; isContinuation?: boolean }
+    | { type: "turnCancelled" }
     | { type: "turnPhaseChanged"; phase: TurnPhase; toolName?: string }
     | { type: "contextCompacted" }
     | { type: "contextUsageUpdated"; usage: ContextUsage }
@@ -139,11 +146,17 @@ export interface AdapterHost {
     readonly options: SessionOptions;
     saveSessionId(id?: string): void;
     publishSuggestions(suggestions: ComposerSuggestion[]): void;
+    // Tells what a call does whose turn has ended.
+    publishLate(event: TimelineEvent, turnId: string): void;
+    // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn.
+    publishBackgroundWork(running: BackgroundCall[], waitsForTurn: boolean): void;
     terminateProcess(pid: number): Promise<void>;
     disconnected(message: string): void;
 }
 
 export interface Adapter {
+    // Whether the agent does something by itself that a turn has to take (TurnRequest.isContinuation).
+    readonly waitsForTurn?: boolean;
     open(): Promise<void>;
     listModels(providerId: string): ModelDescriptor[] | Promise<ModelDescriptor[]>;
     listSuggestions(): Promise<ComposerSuggestion[]>;
@@ -151,9 +164,11 @@ export interface Adapter {
     compact?(turn: Turn): Promise<CompactionResult>;
     steer(turn: Turn, request: TurnRequest): Promise<boolean>;
     stopBackgroundTask?(toolCallId: string): Promise<BackgroundStopResult>;
-    cancel(): Promise<void>;
+    // Whether the session can go on after the turn was cancelled. Otherwise it is closed.
+    cancel(): Promise<boolean>;
     close(): Promise<void>;
     setMode(mode: PermissionMode): Promise<void>;
+    setModel?(model?: string, effort?: string): Promise<void>;
 }
 
 export type RequestHost = (method: string, params: unknown, signal?: AbortSignal) => Promise<unknown>;

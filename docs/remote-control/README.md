@@ -309,11 +309,11 @@ scenes, the scene to preview (the one it opens on) and its agent threads that ar
 (`moreThreads` says there are more). With `threads.paging`, the list also stops at 96 KiB of encoded summaries.
 When `moreThreads` is set, fetch the complete list with `threads/list` from the beginning, including archived threads.
 
-The project stays loaded while a phone has it open, an agent turn runs in it, or the window shows it. A phone leaves
-it with `projects/close`, or when its session ends (the resume window has passed); a close sent while the open is
-still loading counts too, and an open that fails or is cancelled holds nothing. Once none of those holds, the host
-saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a phone that reconnects within
-that time finds it still loaded.
+The project stays loaded while a phone has it open, an agent turn or a command that a turn left in the background runs
+in it, or the window shows it. A phone leaves it with `projects/close`, or when its session ends (the resume window has
+passed); a close sent while the open is still loading counts too, and an open that fails or is cancelled holds nothing.
+Once none of those holds, the host saves and unloads it after its idle timeout (Settings, "Unload idle projects"), so a
+phone that reconnects within that time finds it still loaded.
 
 #### Creating a project from a template (`projects.create`)
 
@@ -473,6 +473,10 @@ so compaction can move its position undetected.
   message goes on in the next ones, without `replace`. Every later event of the thread follows,
   in order, none twice. Text and reasoning deltas that arrive within about 100 ms are joined into one. The desktop's
   own Agent tab is unaffected.
+- **Work that outlives a turn:** a turn can end while a command that it started goes on in the background. The command's
+  `toolCallCompleted` then follows among the events of later turns, with the `turnId` of its own, so apply it to that
+  turn. When the agent goes on by itself after that, a turn begins without a `userMessage`, and its `turnStarted` has
+  `isContinuation: true`.
 - **Rewinds:** negotiate `threads.rewind` alongside `threads` in `initialize` to be notified when the desktop rewinds
   a subscribed thread. `threads/rewound` carries `threadId`, `rewoundTurnId` and `throughTurnId` (absent when no turn
   remains in the transcript). Drop `rewoundTurnId` and every later turn before applying subsequent events. Hosts do

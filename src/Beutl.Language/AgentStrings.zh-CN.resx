@@ -390,6 +390,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>已清除上下文</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>已根据后台工作的结果继续</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>提供方已切换 · {0} → {1}</value>
   </data>

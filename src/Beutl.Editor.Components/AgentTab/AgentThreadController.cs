@@ -17,16 +17,20 @@ internal sealed partial class AgentThreadController : AgentBindable
     private readonly IAgentWorkspaceHost _host;
     private readonly AgentProjectThreadSessions _project;
     private readonly ObservableCollection<AgentQueuedMessage> _queue = [];
-    private readonly ConcurrentQueue<(ActiveTurn Turn, AgentTimelineEvent Entry)> _pendingTimeline = new();
+    // An event without a turn is about what goes on in the background.
+    private readonly ConcurrentQueue<(ActiveTurn? Turn, AgentTimelineEvent Entry)> _pendingTimeline = new();
     private readonly AgentThreadTimeline _transcript;
     private int _drainScheduled;
     private bool _loadingTimeline;
     private bool _restoringTranscript;
     private readonly List<AgentUiSurfaceStateChanged> _pendingSurfaceStates = [];
+    private readonly List<AgentTimelineEvent> _pendingBackgroundEvents = [];
     private readonly List<TaskCompletionSource<bool>> _transcriptWaiters = [];
     private Task? _loading;
     private Task? _run;
     private ActiveTurn? _active;
+    // What the last message ran with, which the agent goes on with by itself after a command in the background.
+    private (AgentProviderDescriptor Provider, object? Scene)? _lastRun;
     private bool _configuring;
     private bool _closed;
     private string _title = AgentStrings.Title;
@@ -39,6 +43,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         ThreadId = threadId;
         QueuedMessages = new(_queue);
         PendingPermissions = new(_permissions);
+        host.Runtime.BackgroundEventReceived += OnBackgroundEvent;
     }
 
     public Guid ThreadId { get; }
@@ -56,7 +61,9 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool CanConfigure => !_closed && !_configuring && !IsRunning;
     public bool CanSubmit => !_closed && !_configuring && !_project.Lifetime.IsCancellationRequested;
     public bool CanManageQueue => CanSubmit && !IsSteering;
-    public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention;
+    public bool HasBackgroundWork => _host.Runtime.GetBackgroundWork(ThreadId) is not null;
+    public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention
+        && !HasBackgroundWork;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
     public void UpdateTitle(string title) => _title = title;
 
@@ -86,7 +93,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             IReadOnlyList<AgentTimelineEvent> merged = await Task.Run(
                 () => AgentThreadTimeline.MergeAdjacentDeltas(entries), _project.Lifetime);
             _project.Lifetime.ThrowIfCancellationRequested();
-            _transcript.RestorePrepared(entries, merged);
+            _transcript.RestorePrepared(entries, merged, _host.Runtime.GetBackgroundWork(ThreadId));
             if (thread.RestorePreviousMessages && thread.ExternalSessionId is null)
                 _transcript.ResetContextUsage();
         }
@@ -94,6 +101,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         {
             _loadingTimeline = false;
             FlushPendingSurfaceStates();
+            FlushPendingBackgroundEvents();
             CompleteTranscriptWaiters();
         }
     }
@@ -123,6 +131,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         _configuring = false;
         PublishState();
+        ContinueIfWaiting();
     }
 
     public async Task<AgentThreadMetadata> SetModelAsync(string? model, string? effort, CancellationToken cancellationToken)
@@ -281,6 +290,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         {
             _restoringTranscript = false;
             FlushPendingSurfaceStates();
+            FlushPendingBackgroundEvents();
             EndConfiguration();
             CompleteTranscriptWaiters();
         }
@@ -375,6 +385,19 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
     }
 
+    // Goes on with what the agent does by itself, such as answering the end of a command in the background. While a turn
+    // runs there is nothing to do: the run looks for it when it ends.
+    private void ContinueIfWaiting()
+    {
+        if (CanSubmit && !IsRunning && WaitingContinuation() is { } continuation)
+            _run = RunQueueAsync(continuation);
+    }
+
+    private AgentQueuedMessage? WaitingContinuation()
+        => !_closed && !_project.IsLeaving && !_project.Lifetime.IsCancellationRequested && _lastRun is { } last
+            && _host.Runtime.GetBackgroundWork(ThreadId) is { WaitsForTurn: true }
+            ? AgentQueuedMessage.Continuation(_project.EditorOf(last.Scene), last.Provider) : null;
+
     public Task StopAsync() => StopAsync(reason: null);
 
     // reason, when given, is left in the thread under the stopped turn, so that the user finds out why it stopped.
@@ -390,13 +413,15 @@ internal sealed partial class AgentThreadController : AgentBindable
 
     private async Task StopBackgroundTaskAsync(AgentToolItem item)
     {
-        if (_active is not { StopRequested: false } turn || turn.Id != item.TurnId || !item.IsInProgress)
+        // The turn that made the call, or null once it has ended and left the command in the background.
+        ActiveTurn? turn = _active is { StopRequested: false } active && active.Id == item.TurnId ? active : null;
+        if (item.TurnId is not { } turnId || !item.IsInProgress || (turn is null && !_transcript.IsInBackground(item)))
             return;
-        var token = turn.Cancellation.Token;
+        var token = turn?.Cancellation.Token ?? _project.Lifetime;
         try
         {
-            var result = await _host.Runtime.StopBackgroundTaskAsync(ThreadId, turn.Id, item.ToolCallId, token);
-            if (result == AgentBackgroundStopResult.Unsupported && _active == turn && item.IsInProgress)
+            var result = await _host.Runtime.StopBackgroundTaskAsync(ThreadId, turnId, item.ToolCallId, token);
+            if (result == AgentBackgroundStopResult.Unsupported && turn is not null && _active == turn && item.IsInProgress)
                 await StopAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -405,7 +430,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         catch (Exception ex)
         {
             s_logger.LogWarning(ex, "Could not stop background work in agent thread {ThreadId}.", ThreadId);
-            Diagnostic = AgentDiagnosticClassifier.FromFailure(AgentStrings.StopBackgroundTaskFailed, turn.Message.Provider);
+            if (_lastRun is { } last)
+                Diagnostic = AgentDiagnosticClassifier.FromFailure(AgentStrings.StopBackgroundTaskFailed, last.Provider);
         }
     }
 
@@ -424,10 +450,15 @@ internal sealed partial class AgentThreadController : AgentBindable
             var turn = new ActiveTurn(cancellation, message);
             AgentTurnRequest request = message.CreateRequest(ThreadId, turn.Id);
             _active = turn;
-            _queue.Remove(message);
-            UpdateQueue();
+            _project.TrackSession(_host.Runtime, ThreadId);
             Diagnostic = null;
-            _transcript.ShowSending(request);
+            if (!message.IsContinuation)
+            {
+                _lastRun = (message.Provider, message.Scene);
+                _queue.Remove(message);
+                UpdateQueue();
+                _transcript.ShowSending(request);
+            }
             PublishState();
 
             AgentTurnSummary? outcome = null;
@@ -454,6 +485,9 @@ internal sealed partial class AgentThreadController : AgentBindable
             FinishInteractions();
 
             next = CompleteTurn(turn, outcome, failure);
+            // It had nothing left to go on with, so looking for more would find the same.
+            if (next is null && (turn.HasStarted || !message.IsContinuation))
+                next = WaitingContinuation();
         }
         _active = null;
         _run = null;
@@ -476,7 +510,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             _transcript.AddNotice(turn.Id, error, FAInfoBarSeverity.Error);
         }
 
-        if (!turn.StopRequested && !_project.Lifetime.IsCancellationRequested)
+        if (!turn.StopRequested && !_project.Lifetime.IsCancellationRequested && (turn.HasStarted || !turn.Message.IsContinuation))
         {
             if (failure is not null || outcome is { Status: AgentTurnStatus.Failed })
                 NotifyTurnFinished(turn, DateTimeOffset.UtcNow, AgentThreadNotificationKind.Failed);
@@ -487,7 +521,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         if (turn.StopReason is { } reason)
             RecordStopReason(reason);
 
-        if (!turn.PromptPublished)
+        if (!turn.PromptPublished && !turn.Message.IsContinuation)
         {
             _transcript.TakeBackSending();
             turn.Message.Editor = _project.ResolveEditor(turn.Message);
@@ -496,8 +530,8 @@ internal sealed partial class AgentThreadController : AgentBindable
         }
 
         return turn.StopRequested || _project.Lifetime.IsCancellationRequested ? null :
-            turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null && turn.PromptPublished
-                ? _queue.FirstOrDefault() : null);
+            turn.Promoted ?? (outcome is { Status: AgentTurnStatus.Completed } && failure is null
+                && (turn.PromptPublished || turn.Message.IsContinuation) ? _queue.FirstOrDefault() : null);
     }
 
     // Written after the runtime has written the stopped turn, so the thread shows the reason under it when it loads again,
@@ -510,7 +544,14 @@ internal sealed partial class AgentThreadController : AgentBindable
         _project.TrackMetadataWork(_host.Runtime.RecordNoticeAsync(_project.ProjectPath, notice, _project.Lifetime));
     }
 
-    private void EnqueueTimeline(ActiveTurn turn, AgentTimelineEvent entry)
+    // On the runtime's timeline thread, in order with the callbacks of the thread's turns.
+    private void OnBackgroundEvent(string projectPath, AgentTimelineEvent entry)
+    {
+        if (entry.ThreadId == ThreadId)
+            EnqueueTimeline(null, entry);
+    }
+
+    private void EnqueueTimeline(ActiveTurn? turn, AgentTimelineEvent entry)
     {
         _pendingTimeline.Enqueue((turn, entry));
         if (Interlocked.Exchange(ref _drainScheduled, 1) == 0)
@@ -524,7 +565,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             return;
 
         // Coalesce adjacent text/reasoning deltas within one UI pass to avoid re-parsing Markdown per token.
-        var batch = new List<(ActiveTurn Turn, AgentTimelineEvent Entry)>();
+        var batch = new List<(ActiveTurn? Turn, AgentTimelineEvent Entry)>();
         while (_pendingTimeline.TryDequeue(out var item))
             batch.Add(item);
 
@@ -545,8 +586,39 @@ internal sealed partial class AgentThreadController : AgentBindable
             Dispatcher.UIThread.Post(DrainPendingTimeline, DispatcherPriority.Normal);
     }
 
-    private void Receive(ActiveTurn turn, AgentTimelineEvent entry)
+    private void ReceiveInBackground(AgentTimelineEvent entry)
     {
+        if (_closed)
+            return;
+        // The transcript takes the stored events first, which may hold this one too.
+        if (_loadingTimeline || _restoringTranscript)
+        {
+            _pendingBackgroundEvents.Add(entry);
+            return;
+        }
+        _transcript.ApplyEntry(entry);
+        if (entry is not AgentBackgroundWorkChanged)
+            return;
+        PublishState();
+        ContinueIfWaiting();
+        _project.ReleaseIfIdle(ThreadId);
+    }
+
+    private void FlushPendingBackgroundEvents()
+    {
+        AgentTimelineEvent[] pending = [.. _pendingBackgroundEvents];
+        _pendingBackgroundEvents.Clear();
+        foreach (AgentTimelineEvent entry in pending)
+            ReceiveInBackground(entry);
+    }
+
+    private void Receive(ActiveTurn? turn, AgentTimelineEvent entry)
+    {
+        if (turn is null)
+        {
+            ReceiveInBackground(entry);
+            return;
+        }
         if (_active != turn || entry.ThreadId != ThreadId)
             return;
         if (entry is AgentUserMessage user)
@@ -558,6 +630,7 @@ internal sealed partial class AgentThreadController : AgentBindable
                 _project.RecordPrompt(ThreadId, user.Text);
             }
         }
+        turn.HasStarted |= entry is AgentTurnStarted;
         turn.Ended |= entry is AgentTurnCompleted or AgentTurnFailed or AgentTurnCancelled;
         RememberRequestOrder(entry);
         _transcript.ApplyEntry(entry);
@@ -600,6 +673,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public async Task ShutdownAsync()
     {
         _closed = true;
+        _host.Runtime.BackgroundEventReceived -= OnBackgroundEvent;
         if (_active is not null)
             await StopAsync();
         if (_run is not null)
@@ -628,6 +702,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         public bool TerminalNotified { get; set; }
         public HashSet<(AgentThreadNotificationKind Kind, string Id)> NotifiedRequests { get; } = [];
         public bool PromptPublished { get; set; }
+        public bool HasStarted { get; set; }
         public bool Ended { get; set; }
         public bool StopRequested { get; set; }
         public string? StopReason { get; set; }

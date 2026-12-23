@@ -98,6 +98,59 @@
         "timestamp"
       ]
     },
+    "AgentBackgroundWorkChanged": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "backgroundWorkChanged"
+        },
+        "running": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "turnId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "toolCallId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "turnId",
+              "toolCallId"
+            ]
+          }
+        },
+        "waitsForTurn": {
+          "type": "boolean"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "running",
+        "waitsForTurn",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentCompactionCompleted": {
       "type": "object",
       "properties": {
@@ -909,6 +962,9 @@
           "$ref": "#/$defs/AgentComposerSuggestionsChanged"
         },
         {
+          "$ref": "#/$defs/AgentBackgroundWorkChanged"
+        },
+        {
           "$ref": "#/$defs/AgentTurnStarted"
         },
         {
@@ -1518,6 +1574,9 @@
         "type": {
           "type": "string",
           "const": "turnStarted"
+        },
+        "isContinuation": {
+          "type": "boolean"
         },
         "threadId": {
           "type": "string",

@@ -21,7 +21,7 @@ public sealed record AgentTurnCallbacks(
 
 public sealed partial class AgentRuntimeManager : IAsyncDisposable
 {
-    // Codex and ACP keep a provider process per open session, so only the most recently used idle sessions stay open.
+    // Each open session keeps a provider process, so only the most recently used idle ones stay open.
     private const int MaxIdleProviderSessions = 3;
     private readonly IAgentRuntimeBridge _bridge;
     private readonly AgentThreadStore _store;
@@ -53,6 +53,15 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     }
 
     public event Action<AgentComposerSuggestionsChanged>? ComposerSuggestionsChanged;
+
+    // An event that belongs to no running turn: what a command in the background came to after its turn had ended, or an
+    // AgentBackgroundWorkChanged. The first argument is the project path. Raised in order with the callbacks of the thread's
+    // turns, on the runtime's timeline thread, so a handler must not block.
+    public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
+
+    // What goes on in the background of a thread, or null when nothing does.
+    public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId)
+        => _sessions.TryGetValue(threadId, out var session) && session.BackgroundWork is { HasWork: true } work ? work : null;
 
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
@@ -304,6 +313,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         public ConcurrentDictionary<(string? Server, string Tool, string? Description), AgentPermissionDecision> RememberedDecisions { get; } = new();
         public volatile ActiveTurn? Active;
         public volatile bool ProviderOpen;
+        public volatile AgentBackgroundWorkChanged? BackgroundWork;
         public long LastUsed;
         // The completion source of the automatic idle close that holds Gate now; null when no close does.
         public TaskCompletionSource? ClosingIdle;

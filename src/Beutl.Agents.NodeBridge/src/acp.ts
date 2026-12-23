@@ -186,9 +186,10 @@ export class AcpAdapter implements Adapter {
         return false;
     }
 
-    async cancel(): Promise<void> {
+    async cancel(): Promise<boolean> {
         if (this.sessionId)
             await this.connection?.cancel({ sessionId: this.sessionId });
+        return false;
     }
 
     async setMode(mode: PermissionMode): Promise<void> {

@@ -21,13 +21,19 @@ internal sealed class AgentQueuedMessage(
         attachments.Select(attachment => new AgentAttachedFile(
             attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail)).ToArray();
     public IReadOnlyList<AgentContextMention>? Mentions { get; } = mentions;
+    // Stands for what the agent does by itself (AgentTurnRequest.IsContinuation), and is no message to show or to queue.
+    public bool IsContinuation { get; private init; }
+
+    public static AgentQueuedMessage Continuation(IEditorContext? editor, AgentProviderDescriptor provider)
+        => new(editor, provider, "", includeSceneContext: false, [], [], null) { IsContinuation = true };
 
     public AgentTurnRequest CreateRequest(Guid threadId, Guid turnId) => new(threadId, turnId, Text)
     {
         ProviderSkills = _providerSkills.Length > 0 ? _providerSkills : null,
         Attachments = attachments.Count > 0 ? attachments : null,
         IncludeSceneContext = IncludeSceneContext,
-        Mentions = Mentions
+        Mentions = Mentions,
+        IsContinuation = IsContinuation
     };
 
     public void SetProvider(AgentProviderDescriptor descriptor)

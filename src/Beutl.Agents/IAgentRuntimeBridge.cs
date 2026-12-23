@@ -1,4 +1,6 @@
-﻿namespace Beutl.Agents;
+﻿using System.Text.Json.Serialization;
+
+namespace Beutl.Agents;
 
 public sealed record AgentWorkerHealth(int ProcessId, string NodeVersion, string NodeExecutablePath);
 
@@ -32,6 +34,11 @@ public sealed record AgentTurnRequest(Guid ThreadId, Guid TurnId, string Text, A
     public bool? IncludeSceneContext { get; init; }
     public IReadOnlyList<AgentContextMention>? Mentions { get; init; }
     public IReadOnlyList<AgentConversationMessage>? PreviousMessages { get; init; }
+
+    // Sends nothing, and takes what the agent does by itself (AgentBackgroundWorkChanged.WaitsForTurn). When a turn that a
+    // message started has taken it meanwhile, the turn completes without an event.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsContinuation { get; init; }
 }
 
 public interface IAgentRuntimeBridge : IAsyncDisposable

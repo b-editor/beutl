@@ -83,7 +83,15 @@ public sealed partial class AgentRuntimeManager
         await _bridge.CloseSessionAsync(threadId, cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = false;
         await FlushTimelineAsync().ConfigureAwait(false);
+        ForgetBackgroundWork(session, threadId);
         session.RememberedDecisions.Clear();
+    }
+
+    // A session tells as it closes that its commands ended with it, but not one whose worker had crashed.
+    private void ForgetBackgroundWork(Session session, Guid threadId)
+    {
+        if (session.BackgroundWork is { HasWork: true })
+            EnqueueEvent(new AgentBackgroundWorkChanged(threadId, null, DateTimeOffset.UtcNow, [], WaitsForTurn: false));
     }
 
     public Task<IReadOnlyList<AgentTimelineEvent>> LoadTimelineAsync(

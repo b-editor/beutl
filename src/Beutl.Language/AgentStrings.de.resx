@@ -610,6 +610,9 @@
   <data name="ContextCleared" xml:space="preserve">
     <value>Kontext gelöscht</value>
   </data>
+  <data name="ContinuedAfterBackgroundWork" xml:space="preserve">
+    <value>Mit dem Ergebnis der Hintergrundarbeit fortgefahren</value>
+  </data>
   <data name="ProviderChangeNotice" xml:space="preserve">
     <value>Anbieter geändert · {0} → {1}</value>
   </data>
