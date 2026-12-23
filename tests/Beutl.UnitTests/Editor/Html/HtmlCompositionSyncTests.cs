@@ -3,6 +3,7 @@ using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
 using Beutl.Editor.Html;
+using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
 using Beutl.Graphics.Transformation;
@@ -1743,6 +1744,252 @@ public sealed class HtmlCompositionSyncTests
 
         Assert.That(Layers(), Is.EqualTo(stacked));
         Assert.That(stacked.Values, Has.None.EqualTo(5), "no element is on the locked layer");
+    }
+
+    // ---------------------------------------------------------------- the layers of clips that play together
+
+    // Two scenes that share a lane, a title over both, and a sound on a lane of its own, which is first in the document.
+    private const string Stack = """
+        <!doctype html>
+        <html>
+        <body>
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+          <audio id="music" src="m.mp3" data-start="0" data-duration="10" data-track-index="9"></audio>
+          <section id="one" class="clip" style="z-index: 0" data-start="0" data-duration="3" data-track-index="1">One</section>
+          <section id="two" class="clip" style="z-index: 0" data-start="3" data-duration="3" data-track-index="1">Two</section>
+          <section id="title" class="clip" style="z-index: 0" data-start="1" data-duration="4" data-track-index="2">Title</section>
+        </div>
+        </body>
+        </html>
+        """;
+
+    private HtmlCompositionSync PlaceStack(string stack = Stack)
+    {
+        WriteMediaFiles();
+        File.WriteAllText(_file, stack);
+        return Place();
+    }
+
+    private static string Edit(string html, string before, string after)
+    {
+        Assert.That(html.Split(before), Has.Length.EqualTo(2), $"'{before}' is in the file once");
+        return html.Replace(before, after, StringComparison.Ordinal);
+    }
+
+    private (int Music, int One, int Two, int Title) StackLayers()
+        => (At("music").ZIndex.Value, At("one").ZIndex.Value, At("two").ZIndex.Value, At("title").ZIndex.Value);
+
+    [Test]
+    public void A_clip_that_the_file_raises_over_another_and_that_one_do_not_end_on_one_layer()
+    {
+        // The title plays with 'one' alone.
+        string stack = Edit(Stack, "data-start=\"1\" data-duration=\"4\"", "data-start=\"0\" data-duration=\"3\"");
+        HtmlCompositionSync sync = PlaceStack(stack);
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)));
+        string edited = Edit(stack, "id=\"one\" class=\"clip\" style=\"z-index: 0\"", "id=\"one\" class=\"clip\" style=\"z-index: 5\"");
+        File.WriteAllText(_file, edited);
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(StackLayers(), Is.EqualTo((10, 12, 11, 11)), "'one' is over the title, which is where it was");
+            Assert.That(changes.Updated, Is.EquivalentTo(new[] { "one", "title" }));
+        }
+
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(edited), "what a reading moves is not written to the file");
+    }
+
+    [Test]
+    public void A_scene_that_the_file_lets_fade_into_the_next_does_not_share_its_layer()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)), "the two scenes play one after the other");
+        File.WriteAllText(_file, Edit(Stack, "data-start=\"3\" data-duration=\"3\"", "data-start=\"2.5\" data-duration=\"3.5\""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(StackLayers(), Is.EqualTo((10, 11, 12, 13)), "the later scene goes over the other, and the title stays over both");
+            Assert.That(changes.Updated, Is.EquivalentTo(new[] { "two", "title" }));
+        }
+    }
+
+    [Test]
+    public void A_clip_that_the_file_puts_on_a_higher_lane_stays_under_the_clips_that_paint_over_it()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        File.WriteAllText(_file, Edit(Stack, "data-track-index=\"1\">One", "data-track-index=\"14\">One"));
+
+        sync.Reconcile(_file);
+
+        Assert.That(StackLayers(), Is.EqualTo((10, 15, 11, 16)));
+    }
+
+    [Test]
+    public void Clips_that_are_not_in_the_way_of_a_change_stay_on_their_layers()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        // Without the sound, the file would put each of the others nine layers lower.
+        string silent = Edit(Stack, """<audio id="music" src="m.mp3" data-start="0" data-duration="10" data-track-index="9"></audio>""", string.Empty);
+        File.WriteAllText(_file, silent);
+        sync.Reconcile(_file);
+        Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((11, 11, 12)));
+
+        // One plays shorter, which puts it in nobody's way.
+        File.WriteAllText(_file, Edit(silent, "data-start=\"0\" data-duration=\"3\"", "data-start=\"0\" data-duration=\"2\""));
+        sync.Reconcile(_file);
+        Assert.That((At("one").ZIndex.Value, At("two").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((11, 11, 12)));
+    }
+
+    [TestCase(9, 10)]
+    // On the lane of the two scenes, whose layer it cannot share, and under the title, which is on the next one.
+    [TestCase(1, 4)]
+    public void A_sound_that_the_file_gains_moves_no_picture(int lane, int layer)
+    {
+        const string music = """<audio id="music" src="m.mp3" data-start="0" data-duration="10" data-track-index="9"></audio>""";
+        HtmlCompositionSync sync = PlaceStack(Edit(Stack, music, string.Empty));
+        File.WriteAllText(_file, Edit(Stack, "data-track-index=\"9\"", $"data-track-index=\"{lane}\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That(StackLayers(), Is.EqualTo((layer, 2, 2, 3)));
+    }
+
+    [TestCase("music", "one")]
+    [TestCase("one", "music")]
+    public void A_scene_that_starts_earlier_does_not_share_the_layer_of_a_locked_sound(string first, string second)
+    {
+        var clips = new Dictionary<string, string>
+        {
+            ["music"] = """<audio id="music" src="m.mp3" data-start="0" data-duration="3" data-track-index="1"></audio>""",
+            ["one"] = """<section id="one" class="clip" data-start="3" data-duration="3" data-track-index="1">One</section>""",
+        };
+        string page = $"""<div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">{clips[first]}{clips[second]}</div>""";
+        HtmlCompositionSync sync = PlaceStack(page);
+        Assert.That((At("music").ZIndex.Value, At("one").ZIndex.Value), Is.EqualTo((2, 2)), "they play one after the other");
+        At("music").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(page, "data-start=\"3\"", "data-start=\"2.5\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That(At("music").ZIndex.Value, Is.EqualTo(2));
+        Assert.That(At("one").ZIndex.Value, Is.Not.EqualTo(2).And.GreaterThan(At("film").ZIndex.Value));
+    }
+
+    [Test]
+    public void A_locked_clip_stays_on_its_layer_and_the_others_go_around_it()
+    {
+        string stack = Edit(Stack, "data-start=\"1\" data-duration=\"4\"", "data-start=\"0\" data-duration=\"3\"");
+        HtmlCompositionSync sync = PlaceStack(stack);
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(stack, "id=\"one\" class=\"clip\" style=\"z-index: 0\"", "id=\"one\" class=\"clip\" style=\"z-index: 5\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That(StackLayers(), Is.EqualTo((10, 13, 11, 12)));
+    }
+
+    [Test]
+    public void A_lane_does_not_put_a_clip_over_a_locked_one_that_paints_over_it()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, Edit(Stack, "data-track-index=\"1\">One", "data-track-index=\"14\">One"));
+
+        sync.Reconcile(_file);
+
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)));
+    }
+
+    [Test]
+    public void No_clip_moves_while_a_locked_layer_is_in_the_way_of_one_and_all_of_them_do_after_it_is_unlocked()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        _scene.Children.Add(new Element { Name = { Value = "logo" }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = 13 } });
+        var layer = new TimelineLayer { ZIndex = { Value = 13 }, IsLocked = { Value = true } };
+        _scene.Layers.Add(layer);
+        File.WriteAllText(_file, Edit(Stack, "data-start=\"3\" data-duration=\"3\"", "data-start=\"2.5\" data-duration=\"3.5\""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)), "'two' does not go where the title is, which cannot make way");
+            Assert.That(changes.Notes, Has.Some.Contains("locked").And.Contains("two").And.Contains("title"));
+        }
+
+        layer.IsLocked.Value = false;
+        sync.ReconcileAll();
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 12, 13)));
+        Assert.That(sync.Reconcile(_file).Notes, Is.Empty);
+    }
+
+    [Test]
+    public void A_file_that_a_person_gives_to_a_clip_which_a_lock_keeps_on_its_layer_stays_when_that_is_unlocked()
+    {
+        const string page = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="1280" data-height="720">
+              <img id="picture" src="a.png" data-start="0" data-duration="10" data-track-index="1">
+              <section id="title" class="clip" data-start="0" data-duration="10" data-track-index="2">Title</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(page);
+        var layer = new TimelineLayer { ZIndex = { Value = 4 }, IsLocked = { Value = true } };
+        _scene.Layers.Add(layer);
+        IProperty<ImageSource?> Source() => At("picture").Objects.OfType<SourceImage>().Single().Source;
+        // The picture gets another file and the layer of the title, which would have to go to the locked one.
+        File.WriteAllText(_file, Edit(Edit(page, "a.png", "b.png"), "data-track-index=\"1\"", "data-track-index=\"2\""));
+        sync.Reconcile(_file);
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((2, 3)));
+        Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("b.png"));
+
+        Source().Value = ImageSource.Open(Path.Combine(_folder, "a.png"));
+        layer.IsLocked.Value = false;
+        sync.ReconcileAll();
+
+        Assert.That((At("picture").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((3, 4)));
+        Assert.That(Source().Value!.Uri.LocalPath, Does.EndWith("a.png"));
+    }
+
+    [Test]
+    public void A_clip_that_a_person_has_just_moved_stays_there_and_the_file_puts_the_others_around_it()
+    {
+        string stack = Edit(Stack, "data-start=\"1\" data-duration=\"4\"", "data-start=\"0\" data-duration=\"3\"");
+        HtmlCompositionSync sync = PlaceStack(stack);
+        At("title").ZIndex.Value = 20;
+        // The move is not written yet when an agent raises the other clip over it.
+        File.WriteAllText(_file, Edit(stack, "id=\"one\" class=\"clip\" style=\"z-index: 0\"", "id=\"one\" class=\"clip\" style=\"z-index: 5\""));
+
+        sync.Reconcile(_file);
+        Assert.That(StackLayers(), Is.EqualTo((10, 21, 11, 20)));
+
+        sync.Flush();
+        Assert.That(StackLayers(), Is.EqualTo((10, 21, 11, 20)), "after the move was written too");
+    }
+
+    [Test]
+    public void The_lanes_are_counted_from_where_the_page_was_when_its_element_is_deleted()
+    {
+        var below = new Element { Name = { Value = "below" }, Length = { Value = MediaTime.FromSeconds(1) }, ZIndex = { Value = 4 } };
+        below.Uri = _host.GetElementUri(below);
+        _scene.Children.Add(below);
+        HtmlCompositionSync sync = Place();
+        Assert.That((At("film").ZIndex.Value, At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((5, 7, 8)));
+        Delete("film");
+        File.WriteAllText(_file, Edit(Composition, "data-track-index=\"2\">Title", "data-track-index=\"5\">Title"));
+
+        sync.Reconcile(_file);
+
+        Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((7, 11)));
+
+        // The scene file remembers where the page was, so an edit of every lane is counted from there after the project is opened again too.
+        SaveAndReload();
+        sync = Follow();
+        File.WriteAllText(_file, Text.Replace("data-track-index=\"1\"", "data-track-index=\"0\"").Replace("data-track-index=\"5\"", "data-track-index=\"4\""));
+        sync.Reconcile(_file);
+        Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((6, 10)));
     }
 
     // ---------------------------------------------------------------- what the scene remembers of the file

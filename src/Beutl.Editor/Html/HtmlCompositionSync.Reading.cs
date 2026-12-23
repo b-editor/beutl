@@ -300,6 +300,19 @@ internal sealed partial class HtmlCompositionSync
                 ?? new DeferredEdit(placement.Raw.TryGetValue(id, out ClipRaw raw) ? raw : null, placement.Defaults);
         }
 
+        // Something locked keeps the clip on its layer. What the file says of its media it has been given, and is not given again later.
+        void SkipLayer(ReadClip clip)
+        {
+            Skip(clip.Item.ClipId);
+            Guid id = clip.Element.Id.Value;
+            if (clip.Reading == HtmlClipReading.Relayered && TryGetPrevious(placement, clip.Element, clip.Item.Clip!, out ClipRaw previous))
+            {
+                deferred[id] = new DeferredEdit(
+                    ToRaw(clip.Item.Clip!) with { TrackIndex = previous.TrackIndex, ZIndex = previous.ZIndex },
+                    placement.Deferred.GetValueOrDefault(id)?.Defaults ?? placement.Defaults);
+            }
+        }
+
         var copies = new List<HtmlCompositionElements.TiedElement>();
         // Where the elements that the file moved or lengthened end, which the scene reaches when it grows with what is added to it.
         MediaTime reached = MediaTime.Zero;
@@ -308,7 +321,8 @@ internal sealed partial class HtmlCompositionSync
         try
         {
             var matched = new HashSet<Element>(ReferenceEqualityComparer.Instance);
-            int pageLayer = tied.FirstOrDefault(t => t.Content == HtmlElementContent.Page)?.Element.ZIndex.Value ?? 0;
+            int pageLayer = FindPageLayer(placement, tied);
+            placement.PageLayer = pageLayer;
             KeyValuePair<DirtyKey, DirtyKinds>[] touched;
             lock (_gate)
             {
@@ -321,16 +335,12 @@ internal sealed partial class HtmlCompositionSync
                 : FoldDirty(touched, FindFollowingElements(plan, tied));
 
             // With nothing remembered of the file there is nothing to compare the lanes with, and the page element may have been moved
-            // since they were written, so an element that the scene has keeps the layer it was saved on, as one that a person has just
-            // moved does.
-            if (placement.LastText is null && placement.Raw.Count == 0)
-            {
-                foreach (string id in plan.Elements.Select(item => item.ClipId))
-                {
-                    dirty[id] = dirty.GetValueOrDefault(id) | DirtyKinds.Layer;
-                }
-            }
-
+            // since they were written, so an element that the scene has keeps the layer it was saved on.
+            bool comparesLayers = placement.LastText is not null || placement.Raw.Count > 0;
+            // What something locked kept on its layer the last time is compared with the other clips again.
+            bool wasBlocked = placement.HasSkippedEdits;
+            // The clips of the file that have an element, for their layers.
+            var clips = new List<ReadClip>();
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
             var pictures = new Dictionary<string, Element>(StringComparer.Ordinal);
             // The videos whose picture was deleted: their sound, which would play without it, is not made either.
@@ -374,6 +384,7 @@ internal sealed partial class HtmlCompositionSync
                     _scene.AddChild(created, ElementOverlapHandling.Allow, _host.AutoAdjustDuration);
                     // The element that was made for the clip is the one that follows the file from now on, and not a duplicate of it.
                     matched.Add(created);
+                    clips.Add(new ReadClip(item, created, HtmlClipReading.Relayered));
                     added.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
                     if (prepared is null && HtmlMediaLayouts.DescribeUnasked(plan, item) is { } note)
                     {
@@ -403,24 +414,36 @@ internal sealed partial class HtmlCompositionSync
                 }
 
                 DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
-                if (_scene.IsElementLocked(existing.Element)
-                    || (!pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
-                        && RawChanged(placement, existing.Element, clip, layerOnly: true) && _scene.IsLayerLocked(pageLayer + item.Layer)))
+                // A layer is read from the file when what the file says of it has changed, and not because of what the other clips have
+                // made of it.
+                bool relayered = comparesLayers && !pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
+                    && RawChanged(placement, existing.Element, clip, layerOnly: true);
+                if (_scene.IsElementLocked(existing.Element) || (relayered && _scene.IsLayerLocked(pageLayer + item.Layer)))
                 {
                     Skip(item.ClipId, existing.Element);
+                    clips.Add(new ReadClip(item, existing.Element, HtmlClipReading.Held));
                     continue;
                 }
 
-                MediaTime endBefore = existing.Element.Range.End;
-                if (UpdateElement(placement, existing, item, plan, pageLayer, pending))
+                TimeRange before = existing.Element.Range;
+                if (UpdateElement(placement, existing, item, plan, pending))
                 {
                     updated.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
                 }
 
-                if (existing.Element.Range.End > endBefore && existing.Element.Range.End > reached)
+                TimeRange after = existing.Element.Range;
+                if (after.End > before.End && after.End > reached)
                 {
-                    reached = existing.Element.Range.End;
+                    reached = after.End;
                 }
+
+                clips.Add(new ReadClip(
+                    item,
+                    existing.Element,
+                    pending.HasFlag(DirtyKinds.Layer) ? HtmlClipReading.Held
+                        : relayered ? HtmlClipReading.Relayered
+                        : after != before || wasBlocked ? HtmlClipReading.Retimed
+                        : HtmlClipReading.Same));
             }
 
             // The length that the composition last gave the page element, which decides whether the element still follows it. A guess gives
@@ -433,6 +456,24 @@ internal sealed partial class HtmlCompositionSync
             if (reached > MediaTime.Zero)
             {
                 _scene.ExtendDurationToCover(reached, _host.AutoAdjustDuration);
+            }
+
+            List<(ReadClip Clip, int Layer)> moves = FindNewLayers(clips, pageLayer);
+            // Where one of them cannot move, none does: another one may go where that would have made way for it.
+            bool isBlocked = moves.Any(move => _scene.IsLayerLocked(move.Layer));
+            foreach ((ReadClip clip, int layer) in moves)
+            {
+                if (isBlocked)
+                {
+                    SkipLayer(clip);
+                    continue;
+                }
+
+                clip.Element.ZIndex.Value = layer;
+                if (!added.Contains(clip.Item.ClipId) && !updated.Contains(clip.Item.ClipId))
+                {
+                    updated.Add(clip.Item.ClipId);
+                }
             }
 
             foreach (HtmlCompositionElements.TiedElement gone in tied.Where(t => !matched.Contains(t.Element)))
@@ -683,7 +724,6 @@ internal sealed partial class HtmlCompositionSync
         HtmlCompositionElements.TiedElement existing,
         HtmlPlannedElement item,
         HtmlCompositionPlan plan,
-        int pageLayer,
         DirtyKinds dirty)
     {
         Element element = existing.Element;
@@ -714,17 +754,6 @@ internal sealed partial class HtmlCompositionSync
             if (!item.LengthIsGuess && !SameTime(element.Length.Value, item.Length))
             {
                 element.Length.Value = item.Length;
-                changed = true;
-            }
-        }
-
-        // A layer is read from the file when what the file says of it has changed, and not because of what the other clips have made of it.
-        if (!dirty.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip && RawChanged(placement, element, clip, layerOnly: true))
-        {
-            int layer = pageLayer + item.Layer;
-            if (element.ZIndex.Value != layer)
-            {
-                element.ZIndex.Value = layer;
                 changed = true;
             }
         }
