@@ -172,6 +172,17 @@ public class SceneCompositorTests
         };
     }
 
+    [TestCase(true, false, ExpectedResult = false)]
+    [TestCase(false, true, ExpectedResult = false)]
+    [TestCase(true, true, ExpectedResult = true)]
+    public bool ALayerSkipsAnObjectOfNeitherTargetOnlyWhenBothAreMuted(bool videoMuted, bool audioMuted)
+    {
+        Scene scene = CreateScene(_basePath);
+        scene.Layers.Add(CreateLayer(0, videoMuted: videoMuted, audioMuted: audioMuted));
+
+        return SceneLayerSnapshot.Build(scene).ShouldSkip(0, CompositionTarget.Unknown);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void DetachedGraphicsResource_KeepsItsPathAliveUntilTheNextEvaluation(bool reattach)

@@ -272,26 +272,13 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         {
             Element scrollTarget = result.Items[0].PrimaryElement;
             ScrollTo.Execute((scrollTarget.Range, scrollTarget.ZIndex.Value));
-            return result;
         }
-
-        if (result.Failure is LockedElementLayerFailure)
+        else
         {
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.Lock, Strings.LayerIsLocked);
-            return result;
+            SceneFileDrop.ReportFailure(
+                EditorContext.GetRequiredService<INotificationService>(), result.Failure, _logger);
         }
 
-        if (result.Failure is ElementEditorSuspendedFailure)
-        {
-            EditorContext.GetRequiredService<INotificationService>().ShowWarning(Strings.AddElement, Strings.Output_WorkspaceBusy);
-            return result;
-        }
-
-        _logger.LogError(
-            result.Failure?.Exception,
-            "Failed to add a timeline element: {FailureId}",
-            result.Failure?.Id);
-        EditorContext.GetRequiredService<INotificationService>().ShowError(Strings.AddElement, MessageStrings.UnexpectedError);
         return result;
     }
 
