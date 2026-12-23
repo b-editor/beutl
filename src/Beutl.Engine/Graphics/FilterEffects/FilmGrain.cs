@@ -66,7 +66,9 @@ public sealed partial class FilmGrain : FilterEffect
             float2 position = (fragCoord - origin) / cellSize - 0.5;
             float2 cell = floor(position);
             float2 f = fract(position);
-            float2 nearest = step(float2(0.5), f);
+            // A size such as 1.5 puts every third pixel exactly between two cells. A GPU can round that to either side,
+            // depending on where the drawn part of the picture starts, so the change comes 1/64 pixel earlier.
+            float2 nearest = step(float2(0.5 - 1.0 / (64.0 * cellSize)), f);
             if (softness == 0.0) return grainAt(cell + nearest);
 
             float2 t = mix(nearest, smoothstep(float2(0.0), float2(1.0), f), softness);
