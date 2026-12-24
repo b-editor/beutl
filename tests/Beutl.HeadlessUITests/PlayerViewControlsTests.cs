@@ -25,8 +25,13 @@ using Beutl.ViewModels;
 using Beutl.Views;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using BtlColor = Beutl.Media.Color;
+using BtlColors = Beutl.Media.Colors;
 using BtlMatrix = Beutl.Graphics.Matrix;
 using BtlPixelSize = Beutl.Media.PixelSize;
+using RectShape = Beutl.Graphics.Shapes.RectShape;
+using TranslateTransform = Beutl.Graphics.Transformation.TranslateTransform;
 
 namespace Beutl.HeadlessUITests;
 
@@ -1167,6 +1172,12 @@ public sealed class PlayerViewControlsTests
         try
         {
             await Prepare(view, window);
+            // The part is copied at the scene's scale, not at the preview's. Its upper half is red and green.
+            double scale = editor.Scene.FrameSize.Value.Width / view.image.Bounds.Width;
+            var quarter = new Size(40 * scale, 22.5 * scale);
+            AddRectangle(editor.Scene, BtlColors.Red, new Rect(quarter));
+            AddRectangle(editor.Scene, BtlColors.Lime, new Rect(new Point(quarter.Width, 0), quarter));
+
             editor.Player.SelectPreviewTool(PreviewTool.Crop);
             HeadlessTestHelpers.Render();
             Point start = PreviewCenter(view, window);
@@ -1185,15 +1196,40 @@ public sealed class PlayerViewControlsTests
                 copied = await window.Clipboard!.TryGetBitmapAsync();
             }
 
-            // The part is copied at the scene's scale, not at the preview's.
-            double scale = editor.Scene.FrameSize.Value.Width / view.image.Bounds.Width;
             Assert.That(copied, Is.Not.Null);
-            Assert.That(copied!.PixelSize.Width, Is.EqualTo(80 * scale).Within(1.5));
-            Assert.That(copied.PixelSize.Height, Is.EqualTo(45 * scale).Within(1.5));
+            using var stream = new MemoryStream();
+            copied!.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            stream.Position = 0;
+            using SKBitmap picture = SKBitmap.Decode(stream);
+            Assert.Multiple(() =>
+            {
+                Assert.That(picture.Width, Is.EqualTo(80 * scale).Within(1.5));
+                Assert.That(picture.Height, Is.EqualTo(45 * scale).Within(1.5));
+                Assert.That(picture.GetPixel(picture.Width / 4, picture.Height / 4), Is.EqualTo(SKColors.Red));
+                Assert.That(picture.GetPixel(picture.Width * 3 / 4, picture.Height / 4), Is.EqualTo(SKColors.Lime));
+                Assert.That(picture.GetPixel(picture.Width / 2, picture.Height * 3 / 4).Alpha, Is.Zero);
+            });
         }
         finally
         {
             window.Close();
         }
+    }
+
+    // The bounds count from the middle of the frame.
+    private static void AddRectangle(Scene scene, BtlColor color, Rect bounds)
+    {
+        var element = new Element { Length = { Value = scene.Duration.Value }, ZIndex = { Value = scene.Children.Count } };
+        element.AddObject(new RectShape
+        {
+            Width = { Value = (float)bounds.Width },
+            Height = { Value = (float)bounds.Height },
+            Fill = { Value = new Beutl.Media.SolidColorBrush(color) },
+            Transform =
+            {
+                Value = new TranslateTransform { X = { Value = (float)bounds.Center.X }, Y = { Value = (float)bounds.Center.Y } }
+            }
+        });
+        scene.Children.Add(element);
     }
 }
