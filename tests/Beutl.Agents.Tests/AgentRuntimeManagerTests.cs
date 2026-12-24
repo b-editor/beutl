@@ -386,6 +386,8 @@ public sealed class AgentRuntimeManagerTests
             Assert.That((before, during, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo(("After one", (string?)null, "After two")));
             Assert.That(received.OfType<AgentNextMessagePredicted>().Select(entry => entry.Text), Is.EqualTo(new[] { "After one", "After two" }));
             Assert.That((await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentNextMessagePredicted>(), Is.Empty);
+            await runtime.CloseSessionsAsync(project);
+            Assert.That((bridge.Closed.Count, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo((1, "After two")));
 
             // Another session would end the commands that this one has in the background.
             void Work(params AgentBackgroundCall[] running)
