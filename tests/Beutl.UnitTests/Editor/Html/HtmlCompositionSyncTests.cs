@@ -603,12 +603,19 @@ public sealed class HtmlCompositionSyncTests
         // A folder where the temporary file would go makes the write fail on every system.
         string blocker = Path.Combine(_folder, ".film.html.");
         Assert.That(OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS());
+        void Write()
+        {
+            sync.FlushBeforeReplay();
+            Assert.That(_host.Reports, Is.Empty, "a write between two steps of the history is tried again after them");
+            sync.Flush();
+        }
+
         File.SetAttributes(_file, FileAttributes.ReadOnly);
         try
         {
             if (OperatingSystem.IsWindows())
             {
-                sync.Flush();
+                Write();
                 Assert.That(_host.Reports.Select(r => r.Kind), Does.Contain(HtmlCompositionReportKind.WriteFailed));
             }
             else
@@ -617,7 +624,7 @@ public sealed class HtmlCompositionSyncTests
                 File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
                 try
                 {
-                    sync.Flush();
+                    Write();
                 }
                 finally
                 {
@@ -3696,8 +3703,93 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Tint().Value.Value, Is.EqualTo(Colors.Blue));
     }
 
+    // Two edits, of which the second changes what followed from the first, or takes it back.
+    private static IEnumerable<TestCaseData> EditsOfWhatFollowed()
+    {
+        static TestCaseData Case(string name, Action<Func<string, Element>> first, Action<Func<string, Element>> second)
+            => new TestCaseData(first, second).SetArgDisplayNames(name);
+
+        yield return Case(
+            "a clip is moved after the one before it was trimmed",
+            at => at("intro").Length.Value = MediaTime.FromSeconds(2),
+            at => at("next").Start.Value = MediaTime.FromSeconds(5));
+        yield return Case(
+            "a clip is trimmed after the one behind it was moved",
+            at => at("next").Start.Value = MediaTime.FromSeconds(5),
+            at => at("intro").Length.Value = MediaTime.FromSeconds(2));
+        yield return Case(
+            "a variable is changed back on another clip",
+            at => TitleOf(at("intro")).Value.Value = "Hi",
+            at => TitleOf(at("next")).Value.Value = "Hello");
+    }
+
+    [TestCaseSource(nameof(EditsOfWhatFollowed))]
+    public void Each_place_in_the_history_is_as_it_was_where_undo_and_redo_go_over_several_steps_before_a_write(
+        Action<Func<string, Element>> first, Action<Func<string, Element>> second)
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        using IDisposable writing = history.History.BeforeReplay.Subscribe(_ => sync.FlushBeforeReplay());
+        string Described()
+            => string.Join("\n", _scene.Children.Select(e => $"{e.Name.Value}: {e.Start.Value}, {e.Length.Value}, {TitleOf(e).Value.Value}").Append(Text));
+        var places = new List<string> { Described() };
+        foreach (Action<Func<string, Element>> edit in new[] { first, second })
+        {
+            edit(name => At(name));
+            history.History.Commit();
+            sync.Flush();
+            places.Add(Described());
+        }
+
+        void AssertPlace(string way)
+        {
+            sync.Flush();
+            Assert.That(Described(), Is.EqualTo(places[history.History.UndoCount]), way);
+        }
+
+        history.History.Undo();
+        history.History.Undo();
+        AssertPlace("undo, undo");
+        history.History.Redo();
+        history.History.Redo();
+        AssertPlace("redo, redo");
+        history.History.JumpTo(0);
+        AssertPlace("a jump back");
+        history.History.JumpTo(2);
+        AssertPlace("a jump forward");
+    }
+
+    // Bringing these elements to their file for the first time changes them, which is a step of history.
     [Test]
-    public void Elements_that_are_put_back_take_a_default_of_the_file_also_where_an_edit_is_written_before_they_are_read_again()
+    public void Elements_that_were_not_brought_to_their_file_yet_are_not_brought_to_it_between_two_steps([Values] bool putBack)
+    {
+        using HistoryHarness history = putBack ? new HistoryHarness(_scene) : FollowAnEmptyScene();
+        if (putBack)
+        {
+            PlaceAndPutBack();
+        }
+        else
+        {
+            HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+            File.WriteAllText(_file, WithDefault(Composition, "Hi"));
+            AddTheComposition(history, import);
+        }
+
+        history.History.Commit();
+        Move("intro", 1, history);
+        using IDisposable writing = history.History.BeforeReplay.Subscribe(_ => _sync!.FlushBeforeReplay());
+
+        history.History.Undo();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(history.History.HasPendingOperations, Is.False);
+            Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hello"));
+        }
+    }
+
+    // The file gives the title another default, and the elements are put back to what they were before it, as reload_from_disk does it.
+    private HtmlCompositionSync PlaceAndPutBack()
     {
         HtmlCompositionSync sync = Place();
         JsonNode saved = _scene.SourceParts.ReadingOf(_file)!;
@@ -3714,6 +3806,13 @@ public sealed class HtmlCompositionSyncTests
         }
 
         sync.ReadAgainFromScene();
+        return sync;
+    }
+
+    [Test]
+    public void Elements_that_are_put_back_take_a_default_of_the_file_also_where_an_edit_is_written_before_they_are_read_again()
+    {
+        HtmlCompositionSync sync = PlaceAndPutBack();
         At("title").Start.Value = MediaTime.FromSeconds(2);
         sync.Flush();
         sync.Reconcile(_file);
