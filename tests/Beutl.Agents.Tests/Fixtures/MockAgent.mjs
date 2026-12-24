@@ -460,6 +460,7 @@ const claudePlans = {
         claudeTodo("TaskUpdate", { taskId: "9", status: "completed" }, { success: false, taskId: "9", updatedFields: [], error: "Task not found" });
         claudeTodo("TodoWrite", { todos: [{ content: "Watch the clips", status: "pending" }] }, undefined, "editor-call");
         claudeTodo("TaskCreate", { subject: "Watch the clips", description: "" }, undefined, "editor-call");
+        claudeTodo("TaskUpdate", { task_id: "3", subject: "Watch every clip" }, undefined, "editor-call");
         claudeTodo("TaskUpdate", { task_id: "1", status: "completed" }, undefined, "editor-call");
         claudeTodo("TaskUpdate", { taskId: "2", subject: "Add the title and the date" }, { success: true, taskId: "2", updatedFields: ["subject"] });
     },

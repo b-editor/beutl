@@ -33,21 +33,23 @@ export class ClaudeTodos {
             if (output.success !== false)
                 this.update(output.taskId ?? input.taskId ?? input.id ?? input.task_id, input.subject, input.status);
         } else {
+            // A new one comes without a status.
             for (const task of Array.isArray(output.tasks) ? output.tasks : [output.task])
-                this.update(record(task)?.id, record(task)?.subject, record(task)?.status);
+                this.update(record(task)?.id, record(task)?.subject, record(task)?.status ?? "pending");
         }
         return JSON.stringify(this.steps) !== before;
     }
 
-    private update(id: unknown, text: unknown, status: unknown): void {
+    // Nothing is known of what was made before Beutl started, until the CLI lists it.
+    private update(id: unknown, newText: unknown, newStatus: unknown): void {
         if (typeof id !== "string") return;
         const known = this.todos.get(id);
-        const step = { text: typeof text === "string" ? text : known?.text,
-            status: typeof status === "string" ? planStatus(status) : known?.status ?? "pending" };
-        if (status === "deleted")
+        const text = typeof newText === "string" ? newText : known?.text;
+        const status = typeof newStatus === "string" ? planStatus(newStatus) : known?.status;
+        if (newStatus === "deleted")
             this.todos.delete(id);
-        else if (step.text !== undefined)
-            // The CLI also lists what earlier plans have finished.
-            this.todos.set(id, { text: step.text, status: step.status, isPast: step.status === "completed" && (known?.isPast ?? true) });
+        else if (text !== undefined && status)
+            // The list also has what earlier plans have finished.
+            this.todos.set(id, { text, status, isPast: status === "completed" && (known?.isPast ?? true) });
     }
 }
