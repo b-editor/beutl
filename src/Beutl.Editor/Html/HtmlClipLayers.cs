@@ -201,7 +201,8 @@ internal static class HtmlClipLayers
     /// <remarks>
     /// A clip that was moved keeps its <c>z-index</c> where that will do, or gets the nearest one that does. Where there is none between
     /// the clips under it and those over it, it goes right over the former, and the latter are raised over it. Two clips that were not moved
-    /// stay in the order that the page paints them in, so what is over a raised clip is raised with it.
+    /// stay in the order that the page paints them in, so what is over a raised clip is raised with it. A clip goes under 0 only where the
+    /// file has it there: the page can paint its own background over one that does.
     /// </remarks>
     public static IReadOnlyDictionary<string, int> FindZIndexes(IReadOnlyList<HtmlStackedClip> clips)
     {
@@ -218,7 +219,7 @@ internal static class HtmlClipLayers
         var found = new Dictionary<string, int>(StringComparer.Ordinal);
         int[] zIndexes = [.. all.Select(clip => clip.Clip.ZIndex ?? 0)];
         // The lowest z-index that puts each clip over the ones before it, and how many of those that are left it is over.
-        int[] lowest = [.. all.Select(_ => int.MinValue)];
+        int[] lowest = [.. zIndexes.Select(zIndex => Math.Min(0, zIndex))];
         List<int> left = [.. Enumerable.Range(0, all.Length).OrderBy(clip => all[clip].Layer)];
         int[] waitsFor = [.. Enumerable.Range(0, all.Length).Select(clip => left.Count(other => IsOver(clip, other)))];
         while (left.Count > 0)

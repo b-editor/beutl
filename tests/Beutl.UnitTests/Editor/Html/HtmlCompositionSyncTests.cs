@@ -2844,6 +2844,32 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void A_clip_that_a_person_puts_under_all_others_gets_no_z_index_that_puts_it_under_the_background_of_the_page()
+    {
+        const string cards = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+              <section id="card" class="clip" data-start="0" data-duration="5" data-track-index="1">Card</section>
+              <section id="title" class="clip" data-start="0" data-duration="10" data-track-index="2">Title</section>
+              <section id="photo" class="clip" data-start="4" data-duration="3" data-track-index="3">Photo</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(cards);
+        (int Card, int Title, int Photo) Layers() => (At("card").ZIndex.Value, At("title").ZIndex.Value, At("photo").ZIndex.Value);
+        Assert.That(Layers(), Is.EqualTo((2, 3, 4)));
+
+        At("title").ZIndex.Value = 1;
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layers(), Is.EqualTo((2, 1, 4)));
+            Assert.That(
+                Text, Is.EqualTo(Raise(Edit(cards, "data-track-index=\"2\"", "data-track-index=\"0\""), ("card", 1), ("photo", 1))),
+                "the card goes over the title, and the photo stays over the card");
+        }
+    }
+
+    [Test]
     public void The_clips_over_one_that_a_person_moves_stay_on_layers_that_the_file_would_not_give_them()
     {
         string page = System.Text.RegularExpressions.Regex.Replace(Titles, " data-track-index=\"\\d\"", string.Empty);
