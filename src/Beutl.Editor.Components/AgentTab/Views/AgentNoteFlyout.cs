@@ -48,6 +48,15 @@ internal sealed class AgentNoteFlyout : Flyout
 
     internal AgentNoteEditor Editor => _editor;
 
+    // The default padding is twice the gaps of the small editor, which leaves it lost in its frame.
+    protected override Control CreatePresenter()
+    {
+        Control presenter = base.CreatePresenter();
+        if (presenter is FlyoutPresenter flyoutPresenter)
+            flyoutPresenter.Padding = new Thickness(12);
+        return presenter;
+    }
+
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
         if (AgentTabView.IsComposing(e))
