@@ -367,8 +367,13 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 break;
             case AgentPlanUpdated plan:
                 if (plan.TurnId is Guid id && _plans.TryGetValue(id, out var existing))
-                    existing.Entry = plan;
-                else
+                {
+                    if (plan.Steps.Count > 0)
+                        existing.Entry = plan;
+                    else if (_plans.Remove(id))
+                        _timeline.Remove(existing);
+                }
+                else if (plan.Steps.Count > 0)
                 {
                     var item = new AgentPlanItem(plan);
                     if (plan.TurnId is Guid planTurnId)

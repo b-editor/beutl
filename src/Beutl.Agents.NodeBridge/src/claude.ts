@@ -2,6 +2,7 @@ import { query, type CanUseTool, type McpServerConfig, type Options, type Query,
 import { isAbsolute, normalize } from "node:path";
 import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
 import { fallbackContextWindow } from "./claudeEvents.js";
+import { ClaudeTodos, todoTools } from "./claudeTodos.js";
 import { ProviderProcess } from "./process.js";
 import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, errorMessage, findMcpServerName, formatPrompt, isAllowed, isoTime, record, withTimeout } from "./protocol.js";
 
@@ -42,6 +43,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private skillNames = new Map<string, string>();
     private limits: UsageLimit[] = [];
     readonly contextWindows = new Map<string, number>();
+    readonly todos = new ClaudeTodos();
 
     constructor(readonly host: AdapterHost) {
         this.sessionId = host.options.externalSessionId;
@@ -297,8 +299,9 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
                     // what they edit. Subagents have one, but for the ones of the CLI's own housekeeping.
                     const hasTurn = input.agent_id !== undefined
                         || await withTimeout(connection.whenTurn(), turnDeadline * 1000, "").then(() => true, () => false);
-                    const asks = this.mode === "supervised" || connection.ignoresGrants;
-                    if (hasTurn && input.tool_name !== "AskUserQuestion" && (!asks || readTools.has(input.tool_name)))
+                    const asks = (this.mode === "supervised" || connection.ignoresGrants)
+                        && !readTools.has(input.tool_name) && !todoTools.has(input.tool_name);
+                    if (hasTurn && input.tool_name !== "AskUserQuestion" && !asks)
                         return {};
                     return {
                         hookSpecificOutput: {
@@ -317,7 +320,9 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
         return {
             pathToClaudeCodeExecutable: executablePath,
             cwd: workingDirectory,
-            env: { ...process.env, ...environment },
+            // Without this, newer models have no list of what is to do. They make one when the user asks for it, and until then it
+            // costs next to nothing. A setting of the user's own comes first.
+            env: { CLAUDE_CODE_ENABLE_TODO_TOOLS: "1", ...process.env, ...environment },
             settingSources: ["user", "project"],
             strictMcpConfig: true,
             spawnClaudeCodeProcess: ({ command, args, cwd, env, signal }) => {

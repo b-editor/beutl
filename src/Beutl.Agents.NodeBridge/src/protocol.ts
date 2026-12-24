@@ -144,6 +144,8 @@ export interface ToolOutput {
 
 export interface Subagent { role?: string; description?: string }
 
+export interface PlanStep { text: string; status: "pending" | "inProgress" | "completed" }
+
 // A call that goes on in the background after the turn that made it.
 export interface BackgroundCall { turnId: string; toolCallId: string }
 
@@ -157,7 +159,7 @@ type ScopedEvent = { parentToolCallId?: string } & (
 
 export type TimelineEvent = ScopedEvent
     | ({ type: "userMessage" } & UserMessage)
-    | { type: "planUpdated"; steps: { text: string; status: "pending" | "inProgress" | "completed" }[]; explanation?: string }
+    | { type: "planUpdated"; steps: PlanStep[]; explanation?: string }
     | { type: "permissionRequested"; request: Permission & { requestId: string; threadId: string; turnId: string } }
     | { type: "permissionResolved"; requestId: string; decision: Decision }
     | { type: "userQuestionRequested"; request: { requestId: string; threadId: string; turnId: string; questions: Question[] } }
@@ -423,7 +425,7 @@ export function isAllowed(decision: Decision): boolean {
     return decision === "allowOnce" || decision === "allowAlways";
 }
 
-export function planStatus(status: string): "pending" | "inProgress" | "completed" {
+export function planStatus(status: string): PlanStep["status"] {
     if (status === "completed") return status;
     return status === "in_progress" || status === "inProgress" ? "inProgress" : "pending";
 }

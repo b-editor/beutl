@@ -754,6 +754,49 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task WhatIsToDoForClaudeIsThePlanOfEachTurnThatChangesIt()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.ClaudeCode, "claude");
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        async Task<string[]> RunAsync(string text)
+        {
+            var turn = Turn(session, text);
+            await bridge.RunTurnAsync(turn, _timeout.Token);
+            return [.. timeline.OfType<AgentPlanUpdated>().Where(plan => plan.TurnId == turn.TurnId)
+                .Select(plan => string.Join(", ", plan.Steps.Select(step => $"{step.Text}: {step.Status}")))];
+        }
+
+        Assert.That(await RunAsync("plan the teaser"), Is.EqualTo(new[]
+        {
+            "Cut the clips: Pending",
+            "Cut the clips: Pending, Add the title: Pending",
+            "Cut the clips: InProgress, Add the title: Pending",
+            "Cut the clips: Completed, Add the title: Pending",
+            "Cut the clips: Completed, Add the title and the date: Pending"
+        }));
+        // The CLI starts anew after a failure, and the plan goes on.
+        Assert.That(await RunAsync("limit reached"), Is.Empty);
+        Assert.That(await RunAsync("go on with the teaser"), Is.EqualTo(new[] { "Cut the clips: Completed, Add the title and the date: Completed" }));
+        Assert.That(ReadMockLog().Count(line => line.StartsWith("claude resume", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(await RunAsync("change the title of the teaser"), Is.EqualTo(new[]
+        {
+            "Add the title and the date: InProgress", "Add the title and the date: Completed"
+        }));
+        // What is done by then is not a part of the next plan.
+        Assert.That(await RunAsync("plan the trailer"), Is.EqualTo(new[]
+        {
+            "Pick the music: Pending", "Pick the music: Pending, Watch the clips: InProgress", "Pick the music: Pending", ""
+        }));
+        Assert.That(await RunAsync("plan the credits"), Is.EqualTo(new[] { "List the names: Completed, Let them roll: InProgress" }));
+
+        Assert.That(timeline.Where(entry => entry is AgentToolCallStarted or AgentToolCallCompleted), Is.Empty, "The plan shows what the calls do.");
+        Assert.That(ReadMockLog().Where(line => line.StartsWith("claude todo", StringComparison.Ordinal)),
+            Is.EqualTo(Enumerable.Repeat("claude todo, hook=none", 5)), "They need no permission in the supervised mode.");
+    }
+
+    [Test]
     public async Task AClaudeTurnGoesOnUntilItsSubagentsHaveEnded()
     {
         await using var bridge = new WorkerAgentRuntimeBridge();
