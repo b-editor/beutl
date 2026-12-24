@@ -2717,6 +2717,7 @@ editor.selectPreviewCameraTool
 editor.selectPreviewCropTool
 editor.selectPreviewHandTool
 editor.selectPreviewMoveTool
+editor.selectPreviewNoteTool
 editor.shuttleBackward
 editor.shuttleBackwardFine
 editor.shuttleForward

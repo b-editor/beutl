@@ -82,7 +82,8 @@ internal sealed partial class AgentTimelineView : UserControl
     {
         if (sender is not Button { DataContext: AgentMessageItem item } button)
             return;
-        if (!await AgentClipboardHelper.TryCopyTextAsync(this, item.Text, s_logger, "Could not copy the agent message to the clipboard."))
+        string text = item is AgentUserItem user ? user.CopiedText : item.Text;
+        if (!await AgentClipboardHelper.TryCopyTextAsync(this, text, s_logger, "Could not copy the agent message to the clipboard."))
             return;
 
         if (button.Content is FluentIcon icon)
@@ -165,6 +166,12 @@ internal sealed partial class AgentTimelineView : UserControl
         if (sender is Button { DataContext: AgentMessageAttachmentItem { Preview: { } preview } attachment } button
             && !await AgentImageLightbox.OpenAsync(button, preview))
             attachment.RemoveUnavailablePreview();
+    }
+
+    private async void OnGoToSentNote(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is AgentTabViewModel viewModel && sender is Button { DataContext: AgentReviewNoteItem item })
+            await viewModel.OpenNoteAsync(item.Note);
     }
 
     private static async void OnOpenAssistantImage(object? sender, RoutedEventArgs e)

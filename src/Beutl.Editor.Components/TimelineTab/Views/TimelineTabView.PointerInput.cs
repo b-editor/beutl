@@ -38,6 +38,7 @@ public sealed partial class TimelineTabView
         if (_mouseFlag == MouseFlags.SeekBarPressed)
         {
             viewModel.Seek(_pointerFrame);
+            DragNoteRange(viewModel, pointerPt.Position.X);
         }
         else if (_mouseFlag == MouseFlags.RangeSelectionPressed)
         {
@@ -93,7 +94,7 @@ public sealed partial class TimelineTabView
         }
         else
         {
-            Scale.Cursor = Cursors.Arrow;
+            Scale.Cursor = ReviewSession(viewModel)?.IsMarking.Value == true ? Cursors.Cross : Cursors.Arrow;
         }
 
         if (Scale.IsPointerOver && posScale.Y > Scale.Bounds.Height - 8)
@@ -136,6 +137,7 @@ public sealed partial class TimelineTabView
             else
             {
                 _rulerDrag.Release();
+                EndNoteRange(ViewModel);
             }
 
             if (Scale.IsPointerOver && ViewModel.HoveredCacheBlock.Value is { } cache)
@@ -342,6 +344,8 @@ public sealed partial class TimelineTabView
         if (_mouseFlag == MouseFlags.SeekBarPressed)
         {
             viewModel.Seek(viewModel.ClickedFrame);
+            if (IsOnRuler(e))
+                BeginNoteRange(viewModel, pointerPt.Position.X);
         }
 
         return false;

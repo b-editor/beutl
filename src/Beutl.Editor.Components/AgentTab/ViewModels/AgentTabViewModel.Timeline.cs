@@ -56,7 +56,7 @@ internal sealed partial class AgentTabViewModel
     public bool CanManageQueue => CanManage && _controller?.CanManageQueue == true;
     public bool CanReorderQueuedMessages => CanManageQueue && QueuedMessages.Count > 1;
     public bool CanPromoteQueuedMessage => CanManageQueue && _controller?.IsStopping == false;
-    public bool CanEditQueuedMessage => CanManageQueue && ShowComposer && string.IsNullOrWhiteSpace(Prompt) && _attachments.Count == 0;
+    public bool CanEditQueuedMessage => CanManageQueue && ShowComposer && string.IsNullOrWhiteSpace(Prompt) && _attachments.Count == 0 && !HasNotes;
     public string PromoteQueuedMessageLabel => IsRunning ? AgentStrings.SteerNow : AgentStrings.SendQueuedMessage;
 
     public void PreviousPermission() => _controller?.NavigatePermission(-1);
@@ -83,7 +83,8 @@ internal sealed partial class AgentTabViewModel
         {
             if (!controller.RemoveQueuedMessage(message))
                 return;
-            await ApplyComposerDraftAsync(message.Text, message.Mentions, message.IncludeSceneContext, message.Attachments, ct);
+            await ApplyComposerDraftAsync(AgentReviewNoteItem.PromptOf(message.Text, message.Notes), message.Mentions,
+                message.IncludeSceneContext, message.Attachments, message.Notes, ct);
         });
     }
 
@@ -152,7 +153,8 @@ internal sealed partial class AgentTabViewModel
                 var files = (user.Entry.Attachments ?? [])
                     .Select(attachment => new AgentAttachedFile(
                         attachment.Path, attachment.MediaType, attachment.Label, attachment.Detail));
-                await ApplyComposerDraftAsync(user.Text, user.Entry.Mentions, user.Entry.IncludeSceneContext ?? true, files, ct);
+                await ApplyComposerDraftAsync(AgentReviewNoteItem.PromptOf(user.Text, user.Entry.Notes), user.Entry.Mentions,
+                    user.Entry.IncludeSceneContext ?? true, files, user.Entry.Notes, ct);
                 await SaveDraftAsync();
             }
         });
@@ -191,7 +193,7 @@ internal sealed partial class AgentTabViewModel
         {
             var entry = turnUsers[0].Entry;
             return new AgentQueuedMessage(_editor, provider, entry.Text, entry.IncludeSceneContext ?? true,
-                entry.Attachments ?? [], GetInvokedProviderSkills(entry.Text), entry.Mentions);
+                entry.Attachments ?? [], GetInvokedProviderSkills(entry.Text), entry.Mentions, entry.Notes);
         }
 
         string text = string.Join("\n\n", turnUsers
@@ -204,9 +206,10 @@ internal sealed partial class AgentTabViewModel
         AgentUserAttachment[] attachments = [.. turnUsers.SelectMany(user => user.Entry.Attachments ?? [])
             .DistinctBy(attachment => attachment.Path, s_pathComparer)];
         AgentContextMention[] mentions = [.. turnUsers.SelectMany(user => user.Entry.Mentions ?? []).Distinct()];
+        AgentReviewNote[] notes = [.. turnUsers.SelectMany(user => user.Entry.Notes ?? [])];
 
         return new AgentQueuedMessage(_editor, provider, text, includeSceneContext,
-            attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null);
+            attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null, notes.Length > 0 ? notes : null);
     }
 
     internal async Task OpenMarkdownLinkAsync(AgentMarkdownLink link)
@@ -318,7 +321,7 @@ internal sealed partial class AgentTabViewModel
                     return false;
                 }
                 // Never overwrite something the user is composing; they decide what happens to it.
-                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0)
+                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0 || HasNotes || AwaitsNotes)
                 {
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
                     return false;

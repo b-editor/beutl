@@ -1974,6 +1974,153 @@
           },
           "default": null
         },
+        "notes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "startSeconds": {
+                "type": [
+                  "string",
+                  "number"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "endSeconds": {
+                "type": [
+                  "string",
+                  "number",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                "default": null
+              },
+              "sceneId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "sceneName": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "region": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "x": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                  },
+                  "y": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                  },
+                  "width": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                  },
+                  "height": {
+                    "type": [
+                      "string",
+                      "number"
+                    ],
+                    "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                  },
+                  "path": {
+                    "type": [
+                      "array",
+                      "null"
+                    ],
+                    "items": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                    },
+                    "default": null
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "default": null
+              },
+              "elements": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "isBehind": {
+                      "type": "boolean",
+                      "default": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ]
+                },
+                "default": null
+              },
+              "imagePath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "id",
+              "startSeconds"
+            ]
+          },
+          "default": null
+        },
         "threadId": {
           "type": "string",
           "format": "uuid"

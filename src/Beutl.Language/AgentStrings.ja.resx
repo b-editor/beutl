@@ -75,6 +75,9 @@
   <data name="CurrentFrame" xml:space="preserve">
     <value>現在のフレーム</value>
   </data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>{0} 秒のフレーム</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve">
     <value>現在のフレームを添付</value>
   </data>
@@ -437,6 +440,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>送信キューから削除</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>修正メモ · {0}件</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>すべて消す</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>メモの補足（なくても送れます）</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>どう直しますか？</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>メモを追加</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>メモを編集</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>メモを削除</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>範囲</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>この時刻へ移動</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>{0}に送信（Beutlの起動中のみ）</value>

@@ -348,6 +348,7 @@ class Session {
     }
 
     private async steerCore(turn: Turn, request: TurnRequest): Promise<boolean> {
+        turn.messages.push(request);
         if (!await this.adapter.steer(turn, request)) return false;
         turn.recordPrompt(request);
         return true;

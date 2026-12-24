@@ -95,6 +95,7 @@ public partial class PlayerView : UserControl
         ConfigurePreviewToolButton(handToolButton, PreviewTool.Hand, SceneEditorExtension.SelectPreviewHandToolCommandId);
         ConfigurePreviewToolButton(cropToolButton, PreviewTool.Crop, SceneEditorExtension.SelectPreviewCropToolCommandId);
         ConfigurePreviewToolButton(cameraToolButton, PreviewTool.Camera3D, SceneEditorExtension.SelectPreviewCameraToolCommandId);
+        ConfigurePreviewToolButton(noteToolButton, PreviewTool.Note, SceneEditorExtension.SelectPreviewNoteToolCommandId);
         SetupCamera3DControls();
         ShowShortcutInToolTip(guidesToggle, "editor.togglePreviewGuides");
         ShowShortcutInToolTip(onionSkinToggle, "editor.toggleOnionSkin");
@@ -249,6 +250,8 @@ public partial class PlayerView : UserControl
                 transformHandlesOverlay.Height = bounds.Height;
                 markerOverlay.Width = bounds.Width;
                 markerOverlay.Height = bounds.Height;
+                noteOverlay.Width = bounds.Width;
+                noteOverlay.Height = bounds.Height;
                 UpdateViewportScale();
                 UpdateFrameRects();
             });
@@ -410,6 +413,7 @@ public partial class PlayerView : UserControl
             Disposable.Create(() => vm.OverlayDrawableResolver = null).DisposeWith(_disposables);
             SubscribeFrameOnlyView(vm);
             markerOverlay.Attach(vm).DisposeWith(_disposables);
+            noteOverlay.Attach(vm).DisposeWith(_disposables);
         }
         else
         {
@@ -428,6 +432,7 @@ public partial class PlayerView : UserControl
                 transformHandlesOverlay.SetEditingHandleZoom(matrix.M11);
                 guideOverlay.Zoom = matrix.M11;
                 markerOverlay.Zoom = matrix.M11;
+                noteOverlay.Zoom = matrix.M11;
                 UpdateFrameOutline(matrix.M11);
                 UpdateZoomDisplay();
                 UpdateFrameRects();
@@ -439,7 +444,8 @@ public partial class PlayerView : UserControl
     {
         var picking = vm.PointPick.CombineLatest(vm.PuppetPlacementEffect, vm.ShownEditingStage, vm.IsFrameOnlyView,
             static (point, effect, stage, frameOnly) => (point, effect, stage, frameOnly));
-        vm.IsHandMode.CombineLatest(vm.IsCropMode, vm.IsCameraMode, picking)
+        var marks = vm.IsCropMode.CombineLatest(vm.IsNoteMode, static (crop, note) => crop || note);
+        vm.IsHandMode.CombineLatest(marks, vm.IsCameraMode, picking)
             .ObserveOnUIDispatcher()
             .Subscribe(t =>
             {

@@ -118,8 +118,9 @@ internal sealed partial class AgentThreadController : AgentBindable
         var history = new List<string>();
         for (int i = entries.Count - 1; i >= 0 && history.Count < AgentDraftStore.HistoryLimit; i--)
         {
-            if (entries[i] is AgentUserMessage user && (history.Count == 0 || history[^1] != user.Text))
-                history.Add(user.Text);
+            if (entries[i] is AgentUserMessage user && AgentReviewNoteItem.PromptOf(user.Text, user.Notes) is { } prompt
+                && (history.Count == 0 || history[^1] != prompt))
+                history.Add(prompt);
         }
         history.Reverse();
         return history;
@@ -659,10 +660,10 @@ internal sealed partial class AgentThreadController : AgentBindable
         if (entry is AgentUserMessage user)
         {
             turn.PromptPublished = true;
-            if (PromptHistory.LastOrDefault() != user.Text)
+            if (AgentReviewNoteItem.PromptOf(user.Text, user.Notes) is { } prompt && PromptHistory.LastOrDefault() != prompt)
             {
-                PromptHistory = [.. PromptHistory.TakeLast(AgentDraftStore.HistoryLimit - 1), user.Text];
-                _project.RecordPrompt(ThreadId, user.Text);
+                PromptHistory = [.. PromptHistory.TakeLast(AgentDraftStore.HistoryLimit - 1), prompt];
+                _project.RecordPrompt(ThreadId, prompt);
             }
         }
         turn.HasStarted |= entry is AgentTurnStarted;

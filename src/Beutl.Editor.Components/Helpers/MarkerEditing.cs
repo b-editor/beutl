@@ -50,13 +50,15 @@ internal static class MarkerEditing
     }
 
     // Opens the editor of the marker's name, color and note at placement in anchor. The values apply as they are typed
-    // and become one history entry when the flyout closes. Delete takes the marker away with remove, which commits.
+    // and become one history entry when the flyout closes. Delete takes the marker away with remove, which commits. send,
+    // when given, sends the marker to the agent with what was typed.
     internal static MarkerEditFlyout ShowEditFlyout(
         Marker marker,
         Control anchor,
         Rect placement,
         HistoryManager history,
         Action remove,
+        Action? send,
         string? caption = null,
         PlacementMode placementMode = PlacementMode.BottomEdgeAlignedLeft)
     {
@@ -72,6 +74,7 @@ internal static class MarkerEditing
             MarkerName = initialName,
             Note = initialNote,
             Color = initialColor.ToAvaColor(),
+            CanSend = send is not null,
             Placement = placementMode,
         };
 
@@ -117,6 +120,8 @@ internal static class MarkerEditing
             remove();
         };
 
+        bool sent = false;
+        flyout.SendRequested += (_, _) => sent = true;
         flyout.Closed += (_, _) =>
         {
             if (deleted) return;
@@ -127,6 +132,8 @@ internal static class MarkerEditing
             {
                 history.Commit(CommandNames.EditMarker);
             }
+
+            if (sent) send?.Invoke();
         };
 
         // Anchored to the marker while letting the native popup resize as the note grows.

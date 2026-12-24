@@ -3,6 +3,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Beutl.Editor;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using Beutl.ViewModels;
@@ -74,7 +75,7 @@ public partial class PlayerView
         {
             scene.Markers.Remove(marker);
             history.Commit(CommandNames.RemoveMarker);
-        }, placementMode: PlacementMode.TopEdgeAlignedLeft);
+        }, AgentReviewSession.SenderOf(viewModel.EditViewModel, marker), placementMode: PlacementMode.TopEdgeAlignedLeft);
     }
 
     private sealed class MouseControlMarkerPin(PlayerView view, PlayerViewModel model, SceneMarker marker) : IEditingInteraction

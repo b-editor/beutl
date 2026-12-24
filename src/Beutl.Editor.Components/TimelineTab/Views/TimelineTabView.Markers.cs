@@ -1,6 +1,7 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,6 @@ public sealed partial class TimelineTabView
         {
             scene.Markers.Remove(marker);
             history.Commit(CommandNames.RemoveMarker);
-        });
+        }, AgentReviewSession.SenderOf(ViewModel.EditorContext, marker));
     }
 }

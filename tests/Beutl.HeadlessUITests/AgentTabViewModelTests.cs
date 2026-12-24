@@ -1061,6 +1061,13 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken) =>
         _attachmentStore.SaveAsync("frame-", ".jpg", "image/jpeg", stream => stream.Write(image), cancellationToken);
 
+    public Task<AgentMarkedElements> FindMarkedElementsAsync(
+        IEditorContext editor, MediaTime time, AgentNoteRegion region, CancellationToken cancellationToken)
+        => Task.FromResult(new AgentMarkedElements(region, []));
+
+    public Task<AgentAttachedFile> CaptureMarkedFrameAsync(IEditorContext editor, AgentNoteRegion region, CancellationToken cancellationToken)
+        => SaveFrameImageAsync([], cancellationToken);
+
     public void MarkAttachmentsSent(IEnumerable<string> paths) => _attachmentStore.MarkSent(paths);
 
     public void DeleteUnsentAttachment(string path) => _attachmentStore.DeleteUnsent(path);
@@ -1135,7 +1142,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         var (thread, turn, text, _) = request;
         Emit(new AgentTurnStarted(thread, turn, DateTimeOffset.UtcNow) { IsContinuation = request.IsContinuation });
         if (!request.IsContinuation)
-            Emit(new AgentUserMessage(thread, turn, DateTimeOffset.UtcNow, text, request.Attachments, request.IncludeSceneContext, request.Mentions));
+            Emit(new AgentUserMessage(thread, turn, DateTimeOffset.UtcNow, text, request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
         if (Script is { } script)
             await script(request, cancellationToken);
         if (Failure?.Invoke(request) is { } failed)
@@ -1198,7 +1205,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     {
         if (SupportsSteer)
             Emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
-                request.Attachments, request.IncludeSceneContext, request.Mentions));
+                request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
         return Task.FromResult(SupportsSteer);
     }
     public Task<AgentBackgroundStopResult> StopBackgroundTaskAsync(

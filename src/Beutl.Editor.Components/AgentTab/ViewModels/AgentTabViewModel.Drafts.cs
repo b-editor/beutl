@@ -50,9 +50,10 @@ internal sealed partial class AgentTabViewModel
             .DistinctBy(file => file.Path, s_pathComparer)
             .ToArray();
 
-        return string.IsNullOrEmpty(text) && files.Length == 0 && IncludeSceneContext
+        return string.IsNullOrEmpty(text) && files.Length == 0 && _notes.Count == 0 && IncludeSceneContext
             ? null
-            : new AgentDraft(text, files, IncludeSceneContext, GetAcceptedMentions(text));
+            : new AgentDraft(text, files, IncludeSceneContext, GetAcceptedMentions(text),
+                _notes.Count > 0 ? [.. _notes.Select(item => item.Note)] : null);
     }
 
     private async Task SaveDraftAsync()
@@ -103,6 +104,7 @@ internal sealed partial class AgentTabViewModel
             Prompt = draft?.Prompt;
             RestoreAcceptedMentions(draft?.Mentions);
             IncludeSceneContext = draft?.IncludeSceneContext ?? true;
+            SetNotes(draft?.Notes);
             bool removedAny = false;
             for (int index = _attachments.Count - 1; index >= 0; index--)
             {
@@ -208,7 +210,7 @@ internal sealed partial class AgentTabViewModel
         try
         {
             await ApplyComposerDraftAsync(draft?.Prompt, draft?.Mentions, draft?.IncludeSceneContext ?? true,
-                draft?.Attachments ?? [], ct, clearExisting: true);
+                draft?.Attachments ?? [], draft?.Notes, ct, clearExisting: true);
             _draftLoaded = true;
             _draftDirty = false;
         }
@@ -223,6 +225,7 @@ internal sealed partial class AgentTabViewModel
         IReadOnlyList<AgentContextMention>? mentions,
         bool includeSceneContext,
         IEnumerable<AgentAttachedFile> attachments,
+        IReadOnlyList<AgentReviewNote>? notes,
         CancellationToken ct,
         bool clearExisting = false)
     {
@@ -234,6 +237,7 @@ internal sealed partial class AgentTabViewModel
         Prompt = prompt;
         RestoreAcceptedMentions(mentions);
         IncludeSceneContext = includeSceneContext;
+        SetNotes(notes);
         foreach (var attachment in attachments)
         {
             if (!string.IsNullOrWhiteSpace(attachment.Path))

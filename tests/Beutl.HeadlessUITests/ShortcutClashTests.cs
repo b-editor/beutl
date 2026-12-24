@@ -117,6 +117,7 @@ public sealed class ShortcutClashTests
             or SceneEditorExtension.SelectPreviewHandToolCommandId
             or SceneEditorExtension.SelectPreviewCropToolCommandId
             or SceneEditorExtension.SelectPreviewCameraToolCommandId
+            or SceneEditorExtension.SelectPreviewNoteToolCommandId
             or SceneEditorExtension.GizmoTranslateCommandId
             or SceneEditorExtension.GizmoRotateCommandId
             or SceneEditorExtension.GizmoScaleCommandId

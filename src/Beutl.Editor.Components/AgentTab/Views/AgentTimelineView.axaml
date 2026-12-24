@@ -28,6 +28,17 @@
                 <Border x:Name="SentUserBubble" Classes="agent-card" HorizontalAlignment="Right" Padding="10,8">
                     <StackPanel Spacing="6">
                         <views:AgentMarkdownRenderer x:Name="SentUserMarkdown" StaticMarkdown="{Binding Text}" IsVisible="{Binding HasText}" />
+                        <ItemsControl x:Name="SentNotes" ItemsSource="{Binding Notes}" IsVisible="{Binding !!Notes.Count}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AgentReviewNoteItem">
+                                    <Button x:Name="GoToSentNote" Theme="{StaticResource TransparentButton}" Click="OnGoToSentNote" Padding="5,4,4,4"
+                                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                            ToolTip.Tip="{x:Static lang:AgentStrings.GoToReviewNote}" AutomationProperties.Name="{Binding Detail}">
+                                        <views:AgentReviewNoteView />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding !!Attachments.Count}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="5" /></ItemsPanelTemplate>

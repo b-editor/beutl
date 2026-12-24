@@ -70,7 +70,37 @@
                                          ToolTip.Tip="{x:Static lang:Strings.Camera3DControl}">
                     <icons:FluentIcon Icon="Video" />
                 </local:PreviewToolButton>
-                <!--  The buttons that a mode brings: the camera's gizmos, and the path editor's ways to drag a handle.  -->
+                <local:PreviewToolButton Name="noteToolButton"
+                                         AutomationProperties.Name="{x:Static lang:Strings.PreviewNoteTool}"
+                                         IsChecked="{Binding IsNoteMode.Value, Mode=OneWay}"
+                                         IsVisible="{Binding CanMarkNotes}"
+                                         ToolTip.Tip="{x:Static lang:Strings.PreviewNoteTool}">
+                    <icons:FluentIcon Icon="CommentEdit" />
+                </local:PreviewToolButton>
+                <!--  The buttons that a mode brings: how a note marks the frame, the camera's gizmos, and the path editor's ways to
+                      drag a handle.  -->
+                <StackPanel controls:RevealMotion.IsShown="{Binding IsNoteMode.Value}"
+                            controls:RevealMotion.From="0,-8"
+                            controls:RevealMotion.Mode="Slide">
+                    <Border Margin="0,8,0,0"
+                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            BorderThickness="0,1,0,0" />
+                    <RadioButton Name="noteShapeButton"
+                                 Margin="0,8,0,0"
+                                 GroupName="NoteMark"
+                                 IsChecked="{Binding !DrawsNoteByHand.Value}"
+                                 AutomationProperties.Name="{x:Static lang:Strings.PreviewNoteTool_Shape}"
+                                 ToolTip.Tip="{x:Static lang:Strings.PreviewNoteTool_Shape}">
+                        <icons:FluentIcon Icon="SquareHint" />
+                    </RadioButton>
+                    <RadioButton Name="notePenButton"
+                                 GroupName="NoteMark"
+                                 IsChecked="{Binding DrawsNoteByHand.Value}"
+                                 AutomationProperties.Name="{x:Static lang:Strings.PreviewNoteTool_Pen}"
+                                 ToolTip.Tip="{x:Static lang:Strings.PreviewNoteTool_Pen}">
+                        <icons:FluentIcon Icon="InkStroke" />
+                    </RadioButton>
+                </StackPanel>
                 <StackPanel controls:RevealMotion.IsShown="{Binding IsCameraMode.Value}"
                             controls:RevealMotion.From="0,-8"
                             controls:RevealMotion.Mode="Slide">
@@ -442,6 +472,9 @@
 
                         <!--  Markers pinned to points of the frame, over the handles: a press on a pin edits or moves it.  -->
                         <local:PreviewMarkerOverlay Name="markerOverlay" />
+
+                        <!--  What waits to be sent to the agent, and the mark that is being made.  -->
+                        <local:ReviewNoteOverlay Name="noteOverlay" />
                     </Panel>
                 </Panel>
 

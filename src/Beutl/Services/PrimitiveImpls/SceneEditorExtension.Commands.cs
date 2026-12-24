@@ -17,6 +17,7 @@ public sealed partial class SceneEditorExtension
     internal const string SelectPreviewHandToolCommandId = "editor.selectPreviewHandTool";
     internal const string SelectPreviewCropToolCommandId = "editor.selectPreviewCropTool";
     internal const string SelectPreviewCameraToolCommandId = "editor.selectPreviewCameraTool";
+    internal const string SelectPreviewNoteToolCommandId = "editor.selectPreviewNoteTool";
     internal const string GizmoTranslateCommandId = "editor.gizmoTranslate";
     internal const string GizmoRotateCommandId = "editor.gizmoRotate";
     internal const string GizmoScaleCommandId = "editor.gizmoScale";
@@ -113,6 +114,7 @@ public sealed partial class SceneEditorExtension
         PreviewToolCommand(SelectPreviewHandToolCommandId, Strings.Hand, "H", PreviewTool.Hand),
         PreviewToolCommand(SelectPreviewCropToolCommandId, Strings.CropSelection, "Shift+C", PreviewTool.Crop),
         PreviewToolCommand(SelectPreviewCameraToolCommandId, Strings.Camera3DControl, "Shift+V", PreviewTool.Camera3D),
+        PreviewToolCommand(SelectPreviewNoteToolCommandId, Strings.PreviewNoteTool, "N", PreviewTool.Note),
         Camera3DCommand(GizmoTranslateCommandId, Strings.Gizmo_Translate, "W",
             player => player.SelectGizmoMode(Beutl.Graphics3D.Gizmo.GizmoMode.Translate)),
         Camera3DCommand(GizmoRotateCommandId, Strings.Gizmo_Rotate, "E",
@@ -179,12 +181,13 @@ public sealed partial class SceneEditorExtension
         string id, string name, string gesture, PreviewTool tool)
         => new(id, $"{Strings.Preview} ({name})", "", [new(gesture)])
         {
-            CanExecuteOn = (editor, execution) => execution.KeyEventArgs is null
-                || (!execution.IsFromTextInput
-                    && execution.KeyEventArgs.Source is Visual source
-                    && source.FindAncestorOfType<PlayerView>(includeSelf: true) is { } preview
-                    && ReferenceEquals(preview.DataContext, editor.Player)
-                    && preview.CanUsePreviewToolShortcut(source)),
+            CanExecuteOn = (editor, execution) => (tool != PreviewTool.Note || editor.Player.CanMarkNotes)
+                && (execution.KeyEventArgs is null
+                    || (!execution.IsFromTextInput
+                        && execution.KeyEventArgs.Source is Visual source
+                        && source.FindAncestorOfType<PlayerView>(includeSelf: true) is { } preview
+                        && ReferenceEquals(preview.DataContext, editor.Player)
+                        && preview.CanUsePreviewToolShortcut(source))),
             ExecuteOnAsync = (editor, _) =>
             {
                 editor.Player.SelectPreviewTool(tool);
