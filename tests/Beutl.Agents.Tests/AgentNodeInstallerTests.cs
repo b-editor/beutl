@@ -127,6 +127,22 @@ public sealed class AgentNodeInstallerTests
     }
 
     [Test]
+    public async Task A_failure_is_forgotten_once_another_app_has_downloaded_the_library()
+    {
+        await using var node = Create(new Server(_ => throw new HttpRequestException("No luck.")));
+        await Assert.ThrowsAsync<AgentNodeException>(() => node.EnsureAsync(_worker, _timeout.Token));
+        await using var other = Create(new Server(_ => Respond(_package)));
+        string? library = await other.EnsureAsync(_worker, _timeout.Token);
+        List<AgentNodeState> seen = [];
+        node.StatusChanged += () => seen.Add(node.Status.State);
+
+        Assert.That(await node.EnsureAsync(_worker, _timeout.Token), Is.EqualTo(library));
+        Assert.That(await node.EnsureAsync(_worker, _timeout.Token), Is.EqualTo(library));
+
+        Assert.That(seen, Is.EqualTo(new[] { AgentNodeState.Idle }));
+    }
+
+    [Test]
     public async Task Who_stops_waiting_leaves_the_download_to_the_next()
     {
         var release = new TaskCompletionSource();

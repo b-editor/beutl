@@ -56,7 +56,12 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
 
         string directory = Path.Combine(_root, package.FullName);
         if (FindLibrary(directory) is { } installed)
+        {
+            // Another Beutl has downloaded it since this one failed to.
+            if (Status.State == AgentNodeState.Failed)
+                Publish(new AgentNodeStatus(AgentNodeState.Idle));
             return installed;
+        }
 
         Task<string> running;
         lock (_gate)
@@ -212,8 +217,11 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
     private void Finish(AgentNodeStatus status)
     {
         lock (_gate)
+        {
             _running = null;
-        Publish(status);
+            Status = status;
+        }
+        StatusChanged?.Invoke();
     }
 
     private void Publish(AgentNodeStatus status)
