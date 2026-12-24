@@ -135,6 +135,34 @@ public class ChipKeysTests
     }
 
     [Test]
+    public async Task A_caller_that_gives_up_does_not_wait_for_the_chip()
+    {
+        string key = NativeProofKey.Create();
+        var started = new ManualResetEventSlim();
+        var finish = new ManualResetEventSlim();
+        _chip.WhileSigning = () =>
+        {
+            started.Set();
+            finish.Wait();
+        };
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            Task<string> proof = NativeProofKey.SignAsync(
+                key, HttpMethod.Get, new Uri("https://example.test/api/v3/user"), accessToken: null, cancellation.Token);
+            started.Wait();
+
+            await cancellation.CancelAsync();
+
+            await Assert.CatchAsync<OperationCanceledException>(() => proof.WaitAsync(TimeSpan.FromSeconds(10)));
+        }
+        finally
+        {
+            finish.Set();
+        }
+    }
+
+    [Test]
     public void The_saved_text_is_encrypted_and_works_on_this_computer_only()
     {
         string key = NativeProofKey.Create();

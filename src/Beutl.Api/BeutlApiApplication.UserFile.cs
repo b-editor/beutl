@@ -22,7 +22,7 @@ public partial class BeutlApiApplication
         }
     }
 
-    // Saves the user at the end of a restore. Another process may have refreshed the token since this one read the
+    // Saves the user of a restore. Another process may have refreshed the token since this one read the
     // file. Its token is taken over here: saving the one read at startup would replace it with a token the server
     // no longer accepts.
     private async Task SaveRestoredUserAsync(AuthenticatedUser user, CancellationToken token)
@@ -112,6 +112,9 @@ public partial class BeutlApiApplication
                 CommitAuthenticatedUser(user, authenticationAttempt, persist: false, token);
                 try
                 {
+                    // Before the server is needed, so that a key which an earlier version saved unencrypted does not stay
+                    // so until a start with a connection.
+                    await SaveRestoredUserAsync(user, token);
                     await user.RefreshAsync(token);
                     await user.Profile.RefreshAsync(token, self: true);
                     token.ThrowIfCancellationRequested();

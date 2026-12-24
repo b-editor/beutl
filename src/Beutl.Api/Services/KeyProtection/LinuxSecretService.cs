@@ -18,6 +18,31 @@ internal sealed partial class LinuxSecretService(string name) : ISecretStore
 
     public byte[]? Read()
     {
+        using FileStream lease = AcquireLock();
+        return Find();
+    }
+
+    public void Add(byte[] secret)
+    {
+        using FileStream lease = AcquireLock();
+        if (Find() is not null)
+            return;
+
+        using var attributes = new Attributes(name);
+        nint error = 0;
+        // A password is text to libsecret.
+        bool stored = secret_password_storev_sync(0, attributes.Table, 0, name, Convert.ToBase64String(secret), 0, ref error);
+        ThrowIfFailed(error);
+        if (!stored)
+            throw new CryptographicException("The keyring did not store the key.");
+    }
+
+    // One Beutl at a time. An entry that another one stores between the two calls of Find looks locked, and libsecret
+    // replaces an entry that is there already.
+    private static FileStream AcquireLock() => PackageFileLock.Acquire(Path.Combine(Helper.AppRoot, ".keyring.lock"));
+
+    private byte[]? Find()
+    {
         using var attributes = new Attributes(name);
         nint error = 0;
         nint password = secret_password_lookupv_sync(0, attributes.Table, 0, ref error);
@@ -43,17 +68,6 @@ internal sealed partial class LinuxSecretService(string name) : ISecretStore
         {
             secret_password_free(password);
         }
-    }
-
-    public void Add(byte[] secret)
-    {
-        using var attributes = new Attributes(name);
-        nint error = 0;
-        // A password is text to libsecret.
-        bool stored = secret_password_storev_sync(0, attributes.Table, 0, name, Convert.ToBase64String(secret), 0, ref error);
-        ThrowIfFailed(error);
-        if (!stored)
-            throw new CryptographicException("The keyring did not store the key.");
     }
 
     private static void ThrowIfFailed(nint error)

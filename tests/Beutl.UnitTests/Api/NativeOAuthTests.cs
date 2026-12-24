@@ -469,6 +469,31 @@ public class NativeOAuthTests
 
     [Test]
     [NonParallelizable]
+    public async Task Restore_EncryptsTheSavedKeyWithoutAConnectionToo()
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => throw new HttpRequestException("There is no connection.")));
+        await using var app = CreateApp(transport, deviceKeys: new InMemorySecretStore().StartBeutl());
+        try
+        {
+            File.WriteAllText(UserFile, SavedUser("old", NativeProofKey.Create()).ToJsonString());
+
+            await Assert.CatchAsync(() => app.RestoreUserAsync(null, CancellationToken.None));
+
+            JsonNode saved = JsonNode.Parse(File.ReadAllText(UserFile))!;
+            Assert.Multiple(() =>
+            {
+                Assert.That((string?)saved["dpop_private_key"], Does.StartWith("test:"));
+                Assert.That((string?)saved["refresh_token"], Is.EqualTo("old-refresh"));
+            });
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
+    [Test]
+    [NonParallelizable]
     public async Task Restore_LeavesTheSavedSignInAloneWhenTheSystemDoesNotGiveItsKeyBack()
     {
         int requests = 0;

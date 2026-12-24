@@ -48,7 +48,8 @@ internal static class NativeProofKey
     {
         try
         {
-            return await Task.Run(() => Sign(privateKey, method, uri, accessToken), cancellationToken).ConfigureAwait(false);
+            return await Task.Run(() => Sign(privateKey, method, uri, accessToken), cancellationToken)
+                .WaitAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (CryptographicException ex)
         {

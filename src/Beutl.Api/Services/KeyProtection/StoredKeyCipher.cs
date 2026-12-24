@@ -8,6 +8,7 @@ internal interface ISecretStore
     // Null when nothing is stored yet.
     byte[]? Read();
 
+    // Leaves a secret alone that another process stored first.
     void Add(byte[] secret);
 }
 

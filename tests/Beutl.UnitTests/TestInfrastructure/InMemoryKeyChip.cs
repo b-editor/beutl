@@ -27,6 +27,8 @@ internal sealed class InMemoryKeyChip : IKeyChip
 
     public int LastSigningThread { get; private set; }
 
+    public Action? WhileSigning { get; set; }
+
     public byte[] Create()
     {
         if (Failure is not null)
@@ -52,6 +54,7 @@ internal sealed class InMemoryKeyChip : IKeyChip
         {
             // Lets a thread that does not wait for this one get here too.
             Thread.Sleep(1);
+            WhileSigning?.Invoke();
             if (key is null || FailedSignatures > 0)
             {
                 FailedSignatures--;

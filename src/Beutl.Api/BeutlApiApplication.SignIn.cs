@@ -50,7 +50,7 @@ public partial class BeutlApiApplication
             activity?.AddEvent(new("Started_Listener"));
             // On another thread, as making the key can take this computer's chip a moment.
             NativeAuthorization authorization = await Task.Run(
-                () => NativeOAuthClient.CreateAuthorization(BaseUrl, continueUri), authenticationToken);
+                () => NativeOAuthClient.CreateAuthorization(BaseUrl, continueUri), authenticationToken).WaitAsync(authenticationToken);
 
             string uri = createSignInUri(authorization.Uri.AbsoluteUri);
 

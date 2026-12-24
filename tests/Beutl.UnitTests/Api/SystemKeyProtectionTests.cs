@@ -48,10 +48,7 @@ public class SystemKeyProtectionTests
         RemoveKeychainItem();
         try
         {
-            AssertKeepsASecret(() => new MacOSKeychain(StoreName));
-
-            new MacOSKeychain(StoreName).Add([1, 2, 3]);
-            Assert.That(new MacOSKeychain(StoreName).Read(), Has.Length.EqualTo(32));
+            AssertKeepsTheFirstSecret(() => new MacOSKeychain(StoreName));
         }
         finally
         {
@@ -73,8 +70,8 @@ public class SystemKeyProtectionTests
     [Explicit("Needs a desktop session, and leaves an entry named \"Beutl test\" in its keyring.")]
     [Platform("Linux")]
     [SupportedOSPlatform("linux")]
-    public void The_keyring_keeps_the_secret()
-        => AssertKeepsASecret(() => new LinuxSecretService(StoreName));
+    public void The_keyring_keeps_the_first_secret_stored()
+        => AssertKeepsTheFirstSecret(() => new LinuxSecretService(StoreName));
 
     private static void AssertSignsAndKeepsThePrivateKey(IKeyChip chip)
     {
@@ -101,9 +98,10 @@ public class SystemKeyProtectionTests
         });
     }
 
-    private static void AssertKeepsASecret(Func<ISecretStore> start)
+    private static void AssertKeepsTheFirstSecret(Func<ISecretStore> start)
     {
         byte[] encrypted = new StoredKeyCipher("test", start()).Encrypt(s_data);
+        start().Add([1, 2, 3]);
 
         Assert.Multiple(() =>
         {
