@@ -65,8 +65,9 @@ internal sealed class NativeProofHandler(HttpClient transport, Func<AuthResponse
                     throw new InvalidOperationException("Device credentials cannot be sent to another server.");
                 if (tokenRequest) forwarded.Headers.Authorization = null;
                 forwarded.Headers.Remove("DPoP");
-                forwarded.Headers.TryAddWithoutValidation("DPoP", NativeProofKey.Sign(privateKey, request.Method, uri,
-                    tokenRequest ? null : authorization?.Parameter));
+                string proof = await NativeProofKey.SignAsync(privateKey, request.Method, uri,
+                    tokenRequest ? null : authorization?.Parameter, cancellationToken).ConfigureAwait(false);
+                forwarded.Headers.TryAddWithoutValidation("DPoP", proof);
             }
             return await transport.SendAsync(forwarded, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
         }

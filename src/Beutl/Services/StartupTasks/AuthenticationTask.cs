@@ -1,4 +1,5 @@
 ﻿using Beutl.Api;
+using Beutl.Api.Services.KeyProtection;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Logging;
 using Beutl.Services;
@@ -20,14 +21,7 @@ public sealed class AuthenticationTask : StartupTask
         {
             // Removes the saved file as well, so that the next start does not send the rejected token again.
             _beutlApiApplication.SignOut();
-            notifications.ShowError(
-                SettingsStrings.Account,
-                MessageStrings.SigninInvalid,
-                actions:
-                [
-                    new(SettingsStrings.SignIn,
-                        () => _ = _beutlApiApplication.SignInAsync(default))
-                ]);
+            OfferSignIn(notifications);
         };
         Task = Task.Run(async () =>
         {
@@ -36,6 +30,12 @@ public sealed class AuthenticationTask : StartupTask
                 try
                 {
                     await _beutlApiApplication.RestoreUserAsync(activity, CancellationToken.None);
+                }
+                catch (DeviceKeyUnavailableException ex)
+                {
+                    // The saved file stays: at the next start the user may allow what they refused now.
+                    _logger.LogWarning(ex, "The saved sign-in could not be used.");
+                    OfferSignIn(notifications);
                 }
                 catch (Exception ex)
                 {
@@ -46,6 +46,16 @@ public sealed class AuthenticationTask : StartupTask
     }
 
     public override Task Task { get; }
+
+    private void OfferSignIn(INotificationService notifications)
+        => notifications.ShowError(
+            SettingsStrings.Account,
+            MessageStrings.SigninInvalid,
+            actions:
+            [
+                new(SettingsStrings.SignIn,
+                    () => _ = _beutlApiApplication.SignInAsync(default))
+            ]);
 
     internal static async ValueTask HandleAuthErrorAsync(
         Exception ex,

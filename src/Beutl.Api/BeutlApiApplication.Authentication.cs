@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.KeyProtection;
 using Microsoft.Extensions.Logging;
 using Refit;
 using Activity = System.Diagnostics.Activity;
@@ -286,7 +287,18 @@ public partial class BeutlApiApplication
             DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
             if (writeTime < lastWriteTime)
             {
-                AuthenticatedUser? fileUser = await ReadUserAsync(token).ConfigureAwait(false);
+                AuthenticatedUser? fileUser;
+                try
+                {
+                    fileUser = await ReadUserAsync(token).ConfigureAwait(false);
+                }
+                catch (DeviceKeyUnavailableException)
+                {
+                    // This session cannot go on: its own refresh token may be the one the other process already used.
+                    SignOutIfCurrent(user);
+                    throw;
+                }
+
                 token.ThrowIfCancellationRequested();
                 if (fileUser?.Profile.Id == user.Profile.Id)
                 {

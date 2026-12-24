@@ -22,7 +22,7 @@ public partial class BeutlApiApplication
         }
     }
 
-    // Saves the user at the end of a restore. Another process may have refreshed the token since this one read the
+    // Saves the user of a restore. Another process may have refreshed the token since this one read the
     // file. Its token is taken over here: saving the one read at startup would replace it with a token the server
     // no longer accepts.
     private async Task SaveRestoredUserAsync(AuthenticatedUser user, CancellationToken token)
@@ -47,7 +47,7 @@ public partial class BeutlApiApplication
         }
     }
 
-    private static void PersistAuthenticatedUser(AuthenticatedUser user)
+    private void PersistAuthenticatedUser(AuthenticatedUser user)
     {
         (AuthResponse response, DateTime _) = user.GetAuthenticationState();
         string fileName = UserFilePath;
@@ -62,7 +62,7 @@ public partial class BeutlApiApplication
             {
                 ["token"] = response.Token,
                 ["refresh_token"] = response.RefreshToken,
-                ["dpop_private_key"] = response.DpopPrivateKey,
+                ["dpop_private_key"] = response.DpopPrivateKey is { } key ? _deviceKeys.Protect(key) : null,
                 ["expiration"] = response.Expiration,
                 ["profile"] = JsonSerializer.SerializeToNode(user.Profile.Response.Value),
             };
@@ -112,6 +112,9 @@ public partial class BeutlApiApplication
                 CommitAuthenticatedUser(user, authenticationAttempt, persist: false, token);
                 try
                 {
+                    // Before the server is needed, so that a key which an earlier version saved unencrypted does not stay
+                    // so until a start with a connection.
+                    await SaveRestoredUserAsync(user, token);
                     await user.RefreshAsync(token);
                     await user.Profile.RefreshAsync(token, self: true);
                     token.ThrowIfCancellationRequested();
@@ -126,6 +129,7 @@ public partial class BeutlApiApplication
         }
     }
 
+    // Null when nobody is saved. Throws DeviceKeyUnavailableException when the system does not give the saved key back.
     public async ValueTask<AuthenticatedUser?> ReadUserAsync(CancellationToken cancellationToken)
     {
         using CancellationTokenSource lifetimeCts = CreateLifetimeLinkedTokenSource(cancellationToken);
@@ -134,15 +138,17 @@ public partial class BeutlApiApplication
         string fileName = UserFilePath;
         if (File.Exists(fileName))
         {
+            // First the time: when another process saves in between, the file then looks changed and is read again.
+            DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
             JsonNode? node = JsonNode.Parse(await File.ReadAllTextAsync(fileName, token));
             token.ThrowIfCancellationRequested();
-            DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
 
             if (node != null)
             {
                 ProfileResponse? profile = JsonSerializer.Deserialize<ProfileResponse>(node["profile"]);
                 string? persistedToken = (string?)node["token"];
                 string? refreshToken = (string?)node["refresh_token"];
+                string? savedKey = (string?)node["dpop_private_key"];
                 var expiration = (DateTime?)node["expiration"];
 
                 if (profile != null
@@ -150,6 +156,10 @@ public partial class BeutlApiApplication
                     && refreshToken != null
                     && expiration.HasValue)
                 {
+                    // On another thread, and without waiting for it at shutdown, as the system may be asking the user.
+                    string? privateKey = savedKey is null
+                        ? null
+                        : await Task.Run(() => _deviceKeys.Unprotect(savedKey), token).WaitAsync(token);
                     return new AuthenticatedUser(
                         new Profile(profile, this),
                         new AuthResponse
@@ -157,7 +167,7 @@ public partial class BeutlApiApplication
                             Expiration = expiration.Value,
                             RefreshToken = refreshToken,
                             Token = persistedToken,
-                            DpopPrivateKey = (string?)node["dpop_private_key"],
+                            DpopPrivateKey = privateKey,
                         },
                         this,
                         lastWriteTime);
