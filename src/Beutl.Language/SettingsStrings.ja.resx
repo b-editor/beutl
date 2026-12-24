@@ -161,6 +161,18 @@
     <value>要素を追加したとき、シーンの長さを調整する必要がある場合、自動で調整します。</value>
     <comment/>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>プロジェクトの既定の場所</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>新しいプロジェクトを作成するフォルダーです。空欄の場合は、最後に使ったプロジェクトと同じ場所になります。</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>最後に使った場所</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>フォルダーが見つかりません。</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>アイドル状態のプロジェクトをアンロード</value>
   </data>

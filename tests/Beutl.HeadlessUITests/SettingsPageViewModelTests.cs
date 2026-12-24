@@ -1,5 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
@@ -9,6 +11,7 @@ using Beutl.Media.Proxy;
 using Beutl.Pages.SettingsPages;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels.SettingsPages;
+using Moq;
 
 namespace Beutl.HeadlessUITests;
 
@@ -80,6 +83,101 @@ public sealed class SettingsPageViewModelTests
         {
             layerSize.SelectedIndex = index;
             Assert.That(config.TimelineLayerSize.Value, Is.EqualTo(sizes[index]));
+        }
+    }
+
+    // The folder for new projects is typed or chosen with the button in the box, and blank for the location used last. The
+    // row says when the folder is not there.
+    [AvaloniaTest]
+    public async Task The_default_project_location_is_typed_or_chosen_and_its_row_says_when_it_is_missing()
+    {
+        string work = Directory.CreateTempSubdirectory("beutl-default-location-").FullName;
+        string projects = Directory.CreateDirectory(Path.Combine(work, "My Projects")).FullName;
+        string missing = Path.Combine(work, "Gone");
+        var configuration = new GlobalConfiguration();
+        IProperty<string?> setting = configuration.EditorConfig.DefaultProjectDirectory;
+        using var viewModel = new EditorSettingsPageViewModel(configuration);
+        var page = new EditorSettingsPage { DataContext = viewModel };
+        var window = new Window { Content = page, Width = 900, Height = 700, RequestedThemeVariant = ThemeVariant.Dark };
+        var folder = new Mock<IStorageFolder>();
+        folder.SetupGet(x => x.Path).Returns(new Uri(projects));
+        IReadOnlyList<IStorageFolder> picked = [];
+        int picks = 0;
+        var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
+        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>())).ReturnsAsync(() =>
+        {
+            picks++;
+            return picked;
+        });
+        storage.Setup(x => x.TryGetFolderFromPathAsync(It.IsAny<Uri>())).ReturnsAsync(folder.Object);
+        TestStorageProviderFactory.SetProvider(window, storage.Object);
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(3);
+            OptionsDisplayItem row = page.GetVisualDescendants().OfType<OptionsDisplayItem>()
+                .Single(x => Equals(x.Header, SettingsStrings.DefaultProjectDirectory));
+            var box = (TextBox)row.ActionButton!;
+            var browse = (Button)box.InnerRightContent!;
+            var notFound = (TextBlock)row.DescriptionLine!;
+            // The row's end, so that a line added to it is seen too.
+            page.GetVisualDescendants().OfType<ScrollViewer>().First().ScrollToEnd();
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "default-location-blank");
+            Assert.Multiple(() =>
+            {
+                Assert.That(box.Text, Is.Null.Or.Empty);
+                Assert.That(box.PlaceholderText, Is.EqualTo(SettingsStrings.DefaultProjectDirectory_LastUsed));
+                Assert.That(notFound.IsEffectivelyVisible, Is.False);
+            });
+
+            await BrowseAsync();
+            Assert.That(setting.Value, Is.Null, "Leaving the picker without a folder changes nothing.");
+
+            picked = [folder.Object];
+            await BrowseAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(setting.Value, Is.EqualTo(projects));
+                Assert.That(box.Text, Is.EqualTo(projects));
+            });
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "default-location-chosen");
+
+            await BrowseAsync();
+            storage.Verify(x => x.OpenFolderPickerAsync(
+                    It.Is<FolderPickerOpenOptions>(options => options.SuggestedStartLocation == folder.Object)),
+                Times.Once, "The picker starts in the folder chosen before.");
+
+            box.Text = $" {missing} ";
+            Assert.That(setting.Value, Is.EqualTo(missing));
+            await HeadlessTestHelpers.WaitUntilAsync(() => notFound.IsEffectivelyVisible);
+            HeadlessTestHelpers.Render(3);
+            HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "default-location-missing");
+
+            box.Text = projects;
+            await HeadlessTestHelpers.WaitUntilAsync(() => !notFound.IsEffectivelyVisible);
+
+            // Not a full path, so it names no folder, although one is there from where the process runs.
+            box.Text = ".";
+            await HeadlessTestHelpers.WaitUntilAsync(() => notFound.IsEffectivelyVisible);
+
+            box.Text = "  ";
+            Assert.That(setting.Value, Is.Null);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !notFound.IsEffectivelyVisible);
+
+            async Task BrowseAsync()
+            {
+                int before = picks;
+                browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await HeadlessTestHelpers.WaitUntilAsync(() => picks > before);
+                HeadlessTestHelpers.Settle();
+            }
+        }
+        finally
+        {
+            window.Close();
+            Directory.Delete(work, recursive: true);
         }
     }
 

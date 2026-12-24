@@ -131,6 +131,18 @@
   <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
     <value>Khi thêm phần tử, nếu cần điều chỉnh thời lượng của cảnh thì sẽ tự động thực hiện.</value>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Vị trí mặc định của dự án</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>Thư mục nơi các dự án mới được tạo. Để trống để dùng cùng vị trí với dự án dùng gần đây nhất.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Vị trí dùng gần đây nhất</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>Không tìm thấy thư mục.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Gỡ tải dự án nhàn rỗi</value>
   </data>

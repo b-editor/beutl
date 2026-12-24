@@ -131,6 +131,18 @@
   <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
     <value>Öğeler eklendiğinde sahne süresinin ayarlanması gerekiyorsa bu otomatik olarak yapılır.</value>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Varsayılan proje konumu</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>Yeni projelerin oluşturulduğu klasör. Son kullanılan projeyle aynı konumu kullanmak için boş bırakın.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Son kullanılan konum</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>Klasör bulunamadı.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Boştaki projeleri boşalt</value>
   </data>

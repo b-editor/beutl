@@ -49,6 +49,7 @@ public partial class PropertyConversionGoldenTests
             ["Editor"] = CoreSerializer.SerializeToJsonObject(new EditorConfig
             {
                 LastMediaDirectory = { Value = "/golden/media" },
+                DefaultProjectDirectory = { Value = "/golden/projects" },
                 AutoAdjustSceneDuration = { Value = false },
                 SeekOnTimelineClick = { Value = false },
                 FrameCacheMaxSize = { Value = 512 },

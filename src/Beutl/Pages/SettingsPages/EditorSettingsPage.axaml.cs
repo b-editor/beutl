@@ -54,6 +54,18 @@ public sealed partial class EditorSettingsPage : UserControl
         vm.LoadHostedMediaFolders();
     }
 
+    private async void BrowseDefaultProjectDirectory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not EditorSettingsPageViewModel vm)
+            return;
+
+        if (await PickFolderAsync(SettingsStrings.DefaultProjectDirectory, vm.DefaultProjectDirectory.Value) is { } path
+            && DataContext == vm)
+        {
+            vm.DefaultProjectDirectory.Value = path;
+        }
+    }
+
     private async void AddSharedMediaFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not EditorSettingsPageViewModel vm)
@@ -170,12 +182,16 @@ public sealed partial class EditorSettingsPage : UserControl
 
     private async Task<string?> PickFolderAsync(string title, string? suggestedStartLocation = null)
     {
+        // Looked for off the UI thread: a network drive that does not answer would freeze the window for seconds.
+        bool startExists = !string.IsNullOrEmpty(suggestedStartLocation)
+                           && await Task.Run(() => Directory.Exists(suggestedStartLocation));
+        // Asked for after the wait, in which the window can have been closed.
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
             return null;
 
-        IStorageFolder? start = null;
-        if (!string.IsNullOrEmpty(suggestedStartLocation) && Directory.Exists(suggestedStartLocation))
-            start = await storage.TryGetFolderFromPathAsync(suggestedStartLocation);
+        IStorageFolder? start = startExists
+            ? await storage.TryGetFolderFromPathAsync(suggestedStartLocation!)
+            : null;
 
         IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
             new FolderPickerOpenOptions
