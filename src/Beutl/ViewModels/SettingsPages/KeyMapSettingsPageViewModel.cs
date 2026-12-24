@@ -2,6 +2,7 @@
 using Avalonia.Threading;
 using Beutl.Api.Services;
 using Beutl.Controls.Navigation;
+using Beutl.Controls.PropertyEditors;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.SettingsPages;
@@ -150,20 +151,18 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
 
     private void FilterGroups()
     {
-        string query = SearchText.Value?.Trim() ?? "";
+        SearchWords words = SearchWords.Parse(SearchText.Value);
         var visible = new List<KeyMapSettingsGroup>();
         foreach (KeyMapSettingsGroup group in _allGroups)
         {
             KeyMapSettingsGroup result = group;
-            if (query.Length > 0)
+            if (!words.IsEmpty)
             {
-                var matches = Contains(group.Extension.DisplayName, query)
+                var matches = words.Match(group.Extension.DisplayName)
                     ? group.Items
-                    : group.Items.Where(item =>
-                        Contains(item.CommandName, query)
-                        || Contains(item.Command.Definition.Id, query)
-                        || Contains(item.Command.Definition.Description, query)
-                        || Contains(item.KeyGesture.Value?.ToString(), query)).ToArray();
+                    : group.Items.Where(item => words.Match(group.Extension.DisplayName, item.CommandName,
+                        item.Command.Definition.Id, item.Command.Definition.Description,
+                        item.KeyGesture.Value?.ToString())).ToArray();
                 if (matches.Length == 0) continue;
 
                 result = new KeyMapSettingsGroup(group.Extension, matches) { IsExpanded = new(true) };
@@ -181,9 +180,6 @@ public class KeyMapSettingsPageViewModel : PageContext, IDisposable
         VisibleGroups.Value = [.. visible];
         HasResults.Value = visible.Count > 0;
     }
-
-    private static bool Contains(string? text, string query)
-        => text?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true;
 
     public void Dispose()
     {

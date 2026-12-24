@@ -16,6 +16,7 @@ public sealed class AssemblySetUp
         await HeadlessUnitTestSession.GetOrStartForAssembly(typeof(AssemblySetUp).Assembly)
             .Dispatch(() => { }, CancellationToken.None);
         OffUiThreadWriteCheckAttribute.Start();
+        BoundMainViewCheckAttribute.Start();
     }
 
     [OneTimeTearDown]

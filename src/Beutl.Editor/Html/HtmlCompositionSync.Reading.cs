@@ -79,7 +79,7 @@ internal sealed partial class HtmlCompositionSync
     {
         ThrowIfDisposed();
         string full = HtmlCompositionElements.Normalize(path);
-        return ReconcileCore(full, force: false, historyName: "Reload HTML composition");
+        return ReconcileCore(full, force: false, historyName: ReloadName);
     }
 
     /// <summary>Reads every composition of the scene again, as <see cref="Reconcile"/> does one.</summary>
@@ -89,7 +89,7 @@ internal sealed partial class HtmlCompositionSync
         var all = new List<HtmlCompositionChanges>();
         foreach (string path in Paths)
         {
-            all.Add(ReconcileCore(path, force, historyName: "Reload HTML composition"));
+            all.Add(ReconcileCore(path, force, historyName: ReloadName));
         }
 
         return all;
@@ -111,7 +111,7 @@ internal sealed partial class HtmlCompositionSync
 
         foreach (string path in added)
         {
-            ReconcileCore(path, force: false, historyName: null);
+            ReconcileCore(path, force: false, historyName: ReloadName);
         }
     }
 
@@ -162,19 +162,12 @@ internal sealed partial class HtmlCompositionSync
 
     private HtmlCompositionChanges ReconcileText(Placement placement, string text, string? historyName)
     {
-        // The first time a file is read is not a change of it: the elements are what the person has just added or opened, and are
-        // brought to the file as they stand, with no step of history.
-        if (placement.LastText is null)
-        {
-            historyName = null;
-        }
-
         HtmlCompositionChanges changes = HtmlCompositionChanges.None(placement.Path);
         void Apply() => changes = ApplyText(placement, text);
         if (historyName is null)
         {
-            // What follows from the file, and from what the person did to it, is not a step of its own: undoing what they did
-            // brings it back.
+            // What follows from what the person did to the file is not a step of its own: undoing what they did brings it back. Nor is
+            // what a scene takes from its files as it is opened.
             using (HistoryReplay.Enter())
             {
                 Apply();
@@ -360,6 +353,10 @@ internal sealed partial class HtmlCompositionSync
         bool pageSkipped = false;
         // The layers of the scene whose content went to another one, to make room.
         IReadOnlyDictionary<int, int> shifted = new Dictionary<int, int>();
+        // A reading that is no step of history puts nothing into a list of the scene and takes nothing out of one: undo looks there for what
+        // the earlier steps have put in, and goes no further back where that is gone. Only what a lock had held back can ask for it then,
+        // which waits for the next reading that is a step. A scene that is being opened has no steps yet.
+        bool isStep = !HistoryReplay.IsActive || placement.LastText is null;
 
         void Skip(string id, Element? element = null)
         {
@@ -445,7 +442,7 @@ internal sealed partial class HtmlCompositionSync
                         continue;
                     }
 
-                    if (_scene.IsLayerLocked(pageLayer + item.Layer))
+                    if (!isStep || _scene.IsLayerLocked(pageLayer + item.Layer))
                     {
                         LeaveOut(item);
                         continue;
@@ -533,7 +530,7 @@ internal sealed partial class HtmlCompositionSync
                     continue;
                 }
 
-                if (_scene.IsElementLocked(gone.Element))
+                if (!isStep || _scene.IsElementLocked(gone.Element))
                 {
                     Skip(gone.ClipId, gone.Element);
                     continue;
@@ -627,9 +624,24 @@ internal sealed partial class HtmlCompositionSync
                 placement,
                 plan.Variables,
                 [.. HtmlCompositionElements.Find(_scene, path).Where(t =>
-                    !deferred.ContainsKey(t.Element.Id.Value) && !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
+                    isStep && !deferred.ContainsKey(t.Element.Id.Value) && !copies.Any(c => ReferenceEquals(c.Element, t.Element)))]);
             updated.AddRange(redrawn.Except(added).Except(updated).ToArray());
             RememberRaw(placement, plan);
+            if (!isStep)
+            {
+                // The variables that a lock had held back wait as well. What else the file says of their elements, those have been given.
+                foreach (HtmlCompositionElements.TiedElement t in tied)
+                {
+                    if (placement.Deferred.TryGetValue(t.Element.Id.Value, out DeferredEdit? waiting)
+                        && deferred.TryAdd(
+                            t.Element.Id.Value,
+                            new DeferredEdit(placement.Raw.TryGetValue(t.ClipId, out ClipRaw raw) ? raw : null, waiting.Defaults)))
+                    {
+                        skipped.Add(t.ClipId);
+                    }
+                }
+            }
+
             // What the file holds now has been read, and a part that has left it is forgotten, so that a clip added again with its id
             // is new. A composition whose last element went in this reading has been let go, and nothing is remembered of it.
             if (IsFollowed(placement))
@@ -701,7 +713,7 @@ internal sealed partial class HtmlCompositionSync
             notes = [.. notes, $"To make room for clips of the file, what else was on some layers went to higher ones: {layers}."];
         }
 
-        if (skipped.Count > 0)
+        if (skipped.Count > 0 && isStep)
         {
             string warning = $"Skipped clips with protected elements or locked layers: {string.Join(", ", skipped)}. Their file may differ from the timeline.";
             notes = [.. notes, warning];

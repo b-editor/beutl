@@ -207,6 +207,21 @@ internal static class GpuResourceRelease
         }
     }
 
+    /// <summary>
+    /// Leaves the release of <paramref name="resource"/> to its owner, whose finalizer goes through
+    /// <see cref="DispatchFinalizer"/>.
+    /// </summary>
+    /// <remarks>
+    /// An owner nobody disposed becomes unreachable together with the Skia object it holds, and that object has a
+    /// finalizer of its own. It would free the native object on the finalizer thread, in the middle of whatever the
+    /// render thread does with the same context, and leave the context's resource cache with a dangling entry.
+    /// </remarks>
+    public static T FreedByOwner<T>(T resource) where T : class
+    {
+        GC.SuppressFinalize(resource);
+        return resource;
+    }
+
     public static void DispatchFinalizer(Dispatcher? dispatcher, Action release)
     {
         ArgumentNullException.ThrowIfNull(release);

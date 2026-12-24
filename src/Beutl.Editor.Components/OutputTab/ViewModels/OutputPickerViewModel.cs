@@ -183,13 +183,8 @@ public sealed class OutputPickerViewModel : IDisposable
     {
         if (!string.IsNullOrWhiteSpace(SearchText.Value))
         {
-            string[] segments = SearchText.Value.Split(' ')
-                .Select(s => s.Trim())
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .ToArray();
-
-            items = items.Where(item =>
-                segments.All(s => item.DisplayName.Contains(s, StringComparison.OrdinalIgnoreCase)));
+            SearchWords words = SearchWords.Parse(SearchText.Value);
+            items = items.Where(item => words.Match(item.DisplayName));
         }
 
         return OutputPickerOrder.Sort(items, i => i.IsPinned, i => i.DisplayName);

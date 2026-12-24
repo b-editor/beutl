@@ -436,6 +436,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Убрать сообщение из очереди</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>Отправка при запущенном Beutl: {0}</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -768,6 +771,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>Немного подождите и повторите попытку либо выберите другую модель или другого провайдера.</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>Лимит использования</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>{0}-часовой лимит</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>{0}-дневный лимит</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>Недельный лимит</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}: использовано {1}</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}: {1} исчерпан</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>Сброс: {0}</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>Сброс: {0} (через {1})</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>Последнее сообщение остановлено лимитом использования</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>Выбрать другую модель</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>Отправить: {0}</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>Отправить снова</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>Продолжай с того места, где остановился.</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0} д {1} ч</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0} ч {1} мин</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0} мин</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>Откройте настройки агента и проверьте конфигурацию Beutl MCP.</value>

@@ -1,5 +1,6 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
@@ -24,6 +25,13 @@ internal sealed partial class AgentThreadBar : UserControl
             ThreadSearchBox.Focus();
         else
             ThreadPicker.ShowAt(ThreadSwitcherButton);
+    }
+
+    // The details of the meter hold the limits of the provider's plan too.
+    private async void OnContextMeterEntered(object? sender, PointerEventArgs e)
+    {
+        if (DataContext is AgentTabViewModel viewModel)
+            await viewModel.RequestUsageLimitsAsync();
     }
 
     private void OnThreadPickerOpening(object? sender, EventArgs e)

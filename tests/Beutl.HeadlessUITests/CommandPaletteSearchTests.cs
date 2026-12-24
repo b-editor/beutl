@@ -22,6 +22,7 @@ public class CommandPaletteSearchTests
     [TestCase("すべて保存", "main.saveAll", "すべて保存")]
     [TestCase("Split by Current Frame", "timeline.split", "現在のフレームで分割")]
     [TestCase("timeline", "timeline.split", "現在のフレームで分割")]
+    [TestCase("current split", "timeline.split", "現在のフレームで分割")]
     [TestCase("export project", "MenuBar.ExportProject", "プロジェクトをエクスポート…")]
     public async Task Search_finds_Japanese_commands_by_localized_and_English_text(
         string search, string commandId, string japaneseName)

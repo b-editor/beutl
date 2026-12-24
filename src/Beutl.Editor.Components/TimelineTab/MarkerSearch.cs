@@ -1,4 +1,5 @@
-﻿using Beutl.ProjectSystem;
+﻿using Beutl.Controls.PropertyEditors;
+using Beutl.ProjectSystem;
 
 namespace Beutl.Editor.Components.TimelineTab;
 
@@ -33,11 +34,11 @@ internal static class MarkerSearch
 
     public static Result[] Find(Scene scene, string? query)
     {
-        string term = query?.Trim() ?? string.Empty;
+        SearchWords words = SearchWords.Parse(query);
         var results = new List<Result>();
         foreach (SceneMarker marker in scene.Markers)
         {
-            if (Matches(marker, term))
+            if (words.Match(marker.Name.Value, marker.Note.Value))
                 results.Add(new Result(marker, null, marker.Time.Value));
         }
 
@@ -45,7 +46,7 @@ internal static class MarkerSearch
         {
             foreach (ElementMarker marker in element.Markers)
             {
-                if (IsInClip(marker, element) && Matches(marker, term))
+                if (IsInClip(marker, element) && words.Match(marker.Name.Value, marker.Note.Value))
                     results.Add(new Result(marker, element, element.Start.Value + marker.Time.Value));
             }
         }
@@ -56,9 +57,4 @@ internal static class MarkerSearch
 
     private static bool IsInClip(ElementMarker marker, Element element)
         => marker.Time.Value >= MediaTime.Zero && marker.Time.Value <= element.Length.Value;
-
-    private static bool Matches(Marker marker, string term)
-        => term.Length == 0
-           || marker.Name.Value?.Contains(term, StringComparison.OrdinalIgnoreCase) == true
-           || marker.Note.Value.Contains(term, StringComparison.OrdinalIgnoreCase);
 }

@@ -164,9 +164,10 @@ public partial class ImmediateCanvas : IDisposable, IPopable
 
     public bool IsDisposed { get; private set; }
 
-    private SKPaint SharedFillPaint => _sharedFillPaint ??= new SKPaint();
+    // A paint keeps the last shader set on it, which can hold an image on the GPU.
+    private SKPaint SharedFillPaint => _sharedFillPaint ??= GpuResourceRelease.FreedByOwner(new SKPaint());
 
-    private SKPaint SharedStrokePaint => _sharedStrokePaint ??= new SKPaint();
+    private SKPaint SharedStrokePaint => _sharedStrokePaint ??= GpuResourceRelease.FreedByOwner(new SKPaint());
 
     public BlendMode BlendMode { get; set; } = BlendMode.SrcOver;
 

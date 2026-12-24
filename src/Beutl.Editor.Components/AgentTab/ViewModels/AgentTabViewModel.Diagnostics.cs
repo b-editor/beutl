@@ -20,7 +20,9 @@ internal sealed partial class AgentTabViewModel
     private void UpdateDiagnostic()
     {
         var issue = _localDiagnostic ?? _controller?.Diagnostic ?? SelectedProvider?.Diagnostic;
-        if (ReferenceEquals(issue, _dismissedDiagnostic))
+        // The notice above the composer tells more of a turn that a usage limit stopped (UsageNotice).
+        if (ReferenceEquals(issue, _dismissedDiagnostic)
+            || (Transcript.LimitedTurnId is not null && ReferenceEquals(issue, _controller?.Diagnostic)))
             issue = null;
         if (!ReferenceEquals(issue, Diagnostic?.Issue))
             Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue);

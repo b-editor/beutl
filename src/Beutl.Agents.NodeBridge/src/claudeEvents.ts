@@ -140,6 +140,8 @@ export class ClaudeEvents {
                     this.emit({ type: "reasoningDelta", text: event.delta.thinking, parentToolCallId }, parent);
             }
         } else if (message.type === "assistant") {
+            // The CLI's own words for a limit that ends the turn, which its failure repeats.
+            if (message.error === "rate_limit") return;
             const parent = message.parent_tool_use_id;
             if (!parent) this.reportContext(message.message.usage, message.message.model);
             const parentToolCallId = parent ?? undefined;

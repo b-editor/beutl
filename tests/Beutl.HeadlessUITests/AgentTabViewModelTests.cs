@@ -1121,6 +1121,11 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     // What a provider waits for before it reports its models. Its CLI takes seconds to start.
     public Task ModelListing { get; set; } = Task.CompletedTask;
     public Func<AgentModelListRequest, IReadOnlyList<AgentModelDescriptor>>? ModelCatalog { get; set; }
+    // What the provider says of its plan, and how often it was asked.
+    public IReadOnlyList<AgentUsageLimit> PlanLimits { get; set; } = [];
+    public int PlanRequests;
+    // Lets a turn fail once its script has run.
+    public Func<AgentTurnRequest, AgentTurnFailed?>? Failure { get; set; }
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
 
     public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
@@ -1133,6 +1138,11 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
             Emit(new AgentUserMessage(thread, turn, DateTimeOffset.UtcNow, text, request.Attachments, request.IncludeSceneContext, request.Mentions));
         if (Script is { } script)
             await script(request, cancellationToken);
+        if (Failure?.Invoke(request) is { } failed)
+        {
+            Emit(failed);
+            return new AgentTurnSummary(turn, AgentTurnStatus.Failed, failed.Error);
+        }
         Emit(new AgentTurnCompleted(thread, turn, DateTimeOffset.UtcNow));
         return new AgentTurnSummary(turn, AgentTurnStatus.Completed);
     }
@@ -1173,6 +1183,11 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default)
         => Task.FromResult(SuggestionCatalog?.Invoke(request) ?? []);
+    public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref PlanRequests);
+        return Task.FromResult(PlanLimits);
+    }
     public async Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
     {
         OpenedSession = request;

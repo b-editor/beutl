@@ -216,6 +216,9 @@
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>从队列中移除消息</value>
   </data>
+  <data name="QueuedMessageSendAt" xml:space="preserve">
+    <value>{0} 发送（仅在 Beutl 运行时）</value>
+  </data>
   <data name="ApprovalQueuePosition" xml:space="preserve">
     <value>{0} / {1}</value>
   </data>
@@ -539,6 +542,54 @@
   </data>
   <data name="DiagnosticRetryLater" xml:space="preserve">
     <value>请稍后重试，或选择其他模型或提供商。</value>
+  </data>
+  <data name="UsageLimit" xml:space="preserve">
+    <value>使用限额</value>
+  </data>
+  <data name="UsageLimitHours" xml:space="preserve">
+    <value>{0} 小时限额</value>
+  </data>
+  <data name="UsageLimitDays" xml:space="preserve">
+    <value>{0} 天限额</value>
+  </data>
+  <data name="UsageLimitWeek" xml:space="preserve">
+    <value>每周限额</value>
+  </data>
+  <data name="UsageLimitUsed" xml:space="preserve">
+    <value>{0}：已使用 {1}</value>
+  </data>
+  <data name="UsageLimitReached" xml:space="preserve">
+    <value>{0}：{1}已用完</value>
+  </data>
+  <data name="UsageLimitResets" xml:space="preserve">
+    <value>{0} 重置</value>
+  </data>
+  <data name="UsageLimitResetsIn" xml:space="preserve">
+    <value>{0} 重置（还有 {1}）</value>
+  </data>
+  <data name="UsageLimitStopped" xml:space="preserve">
+    <value>上一条消息因使用限额而中断</value>
+  </data>
+  <data name="UsageLimitChooseModel" xml:space="preserve">
+    <value>选择其他模型</value>
+  </data>
+  <data name="UsageLimitSendAt" xml:space="preserve">
+    <value>{0} 发送</value>
+  </data>
+  <data name="UsageLimitSendAgain" xml:space="preserve">
+    <value>重新发送</value>
+  </data>
+  <data name="UsageLimitContinue" xml:space="preserve">
+    <value>请从中断处继续。</value>
+  </data>
+  <data name="RemainingDays" xml:space="preserve">
+    <value>{0} 天 {1} 小时</value>
+  </data>
+  <data name="RemainingHours" xml:space="preserve">
+    <value>{0} 小时 {1} 分</value>
+  </data>
+  <data name="RemainingMinutes" xml:space="preserve">
+    <value>{0} 分</value>
   </data>
   <data name="DiagnosticCheckMcp" xml:space="preserve">
     <value>打开智能体设置，检查 Beutl MCP 配置。</value>

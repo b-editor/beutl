@@ -32,6 +32,9 @@ internal sealed partial class AgentTabViewModel
         {
             if (!Set(ref field, value))
                 return;
+            // Not for a draft that comes back as the tab opens, for which no CLI should start.
+            if (!_restoringDraft && !string.IsNullOrWhiteSpace(value))
+                _ = RequestUsageLimitsAsync();
             if (!_recallingPrompt)
             {
                 ResetPromptHistory();
@@ -187,7 +190,7 @@ internal sealed partial class AgentTabViewModel
 
     public Task SendAlternateAsync() => CanSendAlternate ? SubmitAsync(!SendSteers) : Task.CompletedTask;
 
-    private async Task SubmitAsync(bool steer)
+    private async Task SubmitAsync(bool steer, DateTimeOffset? sendAt = null)
     {
         if (ContextCommand(Prompt) is { } command)
         {
@@ -233,7 +236,10 @@ internal sealed partial class AgentTabViewModel
             }
         }
         var message = new AgentQueuedMessage(_editor, selected.Descriptor, text, IncludeSceneContext,
-            snapshots, GetInvokedProviderSkills(text), GetAcceptedMentions(text));
+            snapshots, GetInvokedProviderSkills(text), GetAcceptedMentions(text))
+        {
+            SendAt = sendAt
+        };
         SetError(null);
         if (_controller is null)
         {
@@ -262,7 +268,7 @@ internal sealed partial class AgentTabViewModel
         RestoreAcceptedMentions(null);
         ResetPromptHistory();
         ClearAttachments();
-        if (steer || !IsRunning)
+        if (steer || (!IsRunning && !message.IsKeptForLater))
             MessageSent?.Invoke();
         if (steer)
             await controller.SteerAsync(message);
@@ -272,7 +278,11 @@ internal sealed partial class AgentTabViewModel
 
     public Task StopAsync() => _controller?.StopAsync() ?? Task.CompletedTask;
 
-    private void NotifyPromptActions() => Notify(nameof(CanSend), nameof(ShowSendButton), nameof(CanEditQueuedMessage));
+    private void NotifyPromptActions()
+    {
+        Notify(nameof(CanSend), nameof(ShowSendButton), nameof(CanEditQueuedMessage));
+        UpdateUsage();
+    }
 
     private void NotifySendActions() => Notify(nameof(CanSend), nameof(ShowSendButton), nameof(SendLabel), nameof(SendTooltip));
 }

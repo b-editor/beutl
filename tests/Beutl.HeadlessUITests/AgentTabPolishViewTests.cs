@@ -368,7 +368,7 @@ public sealed class AgentTabPolishViewTests
             flyout.Hide();
 
             var removeFrame = composer.GetVisualDescendants().OfType<Button>()
-                .Single(button => ReferenceEquals(button.DataContext, frame) && AutomationProperties.GetName(button) == AgentStrings.RemoveAttachment);
+                .Single(button => ReferenceEquals(button.DataContext, frame) && button.Name != "ComposerImageThumbnail");
             var removeBadge = (Border)removeFrame.Parent!;
             Assert.That(removeBadge.IsHitTestVisible, Is.False);
             Assert.That(removeBadge.Opacity, Is.EqualTo(0));

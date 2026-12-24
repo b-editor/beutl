@@ -1,5 +1,6 @@
 ﻿using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Services;
 using Dock.Model.Inpc.Controls;
 using FluentAvalonia.UI.Controls;
@@ -253,10 +254,8 @@ public sealed class NewToolTabDockable : Tool
     // any UI language.
     private bool Matches(NewToolTabItem item, string query)
     {
-        return item.Header.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-               || item.Extension.DisplayName.Contains(query, StringComparison.CurrentCultureIgnoreCase)
-               || GetNeutralHeader(item.Extension)?.Contains(query, StringComparison.CurrentCultureIgnoreCase) == true
-               || item.Extension.Name.Contains(query, StringComparison.CurrentCultureIgnoreCase);
+        return SearchWords.Parse(query).Match(
+            item.Header, item.Extension.DisplayName, GetNeutralHeader(item.Extension), item.Extension.Name);
     }
 
     // Header reads localized resources for the current UI culture; the invariant culture resolves

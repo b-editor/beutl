@@ -1,9 +1,9 @@
-import { query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
+import { query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage, type SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk/core";
 import { isAbsolute, normalize } from "node:path";
 import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
 import { fallbackContextWindow } from "./claudeEvents.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type SessionPoint, type Turn, type TurnRequest, type TurnResult, errorMessage, findMcpServerName, formatPrompt, isAllowed, record, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type PermissionMode, type Question, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, errorMessage, findMcpServerName, formatPrompt, isAllowed, isoTime, record, withTimeout } from "./protocol.js";
 
 const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
 
@@ -11,6 +11,17 @@ const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
 // is given up, which would let the tool run.
 const turnDeadline = 60;
 const hookTimeout = turnDeadline + 30;
+
+const week = 7 * 24 * 60;
+
+// The windows of a plan by their names in rate_limit_event.
+const planWindows: Partial<Record<string, Pick<UsageLimit, "windowMinutes" | "model">>> = {
+    five_hour: { windowMinutes: 5 * 60 },
+    seven_day: { windowMinutes: week },
+    seven_day_opus: { windowMinutes: week, model: "Opus" },
+    seven_day_sonnet: { windowMinutes: week, model: "Sonnet" },
+    seven_day_overage_included: { windowMinutes: week, model: "Fable" },
+};
 
 function sameExecutable(a: string, b: string): boolean {
     const left = normalize(a);
@@ -29,6 +40,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private model?: string;
     private effort?: string;
     private skillNames = new Map<string, string>();
+    private limits: UsageLimit[] = [];
     readonly contextWindows = new Map<string, number>();
 
     constructor(readonly host: AdapterHost) {
@@ -80,6 +92,30 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             "Claude Code did not report its capabilities.");
     }
 
+    get isRunning(): boolean {
+        return this.connection !== undefined;
+    }
+
+    async readLimits(): Promise<UsageLimit[]> {
+        const limits = this.connection ? await planLimits(this.connection.messages)
+            : await this.discover(planLimits, "Claude Code did not report its usage limits.");
+        if (limits.length) this.limits = limits;
+        return limits;
+    }
+
+    // What the plan said as it took or refused a request. A sign-in made for scripts has no other source.
+    limitChanged({ status, rateLimitType, resetsAt, utilization }: SDKRateLimitInfo): void {
+        const window = planWindows[rateLimitType ?? ""];
+        if (!window) return;
+        const isSame = (limit: UsageLimit) => limit.windowMinutes === window.windowMinutes && limit.model === window.model;
+        const isReached = status === "rejected";
+        if (!isReached && utilization === undefined && !this.limits.some(limit => isSame(limit) && limit.isReached)) return;
+        const others = this.limits.filter(limit => !isSame(limit));
+        this.limits = isReached || utilization !== undefined
+            ? [...others, { ...window, usedPercent: isReached ? 100 : utilization! * 100, resetsAt: isoTime(resetsAt), isReached }] : others;
+        this.host.publishLimits(this.limits);
+    }
+
     private async discover<T>(read: (messages: Query) => Promise<T>, timeoutMessage: string): Promise<T> {
         await this.open();
         const abortController = new AbortController();
@@ -126,7 +162,15 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
         const result = await connection.run(turn, content, onManualCompact);
         // The next turn starts the CLI anew after a failure, which a new sign-in or a repaired setting may have ended.
         if (result.status === "failed" && !connection.hasRunningWork) this.disconnect();
+        else void this.publishLimits(connection);
         return result;
+    }
+
+    private async publishLimits({ messages }: ClaudeConnection): Promise<void> {
+        const limits = await withTimeout(planLimits(messages), 5000, "").catch(() => []);
+        if (!limits.length) return;
+        this.limits = limits;
+        this.host.publishLimits(limits);
     }
 
     private disconnect(gracePeriod = 1500): void {
@@ -352,6 +396,21 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
             ? { behavior: "allow", updatedInput: { ...input, answers: updated }, toolUseID }
             : { behavior: "deny", message: "No answer was provided.", toolUseID };
     }
+}
+
+async function planLimits(messages: Query): Promise<UsageLimit[]> {
+    const { rate_limits: plan } = await messages.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
+    if (!plan) return [];
+    // Paid usage goes on where the plan ends.
+    const ends = plan.extra_usage?.is_enabled !== true;
+    const limit = (windowMinutes: number, window?: { utilization: number | null; resets_at: string | null } | null, model?: string): UsageLimit[] =>
+        typeof window?.utilization !== "number" ? [] : [{ windowMinutes, model, usedPercent: window.utilization,
+            resetsAt: window.resets_at ?? undefined, isReached: ends && window.utilization >= 100 }];
+    return [
+        ...limit(5 * 60, plan.five_hour), ...limit(week, plan.seven_day),
+        ...limit(week, plan.seven_day_opus, "Opus"), ...limit(week, plan.seven_day_sonnet, "Sonnet"),
+        ...(plan.model_scoped ?? []).flatMap(window => limit(week, window, window.display_name)),
+    ];
 }
 
 // Only a CLI that was started for full access can switch to it. Any other asks for each call, and Beutl allows them all.

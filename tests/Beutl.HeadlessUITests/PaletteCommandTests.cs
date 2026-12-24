@@ -963,6 +963,7 @@ public class PaletteCommandTests
         {
             palette.Close();
             ClipboardHelper.OverrideClipboard = null;
+            view.DataContext = null;
             window.Close();
             HeadlessTestHelpers.Settle();
         }
