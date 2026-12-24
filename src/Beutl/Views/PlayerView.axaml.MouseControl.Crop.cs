@@ -5,7 +5,6 @@ using Avalonia.Platform.Storage;
 using Beutl.Controls;
 using Beutl.Editor.Components.Views;
 using Beutl.Graphics;
-using Beutl.Helpers;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.ProjectSystem;
@@ -14,6 +13,7 @@ using Beutl.ViewModels;
 using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using AvaBitmap = Avalonia.Media.Imaging.Bitmap;
 using AvaPoint = Avalonia.Point;
 using AvaRect = Avalonia.Rect;
 using FluentIconSource = FluentIcons.Avalonia.Fluent.FluentIconSource;
@@ -86,11 +86,19 @@ public partial class PlayerView
         {
             try
             {
+                if (TopLevel.GetTopLevel(Player)?.Clipboard is not { } clipboard)
+                    return;
+
                 // Render at full scale to avoid baking preview quality into the clipboard.
                 using Bitmap frame = await ViewModel.DrawFrameAtFullScale();
                 using Bitmap croped = CropFrame(frame, rect);
 
-                WindowsClipboard.CopyImage(croped);
+                using var stream = new MemoryStream();
+                croped.Save(stream, EncodedImageFormat.Png);
+                stream.Position = 0;
+                // Not disposed: other applications can ask the clipboard for the image later.
+                await clipboard.SetBitmapAsync(new AvaBitmap(stream));
+                await clipboard.FlushAsync();
             }
             catch (Exception ex)
             {
@@ -144,22 +152,14 @@ public partial class PlayerView
                 }
             };
 
-            var list = new List<FAMenuFlyoutItem>();
-            if (OperatingSystem.IsWindows())
+            var copyAsImage = new FAMenuFlyoutItem()
             {
-                var copyAsImage = new FAMenuFlyoutItem()
-                {
-                    Text = Strings.CopyAsImage,
-                    IconSource = new FluentIconSource() { Icon = Icon.ImageCopy }
-                };
-                copyAsImage.Click += (s, e) => OnCopyAsImageClicked(rect);
+                Text = Strings.CopyAsImage,
+                IconSource = new FluentIconSource() { Icon = Icon.ImageCopy }
+            };
+            copyAsImage.Click += (s, e) => OnCopyAsImageClicked(rect);
 
-                list.Add(copyAsImage);
-            }
-
-            list.AddRange([copyAsString, saveAsImage]);
-
-            var f = new FAMenuFlyout { ItemsSource = list };
+            var f = new FAMenuFlyout { ItemsSource = new[] { copyAsImage, copyAsString, saveAsImage } };
 
             f.ShowAt(Player, true);
         }

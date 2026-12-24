@@ -7,6 +7,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Configuration;
@@ -21,6 +23,7 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using BtlMatrix = Beutl.Graphics.Matrix;
 using BtlPixelSize = Beutl.Media.PixelSize;
@@ -1146,6 +1149,51 @@ public sealed class PlayerViewControlsTests
             config.IsPreviewGuideEnabled.Value = guides;
             config.IsOnionSkinEnabled.Value = onion;
             config.IsPreviewCheckerboardEnabled.Value = checkerboard;
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_part_of_the_preview_copied_as_an_image_goes_to_the_clipboard()
+    {
+        EditViewModel editor = await OpenEditor();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        FAMenuFlyoutItem? copyAsImage = null;
+        using IDisposable opened = Control.LoadedEvent.AddClassHandler<FAMenuFlyoutItem>((item, _) =>
+        {
+            if (item.Text == Strings.CopyAsImage)
+                copyAsImage = item;
+        });
+        try
+        {
+            await Prepare(view, window);
+            editor.Player.SelectPreviewTool(PreviewTool.Crop);
+            HeadlessTestHelpers.Render();
+            Point start = PreviewCenter(view, window);
+            Point end = start + new Vector(80, 45);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            await HeadlessTestHelpers.WaitUntilAsync(() => copyAsImage is not null);
+
+            await window.Clipboard!.ClearAsync();
+            copyAsImage!.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            Avalonia.Media.Imaging.Bitmap? copied = null;
+            for (int attempt = 0; copied is null && attempt < 200; attempt++)
+            {
+                await Task.Delay(20);
+                copied = await window.Clipboard!.TryGetBitmapAsync();
+            }
+
+            // The part is copied at the scene's scale, not at the preview's.
+            double scale = editor.Scene.FrameSize.Value.Width / view.image.Bounds.Width;
+            Assert.That(copied, Is.Not.Null);
+            Assert.That(copied!.PixelSize.Width, Is.EqualTo(80 * scale).Within(1.5));
+            Assert.That(copied.PixelSize.Height, Is.EqualTo(45 * scale).Within(1.5));
+        }
+        finally
+        {
+            window.Close();
         }
     }
 }

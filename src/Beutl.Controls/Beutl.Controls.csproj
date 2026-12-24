@@ -9,15 +9,6 @@
     <NoWarn>AVP1002</NoWarn>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$(TargetFramework.Contains('windows'))">
-    <UseWindowsForms>true</UseWindowsForms>
-  </PropertyGroup>
-
-  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
-    <Using Remove="System.Drawing" />
-    <Using Remove="System.Windows.Forms" />
-  </ItemGroup>
-
   <ItemGroup>
     <InternalsVisibleTo Include="Beutl.E2ETests" />
     <!-- The settings sync tests give each test environment its own ColorPaletteService. -->
