@@ -24,6 +24,18 @@ public enum AgentBackgroundStopResult { Unavailable, Requested, Unsupported }
 public enum AgentCompactionStatus { Completed, Unsupported, Failed, Cancelled }
 public sealed record AgentCompactionResult(AgentCompactionStatus Status, string? Error = null);
 
+// A question to a model that belongs to no thread. It goes to a small model of the provider's, or to Model where there is none.
+public sealed record AgentTextRequest(
+    AgentProviderKind Provider,
+    string ExecutablePath,
+    string WorkingDirectory,
+    string Instructions,
+    string Prompt,
+    IReadOnlyList<string>? Arguments = null,
+    IReadOnlyDictionary<string, string>? Environment = null,
+    IReadOnlyDictionary<AgentPermissionMode, string>? PermissionModes = null,
+    string? Model = null);
+
 public sealed record AgentSkillInstruction(string Name, string Instructions);
 public sealed record AgentConversationMessage(string Role, string Text);
 
@@ -56,6 +68,7 @@ public interface IAgentRuntimeBridge : IAsyncDisposable
         AgentComposerSuggestionRequest request, CancellationToken cancellationToken = default);
     // The limits of the provider's plan, or none without a plan, as with an API key.
     Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(AgentUsageLimitRequest request, CancellationToken cancellationToken = default);
+    Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default);
     Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default);
     Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default);
     Task<AgentCompactionResult> CompactContextAsync(Guid threadId, Guid turnId, CancellationToken cancellationToken = default);

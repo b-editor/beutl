@@ -837,6 +837,39 @@
         "timestamp"
       ]
     },
+    "AgentSessionTitleChanged": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "sessionTitleChanged"
+        },
+        "title": {
+          "type": "string"
+        },
+        "threadId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "turnId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "type",
+        "title",
+        "threadId",
+        "timestamp"
+      ]
+    },
     "AgentThreadModelChanged": {
       "type": "object",
       "properties": {
@@ -1022,6 +1055,9 @@
         },
         {
           "$ref": "#/$defs/AgentSessionStateChanged"
+        },
+        {
+          "$ref": "#/$defs/AgentSessionTitleChanged"
         },
         {
           "$ref": "#/$defs/AgentErrorNotice"

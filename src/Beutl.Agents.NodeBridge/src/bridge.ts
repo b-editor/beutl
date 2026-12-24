@@ -3,12 +3,13 @@ import { isAbsolute } from "node:path";
 import { AcpAdapter } from "./acp.js";
 import { ClaudeAdapter } from "./claude.js";
 import { CodexAdapter } from "./codex.js";
-import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TimelineEvent, type TurnRequest, type TurnResult, type UsageLimit, Turn, errorMessage, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type BackgroundCall, type BackgroundStopResult, type CompactionResult, type ComposerSuggestion, type ModelDescriptor, type ModelListOptions, type PermissionMode, type RequestHost, type SessionOptions, type SuggestionListOptions, type TextRequest, type TimelineEvent, type TurnRequest, type TurnResult, type UsageLimit, Turn, errorMessage, withTimeout } from "./protocol.js";
 
 type Command =
     | { method: "ping" | "shutdown" }
     | { method: "models/list"; params: ModelListOptions }
     | { method: "suggestions/list" | "limits/read"; params: SuggestionListOptions }
+    | { method: "text/generate"; params: TextRequest }
     | { method: "session/open"; params: SessionOptions }
     | { method: "session/setMode"; params: { threadId: string; mode: PermissionMode } }
     | { method: "session/setModel"; params: { threadId: string; model?: string; reasoningEffort?: string } }
@@ -53,6 +54,8 @@ export async function handleCommand(commandJson: string): Promise<string> {
             return JSON.stringify(await listSuggestions(command.params));
         case "limits/read":
             return JSON.stringify(await readLimits(command.params));
+        case "text/generate":
+            return JSON.stringify(await generateText(command.params));
         case "session/open": {
             const { session, reused } = await openSession(command.params);
             return JSON.stringify({ externalSessionId: session.externalId, isNewSession: !reused });
@@ -110,7 +113,7 @@ async function terminateProcess(pid: number): Promise<void> {
 }
 
 async function withDiscoveryAdapter<T>(
-    provider: Omit<SuggestionListOptions, "threadId">,
+    provider: DiscoveryOptions,
     timeoutMs: number,
     timeoutMessage: string,
     action: (adapter: Adapter) => T | Promise<T>,
@@ -124,6 +127,11 @@ async function withDiscoveryAdapter<T>(
     } finally {
         await adapter.close();
     }
+}
+
+async function generateText({ instructions, prompt, ...provider }: TextRequest): Promise<string> {
+    assertAbsolutePaths(provider.executablePath, provider.workingDirectory);
+    return await withDiscoveryAdapter(provider, 60_000, "The agent did not answer.", adapter => adapter.answer(prompt, instructions));
 }
 
 async function listModels({ providerId, ...options }: ModelListOptions): Promise<ModelDescriptor[]> {
@@ -158,12 +166,15 @@ async function listFromProvider<T>(
     return await withDiscoveryAdapter(provider, 6000, timeoutMessage, list);
 }
 
-function discoveryAdapter(provider: Omit<SuggestionListOptions, "threadId">) {
+type DiscoveryOptions = Omit<SessionOptions, "threadId" | "permissionMode" | "mcpServers">;
+
+function discoveryAdapter(provider: DiscoveryOptions) {
     const host: AdapterHost = {
         options: { ...provider, threadId: randomUUID(), permissionMode: "supervised", mcpServers: [] },
         saveSessionId: () => {},
         publishSuggestions: () => {},
         publishLimits: () => {},
+        publishTitle: () => {},
         publishLate: () => {},
         publishBackgroundWork: () => {},
         disconnected: () => {},
@@ -234,6 +245,7 @@ class Session {
                 if (!this.closing) this.emit({ type: "composerSuggestionsChanged", suggestions });
             },
             publishLimits: (limits: UsageLimit[]) => this.emit({ type: "usageLimitsChanged", limits }),
+            publishTitle: (title: string) => this.emit({ type: "sessionTitleChanged", title }),
             publishLate: (event: TimelineEvent, turnId: string) => this.emit(event, turnId),
             publishBackgroundWork: (running: BackgroundCall[], waitsForTurn: boolean, mayGoOn: boolean) =>
                 this.emit({ type: "backgroundWorkChanged", running, waitsForTurn, mayGoOn }),

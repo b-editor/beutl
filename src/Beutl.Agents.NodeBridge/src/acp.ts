@@ -5,7 +5,7 @@ import {
 } from "@agentclientprotocol/sdk";
 import { Readable, Writable } from "node:stream";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type ComposerSuggestion, type Decision, type ModelDescriptor, type PermissionMode, type Turn, type TurnResult, CLIENT_INFO, contentOutputs, findMcpServerName, planStatus, record, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type ComposerSuggestion, type Decision, type ModelDescriptor, type PermissionMode, type Turn, type TurnResult, CLIENT_INFO, contentOutputs, findMcpServerName, planStatus, record, runForAnswer, withTimeout } from "./protocol.js";
 
 const decisions: Record<PermissionOptionKind, Decision> = {
     allow_once: "allowOnce", allow_always: "allowAlways", reject_once: "rejectOnce", reject_always: "rejectAlways",
@@ -34,6 +34,7 @@ export class AcpAdapter implements Adapter {
     private configuredEffort?: string;
     private readonly effortDefaults = new Map<string | undefined, string>();
     private canCloseSession = false;
+    private canDeleteSession = false;
     private active?: Turn;
     private message = "";
     private messageId?: string;
@@ -64,6 +65,7 @@ export class AcpAdapter implements Adapter {
         if (initialized.protocolVersion !== PROTOCOL_VERSION)
             throw new Error("Unsupported ACP protocol version " + initialized.protocolVersion + ".");
         this.canCloseSession = !!initialized.agentCapabilities?.sessionCapabilities?.close;
+        this.canDeleteSession = !!initialized.agentCapabilities?.sessionCapabilities?.delete;
 
         const mcpServers = this.buildMcpServers();
         const request = { cwd: options.workingDirectory, mcpServers };
@@ -182,6 +184,19 @@ export class AcpAdapter implements Adapter {
         }
     }
 
+    // An agent has no instructions to replace, and does not tell which of its models is a small one.
+    async answer(prompt: string, instructions: string): Promise<string> {
+        const { connection, sessionId } = this;
+        if (!connection || !sessionId) throw new Error("ACP session is closed.");
+        try {
+            await this.setModel(this.host.options.model);
+            return await runForAnswer(instructions + "\n\n" + prompt, turn => this.run(turn));
+        } finally {
+            if (this.canDeleteSession)
+                await withTimeout(connection.deleteSession({ sessionId }), 750, "ACP session was not deleted.").catch(() => {});
+        }
+    }
+
     async steer(): Promise<boolean> {
         return false;
     }
@@ -258,6 +273,10 @@ export class AcpAdapter implements Adapter {
         if (sessionId !== this.sessionId) return;
         if (update.sessionUpdate === "config_option_update") {
             this.configOptions = update.configOptions;
+            return;
+        }
+        if (update.sessionUpdate === "session_info_update") {
+            if (update.title) this.host.publishTitle(update.title);
             return;
         }
         if (update.sessionUpdate === "current_mode_update" && this.modes)

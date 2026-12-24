@@ -15,8 +15,15 @@
                     ToolTip.Tip="{Binding ThreadPickerTooltip}" ToolTip.ShowOnDisabled="True"
                     AutomationProperties.Name="{x:Static lang:AgentStrings.ThreadPicker}" AutomationProperties.HelpText="{Binding ThreadPickerTooltip}">
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="7">
-                    <TextBlock Text="{Binding ThreadTitle}" FontSize="13" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                    <views:RollingContent EasesWidth="True" Subject="{Binding SelectedThreadId}" Content="{Binding ThreadTitle}">
+                        <views:RollingContent.ContentTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <views:AgentShimmerTextBlock Classes="agent-thread-title" Text="{Binding}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                                             IsLive="{Binding $parent[views:AgentThreadBar].((vm:AgentTabViewModel)DataContext).IsRegeneratingTitle}"
+                                                             Classes.naming="{Binding $self.IsLive}" />
+                            </DataTemplate>
+                        </views:RollingContent.ContentTemplate>
+                    </views:RollingContent>
                     <icons:FluentIcon Grid.Column="1" Icon="ChevronDown" FontSize="11" VerticalAlignment="Center"
                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                     <Ellipse Grid.Column="2" x:Name="BackgroundThreadActivityDot" Width="5" Height="5" VerticalAlignment="Center"
@@ -189,7 +196,7 @@
                         <MenuItem Header="{x:Static lang:AgentStrings.RenameThread}" Click="OnBeginRename" IsEnabled="{Binding CanManageSelected}">
                             <MenuItem.Icon><icons:FluentIcon Icon="Edit" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanManageSelected}" />
+                        <MenuItem Header="{x:Static lang:AgentStrings.RegenerateThreadTitle}" Command="{Binding RegenerateTitleAsync}" IsEnabled="{Binding CanRegenerateTitle}" />
                         <MenuItem Header="{x:Static lang:AgentStrings.ForkThread}" Command="{Binding ForkThreadAsync}" IsEnabled="{Binding CanManageContext}" />
                         <MenuItem Header="{Binding ThreadPinLabel}" Command="{Binding ToggleCurrentPinAsync}" IsEnabled="{Binding CanManageSelected}" />
                         <MenuItem Header="{Binding ThreadArchiveLabel}" Command="{Binding ToggleCurrentArchiveAsync}" IsEnabled="{Binding CanManageSelected}" />

@@ -711,6 +711,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>タイトルを再生成</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>タイトルを再生成できませんでした</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>スレッドを分岐</value>
   </data>

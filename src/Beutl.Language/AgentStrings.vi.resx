@@ -709,6 +709,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>Tạo lại tiêu đề</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>Không thể tạo lại tiêu đề</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Tách nhánh cuộc trò chuyện</value>
   </data>

@@ -47,6 +47,11 @@ public sealed partial class AgentRuntimeManager
                     SetUsageLimits(providerId, limits.Limits);
                 continue;
             }
+            if (item.Entry is AgentSessionTitleChanged named)
+            {
+                await TakeSessionTitleAsync(named).ConfigureAwait(false);
+                continue;
+            }
             if (item.Entry is AgentBackgroundWorkChanged work)
             {
                 if (_sessions.TryGetValue(work.ThreadId, out var owner))

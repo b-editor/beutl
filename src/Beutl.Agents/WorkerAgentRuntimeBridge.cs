@@ -36,6 +36,9 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
         => await RequestAsync<AgentUsageLimit[]>("limits/read", request, cancellationToken).ConfigureAwait(false);
 
+    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
+        => RequestAsync<string>("text/generate", request, cancellationToken);
+
     public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken);
 

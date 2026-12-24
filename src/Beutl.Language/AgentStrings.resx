@@ -711,6 +711,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>Regenerate title</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>The title could not be regenerated</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Fork thread</value>
   </data>

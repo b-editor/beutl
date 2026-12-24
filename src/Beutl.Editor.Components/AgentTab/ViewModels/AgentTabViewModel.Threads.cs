@@ -46,19 +46,29 @@ internal sealed partial class AgentTabViewModel
     public Task ToggleCurrentPinAsync() => _selectedThread is { } thread ? SetPinnedAsync(thread) : Task.CompletedTask;
     public Task ToggleCurrentArchiveAsync() => _selectedThread is { } thread ? SetArchivedAsync(thread) : Task.CompletedTask;
 
-    public Task RegenerateTitleAsync() => ManageAsync(async ct =>
+    public bool IsRegeneratingTitle => _selectedThread is { } thread && _sessions.IsNaming(thread.Id);
+    public bool CanRegenerateTitle => CanManageSelected && !IsRegeneratingTitle && SelectedProvider?.IsAvailable == true;
+
+    // A model takes its time, so the tab can be used meanwhile.
+    public async Task RegenerateTitleAsync()
     {
-        if (_selectedThread is not { } thread)
+        if (!CanRegenerateTitle || _selectedThread is not { } thread || SelectedProvider is not { } provider)
             return;
-        var entries = await _host.Runtime.LoadTimelineAsync(_projectPath, thread.Id, ct);
-        var title = entries.OfType<AgentUserMessage>()
-                .Select(message => AgentThreadTitleGenerator.MakeTitle(AgentReviewNoteItem.TitleTextOf(message.Text, message.Notes)))
-                .FirstOrDefault(title => title is not null)
-            ?? entries.OfType<AgentAssistantMessageCompleted>().Where(message => message.ParentToolCallId is null)
-                .Select(message => AgentThreadTitleGenerator.MakeTitle(message.Text)).FirstOrDefault(title => title is not null);
-        if (title is not null && title != thread.Title)
-            ReplaceThread(await _host.Runtime.RenameThreadAsync(_projectPath, thread.Id, title, ct));
-    });
+        SetError(null);
+        try
+        {
+            await _sessions.RegenerateTitleAsync(_host.Runtime, thread.Id, provider.Descriptor);
+        }
+        catch (OperationCanceledException) when (_sessions.Lifetime.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            s_logger.LogWarning(ex, "Could not regenerate the title of an agent thread.");
+            if (!_disposed && _selectedThread?.Id == thread.Id)
+                SetError(ex.Message, AgentStrings.TitleNotRegenerated);
+        }
+    }
 
     public Task ForkThreadAsync() => ManageAsync(async ct =>
     {
@@ -157,7 +167,7 @@ internal sealed partial class AgentTabViewModel
     private void OnThreadStateChanged(Guid threadId)
     {
         _threadRows.FirstOrDefault(row => row.Thread.Id == threadId)?.UpdateState(_sessions.Find(threadId));
-        Notify(nameof(HasBackgroundThreadActivity), nameof(ThreadPickerTooltip));
+        Notify(nameof(HasBackgroundThreadActivity), nameof(ThreadPickerTooltip), nameof(IsRegeneratingTitle), nameof(CanRegenerateTitle));
         UpdateNotificationHeader();
     }
 

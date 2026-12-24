@@ -330,10 +330,9 @@ public sealed partial class AgentRuntimeManager
     // The conversation for a session that has none of it: the first message, and the last ones as far as the budget goes. It
     // is about 6,000 tokens of English, and up to 24,000 of a language such as Japanese.
     private async Task<IReadOnlyList<AgentConversationMessage>?> ReadPreviousMessagesAsync(
-        string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null)
+        string projectPath, Guid threadId, CancellationToken cancellationToken, Guid? excludeTurnId = null,
+        int messageCharacterLimit = 2_000, int budget = 24_000)
     {
-        const int messageCharacterLimit = 2_000;
-        int budget = 24_000;
         var timeline = await _store.ReadTimelineAsync(projectPath, threadId, cancellationToken).ConfigureAwait(false);
         var messages = new List<AgentConversationMessage>();
         AgentUserMessage? firstUser = null;

@@ -29,19 +29,33 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
 
     public Task<AgentThreadMetadata> CreateAsync(
         string projectPath, string providerId, string title, AgentPermissionMode mode, string? model = null,
-        CancellationToken cancellationToken = default, string? reasoningEffort = null, bool hasPlaceholderTitle = false)
+        CancellationToken cancellationToken = default, string? reasoningEffort = null, bool hasPlaceholderTitle = false,
+        bool hasAutomaticTitle = false)
         => WithIndexLockAsync(projectPath, async (directory, threads) =>
         {
             var now = DateTimeOffset.UtcNow;
             var thread = new AgentThreadMetadata(Guid.NewGuid(), providerId, title, now, now, mode, model,
-                ReasoningEffort: reasoningEffort, HasPlaceholderTitle: hasPlaceholderTitle);
+                ReasoningEffort: reasoningEffort, HasPlaceholderTitle: hasPlaceholderTitle, HasAutomaticTitle: hasAutomaticTitle);
             threads.Add(thread);
             await WriteIndexAsync(directory, threads, cancellationToken).ConfigureAwait(false);
             return thread;
         }, cancellationToken);
 
-    public Task<AgentThreadMetadata> RenameAsync(string projectPath, Guid id, string title, CancellationToken cancellationToken = default)
-        => UpdateAsync(projectPath, id, thread => thread with { Title = title, HasPlaceholderTitle = false }, cancellationToken);
+    public Task<AgentThreadMetadata> RenameAsync(
+        string projectPath, Guid id, string title, CancellationToken cancellationToken = default, bool isAutomatic = false)
+        => UpdateAsync(projectPath, id, thread => thread with { Title = title, HasPlaceholderTitle = false, HasAutomaticTitle = isAutomatic },
+            cancellationToken);
+
+    // Takes over what the agent calls its session, unless the thread has a name that is not automatic.
+    internal Task<AgentThreadMetadata> TakeSessionTitleAsync(string projectPath, Guid id, string title)
+        => UpdateAsync(projectPath, id, thread => thread.HasAutomaticTitle || thread.HasPlaceholderTitle
+            ? thread with { Title = title, HasPlaceholderTitle = false, HasAutomaticTitle = true } : thread, CancellationToken.None, touch: false);
+
+    // Gives the thread a title that was made for it, unless it was named otherwise since it had the previous one.
+    internal Task<AgentThreadMetadata> ReplaceTitleAsync(
+        string projectPath, Guid id, string previous, string title, CancellationToken cancellationToken)
+        => UpdateAsync(projectPath, id, thread => thread.Title == previous
+            ? thread with { Title = title, HasPlaceholderTitle = false, HasAutomaticTitle = false } : thread, cancellationToken, touch: false);
 
     public Task<AgentThreadMetadata> SetPermissionModeAsync(
         string projectPath, Guid id, AgentPermissionMode mode, CancellationToken cancellationToken = default)
@@ -91,7 +105,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             AgentTimelineEvent change;
             if (providerChanged)
             {
-                thread = thread with { ExternalSessionId = null, ForkFrom = null, RestorePreviousMessages = true };
+                thread = thread with { ExternalSessionId = null, ForkFrom = null, RestorePreviousMessages = true, HasAutomaticTitle = false };
                 change = new AgentThreadProviderChanged(id, null, now, previous.ProviderId, effectiveProviderId);
             }
             else
@@ -113,6 +127,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
                 ForkFrom = null,
                 RestorePreviousMessages = restorePreviousMessages,
                 KeptEdits = marker is AgentContextCleared ? null : threads[index].KeptEdits,
+                HasAutomaticTitle = false,
                 UpdatedAt = LaterOf(threads[index].UpdatedAt, marker.Timestamp)
             };
             await SaveWithMarkerAsync(directory, threads, index, thread, marker, cancellationToken).ConfigureAwait(false);
@@ -151,6 +166,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
                 Id = Guid.NewGuid(),
                 Title = title,
                 HasPlaceholderTitle = false,
+                HasAutomaticTitle = false,
                 CreatedAt = now,
                 UpdatedAt = now,
                 IsPinned = false,
@@ -236,6 +252,7 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
             ExternalSessionId = null,
             ForkFrom = FindForkPoint(thread, kept, removed),
             RestorePreviousMessages = HasConversation(kept),
+            HasAutomaticTitle = thread.HasAutomaticTitle && !HasConversation(kept),
             KeptEdits = KeepEdits(thread.KeptEdits ?? [], removed, keptEdits ?? [])
         };
 

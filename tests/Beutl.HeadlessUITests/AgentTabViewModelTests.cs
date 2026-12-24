@@ -446,7 +446,7 @@ public sealed class AgentTabViewModelTests
         viewModel.Prompt = "Trim the opening";
         await viewModel.SendAsync();
         Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo("Trim the opening"));
-        Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+        Assert.That((viewModel.SelectedThread.HasPlaceholderTitle, viewModel.SelectedThread.HasAutomaticTitle), Is.EqualTo((false, true)));
 
         await viewModel.NewThreadAsync();
         viewModel.Prompt = "Hello";
@@ -456,6 +456,70 @@ public sealed class AgentTabViewModelTests
         await viewModel.SendAsync();
         Assert.That(viewModel.SelectedThread!.Title, Is.EqualTo(AgentStrings.NewThread));
         Assert.That(viewModel.SelectedThread.HasPlaceholderTitle, Is.False);
+    }
+
+    [AvaloniaTest]
+    public async Task TheAgentsNameForItsSessionTakesThePlaceOfTheFirstLineInEveryTab()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        using var other = workspace.CreateWorkspace(workspace.Editor);
+        workspace.Bridge.Script = (request, _) =>
+        {
+            workspace.Bridge.Emit(new AgentSessionTitleChanged(request.ThreadId, null, DateTimeOffset.UtcNow, "Kissa Mori opener"));
+            return Task.CompletedTask;
+        };
+        await first.InitializeAsync();
+        await other.InitializeAsync();
+        first.Prompt = "Please make this for the shop";
+        await first.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => first.ThreadTitle == "Kissa Mori opener");
+        Assert.That(other.Threads.Single().Title, Is.EqualTo("Kissa Mori opener"));
+
+        await first.RenameThreadAsync(first.SelectedThread!, "Mine");
+        first.Prompt = "Go on";
+        await first.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => !first.IsRunning);
+        await first.RefreshThreadsAsync();
+        Assert.That((first.ThreadTitle, other.Threads.Single().Title), Is.EqualTo(("Mine", "Mine")));
+    }
+
+    [AvaloniaTest]
+    public async Task ATitleIsRegeneratedWhileTheTabGoesOnAndTellsWhenItCannotBe()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        using var other = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        Assert.That(first.CanRegenerateTitle, Is.False);
+        first.Prompt = "Please make this for the shop";
+        await first.SendAsync();
+        await other.InitializeAsync();
+
+        var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int asked = 0;
+        workspace.Bridge.Answer = _ =>
+        {
+            asked++;
+            return answer.Task;
+        };
+        Task regenerating = first.RegenerateTitleAsync();
+        Assert.That((first.IsRegeneratingTitle, other.IsRegeneratingTitle, other.CanRegenerateTitle, first.CanManage),
+            Is.EqualTo((true, true, false, true)));
+        await other.RegenerateTitleAsync();
+        first.Prompt = "Go on";
+        await first.SendAsync();
+        Assert.That(first.Timeline.OfType<AgentUserItem>().Count(), Is.EqualTo(2));
+        answer.SetResult("Kissa Mori opener");
+        await regenerating;
+        Assert.That((first.ThreadTitle, other.ThreadTitle, first.IsRegeneratingTitle, other.CanRegenerateTitle, asked),
+            Is.EqualTo(("Kissa Mori opener", "Kissa Mori opener", false, true, 1)));
+
+        workspace.Bridge.Answer = _ => Task.FromException<string>(new IOException("The agent did not answer."));
+        await first.RegenerateTitleAsync();
+        Assert.That((first.Diagnostic?.Title, first.Diagnostic?.Issue.RawMessage),
+            Is.EqualTo((AgentStrings.TitleNotRegenerated, "The agent did not answer.")));
+        Assert.That((first.ThreadTitle, first.CanRegenerateTitle, other.Diagnostic), Is.EqualTo(("Kissa Mori opener", true, (AgentDiagnosticItem?)null)));
     }
 
     [AvaloniaTest]
@@ -1168,6 +1232,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     // Lets a turn fail once its script has run.
     public Func<AgentTurnRequest, AgentTurnFailed?>? Failure { get; set; }
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
+    // What a model says to a question that belongs to no thread.
+    public Func<AgentTextRequest, Task<string>>? Answer { get; set; }
 
     public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
 
@@ -1229,6 +1295,8 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
         Interlocked.Increment(ref PlanRequests);
         return Task.FromResult(PlanLimits);
     }
+    public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
+        => Answer?.Invoke(request).WaitAsync(cancellationToken) ?? Task.FromResult("");
     public async Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
     {
         OpenedSession = request;

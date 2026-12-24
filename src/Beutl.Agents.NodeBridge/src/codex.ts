@@ -1,7 +1,7 @@
 import { CodexEvents, type ActiveCodexTurn } from "./codexEvents.js";
 import { CodexRpc, CodexRpcError, type CodexInput, type CodexRateLimits, type CodexRequest, type CodexSkill, type CodexTurn } from "./codexProtocol.js";
 import { ProviderProcess } from "./process.js";
-import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, CLIENT_INFO, formatPrompt, isAllowed, isoTime, withTimeout } from "./protocol.js";
+import { type Adapter, type AdapterHost, type CompactionResult, type ComposerSuggestion, type Decision, type McpSpec, type ModelDescriptor, type Permission, type PermissionMode, type SessionPoint, type Turn, type TurnRequest, type TurnResult, type UsageLimit, CLIENT_INFO, formatPrompt, isAllowed, isoTime, runForAnswer, withTimeout } from "./protocol.js";
 
 function tomlString(value: string): string {
     return JSON.stringify(value).replace(/\x7f/g, "\\u007f");
@@ -141,6 +141,32 @@ export class CodexAdapter implements Adapter {
             if (error instanceof CodexRpcError && error.code === -32600) return [];
             throw error;
         }
+    }
+
+    async answer(prompt: string, instructions: string): Promise<string> {
+        const { workingDirectory: cwd, model } = this.host.options;
+        const rpc = await this.startServer();
+        const smallModel = await this.findSmallModel(rpc);
+        // An older one takes no notice of what it does not know, and still can only read.
+        const { thread } = await rpc.request("thread/start", {
+            cwd, model: smallModel ?? model, sandbox: "read-only", approvalPolicy: "never", ephemeral: true, isolatedDynamicTools: true,
+            dynamicTools: [], environments: [], baseInstructions: "", developerInstructions: instructions,
+        });
+        this.threadId = thread.id;
+        return await runForAnswer(prompt, turn => this.runCore(turn, () => rpc.request("turn/start", {
+            threadId: thread.id, input: [{ type: "text", text: turn.prompt, text_elements: [] }],
+            effort: smallModel && "low", summary: "none",
+        })));
+    }
+
+    // The list says of no model how large it is, and names those that only a sign-in with ChatGPT is sure to reach.
+    private async findSmallModel(rpc: CodexRpc): Promise<string | undefined> {
+        const [{ config }, { account }, { data }] = await Promise.all([
+            rpc.request("config/read", { cwd: this.host.options.workingDirectory }),
+            rpc.request("account/read", { refreshToken: false }), rpc.request("model/list", { includeHidden: false }),
+        ]);
+        return account?.type === "chatgpt" && (config.model_provider ?? "openai") === "openai"
+            ? data.find(({ model }) => /-(luna|mini|nano)\b/.test(model))?.model : undefined;
     }
 
     private listSkills(rpc: CodexRpc): Promise<CodexSkill[]> {

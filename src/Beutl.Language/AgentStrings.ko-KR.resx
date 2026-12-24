@@ -489,6 +489,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>제목 다시 생성</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>제목을 다시 생성하지 못했습니다</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>스레드 분기</value>
   </data>

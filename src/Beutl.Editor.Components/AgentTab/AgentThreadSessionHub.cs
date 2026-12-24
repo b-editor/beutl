@@ -142,6 +142,7 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     private readonly Dictionary<Guid, int> _shown = [];
     private readonly Dictionary<string, AgentDraft?> _liveDrafts = [];
     private readonly Dictionary<string, object> _draftSlotOwners = [];
+    private readonly HashSet<Guid> _naming = [];
     // The editors of the project's open Agent tabs and their scenes, oldest first. Queued messages run in one of them.
     private readonly List<(IEditorContext Editor, object? Scene)> _editors = [];
     private Task _draftWrites = Task.CompletedTask;
@@ -253,6 +254,25 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     {
         Find(thread.Id)?.UpdateTitle(thread.Title);
         MetadataChanged?.Invoke(thread.Id, thread);
+    }
+
+    // Whether the thread is being given a new title.
+    public bool IsNaming(Guid threadId) => _naming.Contains(threadId);
+
+    public async Task RegenerateTitleAsync(AgentRuntimeManager runtime, Guid threadId, AgentProviderDescriptor provider)
+    {
+        if (!_naming.Add(threadId))
+            return;
+        StateChanged?.Invoke(threadId);
+        try
+        {
+            PublishMetadata(await runtime.RegenerateTitleAsync(path, threadId, provider, lifetime));
+        }
+        finally
+        {
+            _naming.Remove(threadId);
+            StateChanged?.Invoke(threadId);
+        }
     }
 
     public void AttachViewer(Guid threadId) => _viewers[threadId] = _viewers.GetValueOrDefault(threadId) + 1;

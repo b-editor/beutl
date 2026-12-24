@@ -709,6 +709,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>Создать название заново</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>Не удалось создать название заново</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Ответвить диалог</value>
   </data>

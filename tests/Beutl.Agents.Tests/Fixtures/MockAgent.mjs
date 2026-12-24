@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 
 const [provider, ...args] = process.argv.slice(2);
 const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -24,6 +24,8 @@ const planReset = 1_800_000_000;
 const paysForMore = process.env.BEUTL_MOCK_PLAN?.endsWith("+credits") === true;
 let planUsed = process.env.BEUTL_MOCK_PLAN && Number.parseInt(process.env.BEUTL_MOCK_PLAN, 10);
 const discovering = process.env.BEUTL_MOCK_MODEL_DISCOVERY === "1";
+// What it says to a question that belongs to no thread. How it was asked is noted.
+const answer = process.env.BEUTL_MOCK_ANSWER;
 let active;
 let turnNumber = 0;
 let denyClaudeTool = false;
@@ -61,6 +63,12 @@ function acp(frame) {
         readNext();
         return;
     }
+    if (id === "acp-permission" && answer) {
+        assert.deepEqual(result, { outcome: { outcome: "selected", optionId: "denied" } });
+        text(answer);
+        reply(active.id, { stopReason: "end_turn" });
+        return;
+    }
     if (id === "acp-permission" && active.waitForPermission) {
         assert.deepEqual(result, { outcome: { outcome: "cancelled" } });
         return;
@@ -80,11 +88,12 @@ function acp(frame) {
             assert.equal(params.clientInfo.name, "beutl");
             process.stderr.write("mock ACP initialized\n");
             mark("acp initialize");
-            reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1" } });
+            reply(id, { protocolVersion: 1, agentCapabilities: { loadSession: process.env.BEUTL_MOCK_ACP_NO_LOAD !== "1",
+                ...(answer && { sessionCapabilities: { delete: {} } }) } });
             break;
         case "session/new":
         case "session/load": {
-            if (discovering) assert.deepEqual(params.mcpServers, []);
+            if (discovering || answer) assert.deepEqual(params.mcpServers, []);
             else assertMcp(params.mcpServers);
             mark(method);
             if (method === "session/load") {
@@ -119,6 +128,21 @@ function acp(frame) {
             assert.equal(params.sessionId, sessionId);
             const prompt = params.prompt[0].text;
             active = { id, waitForPermission: prompt === "permission pending" };
+            if (answer) {
+                mark("asked=" + JSON.stringify(prompt));
+                text("Let me look");
+                update({ sessionUpdate: "tool_call", toolCallId: "look", title: "Look", kind: "read", status: "pending" });
+                message("session/request_permission", { sessionId, toolCall: { toolCallId: "look", title: "Look", kind: "read" }, options: [
+                    { optionId: "allowed", name: "Allow", kind: "allow_once" }, { optionId: "denied", name: "Reject", kind: "reject_once" },
+                ] }, "acp-permission");
+                break;
+            }
+            if (prompt === "name the session") {
+                update({ sessionUpdate: "session_info_update", title: "Kissa Mori opener" });
+                update({ sessionUpdate: "session_info_update", _meta: { goal: "Something else" } });
+                reply(id, { stopReason: "end_turn" });
+                break;
+            }
             if (prompt === "phase4 usage") {
                 update({ sessionUpdate: "usage_update", used: 80_000, size: 100_000 });
                 reply(id, { stopReason: "end_turn", usage: { inputTokens: 75_000, outputTokens: 5_000,
@@ -171,6 +195,11 @@ function acp(frame) {
             }, "acp-permission");
             break;
         }
+        case "session/delete":
+            assert.equal(params.sessionId, sessionId);
+            mark(method);
+            reply(id, {});
+            break;
         case "session/cancel":
             assert.equal(params.sessionId, sessionId);
             mark(method);
@@ -209,7 +238,7 @@ function codex(frame) {
         case "initialize":
             assert.equal(args[0], "app-server");
             assert.ok(args.includes("stdio://"));
-            if (!discovering) {
+            if (!discovering && !answer) {
                 assert.ok(args.some(arg => arg.startsWith("mcp_servers.beutl=") && arg.includes('command = "tool-host"')));
             }
             mark("codex initialize");
@@ -220,6 +249,11 @@ function codex(frame) {
             break;
         case "thread/start":
         case "thread/resume":
+            if (answer) {
+                mark("asked in " + JSON.stringify(params));
+                reply(id, { thread: { id: sessionId } });
+                break;
+            }
             assert.equal(discovering, false);
             assert.equal(params.approvalPolicy, "on-request");
             assert.equal(params.sandbox, "workspace-write");
@@ -247,6 +281,10 @@ function codex(frame) {
             assert.equal(params.includeHidden, false);
             const secondPage = params.cursor === "next";
             mark(method);
+            if (answer) {
+                reply(id, { nextCursor: null, data: ["gpt-6.2-sol", "gpt-6-luna", "gpt-5.6-luna"].map(model => ({ id: model, model })) });
+                break;
+            }
             const model = secondPage ? "gpt-6.2-astra" : "gpt-6.2-sol";
             reply(id, { nextCursor: secondPage ? null : "next", data: [{
                 id: model, model, displayName: secondPage ? "GPT-6.2-Astra" : "GPT-6.2-Sol",
@@ -310,6 +348,14 @@ function codex(frame) {
         }
         case "turn/start": {
             assert.equal(params.threadId, sessionId);
+            if (answer) {
+                mark("asked=" + JSON.stringify(params));
+                active = { turn: { id: "external-turn-" + ++turnNumber, status: "inProgress" } };
+                reply(id, { turn: active.turn });
+                notify("item/completed", { item: { type: "agentMessage", id: "message-item", text: answer } });
+                notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
+                break;
+            }
             assert.equal(params.approvalPolicy, "on-request");
             assert.deepEqual(params.sandboxPolicy, {
                 type: "workspaceWrite", writableRoots: [], networkAccess: false,
@@ -551,6 +597,15 @@ function whenFileExists(name, action) {
     }, 20);
 }
 
+// The CLI tells nobody what it calls the session, but writes it into the transcript.
+function writeClaudeTitle(aiTitle) {
+    const cwd = realpathSync.native(process.cwd());
+    const folder = join(process.env.CLAUDE_CONFIG_DIR, "projects", cwd.replace(/[^a-zA-Z0-9]/g, "-"));
+    mkdirSync(folder, { recursive: true });
+    const lines = [{ type: "user", cwd, message: { role: "user", content: "name the session" } }, { type: "ai-title", aiTitle }];
+    writeFileSync(join(folder, claudeSession + ".jsonl"), lines.map(line => JSON.stringify({ ...line, sessionId: claudeSession }) + "\n").join(""));
+}
+
 let claudeReads;
 function claudeReadsNext() {
     const [file] = claudeReads.files;
@@ -611,6 +666,13 @@ function claude(frame) {
             return;
         }
         assert.equal(request.subtype, "initialize");
+        if (answer) {
+            assert.equal(process.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
+            mark("asked in " + JSON.stringify({ args: args.filter(arg => /^--(model|effort|tools|max-turns|setting-sources|no-session|resume)/.test(arg)),
+                instructions: request.systemPrompt, title: request.title, settings: request.settings, hooks: request.hooks }));
+            respond({ commands: [], output_style: "default", available_output_styles: [], account: {}, models: [], settings_applied: true });
+            return;
+        }
         if (!discovering) {
             assert.ok(args.includes("--include-partial-messages"));
             assert.equal(request.mcpServers.beutl.command, "tool-host");
@@ -641,6 +703,11 @@ function claude(frame) {
     const block = { type: "tool_use", name: "mcp__beutl__edit", id: "toolu_claude", input: { name: "Clip" } };
     if (frame.type === "user" && claudeBusy) {
         claudeQueued.push(frame);
+        return;
+    }
+    if (frame.type === "user" && answer) {
+        mark("asked=" + JSON.stringify(frame.message.content));
+        claudeMessage("result", { subtype: "success", is_error: false, result: answer, num_turns: 1 });
         return;
     }
     if (frame.type === "user") {
@@ -674,8 +741,14 @@ function claude(frame) {
             claudeReadsNext();
             return;
         }
+        if (content === "name the session") writeClaudeTitle("Kissa Mori opener");
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
         claudeMessage("system", { subtype: "init", slash_commands: ["compact", "help"], skills: ["shot-review", "look-chain"] });
+        if (content === "name the session") {
+            claudeSays("message-named", "Done");
+            claudeResult({ user_message_uuids: [frame.uuid] });
+            return;
+        }
         if (content === "limit reached") {
             planUsed = 100;
             const text = "You've hit your 5-hour limit · resets 6:26am (Asia/Tokyo)";

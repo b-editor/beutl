@@ -7,12 +7,15 @@ namespace Beutl.Editor.Components.AgentTab.ViewModels;
 internal sealed partial class AgentTabViewModel
 {
     private AgentDiagnostic? _localDiagnostic;
+    private string? _localTitle;
     private AgentDiagnostic? _dismissedDiagnostic;
 
     public AgentDiagnosticItem? Diagnostic { get; private set => Set(ref field, value); }
 
-    private void SetError(string? error)
+    // The title says what has failed, where the tab went on meanwhile.
+    private void SetError(string? error, string? title = null)
     {
+        _localTitle = title;
         _localDiagnostic = error is null ? null : AgentDiagnosticClassifier.FromFailure(error, SelectedProvider?.Descriptor);
         UpdateDiagnostic();
     }
@@ -25,7 +28,7 @@ internal sealed partial class AgentTabViewModel
             || (Transcript.LimitedTurnId is not null && ReferenceEquals(issue, _controller?.Diagnostic)))
             issue = null;
         if (!ReferenceEquals(issue, Diagnostic?.Issue))
-            Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue);
+            Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue, ReferenceEquals(issue, _localDiagnostic) ? _localTitle : null);
     }
 
     public void DismissDiagnostic()
@@ -69,7 +72,7 @@ internal sealed partial class AgentTabViewModel
     }
 }
 
-internal sealed class AgentDiagnosticItem(AgentDiagnostic issue) : AgentBindable
+internal sealed class AgentDiagnosticItem(AgentDiagnostic issue, string? title = null) : AgentBindable
 {
     public AgentDiagnostic Issue { get; } = issue;
     public string Title => Issue.Kind switch
@@ -80,7 +83,7 @@ internal sealed class AgentDiagnosticItem(AgentDiagnostic issue) : AgentBindable
         AgentDiagnosticKind.RateLimited => AgentStrings.DiagnosticRateLimited,
         AgentDiagnosticKind.McpUnavailable => AgentStrings.DiagnosticMcpUnavailable,
         AgentDiagnosticKind.SessionUnavailable => AgentStrings.DiagnosticSessionUnavailable,
-        _ => AgentStrings.DiagnosticGeneric
+        _ => title ?? AgentStrings.DiagnosticGeneric
     };
     public string Description => Issue.Kind switch
     {

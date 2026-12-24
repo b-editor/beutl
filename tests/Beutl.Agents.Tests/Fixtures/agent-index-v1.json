@@ -18,6 +18,7 @@
       { "changes": ["Element 'Title' (TextBlock): Size 72 -> 120"], "toldInTurnId": "0c9d2e61-4b3a-4f7e-8a15-3d6c9b2e7f10" },
       { "changes": ["Scene 'Opening': Children added Element 'Subtitle'"] }
     ],
+    "hasAutomaticTitle": true,
     "version": 1
   },
   {

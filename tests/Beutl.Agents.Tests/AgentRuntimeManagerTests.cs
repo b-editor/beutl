@@ -288,6 +288,115 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task AnAgentNamesAThreadThatTheUserHasNotNamed()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-names-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var named = new ConcurrentQueue<(string Project, Guid Thread, string Title)>();
+            runtime.ThreadNamed += (path, thread) => named.Enqueue((path, thread.Id, thread.Title));
+            string name = "";
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentSessionTitleChanged(request.ThreadId, null, DateTimeOffset.UtcNow, name));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return null;
+            };
+            async Task<AgentThreadMetadata> NameAsync(Guid thread, string title)
+            {
+                name = title;
+                await RunTurnAsync(runtime, project, thread, provider, "Go on", []);
+                var stored = await runtime.LoadTimelineAsync(project, thread);
+                Assert.That(stored.OfType<AgentSessionTitleChanged>(), Is.Empty);
+                return (await runtime.ListThreadsAsync(project)).Single(item => item.Id == thread);
+            }
+
+            var line = await runtime.CreateThreadAsync(project, provider, "Please make", hasAutomaticTitle: true);
+            Assert.That((await NameAsync(line.Id, "  Kissa Mori\topener \n\nDone")).Title, Is.EqualTo("Kissa Mori opener"));
+            Assert.That((await NameAsync(line.Id, " \n")).Title, Is.EqualTo("Kissa Mori opener"));
+            // The agent may think better of it.
+            Assert.That((await NameAsync(line.Id, "\"" + new string('長', 70) + "\"")).Title, Is.EqualTo(new string('長', 59) + "…"));
+            var placeholder = await runtime.CreateThreadAsync(project, provider, "New thread", hasPlaceholderTitle: true);
+            var taken = await NameAsync(placeholder.Id, "Greeting");
+            Assert.That((taken.Title, taken.HasPlaceholderTitle, taken.HasAutomaticTitle), Is.EqualTo(("Greeting", false, true)));
+            Assert.That(named.Select(item => item.Thread), Is.EqualTo(new[] { line.Id, line.Id, placeholder.Id }));
+            Assert.That(named.Last(), Is.EqualTo((project, placeholder.Id, "Greeting")));
+
+            named.Clear();
+            await runtime.RenameThreadAsync(project, line.Id, "Mine");
+            Assert.That((await NameAsync(line.Id, "Kissa Mori opener")).Title, Is.EqualTo("Mine"));
+            var older = await runtime.CreateThreadAsync(project, provider, "From before");
+            Assert.That((await NameAsync(older.Id, "Something else")).Title, Is.EqualTo("From before"));
+            Assert.That(named, Is.Empty);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task ATitleIsMadeAnewFromTheConversationAsItIs()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-regenerate-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.CreateSubdirectory("work").FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "First line", model: "gpt-6.2-sol", hasAutomaticTitle: true);
+            bridge.OnGenerateTextAsync = _ => throw new AssertionException("There is nothing to name yet.");
+            Assert.That((await runtime.RegenerateTitleAsync(project, thread.Id, provider)).Title, Is.EqualTo("First line"));
+
+            bridge.OnRunTurn = (request, emit) =>
+            {
+                emit(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text));
+                emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done:\n" + new string('x', 900)));
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            string[] messages = ["Kissa Mori の\nオープナーを作って", .. Enumerable.Range(2, 8).Select(i => $"Step {i}"), "Now the credits"];
+            foreach (string message in messages)
+                await RunTurnAsync(runtime, project, thread.Id, provider, message, []);
+
+            AgentTextRequest? asked = null;
+            bridge.OnGenerateTextAsync = request =>
+            {
+                asked = request;
+                return Task.FromResult("\"Kissa Mori credits\"\n");
+            };
+            var renamed = await runtime.RegenerateTitleAsync(project, thread.Id, provider);
+            Assert.Multiple(() =>
+            {
+                Assert.That((renamed.Title, renamed.HasAutomaticTitle), Is.EqualTo(("Kissa Mori credits", false)));
+                Assert.That((asked!.Provider, asked.Model, asked.WorkingDirectory), Is.EqualTo((provider.Kind, "gpt-6.2-sol", directory.FullName)));
+                Assert.That(asked.Prompt, Does.Contain("user: Kissa Mori の オープナーを作って\n").And.Contain("user: Now the credits\nassistant: Done: xxx"));
+                Assert.That(asked.Prompt, Does.Not.Contain("Step 2").And.Length.LessThan(6_000));
+            });
+
+            // The name that the user typed meanwhile wins, and one that did not come changes nothing.
+            var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnGenerateTextAsync = _ => answer.Task;
+            var regenerating = runtime.RegenerateTitleAsync(project, thread.Id, provider);
+            await runtime.RenameThreadAsync(project, thread.Id, "Mine");
+            answer.SetResult("Kissa Mori end titles");
+            Assert.That((await regenerating).Title, Is.EqualTo("Mine"));
+            bridge.OnGenerateTextAsync = _ => Task.FromResult(" \n");
+            Assert.That(async () => await runtime.RegenerateTitleAsync(project, thread.Id, provider), Throws.InvalidOperationException);
+            Assert.That((await runtime.ListThreadsAsync(project)).Single().Title, Is.EqualTo("Mine"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ATurnThatEndsWhileTheLimitsAreReadHasTheLastWord()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-limits-");
@@ -1578,6 +1687,7 @@ public sealed class AgentRuntimeManagerTests
         public Func<AgentTurnRequest, Action<AgentTimelineEvent>, bool>? OnSteer { get; set; }
         public Func<IReadOnlyList<AgentModelDescriptor>>? OnListModels { get; set; }
         public Func<AgentUsageLimitRequest, Task<IReadOnlyList<AgentUsageLimit>>>? OnReadUsageLimitsAsync { get; set; }
+        public Func<AgentTextRequest, Task<string>>? OnGenerateTextAsync { get; set; }
         public Func<Guid, Guid, string, AgentBackgroundStopResult>? OnStopTask { get; set; }
         public Func<string?, string?, Task>? OnSetModelAsync { get; set; }
         public int Opened { get; private set; }
@@ -1606,6 +1716,9 @@ public sealed class AgentRuntimeManagerTests
         public Task<IReadOnlyList<AgentUsageLimit>> ReadUsageLimitsAsync(
             AgentUsageLimitRequest request, CancellationToken cancellationToken = default)
             => OnReadUsageLimitsAsync?.Invoke(request) ?? Task.FromResult<IReadOnlyList<AgentUsageLimit>>([]);
+
+        public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
+            => OnGenerateTextAsync?.Invoke(request) ?? Task.FromResult("");
 
         public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
         {

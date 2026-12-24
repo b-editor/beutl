@@ -554,6 +554,47 @@ public sealed class AgentThreadStoreTests
     }
 
     [Test]
+    public async Task AutomaticTitleMarkLastsWhileTheThreadGoesOnInItsFirstSession()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-automatic-titles-");
+        try
+        {
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var store = new AgentThreadStore(directory.FullName);
+            var turns = new[] { Guid.NewGuid(), Guid.NewGuid() };
+            async Task<AgentThreadMetadata> StartAsync()
+            {
+                var thread = await store.CreateAsync(project, "claude", "First line", AgentPermissionMode.Auto, hasAutomaticTitle: true);
+                foreach (Guid turn in turns)
+                    await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, "Hi"));
+                return thread;
+            }
+
+            var thread = await StartAsync();
+            string index = Path.Combine(store.ProjectDirectory(project), "index.json");
+            Assert.That(JsonNode.Parse(await File.ReadAllTextAsync(index))![0]!["hasAutomaticTitle"]?.GetValue<bool>(), Is.True);
+            Assert.That((await store.SetModelAsync(project, thread.Id, "haiku", null, CancellationToken.None)).Thread.HasAutomaticTitle, Is.True);
+            Assert.That((await store.ForkThreadAsync(project, thread.Id, null, "First line (fork)")).HasAutomaticTitle, Is.False);
+            // Going back to the first message begins the conversation anew, and to a later one goes on with it.
+            Assert.That((await store.RewindTurnAsync(project, thread.Id, turns[1])).Thread.HasAutomaticTitle, Is.False);
+            var restarted = await StartAsync();
+            Assert.That((await store.RewindTurnAsync(project, restarted.Id, turns[0])).Thread.HasAutomaticTitle, Is.True);
+            var moved = await StartAsync();
+            Assert.That((await store.SetProviderAsync(project, moved.Id, "codex", null, null)).Thread.HasAutomaticTitle, Is.False);
+            var cleared = await StartAsync();
+            var marker = new AgentContextCleared(cleared.Id, null, DateTimeOffset.UtcNow);
+            Assert.That((await store.ResetContextAsync(project, marker, false, CancellationToken.None)).HasAutomaticTitle, Is.False);
+            var renamed = await StartAsync();
+            Assert.That((await store.RenameAsync(project, renamed.Id, "Mine")).HasAutomaticTitle, Is.False);
+            Assert.That(await File.ReadAllTextAsync(index), Does.Not.Contain("\"hasAutomaticTitle\":false").And.Not.Contain("\"hasAutomaticTitle\": false"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ReloadsTimelineAndSessionSeparatelyForEachProject()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-store-");
