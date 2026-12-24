@@ -3,6 +3,7 @@
         xmlns:acr="using:Avalonia.Controls.Recycling"
         xmlns:converters="using:Dock.Avalonia.Converters"
         xmlns:core="using:Dock.Model.Core"
+        xmlns:ctrls="using:Beutl.Controls"
         xmlns:dmc="using:Dock.Model.Controls"
         xmlns:dockVm="using:Beutl.ViewModels.Dock"
         xmlns:icons="using:FluentIcons.Avalonia.Fluent"
@@ -165,9 +166,311 @@
                 </ControlTemplate>
             </Setter>
 
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <local:ToolTabsPanel />
+                </ItemsPanelTemplate>
+            </Setter>
+
             <Style Selector="^:singleitem /template/ ItemsPresenter#PART_ItemsPresenter">
                 <Setter Property="IsVisible" Value="True" />
             </Style>
+        </ControlTheme>
+
+        <!--  Dock's template (ProportionalDockControl.axaml), with panes that take their places over time: see DockPane.  -->
+        <ControlTheme x:Key="{x:Type ProportionalDockControl}"
+                      x:DataType="dmc:IProportionalDock"
+                      BasedOn="{StaticResource {x:Type ProportionalDockControl}}"
+                      TargetType="ProportionalDockControl">
+            <Setter Property="ClipToBounds" Value="False" />
+            <Setter Property="Template">
+                <ControlTemplate x:CompileBindings="True">
+                    <DockableControl TrackingMode="Visible">
+                        <local:DockPanesControl Name="PART_ItemsControl"
+                                                Classes="ProportionalStackPanel"
+                                                ItemsSource="{Binding VisibleDockables}">
+                            <ItemsControl.Styles>
+                                <Style Selector="ItemsControl.ProportionalStackPanel > ContentPresenter" x:DataType="core:IDockable">
+                                    <Setter Property="(ProportionalStackPanel.Proportion)" Value="{Binding Proportion, Mode=TwoWay}" />
+                                    <Setter Property="(ProportionalStackPanel.CollapsedProportion)" Value="{Binding CollapsedProportion, Mode=TwoWay}" />
+                                    <Setter Property="(ProportionalStackPanel.IsCollapsed)">
+                                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                            <Binding Path="IsCollapsable" />
+                                            <Binding Path="IsEmpty" />
+                                        </MultiBinding>
+                                    </Setter>
+                                    <Setter Property="MinWidth" Value="{Binding MinWidth}" />
+                                    <Setter Property="MaxWidth" Value="{Binding MaxWidth}" />
+                                    <Setter Property="MinHeight" Value="{Binding MinHeight}" />
+                                    <Setter Property="MaxHeight" Value="{Binding MaxHeight}" />
+                                </Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <ProportionalStackPanel Background="Transparent"
+                                                            DockProperties.IsDropArea="True"
+                                                            Orientation="{Binding Orientation, Converter={x:Static converters:OrientationConverter.Instance}}" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </local:DockPanesControl>
+                    </DockableControl>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <!--  Dock's targets (DockTarget.axaml, GlobalDockTarget.axaml), with one highlight that goes from zone to zone.  -->
+        <ControlTheme x:Key="{x:Type DockTarget}"
+                      BasedOn="{StaticResource {x:Type DockTarget}}"
+                      TargetType="DockTarget">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <Grid x:Name="PART_IndicatorGrid"
+                              ColumnDefinitions="*,*"
+                              RowDefinitions="*,*">
+                            <local:DropZone x:Name="PART_TopIndicator"
+                                            Grid.ColumnSpan="2"
+                                            DockProperties.IndicatorDockOperation="Top"
+                                            IsVisible="{TemplateBinding ShowVerticalTargets}" />
+                            <local:DropZone x:Name="PART_BottomIndicator"
+                                            Grid.Row="1"
+                                            Grid.ColumnSpan="2"
+                                            DockProperties.IndicatorDockOperation="Bottom"
+                                            IsVisible="{TemplateBinding ShowVerticalTargets}" />
+                            <local:DropZone x:Name="PART_LeftIndicator"
+                                            Grid.RowSpan="2"
+                                            DockProperties.IndicatorDockOperation="Left"
+                                            IsVisible="{TemplateBinding ShowHorizontalTargets}" />
+                            <local:DropZone x:Name="PART_RightIndicator"
+                                            Grid.RowSpan="2"
+                                            Grid.Column="1"
+                                            DockProperties.IndicatorDockOperation="Right"
+                                            IsVisible="{TemplateBinding ShowHorizontalTargets}" />
+                            <local:DropZone x:Name="PART_CenterIndicator"
+                                            Grid.RowSpan="2"
+                                            Grid.ColumnSpan="2"
+                                            DockProperties.IndicatorDockOperation="Fill" />
+                        </Grid>
+                        <local:DropHighlight>
+                            <Border Background="{DynamicResource DockTargetIndicatorBrush}" Opacity="0.5" />
+                        </local:DropHighlight>
+                        <Panel x:Name="PART_SelectorPanel">
+                            <Grid x:Name="PART_SelectorGrid"
+                                  ColumnDefinitions="*,*,*"
+                                  RowDefinitions="*,*,*">
+                                <Image x:Name="PART_TopSelector"
+                                       Grid.Column="1"
+                                       DockProperties.IndicatorDockOperation="Top"
+                                       IsVisible="{TemplateBinding ShowVerticalTargets}" />
+                                <Image x:Name="PART_BottomSelector"
+                                       Grid.Row="2"
+                                       Grid.Column="1"
+                                       DockProperties.IndicatorDockOperation="Bottom"
+                                       IsVisible="{TemplateBinding ShowVerticalTargets}" />
+                                <Image x:Name="PART_LeftSelector"
+                                       Grid.Row="1"
+                                       DockProperties.IndicatorDockOperation="Left"
+                                       IsVisible="{TemplateBinding ShowHorizontalTargets}" />
+                                <Image x:Name="PART_RightSelector"
+                                       Grid.Row="1"
+                                       Grid.Column="2"
+                                       DockProperties.IndicatorDockOperation="Right"
+                                       IsVisible="{TemplateBinding ShowHorizontalTargets}" />
+                                <Image x:Name="PART_CenterSelector"
+                                       Grid.Row="1"
+                                       Grid.Column="1"
+                                       DockProperties.IndicatorDockOperation="Fill" />
+                            </Grid>
+                        </Panel>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^ /template/ local|DropZone">
+                <Setter Property="Opacity" Value="0" />
+            </Style>
+            <Style Selector="^ /template/ Image">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Easing="0,0 0,1"
+                                          Property="Opacity"
+                                          Duration="00:00:00.083" />
+                    </Transitions>
+                </Setter>
+            </Style>
+        </ControlTheme>
+
+        <ControlTheme x:Key="{x:Type GlobalDockTarget}"
+                      BasedOn="{StaticResource {x:Type GlobalDockTarget}}"
+                      TargetType="GlobalDockTarget">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Panel>
+                        <ProportionalStackPanel Orientation="Horizontal">
+                            <local:DropZone x:Name="PART_LeftIndicator"
+                                            DockProperties.IndicatorDockOperation="Left"
+                                            ProportionalStackPanel.Proportion="{x:Static DockSettings.GlobalDockingProportion}" />
+                            <Border />
+                            <local:DropZone x:Name="PART_RightIndicator"
+                                            DockProperties.IndicatorDockOperation="Right"
+                                            ProportionalStackPanel.Proportion="{x:Static DockSettings.GlobalDockingProportion}" />
+                        </ProportionalStackPanel>
+                        <ProportionalStackPanel Orientation="Vertical">
+                            <local:DropZone x:Name="PART_TopIndicator"
+                                            DockProperties.IndicatorDockOperation="Top"
+                                            ProportionalStackPanel.Proportion="{x:Static DockSettings.GlobalDockingProportion}" />
+                            <Border />
+                            <local:DropZone x:Name="PART_BottomIndicator"
+                                            DockProperties.IndicatorDockOperation="Bottom"
+                                            ProportionalStackPanel.Proportion="{x:Static DockSettings.GlobalDockingProportion}" />
+                        </ProportionalStackPanel>
+                        <local:DropHighlight>
+                            <Border Background="{DynamicResource DockTargetIndicatorBrush}" Opacity="0.5" />
+                        </local:DropHighlight>
+                        <Panel x:Name="PART_SelectorPanel">
+                            <Image x:Name="PART_TopSelector"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Top"
+                                   Classes="selector"
+                                   DockProperties.IndicatorDockOperation="Top" />
+                            <Image x:Name="PART_BottomSelector"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Bottom"
+                                   Classes="selector"
+                                   DockProperties.IndicatorDockOperation="Bottom" />
+                            <Image x:Name="PART_LeftSelector"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Classes="selector"
+                                   DockProperties.IndicatorDockOperation="Left" />
+                            <Image x:Name="PART_RightSelector"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center"
+                                   Classes="selector"
+                                   DockProperties.IndicatorDockOperation="Right" />
+                        </Panel>
+                    </Panel>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^ /template/ local|DropZone">
+                <Setter Property="Opacity" Value="0" />
+            </Style>
+            <Style Selector="^ /template/ Image">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Easing="0,0 0,1"
+                                          Property="Opacity"
+                                          Duration="00:00:00.083" />
+                    </Transitions>
+                </Setter>
+            </Style>
+        </ControlTheme>
+
+        <!--  Dock's template (RootDockControl.axaml), with edge strips that open for the first tool that hides there.  -->
+        <ControlTheme x:Key="{x:Type RootDockControl}"
+                      x:DataType="dmc:IRootDock"
+                      BasedOn="{StaticResource {x:Type RootDockControl}}"
+                      TargetType="RootDockControl">
+            <Setter Property="Template">
+                <ControlTemplate x:CompileBindings="True">
+                    <DockableControl TrackingMode="Visible">
+                        <DockPanel Background="Transparent" DockProperties.IsDropArea="False">
+                            <ctrls:RevealHost DockPanel.Dock="Left"
+                                              IsOpen="{Binding !!LeftPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
+                                              From="Left"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                <ctrls:RevealHost.ChildTemplate>
+                                    <Template>
+                                        <ToolPinnedControl ItemsSource="{Binding LeftPinnedDockables}" Orientation="Vertical" />
+                                    </Template>
+                                </ctrls:RevealHost.ChildTemplate>
+                            </ctrls:RevealHost>
+                            <ctrls:RevealHost DockPanel.Dock="Right"
+                                              IsOpen="{Binding !!RightPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
+                                              From="Right"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                <ctrls:RevealHost.ChildTemplate>
+                                    <Template>
+                                        <ToolPinnedControl ItemsSource="{Binding RightPinnedDockables}" Orientation="Vertical" />
+                                    </Template>
+                                </ctrls:RevealHost.ChildTemplate>
+                            </ctrls:RevealHost>
+                            <ctrls:RevealHost DockPanel.Dock="Top"
+                                              IsOpen="{Binding !!TopPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
+                                              From="Top"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                <ctrls:RevealHost.ChildTemplate>
+                                    <Template>
+                                        <ToolPinnedControl ItemsSource="{Binding TopPinnedDockables}" Orientation="Horizontal" />
+                                    </Template>
+                                </ctrls:RevealHost.ChildTemplate>
+                            </ctrls:RevealHost>
+                            <ctrls:RevealHost DockPanel.Dock="Bottom"
+                                              IsOpen="{Binding !!BottomPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
+                                              From="Bottom"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
+                                <ctrls:RevealHost.ChildTemplate>
+                                    <Template>
+                                        <ToolPinnedControl ItemsSource="{Binding BottomPinnedDockables}" Orientation="Horizontal" />
+                                    </Template>
+                                </ctrls:RevealHost.ChildTemplate>
+                            </ctrls:RevealHost>
+                            <PinnedDockHostPanel PinnedDockAlignment="{Binding PinnedDock?.Alignment, TargetNullValue={x:Static core:Alignment.Unset}, FallbackValue={x:Static core:Alignment.Unset}}" PinnedDockDisplayMode="{Binding PinnedDockDisplayMode}">
+                                <DeferredContentControl Name="PART_MainContent" Content="{Binding ActiveDockable}" />
+                                <PinnedDockControl />
+                            </PinnedDockHostPanel>
+                        </DockPanel>
+                    </DockableControl>
+                </ControlTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <ControlTheme x:Key="{x:Type ToolPinnedControl}"
+                      x:DataType="dmc:IRootDock"
+                      BasedOn="{StaticResource {x:Type ToolPinnedControl}}"
+                      TargetType="ToolPinnedControl">
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <local:ToolTabsPanel x:CompileBindings="True"
+                                         DockProperties.IsDropArea="True"
+                                         Orientation="{Binding $parent[ToolPinnedControl].Orientation}" />
+                </ItemsPanelTemplate>
+            </Setter>
+        </ControlTheme>
+
+        <!--  Dock's template (PinnedDockControl.axaml), in which the tool slides out from its edge.  -->
+        <ControlTheme x:Key="{x:Type PinnedDockControl}"
+                      x:DataType="dmc:IRootDock"
+                      BasedOn="{StaticResource {x:Type PinnedDockControl}}"
+                      TargetType="PinnedDockControl">
+            <Setter Property="Template">
+                <ControlTemplate x:CompileBindings="True">
+                    <local:PinnedDockSlide>
+                        <Grid Name="PART_PinnedDockGrid" IsVisible="{Binding !!PinnedDock?.VisibleDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}">
+                            <DeferredContentControl Name="PART_PinnedDock" Content="{Binding PinnedDock}">
+                                <DeferredContentControl.Styles>
+                                    <Style Selector="ToolDockControl">
+                                        <Setter Property="Background">
+                                            <MultiBinding Converter="{x:Static EitherNotNullConverter.Instance}">
+                                                <Binding Path="$parent[Window].Background" />
+                                                <Binding Path="$parent[Window].TransparencyBackgroundFallback" />
+                                            </MultiBinding>
+                                        </Setter>
+                                    </Style>
+                                    <Style Selector="ToolControl">
+                                        <Setter Property="IsHitTestVisible" Value="{Binding !$parent[DockControl].IsDraggingDock}" />
+                                    </Style>
+                                </DeferredContentControl.Styles>
+                            </DeferredContentControl>
+                            <GridSplitter Name="PART_PinnedDockSplitter"
+                                          Grid.Row="1"
+                                          Grid.Column="1"
+                                          Background="{Binding $parent[Window].Background, TargetNullValue={x:Static Brushes.Transparent}}" />
+                        </Grid>
+                    </local:PinnedDockSlide>
+                </ControlTemplate>
+            </Setter>
         </ControlTheme>
 
         <ControlTheme x:Key="{x:Type ToolControl}"
@@ -382,10 +685,12 @@
                                RenderTransform="scale(1)">
                         <Rectangle.Transitions>
                             <Transitions>
-                                <BrushTransition Property="Fill" Duration="00:00:00.100" />
+                                <BrushTransition Easing="0,0 0,1"
+                                                 Property="Fill"
+                                                 Duration="00:00:00.083" />
                                 <TransformOperationsTransition Easing="0,0 0,1"
                                                                Property="RenderTransform"
-                                                               Duration="00:00:00.120" />
+                                                               Duration="00:00:00.083" />
                             </Transitions>
                         </Rectangle.Transitions>
                     </Rectangle>
@@ -506,6 +811,10 @@
         </Style.Animations>
     </Style>
 
+    <Style Selector="Border.toolTabUnderline">
+        <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+
     <!--  Tab item states  -->
     <Style Selector="ToolTabStripItem" x:CompileBindings="True" x:DataType="core:IDockable">
         <Setter Property="Background" Value="Transparent" />
@@ -547,9 +856,10 @@
             </Style>
         </Style>
 
+        <!--  The accent line in the room of the border is ToolTabsPanel's, which slides it from tab to tab.  -->
         <Style Selector="^:selected">
             <Setter Property="Background" Value="{DynamicResource DockSurfacePanelBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0,0,0,2" />
             <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondary}" />
@@ -558,10 +868,15 @@
 
         <Style Selector="^:selected:pointerover">
             <Setter Property="Background" Value="{DynamicResource DockTabHoverBackgroundBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Style Selector="^ /template/ ContentPresenter#PART_HeaderPresenter, ^ /template/ ContentPresenter#PART_IconPresenter">
                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimary}" />
             </Style>
+        </Style>
+
+        <!--  A tab that is dragged, or slides into its place after that, covers the ones it passes. The hover fill does not.  -->
+        <Style Selector="^:dragging, ^.settling">
+            <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorTertiaryBrush}" />
         </Style>
 
         <Style Selector="^ /template/ Border">

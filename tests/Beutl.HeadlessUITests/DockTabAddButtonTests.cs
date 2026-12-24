@@ -153,7 +153,7 @@ public class DockTabAddButtonTests
                 }
             }
 
-            HeadlessTestHelpers.Render();
+            FrameClock.SkipMotion(window);
 
             Assert.Multiple(() =>
             {

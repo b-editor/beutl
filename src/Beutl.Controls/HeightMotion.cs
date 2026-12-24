@@ -14,6 +14,9 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
 
     public bool IsMoving { get; private set; }
 
+    // How many times as fast as others the height goes.
+    public double Pace { get; set; } = 1;
+
     // Where the height is, before it is rounded.
     public double Value => _height.Value;
 
@@ -68,7 +71,7 @@ internal sealed class HeightMotion(Layoutable owner, Action? arrived = null)
         _awaitsFrame = false;
         if (!IsMoving) return;
 
-        bool isThere = _lastFrame is { } last && _height.Step(_target, now - last);
+        bool isThere = _lastFrame is { } last && _height.Step(_target, (now - last) * Pace);
         _lastFrame = now;
         if (isThere)
         {

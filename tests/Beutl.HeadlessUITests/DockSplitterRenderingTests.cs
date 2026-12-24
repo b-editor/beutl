@@ -55,7 +55,7 @@ public class DockSplitterRenderingTests
             HeadlessTestHelpers.Render(3);
 
             factory.RemoveDockable(inspectorTool, collapse: false);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
             HeadlessCapture.SaveIfRequested(window, nameof(DockSplitterRenderingTests), $"{orientation}-empty");
 
             ProportionalStackPanelSplitter innerControl = Divider(innerDivider);
@@ -99,7 +99,7 @@ public class DockSplitterRenderingTests
 
             factory.AddDockable(inspector, inspectorTool);
             factory.SetActiveDockable(inspectorTool);
-            HeadlessTestHelpers.Render(3);
+            FrameClock.SkipMotion(window);
             window.MouseMove(BoundsInWindow(innerControl).Center);
             HeadlessTestHelpers.Settle();
             Assert.That(innerControl.IsPointerOver, Is.True);

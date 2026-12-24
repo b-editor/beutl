@@ -34,6 +34,10 @@ public sealed partial class RevealHost : HeightMotionHost
     [GeneratedStyledProperty(DefaultValue = Dock.Top)]
     public partial Dock From { get; set; }
 
+    // How many times as fast as others it opens and closes, for one that is to keep step with something brisker beside it.
+    [GeneratedStyledProperty(DefaultValue = 1d)]
+    public partial double Pace { get; set; }
+
     // Builds the child when the host opens, for one that costs something while nobody sees it. It goes when the host has
     // closed.
     [GeneratedStyledProperty]
@@ -56,6 +60,10 @@ public sealed partial class RevealHost : HeightMotionHost
         else if (change.Property == ChildTemplateProperty)
         {
             UpdateChild();
+        }
+        else if (change.Property == PaceProperty)
+        {
+            Motion.Pace = Pace;
         }
     }
 
