@@ -30,7 +30,7 @@ public partial class BeutlApiApplication
                 if (NativeProofHandler.CurrentAuthentication is { DpopPrivateKey: { } privateKey } authentication)
                 {
                     socket.Options.SetRequestHeader("DPoP",
-                        NativeProofKey.Sign(privateKey, HttpMethod.Get, https, authentication.Token));
+                        await NativeProofKey.SignAsync(privateKey, HttpMethod.Get, https, authentication.Token, token).ConfigureAwait(false));
                 }
                 socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
                 socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(15);

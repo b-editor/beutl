@@ -46,9 +46,11 @@ public partial class BeutlApiApplication
         AuthenticatedUser user = await RunInteractiveAuthenticationAsync(async authenticationToken =>
         {
             string continueUri = $"http://127.0.0.1:{LoopbackAuthorizationListener.GetRandomUnusedPort()}/__/auth/handler/";
-            NativeAuthorization authorization = NativeOAuthClient.CreateAuthorization(BaseUrl, continueUri);
             using HttpListener listener = LoopbackAuthorizationListener.StartListener(continueUri);
             activity?.AddEvent(new("Started_Listener"));
+            // On another thread, as making the key can take this computer's chip a moment.
+            NativeAuthorization authorization = await Task.Run(
+                () => NativeOAuthClient.CreateAuthorization(BaseUrl, continueUri), authenticationToken);
 
             string uri = createSignInUri(authorization.Uri.AbsoluteUri);
 
@@ -61,6 +63,8 @@ public partial class BeutlApiApplication
             activity?.AddEvent(new("Done_CodeToJwtAsync"));
 
             ProfileResponse profileResponse = await NativeOAuthClient.GetProfileAsync(_httpClient, authResponse, authenticationToken);
+            // The system may ask the user before it encrypts the new key. Saving happens under a lock, so it is asked here.
+            await Task.Run(() => _deviceKeys.Protect(authorization.PrivateKey), authenticationToken).WaitAsync(authenticationToken);
             var profile = new Profile(profileResponse, this);
             return new AuthenticatedUser(profile, authResponse, this, DateTime.UtcNow);
         }, token);

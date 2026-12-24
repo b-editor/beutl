@@ -1,4 +1,5 @@
 ﻿using Avalonia.Headless;
+using Beutl.Api.Services.KeyProtection;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -10,6 +11,8 @@ public sealed class AssemblySetUp
     public async Task SetUp()
     {
         BeutlHomeIsolation.Begin("beutl-shell-e2e");
+        DeviceKeyProtector.Default = new DeviceKeyProtector(cipher: null);
+        ChipKeys.Default = null;
         // Plain NUnit tests can construct services that access Dispatcher.UIThread.
         // Initialize the shared headless application before any such test can pin
         // that singleton to NullDispatcherImpl (which cannot run PushFrame).

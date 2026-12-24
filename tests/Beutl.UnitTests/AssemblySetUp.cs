@@ -1,4 +1,5 @@
-﻿using Beutl.Configuration;
+﻿using Beutl.Api.Services.KeyProtection;
+using Beutl.Configuration;
 using Beutl.Graphics.Rendering.Requests;
 using Beutl.Logging;
 using Beutl.Testing.Headless;
@@ -19,6 +20,8 @@ public sealed class AssemblySetUp
         RenderPlanExecutionCrossCheck.IsEnabled = true;
 
         string home = BeutlHomeIsolation.Begin("beutl-unit");
+        DeviceKeyProtector.Default = new DeviceKeyProtector(cipher: null);
+        ChipKeys.Default = null;
 
         Assert.That(
             GlobalConfiguration.DefaultFilePath,

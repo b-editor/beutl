@@ -47,7 +47,7 @@ public partial class BeutlApiApplication
         }
     }
 
-    private static void PersistAuthenticatedUser(AuthenticatedUser user)
+    private void PersistAuthenticatedUser(AuthenticatedUser user)
     {
         (AuthResponse response, DateTime _) = user.GetAuthenticationState();
         string fileName = UserFilePath;
@@ -62,7 +62,7 @@ public partial class BeutlApiApplication
             {
                 ["token"] = response.Token,
                 ["refresh_token"] = response.RefreshToken,
-                ["dpop_private_key"] = response.DpopPrivateKey,
+                ["dpop_private_key"] = response.DpopPrivateKey is { } key ? _deviceKeys.Protect(key) : null,
                 ["expiration"] = response.Expiration,
                 ["profile"] = JsonSerializer.SerializeToNode(user.Profile.Response.Value),
             };
@@ -126,6 +126,7 @@ public partial class BeutlApiApplication
         }
     }
 
+    // Null when nobody is saved. Throws DeviceKeyUnavailableException when the system does not give the saved key back.
     public async ValueTask<AuthenticatedUser?> ReadUserAsync(CancellationToken cancellationToken)
     {
         using CancellationTokenSource lifetimeCts = CreateLifetimeLinkedTokenSource(cancellationToken);
@@ -143,6 +144,7 @@ public partial class BeutlApiApplication
                 ProfileResponse? profile = JsonSerializer.Deserialize<ProfileResponse>(node["profile"]);
                 string? persistedToken = (string?)node["token"];
                 string? refreshToken = (string?)node["refresh_token"];
+                string? savedKey = (string?)node["dpop_private_key"];
                 var expiration = (DateTime?)node["expiration"];
 
                 if (profile != null
@@ -150,6 +152,10 @@ public partial class BeutlApiApplication
                     && refreshToken != null
                     && expiration.HasValue)
                 {
+                    // On another thread, and without waiting for it at shutdown, as the system may be asking the user.
+                    string? privateKey = savedKey is null
+                        ? null
+                        : await Task.Run(() => _deviceKeys.Unprotect(savedKey), token).WaitAsync(token);
                     return new AuthenticatedUser(
                         new Profile(profile, this),
                         new AuthResponse
@@ -157,7 +163,7 @@ public partial class BeutlApiApplication
                             Expiration = expiration.Value,
                             RefreshToken = refreshToken,
                             Token = persistedToken,
-                            DpopPrivateKey = (string?)node["dpop_private_key"],
+                            DpopPrivateKey = privateKey,
                         },
                         this,
                         lastWriteTime);

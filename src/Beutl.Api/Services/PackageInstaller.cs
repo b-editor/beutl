@@ -636,9 +636,13 @@ public partial class PackageInstaller : IBeutlApiResource, IAsyncDisposable
             {
                 await user.RefreshAsync(cancellationToken).ConfigureAwait(false);
                 var authentication = user.GetAuthenticationState().Response;
+                // This can fail, and the request then goes without the token, which the server refuses without a proof.
+                string? proof = authentication.DpopPrivateKey is { } privateKey
+                    ? await NativeProofKey.SignAsync(privateKey, request.Method, downloadUri, authentication.Token, cancellationToken).ConfigureAwait(false)
+                    : null;
                 request.Headers.Authorization = new AuthenticationHeaderValue(authentication.AuthorizationScheme, authentication.Token);
-                if (authentication.DpopPrivateKey is { } privateKey)
-                    request.Headers.TryAddWithoutValidation("DPoP", NativeProofKey.Sign(privateKey, request.Method, downloadUri, authentication.Token));
+                if (proof is not null)
+                    request.Headers.TryAddWithoutValidation("DPoP", proof);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

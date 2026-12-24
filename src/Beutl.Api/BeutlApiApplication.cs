@@ -8,6 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 using Beutl.Api.Clients;
 using Beutl.Api.Objects;
 using Beutl.Api.Services;
+using Beutl.Api.Services.KeyProtection;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Logging;
@@ -48,6 +49,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
     private readonly IServiceProvider _extensionServices;
     private readonly Func<HttpClient> _packageInstallerHttpClientFactory;
     private readonly Action<AuthenticatedUser> _persistAuthenticatedUser;
+    private readonly DeviceKeyProtector _deviceKeys;
     private readonly ReactivePropertySlim<AuthenticatedUser?> _authenticatedUser = new();
     private readonly SynchronizedReadOnlyReactiveProperty<AuthenticatedUser?> _readOnlyAuthenticatedUser;
     private readonly Dictionary<Type, Lazy<object>> _services = [];
@@ -113,7 +115,8 @@ public partial class BeutlApiApplication : IAsyncDisposable
         UpdateConfig updateConfig,
         Func<HttpClient> packageInstallerHttpClientFactory,
         Action<AuthenticatedUser>? persistAuthenticatedUser = null,
-        IServiceProvider? services = null)
+        IServiceProvider? services = null,
+        DeviceKeyProtector? deviceKeys = null)
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(extensionProvider);
@@ -132,6 +135,7 @@ public partial class BeutlApiApplication : IAsyncDisposable
         _extensionServices = services ?? new EmptyServiceProvider();
         _packageInstallerHttpClientFactory = packageInstallerHttpClientFactory;
         _persistAuthenticatedUser = persistAuthenticatedUser ?? PersistAuthenticatedUser;
+        _deviceKeys = deviceKeys ?? DeviceKeyProtector.Default;
         _authenticationSubscription = _authenticatedUser.Subscribe(HandleAuthenticatedUserChanged);
         _readOnlyAuthenticatedUser = new SynchronizedReadOnlyReactiveProperty<AuthenticatedUser?>(_authenticatedUser);
         _httpClient.BaseAddress = new Uri(BaseUrl);
