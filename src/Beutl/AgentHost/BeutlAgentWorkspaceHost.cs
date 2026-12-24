@@ -165,12 +165,12 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         }
         finally
         {
-            var edited = await Dispatcher.UIThread.InvokeAsync(() => endpoint.TurnHistory.Finish(turn));
+            var (edited, scenes) = await Dispatcher.UIThread.InvokeAsync(() => (endpoint.TurnHistory.Finish(turn), turn.CaptureScenes()));
             int count = edited.Sum(edit => edit.Count);
             if (count > 0)
             {
                 var entry = new AgentTurnHistoryRecorded(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, count,
-                    turn.Changes.ToArray(), [.. edited.Select(edit => new AgentTurnSceneEdits(edit.Scene, edit.Count))]);
+                    turn.Changes.ToArray(), await DescribeEditsAsync(request.TurnId, edited, scenes));
                 try
                 {
                     await runtime.RecordTurnHistoryAsync(projectPath, entry);

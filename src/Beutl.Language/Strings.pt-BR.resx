@@ -2819,6 +2819,9 @@ Resolva os conflitos com uma ferramenta Git externa antes de editar. O projeto p
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Personalizado</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Ativado</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Elemento</value>
   </data>

@@ -1,7 +1,9 @@
 ﻿using Beutl.AgentHost;
 using Beutl.Agents;
 using Beutl.Configuration;
+using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
 
@@ -35,6 +37,22 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
     public BeutlAgentWorkspaceHost Host { get; }
 
     public AgentTabTestBridge Bridge { get; } = new();
+
+    // What the agent's tools do to the scene in the turn that the request began, each edit as a transaction of its own.
+    public Task EditAsync(AgentTurnRequest request, EditViewModel editor, params Action[] edits)
+        => _endpoint.TurnHistory.RunRequestAsync(request.ThreadId, async () =>
+        {
+            var binding = new EditViewModelLiveBinding(editor);
+            using var origin = HistoryOriginScope.Enter(HistoryOrigin.ForAgentTurn(request.ThreadId, AgentTurnHistoryTracker.RequestTurn?.Id));
+            foreach (Action edit in edits)
+            {
+                await binding.ExecuteHistoryMutationAsync(static _ => false, history =>
+                {
+                    history.ExecuteInTransaction(edit, "Agent edit");
+                    return true;
+                });
+            }
+        });
 
     public async ValueTask DisposeAsync()
     {

@@ -166,6 +166,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>Bu turdaki sahne düzenlemeleri: {0} ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>Bu tur: {0} öge, {1} değişiklik</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>Bu tur: {0} öge, {1} değişiklik ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>Git</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1}</value>
   </data>

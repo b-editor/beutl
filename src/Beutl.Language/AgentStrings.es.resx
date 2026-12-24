@@ -62,6 +62,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>Ediciones de la escena en este turno: {0} ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>Este turno: {0} elementos, {1} cambios</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>Este turno: {0} elementos, {1} cambios ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>Ir</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0}: {1}</value>
   </data>

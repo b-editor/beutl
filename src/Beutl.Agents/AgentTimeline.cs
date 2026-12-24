@@ -237,8 +237,30 @@ public sealed record AgentTurnFailed(Guid ThreadId, Guid? TurnId, DateTimeOffset
 public sealed record AgentTurnCancelled(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
-// The edits a turn left in one scene's history: a turn can edit any scene, of any open project.
-public sealed record AgentTurnSceneEdits(string Scene, int TransactionCount);
+// The edits a turn left in one scene's history: a turn can edit any scene, of any open project. Changes are to the scene itself,
+// and Elements to what is on its timeline, as they came out in the end; earlier versions recorded neither. They are for people
+// to read, in the language that Beutl was in, and are only the first of many, which ElementCount and ChangeCount count.
+public sealed record AgentTurnSceneEdits(
+    string Scene, int TransactionCount, string? SceneId = null,
+    IReadOnlyList<AgentSceneChange>? Changes = null, IReadOnlyList<AgentElementChanges>? Elements = null,
+    int? ElementCount = null, int? ChangeCount = null);
+
+public enum AgentElementStatus { Changed, Added, Removed }
+
+// Where the element is on the timeline, or was before it was removed, in seconds.
+public sealed record AgentElementChanges(
+    string ElementId, string Name, AgentElementStatus Status, double StartSeconds, double DurationSeconds, int Layer,
+    IReadOnlyList<AgentSceneChange> Changes);
+
+// Kind is a ProjectChangeKind of Beutl.Editor, whose title, path and values these are. ObjectIds lead from the element to the
+// object whose Property changed. Count is more than 1 where many changes alike are told as one.
+public sealed record AgentSceneChange(
+    string Kind, string Title, string? Path = null, AgentSceneValue? OldValue = null, AgentSceneValue? NewValue = null,
+    double? TimeSeconds = null, IReadOnlyList<string>? ObjectIds = null, string? Property = null, string? KeyFrameId = null,
+    string? MarkerId = null, int Count = 1);
+
+// Color or Seconds stand beside the text of a value that is one.
+public sealed record AgentSceneValue(string Text, string? Color = null, double? Seconds = null);
 
 public sealed record AgentTurnHistoryRecorded(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, int TransactionCount, IReadOnlyList<string>? Changes = null,

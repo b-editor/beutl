@@ -97,6 +97,11 @@ public partial class EditViewModel : ISceneLocator
         {
             RevealProperties(location, element);
         }
+        else if (options.HasFlag(SceneLocateOptions.RevealVisibleProperties)
+                 && (location.PropertyOwner ?? location.TargetObject) is { } target)
+        {
+            RevealElementProperty(element, target, location.PropertyName, toFront: false);
+        }
     }
 
     private void LocateWithoutElement(SceneLocation location, SceneLocateOptions options, IEditorClock clock)
@@ -153,13 +158,14 @@ public partial class EditViewModel : ISceneLocator
             RevealElementProperty(element, target, location.PropertyName);
     }
 
-    internal void RevealElementProperty(Element element, CoreObject target, string? propertyName)
+    internal void RevealElementProperty(Element element, CoreObject target, string? propertyName, bool toFront = true)
     {
         // Selecting the element also opens or retargets its property tab, including when it was closed.
         if (FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element) is not { } properties)
             return;
 
-        OpenToolTab(properties);
+        if (toFront)
+            OpenToolTab(properties);
         Dispatcher.UIThread.Post(() =>
         {
             if (!IsDisposingOrDisposed && properties.Element.Value == element)

@@ -91,6 +91,16 @@ internal sealed class AgentImagePreview : IDisposable
             () => Decode(Open, MaxToolImageBytes));
     }
 
+    // Of an encoded picture that Beutl drew.
+    public static AgentImagePreview? FromData(byte[] data, string caption)
+    {
+        Stream Open() => new MemoryStream(data, writable: false);
+        return Validate(Open, MaxToolImageBytes)
+            ? new AgentImagePreview(() => Decode(Open, MaxToolImageBytes, MaxToolThumbnailWidth * 2, MaxToolThumbnailHeight * 2), caption,
+                path: null, () => Decode(Open, MaxToolImageBytes))
+            : null;
+    }
+
     private static bool Validate(Func<Stream?> open, long maxBytes)
     {
         try

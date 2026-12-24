@@ -2819,6 +2819,9 @@ Düzenlemeden önce çakışmaları harici bir Git aracıyla çözün. Proje do�
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Özel</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Etkin</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Öğe</value>
   </data>

@@ -62,6 +62,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>本轮场景编辑：{0} 项（{1}）</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>本轮更改：{0} 个元素，{1} 处</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>本轮更改：{0} 个元素，{1} 处（{2}）</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>前往</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1} 项</value>
   </data>

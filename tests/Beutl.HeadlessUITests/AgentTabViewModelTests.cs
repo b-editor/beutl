@@ -1089,6 +1089,15 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
 
     public void ForgetTurn(Guid turnId) => ForgottenTurns.Add(turnId);
 
+    // Stands in for the scenes that are kept of the turns.
+    public Beutl.Media.PixelSize? TurnFrameSize { get; set; }
+    public Func<Guid, Task<AgentTurnFrames?>>? RenderTurn { get; set; }
+
+    public Beutl.Media.PixelSize? FindTurnFrameSize(Guid turnId) => TurnFrameSize;
+
+    public Task<AgentTurnFrames?> RenderTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken)
+        => RenderTurn?.Invoke(turnId) ?? Task.FromResult<AgentTurnFrames?>(null);
+
     public event EventHandler? TurnHistoryChanged;
 
     // Stands in for an edit or undo in a scene a turn edited, after which only revertibleTurn can be reverted.

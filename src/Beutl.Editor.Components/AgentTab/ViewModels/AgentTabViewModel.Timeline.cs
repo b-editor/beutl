@@ -445,8 +445,7 @@ internal sealed partial class AgentTabViewModel
         }
         _controller = controller;
         UpdateThreadViewer();
-        _timeline.Clear();
-        _workSections.Clear();
+        ClearTimeline();
         if (controller is not null && !_disposed)
             _sessions.ShowController(controller.ThreadId);
         if (previous is not null)
@@ -483,7 +482,10 @@ internal sealed partial class AgentTabViewModel
         else if (e.Action == NotifyCollectionChangedAction.Remove)
         {
             for (int i = 0; i < e.OldItems!.Count; i++)
+            {
+                (_timeline[e.OldStartingIndex] as AgentHistoryItem)?.Dispose();
                 _timeline.RemoveAt(e.OldStartingIndex);
+            }
         }
         else if (e.Action == NotifyCollectionChangedAction.Replace)
         {
@@ -493,8 +495,7 @@ internal sealed partial class AgentTabViewModel
         }
         else if (e.Action == NotifyCollectionChangedAction.Reset)
         {
-            _timeline.Clear();
-            _workSections.Clear();
+            ClearTimeline();
         }
         SyncDisplayTimeline();
         Notify(nameof(ShowEmptyState));
@@ -503,7 +504,7 @@ internal sealed partial class AgentTabViewModel
 
     private AgentTimelineItemViewModel BindTimelineItem(AgentTimelineItemViewModel item) => item switch
     {
-        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, _sceneName, RevertTurnAsync),
+        AgentHistoryRecordItem history => new AgentHistoryItem(history.Entry, _sceneName, TurnHistoryActions),
         AgentModelChangeItem change => BindModelChange(change.Entry),
         AgentProviderChangeItem change => new AgentTimelineDividerItem(change.TurnId,
             string.Format(CultureInfo.CurrentCulture, AgentStrings.ProviderChangeNotice,
@@ -546,7 +547,9 @@ internal sealed partial class AgentTabViewModel
                 latest.Remove(userTurn);
                 display.Add(item);
             }
+            // The reply and what the turn changed are for the user to look at, so they do not fold away with the work.
             else if (item is not AgentAssistantItem { IsFinalTurnResponse: true }
+                and not AgentHistoryItem
                 and not AgentSurfaceItem
                 and not AgentTimelineDividerItem
                 && item.TurnId is { } turnId && latest.TryGetValue(turnId, out var entries))

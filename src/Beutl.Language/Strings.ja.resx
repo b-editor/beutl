@@ -2814,6 +2814,9 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>カスタム</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>有効</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>要素</value>
   </data>

@@ -168,6 +168,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>このターンのシーン編集: {0} 件（{1}）</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>このターンの変更: 要素 {0} 個、{1} 件</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>このターンの変更: 要素 {0} 個、{1} 件（{2}）</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>移動</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1} 件</value>
   </data>

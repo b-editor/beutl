@@ -1520,6 +1520,232 @@
                   "integer"
                 ],
                 "pattern": "^-?(?:0|[1-9]\\d*)$"
+              },
+              "sceneId": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "changes": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "oldValue": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "seconds": {
+                          "type": [
+                            "string",
+                            "number",
+                            "null"
+                          ],
+                          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "default": null
+                    },
+                    "newValue": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "color": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "seconds": {
+                          "type": [
+                            "string",
+                            "number",
+                            "null"
+                          ],
+                          "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "text"
+                      ],
+                      "default": null
+                    },
+                    "timeSeconds": {
+                      "type": [
+                        "string",
+                        "number",
+                        "null"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+                      "default": null
+                    },
+                    "objectIds": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": null
+                    },
+                    "property": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "keyFrameId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "markerId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "count": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)$",
+                      "default": 1
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "title"
+                  ]
+                },
+                "default": null
+              },
+              "elements": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "elementId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "changed",
+                        "added",
+                        "removed"
+                      ]
+                    },
+                    "startSeconds": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                    },
+                    "durationSeconds": {
+                      "type": [
+                        "string",
+                        "number"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$"
+                    },
+                    "layer": {
+                      "type": [
+                        "string",
+                        "integer"
+                      ],
+                      "pattern": "^-?(?:0|[1-9]\\d*)$"
+                    },
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/anyOf/28/properties/scenes/items/properties/changes/items"
+                      }
+                    }
+                  },
+                  "required": [
+                    "elementId",
+                    "name",
+                    "status",
+                    "startSeconds",
+                    "durationSeconds",
+                    "layer",
+                    "changes"
+                  ]
+                },
+                "default": null
+              },
+              "elementCount": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": null
+              },
+              "changeCount": {
+                "type": [
+                  "string",
+                  "integer",
+                  "null"
+                ],
+                "pattern": "^-?(?:0|[1-9]\\d*)$",
+                "default": null
               }
             },
             "required": [

@@ -2819,6 +2819,9 @@ Lösen Sie die Konflikte mit einem externen Git-Werkzeug, bevor Sie bearbeiten. 
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Benutzerdefiniert</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Aktiviert</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Element</value>
   </data>

@@ -2819,6 +2819,9 @@ Hãy giải quyết xung đột bằng một công cụ Git bên ngoài trước
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Tùy chỉnh</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Bật</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Phần tử</value>
   </data>

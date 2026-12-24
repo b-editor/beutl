@@ -285,6 +285,10 @@ internal sealed class RemoteThreadStreams
                 },
                 AgentAssistantMessageCompleted message => message with { Text = Cut(message.Text, share) },
                 AgentUserMessage message => message with { Text = Cut(message.Text, share), Notes = null },
+                AgentTurnHistoryRecorded history => history with
+                {
+                    Scenes = history.Scenes?.Select(scene => scene with { Changes = null, Elements = null }).ToArray()
+                },
                 AgentAssistantTextDelta delta => delta with { Text = Cut(delta.Text, share) },
                 AgentReasoningDelta delta => delta with { Text = Cut(delta.Text, share) },
                 _ => entry,

@@ -62,6 +62,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>이번 턴의 장면 편집: {0}개 ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>이번 턴의 변경: 요소 {0}개, {1}건</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>이번 턴의 변경: 요소 {0}개, {1}건 ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>이동</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1}개</value>
   </data>

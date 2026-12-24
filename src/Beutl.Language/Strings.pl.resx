@@ -2819,6 +2819,9 @@ Rozwiąż konflikty za pomocą zewnętrznego narzędzia Git przed edycją. Proje
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Niestandardowe</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Włączone</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Element</value>
   </data>

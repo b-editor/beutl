@@ -2819,6 +2819,9 @@ Risolvere i conflitti con uno strumento Git esterno prima di modificare. Il prog
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Personalizzato</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Attivo</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Elemento</value>
   </data>
