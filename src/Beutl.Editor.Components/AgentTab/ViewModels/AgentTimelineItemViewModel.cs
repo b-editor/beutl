@@ -1,11 +1,9 @@
 ﻿using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using Beutl.Agents;
-using Beutl.Editor.Components.VersionControlTab.ViewModels;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Common;
 using LiveMarkdown.Avalonia;
-using PixelSize = Beutl.Media.PixelSize;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
@@ -387,68 +385,24 @@ internal sealed class AgentGoBackMenu(
     public Task KeepAsync() => go(false);
 }
 
-// What an AgentHistoryItem asks of its tab.
-internal sealed record AgentTurnHistoryActions(
-    Func<AgentHistoryItem, Task> Revert, Action<VersionChangeTarget> Open, Func<Guid, PixelSize?> FindFrameSize,
-    Func<Guid, Task<AgentTurnFrames?>> RenderAsync);
-
-internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, AgentTurnHistoryActions actions)
-    : AgentTimelineItemViewModel(entry.TurnId), IDisposable
+internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? scene, Func<AgentHistoryItem, Task> revert)
+    : AgentTimelineItemViewModel(entry.TurnId)
 {
-    private bool _wasExpanded;
-
     public AgentTurnHistoryRecorded Entry => entry;
     public int TransactionCount => entry.TransactionCount;
-    // Whether it is known of every scene what the edits came to. An earlier version did not record that.
-    private bool IsDescribed => entry.Scenes is { Count: > 0 } scenes && scenes.All(edits => edits.ChangeCount.HasValue);
-    // By element, what the edits came to, or else the names of the edits.
-    public IReadOnlyList<AgentTurnChangeRow> Rows => field ??= IsDescribed ? AgentTurnChangeRow.Create(entry.Scenes, scene, actions.Open) : [];
-    public IReadOnlyList<string> Changes => IsDescribed ? [] : entry.Changes ?? [];
-    public bool HasChanges => Rows.Count > 0 || Changes.Count > 0;
-    // Null until the row is opened, and where there are none.
-    public AgentTurnPictures? Pictures { get; private set => Set(ref field, value); }
-    internal Task PicturesShown { get; private set; } = Task.CompletedTask;
+    public IReadOnlyList<string> Changes => entry.Changes ?? [];
+    public bool HasChanges => Changes.Count > 0;
+    public bool IsExpanded { get; set => Set(ref field, value); }
 
-    public bool IsExpanded
-    {
-        get;
-        set
-        {
-            if (Set(ref field, value) && value && !_wasExpanded)
-            {
-                _wasExpanded = true;
-                PicturesShown = ShowPicturesAsync();
-            }
-        }
-    }
-
-    private int ElementCount => entry.Scenes?.Sum(edits => edits.ElementCount ?? 0) ?? 0;
-    private int ChangeCount => entry.Scenes?.Sum(edits => edits.ChangeCount ?? 0) ?? 0;
-    private int MoreCount => Rows.Count > 0
-        ? ChangeCount - Rows.Sum(row => row switch { AgentChangeRow change => change.Count, AgentChangedElementRow { HasBadge: true } => 1, _ => 0 })
-        : TransactionCount - Changes.Count;
-    public bool HasMoreChanges => HasChanges && MoreCount > 0;
-    public string MoreChanges => string.Format(CultureInfo.CurrentCulture, AgentStrings.MoreHistoryChanges, MoreCount);
-
-    public string Summary
-    {
-        get
-        {
-            var culture = CultureInfo.CurrentCulture;
-            // Names the scenes when the turn edited one other than the tab's.
-            var others = entry.Scenes is { Count: > 0 } scenes && (scenes.Count > 1 || scenes[0].Scene != scene) ? scenes : null;
-            if (IsDescribed && ElementCount > 0)
-            {
-                return others is null ? string.Format(culture, AgentStrings.TurnChangeCount, ElementCount, ChangeCount)
-                    : string.Format(culture, AgentStrings.TurnChangeCountByScene, ElementCount, ChangeCount,
-                        string.Join(AgentStrings.SceneListSeparator, others.Select(edits => edits.Scene)));
-            }
-            return others is null ? string.Format(culture, AgentStrings.TurnEditCount, TransactionCount)
-                : string.Format(culture, AgentStrings.TurnEditCountByScene, TransactionCount,
-                    string.Join(AgentStrings.SceneListSeparator, others.Select(edits =>
-                        string.Format(culture, AgentStrings.SceneEditCount, edits.Scene, edits.TransactionCount))));
-        }
-    }
+    public bool HasMoreChanges => HasChanges && TransactionCount > Changes.Count;
+    public string MoreChanges => string.Format(CultureInfo.CurrentCulture, AgentStrings.MoreHistoryChanges,
+        TransactionCount - Changes.Count);
+    // Names the scenes when the turn edited one other than the tab's.
+    public string Summary => entry.Scenes is { Count: > 0 } scenes && (scenes.Count > 1 || scenes[0].Scene != scene)
+        ? string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCountByScene, TransactionCount,
+            string.Join(AgentStrings.SceneListSeparator, scenes.Select(edits =>
+                string.Format(CultureInfo.CurrentCulture, AgentStrings.SceneEditCount, edits.Scene, edits.TransactionCount))))
+        : string.Format(CultureInfo.CurrentCulture, AgentStrings.TurnEditCount, TransactionCount);
     public string DisplayText => Result ?? Summary;
     public bool CanRevert
     {
@@ -466,28 +420,5 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
         }
     }
 
-    public Task RevertAsync() => actions.Revert(this);
-
-    private async Task ShowPicturesAsync()
-    {
-        if (TurnId is not { } turnId || actions.FindFrameSize(turnId) is not { } size)
-            return;
-        var pictures = new AgentTurnPictures(size);
-        Pictures = pictures;
-        var frames = await actions.RenderAsync(turnId);
-        // It can have left the thread meanwhile.
-        if (Pictures != pictures)
-            return;
-        if (frames is null)
-            Pictures = null;
-        else
-            pictures.Show(frames);
-    }
-
-    public void Dispose()
-    {
-        var pictures = Pictures;
-        Pictures = null;
-        pictures?.Dispose();
-    }
+    public Task RevertAsync() => revert(this);
 }
