@@ -20,7 +20,7 @@ public partial class ProjectListView : UserControl
     private ProjectListViewModel? _viewModel;
     private IDisposable? _expandedSubscription;
     private IDisposable? _widthSubscription;
-    // A project the list has just moved to another place, until its row shows there.
+    // An entry the list has just moved to another place, until its row shows there.
     private RecentProjectItem? _movedItem;
     // A press on the grip, until the button is up: where in the window it began and how wide the list was then.
     private bool _resizing;
@@ -43,8 +43,9 @@ public partial class ProjectListView : UserControl
         resizeGrip.PointerCaptureLost += (_, _) => EndResize();
     }
 
-    // A project that moves, as to the top when it opens, is taken out of the list and put back, so its row cannot move
-    // there: it fades in where it lands while the rows it passed move from under it.
+    // A project stays where it is, but a hosted repository goes before those updated earlier. An entry that moves is taken
+    // out of the list and put back, so its row cannot move there: it fades in where it lands while the rows it passed move
+    // from under it.
     private void OnItemsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _movedItem = e.Action == NotifyCollectionChangedAction.Move && pane.IsEffectivelyVisible
@@ -71,8 +72,8 @@ public partial class ProjectListView : UserControl
         }
     }
 
-    // The list keeps changing while the pane is hidden, as when a project opened from the start screen moves to the top.
-    // Its rows go straight to where they are when the pane shows again, instead of moving there from where they were.
+    // The list keeps changing while the pane is hidden, as when a project created from the start screen comes in at the
+    // top. Its rows go straight to where they are when the pane shows again, instead of moving there from where they were.
     private void OnPanePropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property == IsVisibleProperty && e.GetNewValue<bool>())

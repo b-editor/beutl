@@ -372,6 +372,7 @@ internal static class DocumentRenameHelpers
     {
         Func<string, string?> mapPath = CreatePathMap(oldProjectFile, newProjectFile, isFolder);
         RewriteRecentList(viewConfig.RecentProjects, mapPath);
+        RewriteRecentList(viewConfig.ProjectListOrder, mapPath);
         RewriteRecentList(viewConfig.RecentFiles, mapPath);
         RewriteRecentList(viewConfig.WindowProjectFiles, mapPath);
         if (viewConfig.LastOpenedProjectFile.Value is { } last && mapPath(last) is { } mappedLast)

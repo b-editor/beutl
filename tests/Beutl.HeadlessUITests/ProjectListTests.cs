@@ -1,4 +1,6 @@
-﻿using Avalonia;
+﻿using System.Collections.Specialized;
+using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -14,6 +16,7 @@ using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Controls.Styling.Themes;
 using Beutl.Language;
+using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -25,7 +28,8 @@ using Bitmap = Beutl.Media.Bitmap;
 namespace Beutl.HeadlessUITests;
 
 // Guards the sidebar's project list: it lists the recent projects whether or not each one is loaded, selecting an
-// entry shows its project, removing one unloads it unless the close is vetoed, and the pane's collapse is kept.
+// entry shows its project and moves no entry, removing one unloads it unless the close is vetoed, and the pane's
+// collapse is kept.
 [TestFixture, NonParallelizable]
 public class ProjectListTests
 {
@@ -112,15 +116,15 @@ public class ProjectListTests
             Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
         });
 
-        // A project opened some other way is selected too, and moves to the top as the most recently used one.
+        // A project opened some other way is selected too, where it is.
         RecentProjectItem firstEntry = Entry(first);
         await TestShell.Project.OpenProject(first);
         HeadlessTestHelpers.Settle();
         Assert.Multiple(() =>
         {
             Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(first)));
-            Assert.That(Shown(), Is.EqualTo(new[] { first, second }));
-            Assert.That(Entry(first), Is.SameAs(firstEntry), "The entry moved rather than being made again.");
+            Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+            Assert.That(Entry(first), Is.SameAs(firstEntry), "The entry is not made again.");
         });
     }
 
@@ -177,6 +181,11 @@ public class ProjectListTests
 
         await HeadlessTestHelpers.WaitUntilAsync(
             () => Entry(linked).IsLoaded.Value, TimeSpan.FromSeconds(20), "The entry does not show the loaded project.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown(), Is.EqualTo(new[] { linked, file }));
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(file)), "The entry above took the selection.");
+        });
     }
 
     [AvaloniaTest]
@@ -207,9 +216,7 @@ public class ProjectListTests
         Assert.Multiple(() =>
         {
             Assert.That(Registry.ActiveSession.Value!.Project, Is.Not.SameAs(firstProject), "The project was read again.");
-            // It moves to the top like any project that is used, loaded or not.
-            Assert.That(List.Items, Is.EquivalentTo(before));
-            Assert.That(Shown()[0], Is.EqualTo(first));
+            Assert.That(List.Items, Is.EqualTo(before), "It stays where it was, loaded or not.");
             Assert.That(Entry(first).IsLoaded.Value, Is.True, "Read again, it is no longer dimmed.");
         });
 
@@ -1499,15 +1506,14 @@ public class ProjectListTests
         Assert.That(List.ShowsPane.Value, Is.True);
     }
 
-    // The rows that a project moving to the top jumps over move down instead of jumping. Rows the list changed while
-    // the pane was hidden go straight to their place when it shows again.
+    // The rows below a project that comes in at the top move down instead of jumping. Rows the list changed while the
+    // pane was hidden go straight to their place when it shows again.
     [AvaloniaTest]
-    public async Task Rows_move_down_when_a_project_moves_to_the_top_and_jump_after_the_pane_was_hidden()
+    public async Task Rows_move_down_when_a_project_comes_in_at_the_top_and_jump_after_the_pane_was_hidden()
     {
         string first = await CreateClosedProjectAsync("motion-first");
         string second = await CreateClosedProjectAsync("motion-second");
-        string third = await CreateClosedProjectAsync("motion-third");
-        // An open project shows the pane, and goes to the top of the list.
+        // An open project shows the pane.
         await SelectAsync(first);
         var view = new ProjectListView { DataContext = List };
         var window = new Window { Content = view, Width = 300, Height = 600 };
@@ -1518,36 +1524,34 @@ public class ProjectListTests
             ListBox list = view.FindControl<ListBox>("projectList")!;
             ListBoxItem Row(string file) => list.GetRealizedContainers().OfType<ListBoxItem>()
                 .Single(item => ((RecentProjectItem)item.DataContext!).FullName == file);
-            Assert.That(Shown(), Is.EqualTo(new[] { first, third, second }));
-            ListBoxItem[] jumpedOver = [Row(first), Row(third)];
-            await UntilMoving(jumpedOver);
-            double[] before = [.. jumpedOver.Select(row => row.Bounds.Y)];
+            Assert.That(Shown(), Is.EqualTo(new[] { second, first }));
+            ListBoxItem[] displaced = [Row(second), Row(first)];
+            await UntilMoving(displaced);
+            double[] before = [.. displaced.Select(row => row.Bounds.Y)];
 
-            // Opening a project puts it at the top of the recent projects.
-            ViewConfig.RecentProjects.Remove(second);
-            ViewConfig.RecentProjects.Insert(0, second);
-            await HeadlessTestHelpers.WaitUntilAsync(() => Shown()[0] == second);
+            string added = Path.Combine(Path.GetDirectoryName(first)!, "motion-added.bep");
+            ViewConfig.UpdateRecentProject(added);
+            await HeadlessTestHelpers.WaitUntilAsync(() => Shown()[0] == added);
             HeadlessTestHelpers.Render();
             Assert.Multiple(() =>
             {
-                Assert.That(jumpedOver[0].Bounds.Y, Is.GreaterThan(before[0]));
-                Assert.That(jumpedOver[1].Bounds.Y, Is.GreaterThan(before[1]));
-                Assert.That(jumpedOver.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.EquivalentTo(jumpedOver),
+                Assert.That(displaced[0].Bounds.Y, Is.GreaterThan(before[0]));
+                Assert.That(displaced[1].Bounds.Y, Is.GreaterThan(before[1]));
+                Assert.That(displaced.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.EquivalentTo(displaced),
                     "A row jumped down instead of moving.");
-                Assert.That(Row(second).Opacity, Is.LessThan(1), "The project that moved did not fade in where it landed.");
             });
 
-            await UntilMoving(jumpedOver);
+            await UntilMoving(displaced);
             ViewConfig.IsProjectListExpanded.Value = false;
             await HeadlessTestHelpers.WaitUntilAsync(() =>
             {
                 HeadlessTestHelpers.Render();
                 return !view.FindControl<Border>("pane")!.IsVisible;
             }, message: "The pane did not close.");
-            ViewConfig.RecentProjects.Remove(second);
-            await HeadlessTestHelpers.WaitUntilAsync(() => !Shown().Contains(second));
+            ViewConfig.RecentProjects.Remove(added);
+            await HeadlessTestHelpers.WaitUntilAsync(() => !Shown().Contains(added));
             ViewConfig.IsProjectListExpanded.Value = true;
-            Assert.That(jumpedOver.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.Empty,
+            Assert.That(displaced.Where(Beutl.Controls.ImplicitMotion.IsActive), Is.Empty,
                 "A row would move from where it was before the pane closed.");
         }
         finally
@@ -1555,13 +1559,54 @@ public class ProjectListTests
             window.Close();
             HeadlessTestHelpers.Settle();
         }
-
-        static Task UntilMoving(ListBoxItem[] rows) => HeadlessTestHelpers.WaitUntilAsync(() =>
-        {
-            HeadlessTestHelpers.Render();
-            return rows.All(Beutl.Controls.ImplicitMotion.IsActive);
-        }, message: "The rows did not start moving with their layout.");
     }
+
+    // Projects stay where they are, but the hosted repositories are listed by when each was updated.
+    [AvaloniaTest]
+    public async Task A_hosted_repository_that_moves_up_fades_in_while_the_row_it_passed_moves_down()
+    {
+        await SelectAsync(await CreateClosedProjectAsync("motion-hosted"));
+        Guid passed = Guid.NewGuid();
+        Guid updated = Guid.NewGuid();
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 600 };
+        try
+        {
+            Show(HostedRepository("Passed", passed, 1), HostedRepository("Updated", updated, 2));
+            window.Show();
+            HeadlessTestHelpers.Render();
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            ListBoxItem Row(Guid repository) => list.GetRealizedContainers().OfType<ListBoxItem>()
+                .Single(item => ((RecentProjectItem)item.DataContext!).UnclonedRepositoryId == repository);
+            ListBoxItem passedRow = Row(passed);
+            await UntilMoving(passedRow);
+            double before = passedRow.Bounds.Y;
+
+            Show(HostedRepository("Passed", passed, 1), HostedRepository("Updated", updated, 0));
+            HeadlessTestHelpers.Render();
+            Assert.Multiple(() =>
+            {
+                Assert.That(passedRow.Bounds.Y, Is.GreaterThan(before));
+                Assert.That(Beutl.Controls.ImplicitMotion.IsActive(passedRow), Is.True, "The row jumped down instead of moving.");
+                Assert.That(Row(updated).Opacity, Is.LessThan(1), "The entry that moved did not fade in where it landed.");
+            });
+        }
+        finally
+        {
+            Show();
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+
+        static void Show(params GitRepositorySummary[] repositories)
+            => List.Feed.ShowHostedRepositories(repositories, new Dictionary<string, Guid>(StringComparer.Ordinal));
+    }
+
+    private static Task UntilMoving(params ListBoxItem[] rows) => HeadlessTestHelpers.WaitUntilAsync(() =>
+    {
+        HeadlessTestHelpers.Render();
+        return rows.All(Beutl.Controls.ImplicitMotion.IsActive);
+    }, message: "The rows did not start moving with their layout.");
 
     [AvaloniaTest]
     public async Task The_context_menu_removes_an_entry_unless_the_close_is_vetoed()
@@ -1694,18 +1739,135 @@ public class ProjectListTests
     }
 
     [AvaloniaTest]
-    public async Task Entries_are_ordered_by_last_use()
+    public async Task Entries_keep_their_places_and_one_new_to_the_list_comes_first()
     {
         string a = await CreateClosedProjectAsync("order-a");
         string b = await CreateClosedProjectAsync("order-b");
         string c = await CreateClosedProjectAsync("order-c");
         Assert.That(Shown(), Is.EqualTo(new[] { c, b, a }));
 
+        var changes = new List<NotifyCollectionChangedAction>();
+        NotifyCollectionChangedEventHandler onChanged = (_, e) => changes.Add(e.Action);
+        ((INotifyCollectionChanged)List.Items).CollectionChanged += onChanged;
         await SelectAsync(a);
-        Assert.That(Shown(), Is.EqualTo(new[] { a, c, b }));
         await SelectAsync(b);
-        Assert.That(Shown(), Is.EqualTo(new[] { b, a, c }));
-        Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(b)));
+        ((INotifyCollectionChanged)List.Items).CollectionChanged -= onChanged;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Shown(), Is.EqualTo(new[] { c, b, a }));
+            Assert.That(changes, Is.Empty, "Switching takes no entry out, not even for a moment.");
+            Assert.That(List.SelectedItem.Value, Is.SameAs(Entry(b)));
+            Assert.That(ViewConfig.RecentProjects, Is.EqualTo(new[] { b, a, c }), "The start screen lists them by last use.");
+        });
+
+        string d = await CreateClosedProjectAsync("order-d");
+        Assert.That(Shown(), Is.EqualTo(new[] { d, c, b, a }));
+
+        // Removed from the list, a project is new to it when it is opened again.
+        Assert.That(await List.RemoveAsync(Entry(b)), Is.True);
+        HeadlessTestHelpers.Settle();
+        Assert.That(Shown(), Is.EqualTo(new[] { d, c, a }));
+        await OpenElsewhereAsync(b);
+        Assert.That(Shown(), Is.EqualTo(new[] { b, d, c, a }));
+    }
+
+    [AvaloniaTest]
+    public async Task The_order_is_the_same_at_the_next_start()
+    {
+        string a = await CreateClosedProjectAsync("start-a");
+        string b = await CreateClosedProjectAsync("start-b");
+        string c = await CreateClosedProjectAsync("start-c");
+        await SelectAsync(a);
+        await TestShell.Project.CloseProjectAsync();
+        HeadlessTestHelpers.Settle();
+        JsonObject settings = CoreSerializer.SerializeToJsonObject(ViewConfig);
+
+        Assert.That(ShownAtStart(settings), Is.EqualTo(new[] { c, b, a }));
+
+        // Settings of a version that listed the projects by last use have no order yet, and the list starts from that one.
+        settings.Remove(nameof(ViewConfig.ProjectListOrder));
+        Assert.That(ShownAtStart(settings), Is.EqualTo(new[] { a, c, b }));
+
+        static string[] ShownAtStart(JsonObject settings)
+        {
+            var config = new ViewConfig();
+            CoreSerializer.PopulateFromJsonObject(config, settings);
+            using var list = new ProjectListViewModel(TestShell.Project, config, TestShell.MainViewModel.MenuBar);
+            return [.. list.Items.Select(item => item.FullName)];
+        }
+    }
+
+    // Every change to the settings saves them. The window makes its list as it opens, and must open even so.
+    [AvaloniaTest]
+    public void Projects_are_listed_when_their_order_cannot_be_saved()
+    {
+        string[] files = [.. new[] { "a.bep", "b.bep" }.Select(name => Path.Combine(Path.GetTempPath(), "beutl-unsaved-order", name))];
+        var config = new ViewConfig();
+        config.RecentProjects.AddRange(files);
+        config.ProjectListOrder.CollectionChanged += (_, _) => throw new IOException("The settings cannot be saved.");
+
+        using var list = new ProjectListViewModel(TestShell.Project, config, TestShell.MainViewModel.MenuBar);
+
+        Assert.That(list.Items.Select(item => item.FullName), Is.EqualTo(files));
+    }
+
+    // The project that is opened can be anywhere in the list, not only at the top.
+    [AvaloniaTest]
+    public async Task The_row_of_an_opened_project_comes_into_view_also_when_the_pane_was_hidden()
+    {
+        string top = await CreateClosedProjectAsync("view-top");
+        string bottom = await CreateClosedProjectAsync("view-bottom");
+        string folder = Path.GetDirectoryName(top)!;
+        ViewConfig.RecentProjects.Clear();
+        HeadlessTestHelpers.Settle();
+        ViewConfig.RecentProjects.AddRange(
+            [top, .. Enumerable.Range(0, 40).Select(i => Path.Combine(folder, $"between-{i}.bep")), bottom]);
+        HeadlessTestHelpers.Settle();
+        await OpenElsewhereAsync(top);
+        var view = new ProjectListView { DataContext = List };
+        var window = new Window { Content = view, Width = 300, Height = 400 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render();
+            Border pane = view.FindControl<Border>("pane")!;
+            ListBox list = view.FindControl<ListBox>("projectList")!;
+            Assert.That((IsInView(top), IsInView(bottom)), Is.EqualTo((true, false)));
+
+            await OpenElsewhereAsync(bottom);
+            HeadlessTestHelpers.Render();
+            Assert.That((IsInView(top), IsInView(bottom)), Is.EqualTo((false, true)));
+
+            // From the start screen, which hides the pane.
+            await TestShell.Project.CloseProjectAsync();
+            await SettlePaneAsync(view);
+            Assert.That(pane.IsVisible, Is.False);
+            await OpenElsewhereAsync(top);
+            await SettlePaneAsync(view);
+            Assert.That((IsInView(top), IsInView(bottom)), Is.EqualTo((true, false)));
+
+            // With the pane closed throughout, and opened only afterwards.
+            List.IsExpanded.Value = false;
+            await SettlePaneAsync(view);
+            ProjectViewState.SaveProjectListExpanded(bottom, false);
+            await OpenElsewhereAsync(bottom);
+            await SettlePaneAsync(view);
+            Assert.That(pane.IsVisible, Is.False);
+            List.IsExpanded.Value = true;
+            await SettlePaneAsync(view);
+            Assert.That((IsInView(top), IsInView(bottom)), Is.EqualTo((false, true)));
+
+            bool IsInView(string file)
+                => list.GetRealizedContainers().SingleOrDefault(row => ((RecentProjectItem)row.DataContext!).FullName == file) is { } row
+                   && row.TranslatePoint(default, list) is { Y: >= 0 } origin
+                   && origin.Y + row.Bounds.Height <= list.Bounds.Height;
+        }
+        finally
+        {
+            window.Close();
+            view.DataContext = null;
+            HeadlessTestHelpers.Settle();
+        }
     }
 
     [AvaloniaTest]

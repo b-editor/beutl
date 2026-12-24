@@ -15,9 +15,10 @@ using Microsoft.Extensions.Logging;
 
 namespace Beutl.ViewModels;
 
-// The entries of a recent-projects list, kept in the list it is given: the recent project files, most recent first,
-// then the hosted repositories of the signed-in account that no listed project is a clone of. The start screen and
-// the project list each keep one, the start screen only while it is shown.
+// The entries of a recent-projects list, kept in the list it is given: the recent project files, then the hosted
+// repositories of the signed-in account that no listed project is a clone of. The start screen and the project list each
+// keep one, the start screen only while it is shown. The start screen lists the files most recent first, and the project
+// list leaves each where it is.
 internal sealed class RecentProjectsFeed : IDisposable
 {
     // Every picture stays decoded while it is listed, and the recent list has no end, so a list shows the most recent
@@ -30,6 +31,7 @@ internal sealed class RecentProjectsFeed : IDisposable
 
     private readonly ObservableCollection<RecentProjectItem> _items;
     private readonly int? _thumbnailDecodeWidth;
+    private readonly bool _keepsPlaces;
     private readonly SemaphoreSlim _remoteThumbnailGate = new(4, 4);
     private ViewConfig? _configuration;
     private MainViewModel? _repositoryOwner;
@@ -43,11 +45,14 @@ internal sealed class RecentProjectsFeed : IDisposable
     private SharedMediaFolderService? _sharedMediaFolders;
     private bool _deletingHostedRepository;
 
-    // thumbnailDecodeWidth, when given, is the width the entries hold their pictures at.
-    public RecentProjectsFeed(ObservableCollection<RecentProjectItem> items, int? thumbnailDecodeWidth = null)
+    // thumbnailDecodeWidth, when given, is the width the entries hold their pictures at. keepsPlaces lists the projects in
+    // the order of ViewConfig.ProjectListOrder instead of most recent first, so that opening one moves no entry.
+    public RecentProjectsFeed(
+        ObservableCollection<RecentProjectItem> items, int? thumbnailDecodeWidth = null, bool keepsPlaces = false)
     {
         _items = items;
         _thumbnailDecodeWidth = thumbnailDecodeWidth;
+        _keepsPlaces = keepsPlaces;
     }
 
     // Test seam: replaces asking the server to mark a shared media repository as media.
@@ -343,7 +348,7 @@ internal sealed class RecentProjectsFeed : IDisposable
         });
     }
 
-    // Holds what the recent projects list asks for, most recent first.
+    // Holds what the recent projects list asks for, most recent first unless this list keeps places.
     private void Sync()
     {
         string[] allRecentFiles = _configuration != null
@@ -372,6 +377,11 @@ internal sealed class RecentProjectsFeed : IDisposable
         }
 
         var localPaths = files.ToHashSet(StringComparer.Ordinal);
+        if (_keepsPlaces && _configuration is { } configuration)
+        {
+            UpdateOrder(configuration.ProjectListOrder, allRecentFiles);
+            files = [.. configuration.ProjectListOrder.Where(localPaths.Contains)];
+        }
 
         for (int i = _items.Count - 1; i >= 0; i--)
         {
@@ -426,6 +436,25 @@ internal sealed class RecentProjectsFeed : IDisposable
                 _items.Move(current, position);
             }
             position++;
+        }
+    }
+
+    // Puts the projects that are new to order before the others, the most recent first, and takes out those that are no
+    // longer recent. The others keep their places.
+    private static void UpdateOrder(IListProperty<string> order, string[] recentProjects)
+    {
+        try
+        {
+            order.Replace(
+            [
+                .. recentProjects.Except(order, StringComparer.Ordinal),
+                .. order.Intersect(recentProjects, StringComparer.Ordinal),
+            ]);
+        }
+        catch (Exception ex)
+        {
+            // Every change saves the settings file. When that fails, the order still holds until Beutl exits.
+            s_logger.LogWarning(ex, "Failed to save the order of the project list.");
         }
     }
 

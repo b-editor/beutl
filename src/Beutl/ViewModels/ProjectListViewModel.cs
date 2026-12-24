@@ -10,9 +10,10 @@ using Reactive.Bindings.Extensions;
 
 namespace Beutl.ViewModels;
 
-// The sidebar's list of projects: what the start screen lists, the recent projects most recent first and then the
-// hosted repositories not cloned yet. It lists a project whether or not it is loaded, dimming one that is not, and
-// selects the one the editor shows. Selecting a project asks ProjectService to show it, which
+// The sidebar's list of projects: what the start screen lists, the recent projects and then the hosted repositories not
+// cloned yet. A project keeps its place when it is opened again, so the rows stay put while the user switches between
+// them, and only one that is new to the list comes in, at the top. It lists a project whether or not it is loaded,
+// dimming one that is not, and selects the one the editor shows. Selecting a project asks ProjectService to show it, which
 // activates its loaded session or reads its file again; selecting a hosted repository asks to open it, as the start
 // screen does.
 public sealed class ProjectListViewModel : IDisposable
@@ -56,7 +57,7 @@ public sealed class ProjectListViewModel : IDisposable
         _viewConfig = viewConfig;
         _menuBar = menuBar;
         Items = new ReadOnlyObservableCollection<RecentProjectItem>(_items);
-        _feed = new RecentProjectsFeed(_items, ThumbnailDecodeWidth);
+        _feed = new RecentProjectsFeed(_items, ThumbnailDecodeWidth, keepsPlaces: true);
         _owner = owner;
         OpenHostedRepositoryAsync = (window, repositoryId) => owner is null
             ? Task.CompletedTask
@@ -468,8 +469,8 @@ public sealed class ProjectListViewModel : IDisposable
         if (item is null || item.IsRemoteOnly)
         {
             // The list cannot show "nothing" on its own while a project is active, and a hosted repository becomes
-            // a project only once it is cloned. The list drops its selection when the selected entry moves to the
-            // top, and takes the selection back only once it has finished that change.
+            // a project only once it is cloned. The list drops its selection when the selected entry leaves it, as when
+            // the project is renamed, and takes the selection back only once it has finished that change.
             Dispatcher.UIThread.Post(() =>
             {
                 if (!_latestRequestPending)
@@ -614,11 +615,12 @@ public sealed class ProjectListViewModel : IDisposable
         if (_disposed)
             return;
 
+        // Another entry can reach the same project by another path, and may come before the project's own.
         ProjectSession? active = _projectService.Sessions.ActiveSession.Value;
         RecentProjectItem? item = active is null
             ? null
-            : _items.FirstOrDefault(i => !i.IsRemoteOnly
-                                         && (i.FullName == active.FilePath || i.CanonicalFile.Value == active.CanonicalFile));
+            : _items.FirstOrDefault(i => !i.IsRemoteOnly && i.FullName == active.FilePath)
+              ?? _items.FirstOrDefault(i => !i.IsRemoteOnly && i.CanonicalFile.Value == active.CanonicalFile);
         if (ReferenceEquals(SelectedItem.Value, item))
             return;
 
@@ -633,7 +635,8 @@ public sealed class ProjectListViewModel : IDisposable
         }
     }
 
-    // Saving a recent project removes and inserts it again, so the changes of one update are taken together.
+    // Saving a recent project removes and inserts it again, so the changes of one update are taken together. The removal
+    // on its own would take the entry out, and it would come back at the top.
     private void OnRecentProjectsChanged(object? sender, EventArgs e)
     {
         if (_reconcileQueued)

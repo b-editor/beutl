@@ -7,7 +7,7 @@ using Beutl.ViewModels;
 namespace Beutl.HeadlessUITests;
 
 // Each main window opens and closes its project list by itself. The setting keeps the last change of any of them, for the window
-// that opens next (#5305).
+// that opens next (#5305). The projects are in the same order in every window.
 [TestFixture, NonParallelizable]
 public sealed class ProjectListOfSeveralWindowsTests
 {
@@ -81,6 +81,35 @@ public sealed class ProjectListOfSeveralWindowsTests
         AssertOpen(windows, first: true, second: true);
         first.ApplyBuiltInLayout(BuiltInDockLayout.Landscape);
         AssertOpen(windows, first: false, second: true);
+    }
+
+    [AvaloniaTest]
+    public async Task Switching_in_one_window_moves_no_project_in_another()
+    {
+        await using TwoMainWindows windows = await TwoMainWindows.OpenAsync();
+        string a = TwoMainWindows.WriteProject("a"), b = TwoMainWindows.WriteProject("b"), c = TwoMainWindows.WriteProject("c");
+        await TwoMainWindows.OpenProjectAsync(windows.First, a);
+        await TwoMainWindows.OpenProjectAsync(windows.First, b);
+        await TwoMainWindows.OpenProjectAsync(windows.Second, c);
+        AssertShown(c, b, a);
+
+        await TwoMainWindows.OpenProjectAsync(windows.First, a);
+        AssertShown(c, b, a);
+
+        // A window that opens now has them in the same order, though a was used last.
+        var third = new MainViewModel(windows.App);
+        string[] shown = Shown(third);
+        third.Dispose();
+        await third.WaitForDisposalAsync().WaitAsync(s_timeout);
+        Assert.That(shown, Is.EqualTo(new[] { c, b, a }));
+
+        void AssertShown(params string[] files) => Assert.Multiple(() =>
+        {
+            Assert.That(Shown(windows.First), Is.EqualTo(files));
+            Assert.That(Shown(windows.Second), Is.EqualTo(files));
+        });
+
+        static string[] Shown(MainViewModel window) => [.. window.ProjectList.Items.Select(item => item.FullName)];
     }
 
     private static void AssertOpen(TwoMainWindows windows, bool first, bool second)
