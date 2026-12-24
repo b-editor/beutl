@@ -224,20 +224,26 @@ public sealed partial class FontManager
         }
     }
 
-    internal void RegisterFont(Typeface typeface, Func<Stream> openStream)
+    internal void RegisterFont(Typeface typeface, Func<Stream> openStream) => RegisterFont([typeface], openStream);
+
+    // Registers one font for several typefaces of its family, which are weights of a variable font.
+    internal void RegisterFont(IReadOnlyList<Typeface> typefaces, Func<Stream> openStream)
     {
         if (_parent is not null)
         {
-            _root.RegisterFont(typeface, openStream);
+            _root.RegisterFont(typefaces, openStream);
             return;
         }
 
+        FontFamily family = typefaces[0].FontFamily;
+        var font = new Lazy<SKTypeface?>(() => OpenRegisteredFont(family, openStream));
         lock (_gate)
         {
-            if (!_registeredFonts.TryGetValue(typeface.FontFamily, out var registered))
-                _registeredFonts.Add(typeface.FontFamily, registered = []);
-            registered[typeface] = new Lazy<SKTypeface?>(() => LoadRegisteredFont(typeface, openStream));
-            ComposeDeferredFonts(typeface.FontFamily);
+            if (!_registeredFonts.TryGetValue(family, out var registered))
+                _registeredFonts.Add(family, registered = []);
+            foreach (Typeface typeface in typefaces)
+                registered[typeface] = new Lazy<SKTypeface?>(() => LoadRegisteredFont(typeface, font));
+            ComposeDeferredFonts(family);
             Interlocked.Increment(ref _revision);
         }
 
@@ -261,7 +267,7 @@ public sealed partial class FontManager
         _deferredFonts[family] = fonts;
     }
 
-    private SKTypeface? LoadRegisteredFont(Typeface typeface, Func<Stream> openStream)
+    private SKTypeface? OpenRegisteredFont(FontFamily family, Func<Stream> openStream)
     {
         SKTypeface? face;
         try
@@ -271,18 +277,22 @@ public sealed partial class FontManager
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to load registered font {FontFamily}", typeface.FontFamily);
+            _logger.LogError(ex, "Failed to load registered font {FontFamily}", family);
             return null;
         }
-        if (face is null)
-            return null;
-        if (face.FamilyName != typeface.FontFamily.Name)
+        if (face is not null && face.FamilyName != family.Name)
         {
             face.Dispose();
             return null;
         }
-        if (!AddFont(face, typeface.Weight, replaceExisting: true))
-            face.Dispose();
+        return face;
+    }
+
+    private SKTypeface? LoadRegisteredFont(Typeface typeface, Lazy<SKTypeface?> font)
+    {
+        if (font.Value is not { } face)
+            return null;
+        AddFont(face, typeface.Weight, replaceExisting: true);
         // Materializing a catalog entry does not change font selection, so leave Revision alone.
         return _fonts[typeface.FontFamily].Get(typeface);
     }

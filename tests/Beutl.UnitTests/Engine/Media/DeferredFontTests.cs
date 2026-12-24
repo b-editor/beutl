@@ -1,4 +1,5 @@
 ﻿using Beutl.Media;
+using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine.Media;
 
@@ -118,6 +119,37 @@ public class DeferredFontTests
             Assert.That(manager.ResolveSkia(medium), Is.SameAs(previousMedium));
             Assert.That(opens, Is.EqualTo(1));
             Assert.That(manager.Revision, Is.EqualTo(registeredRevision));
+        });
+    }
+
+    [Test]
+    public void OneVariableFont_ServesEveryWeightItIsRegisteredFor()
+    {
+        _ = TypefaceProvider.Typeface();
+        var configuration = new Beutl.Configuration.FontConfig();
+        configuration.FontDirectories.Clear();
+        var manager = new FontManager(configuration);
+        var family = new FontFamily("Beutl Test Variable");
+        Typeface[] typefaces = [new(family), new(family, weight: FontWeight.Bold)];
+        int opens = 0;
+        manager.RegisterFont(typefaces, () =>
+        {
+            opens++;
+            return Open("BeutlTestVariable.ttf");
+        });
+
+        // The advance of "I" grows with the weight (see VariableFontWeightTests).
+        float[] advances = [.. typefaces.Select(typeface =>
+        {
+            using var font = new SKFont(manager.ResolveSkia(typeface), 1000) { LinearMetrics = true };
+            return font.MeasureText("I");
+        })];
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(manager.GetTypefaces(family), Is.EquivalentTo(typefaces));
+            Assert.That(advances, Is.EqualTo(new[] { 320f, 488f }).Within(1f));
+            Assert.That(opens, Is.EqualTo(1));
         });
     }
 

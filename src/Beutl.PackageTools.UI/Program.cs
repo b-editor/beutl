@@ -54,7 +54,7 @@ internal class Program
     {
         return AppBuilder.Configure(() => new App(configuration))
             .UsePlatformDetect()
-            .With(UiFonts.CreateFontManagerOptions(configuration.ViewConfig.UICulture.Value))
+            .UseUiFonts(configuration.ViewConfig.UICulture.Value)
             .LogToTrace();
     }
 }

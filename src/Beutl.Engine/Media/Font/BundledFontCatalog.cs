@@ -11,8 +11,7 @@ internal static class BundledFontCatalog
     private const string SimplifiedChineseFamilyName = "Noto Sans SC";
     private const string KoreanFamilyName = "Noto Sans KR";
 
-    // Noto Sans 2.015; Noto Sans CJK f8d157532fbfaeda587e826d4cd5b21a49186f7c.
-    // SC/KR SemiBold faces are static instances of the subset variable TTFs at wght=600.
+    // Noto Sans 2.015 has a file for each weight, and each Noto Sans CJK family is one variable font.
     internal static IReadOnlyList<string> UiFamilyNames { get; } =
     [
         DefaultFamilyName,
@@ -36,4 +35,10 @@ internal static class BundledFontCatalog
 
     // The trailing slash keeps the "Fonts/NotoSans" prefix from matching the CJK folders.
     internal static string GetResourcePrefix(string familyName) => $"Fonts/{familyName.Replace(" ", "")}/";
+
+    // The resource of a family that is one variable font, which goes from Regular to Bold; null for the others.
+    internal static string? GetVariableFontResource(string familyName)
+        => familyName is JapaneseFamilyName or SimplifiedChineseFamilyName or KoreanFamilyName
+            ? $"{GetResourcePrefix(familyName)}{familyName.Replace(" ", "")}-Variable.ttf"
+            : null;
 }

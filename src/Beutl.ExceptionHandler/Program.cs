@@ -20,6 +20,6 @@ internal class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            .With(UiFonts.CreateFontManagerOptions(System.Globalization.CultureInfo.CurrentUICulture))
+            .UseUiFonts(System.Globalization.CultureInfo.CurrentUICulture)
             .LogToTrace();
 }
