@@ -389,6 +389,25 @@ public sealed class AgentRuntimeManagerTests
             bridge.OnGenerateTextAsync = _ => Task.FromResult(" \n");
             Assert.That(async () => await runtime.RegenerateTitleAsync(project, thread.Id, provider), Throws.InvalidOperationException);
             Assert.That((await runtime.ListThreadsAsync(project)).Single().Title, Is.EqualTo("Mine"));
+
+            // The name that the agent gives its session meanwhile does not win.
+            await runtime.RenameThreadAsync(project, thread.Id, "First line", isAutomatic: true);
+            var asking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var named = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            runtime.ThreadNamed += (_, _) => named.TrySetResult();
+            var late = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            bridge.OnGenerateTextAsync = _ =>
+            {
+                asking.TrySetResult();
+                return late.Task;
+            };
+            regenerating = runtime.RegenerateTitleAsync(project, thread.Id, provider);
+            await asking.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            bridge.Emit(new AgentSessionTitleChanged(thread.Id, null, DateTimeOffset.UtcNow, "The agent's name"));
+            await named.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            late.SetResult("Kissa Mori end titles");
+            renamed = await regenerating;
+            Assert.That((renamed.Title, renamed.HasAutomaticTitle), Is.EqualTo(("Kissa Mori end titles", false)));
         }
         finally
         {

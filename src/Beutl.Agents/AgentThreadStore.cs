@@ -51,10 +51,10 @@ public sealed partial class AgentThreadStore(string? beutlHome = null)
         => UpdateAsync(projectPath, id, thread => thread.HasAutomaticTitle || thread.HasPlaceholderTitle
             ? thread with { Title = title, HasPlaceholderTitle = false, HasAutomaticTitle = true } : thread, CancellationToken.None, touch: false);
 
-    // Gives the thread a title that was made for it, unless it was named otherwise since it had the previous one.
+    // Gives the thread a title that was made for it, unless the user has named it since it had the previous one.
     internal Task<AgentThreadMetadata> ReplaceTitleAsync(
         string projectPath, Guid id, string previous, string title, CancellationToken cancellationToken)
-        => UpdateAsync(projectPath, id, thread => thread.Title == previous
+        => UpdateAsync(projectPath, id, thread => thread.Title == previous || thread.HasAutomaticTitle
             ? thread with { Title = title, HasPlaceholderTitle = false, HasAutomaticTitle = false } : thread, cancellationToken, touch: false);
 
     public Task<AgentThreadMetadata> SetPermissionModeAsync(

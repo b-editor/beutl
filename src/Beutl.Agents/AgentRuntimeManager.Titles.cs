@@ -34,7 +34,7 @@ public sealed partial class AgentRuntimeManager
     }
 
     // Has a small model of the provider's name the conversation as it is now, which takes a little of the user's plan. A thread
-    // that is named otherwise meanwhile keeps that name, and one without a message its own.
+    // that the user names meanwhile keeps that name, and one without a message its own.
     public async Task<AgentThreadMetadata> RegenerateTitleAsync(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
