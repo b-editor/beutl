@@ -29,6 +29,10 @@ internal sealed class TitleBarBranchViewModel : IDisposable
     private int _serviceRevision;
     private int _statusRevision;
     private long _lastStatusSequence;
+    // Each branch read is numbered as it starts, so that one which ends late cannot replace a list
+    // read after it. The number of the shown read is read and written only on the UI thread.
+    private int _branchReadCount;
+    private int _shownBranchRead;
     private int _eventRefreshPending;
     private int _eventRefreshScheduled;
     private bool _gitAvailable;
@@ -409,12 +413,14 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         WorkspaceStatus status;
         IReadOnlyList<BranchInfo>? branches = null;
         string? origin = null;
+        int branchRead = 0;
         int statusRevision = Volatile.Read(ref _statusRevision);
         try
         {
             status = await service.GetStatusAsync(cancellationToken);
             if (refreshBranches && IsCurrentStatusRead(status, statusRevision))
             {
+                branchRead = Interlocked.Increment(ref _branchReadCount);
                 branches = await service.GetBranchesAsync(cancellationToken);
                 origin = (await service.GetRemotesAsync(cancellationToken))?.FirstOrDefault()?.Url;
             }
@@ -446,12 +452,13 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             }
             if (IsCurrentStatusRead(status, statusRevision))
             {
-                if (refreshBranches)
+                // The origin was read together with the branches, so it is as old as they are.
+                if (refreshBranches && !IsSupersededBranchRead(branchRead))
                 {
                     _hostedLookup.Update(origin, _api, _serviceBindingCancellation?.Token ?? cancellationToken, _postToUi,
                         remote => IsHostedGitRemote.Value = remote is not null);
                 }
-                ApplyState(status, branches);
+                ApplyState(status, branches, branchRead);
             }
             else if (refreshBranches)
             {
@@ -466,6 +473,9 @@ internal sealed class TitleBarBranchViewModel : IDisposable
             ? status.NotificationSequence >= _lastStatusSequence
             : revision == Volatile.Read(ref _statusRevision);
     }
+
+    // Refreshes overlap, and the one that read the branches first can be applied last.
+    private bool IsSupersededBranchRead(int branchRead) => branchRead < _shownBranchRead;
 
     private bool IsCurrentService(
         IProjectVersionControlService service,
@@ -489,7 +499,8 @@ internal sealed class TitleBarBranchViewModel : IDisposable
 
     private void ApplyState(
         WorkspaceStatus status,
-        IReadOnlyList<BranchInfo>? branches)
+        IReadOnlyList<BranchInfo>? branches,
+        int branchRead)
     {
         string branchName = status.Branch
                             ?? branches?.FirstOrDefault(branch => branch.IsCurrent)?.Name
@@ -500,11 +511,12 @@ internal sealed class TitleBarBranchViewModel : IDisposable
         ApplyBranchSummary(branchName, status.Ahead, status.Behind);
         _lastStatusSequence = Math.Max(_lastStatusSequence, status.NotificationSequence);
 
-        if (branches is null)
+        if (branches is null || IsSupersededBranchRead(branchRead))
         {
             return;
         }
 
+        _shownBranchRead = branchRead;
         ClearBranches();
         foreach (BranchInfo branch in branches)
         {
