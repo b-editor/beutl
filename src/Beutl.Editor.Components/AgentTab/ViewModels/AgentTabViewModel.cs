@@ -541,8 +541,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             nameof(CanManageContext),
             nameof(IsRunning),
             nameof(ShowEmptyState),
-            nameof(PromptPlaceholder),
             nameof(CanStop));
+        NotifyPlaceholder();
         NotifySendActions();
         NotifyQueue();
         UpdateRevertButtons();

@@ -1301,6 +1301,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Passed to the agent at once, during the current turn.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Suggest the next message</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>The empty message box shows what you may want to write next, and Tab writes it. Claude Code only. Takes a little of your usage limits after each turn.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>In-app notifications</value>
   </data>

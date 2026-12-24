@@ -1233,6 +1233,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>현재 턴에 바로 전달합니다.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>다음 메시지 제안</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>비어 있는 메시지 상자에 다음에 쓸 만한 내용을 표시하고, Tab을 누르면 입력됩니다. Claude Code만 지원합니다. 턴마다 사용 한도를 조금 소비합니다.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>앱 내 알림</value>
   </data>

@@ -551,6 +551,15 @@
                                 </ComboBox>
                             </ctrls:OptionsDisplayItem.ActionButton>
                         </ctrls:OptionsDisplayItem>
+                        <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_SuggestNextMessage}"
+                                                  Description="{x:Static lang:SettingsStrings.AiAgents_SuggestNextMessage_Description}"
+                                                  local:SettingsSyncRow.Keys="AiAgent.SuggestNextMessage">
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <ToggleSwitch x:Name="SuggestNextMessage" Classes="left" Theme="{StaticResource CompactToggleSwitchStyle}"
+                                              AutomationProperties.Name="{x:Static lang:SettingsStrings.AiAgents_SuggestNextMessage}"
+                                              IsChecked="{Binding RuntimeSettings.SuggestNextMessage.Value, Mode=TwoWay}" />
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
                         <ctrls:OptionsDisplayItem Header="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications}"
                                                   Description="{x:Static lang:SettingsStrings.AiAgents_EnableNotifications_Description}"
                                                   local:SettingsSyncRow.Keys="AiAgent.EnableNotifications">

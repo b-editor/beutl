@@ -133,6 +133,9 @@
   <data name="StarterRefineTitle" xml:space="preserve"><value>제목 다듬기</value></data>
   <data name="StarterRefineTitlePrompt" xml:space="preserve"><value>오프닝 제목을 검토하고 배치와 애니메이션 개선안을 제안해 주세요.</value></data>
   <data name="RunningPrompt" xml:space="preserve"><value>후속 메시지 입력</value></data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>제안: {0} Tab을 누르면 입력됩니다.</value>
+  </data>
   <data name="Working" xml:space="preserve"><value>응답 생성 중…</value></data>
   <data name="CopyResponse" xml:space="preserve"><value>응답 복사</value></data>
   <data name="ComposerAdd" xml:space="preserve"><value>추가</value></data>

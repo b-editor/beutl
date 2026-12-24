@@ -42,6 +42,7 @@ export class ClaudeConnection {
     private handling?: Promise<void>;
     private waiting = false;
     private running?: RunningTurn;
+    private lastTurnId?: string;
     private nextTurn = Promise.withResolvers<Turn>();
     private settling?: NodeJS.Timeout;
     // Whether the CLI may go on by itself in a moment, once a command has ended, or the turn that it ended in.
@@ -190,6 +191,8 @@ export class ClaudeConnection {
             this.owner.commandsChanged(message);
         } else if (message.type === "rate_limit_event") {
             this.owner.limitChanged(message.rate_limit_info);
+        } else if (message.type === "prompt_suggestion" && this.lastTurnId) {
+            this.owner.host.publishLate({ type: "nextMessagePredicted", text: message.suggestion }, this.lastTurnId);
         }
         if (startsMainTurn(message)) this.unsettle();
         if ((message.type === "assistant" || message.type === "user") && !message.parent_tool_use_id && message.uuid)
@@ -274,6 +277,7 @@ export class ClaudeConnection {
         const running = this.running;
         if (!running) return;
         this.unsettle();
+        this.lastTurnId = running.turn.request.turnId;
         this.running = undefined;
         this.nextTurn = Promise.withResolvers<Turn>();
         this.events.endTurn();

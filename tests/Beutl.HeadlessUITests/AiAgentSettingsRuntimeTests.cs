@@ -51,6 +51,8 @@ public sealed class AiAgentSettingsRuntimeTests
             permission.SelectedItem = settings.PermissionChoices.Single(option => option.Mode == AgentPermissionMode.Supervised);
             sendKey.SelectedItem = settings.ComposerSendKeys.Single(option => option.Key == AgentComposerSendKey.CtrlEnter);
             sendAction.SelectedItem = settings.SendActions.Single(option => option.Steer);
+            Assert.That(config.SuggestNextMessage.Value, Is.False, "It takes a little of the user's plan.");
+            page.FindControl<ToggleSwitch>("SuggestNextMessage")!.IsChecked = true;
             HeadlessTestHelpers.Render(3);
 
             Assert.Multiple(() =>
@@ -58,6 +60,7 @@ public sealed class AiAgentSettingsRuntimeTests
                 Assert.That(config.DefaultPermissionMode.Value, Is.EqualTo(nameof(AgentPermissionMode.Supervised)));
                 Assert.That(config.ComposerSendKey.Value, Is.EqualTo(AgentComposerSendKey.CtrlEnter));
                 Assert.That(config.SteerOnSend.Value, Is.True);
+                Assert.That(config.SuggestNextMessage.Value, Is.True);
                 // The rows say what the choice does.
                 object?[] descriptions =
                     [.. page.GetVisualDescendants().OfType<OptionsDisplayItem>().Select(row => row.Description)];

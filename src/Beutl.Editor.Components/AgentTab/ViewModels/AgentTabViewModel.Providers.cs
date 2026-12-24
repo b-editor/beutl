@@ -19,6 +19,10 @@ internal sealed partial class AgentTabViewModel
         {
             NotifySendActions();
         }
+        else if (args.PropertyName is nameof(AiAgentConfig.SuggestNextMessage))
+        {
+            NotifyPlaceholder();
+        }
         else if (args.PropertyName is nameof(AiAgentConfig.DefaultRuntimeProviderId)
             or nameof(AiAgentConfig.DefaultPermissionMode) or nameof(AiAgentConfig.DefaultModel)
             or nameof(AiAgentConfig.DefaultReasoningEffort))

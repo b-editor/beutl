@@ -301,6 +301,9 @@
   <data name="RunningPrompt" xml:space="preserve">
     <value>Folgenachricht eingeben</value>
   </data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>Vorschlag: {0} Mit Tab übernehmen.</value>
+  </data>
   <data name="Working" xml:space="preserve">
     <value>Antwort wird erzeugt…</value>
   </data>

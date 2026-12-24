@@ -87,6 +87,10 @@ public sealed partial class AiAgentConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<AgentComposerSendKey> ComposerSendKey { get; } = Property.CreateValue(AgentComposerSendKey.Enter);
 
+    // Off by default, as each suggestion takes a little of the user's plan.
+    [SyncScope(SettingSyncScope.Shared)]
+    public IProperty<bool> SuggestNextMessage { get; } = Property.CreateValue(false);
+
     [SyncScope(SettingSyncScope.Shared)]
     public IProperty<bool> EnableNotifications { get; } = Property.CreateValue(true);
 

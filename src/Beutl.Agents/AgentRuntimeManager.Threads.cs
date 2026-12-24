@@ -89,6 +89,7 @@ public sealed partial class AgentRuntimeManager
         session.ProviderOpen = false;
         await FlushTimelineAsync().ConfigureAwait(false);
         ForgetBackgroundWork(session, threadId);
+        session.PredictedMessage = null;
         session.RememberedDecisions.Clear();
     }
 

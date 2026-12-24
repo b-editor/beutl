@@ -1160,6 +1160,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Sie erreichen den Agenten sofort, während die aktuelle Runde läuft.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Nächste Nachricht vorschlagen</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>Das leere Nachrichtenfeld zeigt, was Sie als Nächstes schreiben könnten, und Tab übernimmt es. Nur mit Claude Code. Verbraucht nach jeder Runde etwas von Ihren Nutzungslimits.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Benachrichtigungen in der App</value>
   </data>

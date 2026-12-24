@@ -79,7 +79,9 @@
             <!-- The card shrinks back as a message rises out of it. While one is typed it grows at once, for the line to show. -->
             <controls:SmoothHeight Anchor="Bottom" Grows="False">
                 <views:AgentComposerPromptBox x:Name="PromptBox" Text="{Binding Prompt, Mode=TwoWay}" IsReadOnly="{Binding !CanManage}"
-                                              PlaceholderText="{Binding PromptPlaceholder}" AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}"
+                                              PlaceholderText="{Binding PromptPlaceholder}"
+                                              OffersPlaceholder="{Binding PredictedMessage, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
+                                              AutomationProperties.Name="{x:Static lang:AgentStrings.Prompt}" AutomationProperties.HelpText="{Binding PredictedMessageHelp}"
                                               AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                               Background="Transparent" BorderThickness="0" Padding="11,9,11,6" FontSize="14" MinHeight="45" MaxHeight="140">
                     <views:AgentComposerPromptBox.Resources>

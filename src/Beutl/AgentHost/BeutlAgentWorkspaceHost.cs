@@ -44,6 +44,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     public AgentPermissionMode DefaultPermissionMode => AgentRuntimeConfiguration.ParsePermissionMode(config.DefaultPermissionMode.Value);
     public bool SteerOnSend => config.SteerOnSend.Value;
     public AgentComposerSendKey ComposerSendKey => config.ComposerSendKey.Value;
+    public bool SuggestNextMessage => config.SuggestNextMessage.Value;
     public bool EnableNotifications => config.EnableNotifications.Value;
     public bool EnableNotificationSound => config.EnableNotificationSound.Value;
     public IReadOnlyReactiveProperty<ImmutableArray<IRunningOutput>> RunningOutputs => endpoint.RunningOutputs;
@@ -56,7 +57,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     [
         nameof(AiAgentConfig.DefaultRuntimeProviderId), nameof(AiAgentConfig.DefaultPermissionMode),
         nameof(AiAgentConfig.DefaultModel), nameof(AiAgentConfig.DefaultReasoningEffort), nameof(AiAgentConfig.SteerOnSend),
-        nameof(AiAgentConfig.ComposerSendKey), nameof(AiAgentConfig.EnableNotifications),
+        nameof(AiAgentConfig.ComposerSendKey), nameof(AiAgentConfig.SuggestNextMessage), nameof(AiAgentConfig.EnableNotifications),
         nameof(AiAgentConfig.EnableNotificationSound), nameof(AiAgentConfig.ClaudeCodeExecutablePath),
         nameof(AiAgentConfig.CodexExecutablePath), nameof(AiAgentConfig.CustomRuntimeProvidersJson)
     ];
@@ -161,6 +162,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             return endpoint.TurnHistory.TryBegin(request.ThreadId, request.TurnId, edit?.HistoryManager, projectPath, edit);
         }, DispatcherPriority.Normal, cancellationToken) ?? throw new InvalidOperationException(AgentStrings.ThreadBusy);
 
+        runtime.PredictsNextMessages = SuggestNextMessage;
         try
         {
             return await runtime.RunTurnAsync(projectPath, provider, prepared, servers, callbacks, cancellationToken);
@@ -216,6 +218,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         string projectPath, Guid threadId, AgentProviderDescriptor provider, AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
         var servers = await GetMcpServersAsync(threadId, null, cancellationToken);
+        runtime.PredictsNextMessages = SuggestNextMessage;
         return await runtime.CompactContextAsync(projectPath, threadId, provider, servers, callbacks, cancellationToken);
     }
 

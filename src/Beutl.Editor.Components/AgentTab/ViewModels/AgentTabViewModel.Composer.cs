@@ -47,7 +47,14 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    public string PromptPlaceholder => HasNotes ? AgentStrings.ReviewNotesPrompt : IsRunning ? AgentStrings.RunningPrompt : AgentStrings.Prompt;
+    public string PromptPlaceholder => HasNotes ? AgentStrings.ReviewNotesPrompt : IsRunning ? AgentStrings.RunningPrompt
+        : PredictedMessage ?? AgentStrings.Prompt;
+
+    // What the agent expects the user to write next, for as long as nothing is written. Tab takes it over.
+    public string? PredictedMessage => _host.SuggestNextMessage && !IsRunning && !HasNotes && _attachments.Count == 0
+        && string.IsNullOrEmpty(Prompt) ? _controller?.PredictedMessage : null;
+
+    public string? PredictedMessageHelp => PredictedMessage is { } message ? string.Format(AgentStrings.PredictedMessageHelp, message) : null;
     public bool CanStop => _controller is { IsRunning: true, IsStopping: false };
     public AgentComposerSendKey ComposerSendKey => _host.ComposerSendKey;
     private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || HasNotes || _attachments.Any(item => item.IsPastedText);
@@ -305,8 +312,11 @@ internal sealed partial class AgentTabViewModel
     private void NotifyPromptActions()
     {
         Notify(nameof(CanSend), nameof(ShowSendButton), nameof(CanEditQueuedMessage));
+        NotifyPlaceholder();
         UpdateUsage();
     }
+
+    private void NotifyPlaceholder() => Notify(nameof(PredictedMessage), nameof(PredictedMessageHelp), nameof(PromptPlaceholder));
 
     private void NotifySendActions() => Notify(nameof(CanSend), nameof(ShowSendButton), nameof(SendLabel), nameof(SendTooltip));
 }

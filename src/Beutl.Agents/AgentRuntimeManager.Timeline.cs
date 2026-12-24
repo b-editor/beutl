@@ -52,6 +52,17 @@ public sealed partial class AgentRuntimeManager
                 await TakeSessionTitleAsync(named).ConfigureAwait(false);
                 continue;
             }
+            if (item.Entry is AgentNextMessagePredicted predicted)
+            {
+                // Once another turn has begun, it is too late.
+                if (_sessions.TryGetValue(predicted.ThreadId, out var answered)
+                    && (answered.Active is not { } next || next.Id == predicted.TurnId))
+                {
+                    answered.PredictedMessage = predicted.Text;
+                    RaiseBackgroundEvent(answered.ProjectPath, predicted);
+                }
+                continue;
+            }
             if (item.Entry is AgentBackgroundWorkChanged work)
             {
                 if (_sessions.TryGetValue(work.ThreadId, out var owner))
@@ -67,6 +78,8 @@ public sealed partial class AgentRuntimeManager
             if (item.Entry is { } entry && _sessions.TryGetValue(entry.ThreadId, out var session))
             {
                 var turn = session.Active;
+                if (entry is AgentTurnStarted)
+                    session.PredictedMessage = null;
                 if (turn is not null && turn.Id == entry.TurnId)
                 {
                     if (entry is AgentTurnStarted)

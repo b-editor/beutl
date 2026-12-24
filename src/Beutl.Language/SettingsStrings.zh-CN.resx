@@ -1233,6 +1233,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>立即传达给正在运行的轮次。</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>建议下一条消息</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>空的消息框会显示你接下来可能想写的内容，按 Tab 即可写入。仅支持 Claude Code。每个轮次结束后会消耗少量使用限额。</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>应用内通知</value>
   </data>

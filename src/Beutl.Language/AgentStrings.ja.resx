@@ -303,6 +303,9 @@
   <data name="RunningPrompt" xml:space="preserve">
     <value>続けてメッセージを入力</value>
   </data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>提案: {0} Tab キーで書き込みます。</value>
+  </data>
   <data name="Working" xml:space="preserve">
     <value>応答を生成中…</value>
   </data>

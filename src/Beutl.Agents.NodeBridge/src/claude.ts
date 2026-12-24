@@ -338,6 +338,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
                 : forkFrom && { resume: forkFrom.sessionId, resumeSessionAt: forkFrom.entryId, forkSession: true }),
             includePartialMessages: true,
             forwardSubagentText: true,
+            promptSuggestions: this.host.options.predictsNextMessage,
             permissionMode: permissionMode(this.mode, connection.canBypassPermissions),
             allowDangerouslySkipPermissions: connection.canBypassPermissions,
             mcpServers: servers,

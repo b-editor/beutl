@@ -44,21 +44,34 @@
                                     </Style>
                                 </ScrollViewer.Styles>
                                 <Panel Margin="{TemplateBinding Padding}">
-                                    <TextBlock Name="PART_Placeholder"
-                                               Foreground="{TemplateBinding PlaceholderForeground}"
-                                               Opacity="{DynamicResource TextControlPlaceholderOpacity}"
-                                               Text="{TemplateBinding PlaceholderText}"
-                                               TextAlignment="{TemplateBinding TextAlignment}"
-                                               TextWrapping="{TemplateBinding TextWrapping}"
-                                               HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                               VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-                                        <TextBlock.IsVisible>
+                                    <DockPanel Name="PART_PlaceholderHost" HorizontalSpacing="8">
+                                        <DockPanel.IsVisible>
                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                 <Binding ElementName="PART_TextPresenter" Path="PreeditText" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
                                                 <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="Text" Converter="{x:Static StringConverters.IsNullOrEmpty}" />
                                             </MultiBinding>
-                                        </TextBlock.IsVisible>
-                                    </TextBlock>
+                                        </DockPanel.IsVisible>
+                                        <!-- Only while the key reaches the prompt. -->
+                                        <Border Name="PART_PlaceholderKey" DockPanel.Dock="Right" VerticalAlignment="Top" Padding="5,0,5,1"
+                                                CornerRadius="4" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                            <Border.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="OffersPlaceholder" />
+                                                    <Binding RelativeSource="{RelativeSource TemplatedParent}" Path="IsFocused" />
+                                                </MultiBinding>
+                                            </Border.IsVisible>
+                                            <TextBlock Text="Tab" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        </Border>
+                                        <TextBlock Name="PART_Placeholder"
+                                                   Foreground="{TemplateBinding PlaceholderForeground}"
+                                                   Opacity="{DynamicResource TextControlPlaceholderOpacity}"
+                                                   Text="{TemplateBinding PlaceholderText}"
+                                                   TextAlignment="{TemplateBinding TextAlignment}"
+                                                   TextWrapping="{TemplateBinding TextWrapping}"
+                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                    </DockPanel>
                                     <views:AgentComposerDecorationLayer Presenter="{Binding ElementName=PART_TextPresenter}"
                                                                         IsHitTestVisible="False" />
                                     <views:AgentComposerTextPresenter Name="PART_TextPresenter"

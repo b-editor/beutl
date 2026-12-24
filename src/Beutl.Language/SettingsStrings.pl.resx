@@ -1160,6 +1160,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Trafiają do agenta od razu, w trakcie bieżącej tury.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Podpowiadaj następną wiadomość</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>Puste pole wiadomości pokazuje, co możesz chcieć napisać dalej, a Tab to wpisuje. Tylko z Claude Code. Po każdej turze zużywa trochę limitów użycia.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Powiadomienia w aplikacji</value>
   </data>

@@ -344,6 +344,75 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task APredictedMessageIsKnownUntilTheNextTurnBegins()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-prediction-");
+        try
+        {
+            var bridge = new PermissionBridge();
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName)) { PredictsNextMessages = true };
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.FullAccess);
+            var received = new ConcurrentQueue<AgentTimelineEvent>();
+            runtime.BackgroundEventReceived += (_, entry) => received.Enqueue(entry);
+            void Predict(Guid turn, string text) => bridge.Emit(new AgentNextMessagePredicted(thread.Id, turn, DateTimeOffset.UtcNow, text));
+            // What is recorded goes the way of the events, after those that came before it.
+            Task SettleAsync() => runtime.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+            Guid previous = default;
+            string? before = null;
+            string? during = null;
+            bridge.OnRunTurnAsync = async (request, emit, _) =>
+            {
+                await SettleAsync();
+                before = runtime.GetPredictedMessage(thread.Id);
+                emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                // About the turn before this one, and too late.
+                Predict(previous, "Late");
+                await SettleAsync();
+                during = runtime.GetPredictedMessage(thread.Id);
+                previous = request.TurnId;
+                // It can come before the turn is seen to have ended.
+                Predict(request.TurnId, $"After {request.Text}");
+                emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+            };
+            await RunTurnAsync(runtime, project, thread.Id, provider, "one", []);
+            Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.True);
+            Assert.That((before, during, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo(((string?)null, (string?)null, "After one")));
+            runtime.PredictsNextMessages = false;
+            await RunTurnAsync(runtime, project, thread.Id, provider, "two", []);
+            Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.False);
+            Assert.That((before, during, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo(("After one", (string?)null, "After two")));
+            Assert.That(received.OfType<AgentNextMessagePredicted>().Select(entry => entry.Text), Is.EqualTo(new[] { "After one", "After two" }));
+            Assert.That((await runtime.LoadTimelineAsync(project, thread.Id)).OfType<AgentNextMessagePredicted>(), Is.Empty);
+
+            // Another session would end the commands that this one has in the background.
+            void Work(params AgentBackgroundCall[] running)
+                => bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+            Work(new AgentBackgroundCall(previous, "render"));
+            runtime.PredictsNextMessages = true;
+            await RunTurnAsync(runtime, project, thread.Id, provider, "three", []);
+            Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.False);
+            Work();
+            await RunTurnAsync(runtime, project, thread.Id, provider, "four", []);
+            Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.True);
+
+            await runtime.ClearContextAsync(project, thread.Id);
+            Assert.That(runtime.GetPredictedMessage(thread.Id), Is.Null);
+
+            var codex = AgentProviderDescriptor.Codex with { Command = Environment.ProcessPath! };
+            var other = await runtime.CreateThreadAsync(project, codex, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, other.Id, codex, "one", []);
+            Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.False, "It cannot.");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ATitleIsMadeAnewFromTheConversationAsItIs()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-regenerate-");

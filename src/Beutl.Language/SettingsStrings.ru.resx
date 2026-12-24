@@ -1160,6 +1160,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Сразу передаются агенту во время текущего хода.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Предлагать следующее сообщение</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>В пустом поле сообщения показывается то, что вы, возможно, захотите написать дальше, а Tab вписывает это. Только с Claude Code. После каждого хода расходует немного лимитов использования.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Уведомления в приложении</value>
   </data>

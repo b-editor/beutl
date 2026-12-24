@@ -68,6 +68,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool CanManageQueue => CanSubmit && !IsSteering;
     public bool HasScheduledMessages => _queue.Any(message => message.SendAt is not null);
     public bool HasBackgroundWork => _host.Runtime.GetBackgroundWork(ThreadId) is not null;
+    public string? PredictedMessage => _host.Runtime.GetPredictedMessage(ThreadId);
     public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention
         && !HasBackgroundWork;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
@@ -646,6 +647,11 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         if (_closed)
             return;
+        if (entry is AgentNextMessagePredicted)
+        {
+            Notify(nameof(PredictedMessage));
+            return;
+        }
         // The transcript takes the stored events first, which may hold this one too.
         if (_loadingTimeline || _restoringTranscript)
         {
