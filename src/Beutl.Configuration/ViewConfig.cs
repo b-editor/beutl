@@ -35,6 +35,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         ScanProperties<ViewConfig>();
         RecentFiles.CollectionChanged += (_, _) => OnChanged();
         RecentProjects.CollectionChanged += (_, _) => OnChanged();
+        ProjectListOrder.CollectionChanged += (_, _) => OnChanged();
         PinnedToolTabs.CollectionChanged += (_, _) => OnChanged();
         WindowProjectFiles.CollectionChanged += (_, _) => OnChanged();
     }
@@ -98,6 +99,13 @@ public sealed partial class ViewConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IListProperty<string> RecentProjects { get; } = new ListProperty<string> { AffectsRender = false };
 
+    // The recent projects in the order the project list shows them, which the list itself keeps up to date. A project keeps
+    // its place when it is opened again, so that switching projects moves no row, and one that is new to the list comes
+    // first. RecentProjects stays in the order of last use. The files are those of this machine.
+    [NotAutoSerialized]
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IListProperty<string> ProjectListOrder { get; } = new ListProperty<string> { AffectsRender = false };
+
     // The tool tabs pinned to the top of the new-tab page, as extension type names in the order they were pinned.
     [NotAutoSerialized]
     [SyncScope(SettingSyncScope.Shared)]
@@ -136,6 +144,11 @@ public sealed partial class ViewConfig : ConfigurationBase
             RecentProjects.Replace(recentProjects);
         }
 
+        if (TryReadValue(context, nameof(ProjectListOrder), out CoreList<string>? projectListOrder) && projectListOrder is not null)
+        {
+            ProjectListOrder.Replace(projectListOrder);
+        }
+
         if (TryReadValue(context, nameof(PinnedToolTabs), out CoreList<string>? pinnedToolTabs) && pinnedToolTabs is not null)
         {
             PinnedToolTabs.Replace(pinnedToolTabs);
@@ -165,6 +178,7 @@ public sealed partial class ViewConfig : ConfigurationBase
         context.SetValue(nameof(Theme), Theme.Value);
         context.SetValue(nameof(RecentFiles), RecentFiles);
         context.SetValue(nameof(RecentProjects), RecentProjects);
+        context.SetValue(nameof(ProjectListOrder), ProjectListOrder);
         context.SetValue(nameof(PinnedToolTabs), PinnedToolTabs);
         context.SetValue(nameof(WindowProjectFiles), WindowProjectFiles);
 

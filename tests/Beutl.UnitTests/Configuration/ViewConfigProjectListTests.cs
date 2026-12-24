@@ -41,4 +41,20 @@ public class ViewConfigProjectListTests
 
         Assert.That(restored.ProjectListWidth.Value, Is.EqualTo(320));
     }
+
+    [Test]
+    public void The_order_of_the_project_list_is_saved_when_it_changes_and_kept_after_a_round_trip()
+    {
+        var source = new ViewConfig();
+        int changes = 0;
+        source.ConfigurationChanged += (_, _) => changes++;
+        source.ProjectListOrder.AddRange(["/projects/b.bep", "/projects/a.bep"]);
+        Assert.That(changes, Is.EqualTo(1));
+
+        JsonObject json = CoreSerializer.SerializeToJsonObject(source);
+        var restored = new ViewConfig();
+        CoreSerializer.PopulateFromJsonObject(restored, json);
+
+        Assert.That(restored.ProjectListOrder, Is.EqualTo(new[] { "/projects/b.bep", "/projects/a.bep" }));
+    }
 }

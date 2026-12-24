@@ -249,6 +249,10 @@ public class ProjectDiskRenameTests
             Assert.That(TestShell.Project.Sessions.Find(firstFile), Is.Null);
             Assert.That(ViewConfig.RecentProjects, Does.Contain(expectedFirstFile));
             Assert.That(ViewConfig.RecentProjects, Does.Not.Contain(firstFile));
+            Assert.That(
+                TestShell.MainViewModel.ProjectList.Items.Select(item => item.FullName),
+                Is.EqualTo(new[] { secondFile, expectedFirstFile }),
+                "The project list takes the new name for a new project.");
         });
     }
 
