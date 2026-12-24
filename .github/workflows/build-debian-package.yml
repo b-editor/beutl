@@ -78,7 +78,8 @@ jobs:
       - name: Build package
         run: |
           cd packages
-          fakeroot dpkg-deb --build debian .
+          # xz makes a smaller package than zstd, which is the default of Ubuntu's dpkg-deb.
+          fakeroot dpkg-deb -Zxz --build debian .
 
       - name: Save package
         uses: actions/upload-artifact@v7.0.2

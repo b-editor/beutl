@@ -44,6 +44,8 @@ These are not ours to patch, so they have no exit condition: they move with thei
 | FFmpeg | Not bundled: downloaded from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) on Windows and Linux and installed with Homebrew on macOS, for the GPL worker only (see the [license boundary](gpl-mit-boundary.md)) | [FFmpeg/FFmpeg](https://github.com/FFmpeg/FFmpeg) |
 | CEF | Not bundled: a caller installs it with `CefInstaller.InstallAsync` (the editor and the headless host, without asking, when a page first needs it) from [cef-builds.spotifycdn.com](https://cef-builds.spotifycdn.com/), checked against the SHA-1 pinned in `src/Beutl.Html/CefPin.cs`, which is the one place that names the version; for `Beutl.CefWorker` only | [chromiumembedded/cef](https://github.com/chromiumembedded/cef) |
 
+Some of these packages bring files that Beutl never loads. `nukebuild/DistributionTrimmer.cs` leaves them out of what ships: SwiftShader on macOS, where only a MoltenVK device can back Skia, the newer of the two Assimp libraries, which `Silk.NET.Assimp` does not ask for, and HarfBuzz's debug symbols. It also leaves out the parts of ASP.NET Core that nothing in the output references. Look there when a package update renames or adds a library.
+
 ## How the committed binaries are checked
 
 Each binary we commit carries a record of what built it. CI compares libSkiaSharp and libBeutlAVF with theirs.
