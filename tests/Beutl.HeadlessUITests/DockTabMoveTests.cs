@@ -23,10 +23,12 @@ namespace Beutl.HeadlessUITests;
 public class DockTabMoveTests
 {
     [AvaloniaTest]
-    public async Task A_tab_split_below_the_editor_is_visible_when_it_rejoins_the_timeline()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task A_tab_split_below_the_editor_is_visible_when_it_rejoins_the_timeline(bool onItsTab)
     {
         await TestReset.ResetShellAsync();
-        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("dock-tab-split-and-rejoin");
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync($"dock-tab-split-and-rejoin-{onItsTab}");
         BeutlToolDockable library = editor.DockHost.Factory.EnumerateTools().Single(tab => tab.ToolContext is LibraryTabViewModel);
         BeutlToolDockable timeline = editor.DockHost.Factory.EnumerateTools().Single(tab => tab.ToolContext is TimelineTabViewModel);
         var timelineDock = (IDock)timeline.Owner!;
@@ -46,13 +48,16 @@ public class DockTabMoveTests
             HeadlessTestHelpers.Render(3);
 
             StartDrag();
-            DropOn<GlobalDockTarget>("PART_BottomSelector");
+            DropOn<GlobalDockTarget>(DockOperation.Bottom);
             Assert.That(library.Owner, Is.Not.SameAs(libraryDock), "The first drop should split off the Library tab.");
             Assert.That(library.Owner, Is.Not.SameAs(timelineDock));
             HeadlessCapture.SaveIfRequested(window, nameof(DockTabMoveTests), "split");
 
             StartDrag();
-            DropOn<DockTarget>("PART_CenterSelector");
+            if (onItsTab)
+                DropAt(HeadlessTestHelpers.Center(Header(timeline), window));
+            else
+                DropOn<DockTarget>(DockOperation.Fill);
             HeadlessCapture.SaveIfRequested(window, nameof(DockTabMoveTests), "rejoined-library");
 
             Assert.That(library.Owner, Is.SameAs(timelineDock));
@@ -80,6 +85,8 @@ public class DockTabMoveTests
 
         void StartDrag()
         {
+            // The panes are still on their way from the drop before.
+            FrameClock.SkipMotion(window);
             Point start = HeadlessTestHelpers.Center(Header(library), window);
             window.MouseMove(start);
             window.MouseDown(start, MouseButton.Left);
@@ -88,11 +95,15 @@ public class DockTabMoveTests
             HeadlessTestHelpers.Render(3);
         }
 
-        void DropOn<T>(string selectorName) where T : Control
+        void DropOn<T>(DockOperation operation) where T : DockTargetBase
         {
             T adorner = window.GetVisualDescendants().OfType<T>().Single(control => control.IsEffectivelyVisible);
-            var selector = adorner.GetVisualDescendants().OfType<Control>().Single(control => control.Name == selectorName);
-            Point end = HeadlessTestHelpers.Center(selector, window);
+            // Joining the tabs is what the pane does where none of its sides is.
+            DropAt(HeadlessTestHelpers.Center(operation == DockOperation.Fill ? adorner : adorner.GetSelector(operation)!, window));
+        }
+
+        void DropAt(Point end)
+        {
             window.MouseMove(end, RawInputModifiers.LeftMouseButton);
             HeadlessTestHelpers.Render(3);
             window.MouseUp(end, MouseButton.Left);

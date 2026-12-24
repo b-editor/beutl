@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>닫기(_C)</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>도킹</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>플로트</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>없음</value>
   </data>
 </root>

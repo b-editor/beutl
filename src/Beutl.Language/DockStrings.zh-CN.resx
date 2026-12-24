@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>关闭(_C)</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>停靠</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>浮动</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>无</value>
   </data>
 </root>
