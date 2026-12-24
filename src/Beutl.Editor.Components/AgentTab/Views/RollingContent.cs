@@ -78,6 +78,8 @@ internal sealed class RollingContent : Panel
         if (_current is null || !isSameSubject || !IsEffectivelyVisible || TopLevel.GetTopLevel(this) is null)
         {
             Children.Remove(previous);
+            UiMotion.Cancel(this);
+            _widthProgress = 1;
             return;
         }
 

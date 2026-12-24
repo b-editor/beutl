@@ -356,6 +356,14 @@ public sealed class AgentTabMotionTests
         Assert.That(title.Children, Has.Count.EqualTo(1));
         await stage.Model.SelectThreadAsync(thread);
         Assert.That(title.Children, Has.Count.EqualTo(1));
+
+        // Another thread has its name at its own width at once, even while a name is on its way.
+        await stage.Model.RenameThreadAsync(thread, "The opener of the coffee shop");
+        stage.Clock.Advance(FrameClock.Frame * 3);
+        await stage.Model.NewThreadAsync();
+        stage.Clock.NextFrame();
+        double width = button.Bounds.Width;
+        stage.Play(() => Assert.That(button.Bounds.Width, Is.EqualTo(width)));
     }
 
     // The agent goes on while the pane shows another tab. Coming back, the thread keeps the rows it had, as they took time to
