@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -15,6 +16,15 @@ namespace Beutl.Views.Dock;
 /// </summary>
 public sealed class ToolTabHeaderPanel : Panel
 {
+    // The strip that a drag comes from, if one does.
+    private static WeakReference<ToolTabStrip>? s_pressed;
+
+    static ToolTabHeaderPanel()
+    {
+        PointerPressedEvent.AddClassHandler<DockControl>(OnDockPressed, RoutingStrategies.Tunnel);
+        PointerReleasedEvent.AddClassHandler<DockControl>(OnDockReleased, RoutingStrategies.Tunnel);
+    }
+
     public ToolTabHeaderPanel()
     {
         AddHandler(PointerPressedEvent, OnInteraction, RoutingStrategies.Tunnel);
@@ -24,6 +34,25 @@ public sealed class ToolTabHeaderPanel : Panel
         AddHandler(DragDrop.DragEnterEvent, OnDragHover);
         AddHandler(DragDrop.DragOverEvent, OnDragHover);
         AddHandler(DragDrop.DropEvent, (_, e) => e.DragEffects = DragDropEffects.None);
+    }
+
+    private static void OnDockPressed(DockControl dock, PointerPressedEventArgs e)
+        => s_pressed = (e.Source as Visual)?.FindAncestorOfType<ToolTabStrip>(includeSelf: true) is { } strip ? new(strip) : null;
+
+    // A tab that comes back to its own strip stays where it was, as if it had not been dragged. Dock would
+    // float it. An edge of the window can lie over the strip, and then the highlight shows that.
+    private static void OnDockReleased(DockControl dock, PointerReleasedEventArgs e)
+    {
+        if (dock.IsDraggingDock
+            && s_pressed?.TryGetTarget(out ToolTabStrip? strip) == true
+            && TopLevel.GetTopLevel(strip) == TopLevel.GetTopLevel(dock)
+            && new Rect(strip.Bounds.Size).Contains(e.GetPosition(strip))
+            && AdornerLayer.GetAdornerLayer(dock)?.GetVisualDescendants().OfType<DropZone>()
+                .Any(zone => zone is { Opacity: > 0, IsEffectivelyVisible: true }) != true)
+        {
+            // Dock gives a drag up that loses the pointer.
+            e.Pointer.Capture(null);
+        }
     }
 
     private static void OnDragHover(object? sender, DragEventArgs e)

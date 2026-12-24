@@ -73,7 +73,8 @@
     <SolidColorBrush x:Key="DockApplicationAccentBrushIndicator" Color="{DynamicResource SystemAccentColor}" />
     <SolidColorBrush x:Key="DockThemeAccentBrush" Color="{DynamicResource SystemAccentColor}" />
     <SolidColorBrush x:Key="DockThemeForegroundBrush" Color="{DynamicResource TextFillColorPrimary}" />
-    <SolidColorBrush x:Key="DockTargetIndicatorBrush" Color="{DynamicResource SystemAccentColor}" />
+    <SolidColorBrush x:Key="DockTargetIndicatorBrush" Color="{DynamicResource SystemAccentColor}" Opacity="0.22" />
+    <SolidColorBrush x:Key="DockTargetIndicatorBorderBrush" Color="{DynamicResource SystemAccentColor}" />
 
     <!--  Tab foregrounds: must be visible on all states  -->
     <SolidColorBrush x:Key="DockTabForegroundBrush" Color="{DynamicResource TextFillColorSecondary}" />

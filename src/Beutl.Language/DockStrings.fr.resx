@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>_Fermer</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>Ancrer</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Flottant</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>Aucun</value>
   </data>
 </root>

@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>_Закрыть</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>Закреплено</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Плавающее</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>Нет</value>
   </data>
 </root>

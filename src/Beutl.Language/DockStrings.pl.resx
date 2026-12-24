@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>Za_mknij</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>Zadokuj</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Oderwij</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>Brak</value>
   </data>
 </root>

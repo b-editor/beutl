@@ -54,13 +54,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>閉じる(_C)</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>ドッキング</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>フロート</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>なし</value>
   </data>
 </root>

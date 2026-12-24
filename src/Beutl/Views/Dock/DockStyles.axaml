@@ -218,20 +218,31 @@
             </Setter>
         </ControlTheme>
 
-        <!--  Dock's targets (DockTarget.axaml, GlobalDockTarget.axaml), with one highlight that goes from zone to zone.  -->
+        <!--
+            Dock's targets (DockTarget.axaml, GlobalDockTarget.axaml) without marks to aim at: where the pointer is in a
+            pane tells where the tab goes. Near a side it splits the pane, in the middle and in the header it joins the
+            tabs, and at an edge of the window it goes beside everything. One highlight goes from zone to zone.
+
+            PART_*Indicator are the places that the highlight shows, PART_*Selector where the pointer has to be for them.
+        -->
         <ControlTheme x:Key="{x:Type DockTarget}"
                       BasedOn="{StaticResource {x:Type DockTarget}}"
                       TargetType="DockTarget">
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel>
+                        <!--
+                            Dock goes through the parts in the order of their names (Top, Bottom, Left, Right, Center) and
+                            takes the last one that the pointer is in. Joining the tabs is what the whole pane does where no
+                            side lies over it, so it has the first name, and the top side has the one that is left.
+                        -->
                         <Grid x:Name="PART_IndicatorGrid"
                               ColumnDefinitions="*,*"
                               RowDefinitions="*,*">
                             <local:DropZone x:Name="PART_TopIndicator"
+                                            Grid.RowSpan="2"
                                             Grid.ColumnSpan="2"
-                                            DockProperties.IndicatorDockOperation="Top"
-                                            IsVisible="{TemplateBinding ShowVerticalTargets}" />
+                                            DockProperties.IndicatorDockOperation="Fill" />
                             <local:DropZone x:Name="PART_BottomIndicator"
                                             Grid.Row="1"
                                             Grid.ColumnSpan="2"
@@ -247,56 +258,46 @@
                                             DockProperties.IndicatorDockOperation="Right"
                                             IsVisible="{TemplateBinding ShowHorizontalTargets}" />
                             <local:DropZone x:Name="PART_CenterIndicator"
-                                            Grid.RowSpan="2"
                                             Grid.ColumnSpan="2"
-                                            DockProperties.IndicatorDockOperation="Fill" />
+                                            DockProperties.IndicatorDockOperation="Top"
+                                            IsVisible="{TemplateBinding ShowVerticalTargets}" />
                         </Grid>
-                        <local:DropHighlight>
-                            <Border Background="{DynamicResource DockTargetIndicatorBrush}" Opacity="0.5" />
+                        <!--  An edge of the window lies over the pane beside it.  -->
+                        <local:DropHighlight IsOutranked="{TemplateBinding IsGlobalDockActive}">
+                            <Border />
                         </local:DropHighlight>
                         <Panel x:Name="PART_SelectorPanel">
-                            <Grid x:Name="PART_SelectorGrid"
-                                  ColumnDefinitions="*,*,*"
-                                  RowDefinitions="*,*,*">
-                                <Image x:Name="PART_TopSelector"
-                                       Grid.Column="1"
-                                       DockProperties.IndicatorDockOperation="Top"
-                                       IsVisible="{TemplateBinding ShowVerticalTargets}" />
-                                <Image x:Name="PART_BottomSelector"
-                                       Grid.Row="2"
-                                       Grid.Column="1"
-                                       DockProperties.IndicatorDockOperation="Bottom"
-                                       IsVisible="{TemplateBinding ShowVerticalTargets}" />
-                                <Image x:Name="PART_LeftSelector"
-                                       Grid.Row="1"
-                                       DockProperties.IndicatorDockOperation="Left"
-                                       IsVisible="{TemplateBinding ShowHorizontalTargets}" />
-                                <Image x:Name="PART_RightSelector"
-                                       Grid.Row="1"
-                                       Grid.Column="2"
-                                       DockProperties.IndicatorDockOperation="Right"
-                                       IsVisible="{TemplateBinding ShowHorizontalTargets}" />
-                                <Image x:Name="PART_CenterSelector"
-                                       Grid.Row="1"
-                                       Grid.Column="1"
-                                       DockProperties.IndicatorDockOperation="Fill" />
+                            <!--  The first row is the header of the pane (PART_TabHeader).  -->
+                            <Grid ColumnDefinitions="*,2*,*" RowDefinitions="28,28*,44*,28*">
+                                <local:DropArea x:Name="PART_TopSelector"
+                                                Grid.RowSpan="4"
+                                                Grid.ColumnSpan="3"
+                                                DockProperties.IndicatorDockOperation="Fill" />
+                                <local:DropArea x:Name="PART_BottomSelector"
+                                                Grid.Row="3"
+                                                Grid.Column="1"
+                                                DockProperties.IndicatorDockOperation="Bottom" />
+                                <local:DropArea x:Name="PART_LeftSelector"
+                                                Grid.Row="1"
+                                                Grid.RowSpan="3"
+                                                DockProperties.IndicatorDockOperation="Left" />
+                                <local:DropArea x:Name="PART_RightSelector"
+                                                Grid.Row="1"
+                                                Grid.RowSpan="3"
+                                                Grid.Column="2"
+                                                DockProperties.IndicatorDockOperation="Right" />
+                                <local:DropArea x:Name="PART_CenterSelector"
+                                                Grid.Row="1"
+                                                Grid.Column="1"
+                                                DockProperties.IndicatorDockOperation="Top" />
                             </Grid>
                         </Panel>
                     </Panel>
                 </ControlTemplate>
             </Setter>
 
-            <Style Selector="^ /template/ local|DropZone">
+            <Style Selector="^ /template/ local|DropZone, ^ /template/ local|DropArea">
                 <Setter Property="Opacity" Value="0" />
-            </Style>
-            <Style Selector="^ /template/ Image">
-                <Setter Property="Transitions">
-                    <Transitions>
-                        <DoubleTransition Easing="0,0 0,1"
-                                          Property="Opacity"
-                                          Duration="00:00:00.083" />
-                    </Transitions>
-                </Setter>
             </Style>
         </ControlTheme>
 
@@ -325,45 +326,88 @@
                                             ProportionalStackPanel.Proportion="{x:Static DockSettings.GlobalDockingProportion}" />
                         </ProportionalStackPanel>
                         <local:DropHighlight>
-                            <Border Background="{DynamicResource DockTargetIndicatorBrush}" Opacity="0.5" />
+                            <Border />
                         </local:DropHighlight>
                         <Panel x:Name="PART_SelectorPanel">
-                            <Image x:Name="PART_TopSelector"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Top"
-                                   Classes="selector"
-                                   DockProperties.IndicatorDockOperation="Top" />
-                            <Image x:Name="PART_BottomSelector"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Bottom"
-                                   Classes="selector"
-                                   DockProperties.IndicatorDockOperation="Bottom" />
-                            <Image x:Name="PART_LeftSelector"
-                                   HorizontalAlignment="Left"
-                                   VerticalAlignment="Center"
-                                   Classes="selector"
-                                   DockProperties.IndicatorDockOperation="Left" />
-                            <Image x:Name="PART_RightSelector"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   Classes="selector"
-                                   DockProperties.IndicatorDockOperation="Right" />
+                            <!--  Thinner at the top, where the headers of the panes are.  -->
+                            <local:DropArea x:Name="PART_TopSelector"
+                                            Depth="8"
+                                            VerticalAlignment="Top"
+                                            DockProperties.IndicatorDockOperation="Top" />
+                            <local:DropArea x:Name="PART_BottomSelector"
+                                            Depth="14"
+                                            VerticalAlignment="Bottom"
+                                            DockProperties.IndicatorDockOperation="Bottom" />
+                            <local:DropArea x:Name="PART_LeftSelector"
+                                            Depth="14"
+                                            HorizontalAlignment="Left"
+                                            DockProperties.IndicatorDockOperation="Left" />
+                            <local:DropArea x:Name="PART_RightSelector"
+                                            Depth="14"
+                                            HorizontalAlignment="Right"
+                                            DockProperties.IndicatorDockOperation="Right" />
                         </Panel>
                     </Panel>
                 </ControlTemplate>
             </Setter>
 
-            <Style Selector="^ /template/ local|DropZone">
+            <Style Selector="^ /template/ local|DropZone, ^ /template/ local|DropArea">
                 <Setter Property="Opacity" Value="0" />
             </Style>
-            <Style Selector="^ /template/ Image">
-                <Setter Property="Transitions">
-                    <Transitions>
-                        <DoubleTransition Easing="0,0 0,1"
-                                          Property="Opacity"
-                                          Duration="00:00:00.083" />
-                    </Transitions>
-                </Setter>
+        </ControlTheme>
+
+        <!--
+            What the pointer carries along: the name of the tab, and beside it that it would float where it is now. Where it
+            would dock is what the highlight shows. Dock keeps the size that this has at first for the window around it, so
+            the second column takes its room all the time and only the surface grows.
+        -->
+        <ControlTheme x:Key="{x:Type DragPreviewControl}" TargetType="DragPreviewControl">
+            <Setter Property="ContentTemplate">
+                <DataTemplate DataType="core:IDockable">
+                    <TextBlock MaxWidth="180"
+                               Text="{Binding Title}"
+                               TextTrimming="CharacterEllipsis" />
+                </DataTemplate>
+            </Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid Height="30"
+                          HorizontalAlignment="Left"
+                          VerticalAlignment="Top"
+                          ColumnDefinitions="Auto,Auto"
+                          TextElement.FontSize="{DynamicResource DockFontSizeNormal}"
+                          TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                        <Border x:Name="PART_Surface"
+                                Background="{DynamicResource FlyoutPresenterBackground}"
+                                BorderBrush="{DynamicResource DockBorderStrongBrush}"
+                                BorderThickness="1"
+                                CornerRadius="{DynamicResource ControlCornerRadius}" />
+                        <ContentPresenter Margin="12,0"
+                                          VerticalAlignment="Center"
+                                          Content="{TemplateBinding DataContext}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        <StackPanel x:Name="PART_Float"
+                                    Grid.Column="1"
+                                    Margin="0,0,12,0"
+                                    Opacity="0"
+                                    Orientation="Horizontal"
+                                    Spacing="12">
+                            <Rectangle Width="1"
+                                       Height="14"
+                                       Fill="{DynamicResource DockBorderStrongBrush}" />
+                            <TextBlock VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Text="{DynamicResource DragPreviewControlFloatString}" />
+                        </StackPanel>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+
+            <Style Selector="^[Status=Float] /template/ Border#PART_Surface">
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+            </Style>
+            <Style Selector="^[Status=Float] /template/ StackPanel#PART_Float">
+                <Setter Property="Opacity" Value="1" />
             </Style>
         </ControlTheme>
 
@@ -667,6 +711,14 @@
         </ControlTheme>
     </Styles.Resources>
 
+    <Style Selector="local|DropHighlight > Border">
+        <Setter Property="Margin" Value="4" />
+        <Setter Property="Background" Value="{DynamicResource DockTargetIndicatorBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DockTargetIndicatorBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+    </Style>
+
     <!-- A retained splitter can overflow its zero-width or zero-height presenter when its dock is empty. -->
     <Style Selector="ProportionalDockControl /template/ ItemsControl.ProportionalStackPanel > ContentPresenter">
         <Setter Property="ClipToBounds" Value="True" />
@@ -877,6 +929,15 @@
         <!--  A tab that is dragged, or slides into its place after that, covers the ones it passes. The hover fill does not.  -->
         <Style Selector="^:dragging, ^.settling">
             <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorTertiaryBrush}" />
+        </Style>
+
+        <!--
+            Nothing can be dropped on a tab: Dock would float it. What is dropped there is for the pane, and joins its tabs. The
+            condition makes this a trigger, as the values in Dock's template win over a plain style.
+        -->
+        <Style Selector="^[IsEnabled=True] /template/ Border">
+            <Setter Property="(DockProperties.IsDropArea)" Value="False" />
+            <Setter Property="(DockProperties.IsDockTarget)" Value="False" />
         </Style>
 
         <Style Selector="^ /template/ Border">

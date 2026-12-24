@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>_Kapat</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>Yerleştir</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Yüzdür</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>Yok</value>
   </data>
 </root>

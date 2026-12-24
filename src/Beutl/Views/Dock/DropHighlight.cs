@@ -24,9 +24,12 @@ internal sealed class DropZone : Panel
 // there is none, or as the tab is dropped and the pane opens there.
 internal sealed class DropHighlight : Decorator
 {
-    // How long it stays without a zone, by the time of its frames: from the mark of one zone to that of the next, the pointer
-    // is over neither for a moment.
+    // How long it stays without a zone, by the time of its frames: on the way from one pane to the next, the
+    // pointer can be over no zone for a moment.
     private static readonly TimeSpan s_linger = TimeSpan.FromMilliseconds(50) * MotionFrames.Pace;
+
+    public static readonly StyledProperty<bool> IsOutrankedProperty =
+        AvaloniaProperty.Register<DropHighlight, bool>(nameof(IsOutranked));
 
     private readonly MotionFrames _frames;
     private PaneEdges _edges;
@@ -38,11 +41,20 @@ internal sealed class DropHighlight : Decorator
     private TimeSpan? _strayed;
     private bool _isFading;
 
+    static DropHighlight() => AffectsArrange<DropHighlight>(IsOutrankedProperty);
+
     public DropHighlight()
     {
         _frames = new MotionFrames(this, Step);
         IsHitTestVisible = false;
         Opacity = 0;
+    }
+
+    // Whether the tab would go to a zone of another target, although the pointer is in one of this target too.
+    public bool IsOutranked
+    {
+        get => GetValue(IsOutrankedProperty);
+        set => SetValue(IsOutrankedProperty, value);
     }
 
     protected override Size MeasureOverride(Size availableSize)
@@ -54,7 +66,7 @@ internal sealed class DropHighlight : Decorator
     // Comes after the zones in the template, which have their places by now.
     protected override Size ArrangeOverride(Size finalSize)
     {
-        DropZone? zone = (TemplatedParent as DockTargetBase)?.GetVisualDescendants()
+        DropZone? zone = IsOutranked ? null : (TemplatedParent as DockTargetBase)?.GetVisualDescendants()
             .OfType<DropZone>()
             .FirstOrDefault(zone => zone is { Opacity: > 0, IsEffectivelyVisible: true });
         Rect? goal = zone is not null && this.GetVisualParent() is { } parent && zone.TranslatePoint(default, parent) is { } at
@@ -68,6 +80,11 @@ internal sealed class DropHighlight : Decorator
             if (next != _goal && !(isSeen && UiMotion.CanMove(this))) _edges = PaneEdges.At(next);
             if (_goal is null) FadeTo(1);
             _goal = next;
+        }
+        else if (IsOutranked && _goal is not null)
+        {
+            // The other target shows its own at once.
+            Leave();
         }
         else if (_goal is not null)
         {
@@ -91,6 +108,13 @@ internal sealed class DropHighlight : Decorator
         _strayed = null;
     }
 
+    private void Leave()
+    {
+        _strayed = null;
+        _goal = null;
+        FadeTo(0);
+    }
+
     private void FadeTo(double opacity)
     {
         double from = Opacity;
@@ -106,7 +130,7 @@ internal sealed class DropHighlight : Decorator
             || AdornerLayer.GetAdornedElement(target) is not { } pane
             || TopLevel.GetTopLevel(pane) is not { } topLevel
             || OverlayLayer.GetOverlayLayer(pane) is not { } layer
-            || pane.TranslatePoint(_edges.Rect.Position, topLevel) is not { } at)
+            || pane.TranslatePoint(border.Bounds.Position, topLevel) is not { } at)
         {
             return;
         }
@@ -114,9 +138,12 @@ internal sealed class DropHighlight : Decorator
         var last = new Border
         {
             Background = fill,
-            Opacity = Opacity * border.Opacity,
-            Width = _edges.Rect.Width,
-            Height = _edges.Rect.Height,
+            BorderBrush = border.BorderBrush,
+            BorderThickness = border.BorderThickness,
+            CornerRadius = border.CornerRadius,
+            Opacity = Opacity,
+            Width = border.Bounds.Width,
+            Height = border.Bounds.Height,
             IsHitTestVisible = false,
         };
         Canvas.SetLeft(last, at.X);
@@ -129,12 +156,7 @@ internal sealed class DropHighlight : Decorator
     {
         InvalidateArrange();
         _strayed += elapsed;
-        if (_strayed >= s_linger)
-        {
-            _strayed = null;
-            _goal = null;
-            FadeTo(0);
-        }
+        if (_strayed >= s_linger) Leave();
 
         return (_goal is not { } goal || _edges.Step(goal, elapsed)) && _strayed is null;
     }

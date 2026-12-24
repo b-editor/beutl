@@ -194,9 +194,7 @@ public sealed class App : Application
         Resources["ToolPinItemControlShowString"] = DockStrings.ToolPinItemControlShowString;
         Resources["ToolPinItemControlCloseString"] = DockStrings.ToolPinItemControlCloseString;
 
-        Resources["DragPreviewControlDockString"] = DockStrings.DragPreviewControlDockString;
         Resources["DragPreviewControlFloatString"] = DockStrings.DragPreviewControlFloatString;
-        Resources["DragPreviewControlNoneString"] = DockStrings.DragPreviewControlNoneString;
     }
 
     public override void RegisterServices()

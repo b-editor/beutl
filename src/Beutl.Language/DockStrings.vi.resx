@@ -53,13 +53,7 @@
   <data name="ToolPinItemControlCloseString" xml:space="preserve">
     <value>_Đóng</value>
   </data>
-  <data name="DragPreviewControlDockString" xml:space="preserve">
-    <value>Gắn vào dock</value>
-  </data>
   <data name="DragPreviewControlFloatString" xml:space="preserve">
     <value>Nổi</value>
-  </data>
-  <data name="DragPreviewControlNoneString" xml:space="preserve">
-    <value>Không có</value>
   </data>
 </root>
