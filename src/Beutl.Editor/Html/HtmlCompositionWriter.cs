@@ -156,7 +156,8 @@ internal static class HtmlCompositionWriter
     {
         if (edit.Start is { } start)
         {
-            if (info.ReferenceId is { } reference)
+            // A start that leads to a clip that is gone, or back to the clip itself, gives way to the seconds: nothing else can say where the clip is.
+            if (info.ReferenceId is { } reference && (info.IsStartResolved || AwaitsLength(composition, info)))
             {
                 HtmlClipInfo? followed = composition.Clips.FirstOrDefault(c => c.Id == reference);
                 double? followedDuration = followed is null ? null : edits.GetValueOrDefault(reference)?.Duration ?? followed.Duration;
@@ -183,6 +184,23 @@ internal static class HtmlCompositionWriter
         {
             patches.SetAttribute(element, "data-duration", FormatSeconds(Math.Max(0, duration)));
         }
+    }
+
+    // Whether the start of the clip waits for the length of a video or a sound that it follows, whose file can be away for now.
+    private static bool AwaitsLength(HtmlComposition composition, HtmlClipInfo clip)
+    {
+        var followed = new HashSet<string>(StringComparer.Ordinal);
+        while (clip.ReferenceId is { } reference && followed.Add(reference) && composition.Clips.FirstOrDefault(c => c.Id == reference) is { } next)
+        {
+            if (next.Duration is null)
+            {
+                return next.Kind is HtmlClipKind.Video or HtmlClipKind.Audio;
+            }
+
+            clip = next;
+        }
+
+        return false;
     }
 
     private static void SetZIndex(PatchSet patches, HtmlStyles styles, HtmlElement element, int z)

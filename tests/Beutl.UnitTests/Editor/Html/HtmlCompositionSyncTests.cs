@@ -228,6 +228,24 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void An_element_that_followed_one_that_has_left_the_file_stays_where_a_person_moves_it()
+    {
+        HtmlCompositionSync sync = Place();
+        const string Intro = """<section id="intro"   class="clip" data-start="0"   data-duration="3" data-track-index="1">Intro</section>""";
+        string without = Edit(Composition, Intro, string.Empty);
+        File.WriteAllText(_file, without);
+        sync.Reconcile(_file);
+
+        At("next").Start.Value = MediaTime.FromSeconds(6);
+        sync.Flush();
+        At("next").Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        AssertOnlyChange(without, Text, "data-start=\"intro + 0.5\" data-duration=\"3\"", "data-start=\"6\" data-duration=\"2\"");
+        Assert.That(At("next").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+    }
+
+    [Test]
     public void Moving_an_element_that_follows_another_keeps_it_following_and_writes_the_offset()
     {
         HtmlCompositionSync sync = Place();
