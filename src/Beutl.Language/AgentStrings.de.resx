@@ -883,6 +883,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Technische Details</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Agent-Laufzeit wird heruntergeladen</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} MB</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Agent-Laufzeit wird vorbereitet…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>Die Agent-Laufzeit konnte nicht heruntergeladen werden</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl erreicht nuget.org nicht. Prüfen Sie die Netzwerkverbindung.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Erneut versuchen</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>An Agent senden</value>
   </data>

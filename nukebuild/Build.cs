@@ -108,8 +108,8 @@ class Build : NukeBuild
     }
 
     // Every target that ships Beutl adds the helpers here, so that none of them goes out without one. A helper with files
-    // the app lacks, such as the agent worker's bridge and native Node library, is merged whole with FileSkip. Of the
-    // others only their own files are taken: the crash dialog would bring the symbols of the SkiaSharp that Beutl replaces.
+    // the app lacks, such as the agent worker's bridge, is merged whole with FileSkip. Of the others only their own files
+    // are taken: the crash dialog would bring the symbols of the SkiaSharp that Beutl replaces.
     private void AddHelpers(AbsolutePath appDirectory, string tfm, bool selfContained, bool noRestore)
     {
         foreach ((string name, bool hasWindowsTarget, bool hasPrivateFiles) in s_helpers)

@@ -59,6 +59,19 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     // turns, on the runtime's timeline thread, so a handler must not block.
     public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
 
+    // The packages leave out Node.js, which runs the adapters of the agents, so it is downloaded when the first one is asked
+    // for something. The event is raised on any thread.
+    public event Action? NodeStatusChanged
+    {
+        add => _bridge.NodeStatusChanged += value;
+        remove => _bridge.NodeStatusChanged -= value;
+    }
+
+    public AgentNodeStatus NodeStatus => _bridge.NodeStatus;
+
+    // Completes when the download, if there has to be one, has ended. Fails with an AgentNodeException.
+    public Task PrepareAsync(CancellationToken cancellationToken = default) => _bridge.PrepareAsync(cancellationToken);
+
     // What goes on in the background of a thread, or null when nothing does.
     public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId)
         => _sessions.TryGetValue(threadId, out var session) && session.BackgroundWork is { HasWork: true } work ? work : null;

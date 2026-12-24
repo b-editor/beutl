@@ -13,7 +13,9 @@ dotnet test tests/Beutl.Agents.Tests
 
 The tests use local mock CLIs for the three provider protocols and have run on Windows x64 and Ubuntu x64 under WSL. Nuke places the worker beside the Beutl executable in release output and in `Beutl.app/Contents/MacOS` on macOS. Development builds copy it to the `Beutl.Agents.Worker` subdirectory. The installed .NET host can also launch a framework-dependent worker DLL.
 
-The release smoke test checks that the published worker loads the bundled Node runtime and exits cleanly after a JSON-RPC shutdown. Run `python3 build/smoke_test_output.py output/Beutl` against a publish for the current platform on a machine without FFmpeg 8 installed.
+What is published goes without libnode, which would be its largest file. `libnode.json` takes its place: it names the NuGet package with the library for that platform, and its SHA-512. `AgentNodeInstaller` downloads that package when the worker is first needed, which is when the user begins to write to an agent, opens the model picker or sends a message, and unpacks it to `<BEUTL_HOME>/node`. One download serves everything that needs the worker. A notice above the composer shows it, and offers to try again when it has failed. The library of an earlier version is deleted once the new one is there. A development build has libnode beside the worker and downloads nothing.
+
+The release smoke test checks that the output carries no libnode, that the published worker loads the one of the package that `libnode.json` names, from the packages NuGet has restored, and that it exits cleanly after a JSON-RPC shutdown. Run `python3 build/smoke_test_output.py output/Beutl` against a publish for the current platform on a machine without FFmpeg 8 installed.
 
 ## Embedding verification
 

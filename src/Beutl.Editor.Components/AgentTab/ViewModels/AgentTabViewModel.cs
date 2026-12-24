@@ -66,11 +66,14 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         host.Runtime.ComposerSuggestionsChanged += OnComposerSuggestionsChanged;
         host.Runtime.UsageLimitsChanged += OnUsageLimitsChanged;
         host.ThreadSessions.UsageNoticeClosed += UpdateUsage;
+        host.Runtime.NodeStatusChanged += OnNodeStatusChanged;
         _usageTimer.Tick += (_, _) => UpdateUsage();
         Disposable.Create(() => host.RuntimeSettingsChanged -= OnRuntimeSettingsChanged).DisposeWith(_subscriptions);
         Disposable.Create(() => host.Runtime.ComposerSuggestionsChanged -= OnComposerSuggestionsChanged).DisposeWith(_subscriptions);
         Disposable.Create(() => host.Runtime.UsageLimitsChanged -= OnUsageLimitsChanged).DisposeWith(_subscriptions);
         Disposable.Create(() => host.ThreadSessions.UsageNoticeClosed -= UpdateUsage).DisposeWith(_subscriptions);
+        Disposable.Create(() => host.Runtime.NodeStatusChanged -= OnNodeStatusChanged).DisposeWith(_subscriptions);
+        UpdateNodeNotice();
         host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
         IsSelected.Skip(1).Subscribe(_ => UpdateReviewSession()).DisposeWith(_subscriptions);

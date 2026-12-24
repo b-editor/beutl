@@ -663,6 +663,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>技术详情</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>正在下载智能体运行环境</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} MB</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>正在准备智能体运行环境…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>无法下载智能体运行环境</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl 无法连接到 nuget.org。请检查网络连接。</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>重试</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>发送到智能体</value>
   </data>

@@ -13,11 +13,13 @@ internal sealed class AgentWorkerHost
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _hostRequests = new();
     private Task? _shutdown;
 
-    internal AgentWorkerHost(TextReader input, TextWriter output)
+    // Without a path of libnode, the worker loads its own.
+    internal AgentWorkerHost(TextReader input, TextWriter output, string? libNode = null)
     {
         _rpc = new AgentJsonRpc(input, output, CommandAsync);
         _node = new Lazy<Task<EmbeddedNode>>(() =>
             Task.Run(() => EmbeddedNode.StartAsync(
+                libNode,
                 json => _rpc.Notify("agent/event", JsonSerializer.Deserialize<JsonElement>(json)),
                 RequestHostAsync)));
     }

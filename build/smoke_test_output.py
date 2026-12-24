@@ -11,8 +11,9 @@ A file the merge leaves out, or a copy the helper cannot load, can pass the buil
 - Beutl.AgentToolkit.Mcp must answer a JSON-RPC initialize request on stdio with a result, write
   nothing but JSON-RPC messages to stdout, and exit with 0 when its stdin closes, as it does when an
   agent stops it.
-- Beutl.Agents.Worker must load its embedded Node runtime and bridge, answer JSON-RPC ping and
-  shutdown requests on stdio, and exit with 0 when its stdin closes.
+- Beutl.Agents.Worker must come without Node.js, which the application downloads when an agent first needs it.
+  Given the package that libnode.json names, which the build has restored, it must load Node.js and the bridge,
+  answer JSON-RPC ping and shutdown requests on stdio, and exit with 0 when its stdin closes.
 """
 
 import argparse
@@ -32,6 +33,7 @@ WORKER = "Beutl.FFmpegWorker"
 CEF_WORKER = "Beutl.CefWorker"
 MCP_HOST = "Beutl.AgentToolkit.Mcp"
 AGENT_WORKER = "Beutl.Agents.Worker"
+LIBNODE_PACKAGE = "libnode.json"
 
 # The exit codes of src/Beutl.FFmpegWorker/Program.cs.
 FFMPEG_NOT_FOUND = 2
@@ -236,18 +238,50 @@ def check_mcp_host(path, home, timeout):
     return check_rpc_helper(path, home, timeout, MCP_HOST, INITIALIZE, check_initialize_response)
 
 
+def find_libnode(directory):
+    """Returns the library that the application would download for the agent worker, from the packages the build restored."""
+    carried = sorted(path.name for path in directory.glob("libnode.*") if path.name != LIBNODE_PACKAGE)
+    if carried:
+        raise Failure(f"The output carries {', '.join(carried)}, which the application downloads when an agent first needs it.")
+    try:
+        package = json.loads((directory / LIBNODE_PACKAGE).read_text(encoding="utf-8"))
+        name, version, checksum = package["id"].lower(), package["version"].lower(), package["sha512"]
+    except (OSError, ValueError, KeyError) as error:
+        raise Failure(f"{LIBNODE_PACKAGE} does not name the Node.js package of {AGENT_WORKER}: {error!r}")
+    restored = nuget_packages() / name / version
+    libraries = list(restored.glob("runtimes/*/native/libnode.*"))
+    if len(libraries) != 1:
+        raise Failure(f"{restored} has no libnode; run the check on the machine that built the output.")
+    if (restored / f"{name}.{version}.nupkg.sha512").read_text(encoding="utf-8").strip() != checksum:
+        raise Failure(f"{LIBNODE_PACKAGE} has another checksum than {restored}.")
+    return libraries[0]
+
+
+def nuget_packages():
+    """Returns the folder that NuGet restores packages to, which a NuGet.Config can move."""
+    if folder := os.environ.get("NUGET_PACKAGES"):
+        return Path(folder)
+    try:
+        listed = subprocess.run(["dotnet", "nuget", "locals", "global-packages", "--list"],
+                                capture_output=True, text=True, timeout=60, check=True).stdout
+        return Path(listed.split("global-packages:", 1)[1].strip())
+    except (OSError, subprocess.SubprocessError, IndexError) as error:
+        raise Failure(f"dotnet did not say where NuGet keeps its packages: {error!r}")
+
+
 def check_agent_worker(path, home, timeout):
-    """Checks that the agent worker loads Node, answers ping, and shuts down cleanly."""
-    return check_rpc_helper(path, home, timeout, AGENT_WORKER, PING, check_ping_response, shutdown=SHUTDOWN)
+    """Checks that the agent worker loads Node.js, answers ping, and shuts down cleanly."""
+    arguments = ["--libnode", str(find_libnode(path.parent))]
+    return check_rpc_helper(path, home, timeout, AGENT_WORKER, PING, check_ping_response, arguments=arguments, shutdown=SHUTDOWN)
 
 
-def check_rpc_helper(path, home, timeout, helper, request, check_response, *, shutdown=None):
+def check_rpc_helper(path, home, timeout, helper, request, check_response, *, arguments=(), shutdown=None):
     grace = min(SHUTDOWN_SECONDS, timeout)
     method = request["method"]
     with tempfile.TemporaryFile() as stderr:
         try:
             process = subprocess.Popen(
-                [str(path)], env=helper_environment(home), cwd=home,
+                [str(path), *arguments], env=helper_environment(home), cwd=home,
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=stderr)
         except OSError as error:
             raise Failure(f"{helper} could not be started: {error}")

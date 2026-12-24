@@ -8,14 +8,15 @@ internal sealed class EmbeddedNode(NodeEmbeddingPlatform platform, NodeEmbedding
 {
     private JSReference? _module;
 
-    internal static async Task<EmbeddedNode> StartAsync(Action<string> emitEvent, Func<string, Task<string>> requestHost)
+    internal static async Task<EmbeddedNode> StartAsync(
+        string? libNode, Action<string> emitEvent, Func<string, Task<string>> requestHost)
     {
         string directory = AppContext.BaseDirectory;
         string script = Path.Combine(directory, "bridge.mjs");
         if (!File.Exists(script))
             throw new FileNotFoundException("The agent Node bridge bundle is missing.", script);
 
-        var platform = new NodeEmbeddingPlatform(new NodeEmbeddingPlatformSettings());
+        var platform = new NodeEmbeddingPlatform(new NodeEmbeddingPlatformSettings { LibNodePath = libNode });
         NodeEmbeddingThreadRuntime runtime;
         try
         {

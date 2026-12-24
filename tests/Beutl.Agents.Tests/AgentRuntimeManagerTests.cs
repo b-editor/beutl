@@ -1563,8 +1563,12 @@ public sealed class AgentRuntimeManagerTests
 
         public event Action<AgentTimelineEvent>? TimelineEventReceived;
 
+        public event Action? NodeStatusChanged { add { } remove { } }
+
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
         public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+        public AgentNodeStatus NodeStatus { get; } = new(AgentNodeState.Idle);
+        public Task PrepareAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public List<AgentPermissionDecision> Decisions { get; } = [];
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }

@@ -883,6 +883,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Teknik ayrıntılar</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Ajan çalışma ortamı indiriliyor</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} MB</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Ajan çalışma ortamı hazırlanıyor…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>Ajan çalışma ortamı indirilemedi</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl nuget.org adresine ulaşamıyor. Ağ bağlantısını denetleyin.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Yeniden dene</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>Ajana gönder</value>
   </data>
