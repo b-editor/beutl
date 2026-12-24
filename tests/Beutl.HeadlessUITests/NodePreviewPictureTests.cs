@@ -1,0 +1,421 @@
+﻿using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.NUnit;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.VisualTree;
+using Beutl.Controls;
+using Beutl.Editor.Components.NodeGraphTab.ViewModels;
+using Beutl.Editor.Components.NodeGraphTab.Views;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.NodeGraph;
+using Beutl.NodeGraph.Nodes;
+using Beutl.NodeGraph.Nodes.Utilities;
+using Beutl.Testing.Headless;
+using Beutl.ViewModels;
+using SkiaSharp;
+using BtlBitmap = Beutl.Media.Bitmap;
+
+namespace Beutl.HeadlessUITests;
+
+// The picture a Preview node shows in the graph, from its monitor to the pixels of the window (#6116).
+[TestFixture]
+public class NodePreviewPictureTests
+{
+    [AvaloniaTest]
+    public void A_picture_the_node_already_has_shows_when_the_graph_opens()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        // The view model has the picture before there is a view, so the view can only get it when it is made.
+        Assert.That(MonitorViewModelOf(viewModel).DisplayBitmap, Is.Not.Null);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_picture_that_arrives_after_the_graph_opens_shows()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShowsNo(window, SKColors.Red);
+
+            monitor.Value = picture;
+
+            AssertShows(window, SKColors.Red, 64, 32);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_new_picture_replaces_the_one_before_it_and_nothing_keeps_that_one()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> first = CreatePicture(SKColors.Red, 64, 32);
+        using Ref<BtlBitmap> second = CreatePicture(SKColors.Blue, 30, 45);
+        monitor.Value = first;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            // Held so that no finalizer can let go of the view model's copy in place of the code under test.
+            Ref<BtlBitmap> copyOfFirst = MonitorViewModelOf(viewModel).DisplayBitmap!;
+
+            // As PreviewNode does it: the new picture is set, and then the node releases the one it replaced.
+            monitor.Value = second;
+            first.Dispose();
+
+            AssertShows(window, SKColors.Blue, 30, 45);
+            AssertShowsNo(window, SKColors.Red);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return first.RefCount == 0;
+                },
+                message: "The replaced picture is still held.");
+            GC.KeepAlive(copyOfFirst);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void Of_two_pictures_made_before_the_UI_thread_runs_the_last_one_shows()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> first = CreatePicture(SKColors.Red, 64, 32);
+        using Ref<BtlBitmap> second = CreatePicture(SKColors.Blue, 30, 45);
+        using Ref<BtlBitmap> third = CreatePicture(SKColors.Lime, 40, 40);
+        BtlBitmap thirdBitmap = third.Value;
+        monitor.Value = first;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        NodeMonitorViewModel monitorViewModel = MonitorViewModelOf(viewModel);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            BtlBitmap firstBitmap = monitorViewModel.DisplayBitmap!.Value;
+
+            // The node replaces its picture twice on another thread, as it does on the render thread, while this
+            // one has no chance to run.
+            Exception? failure = null;
+            var renderThread = new Thread(() =>
+            {
+                try
+                {
+                    monitor.Value = second;
+                    first.Dispose();
+                    monitor.Value = third;
+                    second.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+            renderThread.Start();
+            Assert.That(renderThread.Join(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(failure, Is.Null);
+            Assert.That(monitorViewModel.DisplayBitmap!.Value, Is.SameAs(firstBitmap), "The UI thread has not run yet.");
+
+            AssertShows(window, SKColors.Lime, 40, 40);
+            AssertShowsNo(window, SKColors.Blue);
+            Assert.That(monitorViewModel.DisplayBitmap!.Value, Is.SameAs(thirdBitmap));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_null_picture_leaves_nothing_drawn()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+
+            monitor.Value = null;
+            picture.Dispose();
+
+            AssertShowsNo(window, SKColors.Red);
+            Assert.That(MonitorViewModelOf(viewModel).DisplayBitmap, Is.Null);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public void A_picture_released_before_it_arrives_leaves_the_one_shown()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> first = CreatePicture(SKColors.Red, 64, 32);
+        Ref<BtlBitmap> released = CreatePicture(SKColors.Blue, 30, 45);
+        released.Dispose();
+        monitor.Value = first;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        NodeMonitorViewModel monitorViewModel = MonitorViewModelOf(viewModel);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            Ref<BtlBitmap> shown = monitorViewModel.DisplayBitmap!;
+
+            monitor.Value = released;
+            first.Dispose();
+
+            AssertShows(window, SKColors.Red, 64, 32);
+            Assert.That(monitorViewModel.DisplayBitmap, Is.SameAs(shown));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Closing_the_graph_releases_the_view_models_copy_and_takes_no_new_picture(bool closeWindowFirst)
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        using Ref<BtlBitmap> later = CreatePicture(SKColors.Blue, 30, 45);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        NodeMonitorViewModel monitorViewModel = MonitorViewModelOf(viewModel);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            Ref<BtlBitmap> copy = monitorViewModel.DisplayBitmap!;
+
+            if (closeWindowFirst)
+                window.Close();
+            viewModel.Dispose();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(monitorViewModel.DisplayBitmap, Is.Null);
+                Assert.That(copy.Value, Is.Null, "The view model releases its own copy.");
+            });
+            Assert.That(() =>
+            {
+                monitor.Value = later;
+                HeadlessTestHelpers.Render(3);
+            }, Throws.Nothing);
+            Assert.That(later.RefCount, Is.EqualTo(1), "A closed graph takes no new picture.");
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // Without a view: BitmapView holds a copy of its own, so only this way are all the other copies the view model's.
+    [AvaloniaTest]
+    public void The_view_model_holds_one_copy_of_the_latest_picture_until_the_graph_closes()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> first = CreatePicture(SKColors.Red, 64, 32);
+        using Ref<BtlBitmap> second = CreatePicture(SKColors.Blue, 30, 45);
+        using Ref<BtlBitmap> later = CreatePicture(SKColors.Lime, 40, 40);
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        NodeMonitorViewModel monitorViewModel = MonitorViewModelOf(viewModel);
+
+        monitor.Value = first;
+        HeadlessTestHelpers.Settle();
+        Assert.That(first.RefCount, Is.EqualTo(2), "The node's and the view model's.");
+        Ref<BtlBitmap> copyOfFirst = monitorViewModel.DisplayBitmap!;
+
+        monitor.Value = second;
+        HeadlessTestHelpers.Settle();
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.RefCount, Is.EqualTo(1), "Only the node's: the view model released its older copy.");
+            Assert.That(second.RefCount, Is.EqualTo(2));
+        });
+        // Held until here so that no finalizer can release the older copy in place of the view model.
+        GC.KeepAlive(copyOfFirst);
+
+        viewModel.Dispose();
+        Assert.Multiple(() =>
+        {
+            Assert.That(monitorViewModel.DisplayBitmap, Is.Null);
+            Assert.That(second.RefCount, Is.EqualTo(1), "Only the node's.");
+        });
+
+        Assert.That(() =>
+        {
+            monitor.Value = later;
+            HeadlessTestHelpers.Settle();
+        }, Throws.Nothing);
+        Assert.That(later.RefCount, Is.EqualTo(1));
+    }
+
+    // No picture is set by hand: the node draws the rectangle it is given on the render thread and hands it on.
+    [AvaloniaTest]
+    public async Task A_preview_node_shows_the_picture_of_what_is_connected_to_it()
+    {
+        TestGpu.RequireAnyDevice();
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("nodegraphpicture", 320, 240);
+        var drawable = new NodeGraphDrawable();
+        GraphModel graph = drawable.Model.Value!;
+        var preview = new PreviewNode { Position = { Value = (24, 24) } };
+        var rect = new RectGeometryNode { Position = { Value = (320, 24) } };
+        var shape = new GeometryShapeNode { Position = { Value = (320, 180) } };
+        var output = new OutputNode { Position = { Value = (320, 360) } };
+        rect.Object.Value.Width.Value = 200;
+        rect.Object.Value.Height.Value = 150;
+        shape.Fill.Property!.SetValue(new SolidColorBrush(Colors.Lime));
+        graph.Nodes.AddRange([preview, rect, shape, output]);
+        graph.Connect(shape.Geometry, rect.OutputPort);
+        graph.Connect(preview.Input, shape.Output);
+        graph.Connect(output.InputPort, shape.Output);
+        await TestShell.AddElementAsync(editor, () => drawable, MediaTime.Zero, MediaTime.FromSeconds(2));
+
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            editor.FrameCacheManager.Value.Clear();
+            editor.Player.QueuePreviewRender();
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+
+            AssertShows(window, SKColors.Lime, 200, 150);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // A graph of one Preview node, placed where the view shows all of it, and the monitor that holds its picture.
+    private static (GraphModel Graph, NodeMonitor<Ref<BtlBitmap>?> Monitor) CreatePreviewGraph()
+    {
+        var node = new PreviewNode { Position = { Value = (24, 24) } };
+        var graph = new GraphModel();
+        graph.Nodes.Add(node);
+        return (graph, node.Items.OfType<NodeMonitor<Ref<BtlBitmap>?>>().Single());
+    }
+
+    // With a stopped player, which turns the monitor on. The view model takes in what the node already has on the
+    // dispatcher, which is run here, so that it has that before there is a view.
+    private static NodeGraphViewModel OpenGraph(GraphModel graph)
+    {
+        var viewModel = new NodeGraphViewModel(graph, NodeGraphTestContext.Create(player: true).Object);
+        HeadlessTestHelpers.Settle();
+        return viewModel;
+    }
+
+    private static Window ShowGraph(NodeGraphViewModel viewModel)
+    {
+        var window = new Window
+        {
+            Content = new NodeGraphView { DataContext = viewModel },
+            Width = 640,
+            Height = 480,
+            RequestedThemeVariant = ThemeVariant.Dark,
+        };
+        window.Show();
+        HeadlessTestHelpers.Render(3);
+        return window;
+    }
+
+    private static NodeMonitorViewModel MonitorViewModelOf(NodeGraphViewModel viewModel)
+        => viewModel.Nodes.SelectMany(node => node.Items).OfType<NodeMonitorViewModel>().Single();
+
+    // As PreviewNode makes its picture: one reference, which the node holds.
+    private static Ref<BtlBitmap> CreatePicture(SKColor color, int width, int height)
+    {
+        var bitmap = new SKBitmap(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        bitmap.Erase(color);
+        return Ref<BtlBitmap>.Create(new BtlBitmap(bitmap));
+    }
+
+    // The node's bitmap view takes the picture's shape, and the window shows the color over all of the view.
+    private static void AssertShows(Window window, SKColor color, int width, int height)
+    {
+        HeadlessTestHelpers.Render(3);
+        BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
+        Rect? drawn = FindColor(window, color);
+        Assert.That(drawn, Is.Not.Null, $"The window has no {color} pixel.");
+        var shown = new Rect(view.TranslatePoint(default, window)!.Value, view.Bounds.Size);
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown.Width / shown.Height, Is.EqualTo((double)width / height).Within(3).Percent);
+            Assert.That(drawn!.Value.X, Is.EqualTo(shown.X).Within(2));
+            Assert.That(drawn.Value.Y, Is.EqualTo(shown.Y).Within(2));
+            Assert.That(drawn.Value.Width, Is.EqualTo(shown.Width).Within(2));
+            Assert.That(drawn.Value.Height, Is.EqualTo(shown.Height).Within(2));
+        });
+    }
+
+    private static void AssertShowsNo(Window window, SKColor color)
+    {
+        HeadlessTestHelpers.Render(3);
+        Assert.That(FindColor(window, color), Is.Null, $"The window has {color} pixels.");
+    }
+
+    // The smallest rectangle around the pixels of the color in the window's last frame, or null when it has none.
+    private static Rect? FindColor(Window window, SKColor color)
+    {
+        using var frame = window.CaptureRenderedFrame()!;
+        using ILockedFramebuffer buffer = frame.Lock();
+        Assert.That(buffer.Format, Is.EqualTo(PixelFormat.Rgba8888).Or.EqualTo(PixelFormat.Bgra8888));
+        int red = buffer.Format == PixelFormat.Rgba8888 ? 0 : 2;
+        var row = new byte[buffer.RowBytes];
+        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        for (int y = 0; y < buffer.Size.Height; y++)
+        {
+            Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
+            for (int x = 0; x < buffer.Size.Width; x++)
+            {
+                if (IsNear(row[x * 4 + red], color.Red)
+                    && IsNear(row[x * 4 + 1], color.Green)
+                    && IsNear(row[x * 4 + 2 - red], color.Blue))
+                {
+                    left = Math.Min(left, x);
+                    top = Math.Min(top, y);
+                    right = Math.Max(right, x);
+                    bottom = Math.Max(bottom, y);
+                }
+            }
+        }
+
+        return right < 0 ? null : new Rect(left, top, right - left + 1, bottom - top + 1);
+
+        static bool IsNear(byte actual, byte expected) => Math.Abs(actual - expected) <= 8;
+    }
+}
