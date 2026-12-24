@@ -4705,7 +4705,7 @@ SOFTWARE.
 
 Packages: `Microsoft.JavaScript.LibNode`, `Microsoft.JavaScript.LibNode.*`
 
-The agent worker embeds Node.js through Microsoft’s RID-specific LibNode packages. The distribution includes the complete Node.js license and third-party notices in `NODEJS-LICENSE.txt` and the LibNode package’s additional notices in `LIBNODE-NOTICE.txt`.
+Not bundled: the agent worker embeds Node.js through Microsoft’s RID-specific LibNode packages, and Beutl downloads the one for its platform when an agent is first used. It keeps the complete Node.js license and third-party notices in `LICENSE` and the LibNode package’s additional notices in `NOTICE.txt`, in the folder it unpacks it in.
 
 ```text
 Copyright Node.js contributors. All rights reserved.

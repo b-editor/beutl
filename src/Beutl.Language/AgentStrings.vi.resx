@@ -886,6 +886,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Chi tiết kỹ thuật</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Đang tải xuống môi trường chạy của tác nhân</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} MB</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Đang chuẩn bị môi trường chạy của tác nhân…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>Không thể tải xuống môi trường chạy của tác nhân</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl không thể kết nối tới nuget.org. Hãy kiểm tra kết nối mạng.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>Gửi cho Tác nhân</value>
   </data>

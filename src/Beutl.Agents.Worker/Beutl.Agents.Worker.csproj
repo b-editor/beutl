@@ -8,12 +8,31 @@
     <ProjectReference Include="../Beutl.Agents/Beutl.Agents.csproj" />
     <ProjectReference Include="../Beutl.Agents.NodeBridge/Beutl.Agents.NodeBridge.csproj" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.JavaScript.NodeApi" />
-    <PackageReference Include="Microsoft.JavaScript.LibNode" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.JavaScript.LibNode" />
     <None Include="../Beutl.Agents.NodeBridge/dist/bridge.mjs" Link="bridge.mjs"
           CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="$(PkgMicrosoft_JavaScript_LibNode)/LICENSE" Link="NODEJS-LICENSE.txt"
-          CopyToPublishDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_JavaScript_LibNode)' != ''" />
-    <None Include="$(PkgMicrosoft_JavaScript_LibNode)/NOTICE.txt" Link="LIBNODE-NOTICE.txt"
-          CopyToPublishDirectory="PreserveNewest" Condition="'$(PkgMicrosoft_JavaScript_LibNode)' != ''" />
   </ItemGroup>
+
+  <!-- What is published goes without libnode, which would be its largest file. libnode.json takes its place: it names the
+       package that Beutl downloads when an agent first needs it (AgentNodeInstaller), with the checksum that NuGet has
+       written beside it. A worker that is only built keeps its own library. -->
+  <Target Name="LeaveOutLibNode" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != ''">
+    <ItemGroup>
+      <_LibNode Include="@(ResolvedFileToPublish)"
+                Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.JavaScript.LibNode.$(RuntimeIdentifier)'" />
+      <ResolvedFileToPublish Remove="@(_LibNode)" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_LibNodeId>%(_LibNode.NuGetPackageId)</_LibNodeId>
+      <_LibNodeVersion>%(_LibNode.NuGetPackageVersion)</_LibNodeVersion>
+      <_LibNodeChecksumFile>$([System.IO.Path]::GetFullPath('%(_LibNode.RootDir)%(_LibNode.Directory)../../../$(_LibNodeId.ToLowerInvariant()).$(_LibNodeVersion).nupkg.sha512'))</_LibNodeChecksumFile>
+      <_LibNodePackageFile>$(IntermediateOutputPath)libnode.json</_LibNodePackageFile>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_LibNodeChecksumFile)')" Text="The checksum of libnode is missing: $(_LibNodeChecksumFile)" />
+    <WriteLinesToFile File="$(_LibNodePackageFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="{ &quot;id&quot;: &quot;$(_LibNodeId)&quot;, &quot;version&quot;: &quot;$(_LibNodeVersion)&quot;, &quot;sha512&quot;: &quot;$([System.IO.File]::ReadAllText('$(_LibNodeChecksumFile)').Trim())&quot; }" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="$(_LibNodePackageFile)" RelativePath="libnode.json" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>

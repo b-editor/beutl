@@ -886,6 +886,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Détails techniques</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Téléchargement de l'environnement de l'agent</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} Mo</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Préparation de l'environnement de l'agent…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>L'environnement de l'agent n'a pas pu être téléchargé</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl ne parvient pas à joindre nuget.org. Vérifiez la connexion réseau.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>Envoyer à l'agent</value>
   </data>

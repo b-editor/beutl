@@ -1036,6 +1036,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
         AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
+        await Runtime.PrepareAsync(cancellationToken);
         IncludedScene = request.IncludeSceneContext ?? true;
         SentAttachments = AttachedFiles(request);
         Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
@@ -1152,6 +1153,12 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+    public event Action? NodeStatusChanged;
+    public bool HasNode { get; set; } = true;
+    public AgentNodeStatus NodeStatus { get; private set; } = new(AgentNodeState.Idle);
+    // The download of Node.js, which whoever needs it waits for, and how often it was asked for.
+    public Task NodeDownload { get; set; } = Task.CompletedTask;
+    public int NodeRequests;
     public Func<AgentTurnRequest, CancellationToken, Task>? Script { get; set; }
     public bool SupportsSteer { get; set; } = true;
     public Func<Guid, Guid, string, AgentBackgroundStopResult>? StopTask { get; set; }
@@ -1170,6 +1177,18 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<AgentComposerSuggestionRequest, IReadOnlyList<AgentComposerSuggestion>>? SuggestionCatalog { get; set; }
 
     public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
+
+    public void ReportNode(AgentNodeStatus status)
+    {
+        NodeStatus = status;
+        NodeStatusChanged?.Invoke();
+    }
+
+    public Task PrepareAsync(CancellationToken cancellationToken = default)
+    {
+        Interlocked.Increment(ref NodeRequests);
+        return NodeDownload.WaitAsync(cancellationToken);
+    }
 
     public async Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
     {

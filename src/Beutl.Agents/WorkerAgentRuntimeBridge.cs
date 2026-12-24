@@ -13,10 +13,19 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
     private readonly ILogger _logger = logger ?? NullLogger.Instance;
     private readonly object _gate = new();
+    private readonly AgentNodeInstaller _node = new(BeutlEnvironment.GetHomeDirectoryPath(), logger ?? NullLogger.Instance);
     private WorkerConnection? _worker;
     private Task? _disposal;
 
     public event Action<AgentTimelineEvent>? TimelineEventReceived;
+    public event Action? NodeStatusChanged
+    {
+        add => _node.StatusChanged += value;
+        remove => _node.StatusChanged -= value;
+    }
+
+    public bool HasNode => _node.HasLibrary(FindWorkerDirectory(AppContext.BaseDirectory));
+    public AgentNodeStatus NodeStatus => _node.Status;
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 
@@ -39,11 +48,14 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
     public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
         => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken);
 
+    public Task PrepareAsync(CancellationToken cancellationToken = default)
+        => GetRunningWorker() is null ? CreateWorkerStartInfoAsync(cancellationToken) : Task.CompletedTask;
+
     private async Task<TResult> RequestAsync<TResult>(string method, object? request, CancellationToken cancellationToken)
     {
         JsonElement? parameters = request is null ? null : AgentJson.ToElement(request);
-        return AgentJson.Read<TResult>(
-            await GetWorker(cancellationToken).Rpc.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false));
+        var worker = await GetWorkerAsync(cancellationToken).ConfigureAwait(false);
+        return AgentJson.Read<TResult>(await worker.Rpc.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false));
     }
 
     public Task<AgentTurnSummary> RunTurnAsync(AgentTurnRequest request, CancellationToken cancellationToken = default)
@@ -130,16 +142,32 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         }
     }
 
-    private WorkerConnection GetWorker(CancellationToken cancellationToken)
+    private async Task<WorkerConnection> GetWorkerAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        return GetRunningWorker() ?? StartWorker(await CreateWorkerStartInfoAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+    // Downloads Node.js first when the worker needs it.
+    private async Task<ProcessStartInfo> CreateWorkerStartInfoAsync(CancellationToken cancellationToken)
+    {
+        var start = CreateStartInfo(AppContext.BaseDirectory);
+        if (await _node.EnsureAsync(start.WorkingDirectory, cancellationToken).ConfigureAwait(false) is { } library)
+        {
+            start.ArgumentList.Add(AgentNodeInstaller.WorkerOption);
+            start.ArgumentList.Add(library);
+        }
+        return start;
+    }
+
+    private WorkerConnection StartWorker(ProcessStartInfo start)
+    {
         lock (_gate)
         {
             if (GetRunningWorker() is { } existing)
                 return existing;
 
-            var process = Process.Start(CreateStartInfo(AppContext.BaseDirectory))
-                ?? throw new InvalidOperationException("Could not start the agent worker.");
+            var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start the agent worker.");
             SafeFileHandle? job = null;
             try
             {
@@ -173,14 +201,21 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         }
     }
 
-    internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
+    private static string ExecutableName => OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
+
+    // Beside Beutl once it is published, and in a folder of its own in a build.
+    private static string FindWorkerDirectory(string applicationDirectory)
     {
         string location = Path.GetFullPath(applicationDirectory);
-        string executableName = OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
         string nested = Path.Combine(location, WorkerName);
-        if (File.Exists(Path.Combine(nested, executableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll")))
-            location = nested;
-        string executable = Path.Combine(location, executableName);
+        return File.Exists(Path.Combine(nested, ExecutableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll"))
+            ? nested : location;
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
+    {
+        string location = FindWorkerDirectory(applicationDirectory);
+        string executable = Path.Combine(location, ExecutableName);
         string dll = Path.Combine(location, WorkerName + ".dll");
 
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -322,6 +357,7 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
 
     private async Task ShutdownAsync(WorkerConnection? worker)
     {
+        await _node.DisposeAsync().ConfigureAwait(false);
         if (worker == null)
             return;
         using var timeout = new CancellationTokenSource(s_shutdownTimeout);

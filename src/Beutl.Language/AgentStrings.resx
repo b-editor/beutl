@@ -888,6 +888,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Technical details</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Downloading the agent runtime</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} MB</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Preparing the agent runtime…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>Could not download the agent runtime</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl cannot reach nuget.org. Check the network connection.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>Send to Agent</value>
   </data>

@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import sys
@@ -39,6 +40,7 @@ MCP_HOST = """
 
 AGENT_WORKER = """
     import json, os, sys
+    assert sys.argv[1] == "--libnode" and os.path.isfile(sys.argv[2]), sys.argv
     request = json.loads(sys.stdin.readline())
     assert request == {"jsonrpc": "2.0", "id": 1, "method": "ping"}, request
     result = {"nodeVersion": "26.13.1", "processId": os.getpid()}
@@ -48,6 +50,20 @@ AGENT_WORKER = """
     print(json.dumps({"jsonrpc": "2.0", "id": 2, "result": None}), flush=True)
     assert sys.stdin.read() == ""
 """
+
+
+LIBNODE_NAME = "Microsoft.JavaScript.LibNode.linux-x64"
+
+
+def restore_libnode(directory):
+    """Names a Node.js package in the output, and puts it where NuGet would have restored it. Returns the folder of its version."""
+    Path(directory, "libnode.json").write_text(json.dumps({"id": LIBNODE_NAME, "version": "1.2.3", "sha512": "c3Vt"}))
+    restored = Path(directory, "packages", LIBNODE_NAME.lower(), "1.2.3")
+    native = restored / "runtimes" / "linux-x64" / "native"
+    native.mkdir(parents=True)
+    (native / "libnode.so").touch()
+    (restored / f"{LIBNODE_NAME.lower()}.1.2.3.nupkg.sha512").write_text("c3Vt")
+    return restored
 
 
 def answering(response, after="sys.stdin.read()"):
@@ -73,10 +89,12 @@ class SmokeTestOutputTests(unittest.TestCase):
                 launcher = Path(directory, name)
                 launcher.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n')
                 launcher.chmod(0o755)
+            restore_libnode(directory)
             arguments = [directory] if timeout is None else ["--timeout", str(timeout), directory]
             stdout, stderr = io.StringIO(), io.StringIO()
             code = 0
-            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            packages = mock.patch.dict(os.environ, {"NUGET_PACKAGES": str(Path(directory, "packages"))})
+            with packages, contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 try:
                     smoke.main(arguments)
                 except SystemExit as exit:
@@ -247,19 +265,42 @@ class SmokeTestOutputTests(unittest.TestCase):
 
 
 class AgentWorkerSmokeTests(unittest.TestCase):
-    def check_worker(self, body):
+    def check_worker(self, body, change_output=lambda directory, restored: None):
         # Launch a real subprocess on Windows as well as Unix without a platform-specific stub executable.
         from subprocess import Popen
 
         with tempfile.TemporaryDirectory() as directory:
             script = Path(directory, "worker.py")
             script.write_text(textwrap.dedent(body), encoding="utf-8")
-            with mock.patch.object(smoke.subprocess, "Popen", side_effect=lambda _, **kw: Popen(
-                    [sys.executable, str(script)], **kw)):
+            change_output(Path(directory), restore_libnode(directory))
+            with mock.patch.dict(os.environ, {"NUGET_PACKAGES": str(Path(directory, "packages"))}), \
+                    mock.patch.object(smoke.subprocess, "Popen", side_effect=lambda command, **kw: Popen(
+                        [sys.executable, str(script), *command[1:]], **kw)):
                 return smoke.check_agent_worker(script, Path(directory), 5)
 
     def test_agent_worker_answers_and_shuts_down(self):
         self.assertRegex(self.check_worker(AGENT_WORKER), r"answered ping: Node\.js 26\.13\.1, PID \d+\.")
+
+    def test_output_must_not_carry_node(self):
+        with self.assertRaisesRegex(smoke.Failure, r"carries libnode\.so, which the application downloads"):
+            self.check_worker(AGENT_WORKER, lambda directory, _: (directory / "libnode.so").touch())
+
+    def test_output_must_name_the_package_with_node(self):
+        with self.assertRaisesRegex(smoke.Failure, r"libnode\.json does not name the Node\.js package"):
+            self.check_worker(AGENT_WORKER, lambda directory, _: (directory / "libnode.json").unlink())
+        with self.assertRaisesRegex(smoke.Failure, "has no libnode; run the check on the machine that built the output"):
+            self.check_worker(AGENT_WORKER, lambda _, restored: (restored / "runtimes/linux-x64/native/libnode.so").unlink())
+        with self.assertRaisesRegex(smoke.Failure, "has another checksum"):
+            self.check_worker(AGENT_WORKER, lambda _, restored: next(restored.glob("*.sha512")).write_text("b3RoZXI="))
+
+    def test_packages_are_where_nuget_says(self):
+        with mock.patch.dict(os.environ), mock.patch.object(smoke.subprocess, "run") as run:
+            os.environ.pop("NUGET_PACKAGES", None)
+            run.return_value.stdout = "global-packages: /moved/packages/\n"
+            self.assertEqual(smoke.nuget_packages(), Path("/moved/packages"))
+            run.side_effect = FileNotFoundError("dotnet")
+            with self.assertRaisesRegex(smoke.Failure, "dotnet did not say where NuGet keeps its packages"):
+                smoke.nuget_packages()
 
     def test_agent_worker_stdout_is_only_json_rpc(self):
         for body in (

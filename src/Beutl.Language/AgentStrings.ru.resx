@@ -886,6 +886,24 @@
   <data name="DiagnosticTechnicalDetails" xml:space="preserve">
     <value>Технические подробности</value>
   </data>
+  <data name="NodeDownloading" xml:space="preserve">
+    <value>Загрузка среды выполнения агента</value>
+  </data>
+  <data name="NodeDownloadProgress" xml:space="preserve">
+    <value>{0} / {1} МБ</value>
+  </data>
+  <data name="NodeUnpacking" xml:space="preserve">
+    <value>Подготовка среды выполнения агента…</value>
+  </data>
+  <data name="NodeDownloadFailed" xml:space="preserve">
+    <value>Не удалось загрузить среду выполнения агента</value>
+  </data>
+  <data name="NodeOffline" xml:space="preserve">
+    <value>Beutl не может подключиться к nuget.org. Проверьте сетевое подключение.</value>
+  </data>
+  <data name="NodeRetry" xml:space="preserve">
+    <value>Повторить</value>
+  </data>
   <data name="SendToAgent" xml:space="preserve">
     <value>Отправить агенту</value>
   </data>

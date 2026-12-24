@@ -1,0 +1,44 @@
+<UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentNodeNoticeBar"
+             xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:Beutl.Controls"
+             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+             xmlns:lang="using:Beutl.Language"
+             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
+             xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
+             x:DataType="vm:AgentNodeNotice">
+    <views:AgentCardSurface>
+    <!-- The progress runs along the bottom edge, so the card cuts it off at its corners. -->
+    <Border Classes="agent-card" Padding="0" ClipToBounds="True">
+        <controls:SmoothHeight>
+            <Panel>
+                <Grid IsVisible="{Binding !IsFailed}" RowDefinitions="*,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="7" MinHeight="34">
+                    <icons:FluentIcon Icon="ArrowDownload" Classes="agent-status" Margin="10,0,0,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="ProgressTitle" Grid.Column="1" Text="{Binding Title}" FontSize="12" Margin="0,7"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ProgressDetail" Grid.Column="2" Classes="agent-caption" Text="{Binding Detail}"
+                               Margin="0,0,10,0" VerticalAlignment="Center" />
+                    <ProgressBar x:Name="DownloadProgress" Grid.Row="1" Grid.ColumnSpan="3" Height="2" Maximum="1" Value="{Binding Progress}"
+                                 IsIndeterminate="{Binding IsIndeterminate}" AutomationProperties.Name="{Binding Title}" />
+                </Grid>
+                <StackPanel IsVisible="{Binding IsFailed}" Spacing="7" Margin="10,7,7,7">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <icons:FluentIcon Icon="Warning" Classes="agent-status warning" FontSize="15" Margin="0,2,0,0" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="FailureTitle" Text="{Binding Title}" FontSize="12" TextWrapping="Wrap" />
+                            <SelectableTextBlock x:Name="FailureDetail" Text="{Binding Detail}" Classes="agent-caption" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button x:Name="CloseNotice" Grid.Column="2" Theme="{StaticResource ToolTabBarIconButtonTheme}" Click="OnClose"
+                                Width="23" Height="23" Padding="0" VerticalAlignment="Top" ToolTip.Tip="{x:Static lang:AgentStrings.DiagnosticDismiss}"
+                                AutomationProperties.Name="{x:Static lang:AgentStrings.DiagnosticDismiss}">
+                            <icons:FluentIcon Icon="Dismiss" FontSize="12" />
+                        </Button>
+                    </Grid>
+                    <Button x:Name="Retry" Classes="accent" Click="OnRetry" HorizontalAlignment="Right" Margin="0,0,3,1" Padding="9,4" FontSize="12"
+                            Content="{x:Static lang:AgentStrings.NodeRetry}" />
+                </StackPanel>
+            </Panel>
+        </controls:SmoothHeight>
+    </Border>
+    </views:AgentCardSurface>
+</UserControl>

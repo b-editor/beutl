@@ -23,6 +23,7 @@ internal sealed partial class AgentTabViewModel
             return;
         _notes.Add(new AgentReviewNoteItem(note));
         OnNotesChanged();
+        _ = PrepareNodeAsync();
         _ = RequestUsageLimitsAsync();
     }
 

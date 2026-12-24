@@ -22,7 +22,8 @@ public sealed partial class AgentRuntimeManager
     public AgentUsageLimits? GetUsageLimits(string providerId) => _usageLimits.GetValueOrDefault(providerId);
 
     // Asks the provider before a message goes to it, unless it was asked a moment ago. Its CLI is started for that while the
-    // thread has no open session.
+    // thread has no open session. Does nothing without Node.js: that is not worth a download, and who only opens a thread
+    // has not asked for one.
     public async Task RequestUsageLimitsAsync(
         AgentProviderDescriptor provider, Guid? threadId = null, CancellationToken cancellationToken = default)
     {
@@ -31,7 +32,8 @@ public sealed partial class AgentRuntimeManager
         if (provider.Kind == AgentProviderKind.Acp
             || (known is not null
                 && DateTimeOffset.UtcNow - known.ReportedAt < (known.Limits.Count == 0 ? s_noPlanLifetime : s_usageLimitsLifetime))
-            || (_usageLimitRequests.TryGetValue(provider.Id, out long asked) && Stopwatch.GetElapsedTime(asked) < s_usageLimitsLifetime))
+            || (_usageLimitRequests.TryGetValue(provider.Id, out long asked) && Stopwatch.GetElapsedTime(asked) < s_usageLimitsLifetime)
+            || !_bridge.HasNode)
             return;
 
         _usageLimitRequests[provider.Id] = Stopwatch.GetTimestamp();

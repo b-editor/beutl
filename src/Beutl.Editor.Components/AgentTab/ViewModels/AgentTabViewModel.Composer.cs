@@ -34,7 +34,10 @@ internal sealed partial class AgentTabViewModel
                 return;
             // Not for a draft that comes back as the tab opens, for which no CLI should start.
             if (!_restoringDraft && !string.IsNullOrWhiteSpace(value))
+            {
+                _ = PrepareNodeAsync();
                 _ = RequestUsageLimitsAsync();
+            }
             if (!_recallingPrompt)
             {
                 ResetPromptHistory();

@@ -70,6 +70,8 @@ internal sealed partial class AgentThreadController : AgentBindable
     public bool IsIdle => _active is null && _run is not { IsCompleted: false } && _queue.Count == 0 && !_configuring && !NeedsAttention
         && !HasBackgroundWork;
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
+    // The message that went back to the queue because Node.js, which every agent needs, could not be downloaded.
+    public AgentQueuedMessage? MessageWithoutNode { get; private set; }
     public void UpdateTitle(string title) => _title = title;
 
     public Task LoadAsync(AgentThreadMetadata thread, CancellationToken cancellationToken)
@@ -488,6 +490,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             _active = turn;
             _project.TrackSession(_host.Runtime, ThreadId);
             Diagnostic = null;
+            MessageWithoutNode = null;
             if (!message.IsContinuation)
             {
                 _lastRun = (message.Provider, message.Scene);
@@ -534,7 +537,12 @@ internal sealed partial class AgentThreadController : AgentBindable
     private AgentQueuedMessage? CompleteTurn(ActiveTurn turn, AgentTurnSummary? outcome, Exception? failure)
     {
         var notices = Timeline.OfType<AgentNoticeItem>().Where(item => item.TurnId == turn.Id);
-        if (failure is not null && !notices.Any(item => item.Message == failure.Message))
+        if (failure is AgentNodeException)
+        {
+            // The tab says what is wrong, above the queue that the message goes back to.
+            MessageWithoutNode = turn.Message;
+        }
+        else if (failure is not null && !notices.Any(item => item.Message == failure.Message))
         {
             s_logger.LogWarning(failure, "Agent thread {ThreadId} could not complete a turn.", ThreadId);
             Diagnostic = AgentDiagnosticClassifier.FromFailure(failure.Message, turn.Message.Provider);
