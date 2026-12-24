@@ -102,7 +102,7 @@ internal sealed class RepositoryCloneWorkflow(
     private async Task CloneAndOpenAsync(Window owner, RepositoryOpenRequest? request, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        using var model = new CloneRepositoryDialogViewModel(api, configuration.ViewConfig,
+        using var model = new CloneRepositoryDialogViewModel(api, configuration,
             new GitRepositoryCloner(_installation), request, token);
         var dialog = new CloneRepositoryDialog { DataContext = model };
         _ = model.CheckGitAsync();

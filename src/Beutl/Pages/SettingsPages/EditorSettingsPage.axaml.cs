@@ -54,6 +54,18 @@ public sealed partial class EditorSettingsPage : UserControl
         vm.LoadHostedMediaFolders();
     }
 
+    private async void BrowseDefaultProjectDirectory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not EditorSettingsPageViewModel vm)
+            return;
+
+        if (await PickFolderAsync(SettingsStrings.DefaultProjectDirectory, vm.DefaultProjectDirectory.Value) is { } path
+            && DataContext == vm)
+        {
+            vm.DefaultProjectDirectory.Value = path;
+        }
+    }
+
     private async void AddSharedMediaFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not EditorSettingsPageViewModel vm)

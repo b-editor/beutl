@@ -22,7 +22,7 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
     private bool _disposed;
 
     public CloneRepositoryDialogViewModel(
-        BeutlApiApplication? api, ViewConfig config, GitRepositoryCloner cloner,
+        BeutlApiApplication? api, GlobalConfiguration configuration, GitRepositoryCloner cloner,
         RepositoryOpenRequest? request, CancellationToken cancellationToken)
     {
         _cloner = cloner;
@@ -31,7 +31,7 @@ internal sealed class CloneRepositoryDialogViewModel : IOperationDialogViewModel
         Picker = new HostedRepositoryPickerViewModel(api, _lifetime.Token, request?.RepositoryId).DisposeWith(_disposables);
         Mode = new ReactivePropertySlim<int>().DisposeWith(_disposables);
         Url = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
-        ParentFolder = new ReactivePropertySlim<string>(CreateNewProjectViewModel.GetDefaultLocation(config)).DisposeWith(_disposables);
+        ParentFolder = new ReactivePropertySlim<string>(CreateNewProjectViewModel.GetDefaultLocation(configuration)).DisposeWith(_disposables);
         FolderName = new ReactivePropertySlim<string>(string.Empty).DisposeWith(_disposables);
         IsBusy = new ReactivePropertySlim<bool>().DisposeWith(_disposables);
         IsCheckingGit = new ReactivePropertySlim<bool>(true).DisposeWith(_disposables);

@@ -124,6 +124,32 @@
 
                 <Border Classes="options-group">
                     <ctrls:OptionsGroupPanel>
+                        <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.DefaultProjectDirectory_Description}" Header="{x:Static lang:SettingsStrings.DefaultProjectDirectory}">
+                            <ctrls:OptionsDisplayItem.DescriptionLine>
+                                <TextBlock Foreground="{DynamicResource SystemFillColorCautionBrush}"
+                                           IsVisible="{CompiledBinding IsDefaultProjectDirectoryMissing.Value}"
+                                           Text="{x:Static lang:SettingsStrings.DefaultProjectDirectory_NotFound}"
+                                           TextWrapping="Wrap" />
+                            </ctrls:OptionsDisplayItem.DescriptionLine>
+                            <ctrls:OptionsDisplayItem.ActionButton>
+                                <TextBox MinWidth="250"
+                                         MaxWidth="350"
+                                         VerticalAlignment="Center"
+                                         AutomationProperties.Name="{x:Static lang:SettingsStrings.DefaultProjectDirectory}"
+                                         PlaceholderText="{x:Static lang:SettingsStrings.DefaultProjectDirectory_LastUsed}"
+                                         Text="{CompiledBinding DefaultProjectDirectory.Value, Mode=TwoWay}">
+                                    <TextBox.InnerRightContent>
+                                        <Button AutomationProperties.Name="{x:Static lang:Strings.Browse}"
+                                                Click="BrowseDefaultProjectDirectory_Click"
+                                                ToolTip.Tip="{x:Static lang:Strings.Browse}"
+                                                Theme="{StaticResource TransparentButton}">
+                                            <icons:FluentIcon Icon="FolderOpen" />
+                                        </Button>
+                                    </TextBox.InnerRightContent>
+                                </TextBox>
+                            </ctrls:OptionsDisplayItem.ActionButton>
+                        </ctrls:OptionsDisplayItem>
+
                         <ctrls:OptionsDisplayItem Description="{x:Static lang:SettingsStrings.AutoUnloadIdleProject_Description}" Header="{x:Static lang:SettingsStrings.AutoUnloadIdleProject}" local:SettingsSyncRow.Keys="Editor.AutoUnloadIdleProject">
                             <ctrls:OptionsDisplayItem.ActionButton>
                                 <ToggleSwitch Classes="left"

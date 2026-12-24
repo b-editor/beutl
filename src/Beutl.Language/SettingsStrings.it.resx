@@ -131,6 +131,18 @@
   <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
     <value>Quando vengono aggiunti elementi, se è necessario regolare la durata della scena, questa viene regolata automaticamente.</value>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Posizione predefinita dei progetti</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>La cartella in cui vengono creati i nuovi progetti. Lascia vuoto per usare la stessa posizione dell'ultimo progetto usato.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Ultima posizione usata</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>Cartella non trovata.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Scarica i progetti inattivi</value>
   </data>

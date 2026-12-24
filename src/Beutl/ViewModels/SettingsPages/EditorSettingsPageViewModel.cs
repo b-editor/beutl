@@ -17,6 +17,7 @@ using Beutl.Language;
 using Beutl.Serialization;
 using Beutl.Services;
 using Reactive.Bindings;
+using Reactive.Bindings.Extensions;
 using FluentIcon = FluentIcons.Common.Icon;
 using HostedListStateType = Beutl.ViewModels.SettingsPages.HostedListState;
 
@@ -504,6 +505,22 @@ public sealed class EditorSettingsPageViewModel : IDisposable
         ClampResizeToOriginalLength = SettingBinding.Bind(config.ClampResizeToOriginalLength, _disposables);
         ShowTimelineThumbnailsByDefault = SettingBinding.Bind(config.ShowTimelineThumbnailsByDefault, _disposables);
         EnablePointerLockInProperty = SettingBinding.Bind(config.EnablePointerLockInProperty, _disposables);
+
+        // No folder is the location used last. The text is not set back while typed, so a path keeps its spaces.
+        DefaultProjectDirectory = SettingBinding.Bind(
+            config.DefaultProjectDirectory,
+            static value => value ?? string.Empty,
+            static value => string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
+            _disposables);
+        // Looked for off the UI thread: a folder on a network drive that does not answer takes seconds to be found missing.
+        IsDefaultProjectDirectoryMissing = config.DefaultProjectDirectory.GetObservable()
+            .Select(static directory => Task.Run(() => directory is not null
+                && !(Path.IsPathFullyQualified(directory) && Directory.Exists(directory))))
+            .Switch()
+            .ObserveOnUIDispatcher()
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
         AutoUnloadIdleProject = SettingBinding.Bind(config.AutoUnloadIdleProject, _disposables);
         IdleUnloadTimeoutMinutes = SettingBinding.Bind(
             config.IdleUnloadTimeoutMinutes, v => v, v => Math.Max(1, v), _disposables, showHeld: true);
@@ -559,6 +576,11 @@ public sealed class EditorSettingsPageViewModel : IDisposable
     public ReactiveProperty<int> TimelineLayerSize { get; }
 
     public ReactiveProperty<bool> EnablePointerLockInProperty { get; }
+
+    public ReactiveProperty<string> DefaultProjectDirectory { get; }
+
+    /// <summary>Gets whether the settings name a folder for new projects that is not there, or not a full path.</summary>
+    public ReadOnlyReactivePropertySlim<bool> IsDefaultProjectDirectoryMissing { get; }
 
     public ReactiveProperty<bool> AutoUnloadIdleProject { get; }
 

@@ -116,7 +116,7 @@ public sealed class HostedGitDialogsTests
         await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
             config, new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
         var request = new RepositoryOpenRequest(Guid.Parse(id), revision);
-        using var vm = new CloneRepositoryDialogViewModel(api, config,
+        using var vm = new CloneRepositoryDialogViewModel(api, new GlobalConfiguration(),
             new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())), request, CancellationToken.None);
         var dialog = new CloneRepositoryDialog { DataContext = vm };
         var window = new Window { Width = 480, Height = 560, RequestedThemeVariant = ThemeVariant.Light };
@@ -172,15 +172,26 @@ public sealed class HostedGitDialogsTests
     }
 
     [AvaloniaTest]
+    public void Clone_dialog_starts_in_the_default_project_location()
+    {
+        string location = Path.Combine(Path.GetTempPath(), "beutl-clone-default-location");
+        var configuration = new GlobalConfiguration();
+        configuration.EditorConfig.DefaultProjectDirectory.Value = location;
+        using var vm = new CloneRepositoryDialogViewModel(null, configuration,
+            new GitRepositoryCloner(new GitInstallationLocator(new VersionControlConfig())), null, CancellationToken.None);
+
+        Assert.That(vm.ParentFolder.Value, Is.EqualTo(location));
+    }
+
+    [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
     public async Task Clone_dialog_tells_how_to_install_git_when_it_cannot_be_used(bool tooOld)
     {
         using var http = new HttpClient(new RepositoryListHandler("a3a8927c-bcf4-4f6e-91f4-64897320378e"));
-        var config = new ViewConfig();
         await using var api = new BeutlApiApplication(http, new ExtensionProvider(new ExtensionConfig()),
-            config, new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
-        using var vm = new CloneRepositoryDialogViewModel(api, config, new GitRepositoryCloner(
+            new ViewConfig(), new UpdateConfig(), static () => new HttpClient(), persistAuthenticatedUser: _ => { });
+        using var vm = new CloneRepositoryDialogViewModel(api, new GlobalConfiguration(), new GitRepositoryCloner(
             new GitInstallationLocator(new VersionControlConfig(), new UnusableGitProbe(tooOld), GitHostPlatform.Linux)),
             null, CancellationToken.None);
         var dialog = new CloneRepositoryDialog { DataContext = vm };

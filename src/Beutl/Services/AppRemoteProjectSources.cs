@@ -151,7 +151,7 @@ internal sealed class AppRemoteProjectSources
 
                 // Default-name selection and creation run together here, so overlapping nameless requests pick
                 // distinct folders instead of racing for the same ProjectN.
-                string location = CreateNewProjectViewModel.GetDefaultLocation(_view);
+                string location = CreateNewProjectViewModel.GetDefaultLocation(_configuration);
                 string projectName;
                 if (string.IsNullOrWhiteSpace(name))
                 {
@@ -301,7 +301,7 @@ internal sealed class AppRemoteProjectSources
                 return existing;
             }
 
-            string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_view));
+            string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_configuration));
             Directory.CreateDirectory(parent);
             string folder = RepositoryFolderName(repository.Name);
             string candidate = folder;

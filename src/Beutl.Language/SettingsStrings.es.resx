@@ -165,6 +165,18 @@
     <value>Cuando se agregan elementos, si es necesario ajustar la duración de la escena, se hará automáticamente.</value>
     <comment />
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Ubicación predeterminada de los proyectos</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>La carpeta donde se crean los proyectos nuevos. Deja el campo vacío para usar la misma ubicación que el último proyecto utilizado.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Última ubicación utilizada</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>No se encontró la carpeta.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Descargar proyectos inactivos</value>
   </data>

@@ -165,6 +165,18 @@
     <value>요소가 추가될 때 장면의 길이를 조정해야 하면 자동으로 조정합니다.</value>
     <comment />
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>프로젝트 기본 위치</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>새 프로젝트를 만드는 폴더입니다. 비워 두면 마지막으로 사용한 프로젝트와 같은 위치를 사용합니다.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>마지막으로 사용한 위치</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>폴더를 찾을 수 없습니다.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>유휴 프로젝트 언로드</value>
   </data>
