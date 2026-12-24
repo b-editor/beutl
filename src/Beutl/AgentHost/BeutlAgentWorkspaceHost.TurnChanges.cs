@@ -126,8 +126,7 @@ internal sealed partial class BeutlAgentWorkspaceHost
         Rational rate = after.GetFrameRate();
         var (oldRanges, newRanges) = (RangesOf(before), RangesOf(after));
         // An element that was only moved or trimmed looks the same where it is in both.
-        var elements = changes.Elements.Select(element => (Id: element.ElementId, IsOnlyRetimed: element.Items.All(item => item is
-            { Kind: ProjectChangeKind.Moved or ProjectChangeKind.Trimmed, PropertyName: nameof(Element.Start) or nameof(Element.Length) })))
+        var elements = changes.Elements.Select(element => (Id: element.ElementId, IsOnlyRetimed: element.Items.All(IsTiming)))
             .Concat(FindOnChangedLayers(changes, after).Select(id => (Id: id, IsOnlyRetimed: false)))
             .Select(element => (Old: oldRanges.GetValueOrDefault(element.Id), New: newRanges.GetValueOrDefault(element.Id), element.IsOnlyRetimed))
             .ToArray();
@@ -140,6 +139,9 @@ internal sealed partial class BeutlAgentWorkspaceHost
             .Select(time => time.RoundToFrame(rate, MidpointRounding.ToNegativeInfinity)).Where(window.Contains).Distinct()
             .OrderByDescending(time => elements.Count(element => element.Old.Contains(time) != element.New.Contains(time)
                 || (!element.IsOnlyRetimed && element.New.Contains(time))));
+
+        static bool IsTiming(ProjectChange item) => item.Kind is ProjectChangeKind.Moved or ProjectChangeKind.Trimmed
+            && item.PropertyName is nameof(Element.Start) or nameof(Element.Length);
 
         static Dictionary<Guid, TimeRange> RangesOf(Scene scene)
             => scene.Children.DistinctBy(element => element.Id.Value).ToDictionary(element => element.Id.Value, element => element.Range);
