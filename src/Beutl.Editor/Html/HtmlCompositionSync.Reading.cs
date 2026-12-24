@@ -1087,6 +1087,39 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
+    // A clip that was raised over one that a person has moved is where it was among the others, and so is its element: reading the file back
+    // is not to move it. A z-index that the file had been given and that was not read yet is left for reading.
+    private static void UpdateRaised(
+        Placement placement,
+        HtmlComposition before,
+        HtmlComposition composition,
+        IReadOnlyDictionary<string, DirtyKinds> written,
+        List<HtmlCompositionElements.TiedElement> tied)
+    {
+        // The write has changed attributes, and left the clips as many and in the order that they were.
+        foreach ((HtmlClipInfo previous, HtmlClipInfo clip) in before.Clips.Zip(composition.Clips))
+        {
+            if (previous.ZIndex == clip.ZIndex || written.GetValueOrDefault(clip.Id).HasFlag(DirtyKinds.Layer))
+            {
+                continue;
+            }
+
+            ClipRaw Raise(ClipRaw raw) => raw.ZIndex == previous.ZIndex ? raw with { ZIndex = clip.ZIndex } : raw;
+            if (placement.Raw.TryGetValue(clip.Id, out ClipRaw last))
+            {
+                placement.Raw[clip.Id] = Raise(last);
+            }
+
+            foreach (Guid id in tied.Where(t => t.ClipId == clip.Id).Select(t => t.Element.Id.Value))
+            {
+                if (placement.Deferred.TryGetValue(id, out DeferredEdit? deferred) && deferred.Raw is { } kept)
+                {
+                    placement.Deferred[id] = deferred with { Raw = Raise(kept) };
+                }
+            }
+        }
+    }
+
     // Returns the clips whose elements were given other variables or other values, as the changes name them.
     private List<string> SyncVariables(
         Placement placement, IReadOnlyList<HtmlVariableDeclaration> declarations, List<HtmlCompositionElements.TiedElement> tied)
