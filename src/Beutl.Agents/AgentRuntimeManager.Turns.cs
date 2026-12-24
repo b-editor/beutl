@@ -347,7 +347,7 @@ public sealed partial class AgentRuntimeManager
                 continue;
             var (role, text) = timeline[i] switch
             {
-                AgentUserMessage user => ("user", user.Text),
+                AgentUserMessage user => ("user", TextOf(user)),
                 AgentAssistantMessageCompleted { ParentToolCallId: null } assistant => ("assistant", assistant.Text),
                 _ => ("", "")
             };
@@ -362,11 +362,14 @@ public sealed partial class AgentRuntimeManager
         messages.Reverse();
         if (firstUser is not null)
         {
-            var firstMessage = new AgentConversationMessage("user", AgentThreadStore.Truncate(firstUser.Text, messageCharacterLimit));
+            var firstMessage = new AgentConversationMessage("user", AgentThreadStore.Truncate(TextOf(firstUser), messageCharacterLimit));
             if (!messages.Contains(firstMessage))
                 messages.Insert(0, firstMessage);
         }
         return messages.Count == 0 ? null : messages;
+
+        static string TextOf(AgentUserMessage user) => user.Notes is { Count: > 0 } notes
+            ? string.Join('\n', notes.Select(note => $"- {note.Describe()}").Prepend(user.Text)) : user.Text;
     }
 
     public async Task CancelTurnAsync(Guid threadId, CancellationToken cancellationToken = default)
@@ -473,6 +476,7 @@ public sealed partial class AgentRuntimeManager
             Context = context,
             Attachments = Concat(request.Attachments, steers, static steer => steer.Attachments),
             Mentions = Concat(request.Mentions, steers, static steer => steer.Mentions),
+            Notes = Concat(request.Notes, steers, static steer => steer.Notes),
             BundledSkills = Concat(request.BundledSkills, steers, static steer => steer.BundledSkills),
             ProviderSkills = Concat(request.ProviderSkills, steers, static steer => steer.ProviderSkills),
             IncludeSceneContext = includeSceneContext

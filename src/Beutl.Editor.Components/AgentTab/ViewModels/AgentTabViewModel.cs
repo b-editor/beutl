@@ -52,6 +52,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         })).DisposeWith(_subscriptions);
         Threads = new ReadOnlyObservableCollection<AgentThreadMetadata>(_threads);
         Attachments = new ReadOnlyObservableCollection<AgentAttachment>(_attachments);
+        Notes = new ReadOnlyObservableCollection<AgentReviewNoteItem>(_notes);
         Timeline = new ReadOnlyObservableCollection<AgentTimelineItemViewModel>(_timeline);
         _sessions.StateChanged += OnThreadStateChanged;
         _sessions.MetadataChanged += OnThreadMetadataChanged;
@@ -72,6 +73,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Disposable.Create(() => host.ThreadSessions.UsageNoticeClosed -= UpdateUsage).DisposeWith(_subscriptions);
         host.FollowLiveMcpEdits.GetObservable().Subscribe(_ => Post(() => Notify(nameof(FollowLiveMcpEdits)))).DisposeWith(_subscriptions);
         IsSelected.Subscribe(OnTabSelectionChanged).DisposeWith(_subscriptions);
+        IsSelected.Skip(1).Subscribe(_ => UpdateReviewSession()).DisposeWith(_subscriptions);
         host.TurnHistoryChanged += OnTurnHistoryChanged;
         Disposable.Create(() => host.TurnHistoryChanged -= OnTurnHistoryChanged).DisposeWith(_subscriptions);
         host.RunningOutputs.Subscribe(_ => Post(UpdateExports)).DisposeWith(_subscriptions);
@@ -346,8 +348,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             await _host.Runtime.DeleteThreadAsync(_projectPath, thread.Id, ct);
             await _sessions.RemoveAsync(thread.Id);
             // The thread's unsent draft goes with it, and so do the files the composer saved for that draft.
-            foreach (var file in draft?.Attachments ?? [])
-                DeleteUnsentAttachment(file.Path);
+            foreach (string path in (draft?.Attachments ?? []).Select(file => file.Path)
+                .Concat((draft?.Notes ?? []).Select(note => note.ImagePath).OfType<string>()))
+                DeleteUnsentAttachment(path);
             if (_selectedThread?.Id == thread.Id)
                 await LoadThreadAsync(RecentThreads.FirstOrDefault()?.Thread, ct);
         }
@@ -467,6 +470,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         AttachController(null);
         _exports.Dispose();
         ClearAttachments();
+        foreach (var note in _notes)
+            note.Dispose();
+        UpdateReviewSession(closing: this);
         _header.Dispose();
         IsSelected.Dispose();
     }

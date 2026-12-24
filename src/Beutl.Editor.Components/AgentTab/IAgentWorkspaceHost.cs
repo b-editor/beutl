@@ -49,6 +49,11 @@ internal interface IAgentWorkspaceHost
     Task<AgentAttachedFile> SavePastedTextAsync(string text, CancellationToken cancellationToken);
     Task<AgentAttachedFile> CaptureFrameAsync(IEditorContext editor, CancellationToken cancellationToken);
     Task<AgentAttachedFile> SaveFrameImageAsync(byte[] image, CancellationToken cancellationToken);
+    // What a mark on the frame at time is on.
+    Task<AgentMarkedElements> FindMarkedElementsAsync(
+        IEditorContext editor, MediaTime time, AgentNoteRegion region, CancellationToken cancellationToken);
+    // The frame shown, with the mark drawn on it.
+    Task<AgentAttachedFile> CaptureMarkedFrameAsync(IEditorContext editor, AgentNoteRegion region, CancellationToken cancellationToken);
     // Only a file the composer saved and no message sent is deleted when the composer lets go of it (#4930).
     void MarkAttachmentsSent(IEnumerable<string> paths);
     void DeleteUnsentAttachment(string path);
@@ -68,6 +73,10 @@ internal interface IAgentWorkspaceHost
     // The turn has left its thread, so the agent is not told what became of its edits.
     void ForgetTurn(Guid turnId);
 }
+
+// The elements under a mark: first those it goes around, then those it lies on, each the front-most first. Region is the mark,
+// or for a click on an element the box of that element.
+internal sealed record AgentMarkedElements(AgentNoteRegion Region, IReadOnlyList<AgentNoteElement> Elements);
 
 internal sealed record AgentMentionCandidate(AgentContextMention Mention, string Detail);
 

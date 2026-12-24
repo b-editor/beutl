@@ -1774,6 +1774,15 @@ GetProperty&lt;T&gt;("path", time) или GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="Camera3DControl" xml:space="preserve">
     <value>Управление 3D-камерой</value>
   </data>
+  <data name="PreviewNoteTool" xml:space="preserve">
+    <value>Заметки для агента</value>
+  </data>
+  <data name="PreviewNoteTool_Shape" xml:space="preserve">
+    <value>Щёлкните элемент или обведите рамкой</value>
+  </data>
+  <data name="PreviewNoteTool_Pen" xml:space="preserve">
+    <value>Нарисовать от руки</value>
+  </data>
   <data name="Gizmo_Translate" xml:space="preserve">
     <value>Перемещение</value>
   </data>

@@ -73,6 +73,9 @@
   <data name="CurrentFrame" xml:space="preserve">
     <value>Quadro atual</value>
   </data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>Quadro em {0} s</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve">
     <value>Anexar quadro atual</value>
   </data>
@@ -435,6 +438,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Remover mensagem da fila</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>Notas de revisão · {0}</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>Limpar tudo</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>Complemente suas notas (opcional)</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>O que deve mudar?</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>Adicionar nota</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>Editar nota</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>Remover nota</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>Trecho</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>Ir para este momento</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>Envio com o Beutl aberto: {0}</value>

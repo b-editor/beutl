@@ -165,6 +165,18 @@
     <value>添加元素时，如果需要调整场景的时长，将自动进行调整。</value>
     <comment />
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>项目的默认位置</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>用于创建新项目的文件夹。留空则使用与上次使用的项目相同的位置。</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>上次使用的位置</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>找不到文件夹。</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>卸载空闲的项目</value>
   </data>

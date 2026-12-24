@@ -284,7 +284,7 @@ internal sealed class RemoteThreadStreams
                         .ToArray()
                 },
                 AgentAssistantMessageCompleted message => message with { Text = Cut(message.Text, share) },
-                AgentUserMessage message => message with { Text = Cut(message.Text, share) },
+                AgentUserMessage message => message with { Text = Cut(message.Text, share), Notes = null },
                 AgentAssistantTextDelta delta => delta with { Text = Cut(delta.Text, share) },
                 AgentReasoningDelta delta => delta with { Text = Cut(delta.Text, share) },
                 _ => entry,

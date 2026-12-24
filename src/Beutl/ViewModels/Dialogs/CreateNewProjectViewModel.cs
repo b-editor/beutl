@@ -43,7 +43,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         string? initialLocation = null,
         ProjectTemplateLibrary? templateLibrary = null,
         IEnumerable<DockLayoutPresetItem>? savedLayouts = null)
-        : base(initialLocation ?? GetDefaultLocation(configuration.ViewConfig), "Project")
+        : base(initialLocation ?? GetDefaultLocation(configuration), "Project")
     {
         _configuration = configuration;
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
@@ -551,9 +551,15 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         }
     }
 
-    internal static string GetDefaultLocation(ViewConfig config)
+    // The folder chosen in the settings, otherwise the one that holds the project used last. The chosen one stays the
+    // default while it is missing, such as on a drive that is not connected: creating a project there then fails with the
+    // reason, instead of putting the project in a folder nobody chose.
+    internal static string GetDefaultLocation(GlobalConfiguration configuration)
     {
-        if (config.RecentProjects.FirstOrDefault() is { } last
+        if (configuration.EditorConfig.DefaultProjectDirectory.Value is { } chosen && Path.IsPathFullyQualified(chosen))
+            return chosen;
+
+        if (configuration.ViewConfig.RecentProjects.FirstOrDefault() is { } last
             && Path.GetDirectoryName(last) is { } projectFolder
             && Path.GetDirectoryName(projectFolder) is { Length: > 0 } directory)
         {

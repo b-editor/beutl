@@ -208,12 +208,15 @@ internal sealed partial class HtmlCompositionSync
 
         void OnVariables(object? sender, NotifyCollectionChangedEventArgs e)
         {
-            if (e.NewItems is not null)
+            HtmlVariable[] added = [.. e.NewItems?.OfType<HtmlVariable>() ?? []];
+            foreach (HtmlVariable variable in added)
             {
-                foreach (HtmlVariable variable in e.NewItems.OfType<HtmlVariable>())
-                {
-                    Watch(variable);
-                }
+                Watch(variable);
+            }
+
+            if (HistoryReplay.IsReplaying)
+            {
+                MarkSwapped(placement, element, [.. e.OldItems?.OfType<HtmlVariable>() ?? []], added);
             }
         }
 

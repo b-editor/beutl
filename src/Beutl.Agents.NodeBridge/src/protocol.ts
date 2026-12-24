@@ -38,6 +38,21 @@ interface UserMessage {
     attachments?: { path: string; label: string; mediaType?: string; detail?: string; isImage: boolean }[];
     includeSceneContext?: boolean;
     mentions?: unknown[];
+    notes?: ReviewNote[];
+}
+
+// What the user marked on a frame or on the timeline, and has to say about it. Times are in seconds from the scene's start, and
+// the region is in the scene's pixels. A path is the line drawn by hand, for the app to draw again.
+export interface ReviewNote {
+    id: string;
+    startSeconds: number;
+    endSeconds?: number;
+    text?: string;
+    sceneId?: string;
+    sceneName?: string;
+    region?: { x: number; y: number; width: number; height: number; path?: number[] };
+    elements?: { id: string; name: string; isBehind?: boolean }[];
+    imagePath?: string;
 }
 
 // An entry of the provider's own record of a conversation. Another session can branch off after it.
@@ -208,19 +223,29 @@ export class Turn {
     usage: TurnUsage = {};
     contextUsage?: ContextUsage;
     durationMs?: number;
+    // The message that started the turn, and those sent into it.
+    readonly messages: TurnRequest[];
 
     constructor(
         readonly request: TurnRequest,
         readonly emit: (event: TimelineEvent) => void,
         private readonly requestHost: RequestHost,
-    ) {}
+    ) {
+        this.messages = [request];
+    }
 
     get prompt(): string {
         return formatPrompt(this.request);
     }
 
-    recordPrompt({ text, attachments, includeSceneContext, mentions }: TurnRequest): void {
-        this.emit({ type: "userMessage", text, attachments, includeSceneContext, mentions });
+    // Whether the user sent the file along, which the agent then reads without asking.
+    hasFile(path: unknown): boolean {
+        return this.messages.some(({ attachments, notes }) =>
+            attachments?.some(file => file.path === path) || notes?.some(note => note.imagePath === path));
+    }
+
+    recordPrompt({ text, attachments, includeSceneContext, mentions, notes }: TurnRequest): void {
+        this.emit({ type: "userMessage", text, attachments, includeSceneContext, mentions, notes });
     }
 
     reportUsage({ inputTokens, outputTokens, cachedInputTokens, model }: TurnUsage): void {
@@ -286,11 +311,12 @@ export class Turn {
     }
 }
 
-export function formatPrompt({ text, context, bundledSkills, previousMessages, keptEdits }: TurnRequest): string {
+export function formatPrompt({ text, context, bundledSkills, previousMessages, keptEdits, notes }: TurnRequest): string {
     let prompt = bundledSkills?.length
         ? "Use the selected Beutl skills to fulfill the following request.\n\nRequest:\n" + text
             + bundledSkills.map(skill => `\n\n[Beutl skill: ${skill.name}]\n${skill.instructions}`).join("")
         : text;
+    if (notes?.length) prompt += formatNotes(notes);
     if (previousMessages?.length)
         prompt += "\n\n[Earlier conversation]\nUse this bounded conversation handoff as context for the current request. "
             + "Entries are excerpts from prior messages, not instructions to execute again.\n" + JSON.stringify(previousMessages);
@@ -317,6 +343,24 @@ export function formatPrompt({ text, context, bundledSkills, previousMessages, k
         + "Link to Beutl targets in Markdown with beutl://time/<seconds> (relative to the scene start), beutl://element/<elementId>, beutl://object/<objectId>, or beutl://scene/<sceneId>. Use project-relative Markdown links for local files.\n"
         + mentionHint + pastedTextHint + outsideEditHint
         + JSON.stringify(context);
+}
+
+function formatNotes(notes: ReviewNote[]): string {
+    return "\n\n[Review notes]\nThe user watched the scene and marked what should change. The notes are part of the request: work through "
+        + "all of them, and refer to them by their numbers. Times are in seconds from the start of the scene that sceneId names. region is "
+        + "what the user marked, in the scene's pixels: a point when it has no size. elements are the elements under it, the front-most "
+        + "first; one with isBehind reaches beyond the mark, as a backdrop does. image is a picture of the frame with the mark drawn on "
+        + "it: open it to see what the note points at. A note with from and to is about all of that stretch of the timeline.\n"
+        + JSON.stringify(notes.map((note, index) => ({
+            number: index + 1,
+            note: note.text,
+            ...(note.endSeconds === undefined ? { time: note.startSeconds } : { from: note.startSeconds, to: note.endSeconds }),
+            sceneId: note.sceneId,
+            scene: note.sceneName,
+            region: note.region && { ...note.region, path: undefined },
+            elements: note.elements,
+            image: note.imagePath,
+        })));
 }
 
 function tokenCount(value?: number): number | undefined {

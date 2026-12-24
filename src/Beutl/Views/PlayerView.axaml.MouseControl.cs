@@ -287,6 +287,10 @@ public partial class PlayerView
         {
             return CreateCameraHandler(viewModel);
         }
+        else if (viewModel.IsNoteMode.Value)
+        {
+            return new MouseControlNote(this, viewModel);
+        }
         else
         {
             return new MouseControlCrop { ViewModel = viewModel, View = this };

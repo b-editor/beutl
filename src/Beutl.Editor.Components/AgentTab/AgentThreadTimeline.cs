@@ -52,7 +52,7 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
     public void ShowSending(AgentTurnRequest request)
     {
         _sending = new AgentUserItem(new AgentUserMessage(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, request.Text,
-            request.Attachments, request.IncludeSceneContext, request.Mentions));
+            request.Attachments, request.IncludeSceneContext, request.Mentions, request.Notes));
         _timeline.Add(_sending);
     }
 

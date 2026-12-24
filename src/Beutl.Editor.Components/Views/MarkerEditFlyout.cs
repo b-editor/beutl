@@ -19,6 +19,7 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
     private TextBox? _nameBox;
     private TextBox? _noteBox;
     private SimpleColorPickerButton? _colorButton;
+    private Button? _sendButton;
     private Button? _deleteButton;
     private MarkerEditValues _initial;
 
@@ -35,7 +36,11 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
     [GeneratedStyledProperty]
     public partial AvaColor Color { get; set; }
 
+    // Whether the marker can be sent to the agent.
+    internal bool CanSend { get; set; }
+
     public event EventHandler<MarkerEditValues>? ValuesChanged;
+    internal event EventHandler? SendRequested;
     public event EventHandler? DeleteRequested;
 
     protected override Control CreatePresenter()
@@ -65,20 +70,15 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         };
         _noteBox.TextChanged += (_, _) => RaiseValuesChanged();
 
-        _deleteButton = new Button
+        _sendButton = CreateButton(Icon.Bot, AgentStrings.SendToAgent);
+        _sendButton.Name = "SendToAgentButton";
+        _sendButton.Click += (_, _) =>
         {
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                Children =
-                {
-                    new FluentIcon { Icon = Icon.Delete, FontSize = 14 },
-                    new TextBlock { Text = Strings.Delete, VerticalAlignment = VerticalAlignment.Center },
-                },
-            },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
+            SendRequested?.Invoke(this, EventArgs.Empty);
+            OnConfirmed();
         };
+
+        _deleteButton = CreateButton(Icon.Delete, Strings.Delete);
         _deleteButton.Click += (_, _) =>
         {
             DeleteRequested?.Invoke(this, EventArgs.Empty);
@@ -98,6 +98,7 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
                 _colorButton,
                 new TextBlock { Text = Strings.Note },
                 _noteBox,
+                _sendButton,
                 _deleteButton,
             },
         };
@@ -115,6 +116,21 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
         return pfp;
     }
 
+    private static Button CreateButton(Icon icon, string text) => new()
+    {
+        Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Children =
+            {
+                new FluentIcon { Icon = icon, FontSize = 14 },
+                new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center },
+            },
+        },
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+    };
+
     protected override void OnOpening(CancelEventArgs args)
     {
         base.OnOpening(args);
@@ -126,6 +142,8 @@ public sealed partial class MarkerEditFlyout : FAPickerFlyoutBase
             _captionText.IsVisible = !string.IsNullOrEmpty(Caption);
         }
 
+        if (_sendButton != null)
+            _sendButton.IsVisible = CanSend;
         if (_nameBox != null)
             _nameBox.Text = MarkerName;
         if (_noteBox != null)

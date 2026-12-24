@@ -1645,6 +1645,15 @@ GetProperty&lt;T&gt;("path", time) 或 GetProperty&lt;T&gt;(guid, "propertyName"
   <data name="Camera3DControl" xml:space="preserve">
     <value>3D 相机控制</value>
   </data>
+  <data name="PreviewNoteTool" xml:space="preserve">
+    <value>给智能体的备注</value>
+  </data>
+  <data name="PreviewNoteTool_Shape" xml:space="preserve">
+    <value>点击元素，或拖出方框</value>
+  </data>
+  <data name="PreviewNoteTool_Pen" xml:space="preserve">
+    <value>手绘</value>
+  </data>
   <data name="Gizmo_Translate" xml:space="preserve">
     <value>平移</value>
   </data>

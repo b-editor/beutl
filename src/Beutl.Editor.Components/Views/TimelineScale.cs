@@ -7,6 +7,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Controls;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.Models;
 using Beutl.Editor.Models;
@@ -22,12 +23,16 @@ public sealed partial class TimelineScale : TimelineBarsControl
     private ImmutablePen? _pen;
     private static readonly Geometry _rangeMarker;
     private static readonly Geometry _pointMarker;
+    private static readonly ImmutablePen s_notePen = new(new ImmutableSolidColorBrush(AgentReviewSession.MarkColor), 2);
+    private static readonly IImmutableSolidColorBrush s_noteFill = new ImmutableSolidColorBrush(AgentReviewSession.MarkColor, 0.35);
     private INotifyCollectionChanged? _trackedMarkers;
     private FrameSelectionRange? _frameSelection;
+    private IReadOnlyList<TimelineNoteRange> _noteRanges = [];
     private readonly Dictionary<SceneMarker, IDisposable> _markerSubscriptions = new();
     // The ruler is drawn again on every frame of playback, since it draws the seek bar, while its texts stay the same.
     private readonly TextLayoutCache _tickLabels = new(13);
     private readonly TextLayoutCache _markerLabels = new(11);
+    private readonly TextLayoutCache _noteLabels = new(9);
 
     static TimelineScale()
     {
@@ -112,6 +117,15 @@ public sealed partial class TimelineScale : TimelineBarsControl
         InvalidateVisual();
     }
 
+    internal void SetNoteRanges(IReadOnlyList<TimelineNoteRange> ranges)
+    {
+        if (_noteRanges.SequenceEqual(ranges)) return;
+        _noteRanges = ranges;
+        InvalidateVisual();
+    }
+
+    internal IReadOnlyList<TimelineNoteRange> NoteRanges => _noteRanges;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -149,6 +163,7 @@ public sealed partial class TimelineScale : TimelineBarsControl
         DetachMarkers();
         _tickLabels.Clear();
         _markerLabels.Clear();
+        _noteLabels.Clear();
     }
 
     private void AttachMarkers(IEnumerable? markers)
@@ -259,15 +274,41 @@ public sealed partial class TimelineScale : TimelineBarsControl
                 var bounds = new Rect(left, 0, right - left, height);
                 context.DrawRectangle(TimelineSharedObject.SelectionFillBrush, TimelineSharedObject.SelectionPen, bounds);
             }
+            foreach (TimelineNoteRange range in _noteRanges)
+                context.DrawRectangle(s_noteFill, null, NoteBounds(range, height));
             DrawTimeTicks(context, _pen, viewport, height, originX, l);
             DrawBufferAndCacheBlocks(context, originX, l);
             DrawBars(context, height);
             DrawRangeMarkers(context);
             DrawMarkers(context, viewport);
+            DrawNoteRanges(context, height);
         }
 
         _tickLabels.EndRender();
         _markerLabels.EndRender();
+    }
+
+    private Rect NoteBounds(TimelineNoteRange range, double height)
+    {
+        double left = range.Start.TimeToPixel(Scale);
+        return new Rect(left, 0, range.End.TimeToPixel(Scale) - left, height);
+    }
+
+    // The ends and the number of each range, over the ticks and the markers.
+    private void DrawNoteRanges(DrawingContext context, double height)
+    {
+        const double radius = 7;
+        foreach (TimelineNoteRange range in _noteRanges)
+        {
+            Rect bounds = NoteBounds(range, height);
+            context.DrawLine(s_notePen, bounds.TopLeft, bounds.BottomLeft);
+            context.DrawLine(s_notePen, bounds.TopRight, bounds.BottomRight);
+            var center = new Point(bounds.X + radius, radius);
+            context.DrawEllipse(s_notePen.Brush, null, center, radius, radius);
+            TextLayout text = _noteLabels.Get(range.Number.ToString(CultureInfo.InvariantCulture), Brushes.White);
+            text.Draw(context, new Point(center.X - text.Width / 2, center.Y - text.Height / 2));
+        }
+        _noteLabels.EndRender();
     }
 
     private void DrawTimeTicks(DrawingContext context, IPen pen, Rect viewport, double height, double originX, double viewportRight)

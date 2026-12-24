@@ -148,6 +148,63 @@ public sealed class HtmlCompositionWriterTests
         Assert.That(read.Clips.Single(c => c.Id == "next").Start, Is.EqualTo(3.5).Within(1e-9));
     }
 
+    // The start of "b" is measured from a clip that is gone, that of "c" from "b", those of "d" and "e" from each other, that of "f" from a clip that
+    // has no length, and that of "g" from a video that is away and is measured from a clip that is gone.
+    private const string Lost = """
+        <div data-composition-id="c" data-duration="20">
+          <div id="b" data-start="gone + 1" data-duration="2"></div>
+          <div id="c" data-start="b" data-duration="2"></div>
+          <div id="d" data-start="e" data-duration="2"></div>
+          <div id="e" data-start="d - 1" data-duration="2"></div>
+          <div id="open" data-start="0"></div>
+          <div id="f" data-start="open + 2" data-duration="2"></div>
+          <video id="v" src="away.mp4" data-start="gone"></video>
+          <div id="g" data-start="v + 1" data-duration="2"></div>
+        </div>
+        """;
+
+    [TestCase("b", "gone + 1")]
+    [TestCase("c", "b")]
+    [TestCase("e", "d - 1")]
+    [TestCase("f", "open + 2")]
+    [TestCase("g", "v + 1")]
+    public void Moving_a_clip_whose_start_leads_to_no_time_writes_the_seconds(string id, string start)
+        => AssertOnlyChange(
+            Lost, Apply(Lost, new HtmlClipEdit(id) { Start = 6.5 }), $"id=\"{id}\" data-start=\"{start}\"", $"id=\"{id}\" data-start=\"6.5\"");
+
+    [TestCase("b", "c")]
+    [TestCase("d", "e")]
+    public void Clips_whose_starts_lead_to_no_time_are_where_they_are_put_when_they_are_moved_together(string first, string second)
+    {
+        string after = Apply(Lost, new HtmlClipEdit(first) { Start = 3 }, new HtmlClipEdit(second) { Start = 7 });
+
+        double StartOf(string id) => HtmlCompositionReader.Read(after).Clips.Single(c => c.Id == id).Start;
+        Assert.That((StartOf(first), StartOf(second)), Is.EqualTo((3.0, 7.0)));
+    }
+
+    [Test]
+    public void A_clip_goes_on_following_one_that_is_given_a_length_by_the_same_edit()
+    {
+        string after = Apply(Lost, new HtmlClipEdit("open") { Duration = 4 }, new HtmlClipEdit("f") { Start = 7 });
+
+        Assert.That(after, Does.Contain("id=\"open\" data-start=\"0\" data-duration=\"4\"").And.Contain("id=\"f\" data-start=\"open + 3\""));
+    }
+
+    [TestCase("b")]
+    [TestCase("c")]
+    public void Moving_a_clip_that_waits_for_the_length_of_a_video_leaves_it_waiting(string id)
+    {
+        const string Waiting = """<div data-composition-id="c" data-duration="20"><video id="v" src="away.mp4" data-start="0"></video><div id="b" data-start="v + 1" data-duration="2"></div><div id="c" data-start="b" data-duration="2"></div></div>""";
+
+        HtmlWriteResult result = HtmlCompositionWriter.Apply(Waiting, [new HtmlClipEdit(id) { Start = 6.5 }]);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Text, Is.EqualTo(Waiting));
+            Assert.That(result.Problems, Has.One.Contains($"'{id}' follows"));
+        }
+    }
+
     [Test]
     public void Trimming_a_clip_changes_the_value_of_its_duration_whatever_the_quotes()
     {

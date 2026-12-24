@@ -102,6 +102,102 @@ public class CreateNewProjectDialogTests
         });
     }
 
+    // The folder the settings name comes before the location of the project used last, and stays the default while it is
+    // missing. A path that is not a full one names no folder.
+    [Test]
+    public void The_default_location_is_the_one_the_settings_name_or_that_of_the_project_used_last()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "beutl-default-location-" + Guid.NewGuid().ToString("N"));
+        string used = Path.Combine(root, "used");
+        string chosen = Path.Combine(root, "chosen");
+        var configuration = new GlobalConfiguration();
+        IProperty<string?> setting = configuration.EditorConfig.DefaultProjectDirectory;
+
+        Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration),
+            Is.EqualTo(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)));
+
+        configuration.ViewConfig.UpdateRecentProject(Path.Combine(used, "Project1", "Project1.bep"));
+        Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration), Is.EqualTo(used));
+
+        setting.Value = chosen;
+        Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration), Is.EqualTo(chosen));
+
+        setting.Value = "chosen";
+        Assert.That(CreateNewProjectViewModel.GetDefaultLocation(configuration), Is.EqualTo(used));
+    }
+
+    [AvaloniaTest]
+    public async Task A_project_goes_to_the_default_location_which_is_made_when_it_is_missing()
+    {
+        await TestReset.ResetShellAsync();
+        IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
+        string location = Path.Combine(
+            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "default-location", "projects");
+        try
+        {
+            setting.Value = location;
+            CreateNewProjectViewModel viewModel = CreateViewModel(TestShell.Project);
+            Assert.That(viewModel.Location.Value, Is.EqualTo(location));
+            viewModel.Name.Value = "in-default";
+            Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
+
+            await viewModel.Create.ExecuteAsync();
+
+            Assert.That(TestShell.Project.CurrentProject.Value?.Uri?.LocalPath,
+                Is.EqualTo(Path.Combine(location, "in-default", "in-default.bep")));
+
+            // Another location chosen for one project leaves the default as it is.
+            viewModel = CreateViewModel(TestShell.Project);
+            viewModel.Location.Value = Path.Combine(location, "elsewhere");
+            viewModel.Name.Value = "once";
+            Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
+            await viewModel.Create.ExecuteAsync();
+
+            Assert.That(CreateViewModel(TestShell.Project).Location.Value, Is.EqualTo(location));
+        }
+        finally
+        {
+            setting.Value = null;
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    // As on a drive that is not connected: the user learns why, and no other folder takes the project.
+    [AvaloniaTest]
+    public async Task A_project_whose_default_location_cannot_be_made_is_not_created_and_the_user_learns_why()
+    {
+        await TestReset.ResetShellAsync();
+        IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
+        // No system makes a folder under a file.
+        string file = Path.Combine(
+            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "not-a-folder-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(file, "");
+        try
+        {
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            setting.Value = Path.Combine(file, "projects");
+            CreateNewProjectViewModel viewModel = CreateViewModel(TestShell.Project);
+            viewModel.Name.Value = "nowhere";
+            Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
+
+            await viewModel.Create.ExecuteAsync();
+
+            Notification notification = notifications.All.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+                Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
+                Assert.That(notification.Message, Does.Contain(file));
+            });
+        }
+        finally
+        {
+            setting.Value = null;
+            File.Delete(file);
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Track_history_uses_the_configured_default_and_is_present_in_the_dialog()
     {

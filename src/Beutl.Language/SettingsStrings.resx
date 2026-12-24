@@ -165,6 +165,18 @@
     <value>When elements are added, if the duration of the scene needs to be adjusted, it will automatically do so.</value>
     <comment/>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Default project location</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>The folder where new projects are created. Leave blank to use the same location as the project you used last.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Last used location</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>Folder not found.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Unload idle projects</value>
   </data>

@@ -1774,6 +1774,15 @@ Beispiel: GetProperty&lt;double&gt;("{GUID}.Opacity")</value>
   <data name="Camera3DControl" xml:space="preserve">
     <value>3D-Kamerasteuerung</value>
   </data>
+  <data name="PreviewNoteTool" xml:space="preserve">
+    <value>Notizen für den Agent</value>
+  </data>
+  <data name="PreviewNoteTool_Shape" xml:space="preserve">
+    <value>Element anklicken oder Rahmen aufziehen</value>
+  </data>
+  <data name="PreviewNoteTool_Pen" xml:space="preserve">
+    <value>Freihand zeichnen</value>
+  </data>
   <data name="Gizmo_Translate" xml:space="preserve">
     <value>Verschieben</value>
   </data>

@@ -1769,6 +1769,15 @@ GetProperty&lt;T&gt;("path", time) または GetProperty&lt;T&gt;(guid, "propert
   <data name="Camera3DControl" xml:space="preserve">
     <value>3Dカメラ操作</value>
   </data>
+  <data name="PreviewNoteTool" xml:space="preserve">
+    <value>エージェントへのメモ</value>
+  </data>
+  <data name="PreviewNoteTool_Shape" xml:space="preserve">
+    <value>要素をクリック、またはドラッグで囲む</value>
+  </data>
+  <data name="PreviewNoteTool_Pen" xml:space="preserve">
+    <value>手描き</value>
+  </data>
   <data name="Gizmo_Translate" xml:space="preserve">
     <value>移動</value>
   </data>

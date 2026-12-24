@@ -51,7 +51,9 @@ internal sealed partial class AgentTabViewModel
         if (_selectedThread is not { } thread)
             return;
         var entries = await _host.Runtime.LoadTimelineAsync(_projectPath, thread.Id, ct);
-        var title = entries.OfType<AgentUserMessage>().Select(message => AgentThreadTitleGenerator.MakeTitle(message.Text)).FirstOrDefault(title => title is not null)
+        var title = entries.OfType<AgentUserMessage>()
+                .Select(message => AgentThreadTitleGenerator.MakeTitle(AgentReviewNoteItem.TitleTextOf(message.Text, message.Notes)))
+                .FirstOrDefault(title => title is not null)
             ?? entries.OfType<AgentAssistantMessageCompleted>().Where(message => message.ParentToolCallId is null)
                 .Select(message => AgentThreadTitleGenerator.MakeTitle(message.Text)).FirstOrDefault(title => title is not null);
         if (title is not null && title != thread.Title)

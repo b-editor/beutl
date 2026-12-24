@@ -27,6 +27,9 @@
   <data name="SceneContext" xml:space="preserve"><value>Contexto de la escena</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>Incluye la escena, el cabezal de reproducción y la selección</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>Fotograma actual</value></data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>Fotograma en {0} s</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve"><value>Adjuntar el fotograma actual</value></data>
   <data name="AttachFile" xml:space="preserve"><value>Añadir archivos</value></data>
   <data name="RemoveAttachment" xml:space="preserve"><value>Quitar archivo adjunto</value></data>
@@ -215,6 +218,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>Quitar mensaje de la cola</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>Notas de revisión · {0}</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>Quitar todas</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>Añade algo a tus notas (opcional)</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>¿Qué debe cambiar?</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>Añadir nota</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>Editar nota</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>Quitar nota</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>Rango</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>Ir a este momento</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>Se envía con Beutl abierto: {0}</value>

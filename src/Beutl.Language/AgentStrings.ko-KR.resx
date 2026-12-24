@@ -27,6 +27,9 @@
   <data name="SceneContext" xml:space="preserve"><value>장면 정보</value></data>
   <data name="SceneContextTooltip" xml:space="preserve"><value>장면, 재생 위치 및 선택 항목 포함</value></data>
   <data name="CurrentFrame" xml:space="preserve"><value>현재 프레임</value></data>
+  <data name="FrameAt" xml:space="preserve">
+    <value>{0}초의 프레임</value>
+  </data>
   <data name="AttachCurrentFrame" xml:space="preserve"><value>현재 프레임 첨부</value></data>
   <data name="AttachFile" xml:space="preserve"><value>파일 추가</value></data>
   <data name="RemoveAttachment" xml:space="preserve"><value>첨부 제거</value></data>
@@ -215,6 +218,33 @@
   </data>
   <data name="RemoveQueuedMessage" xml:space="preserve">
     <value>대기열에서 메시지 제거</value>
+  </data>
+  <data name="ReviewNotesCount" xml:space="preserve">
+    <value>수정 메모 · {0}개</value>
+  </data>
+  <data name="RemoveAllReviewNotes" xml:space="preserve">
+    <value>모두 지우기</value>
+  </data>
+  <data name="ReviewNotesPrompt" xml:space="preserve">
+    <value>메모에 덧붙일 내용 (없어도 보낼 수 있음)</value>
+  </data>
+  <data name="ReviewNotePlaceholder" xml:space="preserve">
+    <value>무엇을 바꿀까요?</value>
+  </data>
+  <data name="AddReviewNote" xml:space="preserve">
+    <value>메모 추가</value>
+  </data>
+  <data name="EditReviewNote" xml:space="preserve">
+    <value>메모 편집</value>
+  </data>
+  <data name="RemoveReviewNote" xml:space="preserve">
+    <value>메모 삭제</value>
+  </data>
+  <data name="ReviewNoteRange" xml:space="preserve">
+    <value>구간</value>
+  </data>
+  <data name="GoToReviewNote" xml:space="preserve">
+    <value>이 시점으로 이동</value>
   </data>
   <data name="QueuedMessageSendAt" xml:space="preserve">
     <value>{0}에 전송(Beutl 실행 중에만)</value>

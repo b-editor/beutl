@@ -48,6 +48,7 @@
   },
   "Editor": {
     "LastMediaDirectory": "/golden/media",
+    "DefaultProjectDirectory": "/golden/projects",
     "AutoAdjustSceneDuration": false,
     "EnablePointerLockInProperty": true,
     "IsFrameCacheEnabled": false,

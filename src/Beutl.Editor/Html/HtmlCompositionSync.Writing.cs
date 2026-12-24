@@ -6,6 +6,7 @@ using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 
@@ -60,6 +61,24 @@ internal sealed partial class HtmlCompositionSync
         }
 
         _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    // A default that the file changed is another variable in the place of the old one. Undo and redo swap the two again, which is an edit of the
+    // variable like any other: the file is given the value that came back, where it has another one, and nothing of the one that went.
+    private void MarkSwapped(Placement placement, Element owner, HtmlVariable[] gone, HtmlVariable[] back)
+    {
+        lock (_gate)
+        {
+            placement.DirtyVariables.RemoveAll(d => gone.Contains(d.Variable));
+        }
+
+        foreach (HtmlVariable variable in back)
+        {
+            if (placement.Defaults.TryGetValue(variable.Name.Value, out JsonElement written) && !Matches(variable, written))
+            {
+                MarkVariable(placement, variable, owner);
+            }
+        }
     }
 
     private void RunFlush()
@@ -155,7 +174,9 @@ internal sealed partial class HtmlCompositionSync
         }
 
         // What the clips that were written have in the file now, so that reading it back leaves their elements where the person put them.
-        UpdateRaw(placement, HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src)), written.Dirty);
+        HtmlComposition composition = HtmlCompositionReader.Read(written.Text, src => GetMediaLength(placement, src));
+        UpdateRaw(placement, composition, written.Dirty);
+        UpdateRaised(placement, written.Before, composition, written.Dirty, written.Following);
         if (!string.Equals(written.Text, known, StringComparison.Ordinal))
         {
             // The clips that follow a clip that was trimmed or moved follow it in the file, so they move in the scene as well. Where the elements
@@ -164,9 +185,10 @@ internal sealed partial class HtmlCompositionSync
         }
     }
 
-    // A text of the file with the edits of the scene in it, and what they are to the elements that follow the file.
+    // A text of the file with the edits of the scene in it, what it held before them, and what they are to the elements that follow the file.
     private sealed record WrittenEdits(
         string Text,
+        HtmlComposition Before,
         List<string> Problems,
         Dictionary<string, DirtyKinds> Dirty,
         List<MediaFollow> Follows,
@@ -196,7 +218,7 @@ internal sealed partial class HtmlCompositionSync
         var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
         foreach (DirtyVariable edited in variables)
         {
-            if (following.Contains(edited.Owner) && IsWritable(edited.Variable))
+            if (following.Contains(edited.Owner) && IsWritable(edited.Variable) && !IsOfAnotherType(edited.Variable, plan.Variables))
             {
                 last[edited.Variable.Name.Value] = edited.Variable;
             }
@@ -221,7 +243,8 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        return new WrittenEdits(result, problems, dirty, follows, [.. tied.Where(t => following.Contains(t.Element))], last.Values);
+        return new WrittenEdits(
+            result, plan.Composition, problems, dirty, follows, [.. tied.Where(t => following.Contains(t.Element))], last.Values);
     }
 
     // What an element is to be given because another element of the same clip was changed.
@@ -296,7 +319,7 @@ internal sealed partial class HtmlCompositionSync
             }
         }
 
-        AddLayerEdits(composition, primaries, FindPageLayer(placement, tied), dirty, edits);
+        AddLayerEdits(plan, primaries, FindPageLayer(placement, tied), dirty, edits);
         return [.. edits.Values];
     }
 
@@ -399,99 +422,45 @@ internal sealed partial class HtmlCompositionSync
     // A change of layer is the lane (data-track-index), and the z-index where the paint order of the clips that play together
     // is no longer the order of their layers.
     private static void AddLayerEdits(
-        HtmlComposition composition,
+        HtmlCompositionPlan plan,
         Dictionary<string, HtmlCompositionElements.TiedElement> primaries,
         int pageLayer,
         Dictionary<string, DirtyKinds> dirty,
         Dictionary<string, HtmlClipEdit> edits)
     {
-        var z = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (HtmlClipInfo clip in composition.Clips)
-        {
-            z[clip.Id] = clip.ZIndex ?? 0;
-        }
+        HtmlClipEdit Edit(string id) => edits.GetValueOrDefault(id) ?? new HtmlClipEdit(id);
 
-        foreach ((string id, DirtyKinds kinds) in dirty.OrderBy(d => primaries.TryGetValue(d.Key, out var p) ? p.Element.ZIndex.Value : 0))
+        var pictures = new List<HtmlStackedClip>();
+        foreach (HtmlPlannedElement item in plan.Elements)
         {
-            if (!kinds.HasFlag(DirtyKinds.Layer) || !primaries.TryGetValue(id, out HtmlCompositionElements.TiedElement? primary))
+            if (item is not { Role: HtmlElementRole.Clip, Clip: { } clip })
             {
                 continue;
             }
 
-            HtmlClipInfo info = composition.Clips.First(c => c.Id == id);
-            Element element = primary.Element;
-            int layer = element.ZIndex.Value;
-            HtmlClipEdit edit = edits.TryGetValue(id, out HtmlClipEdit? existing) ? existing : new HtmlClipEdit(id);
-            edit = edit with { TrackIndex = Math.Max(0, layer - pageLayer - 1) };
-
-            // The clips that play together with this one and are above or below it on the timeline.
-            var below = new List<HtmlClipInfo>();
-            var above = new List<HtmlClipInfo>();
-            foreach (HtmlClipInfo other in composition.Clips)
+            Element? element = primaries.GetValueOrDefault(clip.Id)?.Element;
+            bool isMoved = element is not null && dirty.GetValueOrDefault(clip.Id).HasFlag(DirtyKinds.Layer);
+            if (isMoved)
             {
-                if (other.Id == id || !primaries.TryGetValue(other.Id, out HtmlCompositionElements.TiedElement? otherPrimary)
-                    || otherPrimary.Element.Range.Intersects(element.Range) is false)
-                {
-                    continue;
-                }
-
-                int otherLayer = otherPrimary.Element.ZIndex.Value;
-                if (otherLayer < layer)
-                {
-                    below.Add(other);
-                }
-                else if (otherLayer > layer)
-                {
-                    above.Add(other);
-                }
+                edits[clip.Id] = Edit(clip.Id) with { TrackIndex = Math.Max(0, element!.ZIndex.Value - pageLayer - 1) };
             }
 
-            int current = z[id];
-            int low = int.MinValue;
-            int high = int.MaxValue;
-            foreach (HtmlClipInfo other in below)
+            if (clip.Kind != HtmlClipKind.Audio)
             {
-                // The clip paints above 'other' when its z-index is higher, or equal and it comes later in the document.
-                low = Math.Max(low, z[other.Id] + (info.Order > other.Order ? 0 : 1));
+                TimeRange range = element?.Range ?? new TimeRange(item.Start, item.Length);
+                pictures.Add(new HtmlStackedClip(
+                    new HtmlClipLayerInput(clip.Id, range.Start.ToSeconds(), range.End.ToSeconds(), clip.ZIndex, clip.Order, clip.TrackIndex),
+                    element?.ZIndex.Value,
+                    isMoved));
             }
+        }
 
-            foreach (HtmlClipInfo other in above)
+        if (pictures.Any(picture => picture.IsMoved))
+        {
+            foreach ((string id, int zIndex) in HtmlClipLayers.FindZIndexes(pictures))
             {
-                high = Math.Min(high, z[other.Id] - (info.Order < other.Order ? 0 : 1));
+                edits[id] = Edit(id) with { ZIndex = zIndex };
             }
-
-            if (current < low || current > high)
-            {
-                int chosen;
-                if (low <= high)
-                {
-                    chosen = current < low ? low : high;
-                }
-                else
-                {
-                    // There is no room between them: the clip goes above the ones below it, and the ones above it are raised over it.
-                    chosen = low;
-                    int previousZ = chosen;
-                    int previousOrder = info.Order;
-                    foreach (HtmlClipInfo other in above.OrderBy(o => primaries[o.Id].Element.ZIndex.Value))
-                    {
-                        int needed = previousZ + (other.Order > previousOrder ? 0 : 1);
-                        if (z[other.Id] < needed)
-                        {
-                            z[other.Id] = needed;
-                            edits[other.Id] = (edits.TryGetValue(other.Id, out HtmlClipEdit? otherEdit) ? otherEdit : new HtmlClipEdit(other.Id)) with { ZIndex = needed };
-                        }
-
-                        previousZ = z[other.Id];
-                        previousOrder = other.Order;
-                    }
-                }
-
-                z[id] = chosen;
-                edit = edit with { ZIndex = chosen };
-            }
-
-            edits[id] = edit;
         }
     }
 
@@ -646,6 +615,11 @@ internal sealed partial class HtmlCompositionSync
                 return false;
         }
     }
+
+    // Whether the file declares the variable as another type by now, for which this one has no value.
+    private static bool IsOfAnotherType(HtmlVariable variable, IReadOnlyList<HtmlVariableDeclaration> declarations)
+        => declarations.FirstOrDefault(d => d.Id == variable.Name.Value) is { } declaration
+            && HtmlClip.VariableTypeFor(declaration) != variable.GetType();
 
     private static bool IsPlain<T>(IExpressionProperty<T> property)
         => !property.HasExpression && property.GetKeyFrameAnimation() is null;

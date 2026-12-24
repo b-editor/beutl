@@ -2,6 +2,7 @@
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
@@ -128,6 +129,6 @@ public sealed partial class ElementView
         {
             element.Markers.Remove(marker);
             history.Commit(CommandNames.RemoveMarker);
-        }, MarkerEditing.DescribeTarget(marker, element)));
+        }, AgentReviewSession.SenderOf(viewModel.Timeline.EditorContext, marker), MarkerEditing.DescribeTarget(marker, element)));
     }
 }

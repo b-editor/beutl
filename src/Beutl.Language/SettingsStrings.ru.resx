@@ -131,6 +131,18 @@
   <data name="AutoAdjustSceneDuration_Description" xml:space="preserve">
     <value>При добавлении элементов длительность сцены будет автоматически скорректирована, если это необходимо.</value>
   </data>
+  <data name="DefaultProjectDirectory" xml:space="preserve">
+    <value>Расположение проектов по умолчанию</value>
+  </data>
+  <data name="DefaultProjectDirectory_Description" xml:space="preserve">
+    <value>Папка, в которой создаются новые проекты. Оставьте пустым, чтобы использовать расположение последнего открытого проекта.</value>
+  </data>
+  <data name="DefaultProjectDirectory_LastUsed" xml:space="preserve">
+    <value>Последнее расположение</value>
+  </data>
+  <data name="DefaultProjectDirectory_NotFound" xml:space="preserve">
+    <value>Папка не найдена.</value>
+  </data>
   <data name="AutoUnloadIdleProject" xml:space="preserve">
     <value>Выгружать неактивные проекты</value>
   </data>

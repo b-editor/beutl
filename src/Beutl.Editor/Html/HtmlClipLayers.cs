@@ -34,6 +34,12 @@ internal enum HtmlClipReading
 /// <param name="Reading">What this reading of the file has done to it.</param>
 internal readonly record struct HtmlPlacedClip(HtmlClipLayerInput Clip, int Layer, bool IsSound, HtmlClipReading Reading);
 
+/// <summary>A clip as the layering sees it when what a person has done on the timeline is written to the file.</summary>
+/// <param name="Clip">The clip as the file has it, with the time of its element.</param>
+/// <param name="Layer">The layer that its element is on; null when it has no element.</param>
+/// <param name="IsMoved">Whether the person has put it on that layer since the file was written.</param>
+internal readonly record struct HtmlStackedClip(HtmlClipLayerInput Clip, int? Layer, bool IsMoved);
+
 /// <summary>
 /// Gives the clips of a composition the layers of a timeline so that its picture is the page's: a clip that paints above another
 /// while they play together is on a layer above it, and the lane that a clip asks for is its layer where that allows.
@@ -186,6 +192,65 @@ internal static class HtmlClipLayers
         }
 
         return moved;
+    }
+
+    /// <summary>
+    /// The clips that need another <c>z-index</c> for the page to paint the ones that a person has moved where the timeline has them, with
+    /// the one that they need. Sounds are left out of <paramref name="clips"/>, as they are neither over nor under a picture.
+    /// </summary>
+    /// <remarks>
+    /// A clip that was moved keeps its <c>z-index</c> where that will do, or gets the nearest one that does. Where there is none between
+    /// the clips under it and those over it, it goes right over the former, and the latter are raised over it. Two clips that were not moved
+    /// stay in the order that the page paints them in, so what is over a raised clip is raised with it. A clip goes under 0 only where the
+    /// file has it there: the page can paint its own background over one that does.
+    /// </remarks>
+    public static IReadOnlyDictionary<string, int> FindZIndexes(IReadOnlyList<HtmlStackedClip> clips)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        HtmlStackedClip[] all = [.. clips];
+
+        // Whether the page is to paint the first clip over the second.
+        bool IsOver(int clip, int other)
+            => Overlaps(all[clip].Clip, all[other].Clip)
+                && (all[clip].IsMoved || all[other].IsMoved
+                    ? all[clip].Layer > all[other].Layer
+                    : PaintOrder.Compare(all[clip].Clip, all[other].Clip) > 0);
+
+        var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        int[] zIndexes = [.. all.Select(clip => clip.Clip.ZIndex ?? 0)];
+        // The lowest z-index that puts each clip over the ones before it, and how many of those that are left it is over.
+        int[] lowest = [.. zIndexes.Select(zIndex => Math.Min(0, zIndex))];
+        List<int> left = [.. Enumerable.Range(0, all.Length).OrderBy(clip => all[clip].Layer)];
+        int[] waitsFor = [.. Enumerable.Range(0, all.Length).Select(clip => left.Count(other => IsOver(clip, other)))];
+        while (left.Count > 0)
+        {
+            // Each clip comes after the ones that it is over. They can go in a circle where the file has an order that the timeline has not
+            // taken yet. The lowest on the timeline comes first then, so that at least a clip that was moved is where the timeline has it.
+            int position = Math.Max(0, left.FindIndex(clip => waitsFor[clip] == 0));
+            int next = left[position];
+            left.RemoveAt(position);
+            int[] over = [.. left.Where(clip => IsOver(clip, next))];
+
+            // Of two clips with one z-index, the later one in the document is painted over the other.
+            bool IsLater(int clip) => all[clip].Clip.Order > all[next].Clip.Order;
+            int highest = over.Where(clip => all[next].IsMoved && !all[clip].IsMoved)
+                .Select(clip => zIndexes[clip] - (IsLater(clip) ? 0 : 1))
+                .DefaultIfEmpty(int.MaxValue)
+                .Min();
+            int zIndex = Math.Max(lowest[next], Math.Min(zIndexes[next], highest));
+            if (zIndex != zIndexes[next])
+            {
+                found[all[next].Clip.Key] = zIndex;
+            }
+
+            foreach (int clip in over)
+            {
+                waitsFor[clip]--;
+                lowest[clip] = Math.Max(lowest[clip], zIndex + (IsLater(clip) ? 0 : 1));
+            }
+        }
+
+        return found;
     }
 
     /// <summary>

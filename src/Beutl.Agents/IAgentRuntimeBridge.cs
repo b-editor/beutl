@@ -34,6 +34,7 @@ public sealed record AgentTurnRequest(Guid ThreadId, Guid TurnId, string Text, A
     public IReadOnlyList<AgentUserAttachment>? Attachments { get; init; }
     public bool? IncludeSceneContext { get; init; }
     public IReadOnlyList<AgentContextMention>? Mentions { get; init; }
+    public IReadOnlyList<AgentReviewNote>? Notes { get; init; }
     public IReadOnlyList<AgentConversationMessage>? PreviousMessages { get; init; }
     // AgentKeptEdits that the agent has not been told of.
     public IReadOnlyList<string>? KeptEdits { get; init; }

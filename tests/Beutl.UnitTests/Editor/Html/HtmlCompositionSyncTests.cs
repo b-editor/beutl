@@ -228,6 +228,24 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
+    public void An_element_that_followed_one_that_has_left_the_file_stays_where_a_person_moves_it()
+    {
+        HtmlCompositionSync sync = Place();
+        const string Intro = """<section id="intro"   class="clip" data-start="0"   data-duration="3" data-track-index="1">Intro</section>""";
+        string without = Edit(Composition, Intro, string.Empty);
+        File.WriteAllText(_file, without);
+        sync.Reconcile(_file);
+
+        At("next").Start.Value = MediaTime.FromSeconds(6);
+        sync.Flush();
+        At("next").Length.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+
+        AssertOnlyChange(without, Text, "data-start=\"intro + 0.5\" data-duration=\"3\"", "data-start=\"6\" data-duration=\"2\"");
+        Assert.That(At("next").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+    }
+
+    [Test]
     public void Moving_an_element_that_follows_another_keeps_it_following_and_writes_the_offset()
     {
         HtmlCompositionSync sync = Place();
@@ -2056,6 +2074,114 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // The composition with one variable, and its default as the file writes it.
+    private static string WithVariable(string type, string value)
+        => Edit(
+            Composition,
+            """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]""",
+            $$"""[{"id":"it","type":"{{type}}","default":{{value}}}]""");
+
+    // The composition with that variable, which the file then declares in another way, as a step of history.
+    private HistoryHarness PlaceAndDeclareAnew(string before, string after)
+    {
+        File.WriteAllText(_file, before);
+        HtmlCompositionSync sync = Place();
+        var history = new HistoryHarness(_scene);
+        File.WriteAllText(_file, after);
+        sync.Reconcile(_file);
+        history.History.Commit();
+        return history;
+    }
+
+    [TestCase("string", "\"Hello\"", "\"Bonjour\"")]
+    [TestCase("number", "48", "64.5")]
+    [TestCase("boolean", "true", "false")]
+    [TestCase("color", "\"#ff0000\"", "\"#0000ff\"")]
+    public void Undo_and_redo_of_a_default_that_the_file_changed_are_written_to_the_file(string type, string before, string after)
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable(type, before), WithVariable(type, after));
+
+        history.History.Undo();
+        _sync!.Flush();
+        Assert.That(Text, Is.EqualTo(WithVariable(type, before)), "undo");
+        history.History.Redo();
+        _sync.Flush();
+        Assert.That(Text, Is.EqualTo(WithVariable(type, after)), "redo");
+    }
+
+    [Test]
+    public void A_default_that_the_file_changed_stays_undone_where_a_later_edit_of_the_variable_was_undone_right_before()
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(Composition, Edit(Composition, "\"default\":\"Hello\"", "\"default\":\"Bonjour\""));
+        TitleOf(At("film")).Value.Value = "Goodbye";
+        history.History.Commit();
+        _sync!.Flush();
+
+        history.History.Undo();
+        history.History.Undo();
+        _sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Composition));
+            Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hello"));
+        }
+    }
+
+    [Test]
+    public void A_picture_and_the_variable_that_names_its_file_have_the_same_file_after_everything_was_undone_at_once()
+    {
+        AddPhoto(BoundUnderATitle("""<img id="photo" data-var-src="picture" data-start="0" data-duration="10" data-track-index="1">"""));
+        using var history = new HistoryHarness(_scene);
+        HtmlTextVariable Picture() => (HtmlTextVariable)PageOf(At("film")).Variables.Single();
+        File.WriteAllText(_file, Edit(Text, "\"default\":\"photo.png\"", "\"default\":\"b.png\""));
+        ReadPhoto();
+        history.History.Commit();
+        foreach (string name in new[] { "c.png", "b.png" })
+        {
+            Picture().Value.Value = name;
+            history.History.Commit();
+            _sync!.Flush();
+            ReadPhoto();
+        }
+
+        while (history.History.CanUndo)
+        {
+            history.History.Undo();
+        }
+
+        _sync!.Flush();
+        ReadPhoto();
+
+        Assert.That((Picture().Value.Value, Photo), Is.EqualTo(("photo.png", SmallPhoto)));
+    }
+
+    [Test]
+    public void A_default_that_is_undone_and_done_again_before_a_write_stays_as_the_file_writes_it()
+    {
+        string blue = WithVariable("color", "\"Blue\"");
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable("color", "\"Red\""), blue);
+
+        history.History.Undo();
+        history.History.Redo();
+        _sync!.Flush();
+
+        Assert.That(Text, Is.EqualTo(blue));
+    }
+
+    [TestCase("string", "\"Hello\"", "number", "5")]
+    [TestCase("color", "\"#ff0000\"", "string", "\"Hello\"")]
+    public void Undo_of_a_variable_that_the_file_gave_another_type_writes_no_default_of_the_old_type(
+        string oldType, string before, string newType, string after)
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable(oldType, before), WithVariable(newType, after));
+
+        history.History.Undo();
+        _sync!.Flush();
+
+        Assert.That(Text, Is.EqualTo(WithVariable(newType, after)));
+    }
+
     [Test]
     public void A_trim_of_a_copy_writes_no_length_to_the_file_even_where_the_length_of_its_clip_is_a_guess()
     {
@@ -2668,6 +2794,162 @@ public sealed class HtmlCompositionSyncTests
         File.WriteAllText(_file, Text.Replace("data-track-index=\"1\"", "data-track-index=\"0\"").Replace("data-track-index=\"5\"", "data-track-index=\"4\""));
         sync.Reconcile(_file);
         Assert.That((At("intro").ZIndex.Value, At("title").ZIndex.Value), Is.EqualTo((6, 10)));
+    }
+
+    // ---------------------------------------------------------------- a clip that a person puts on another layer
+
+    // The badge is over the title, and plays on after the caption, which is over the title too, has ended.
+    private const string Titles = """
+        <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+          <section id="background" class="clip" data-start="0" data-duration="10" data-track-index="0">Background</section>
+          <section id="title" class="clip" data-start="0" data-duration="6" data-track-index="2">Title</section>
+          <section id="badge" class="clip" data-start="4" data-duration="6" data-track-index="3">Badge</section>
+          <section id="caption" class="clip" data-start="0" data-duration="3" data-track-index="4">Caption</section>
+        </div>
+        """;
+
+    private (int Background, int Title, int Badge, int Caption) TitleLayers()
+        => (At("background").ZIndex.Value, At("title").ZIndex.Value, At("badge").ZIndex.Value, At("caption").ZIndex.Value);
+
+    // The file with a z-index of its own on some clips.
+    private static string Raise(string html, params (string Id, int ZIndex)[] clips)
+        => clips.Aggregate(html, (text, clip) => System.Text.RegularExpressions.Regex.Replace(
+            text, $"(<section id=\"{clip.Id}\"[^>]*)>", $"$1 style=\"z-index: {clip.ZIndex}\">"));
+
+    [Test]
+    public void A_clip_that_a_person_puts_under_another_does_not_send_that_one_over_a_third()
+    {
+        HtmlCompositionSync sync = PlaceStack(Titles);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 5)));
+        using var history = new HistoryHarness(_scene);
+        At("caption").ZIndex.Value = 2;
+        history.History.Commit();
+
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 2)), "nothing but the caption is on another layer");
+            Assert.That(
+                Text, Is.EqualTo(Raise(Edit(Titles, "data-track-index=\"4\"", "data-track-index=\"1\""), ("title", 1), ("badge", 1))),
+                "the title goes over the caption, and the badge over the title");
+        }
+
+        history.History.Undo();
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 5)));
+            Assert.That(Text, Is.EqualTo(Raise(Titles, ("title", 1), ("badge", 1), ("caption", 1))));
+        }
+    }
+
+    [Test]
+    public void A_clip_that_a_person_puts_under_all_others_gets_no_z_index_that_puts_it_under_the_background_of_the_page()
+    {
+        const string cards = """
+            <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
+              <section id="card" class="clip" data-start="0" data-duration="5" data-track-index="1">Card</section>
+              <section id="title" class="clip" data-start="0" data-duration="10" data-track-index="2">Title</section>
+              <section id="photo" class="clip" data-start="4" data-duration="3" data-track-index="3">Photo</section>
+            </div>
+            """;
+        HtmlCompositionSync sync = PlaceStack(cards);
+        (int Card, int Title, int Photo) Layers() => (At("card").ZIndex.Value, At("title").ZIndex.Value, At("photo").ZIndex.Value);
+        Assert.That(Layers(), Is.EqualTo((2, 3, 4)));
+
+        At("title").ZIndex.Value = 1;
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Layers(), Is.EqualTo((2, 1, 4)));
+            Assert.That(
+                Text, Is.EqualTo(Raise(Edit(cards, "data-track-index=\"2\"", "data-track-index=\"0\""), ("card", 1), ("photo", 1))),
+                "the card goes over the title, and the photo stays over the card");
+        }
+    }
+
+    [Test]
+    public void The_clips_over_one_that_a_person_moves_stay_on_layers_that_the_file_would_not_give_them()
+    {
+        string page = System.Text.RegularExpressions.Regex.Replace(Titles, " data-track-index=\"\\d\"", string.Empty);
+        const string lines = """<section id="one" class="clip" data-start="0" data-duration="10">1</section><section id="two" class="clip" data-start="0" data-duration="10">2</section>""";
+        HtmlCompositionSync sync = PlaceStack(Edit(page, "<section id=\"title\"", lines + "<section id=\"title\""));
+        File.WriteAllText(_file, page);
+        sync.Reconcile(_file);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 5)), "the two clips under the title are gone, and nothing has moved");
+
+        At("caption").ZIndex.Value = 2;
+        sync.Flush();
+
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)));
+        SaveAndReload();
+        Follow();
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)), "after the project was opened again too");
+    }
+
+    [Test]
+    public void The_place_that_the_file_gives_a_clip_is_read_though_a_person_has_just_put_another_under_it()
+    {
+        string page = Raise(Titles, ("title", 3));
+        HtmlCompositionSync sync = PlaceStack(page);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 6, 4, 5)));
+        // An agent puts the title back under the badge, which has not been read when the move is written.
+        File.WriteAllText(_file, Titles);
+        At("caption").ZIndex.Value = 2;
+
+        sync.Flush();
+        string written = Raise(Edit(Titles, "data-track-index=\"4\"", "data-track-index=\"1\""), ("title", 1), ("badge", 1));
+        Assert.That(Text, Is.EqualTo(written), "the title goes over the caption, and stays under the badge");
+
+        sync.Reconcile(_file);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TitleLayers(), Is.EqualTo((1, 3, 4, 2)));
+            Assert.That(Text, Is.EqualTo(written));
+        }
+    }
+
+    [Test]
+    public void A_locked_clip_over_one_that_a_person_moves_stays_on_its_layer_after_it_is_unlocked()
+    {
+        string page = System.Text.RegularExpressions.Regex.Replace(Titles, " data-track-index=\"\\d\"", string.Empty);
+        const string lines = """<section id="one" class="clip" data-start="0" data-duration="10">1</section><section id="two" class="clip" data-start="0" data-duration="10">2</section>""";
+        HtmlCompositionSync sync = PlaceStack(Edit(page, "<section id=\"title\"", lines + "<section id=\"title\""));
+        At("title").IsLocked.Value = true;
+        File.WriteAllText(_file, page);
+        sync.Reconcile(_file);
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 5)));
+
+        At("caption").ZIndex.Value = 2;
+        sync.Flush();
+        At("title").IsLocked.Value = false;
+        sync.ReconcileAll();
+
+        Assert.That(TitleLayers(), Is.EqualTo((1, 4, 5, 2)));
+    }
+
+    [Test]
+    public void A_sound_is_neither_over_nor_under_the_clips_that_a_person_moves()
+    {
+        HtmlCompositionSync sync = PlaceStack();
+        Assert.That(StackLayers(), Is.EqualTo((10, 11, 11, 12)));
+
+        // The title stays over both scenes, but goes under the sound, and the sound goes under everything after that.
+        At("one").ZIndex.Value = 7;
+        At("two").ZIndex.Value = 7;
+        At("title").ZIndex.Value = 8;
+        sync.Flush();
+        string moved = Edit(Stack.Replace("data-track-index=\"1\"", "data-track-index=\"6\"", StringComparison.Ordinal), "data-track-index=\"2\"", "data-track-index=\"7\"");
+        Assert.That(Text, Is.EqualTo(moved));
+
+        At("music").ZIndex.Value = 1;
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Edit(moved, "data-track-index=\"9\"", "data-track-index=\"0\"")));
+            Assert.That(StackLayers(), Is.EqualTo((1, 7, 7, 8)));
+        }
     }
 
     // ---------------------------------------------------------------- room for the clips among the elements of a person
