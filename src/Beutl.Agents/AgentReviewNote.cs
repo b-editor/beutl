@@ -19,7 +19,8 @@ public sealed record AgentReviewNote(
     internal string Describe()
         => FormattableString.Invariant($"{StartSeconds:0.###}")
             + (EndSeconds is { } end ? FormattableString.Invariant($"-{end:0.###}") : "") + " s"
-            + (Elements is { Count: > 0 } elements ? $" ({string.Join(", ", elements.Select(element => element.Name))})" : "")
+            + (Region is { } region ? FormattableString.Invariant($" at {region.X}, {region.Y}, {region.Width} x {region.Height}") : "")
+            + (Elements is { Count: > 0 } elements ? $" ({string.Join(", ", elements.Select(element => $"{element.Name} {element.Id}"))})" : "")
             + (string.IsNullOrWhiteSpace(Text) ? "" : $": {Text}");
 }
 

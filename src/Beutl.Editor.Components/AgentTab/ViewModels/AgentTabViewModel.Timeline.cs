@@ -321,7 +321,7 @@ internal sealed partial class AgentTabViewModel
                     return false;
                 }
                 // Never overwrite something the user is composing; they decide what happens to it.
-                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0 || HasNotes)
+                if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0 || HasNotes || AwaitsNotes)
                 {
                     _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
                     return false;

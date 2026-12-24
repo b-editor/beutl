@@ -52,7 +52,7 @@ internal sealed partial class AgentReviewNotesBar : UserControl
 
     private void OnEditKeyDown(object? sender, KeyEventArgs e)
     {
-        if (ItemOf(e.Source) is not { IsEditing: true } item)
+        if (ItemOf(e.Source) is not { IsEditing: true } item || AgentTabView.IsComposing(e))
             return;
         if (e.Key == Key.Escape)
             item.EndEdit();

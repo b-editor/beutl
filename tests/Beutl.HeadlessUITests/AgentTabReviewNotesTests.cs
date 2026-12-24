@@ -90,10 +90,10 @@ public sealed class AgentTabReviewNotesTests
         await model.InitializeAsync();
         var requests = new List<AgentTurnRequest>();
         var finish = new TaskCompletionSource();
-        workspace.Bridge.Script = async (request, _) =>
+        workspace.Bridge.Script = async (request, ct) =>
         {
             requests.Add(request);
-            await finish.Task;
+            await finish.Task.WaitAsync(ct);
             workspace.Bridge.Emit(new AgentAssistantMessageCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Done"));
         };
         model.Prompt = "Trim the intro";

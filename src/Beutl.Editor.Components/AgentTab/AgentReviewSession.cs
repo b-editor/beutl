@@ -90,6 +90,8 @@ internal sealed class AgentReviewSession(IEditorContext editor) : IDisposable
         try
         {
             string? path = picture is null ? null : (await picture)?.Path;
+            // A save turns the editor off for a moment.
+            await editor.IsEnabled.FirstAsync(static enabled => enabled);
             if (FindAdding(id) is { } note)
             {
                 await AgentComposerLauncher.AddNoteAsync(editor, note with { ImagePath = path });

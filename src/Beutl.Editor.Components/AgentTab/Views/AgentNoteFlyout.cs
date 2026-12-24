@@ -50,6 +50,8 @@ internal sealed class AgentNoteFlyout : Flyout
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (AgentTabView.IsComposing(e))
+            return;
         if (e.Key == Key.Escape)
         {
             e.Handled = true;

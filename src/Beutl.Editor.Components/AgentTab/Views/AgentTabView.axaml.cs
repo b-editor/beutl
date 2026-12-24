@@ -106,9 +106,11 @@ internal sealed partial class AgentTabView : UserControl
             && visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box
             && box.GetVisualDescendants().OfType<TextPresenter>().Any(presenter => !string.IsNullOrEmpty(presenter.PreeditText));
 
-    // A card's fields and embedded editors use Escape to cancel an edit or a drag, so the tab leaves it to them.
-    private static bool IsInCard(KeyEventArgs e)
-        => e.Source is Visual visual && visual.FindAncestorOfType<AgentSurfaceView>(includeSelf: true) is not null;
+    // A card's fields and embedded editors use Escape to cancel an edit or a drag, and a note its edit, so the tab leaves it
+    // to them.
+    private static bool TakesEscape(KeyEventArgs e)
+        => e.Source is Visual visual && (visual.FindAncestorOfType<AgentSurfaceView>(includeSelf: true) is not null
+            || (visual.FindAncestorOfType<TextBox>(includeSelf: true) is { } box && box.FindAncestorOfType<AgentReviewNotesBar>() is not null));
 
     private async void OnShortcutKeyDown(object? sender, KeyEventArgs e)
     {
@@ -118,7 +120,7 @@ internal sealed partial class AgentTabView : UserControl
 
         if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
         {
-            if (IsInCard(e))
+            if (TakesEscape(e))
                 return;
             if (FindOpenPopup(e) is { } dismiss)
             {

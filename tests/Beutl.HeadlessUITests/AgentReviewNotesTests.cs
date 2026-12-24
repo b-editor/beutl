@@ -1,6 +1,7 @@
 ﻿using System.Reactive.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
@@ -139,6 +140,11 @@ public sealed class AgentReviewNotesTests
         await WaitForEditorAsync(() => player.NoteFlyout);
         TopLevel.GetTopLevel(player.NoteFlyout!.Editor)!.KeyTextInput("Bigger");
         AgentNoteFlyout first = player.NoteFlyout;
+        // Enter belongs to the input method while it composes.
+        Compose(first.Editor.NoteBox, "変換");
+        Press(first, "", PhysicalKey.Enter);
+        Assert.That((first.IsOpen, ui.Notes.Length), Is.EqualTo((true, 0)));
+        Compose(first.Editor.NoteBox, null);
         ui.Click(ui.OnFrame(490, 240));
         await HeadlessTestHelpers.WaitUntilAsync(() => player.NoteFlyout is { } next && next != first && next.Editor.NoteBox.IsFocused && ui.Notes.Length == 1);
         // Nothing was typed, so going on elsewhere drops the mark.
@@ -185,6 +191,17 @@ public sealed class AgentReviewNotesTests
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Ruler.NoteRanges.Count == 0);
         Assert.That(ui.Notes, Is.Empty);
 
+        // Let go over the preview, the drag has still ended.
+        ui.Drag(ui.OnRuler(200), ui.OnRuler(350), ui.OnFrame(320, 180));
+        await WaitForEditorAsync(() => ui.Timeline.NoteFlyout);
+        await WriteAsync(ui.Timeline.NoteFlyout!, "Faster");
+        await HeadlessTestHelpers.WaitUntilAsync(() => ui.Notes.Length == 1 && ui.Ruler.NoteRanges.Count == 1);
+        // Its times count from the start of the scene, which can move.
+        MediaTime from = ui.Ruler.NoteRanges[0].Start, later = MediaTime.FromSeconds(1);
+        ui.Scene.Start.Value += later;
+        Assert.That(ui.Ruler.NoteRanges[0].Start, Is.EqualTo(from + later));
+        ui.Editor.GetRequiredService<AgentReviewSession>().Remove(ui.Notes[0].Id);
+
         ui.Editor.Player.SelectPreviewTool(PreviewTool.Move);
         ui.Drag(ui.OnRuler(200), ui.OnRuler(350));
         Assert.That(ui.Ruler.NoteRanges, Is.Empty);
@@ -195,9 +212,14 @@ public sealed class AgentReviewNotesTests
     {
         await using var ui = await EditorWindow.OpenAsync("Rows");
         var session = ui.Editor.GetRequiredService<AgentReviewSession>();
+        await session.AddAsync(session.Create(ui.Time, text: "First of all"));
+        AgentTabViewModel tab = ui.Editor.FindToolTab<AgentTabViewModel>()!;
+        // The agent works on while the user goes through the scene.
+        ui.Workspace.Bridge.Script = (_, ct) => Task.Delay(Timeout.Infinite, ct);
+        Task turn = tab.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.CanStop);
         await session.AddAsync(session.Create(ui.Time, text: "Here"));
         await session.AddAsync(session.Create(MediaTime.FromSeconds(6), MediaTime.FromSeconds(8)));
-        AgentTabViewModel tab = ui.Editor.FindToolTab<AgentTabViewModel>()!;
         AgentReviewNotesBar bar = null!;
         await HeadlessTestHelpers.WaitUntilAsync(() => ui.Window.GetVisualDescendants().OfType<AgentReviewNotesBar>().SingleOrDefault() is { } found
             && (bar = found).GetVisualDescendants().OfType<Button>().Count(button => button.Name == "GoToNote") == 2);
@@ -223,15 +245,22 @@ public sealed class AgentReviewNotesTests
         HeadlessTestHelpers.Click(Row<Button>(0, "EditNote"), move: true, ticks: 5);
         await HeadlessTestHelpers.WaitUntilAsync(() => Row<TextBox>(0, "EditedNote").IsFocused);
         ui.Window.KeyTextInput("Not this");
+        Compose(Row<TextBox>(0, "EditedNote"), "変換");
+        ui.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.That(tab.Notes[0].IsEditing, Is.True, "Enter belongs to the input method.");
+        Compose(Row<TextBox>(0, "EditedNote"), null);
         ui.Window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         HeadlessTestHelpers.Render(3);
         Assert.That(ui.Notes.Select(note => note.Text), Is.EqualTo(new[] { "Here", "Shorter" }));
+        Assert.That((tab.Notes[0].IsEditing, tab.ShowEscapeStopHint), Is.EqualTo((false, false)), "The key ends the edit and does not ask to stop the turn.");
 
         HeadlessTestHelpers.Click(Row<Button>(0, "RemoveNote"), move: true, ticks: 3);
         Assert.That(tab.Notes.Select(item => (item.Number, item.Text)), Is.EqualTo(new[] { (1, "Shorter") }));
         await SettleAsync();
         HeadlessTestHelpers.Click(bar.RemoveAllNotes, move: true, ticks: 3);
         Assert.That((tab.HasNotes, ui.Notes.Length), Is.EqualTo((false, 0)));
+        await tab.StopAsync();
+        await turn;
     }
 
     [AvaloniaTest]
@@ -264,6 +293,18 @@ public sealed class AgentReviewNotesTests
         await sending;
         Assert.That(sent!.Notes!.Select(note => note.Text), Is.EqualTo(new[] { "First", "Second", "Third, but later" }));
         Assert.That(Pictures(ui), Is.Empty);
+
+        // Another thread that the user turns to meanwhile is not sent in its place.
+        sent = null;
+        picture = new();
+        _ = session.AddAsync(session.Create(ui.Time, text: "Fifth"), picture.Task);
+        tab.Prompt = "Go on";
+        sending = tab.SendAsync();
+        await tab.NewThreadAsync();
+        tab.Prompt = "Not yet";
+        picture.SetResult(null);
+        await sending;
+        Assert.That((sent, tab.Prompt, tab.Notes.Single().Text), Is.EqualTo(((AgentTurnRequest?)null, "Not yet", "Fifth")));
     }
 
     [AvaloniaTest]
@@ -328,6 +369,10 @@ public sealed class AgentReviewNotesTests
         Press(flyout, text, PhysicalKey.Enter);
         await HeadlessTestHelpers.WaitUntilAsync(() => !flyout.IsOpen);
     }
+
+    // What an input method has not put into the text yet.
+    private static void Compose(TextBox box, string? text)
+        => box.GetVisualDescendants().OfType<TextPresenter>().Single().PreeditText = text;
 
     private static void Press(AgentNoteFlyout flyout, string text, PhysicalKey key)
     {

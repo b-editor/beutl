@@ -24,7 +24,8 @@ public sealed class AgentRuntimeManagerTests
             // The notes that went along with a message are told with it.
             await store.AppendAsync(project, new AgentUserMessage(thread.Id, turn.TurnId, DateTimeOffset.UtcNow, "Review notes · 2", Notes:
             [
-                new(Guid.NewGuid(), 2.4, "Too close to the edge", Elements: [new("id", "Title")]), new(Guid.NewGuid(), 4, EndSeconds: 6.5)
+                new(Guid.NewGuid(), 2.4, "Too close to the edge", Region: new(12.5, 8, 300, 40), Elements: [new("id", "Title")]),
+                new(Guid.NewGuid(), 4, EndSeconds: 6.5)
             ]));
             await store.AppendAsync(project, new AgentAssistantMessageCompleted(thread.Id, turn.TurnId, DateTimeOffset.UtcNow,
                 "The updated title stays in the safe area.\n" + new string('a', 2_000)));
@@ -47,7 +48,7 @@ public sealed class AgentRuntimeManagerTests
                 Assert.That(bridge.LastOpen.ExternalSessionId, Is.Null);
                 Assert.That(handoff.Select(message => message.Role), Is.EqualTo(new[] { "user", "user", "assistant" }));
                 Assert.That(handoff[0].Text, Is.EqualTo("Keep the title in the safe area"));
-                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 2\n- 2.4 s (Title): Too close to the edge\n- 4-6.5 s"));
+                Assert.That(handoff[1].Text, Is.EqualTo("Review notes · 2\n- 2.4 s at 12.5, 8, 300 x 40 (Title id): Too close to the edge\n- 4-6.5 s"));
                 Assert.That(handoff[2].Text, Does.StartWith("The updated title stays in the safe area.\na").And.EndsWith("…"));
                 Assert.That(handoff[2].Text, Has.Length.EqualTo(2_000));
             });

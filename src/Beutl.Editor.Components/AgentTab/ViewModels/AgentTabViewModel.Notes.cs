@@ -10,6 +10,7 @@ internal sealed partial class AgentTabViewModel
     // What the user marked on the preview and the timeline, which goes along with the next message.
     public ReadOnlyObservableCollection<AgentReviewNoteItem> Notes { get; }
     public bool HasNotes => _notes.Count > 0;
+    private bool AwaitsNotes => ReviewSession is { Added.IsCompleted: false };
     public string? NotesTitle { get; private set => Set(ref field, value); }
 
     internal async Task AddNoteAsync(AgentReviewNote note)

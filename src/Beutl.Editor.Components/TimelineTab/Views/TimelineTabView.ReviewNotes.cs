@@ -27,7 +27,8 @@ public sealed partial class TimelineTabView
     {
         if (ReviewSession(viewModel) is not { } session) return;
 
-        session.Notes.Subscribe(_ => ShowNoteRanges(viewModel)).DisposeWith(_disposables);
+        // The notes tell their times from the start of the scene.
+        session.Notes.CombineLatest(viewModel.Scene.Start.GetObservable()).Subscribe(_ => ShowNoteRanges(viewModel)).DisposeWith(_disposables);
         Disposable.Create(() =>
         {
             _noteRangeAnchor = null;

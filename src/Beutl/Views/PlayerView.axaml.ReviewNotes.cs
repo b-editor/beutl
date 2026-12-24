@@ -33,15 +33,16 @@ public partial class PlayerView
         {
             // A mark made while playing is on the frame that playback has stopped at.
             await viewModel.Pause();
-            MediaTime time = viewModel.CurrentFrame.Value.RoundToFrame(viewModel.GetFrameRate(), MidpointRounding.AwayFromZero);
+            MediaTime time = ShownFrame();
             var marked = await session.FindMarkedElementsAsync(time, mark);
             // Another mark or another scene has taken its place meanwhile.
             if (!ReferenceEquals(DataContext, viewModel) || !ReferenceEquals(noteOverlay.Pending, mark)) return;
 
             AgentNoteRegion region = noteOverlay.Pending = marked.Region;
             AgentReviewNote note = session.Create(time, region: region, elements: marked.Elements);
-            // Drawn while the user writes.
-            Task<AgentAttachedFile?> picture = session.CapturePictureAsync(region);
+            // Drawn while the user writes. A seek since the mark was made has left its frame, which the note then tells of alone.
+            Task<AgentAttachedFile?> picture = ShownFrame() == time
+                ? session.CapturePictureAsync(region) : Task.FromResult<AgentAttachedFile?>(null);
             NoteFlyout = AgentNoteFlyout.Show(noteOverlay, noteOverlay.PlaceEditor(region, at), note, noteOverlay.NextNumber, isNew: true,
                 keep: text =>
                 {
@@ -59,6 +60,8 @@ public partial class PlayerView
             _logger.LogError(ex, "Could not mark the frame for a note.");
             if (ReferenceEquals(noteOverlay.Pending, mark)) noteOverlay.Pending = null;
         }
+
+        MediaTime ShownFrame() => viewModel.CurrentFrame.Value.RoundToFrame(viewModel.GetFrameRate(), MidpointRounding.AwayFromZero);
     }
 
     private void ClosePendingNote(AgentNoteRegion region)

@@ -195,10 +195,12 @@ internal sealed partial class AgentTabViewModel
     {
         if (!canSend())
             return;
-        if (ReviewSession?.Added is { IsCompleted: false } added)
+        if (AwaitsNotes)
         {
-            await added;
-            if (!canSend())
+            Guid? threadId = _selectedThread?.Id;
+            await ReviewSession!.Added;
+            // Another thread that was chosen meanwhile has a draft of its own, which nobody has sent.
+            if (_selectedThread?.Id != threadId || !canSend())
                 return;
         }
         await send();
