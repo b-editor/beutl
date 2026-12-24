@@ -82,10 +82,11 @@ public sealed class AgentTabLiveStatusTests
             await HeadlessTestHelpers.WaitUntilAsync(() => Tool(model, "worker").WorkPreview == "Checking the opening frame");
             Assert.That(thought.Title, Is.EqualTo(thought.Summary));
 
-            Think("It is **not** a heading.");
+            Think("**It** is **not** a heading.\n**Nor** is **this**");
             await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentReasoningItem>().Count() == 2);
             var prose = model.Timeline.OfType<AgentReasoningItem>().Last();
-            Assert.That((prose.Heading, prose.PlainText), Is.EqualTo(((string?)null, "It is **not** a heading.")));
+            Assert.That((prose.Heading, prose.PlainText),
+                Is.EqualTo(((string?)null, "**It** is **not** a heading.\n**Nor** is **this**")));
             Assert.That(prose.Title, Does.StartWith(AgentStrings.ThinkingInProgress));
         }
         finally
