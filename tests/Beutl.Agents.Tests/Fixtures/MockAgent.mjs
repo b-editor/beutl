@@ -686,6 +686,7 @@ function claude(frame) {
         const forkedAt = args.find(arg => arg.startsWith("--resume-session-at="))?.split("=")[1];
         assert.equal(forkedAt !== undefined, args.includes("--fork-session"));
         mark(forkedAt ? `fork ${resume.split("=")[1]} ${forkedAt}` : resume ? "claude " + resume.slice(2) : "claude initialize");
+        if (request.promptSuggestions) mark("claude suggests prompts");
         const effort = args.find(arg => arg.startsWith("--effort="));
         if (effort) mark("claude " + effort.slice(2));
         claudeMessage("control_response", {
@@ -744,6 +745,11 @@ function claude(frame) {
         if (content === "name the session") writeClaudeTitle("Kissa Mori opener");
         denyClaudeTool = content === "reject" || (Array.isArray(content) && content.some(item => item.text === "reject"));
         claudeMessage("system", { subtype: "init", slash_commands: ["compact", "help"], skills: ["shot-review", "look-chain"] });
+        if (content === "suggest a prompt") {
+            claudeResult({ user_message_uuids: [frame.uuid] });
+            claudeMessage("prompt_suggestion", { suggestion: "Now add the credits" });
+            return;
+        }
         if (content === "name the session") {
             claudeSays("message-named", "Done");
             claudeResult({ user_message_uuids: [frame.uuid] });

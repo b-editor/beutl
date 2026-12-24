@@ -523,6 +523,49 @@ public sealed class AgentTabViewModelTests
     }
 
     [AvaloniaTest]
+    public async Task TheExpectedMessageShowsWhileNothingElseIsWrittenInEachTabOfTheThread()
+    {
+        await using var workspace = new AgentTabTestWorkspace { SuggestNextMessage = true };
+        using var first = workspace.CreateWorkspace(workspace.Editor);
+        await first.InitializeAsync();
+        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        string expected = "Now add the credits";
+        workspace.Bridge.Script = (request, ct) =>
+        {
+            workspace.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, expected));
+            return end.Task.WaitAsync(ct);
+        };
+        first.Prompt = "Cut the intro";
+        Task turn = first.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => first.Controller?.PredictedMessage is not null);
+        Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo(((string?)null, AgentStrings.RunningPrompt)));
+        end.SetResult();
+        await turn;
+        Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo((expected, expected)));
+
+        // A tab that opens the thread later knows it too. Both show what is written in one of them.
+        using var other = workspace.CreateWorkspace(workspace.Editor);
+        await other.InitializeAsync();
+        Assert.That(other.PredictedMessage, Is.EqualTo(expected));
+        other.Prompt = "No";
+        Assert.That((other.PredictedMessage, first.PredictedMessage), Is.EqualTo(((string?)null, (string?)null)));
+        other.Prompt = "";
+        Assert.That((other.PredictedMessage, first.PredictedMessage), Is.EqualTo((expected, expected)));
+        string file = Path.Combine(workspace.Root, "notes.txt");
+        await File.WriteAllTextAsync(file, "Notes");
+        await other.AddFilesAsync([file]);
+        Assert.That(other.PredictedMessage, Is.Null);
+        other.Attachments.Single().Remove();
+        Assert.That(other.PredictedMessage, Is.EqualTo(expected));
+        await first.NewThreadAsync();
+        Assert.That((first.PredictedMessage, first.PromptPlaceholder), Is.EqualTo(((string?)null, AgentStrings.Prompt)));
+        await first.SelectThreadAsync(other.SelectedThread!);
+        Assert.That(first.PredictedMessage, Is.EqualTo(expected));
+        await first.ClearContextAsync();
+        Assert.That(first.PredictedMessage, Is.Null);
+    }
+
+    [AvaloniaTest]
     public async Task ReleasesAThreadControllerOnceNoTabShowsItAndItIsIdle()
     {
         await using var workspace = new AgentTabTestWorkspace();
@@ -1044,6 +1087,15 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public AgentPermissionMode DefaultPermissionMode { get; init; } = AgentPermissionMode.Auto;
     public string? DefaultModel { get; init; }
     public string? DefaultReasoningEffort { get; init; }
+    public bool SuggestNextMessage
+    {
+        get;
+        set
+        {
+            field = value;
+            RuntimeSettingsChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SuggestNextMessage)));
+        }
+    }
     public bool EnableNotifications { get; set; } = true;
     public bool EnableNotificationSound { get; set; } = true;
     public Window? SettingsOwner { get; private set; }

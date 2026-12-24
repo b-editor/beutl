@@ -301,6 +301,9 @@
   <data name="RunningPrompt" xml:space="preserve">
     <value>Bir takip mesajı yazın</value>
   </data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>Öneri: {0} Yazmak için Tab tuşuna basın.</value>
+  </data>
   <data name="Working" xml:space="preserve">
     <value>Yanıt oluşturuluyor…</value>
   </data>

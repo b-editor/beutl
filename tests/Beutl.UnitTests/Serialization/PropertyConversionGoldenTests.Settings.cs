@@ -73,6 +73,7 @@ public partial class PropertyConversionGoldenTests
                 ProjectRoot = { Value = "/golden" },
                 InstallSubagents = { Value = false },
                 ComposerSendKey = { Value = AgentComposerSendKey.CtrlEnter },
+                SuggestNextMessage = { Value = true },
                 EnableNotifications = { Value = false },
                 EnableNotificationSound = { Value = false },
                 FollowLiveMcpEdits = { Value = true },

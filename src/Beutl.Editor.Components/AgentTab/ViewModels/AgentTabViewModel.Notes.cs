@@ -83,7 +83,7 @@ internal sealed partial class AgentTabViewModel
         if (_notes.Count > 0)
             NotesTitle = AgentReviewNoteItem.TextOf(_notes.Count);
         MarkDraftChanged();
-        Notify(nameof(HasNotes), nameof(PromptPlaceholder));
+        Notify(nameof(HasNotes));
         NotifyPromptActions();
         UpdateReviewSession();
     }

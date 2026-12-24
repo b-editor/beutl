@@ -39,13 +39,14 @@ public sealed class BeutlAgentWorkspaceHostTests
         using var settings = new AiAgentSettingsPageViewModel(config, workspace.RefreshProviders);
 
         config.EnableNotifications.Value = false;
+        config.SuggestNextMessage.Value = true;
         config.FollowLiveMcpEdits.Value = true;
         settings.RuntimeSettings.RecheckProviders.Execute();
         await settings.RuntimeSettings.PendingProbe;
         workspace.RuntimeSettingsChanged -= record;
         config.EnableNotificationSound.Value = false;
 
-        Assert.That(changes, Is.EqualTo(new string?[] { nameof(AiAgentConfig.EnableNotifications), null }));
+        Assert.That(changes, Is.EqualTo(new string?[] { nameof(AiAgentConfig.EnableNotifications), nameof(AiAgentConfig.SuggestNextMessage), null }));
     }
 
     [AvaloniaTest]
@@ -317,10 +318,13 @@ public sealed class BeutlAgentWorkspaceHostTests
             observedContext = request.Context;
             return Task.CompletedTask;
         };
+        Assert.That(runtime.PredictsNextMessages, Is.False);
+        config.SuggestNextMessage.Value = true;
         await workspace.RunTurnAsync(editor, projectPath, provider, turn with { TurnId = Guid.NewGuid(), IncludeSceneContext = false },
             callbacks, CancellationToken.None);
         Assert.Multiple(() =>
         {
+            Assert.That(runtime.PredictsNextMessages, Is.True);
             Assert.That(observedContext!.SceneId, Is.Null);
             Assert.That(observedContext.PlayheadSeconds, Is.Null);
             Assert.That(observedContext.SelectedElementIds, Is.Empty);

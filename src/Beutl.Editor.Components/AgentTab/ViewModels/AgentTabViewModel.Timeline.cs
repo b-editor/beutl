@@ -619,6 +619,11 @@ internal sealed partial class AgentTabViewModel
             UpdateUsage();
             return;
         }
+        if (e.PropertyName == nameof(AgentThreadController.PredictedMessage))
+        {
+            NotifyPlaceholder();
+            return;
+        }
         UpdateDiagnostic();
         SyncLiveStatus();
         Notify(

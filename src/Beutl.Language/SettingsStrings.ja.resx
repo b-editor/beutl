@@ -1297,6 +1297,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>実行中のターンにすぐ伝えます。</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>次のメッセージを提案する</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>空のメッセージ欄に次に書きそうな内容を表示し、Tab で書き込みます。Claude Code のみ対応です。ターンごとに利用枠を少し消費します。</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>アプリ内通知</value>
   </data>

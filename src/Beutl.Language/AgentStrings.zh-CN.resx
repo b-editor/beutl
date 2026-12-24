@@ -133,6 +133,9 @@
   <data name="StarterRefineTitle" xml:space="preserve"><value>调整标题</value></data>
   <data name="StarterRefineTitlePrompt" xml:space="preserve"><value>查看片头标题，并对其位置和动画提出改进建议。</value></data>
   <data name="RunningPrompt" xml:space="preserve"><value>输入后续消息</value></data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>建议：{0} 按 Tab 写入。</value>
+  </data>
   <data name="Working" xml:space="preserve"><value>正在生成回答…</value></data>
   <data name="CopyResponse" xml:space="preserve"><value>复制回答</value></data>
   <data name="ComposerAdd" xml:space="preserve"><value>添加</value></data>

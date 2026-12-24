@@ -23,6 +23,7 @@ internal interface IAgentWorkspaceHost
     string? DefaultReasoningEffort { get; }
     bool SteerOnSend { get; }
     AgentComposerSendKey ComposerSendKey { get; }
+    bool SuggestNextMessage { get; }
     bool EnableNotifications { get; }
     bool EnableNotificationSound { get; }
     // Of every project, and published from the threads the exports run on.

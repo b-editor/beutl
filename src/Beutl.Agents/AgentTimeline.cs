@@ -102,6 +102,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentTurnHistoryRecorded), "turnHistoryRecorded")]
 [JsonDerivedType(typeof(AgentSessionStateChanged), "sessionStateChanged")]
 [JsonDerivedType(typeof(AgentSessionTitleChanged), "sessionTitleChanged")]
+[JsonDerivedType(typeof(AgentNextMessagePredicted), "nextMessagePredicted")]
 [JsonDerivedType(typeof(AgentErrorNotice), "errorNotice")]
 [JsonDerivedType(typeof(AgentUiSurfaceStateChanged), "uiSurfaceStateChanged")]
 public abstract record AgentTimelineEvent(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp);
@@ -279,6 +280,10 @@ public sealed record AgentSessionStateChanged(
 
 // What the agent calls its session (AgentRuntimeManager.ThreadNamed). Not stored.
 public sealed record AgentSessionTitleChanged(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Title)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
+// What the agent expects the user to write after the turn (AgentRuntimeManager.GetPredictedMessage). Not stored.
+public sealed record AgentNextMessagePredicted(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Text)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Message,

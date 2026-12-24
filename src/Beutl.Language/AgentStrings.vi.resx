@@ -301,6 +301,9 @@
   <data name="RunningPrompt" xml:space="preserve">
     <value>Nhập tin nhắn tiếp theo</value>
   </data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>Gợi ý: {0} Nhấn Tab để viết.</value>
+  </data>
   <data name="Working" xml:space="preserve">
     <value>Đang tạo phản hồi…</value>
   </data>

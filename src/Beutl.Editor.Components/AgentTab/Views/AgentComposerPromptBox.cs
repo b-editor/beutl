@@ -2,20 +2,25 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Beutl.Controls;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
 // The agent composer's prompt box. It edits raw Markdown like any TextBox; its template swaps in
 // AgentComposerTextPresenter, which shows that Markdown formatted, and the decoration layer behind it.
 // This class tells the presenter when the prompt is being edited, holds the formatting still while the
-// mouse selects, handles clicks on check boxes and tables, continues lists on Enter, and indents list
-// items on Tab and Shift+Tab.
+// mouse selects, handles clicks on check boxes and tables, continues lists on Enter, indents list
+// items on Tab and Shift+Tab, and writes a placeholder that it offers on Tab.
 internal sealed class AgentComposerPromptBox : TextBox
 {
     public static readonly StyledProperty<bool> IsEditingProperty =
         AvaloniaProperty.Register<AgentComposerPromptBox, bool>(nameof(IsEditing));
 
+    public static readonly StyledProperty<bool> OffersPlaceholderProperty =
+        AvaloniaProperty.Register<AgentComposerPromptBox, bool>(nameof(OffersPlaceholder));
+
     private AgentComposerTextPresenter? _presenter;
+    private Control? _placeholder;
     private PopupFlyoutBase? _openFlyout;
     private ContextMenu? _openMenu;
 
@@ -25,6 +30,9 @@ internal sealed class AgentComposerPromptBox : TextBox
         get => GetValue(IsEditingProperty);
         private set => SetValue(IsEditingProperty, value);
     }
+
+    // Whether the placeholder is a message that Tab writes into the empty prompt, as a key cap beside it says.
+    public bool OffersPlaceholder { get => GetValue(OffersPlaceholderProperty); set => SetValue(OffersPlaceholderProperty, value); }
 
     internal AgentComposerTextPresenter? MarkdownPresenter => _presenter;
 
@@ -40,6 +48,14 @@ internal sealed class AgentComposerPromptBox : TextBox
     {
         base.OnApplyTemplate(e);
         _presenter = e.NameScope.Find<AgentComposerTextPresenter>("PART_TextPresenter");
+        _placeholder = e.NameScope.Find<Control>("PART_PlaceholderHost");
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == PlaceholderTextProperty && _placeholder is { IsEffectivelyVisible: true } placeholder)
+            UiMotion.FadeIn(placeholder, UiMotion.Normal);
     }
 
     protected override void OnGotFocus(FocusChangedEventArgs e)
@@ -130,6 +146,12 @@ internal sealed class AgentComposerPromptBox : TextBox
             return;
         }
 
+        if (e is { Key: Key.Tab, KeyModifiers: KeyModifiers.None } && TryTakePlaceholder())
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Hidden syntax is drawn as one object, so the caret steps over it whole. Avalonia's TextBox deletes
         // text by segmentation on Backspace, which would take one character of the syntax and leave the
         // rest, so the composer takes the key here.
@@ -141,6 +163,16 @@ internal sealed class AgentComposerPromptBox : TextBox
         }
 
         base.OnKeyDown(e);
+    }
+
+    // Writes the placeholder that is offered as one edit, to be changed or sent.
+    private bool TryTakePlaceholder()
+    {
+        if (!OffersPlaceholder || IsReadOnly || !string.IsNullOrEmpty(Text) || IsComposing || string.IsNullOrEmpty(PlaceholderText))
+            return false;
+
+        SelectedText = PlaceholderText;
+        return true;
     }
 
     // Removes the hidden syntax that ends at the caret as one edit, so the bullet, number or box it draws

@@ -78,7 +78,7 @@ public sealed partial class SettingsSyncDialogTests
         [
             "AiAgent.DefaultRuntimeProviderId", "AiAgent.DefaultModel", "AiAgent.DefaultReasoningEffort",
             "AiAgent.DefaultPermissionMode", "AiAgent.ComposerSendKey", "AiAgent.SteerOnSend",
-            "AiAgent.EnableNotifications", "AiAgent.EnableNotificationSound", "AiAgent.FollowLiveMcpEdits",
+            "AiAgent.SuggestNextMessage", "AiAgent.EnableNotifications", "AiAgent.EnableNotificationSound", "AiAgent.FollowLiveMcpEdits",
         ]),
         (typeof(ExtensionsSettingsPage), ["Update.ExtensionUpdates"]),
         (typeof(InformationPage), ["Update.AutoDownload"]),

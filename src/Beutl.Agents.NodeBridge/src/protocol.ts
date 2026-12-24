@@ -75,6 +75,8 @@ export interface SessionOptions {
     reasoningEffort?: string;
     // Where a session without an ID of its own branches off.
     forkFrom?: SessionPoint;
+    // Whether the agent is to tell what the user may write next, if it can.
+    predictsNextMessage?: boolean;
 }
 
 export type ModelListOptions = Pick<SessionOptions, "provider" | "executablePath" | "workingDirectory" | "arguments" | "environment">
@@ -180,6 +182,7 @@ export type TimelineEvent = ScopedEvent
     | { type: "turnFailed"; error: string; diagnosticKind?: "rateLimited" }
     | { type: "sessionStateChanged"; state: "open" | "closed"; externalSessionId?: string; lastEntryId?: string }
     | { type: "sessionTitleChanged"; title: string }
+    | { type: "nextMessagePredicted"; text: string }
     | { type: "usageLimitsChanged"; limits: UsageLimit[] }
     | { type: "errorNotice"; message: string };
 
@@ -192,7 +195,7 @@ export interface AdapterHost {
     publishLimits(limits: UsageLimit[]): void;
     // Tells the name that the agent gave the session by itself.
     publishTitle(title: string): void;
-    // Tells what a call does whose turn has ended.
+    // Tells what comes of a turn after it has ended, as from a call that goes on.
     publishLate(event: TimelineEvent, turnId: string): void;
     // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
     // do so in a moment.

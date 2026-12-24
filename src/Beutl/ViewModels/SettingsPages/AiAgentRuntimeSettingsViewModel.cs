@@ -86,6 +86,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
             SettingsStrings.AiAgents_SendKey_CommandDescription)
     ];
     public ReactivePropertySlim<AgentComposerSendKeyOption?> ComposerSendKey { get; }
+    public IProperty<bool> SuggestNextMessage => _config.SuggestNextMessage;
     public IProperty<bool> EnableNotifications => _config.EnableNotifications;
     public IProperty<bool> EnableNotificationSound => _config.EnableNotificationSound;
     public ReactivePropertySlim<string> ClaudeCodeExecutablePath { get; }

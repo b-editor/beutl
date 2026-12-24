@@ -1160,6 +1160,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Geçerli tur sürerken ajana hemen iletilir.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Sonraki mesajı öner</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>Boş mesaj kutusu bundan sonra yazmak isteyebileceğiniz şeyi gösterir, Tab da onu yazar. Yalnızca Claude Code ile. Her turdan sonra kullanım sınırlarınızdan biraz harcar.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Uygulama içi bildirimler</value>
   </data>

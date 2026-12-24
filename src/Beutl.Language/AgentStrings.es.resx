@@ -133,6 +133,9 @@
   <data name="StarterRefineTitle" xml:space="preserve"><value>Ajustar el título</value></data>
   <data name="StarterRefineTitlePrompt" xml:space="preserve"><value>Revisa el título de apertura y sugiere mejoras en su posición y animación.</value></data>
   <data name="RunningPrompt" xml:space="preserve"><value>Escribe un mensaje de seguimiento</value></data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>Sugerencia: {0} Pulsa Tab para escribirla.</value>
+  </data>
   <data name="Working" xml:space="preserve"><value>Generando una respuesta…</value></data>
   <data name="CopyResponse" xml:space="preserve"><value>Copiar respuesta</value></data>
   <data name="ComposerAdd" xml:space="preserve"><value>Añadir</value></data>

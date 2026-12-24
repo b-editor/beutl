@@ -62,7 +62,10 @@ public sealed partial class AgentRuntimeManager
             var current = await _store.GetAsync(projectPath, threadId, ct).ConfigureAwait(false)
                 ?? throw new KeyNotFoundException($"Agent thread {threadId} does not exist.");
             if (current.ProviderId != providerId)
+            {
                 await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
+                session.PredictedMessage = null;
+            }
             return await InTimelineAsync(async () =>
             {
                 var changed = await _store.SetProviderAsync(projectPath, threadId, providerId, model, effort, ct).ConfigureAwait(false);
@@ -77,6 +80,7 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
+            session.PredictedMessage = null;
             var marker = new AgentContextCleared(threadId, null, DateTimeOffset.UtcNow);
             var thread = await StoreAndPublishAsync(() => _store.ResetContextAsync(projectPath, marker, false, ct), marker, null)
                 .ConfigureAwait(false);
@@ -118,6 +122,7 @@ public sealed partial class AgentRuntimeManager
         => RunWithSessionGateAsync(projectPath, threadId, failIfBusy: true, async (session, ct) =>
         {
             await CloseIdleSessionAsync(session, threadId, ct).ConfigureAwait(false);
+            session.PredictedMessage = null;
             return await InTimelineAsync(async () =>
             {
                 var rewound = await _store.RewindTurnAsync(projectPath, threadId, turnId, ct, keptEdits).ConfigureAwait(false);

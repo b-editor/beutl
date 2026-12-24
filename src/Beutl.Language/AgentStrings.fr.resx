@@ -301,6 +301,9 @@
   <data name="RunningPrompt" xml:space="preserve">
     <value>Saisissez un message de suivi</value>
   </data>
+  <data name="PredictedMessageHelp" xml:space="preserve">
+    <value>Suggestion : {0} Appuyez sur Tab pour l'écrire.</value>
+  </data>
   <data name="Working" xml:space="preserve">
     <value>Génération d'une réponse…</value>
   </data>

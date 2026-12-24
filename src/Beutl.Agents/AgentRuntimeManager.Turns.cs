@@ -203,10 +203,14 @@ public sealed partial class AgentRuntimeManager
         string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
     {
         session.ProviderId = probe.Provider.Id;
+        // An open session gives way to another one for it, but not while it has commands in the background, which end with it.
+        if (session.BackgroundWork is not { HasWork: true })
+            session.PredictsNextMessage = PredictsNextMessages;
+        bool predicts = session.PredictsNextMessage && probe.Provider.Kind == AgentProviderKind.ClaudeCode;
         var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
             thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
-            thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom), cancellationToken).ConfigureAwait(false);
+            thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;
         if (info.IsNewSession)
             ForgetBackgroundWork(session, thread.Id);

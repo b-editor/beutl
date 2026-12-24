@@ -625,6 +625,30 @@ public sealed class WorkerAgentRuntimeBridgeTests
     }
 
     [Test]
+    public async Task ClaudeTellsWhatTheUserMayWriteNextWhenItIsAskedTo([Values] bool isAsked)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var session = Session(AgentProviderKind.ClaudeCode, "claude") with { PredictsNextMessage = isAsked };
+        var timeline = Capture(bridge);
+        var predicted = new TaskCompletionSource<AgentNextMessagePredicted>(TaskCreationOptions.RunContinuationsAsynchronously);
+        bridge.TimelineEventReceived += entry =>
+        {
+            if (entry is AgentNextMessagePredicted prediction)
+                predicted.TrySetResult(prediction);
+        };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var turn = Turn(session, "suggest a prompt");
+        await bridge.RunTurnAsync(turn, _timeout.Token);
+        var entry = await predicted.Task.WaitAsync(_timeout.Token);
+        Assert.Multiple(() =>
+        {
+            Assert.That((entry.ThreadId, entry.TurnId, entry.Text), Is.EqualTo((session.ThreadId, turn.TurnId, "Now add the credits")));
+            Assert.That(ReadMockLog().Contains("claude suggests prompts"), Is.EqualTo(isAsked));
+            Assert.That(timeline.OfType<AgentBackgroundWorkChanged>(), Is.Empty, "It is not something the agent does by itself.");
+        });
+    }
+
+    [Test]
     public async Task AQuestionOutsideOfThreadsHasNoToolsAndLeavesNothing(
         [Values(AgentProviderKind.Acp, AgentProviderKind.Codex, AgentProviderKind.ClaudeCode)] AgentProviderKind kind,
         [Values] bool isSignedIn)

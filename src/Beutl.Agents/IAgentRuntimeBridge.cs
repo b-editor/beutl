@@ -17,7 +17,8 @@ public sealed record AgentSessionOpenRequest(
     string? Model = null,
     string? ExternalSessionId = null,
     string? ReasoningEffort = null,
-    AgentSessionPoint? ForkFrom = null);
+    AgentSessionPoint? ForkFrom = null,
+    bool PredictsNextMessage = false);
 
 public sealed record AgentSessionInfo(string? ExternalSessionId, bool IsNewSession = false);
 public enum AgentBackgroundStopResult { Unavailable, Requested, Unsupported }

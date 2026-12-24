@@ -133,6 +133,7 @@
     "DefaultReasoningEffort": "",
     "SteerOnSend": false,
     "ComposerSendKey": "CtrlEnter",
+    "SuggestNextMessage": true,
     "EnableNotifications": false,
     "EnableNotificationSound": false,
     "ClaudeCodeExecutablePath": "",

@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
@@ -13,6 +14,7 @@ using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Language;
 using Beutl.Testing.Headless;
 using LiveMarkdown.Avalonia;
 using Moq;
@@ -478,6 +480,56 @@ public sealed class AgentComposerPromptBoxTests
         host.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
         await HeadlessTestHelpers.WaitUntilAsync(() => host.Model.SelectedPermissionMode.Mode != mode);
         Assert.That(host.Prompt.Text, Is.EqualTo("plain text"));
+    }
+
+    [AvaloniaTest]
+    public async Task Tab_writes_the_message_that_the_agent_expects()
+    {
+        await using var host = await Host.ShowAsync();
+        host.Workspace.SuggestNextMessage = true;
+        host.Workspace.Bridge.Script = (request, _) =>
+        {
+            host.Workspace.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, "Now add the credits"));
+            return Task.CompletedTask;
+        };
+        host.Model.Prompt = "Cut the intro";
+        await host.Model.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => host.Model.PredictedMessage is not null);
+        Control[] parts = [.. host.Prompt.GetVisualDescendants().OfType<Control>()];
+        var placeholder = (TextBlock)parts.Single(part => part.Name == "PART_Placeholder");
+        Control key = parts.Single(part => part.Name == "PART_PlaceholderKey");
+        Assert.That(placeholder.Text, Is.EqualTo("Now add the credits"));
+        Assert.That((host.Prompt.IsFocused, key.IsEffectivelyVisible), Is.EqualTo((false, false)), "Tab would not get to the prompt");
+
+        host.Composer.FocusPrompt();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(key.IsEffectivelyVisible, Is.True);
+        Assert.That(AutomationProperties.GetHelpText(host.Prompt), Is.EqualTo(string.Format(AgentStrings.PredictedMessageHelp, "Now add the credits")));
+        HeadlessCapture.SaveIfRequested(host.View, "agent-composer-markdown", "predicted");
+        host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((host.Model.IsRunning, host.Model.Prompt), Is.EqualTo((false, (string?)null)), "only what is written is sent");
+
+        host.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((host.Model.Prompt, host.Prompt.CaretIndex, host.Prompt.IsFocused), Is.EqualTo(("Now add the credits", 19, true)));
+        Assert.That((key.IsEffectivelyVisible, host.Model.IsRunning), Is.EqualTo((false, false)));
+        host.Prompt.Undo();
+        HeadlessTestHelpers.Render(2);
+        Assert.That((host.Model.Prompt, placeholder.IsEffectivelyVisible, key.IsEffectivelyVisible), Is.EqualTo(((string?)null, true, true)));
+
+        // With something written, or nothing expected, Tab moves on as before.
+        host.Window.KeyTextInput("No");
+        host.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((host.Model.Prompt, host.Prompt.IsFocused), Is.EqualTo(("No", false)));
+        host.SetPrompt("");
+        host.Workspace.SuggestNextMessage = false;
+        HeadlessTestHelpers.Render(2);
+        Assert.That((placeholder.Text, key.IsEffectivelyVisible), Is.EqualTo((AgentStrings.Prompt, false)));
+        host.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None);
+        HeadlessTestHelpers.Render(2);
+        Assert.That((host.Prompt.Text, host.Prompt.IsFocused), Is.EqualTo(("", false)));
     }
 
     [AvaloniaTest]

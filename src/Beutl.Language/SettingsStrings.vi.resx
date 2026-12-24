@@ -1160,6 +1160,12 @@
   <data name="AiAgents_SendWhileRunning_Steer" xml:space="preserve">
     <value>Được chuyển ngay đến tác nhân trong lượt hiện tại.</value>
   </data>
+  <data name="AiAgents_SuggestNextMessage" xml:space="preserve">
+    <value>Gợi ý tin nhắn tiếp theo</value>
+  </data>
+  <data name="AiAgents_SuggestNextMessage_Description" xml:space="preserve">
+    <value>Ô tin nhắn trống hiển thị nội dung bạn có thể muốn viết tiếp, và phím Tab viết nội dung đó. Chỉ dùng được với Claude Code. Dùng một ít giới hạn sử dụng của bạn sau mỗi lượt.</value>
+  </data>
   <data name="AiAgents_EnableNotifications" xml:space="preserve">
     <value>Thông báo trong ứng dụng</value>
   </data>
