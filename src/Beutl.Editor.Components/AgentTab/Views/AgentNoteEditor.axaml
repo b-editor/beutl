@@ -2,7 +2,7 @@
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:lang="using:Beutl.Language">
-    <StackPanel Width="252" Spacing="7">
+    <StackPanel Width="252" Spacing="8">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock x:Name="DetailText" FontSize="12" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -12,7 +12,7 @@
         <TextBox x:Name="NoteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="54" MaxHeight="140"
                  PlaceholderText="{x:Static lang:AgentStrings.ReviewNotePlaceholder}"
                  AutomationProperties.Name="{x:Static lang:AgentStrings.ReviewNotePlaceholder}" />
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button x:Name="RemoveButton" Theme="{StaticResource TransparentButton}" Padding="10,4" FontSize="12" />
             <Button x:Name="KeepButton" Classes="accent" Padding="10,4" FontSize="12" />
         </StackPanel>
