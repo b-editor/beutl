@@ -270,7 +270,7 @@ public sealed partial class EditViewModel
         Usage = new EditorUsageTracker(Scene, HistoryManager).DisposeWith(_disposables);
 
         observer.Operations
-            .Buffer(HistoryManager.StateChanged)
+            .Buffer(HistoryManager.StateChanged.Select(static _ => System.Reactive.Unit.Default).Merge(_htmlCompositionsRead))
             .Subscribe(OnChangeOperations)
             .DisposeWith(_disposables);
 
