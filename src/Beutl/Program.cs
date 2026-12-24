@@ -88,7 +88,7 @@ internal static class Program
             {
                 SessionManagementProgramName = "Beutl"
             })
-            .With(UiFonts.CreateFontManagerOptions(configuration.ViewConfig.UICulture.Value))
+            .UseUiFonts(configuration.ViewConfig.UICulture.Value)
             .AfterSetup(_ => Telemetry.CompressLogFiles())
 #if DEBUG
             .LogToTrace();

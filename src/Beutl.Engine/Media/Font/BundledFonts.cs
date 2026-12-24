@@ -15,6 +15,8 @@ internal static class BundledFonts
     internal const string AssemblyName = BundledFontCatalog.AssemblyName;
     internal const string EmojiFamilyName = "Noto Color Emoji";
 
+    private static readonly FontWeight[] s_variableFontWeights =
+        [FontWeight.Regular, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold];
     private static readonly Lock s_gate = new();
     private static Assembly? s_assembly;
     private static bool s_loadAttempted;
@@ -54,6 +56,15 @@ internal static class BundledFonts
         string[] resources = assembly.GetManifestResourceNames();
         foreach (string familyName in BundledFontCatalog.UiFamilyNames.Append(EmojiFamilyName))
         {
+            var family = new FontFamily(familyName);
+            if (BundledFontCatalog.GetVariableFontResource(familyName) is { } variableFont)
+            {
+                manager.RegisterFont(
+                    [.. s_variableFontWeights.Select(weight => new Typeface(family, FontStyle.Normal, weight))],
+                    () => OpenResource(assembly, variableFont));
+                continue;
+            }
+
             string prefix = BundledFontCatalog.GetResourcePrefix(familyName);
             foreach (string resource in resources
                 .Where(name => name.StartsWith(prefix, StringComparison.Ordinal))
@@ -62,17 +73,20 @@ internal static class BundledFonts
                 if (Path.GetExtension(resource) is not (".ttf" or ".otf"))
                     continue;
 
-                // The file names end in the weight, such as NotoSansJP-SemiBold.otf; Noto Color Emoji has one face.
+                // The file names end in the weight, such as NotoSans-SemiBold.ttf; Noto Color Emoji has one face.
                 string weightName = Path.GetFileNameWithoutExtension(resource).Split('-')[^1];
                 FontWeight weight = Enum.TryParse(weightName, out FontWeight parsedWeight)
                     ? parsedWeight : FontWeight.Regular;
                 manager.RegisterFont(
-                    new Typeface(new FontFamily(familyName), FontStyle.Normal, weight),
-                    () => assembly.GetManifestResourceStream(resource)
-                        ?? throw new FileNotFoundException($"The bundled font '{resource}' is missing.", resource));
+                    new Typeface(family, FontStyle.Normal, weight),
+                    () => OpenResource(assembly, resource));
             }
         }
     }
+
+    private static Stream OpenResource(Assembly assembly, string resource)
+        => assembly.GetManifestResourceStream(resource)
+            ?? throw new FileNotFoundException($"The bundled font '{resource}' is missing.", resource);
 
     private static Assembly? LoadAssembly()
     {

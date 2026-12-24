@@ -63,7 +63,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\**\*.*" />
     <EmbeddedResource Include="..\..\src\Beutl.BundledFonts\Fonts\NotoColorEmoji\NotoColorEmoji.ttf" LogicalName="NotoColorEmoji.ttf" />
-    <EmbeddedResource Include="..\..\src\Beutl.BundledFonts\Fonts\NotoSansSC\NotoSansSC-Regular.otf" LogicalName="NotoSansSC-Regular.otf" />
+    <EmbeddedResource Include="..\..\src\Beutl.BundledFonts\Fonts\NotoSansSC\NotoSansSC-Variable.ttf" LogicalName="NotoSansSC-Variable.ttf" />
   </ItemGroup>
 
 </Project>

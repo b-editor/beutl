@@ -27,7 +27,7 @@ public static class TestAppBuilder
         return AppBuilder.Configure<TestApp>()
             .UseReactiveUI(builder => builder.WithMainThreadScheduler(UiThreadScheduler.Instance))
             .UseSkia()
-            .With(UiFonts.CreateFontManagerOptions(System.Globalization.CultureInfo.CurrentUICulture))
+            .UseUiFonts(System.Globalization.CultureInfo.CurrentUICulture)
             .With<IStorageProviderFactory>(new TestStorageProviderFactory())
             .UseHeadless(HeadlessOptions);
     }

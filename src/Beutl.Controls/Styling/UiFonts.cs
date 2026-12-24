@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using Avalonia;
 using Avalonia.Media;
 using SkiaSharp;
 using BundledFontCatalog = Beutl.Media.BundledFontCatalog;
@@ -38,7 +39,12 @@ public static class UiFonts
         return new FontFamily(string.Join(", ", GetOrderedFamilies(culture).Select(family => family.ToString())));
     }
 
-    public static FontManagerOptions CreateFontManagerOptions(CultureInfo culture)
+    public static AppBuilder UseUiFonts(this AppBuilder builder, CultureInfo culture)
+        => builder
+            .With(CreateFontManagerOptions(culture))
+            .ConfigureFonts(fonts => fonts.AddFontCollection(new VariableFontCollection()));
+
+    internal static FontManagerOptions CreateFontManagerOptions(CultureInfo culture)
     {
         FontFamily[] families = GetOrderedFamilies(culture);
         return new FontManagerOptions
@@ -88,5 +94,7 @@ public static class UiFonts
     }
 
     internal static FontFamily GetEmbeddedFontFamily(string name) =>
-        new($"resm:{BundledFontCatalog.GetResourcePrefix(name)}?assembly={BundledFontsAssemblyName}#{name}");
+        new(BundledFontCatalog.GetVariableFontResource(name) is null
+            ? $"resm:{BundledFontCatalog.GetResourcePrefix(name)}?assembly={BundledFontsAssemblyName}#{name}"
+            : $"{VariableFontCollection.Source}#{name}");
 }

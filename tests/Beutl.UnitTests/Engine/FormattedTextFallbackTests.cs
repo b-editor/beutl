@@ -28,7 +28,7 @@ public class FormattedTextFallbackTests
     public void RegisterFonts()
     {
         _ = TypefaceProvider.Typeface();
-        foreach (string file in new[] { "NotoColorEmoji.ttf", "NotoSansSC-Regular.otf" })
+        foreach (string file in new[] { "NotoColorEmoji.ttf", "NotoSansSC-Variable.ttf" })
         {
             using Stream stream = typeof(FormattedTextFallbackTests).Assembly.GetManifestResourceStream(file)!;
             TestFonts.Manager.AddFont(stream);

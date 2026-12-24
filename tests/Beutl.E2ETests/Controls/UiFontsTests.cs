@@ -10,6 +10,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Beutl.Controls.Styling;
 using Beutl.Testing.Headless;
+using SkiaSharp;
 
 namespace Beutl.E2ETests.Controls;
 
@@ -110,6 +111,23 @@ public class UiFontsTests
                 Assert.That(glyphTypeface.CharacterToGlyphMap.TryGetGlyph(character, out ushort glyph), Is.True);
                 Assert.That(glyph, Is.Not.Zero);
             }
+        }
+    }
+
+    // A glyph typeface can report a weight that Skia does not draw.
+    [AvaloniaTest]
+    [TestCase("Noto Sans", "Ag")]
+    [TestCase("Noto Sans JP", "日本")]
+    [TestCase("Noto Sans SC", "华语")]
+    [TestCase("Noto Sans KR", "한글")]
+    public void Each_weight_is_drawn_bolder_than_the_one_before(string familyName, string text)
+    {
+        FontFamily family = UiFonts.GetEmbeddedFontFamily(familyName);
+
+        foreach (FontStyle style in new[] { FontStyle.Normal, FontStyle.Italic })
+        {
+            long[] ink = [.. s_weights.Select(weight => MeasureInk(text, new Typeface(family, style, weight)))];
+            Assert.That(ink, Is.Ordered.Ascending.And.Unique, style.ToString());
         }
     }
 
@@ -223,6 +241,21 @@ public class UiFontsTests
             ? all
             : [.. all.Where(name => name == "Noto Sans" || name == primaryFamily),
                 .. all.Where(name => name != "Noto Sans" && name != primaryFamily)];
+    }
+
+    private static long MeasureInk(string text, Typeface typeface)
+    {
+        using var bitmap = new RenderTargetBitmap(new PixelSize(200, 120));
+        using (DrawingContext context = bitmap.CreateDrawingContext())
+        {
+            using var layout = new TextLayout(text, typeface, 64, Brushes.Black);
+            layout.Draw(context, default);
+        }
+
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        using SKBitmap pixels = SKBitmap.Decode(stream.ToArray());
+        return pixels.Pixels.Sum(pixel => (long)pixel.Alpha);
     }
 
     private static double[] GetGlyphAdvances(string value, Typeface typeface)

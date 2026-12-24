@@ -61,8 +61,8 @@ public class UIFontResourceTests
             MethodInfo applyCulture = helperFonts.GetMethod("ApplyCultureArgument", BindingFlags.Static | BindingFlags.NonPublic)!;
             string[] args = ["--title", "Localized title", UiFonts.UiCultureArgument, cultureName, "--progress"];
             var remainingArgs = (string[])applyCulture.Invoke(null, [args])!;
-            var options = (FontManagerOptions)helperFonts.GetMethod(nameof(UiFonts.CreateFontManagerOptions))!
-                .Invoke(null, [CultureInfo.CurrentUICulture])!;
+            MethodInfo createOptions = helperFonts.GetMethod(nameof(UiFonts.CreateFontManagerOptions), BindingFlags.Static | BindingFlags.NonPublic)!;
+            var options = (FontManagerOptions)createOptions.Invoke(null, [CultureInfo.CurrentUICulture])!;
             var resources = (ResourceDictionary)AvaloniaXamlLoader.Load(
                 new Uri($"avares://{HelperAssembly}/Styling/Fonts.axaml"))!;
 
