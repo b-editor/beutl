@@ -530,10 +530,10 @@ public sealed class AgentTabViewModelTests
         await first.InitializeAsync();
         var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         string expected = "Now add the credits";
-        workspace.Bridge.Script = (request, _) =>
+        workspace.Bridge.Script = (request, ct) =>
         {
             workspace.Bridge.Emit(new AgentNextMessagePredicted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, expected));
-            return end.Task;
+            return end.Task.WaitAsync(ct);
         };
         first.Prompt = "Cut the intro";
         Task turn = first.SendAsync();
