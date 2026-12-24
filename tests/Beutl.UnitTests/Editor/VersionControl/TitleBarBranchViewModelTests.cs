@@ -135,6 +135,186 @@ public class TitleBarBranchViewModelTests
         Assert.That(viewModel.Branches.Select(x => x.Name), Is.EqualTo(new[] { "new" }));
     }
 
+    // A branch made outside Beutl leaves the status as it was, so the statuses cannot tell which of
+    // two overlapping refreshes holds the newer list.
+    [TestCase(0L)]
+    [TestCase(5L)]
+    public async Task Older_branch_read_that_ends_last_does_not_replace_the_newer_list(long sequence)
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        service.Setup(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkspaceStatus("main", 0, 0, [], false) { NotificationSequence = sequence });
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        var older = CreateBranchRead();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(older.Task)
+            .ReturnsAsync(
+            [
+                new BranchInfo("feature", false),
+                new BranchInfo("flyout-refresh", false),
+                new BranchInfo("main", true),
+            ]);
+
+        Task refresh = viewModel.RefreshAsync();
+        await viewModel.PrepareFlyoutAsync();
+        older.SetResult([new BranchInfo("feature", false), new BranchInfo("main", true)]);
+        await refresh;
+        await viewModel.Initialization.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.That(viewModel.Branches.Select(x => x.Name),
+            Is.EqualTo(new[] { "feature", "flyout-refresh", "main" }));
+        service.Verify(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Test]
+    public async Task Branch_lists_posted_out_of_order_keep_the_newer_read()
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        var posted = new List<Action>();
+        using var viewModel = CreateViewModel(service.Object, dispatch: posted.Add);
+        await viewModel.Initialization;
+        foreach (Action action in posted.ToArray()) action();
+        posted.Clear();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new BranchInfo("main", true)])
+            .ReturnsAsync([new BranchInfo("external", false), new BranchInfo("main", true)]);
+
+        await viewModel.RefreshAsync();
+        await viewModel.RefreshAsync();
+        Assert.That(posted, Has.Count.EqualTo(2));
+        posted[1]();
+        posted[0]();
+
+        Assert.That(viewModel.Branches.Select(x => x.Name), Is.EqualTo(new[] { "external", "main" }));
+    }
+
+    [Test]
+    public async Task Branch_reads_that_end_in_order_are_shown_also_after_a_superseded_one()
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        IEnumerable<string> ShownBranches() => viewModel.Branches.Select(x => x.Name);
+        var older = CreateBranchRead();
+        var newer = CreateBranchRead();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(older.Task)
+            .Returns(newer.Task);
+
+        Task olderRefresh = viewModel.RefreshAsync();
+        Task newerRefresh = viewModel.RefreshAsync();
+        older.SetResult([new BranchInfo("older", true)]);
+        await olderRefresh;
+        Assert.That(ShownBranches(), Is.EqualTo(new[] { "older" }));
+        newer.SetResult([new BranchInfo("newer", true)]);
+        await newerRefresh;
+        Assert.That(ShownBranches(), Is.EqualTo(new[] { "newer" }));
+
+        var superseded = CreateBranchRead();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(superseded.Task)
+            .ReturnsAsync([new BranchInfo("superseding", true)])
+            .ReturnsAsync([new BranchInfo("third", true)]);
+
+        Task supersededRefresh = viewModel.RefreshAsync();
+        await viewModel.RefreshAsync();
+        superseded.SetResult([new BranchInfo("superseded", true)]);
+        await supersededRefresh;
+        Assert.That(ShownBranches(), Is.EqualTo(new[] { "superseding" }));
+        await viewModel.RefreshAsync();
+        Assert.That(ShownBranches(), Is.EqualTo(new[] { "third" }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Newer_branch_read_that_shows_nothing_lets_an_older_one_be_shown(bool cancel)
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        var older = CreateBranchRead();
+        var newer = CreateBranchRead();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(older.Task)
+            .Returns(newer.Task);
+        using var cancellation = new CancellationTokenSource();
+
+        Task olderRefresh = viewModel.RefreshAsync();
+        Task newerRefresh = viewModel.RefreshAsync(cancellation.Token);
+        if (cancel)
+        {
+            cancellation.Cancel();
+            newer.SetCanceled(cancellation.Token);
+            await newerRefresh;
+        }
+        else
+        {
+            newer.SetException(new GitOperationException(128, "fatal: unable to read the branches"));
+            await Assert.ThrowsAsync<GitOperationException>(() => newerRefresh);
+        }
+
+        older.SetResult([new BranchInfo("external", false), new BranchInfo("main", true)]);
+        await olderRefresh;
+
+        Assert.That(viewModel.Branches.Select(x => x.Name), Is.EqualTo(new[] { "external", "main" }));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Superseded_branch_read_does_not_change_the_hosted_remote(bool newerIsHosted)
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        var hosted = new RemoteInfo("origin", HostedGitRepositoryServiceTests.Repository().Url);
+        var custom = new RemoteInfo("origin", "https://example.invalid/other.git");
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        var older = CreateBranchRead();
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(older.Task)
+            .ReturnsAsync([new BranchInfo("main", true)]);
+        // The held refresh reads the remotes last.
+        service.SetupSequence(x => x.GetRemotesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([newerIsHosted ? hosted : custom])
+            .ReturnsAsync([newerIsHosted ? custom : hosted]);
+
+        Task refresh = viewModel.RefreshAsync();
+        await viewModel.PrepareFlyoutAsync();
+        older.SetResult([new BranchInfo("main", true)]);
+        await refresh;
+
+        Assert.That(viewModel.IsHostedGitRemote.Value, Is.EqualTo(newerIsHosted));
+    }
+
+    [Test]
+    public async Task Superseded_branch_read_with_a_newer_status_still_updates_the_summary()
+    {
+        Mock<IProjectVersionControlService> service = CreateServiceMock();
+        using var viewModel = CreateViewModel(service.Object);
+        await viewModel.Initialization;
+        var older = CreateBranchRead();
+        service.SetupSequence(x => x.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkspaceStatus("feature", 2, 1, [], false) { NotificationSequence = 7 })
+            .ReturnsAsync(new WorkspaceStatus("main", 0, 0, [], false) { NotificationSequence = 5 });
+        service.SetupSequence(x => x.GetBranchesAsync(It.IsAny<CancellationToken>()))
+            .Returns(older.Task)
+            .ReturnsAsync([new BranchInfo("external", false), new BranchInfo("main", true)]);
+
+        Task refresh = viewModel.RefreshAsync();
+        await viewModel.PrepareFlyoutAsync();
+        Assert.That(viewModel.CurrentBranchName.Value, Is.EqualTo("main"));
+        older.SetResult([new BranchInfo("feature", true)]);
+        await refresh;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.CurrentBranchName.Value, Is.EqualTo("feature"));
+            Assert.That(viewModel.AheadCount.Value, Is.EqualTo(2));
+            Assert.That(viewModel.BehindCount.Value, Is.EqualTo(1));
+            Assert.That(viewModel.Branches.Select(x => x.Name), Is.EqualTo(new[] { "external", "main" }));
+        });
+    }
+
     [Test]
     public async Task Visibility_tracks_project_repository_and_git_availability()
     {
@@ -791,6 +971,10 @@ public class TitleBarBranchViewModelTests
             ]);
         return service;
     }
+
+    // A branch read that a test holds back and ends by hand.
+    private static TaskCompletionSource<IReadOnlyList<BranchInfo>> CreateBranchRead()
+        => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private static ReactivePropertySlim<bool> CreateGitAvailabilitySource(
         bool value = true)
