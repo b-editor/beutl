@@ -28,8 +28,9 @@ public sealed partial class AgentRuntimeManager
     public Task<AgentThreadMetadata> CreateThreadAsync(
         string projectPath, AgentProviderDescriptor provider, string title, AgentPermissionMode mode = AgentPermissionMode.Auto,
         string? model = null, CancellationToken cancellationToken = default, string? reasoningEffort = null,
-        bool hasPlaceholderTitle = false)
-        => _store.CreateAsync(projectPath, provider.Id, title, mode, model, cancellationToken, reasoningEffort, hasPlaceholderTitle);
+        bool hasPlaceholderTitle = false, bool hasAutomaticTitle = false)
+        => _store.CreateAsync(projectPath, provider.Id, title, mode, model, cancellationToken, reasoningEffort, hasPlaceholderTitle,
+            hasAutomaticTitle);
 
     public Task<(AgentThreadMetadata Thread, AgentThreadModelChanged? Change)> SetModelAsync(
         string projectPath, Guid threadId, string? model, string? effort, CancellationToken cancellationToken = default)
@@ -50,8 +51,8 @@ public sealed partial class AgentRuntimeManager
         }, cancellationToken);
 
     public Task<AgentThreadMetadata> RenameThreadAsync(
-        string projectPath, Guid threadId, string title, CancellationToken cancellationToken = default)
-        => _store.RenameAsync(projectPath, threadId, title, cancellationToken);
+        string projectPath, Guid threadId, string title, CancellationToken cancellationToken = default, bool isAutomatic = false)
+        => _store.RenameAsync(projectPath, threadId, title, cancellationToken, isAutomatic);
 
     public Task<(AgentThreadMetadata Thread, AgentTimelineEvent? Change)> SetProviderAsync(
         string projectPath, Guid threadId, string providerId, string? model, string? effort, CancellationToken cancellationToken = default)

@@ -39,7 +39,7 @@ internal static class AgentThreadRemoteControl
         {
             await controller.LoadAsync(thread, cancellationToken);
             if (thread.HasPlaceholderTitle && AgentThreadTitleGenerator.MakeTitle(text) is { } title)
-                project.PublishMetadata(await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken));
+                project.PublishMetadata(await host.Runtime.RenameThreadAsync(projectPath, thread.Id, title, cancellationToken, isAutomatic: true));
             // A turn the runtime runs for someone other than the tabs, such as a compaction, cannot take a queued message.
             if (!controller.CanSubmit
                 || (!controller.IsRunning && host.Runtime.GetActiveThreads().Any(active => active.ThreadId == thread.Id)))

@@ -21,6 +21,9 @@ public sealed record AgentThreadMetadata(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasPlaceholderTitle = false,
     AgentSessionPoint? ForkFrom = null,
     IReadOnlyList<AgentKeptEdits>? KeptEdits = null,
+    // The title is a line of the first message, or what the agent calls the session that began with it. The agent can change it
+    // as long as the thread goes on in that session, and until the user gives it another.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool HasAutomaticTitle = false,
     int Version = AgentThreadStore.FormatVersion)
 {
     [JsonIgnore]
@@ -98,6 +101,7 @@ public static class AgentTimelineJson
 [JsonDerivedType(typeof(AgentTurnCancelled), "turnCancelled")]
 [JsonDerivedType(typeof(AgentTurnHistoryRecorded), "turnHistoryRecorded")]
 [JsonDerivedType(typeof(AgentSessionStateChanged), "sessionStateChanged")]
+[JsonDerivedType(typeof(AgentSessionTitleChanged), "sessionTitleChanged")]
 [JsonDerivedType(typeof(AgentErrorNotice), "errorNotice")]
 [JsonDerivedType(typeof(AgentUiSurfaceStateChanged), "uiSurfaceStateChanged")]
 public abstract record AgentTimelineEvent(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp);
@@ -271,6 +275,10 @@ public sealed record AgentTurnHistoryRecorded(
 public sealed record AgentSessionStateChanged(
     Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, AgentSessionState State, string? ExternalSessionId = null,
     string? LastEntryId = null)
+    : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
+
+// What the agent calls its session (AgentRuntimeManager.ThreadNamed). Not stored.
+public sealed record AgentSessionTitleChanged(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Title)
     : AgentTimelineEvent(ThreadId, TurnId, Timestamp);
 
 public sealed record AgentErrorNotice(Guid ThreadId, Guid? TurnId, DateTimeOffset Timestamp, string Message,

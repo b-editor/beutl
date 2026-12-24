@@ -709,6 +709,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>Başlığı yeniden oluştur</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>Başlık yeniden oluşturulamadı</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Konuşmayı çatalla</value>
   </data>

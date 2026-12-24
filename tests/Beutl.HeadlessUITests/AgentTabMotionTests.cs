@@ -44,7 +44,7 @@ public sealed class AgentTabMotionTests
 
         public AgentMarkdownRenderer LastReply => Replies.Last();
 
-        public Control Status => All<RollingContent>().Single();
+        public Control Status => All<RollingContent>().Single(content => content.FindAncestorOfType<AgentTimelineView>() is not null);
 
         // Where the thread ends, right above the room the composer takes.
         public Control End => Find<Border>("TimelineBottomInset");
@@ -326,6 +326,44 @@ public sealed class AgentTabMotionTests
         Control reply = stage.LastReply;
         Assert.That(stage.Watch(reply).Distinct().Count(), Is.EqualTo(1), "The rows moved into place.");
         Assert.That((opacity < 1, rows.Opacity), Is.EqualTo((true, 1d)));
+    }
+
+    // Another name for a thread takes the place of the one before, and what stands beside it goes along. The name of another
+    // thread is there at once.
+    [AvaloniaTest]
+    public async Task The_name_of_a_thread_gives_way_to_another_one()
+    {
+        await using var stage = new Stage();
+        await stage.StartAsync();
+        AgentThreadMetadata thread = stage.Model.SelectedThread!;
+        Button button = stage.Find<Button>("ThreadSwitcherButton");
+        RollingContent title = stage.All<RollingContent>().Single(content => content.FindAncestorOfType<AgentThreadBar>() is not null);
+        double before = button.Bounds.Width;
+        await stage.Model.RenameThreadAsync(thread, "Intro");
+        Assert.That(title.Children, Has.Count.EqualTo(2));
+        List<double> widths = [before];
+        stage.Play(() => widths.Add(button.Bounds.Width));
+        double[] onTheWay = [.. widths.Distinct().Skip(1).SkipLast(1)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(title.Children, Has.Count.EqualTo(1));
+            Assert.That(before - widths[^1], Is.GreaterThan(20), "The names are of the same width.");
+            Assert.That(widths, Is.Ordered.Descending);
+            Assert.That(onTheWay, Has.Length.GreaterThan(3), string.Join(' ', widths));
+        });
+
+        await stage.Model.NewThreadAsync();
+        Assert.That(title.Children, Has.Count.EqualTo(1));
+        await stage.Model.SelectThreadAsync(thread);
+        Assert.That(title.Children, Has.Count.EqualTo(1));
+
+        // Another thread has its name at its own width at once, even while a name is on its way.
+        await stage.Model.RenameThreadAsync(thread, "The opener of the coffee shop");
+        stage.Clock.Advance(FrameClock.Frame * 3);
+        await stage.Model.NewThreadAsync();
+        stage.Clock.NextFrame();
+        double width = button.Bounds.Width;
+        stage.Play(() => Assert.That(button.Bounds.Width, Is.EqualTo(width)));
     }
 
     // The agent goes on while the pane shows another tab. Coming back, the thread keeps the rows it had, as they took time to

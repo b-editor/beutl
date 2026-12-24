@@ -1,5 +1,6 @@
-import { query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage, type SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk/core";
+import { getSessionInfo, query, type CanUseTool, type McpServerConfig, type Options, type Query, type SDKMessage, type SDKRateLimitInfo } from "@anthropic-ai/claude-agent-sdk/core";
 import { isAbsolute, normalize } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { ClaudeConnection, type ClaudeConnectionOwner } from "./claudeConnection.js";
 import { fallbackContextWindow } from "./claudeEvents.js";
 import { ClaudeTodos, todoTools } from "./claudeTodos.js";
@@ -12,6 +13,9 @@ const readTools = new Set(["Read", "Glob", "Grep", "LS"]);
 // is given up, which would let the tool run.
 const turnDeadline = 60;
 const hookTimeout = turnDeadline + 30;
+
+// How long to wait before each look for the title of a session, in milliseconds.
+const titleDelays = [0, 3000, 5000, 12_000];
 
 const week = 7 * 24 * 60;
 
@@ -42,6 +46,9 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     private effort?: string;
     private skillNames = new Map<string, string>();
     private limits: UsageLimit[] = [];
+    // Whether the session has a title, or it is being looked for.
+    private hasTitle = false;
+    private readonly closed = new AbortController();
     readonly contextWindows = new Map<string, number>();
     readonly todos = new ClaudeTodos();
 
@@ -141,6 +148,31 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
         }
     }
 
+    async answer(prompt: string, instructions: string): Promise<string> {
+        await this.open();
+        let child: ProviderProcess | undefined;
+        const options = this.baseOptions(started => { child = started; });
+        const messages = query({ prompt, options: {
+            ...options,
+            // The user's settings can hold how to reach the model. Their hooks and instructions are for their work.
+            env: { ...options.env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" },
+            settingSources: ["user"], settings: { disableAllHooks: true }, settingsDelivery: "initialize",
+            model: "haiku", effort: "low", systemPrompt: instructions, tools: [], maxTurns: 1, persistSession: false,
+            // Or it would ask for one itself.
+            title: "Beutl",
+        } });
+        this.stopDiscovery = async () => {
+            messages.close();
+            await child?.stop();
+        };
+        for await (const message of messages) {
+            if (message.type !== "result") continue;
+            if (message.subtype === "success" && !message.is_error) return message.result;
+            throw new Error((message.subtype === "success" ? message.result : message.errors.join("\n")) || message.subtype);
+        }
+        throw new Error("Claude Code ended without a result.");
+    }
+
     async run(turn: Turn): Promise<TurnResult> {
         return await this.runCore(turn, turn.request.isContinuation ? undefined : this.formatPrompt(turn.request));
     }
@@ -187,9 +219,27 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     }
 
     async sessionStarted(messages: Query, message: Extract<SDKMessage, { type: "system"; subtype: "init" }>): Promise<void> {
+        void this.watchTitle(message.session_id);
         const commands = await withTimeout(messages.supportedCommands(), 2000,
             "Claude Code did not report its commands.").catch(() => []);
         this.publishSuggestions(suggestions(commands, message.slash_commands, message.skills));
+    }
+
+    // Claude Code names a session in the first seconds of its first turn, and only writes the name down.
+    private async watchTitle(sessionId: string): Promise<void> {
+        if (this.hasTitle) return;
+        this.hasTitle = true;
+        try {
+            for (const ms of titleDelays) {
+                await delay(ms, undefined, { ref: false, signal: this.closed.signal });
+                // Despite its name, it is also the title that Claude Code came up with. The summary can be a message instead.
+                const title = (await getSessionInfo(sessionId, { dir: this.host.options.workingDirectory }))?.customTitle;
+                if (!title) continue;
+                this.host.publishTitle(title);
+                return;
+            }
+        } catch { /* The next turn looks again, unless the session is closed. */ }
+        this.hasTitle = false;
     }
 
     commandsChanged(message: Extract<SDKMessage, { type: "system"; subtype: "commands_changed" }>): void {
@@ -223,6 +273,7 @@ export class ClaudeAdapter implements Adapter, ClaudeConnectionOwner {
     }
 
     async close(): Promise<void> {
+        this.closed.abort();
         this.disconnect(500);
         await Promise.all([this.stopDiscovery?.(), this.closing]);
     }

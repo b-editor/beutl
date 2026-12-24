@@ -177,8 +177,9 @@ public sealed class AgentTabPhase4Tests
             await first.SendAsync();
             Assert.That(last!.PreviousMessages!.Select(message => message.Role), Is.EqualTo(new[] { "user", "assistant" }));
             var bar = view.GetVisualDescendants().OfType<AgentThreadBar>().Single();
+            workspace.Bridge.Answer = _ => Task.FromResult("冒頭タイトルの調整");
             ClickMenu(bar, AgentStrings.RegenerateThreadTitle);
-            await HeadlessTestHelpers.WaitUntilAsync(() => first.CanManage && first.ThreadTitle == "冒頭のタイトルを調整する");
+            await HeadlessTestHelpers.WaitUntilAsync(() => first.CanRegenerateTitle && first.ThreadTitle == "冒頭タイトルの調整");
             Assert.That(other.ThreadTitle, Is.EqualTo(first.ThreadTitle));
             ClickMenu(bar, AgentStrings.ForkThread);
             await HeadlessTestHelpers.WaitUntilAsync(() => first.CanManage && first.SelectedThread?.Id != source.Id);

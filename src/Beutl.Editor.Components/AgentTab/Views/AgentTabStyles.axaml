@@ -245,6 +245,10 @@
         <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorTertiaryBrush}" />
         <Setter Property="HighlightBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
     </Style>
+    <!-- The name of a thread, but for the time in which it is given another. -->
+    <Style Selector="views|AgentShimmerTextBlock.agent-thread-title:not(.naming)">
+        <Setter Property="MutedBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    </Style>
     <Style Selector="ToggleButton.agent-disclosure">
         <Setter Property="Theme" Value="{StaticResource AgentDisclosureToggleTheme}" />
     </Style>

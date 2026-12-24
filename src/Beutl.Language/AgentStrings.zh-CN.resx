@@ -489,6 +489,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>重新生成标题</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>无法重新生成标题</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>创建会话分支</value>
   </data>

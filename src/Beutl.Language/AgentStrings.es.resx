@@ -489,6 +489,9 @@
   <data name="RegenerateThreadTitle" xml:space="preserve">
     <value>Regenerar título</value>
   </data>
+  <data name="TitleNotRegenerated" xml:space="preserve">
+    <value>No se pudo regenerar el título</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Bifurcar conversación</value>
   </data>

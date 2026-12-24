@@ -33,6 +33,7 @@
 {"type":"turnStarted","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"40916ca5-8f7e-4b12-8e59-71a03f6cbd54","timestamp":"2026-11-30T09:00:22+00:00"}
 {"type":"turnFailed","error":"You've hit your usage limit.","diagnosticKind":"rateLimited","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"40916ca5-8f7e-4b12-8e59-71a03f6cbd54","timestamp":"2026-11-30T09:00:22+00:00"}
 {"type":"usageLimitsChanged","limits":[{"usedPercent":100,"windowMinutes":300,"resetsAt":"2026-11-30T14:30:00+00:00","isReached":true},{"usedPercent":4,"windowMinutes":10080,"resetsAt":"2026-12-03T09:00:00+00:00","model":"Opus","isReached":false}],"threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","timestamp":"2026-11-30T09:00:22+00:00"}
+{"type":"sessionTitleChanged","title":"Teaser in three cuts","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","timestamp":"2026-11-30T09:00:22+00:00"}
 {"type":"turnStarted","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"2e7f4a83-6d5c-4f90-8c37-5f8e1d4a9b32","timestamp":"2026-11-30T09:00:23+00:00"}
 {"type":"turnCancelled","threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"2e7f4a83-6d5c-4f90-8c37-5f8e1d4a9b32","timestamp":"2026-11-30T09:00:24+00:00"}
 {"type":"turnStarted","isContinuation":true,"threadId":"6f1c3a52-8d0e-4f4b-9c1a-2b7d5e8f9a01","turnId":"3f805b94-7e6d-4a01-9d48-609f2e5bac43","timestamp":"2026-11-30T09:00:24+00:00"}

@@ -102,6 +102,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     ];
 
     public AgentThreadMetadata? SelectedThread => _selectedThread;
+    public Guid? SelectedThreadId => _selectedThread?.Id;
     public string ThreadTitle => _selectedThread?.Title ?? AgentStrings.NewThread;
 
     public IReadOnlyList<AgentProviderChoice> Providers
@@ -119,6 +120,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
                 return;
             Notify(
                 nameof(CanSend),
+                nameof(CanRegenerateTitle),
                 nameof(ProviderName),
                 nameof(ProviderStatusLabel),
                 nameof(ModelPickerTooltip));
@@ -317,6 +319,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         }
         Notify(
             nameof(SelectedThread),
+            nameof(SelectedThreadId),
+            nameof(IsRegeneratingTitle),
             nameof(ThreadTitle),
             nameof(ThreadPickerTooltip),
             nameof(ThreadPinLabel),
@@ -324,11 +328,11 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         NotifyAvailability();
     }
 
-    internal Task RenameThreadAsync(AgentThreadMetadata thread, string name) => ManageAsync(async ct =>
+    internal Task RenameThreadAsync(AgentThreadMetadata thread, string name, bool isAutomatic = false) => ManageAsync(async ct =>
     {
         if (string.IsNullOrWhiteSpace(name))
             return;
-        var renamed = await _host.Runtime.RenameThreadAsync(_projectPath, thread.Id, name.Trim(), ct);
+        var renamed = await _host.Runtime.RenameThreadAsync(_projectPath, thread.Id, name.Trim(), ct, isAutomatic);
         ReplaceThread(renamed);
     });
 
@@ -529,6 +533,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         Notify(
             nameof(CanManage),
             nameof(CanManageSelected),
+            nameof(CanRegenerateTitle),
             nameof(CanDeleteSelected),
             nameof(CanConfigure),
             nameof(CanActOnMessages),

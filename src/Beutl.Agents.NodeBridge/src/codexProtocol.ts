@@ -12,6 +12,16 @@ type SandboxPolicy =
     | { type: "dangerFullAccess" };
 interface ThreadOptions { cwd: string; model?: string; approvalPolicy: ApprovalPolicy; sandbox: SandboxMode }
 
+// A thread that is not kept, and has neither tools nor what the user set up for their work: no servers, files or instructions.
+interface IsolatedThreadOptions {
+    ephemeral: true;
+    isolatedDynamicTools: true;
+    dynamicTools: [];
+    environments: [];
+    baseInstructions: string;
+    developerInstructions: string;
+}
+
 interface CodexModel {
     id: string;
     model: string;
@@ -112,19 +122,19 @@ export type CodexRequest = { [K in keyof InboundRequests]: { method: K; params: 
 
 interface Requests {
     initialize: [{ clientInfo: { name: string; title: string; version: string }; capabilities: { experimentalApi: boolean; requestAttestation: boolean } }, { userAgent?: string }];
-    "thread/start": [ThreadOptions, { thread: { id: string }; model?: string }];
+    "thread/start": [ThreadOptions & Partial<IsolatedThreadOptions>, { thread: { id: string }; model?: string }];
     "thread/resume": [ThreadOptions & { threadId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     // Through lastTurnId, inclusive.
     "thread/fork": [ThreadOptions & { threadId: string; lastTurnId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     "thread/compact/start": [{ threadId: string }, object];
-    "config/read": [{ cwd: string }, { config: { model_reasoning_summary?: string | null } }];
+    "config/read": [{ cwd: string }, { config: { model_reasoning_summary?: string | null; model_provider?: string | null } }];
     "account/read": [{ refreshToken: boolean }, { account?: { type: string } | null }];
     "account/rateLimits/read": [undefined, { rateLimits: CodexRateLimits; rateLimitsByLimitId?: Record<string, CodexRateLimits> | null }];
     "model/list": [{ cursor?: string; includeHidden: boolean }, { data: CodexModel[]; nextCursor?: string | null }];
     "skills/list": [{ cwds: string[] }, { data: { skills: CodexSkill[] }[] }];
     "turn/start": [{
         threadId: string; input: CodexInput[];
-        cwd: string; approvalPolicy: ApprovalPolicy; sandboxPolicy: SandboxPolicy; model?: string; effort?: string; summary?: string;
+        cwd?: string; approvalPolicy?: ApprovalPolicy; sandboxPolicy?: SandboxPolicy; model?: string; effort?: string; summary?: string;
     }, { turn: CodexTurn }];
     "turn/steer": [{ threadId: string; expectedTurnId: string; input: CodexInput[] }, { turnId: string }];
     "turn/interrupt": [TurnRef, object];

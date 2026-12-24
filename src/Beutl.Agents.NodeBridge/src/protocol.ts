@@ -82,6 +82,10 @@ export type ModelListOptions = Pick<SessionOptions, "provider" | "executablePath
 
 export type SuggestionListOptions = Omit<ModelListOptions, "providerId">;
 
+// A question to a model that belongs to no thread. The model is the one to ask where the provider has no smaller one.
+export type TextRequest = Omit<SuggestionListOptions, "threadId"> & Pick<SessionOptions, "permissionModes" | "model">
+    & { instructions: string; prompt: string };
+
 export interface ComposerSuggestion {
     name: string;
     description?: string;
@@ -175,6 +179,7 @@ export type TimelineEvent = ScopedEvent
     | ({ type: "turnCompleted"; durationMs?: number; contextUsage?: ContextUsage } & TurnUsage)
     | { type: "turnFailed"; error: string; diagnosticKind?: "rateLimited" }
     | { type: "sessionStateChanged"; state: "open" | "closed"; externalSessionId?: string; lastEntryId?: string }
+    | { type: "sessionTitleChanged"; title: string }
     | { type: "usageLimitsChanged"; limits: UsageLimit[] }
     | { type: "errorNotice"; message: string };
 
@@ -185,6 +190,8 @@ export interface AdapterHost {
     saveSessionId(id?: string): void;
     publishSuggestions(suggestions: ComposerSuggestion[]): void;
     publishLimits(limits: UsageLimit[]): void;
+    // Tells the name that the agent gave the session by itself.
+    publishTitle(title: string): void;
     // Tells what a call does whose turn has ended.
     publishLate(event: TimelineEvent, turnId: string): void;
     // Tells which calls go on after their turns, and whether the agent does something by itself that waits for a turn, or may
@@ -206,6 +213,8 @@ export interface Adapter {
     readonly isRunning?: boolean;
     // None without a plan, as with an API key.
     readLimits?(): Promise<UsageLimit[]>;
+    // Asks a small model, if there is one, in a session of its own that has no tools and is not kept.
+    answer(prompt: string, instructions: string): Promise<string>;
     run(turn: Turn): Promise<TurnResult>;
     compact?(turn: Turn): Promise<CompactionResult>;
     steer(turn: Turn, request: TurnRequest): Promise<boolean>;
@@ -311,6 +320,17 @@ export class Turn {
         this.emit({ type: "userQuestionResolved", requestId: request.requestId, answered: Object.values(answers).some(value => value.length > 0) });
         return answers;
     }
+}
+
+// Runs a prompt that belongs to no thread, and returns the last thing the agent says. Whatever it asks for is refused.
+export async function runForAnswer(prompt: string, run: (turn: Turn) => Promise<TurnResult>): Promise<string> {
+    let answer = "";
+    const turn = new Turn({ threadId: "", turnId: "", text: prompt }, event => {
+        if (event.type === "assistantMessageCompleted" && !event.parentToolCallId) answer = event.text;
+    }, async method => method === "agent/question" ? {} : "rejectOnce");
+    const result = await run(turn);
+    if (result.status === "failed") throw new Error(result.error);
+    return answer;
 }
 
 export function formatPrompt({ text, context, bundledSkills, previousMessages, keptEdits, notes }: TurnRequest): string {

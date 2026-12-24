@@ -47,6 +47,7 @@ internal sealed partial class AgentThreadController : AgentBindable
         QueuedMessages = new(_queue);
         PendingPermissions = new(_permissions);
         host.Runtime.BackgroundEventReceived += OnBackgroundEvent;
+        host.Runtime.ThreadNamed += OnThreadNamed;
         _schedule.Tick += (_, _) => SendScheduled();
     }
 
@@ -73,6 +74,17 @@ internal sealed partial class AgentThreadController : AgentBindable
     // The message that went back to the queue because Node.js, which every agent needs, could not be downloaded.
     public AgentQueuedMessage? MessageWithoutNode { get; private set; }
     public void UpdateTitle(string title) => _title = title;
+
+    private void OnThreadNamed(string projectPath, AgentThreadMetadata thread)
+    {
+        if (thread.Id != ThreadId)
+            return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_closed)
+                _project.PublishMetadata(thread);
+        });
+    }
 
     public Task LoadAsync(AgentThreadMetadata thread, CancellationToken cancellationToken)
     {
@@ -722,6 +734,7 @@ internal sealed partial class AgentThreadController : AgentBindable
     {
         _closed = true;
         _host.Runtime.BackgroundEventReceived -= OnBackgroundEvent;
+        _host.Runtime.ThreadNamed -= OnThreadNamed;
         if (_active is not null)
             await StopAsync();
         if (_run is not null)

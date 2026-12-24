@@ -593,6 +593,98 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That((Asked(), File.ReadAllLines(Path.Combine(home, "mock-agent.log")).Count(line => line == "claude get_usage")), Is.EqualTo((asked, 1)));
     }
 
+    [TestCase(AgentProviderKind.Acp, "acp")]
+    [TestCase(AgentProviderKind.ClaudeCode, "claude")]
+    public async Task AnAgentTellsWhatItCallsItsSession(AgentProviderKind kind, string mockMode)
+    {
+        const string variable = "CLAUDE_CONFIG_DIR";
+        var session = Session(kind, mockMode);
+        string? previous = Environment.GetEnvironmentVariable(variable);
+        // The bridge reads there what Claude Code has written.
+        Environment.SetEnvironmentVariable(variable, session.Environment![variable]);
+        try
+        {
+            await using var bridge = new WorkerAgentRuntimeBridge();
+            var named = new TaskCompletionSource<AgentSessionTitleChanged>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var timeline = Capture(bridge);
+            bridge.TimelineEventReceived += entry =>
+            {
+                if (entry is AgentSessionTitleChanged title)
+                    named.TrySetResult(title);
+            };
+            await bridge.OpenSessionAsync(session, _timeout.Token);
+            await bridge.RunTurnAsync(Turn(session, "name the session"), _timeout.Token);
+            var entry = await named.Task.WaitAsync(_timeout.Token);
+            Assert.That((entry.ThreadId, entry.Title), Is.EqualTo((session.ThreadId, "Kissa Mori opener")));
+            Assert.That(timeline.OfType<AgentSessionTitleChanged>().Count(), Is.EqualTo(1));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previous);
+        }
+    }
+
+    [Test]
+    public async Task AQuestionOutsideOfThreadsHasNoToolsAndLeavesNothing(
+        [Values(AgentProviderKind.Acp, AgentProviderKind.Codex, AgentProviderKind.ClaudeCode)] AgentProviderKind kind,
+        [Values] bool isSignedIn)
+    {
+        var session = Session(kind, kind switch
+        {
+            AgentProviderKind.Acp => "acp",
+            AgentProviderKind.Codex => "codex",
+            _ => "claude"
+        });
+        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_ANSWER"] = "Kissa Mori opener" };
+        if (isSignedIn)
+            environment["BEUTL_MOCK_CODEX_ACCOUNT"] = "chatgpt";
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        string answer = await bridge.GenerateTextAsync(new AgentTextRequest(kind, session.ExecutablePath, session.WorkingDirectory,
+            "Name it.", "user: Make an opener", session.Arguments, environment, Model: "cinema"), _timeout.Token);
+        Assert.That(answer, Is.EqualTo("Kissa Mori opener"));
+
+        string[] log = ReadMockLog();
+        string Logged(string prefix) => log.Single(line => line.StartsWith(prefix, StringComparison.Ordinal))[prefix.Length..];
+        JsonElement Json(string prefix) => JsonSerializer.Deserialize<JsonElement>(Logged(prefix));
+        switch (kind)
+        {
+            // It has no instructions to replace, and is not asked in the thread's own session.
+            case AgentProviderKind.Acp:
+                Assert.That(Json("asked=").GetString(), Is.EqualTo("Name it.\n\nuser: Make an opener"));
+                Assert.That(log, Does.Contain("model-id=cinema"));
+                Assert.That(log[^1], Is.EqualTo("session/delete"));
+                break;
+            case AgentProviderKind.Codex:
+                var thread = Json("asked in ");
+                var turn = Json("asked=");
+                Assert.Multiple(() =>
+                {
+                    Assert.That(turn.GetProperty("input")[0].GetProperty("text").GetString(), Is.EqualTo("user: Make an opener"));
+                    Assert.That(thread.GetProperty("developerInstructions").GetString(), Is.EqualTo("Name it."));
+                    foreach (string name in new[] { "ephemeral", "isolatedDynamicTools" })
+                        Assert.That(thread.GetProperty(name).GetBoolean(), Is.True, name);
+                    Assert.That(thread.GetProperty("sandbox").GetString(), Is.EqualTo("read-only"));
+                    Assert.That(thread.GetProperty("approvalPolicy").GetString(), Is.EqualTo("never"));
+                    // An API key may not reach the small one.
+                    Assert.That(thread.GetProperty("model").GetString(), Is.EqualTo(isSignedIn ? "gpt-6-luna" : "cinema"));
+                    Assert.That(turn.TryGetProperty("effort", out var effort) ? effort.GetString() : null, Is.EqualTo(isSignedIn ? "low" : null));
+                });
+                break;
+            default:
+                var options = Json("asked in ");
+                string arguments = string.Join(' ', options.GetProperty("args").EnumerateArray().Select(value => value.GetString()));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(Json("asked=").GetRawText(), Does.Contain("user: Make an opener"));
+                    Assert.That(options.GetProperty("instructions").GetRawText(), Does.Contain("Name it."));
+                    Assert.That(options.GetProperty("settings").GetRawText(), Does.Contain("\"disableAllHooks\":true"));
+                    Assert.That(arguments, Does.Match("--model[ =]haiku").And.Match("--max-turns[ =]1").And.Match("--setting-sources[ =]user( |$)")
+                        .And.Contain("--no-session-persistence").And.Contain("--tools"));
+                });
+                break;
+        }
+    }
+
     [TestCase(AgentProviderKind.Codex, "codex")]
     [TestCase(AgentProviderKind.ClaudeCode, "claude")]
     public async Task ALimitStopsNothingWithPaidUsageAndAnAccountWithoutAPlanHasNone(AgentProviderKind kind, string mockMode)

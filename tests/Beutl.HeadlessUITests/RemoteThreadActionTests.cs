@@ -71,7 +71,7 @@ public sealed class RemoteThreadActionTests
             Assert.That(harness.Workspace.Submissions.Single().Editor, Is.Null, "no editor of the project is open");
         });
         thread = (await harness.Workspace.Runtime.ListThreadsAsync(harness.ProjectFile)).Single();
-        Assert.That(thread.HasPlaceholderTitle, Is.False, "the first message names the thread");
+        Assert.That((thread.HasPlaceholderTitle, thread.HasAutomaticTitle), Is.EqualTo((false, true)), "the first message names the thread");
 
         var queued = await harness.RequestAsync<RemoteThreadSent>(RemoteThreadWriteMethods.Send,
             new RemoteThreadSendParams(harness.ProjectId, created.ThreadId, "Then make it red"));
