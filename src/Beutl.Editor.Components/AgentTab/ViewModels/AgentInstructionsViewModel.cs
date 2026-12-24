@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 // The project's instructions while they are edited.
-internal sealed class AgentInstructionsViewModel(AgentProjectInstructions instructions, Action saved) : AgentBindable
+internal sealed class AgentInstructionsViewModel(AgentProjectInstructions instructions) : AgentBindable
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentInstructionsViewModel>();
     private bool _replaces;
@@ -50,6 +50,7 @@ internal sealed class AgentInstructionsViewModel(AgentProjectInstructions instru
                 return false;
             }
             await instructions.SaveAsync(Text, ImportsIntoClaudeFile && !IsEmpty);
+            return true;
         }
         catch (Exception ex) when (!ExceptionHelpers.ContainsFatalFailure(ex))
         {
@@ -57,7 +58,5 @@ internal sealed class AgentInstructionsViewModel(AgentProjectInstructions instru
             Problem = ex.Message;
             return false;
         }
-        saved();
-        return true;
     }
 }

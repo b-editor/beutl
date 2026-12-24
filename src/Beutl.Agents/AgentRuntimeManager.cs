@@ -337,8 +337,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         // The provider that the session was last opened with.
         public volatile string? ProviderId;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
-        // Whether the project's instructions have changed since it was opened (ReloadInstructions).
-        public volatile bool HasOldInstructions;
+        // What the project's instructions were as it was last opened (AgentProjectInstructions.GetVersion).
+        public volatile string? InstructionsVersion;
         // Whether it was last opened to tell what the user may write next, and what it told.
         public volatile bool PredictsNextMessage;
         public volatile string? PredictedMessage;

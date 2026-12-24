@@ -203,18 +203,20 @@ public sealed partial class AgentRuntimeManager
         string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
     {
         session.ProviderId = probe.Provider.Id;
+        string folder = GetWorkingDirectory(session.ProjectPath);
         // An open session gives way to another one for these, but not while it has commands in the background, which end with it.
         if (session.BackgroundWork is not { HasWork: true })
         {
             session.PredictsNextMessage = PredictsNextMessages;
-            // Some ACP agents cannot take a session up again, and then have no ID for it.
-            if (session is { HasOldInstructions: true, ProviderOpen: true } && thread.ExternalSessionId is not null)
+            // Agents read them only as a session starts. Some ACP agents cannot take one up again, and then have no ID for it.
+            string instructions = AgentProjectInstructions.GetVersion(folder);
+            if (session.ProviderOpen && session.InstructionsVersion != instructions && thread.ExternalSessionId is not null)
                 await CloseIdleSessionAsync(session, thread.Id, cancellationToken).ConfigureAwait(false);
-            session.HasOldInstructions = false;
+            session.InstructionsVersion = instructions;
         }
         bool predicts = session.PredictsNextMessage && probe.Provider.Kind == AgentProviderKind.ClaudeCode;
         var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
-            thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
+            thread.Id, probe.Provider.Kind, executable, folder, thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
             thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;
@@ -268,15 +270,6 @@ public sealed partial class AgentRuntimeManager
         string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
         return Task.WhenAll(_sessions.ToArray().Where(pair => IsSamePath(pair.Value.ProjectPath, path))
             .Select(pair => TryCloseIdleSessionAsync(pair.Key, pair.Value, withWork: true, cancellationToken)));
-    }
-
-    // Has the threads of a project take up its instructions as they are now (AgentProjectInstructions), from their next turns
-    // on. Agents read them as a session starts.
-    public void ReloadInstructions(string projectPath)
-    {
-        string path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(projectPath));
-        foreach (Session session in _sessions.Values.Where(session => IsSamePath(session.ProjectPath, path)))
-            session.HasOldInstructions = true;
     }
 
     // Closes one thread's session so, once its running turn has ended.

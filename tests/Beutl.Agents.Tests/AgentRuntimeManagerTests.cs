@@ -415,7 +415,7 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
-    public async Task InstructionsThatWereSavedAreReadWithTheNextTurn()
+    public async Task ASessionStartsAnewOnceTheInstructionsOfItsProjectHaveChanged()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-instructions-");
         string? sessionId = "saved-id";
@@ -434,13 +434,14 @@ public sealed class AgentRuntimeManagerTests
             await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
             var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
             string project = Path.Combine(directory.FullName, "project.beutl");
+            void Write(string file, string text) => File.WriteAllText(Path.Combine(directory.FullName, file), text);
+            Write("AGENTS.md", "Titles are white");
             var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.FullAccess);
             await RunTurnAsync(runtime, project, thread.Id, provider, "one", []);
-            runtime.ReloadInstructions(Path.Combine(directory.FullName, "other.beutl"));
             await RunTurnAsync(runtime, project, thread.Id, provider, "two", []);
             Assert.That(bridge.Closed, Is.Empty);
 
-            runtime.ReloadInstructions(project);
+            Write("AGENTS.md", "Titles are black");
             await RunTurnAsync(runtime, project, thread.Id, provider, "three", []);
             Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id }));
             Assert.That(bridge.LastOpen!.ExternalSessionId, Is.EqualTo("saved-id"));
@@ -449,7 +450,7 @@ public sealed class AgentRuntimeManagerTests
             void Work(params AgentBackgroundCall[] running)
                 => bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
             Work(new AgentBackgroundCall(Guid.NewGuid(), "render"));
-            runtime.ReloadInstructions(project);
+            Write("CLAUDE.md", "@AGENTS.md");
             await RunTurnAsync(runtime, project, thread.Id, provider, "four", []);
             Assert.That(bridge.Closed, Has.Count.EqualTo(1));
             Work();
@@ -463,7 +464,7 @@ public sealed class AgentRuntimeManagerTests
             var acp = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
             var other = await runtime.CreateThreadAsync(project, acp, "Cut", AgentPermissionMode.FullAccess);
             await RunTurnAsync(runtime, project, other.Id, acp, "one", []);
-            runtime.ReloadInstructions(project);
+            Write("AGENTS.md", "Titles are red");
             await RunTurnAsync(runtime, project, other.Id, acp, "two", []);
             Assert.That(bridge.Closed, Has.Count.EqualTo(2));
         }

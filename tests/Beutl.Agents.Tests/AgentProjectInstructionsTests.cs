@@ -134,6 +134,29 @@ public sealed class AgentProjectInstructionsTests
         Assert.That((await AgentProjectInstructions.LoadAsync(Project)).IsHiddenFromClaudeCode, Is.False);
     }
 
+    // As PowerShell 5 writes it with >.
+    [Test]
+    public async Task The_import_is_written_in_the_encoding_of_the_file()
+    {
+        string path = Path.Combine(Folder, "CLAUDE.md");
+        File.WriteAllText(path, "Use Japanese\r\n", Encoding.Unicode);
+        await (await AgentProjectInstructions.LoadAsync(Project)).SaveAsync("- One", importIntoClaudeFile: true);
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(
+            Encoding.Unicode.GetPreamble().Concat(Encoding.Unicode.GetBytes("Use Japanese\r\n\r\n@AGENTS.md\r\n"))));
+    }
+
+    [Test]
+    public async Task Nothing_changes_when_the_import_fails()
+    {
+        Write("AGENTS.md", "- One\n");
+        // A folder in place of the file cannot be written to on any system, whoever tries.
+        Directory.CreateDirectory(Path.Combine(Folder, "CLAUDE.md"));
+        AgentProjectInstructions instructions = await AgentProjectInstructions.LoadAsync(Project);
+        Assert.That(async () => await instructions.SaveAsync("- Two", importIntoClaudeFile: true),
+            Throws.InstanceOf<UnauthorizedAccessException>().Or.InstanceOf<IOException>());
+        Assert.That(File.ReadAllText(Path.Combine(Folder, "AGENTS.md")), Is.EqualTo("- One\n"));
+    }
+
     private void Write(string path, string text)
     {
         path = Path.GetFullPath(path, Folder);

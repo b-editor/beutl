@@ -11,7 +11,7 @@ internal sealed partial class AgentTabViewModel
         try
         {
             SetError(null);
-            return new(await AgentProjectInstructions.LoadAsync(_projectPath, ct), () => _host.Runtime.ReloadInstructions(_projectPath));
+            return new(await AgentProjectInstructions.LoadAsync(_projectPath, ct));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

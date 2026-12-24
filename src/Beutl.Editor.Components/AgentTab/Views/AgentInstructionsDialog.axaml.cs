@@ -35,12 +35,15 @@ internal sealed partial class AgentInstructionsDialog : LargeContentDialog
     {
         base.OnPrimaryButtonClick(args);
         var deferral = args.GetDeferral();
+        // What is typed meanwhile would be lost.
+        Editor.IsReadOnly = true;
         try
         {
             args.Cancel = ViewModel is not { CanSave: true } viewModel || !await viewModel.SaveAsync();
         }
         finally
         {
+            Editor.IsReadOnly = false;
             deferral.Complete();
         }
     }

@@ -1,5 +1,7 @@
-﻿using System.Text;
+﻿using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
+using Beutl.IO;
 
 namespace Beutl.Agents;
 
@@ -50,24 +52,39 @@ public sealed partial class AgentProjectInstructions
     public Task SaveAsync(string text, bool importIntoClaudeFile)
         => Task.Run(() =>
         {
+            // First, so that nothing has changed when it fails.
+            if (importIntoClaudeFile)
+                ImportIntoClaudeFile();
             string newLine = _content.AsSpan().IndexOf("\r\n"u8) >= 0 ? "\r\n" : "\n";
             text = text.TrimEnd();
             if (text.Length > 0)
                 text = text.ReplaceLineEndings(newLine) + newLine;
             byte[] content = [.. HasPreamble(_content) ? Encoding.UTF8.Preamble : [], .. s_encoding.GetBytes(text)];
-            File.WriteAllBytes(FilePath, content);
+            using var staged = new StagedOutputFile(FilePath);
+            File.WriteAllBytes(staged.TemporaryPath, content);
+            staged.Commit(CancellationToken.None);
             _content = content;
-            if (importIntoClaudeFile)
-                ImportIntoClaudeFile();
         });
+
+    // Differs once someone, be it the user or an agent, has changed what agents read in the folder as a session starts.
+    internal static string GetVersion(string folder)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{ReadIfAny(Path.Combine(folder, FileName))}\0{ReadIfAny(Path.Combine(folder, ClaudeFileName))}")));
 
     private void ImportIntoClaudeFile()
     {
         string path = Path.Combine(_folder, ClaudeFileName);
-        string text = File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        string text = string.Empty;
+        Encoding encoding = s_encoding;
+        if (File.Exists(path))
+        {
+            using var reader = new StreamReader(path, encoding, detectEncodingFromByteOrderMarks: true);
+            text = reader.ReadToEnd();
+            encoding = reader.CurrentEncoding;
+        }
         string newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         string gap = text.Length == 0 ? string.Empty : text.EndsWith('\n') ? newLine : newLine + newLine;
-        File.AppendAllText(path, $"{gap}@{FileName}{newLine}");
+        File.AppendAllText(path, $"{gap}@{FileName}{newLine}", encoding);
     }
 
     private static byte[]? Read(string path) => File.Exists(path) ? File.ReadAllBytes(path) : null;
