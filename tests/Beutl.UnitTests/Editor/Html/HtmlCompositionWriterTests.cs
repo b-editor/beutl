@@ -148,8 +148,8 @@ public sealed class HtmlCompositionWriterTests
         Assert.That(read.Clips.Single(c => c.Id == "next").Start, Is.EqualTo(3.5).Within(1e-9));
     }
 
-    // The start of "b" is measured from a clip that is gone, that of "c" from "b", those of "d" and "e" from each other, and that of "f" from a clip
-    // that has no length.
+    // The start of "b" is measured from a clip that is gone, that of "c" from "b", those of "d" and "e" from each other, that of "f" from a clip that
+    // has no length, and that of "g" from a video that is away and is measured from a clip that is gone.
     private const string Lost = """
         <div data-composition-id="c" data-duration="20">
           <div id="b" data-start="gone + 1" data-duration="2"></div>
@@ -158,6 +158,8 @@ public sealed class HtmlCompositionWriterTests
           <div id="e" data-start="d - 1" data-duration="2"></div>
           <div id="open" data-start="0"></div>
           <div id="f" data-start="open + 2" data-duration="2"></div>
+          <video id="v" src="away.mp4" data-start="gone"></video>
+          <div id="g" data-start="v + 1" data-duration="2"></div>
         </div>
         """;
 
@@ -165,6 +167,7 @@ public sealed class HtmlCompositionWriterTests
     [TestCase("c", "b")]
     [TestCase("e", "d - 1")]
     [TestCase("f", "open + 2")]
+    [TestCase("g", "v + 1")]
     public void Moving_a_clip_whose_start_leads_to_no_time_writes_the_seconds(string id, string start)
         => AssertOnlyChange(
             Lost, Apply(Lost, new HtmlClipEdit(id) { Start = 6.5 }), $"id=\"{id}\" data-start=\"{start}\"", $"id=\"{id}\" data-start=\"6.5\"");
@@ -177,6 +180,14 @@ public sealed class HtmlCompositionWriterTests
 
         double StartOf(string id) => HtmlCompositionReader.Read(after).Clips.Single(c => c.Id == id).Start;
         Assert.That((StartOf(first), StartOf(second)), Is.EqualTo((3.0, 7.0)));
+    }
+
+    [Test]
+    public void A_clip_goes_on_following_one_that_is_given_a_length_by_the_same_edit()
+    {
+        string after = Apply(Lost, new HtmlClipEdit("open") { Duration = 4 }, new HtmlClipEdit("f") { Start = 7 });
+
+        Assert.That(after, Does.Contain("id=\"open\" data-start=\"0\" data-duration=\"4\"").And.Contain("id=\"f\" data-start=\"open + 3\""));
     }
 
     [TestCase("b")]

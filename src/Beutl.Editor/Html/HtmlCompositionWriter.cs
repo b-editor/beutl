@@ -76,6 +76,7 @@ internal static class HtmlCompositionWriter
         }
 
         Dictionary<string, double?> effectiveStarts = ResolveWith(composition, editsById);
+        HashSet<string> followers = FindFollowers(composition, editsById);
 
         foreach (HtmlClipEdit edit in edits)
         {
@@ -86,7 +87,7 @@ internal static class HtmlCompositionWriter
                 continue;
             }
 
-            EditTiming(patches, composition, effectiveStarts, editsById, info, element, edit, problems);
+            EditTiming(patches, composition, effectiveStarts, followers, editsById, info, element, edit, problems);
             if (edit.TrackIndex is { } track && (info.TrackIndex != track || !element.Has("data-track-index")))
             {
                 patches.SetAttribute(element, "data-track-index", track.ToString(CultureInfo.InvariantCulture));
@@ -144,10 +145,24 @@ internal static class HtmlCompositionWriter
         return HtmlCompositionReader.ResolveStarts(inputs, []);
     }
 
+    // The clips whose start can be measured from the one that it names, once the edits are made and the length of every video and sound is known, whose
+    // file can be away for now. A start that leads to a clip that is gone, or back to the clip itself, never can.
+    private static HashSet<string> FindFollowers(HtmlComposition composition, Dictionary<string, HtmlClipEdit> edits)
+    {
+        IEnumerable<HtmlCompositionReader.StartInput> inputs = composition.Clips.Select(clip => new HtmlCompositionReader.StartInput(
+            clip.Id,
+            clip.ReferenceId is not null || clip.IsStartResolved,
+            clip.ReferenceId,
+            Value: 0,
+            edits.GetValueOrDefault(clip.Id)?.Duration ?? clip.Duration ?? (clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? 0 : null)));
+        return [.. HtmlCompositionReader.ResolveStarts([.. inputs], []).Where(start => start.Value is not null).Select(start => start.Key)];
+    }
+
     private static void EditTiming(
         PatchSet patches,
         HtmlComposition composition,
         Dictionary<string, double?> effectiveStarts,
+        HashSet<string> followers,
         Dictionary<string, HtmlClipEdit> edits,
         HtmlClipInfo info,
         HtmlElement element,
@@ -156,8 +171,8 @@ internal static class HtmlCompositionWriter
     {
         if (edit.Start is { } start)
         {
-            // A start that leads to a clip that is gone, or back to the clip itself, gives way to the seconds: nothing else can say where the clip is.
-            if (info.ReferenceId is { } reference && (info.IsStartResolved || AwaitsLength(composition, info)))
+            // A name that leads nowhere gives way to the seconds, as nothing else can say where the clip is.
+            if (info.ReferenceId is { } reference && followers.Contains(info.Id))
             {
                 HtmlClipInfo? followed = composition.Clips.FirstOrDefault(c => c.Id == reference);
                 double? followedDuration = followed is null ? null : edits.GetValueOrDefault(reference)?.Duration ?? followed.Duration;
@@ -184,23 +199,6 @@ internal static class HtmlCompositionWriter
         {
             patches.SetAttribute(element, "data-duration", FormatSeconds(Math.Max(0, duration)));
         }
-    }
-
-    // Whether the start of the clip waits for the length of a video or a sound that it follows, whose file can be away for now.
-    private static bool AwaitsLength(HtmlComposition composition, HtmlClipInfo clip)
-    {
-        var followed = new HashSet<string>(StringComparer.Ordinal);
-        while (clip.ReferenceId is { } reference && followed.Add(reference) && composition.Clips.FirstOrDefault(c => c.Id == reference) is { } next)
-        {
-            if (next.Duration is null)
-            {
-                return next.Kind is HtmlClipKind.Video or HtmlClipKind.Audio;
-            }
-
-            clip = next;
-        }
-
-        return false;
     }
 
     private static void SetZIndex(PatchSet patches, HtmlStyles styles, HtmlElement element, int z)
