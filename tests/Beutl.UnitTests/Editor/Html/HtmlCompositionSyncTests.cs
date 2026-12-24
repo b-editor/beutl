@@ -1069,6 +1069,7 @@ public sealed class HtmlCompositionSyncTests
     // 100 by 50 at (60, 30), and the first of them at half its opacity.
     private const string SmallPhoto = "photo.png: 250 x 250 % at (-530, -305), opacity 50";
     private const string LargePhoto = "b.png: 50 x 25 % at (-530, -305), opacity 100";
+    private const string ExistingVideo = """<video id="photo" src="photo.png" data-start="0" data-duration="2" data-track-index="4"></video>""";
 
     private SourceImage PhotoImage => At("photo").Objects.OfType<SourceImage>().Single();
 
@@ -1114,6 +1115,16 @@ public sealed class HtmlCompositionSyncTests
     {
         _sync!.PrepareAll();
         _sync.Reconcile(_file);
+    }
+
+    // Takes the image out of the file, and reads the changes that its element left behind.
+    private HtmlCompositionChanges RemovePhoto(string source = "photo.png") => TakeOut(ExistingImage.Replace("photo.png", source));
+
+    private HtmlCompositionChanges TakeOut(string markup)
+    {
+        File.WriteAllText(_file, Edit(Text, markup, string.Empty));
+        _sync!.PrepareAll();
+        return _sync.Reconcile(_file);
     }
 
     [Test]
@@ -1191,6 +1202,162 @@ public sealed class HtmlCompositionSyncTests
         ReadPhoto();
 
         Assert.That(Photo, Is.EqualTo(SmallPhoto.Replace("opacity 50", "opacity 100")));
+    }
+
+    [Test]
+    public void A_picture_left_as_the_page_laid_it_out_takes_nothing_with_it_when_it_leaves([Values] bool gained, [Values] bool reopened)
+    {
+        AddPhoto(gained: gained);
+        if (reopened)
+        {
+            SaveAndReload();
+            Follow();
+        }
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Removed, Does.Contain("photo"));
+            Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("photo"));
+            Assert.That(changes.LostAdditions, Is.Empty);
+        }
+    }
+
+    [Test]
+    public void A_picture_laid_out_again_for_another_file_takes_nothing_with_it_when_it_leaves()
+    {
+        AddPhoto();
+        RenamePhoto("photo.png", "b.png");
+        ReadPhoto();
+        Assert.That(Photo, Is.EqualTo(LargePhoto));
+
+        HtmlCompositionChanges changes = RemovePhoto("b.png");
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("photo"));
+            Assert.That(changes.LostAdditions, Is.Empty);
+        }
+    }
+
+    [TestCaseSource(nameof(WhatAPersonMakesOfATransform))]
+    public void What_a_person_made_of_the_transform_of_a_picture_is_named_when_the_picture_leaves(Action<TransformGroup> change)
+    {
+        AddPhoto();
+        change((TransformGroup)PhotoImage.Transform.Value!);
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        Assert.That(changes.LostAdditions.Single().Additions, Is.EqualTo(new[] { "SourceImage.Transform" }));
+    }
+
+    [Test]
+    public void An_emptied_transform_of_a_picture_is_named_when_the_picture_leaves()
+    {
+        AddPhoto();
+        ((TransformGroup)PhotoImage.Transform.Value!).Children.Clear();
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        Assert.That(changes.LostAdditions.Single().Additions, Is.EqualTo(new[] { "SourceImage.Transform" }));
+    }
+
+    [Test]
+    public void A_picture_with_no_transform_is_named_when_it_leaves()
+    {
+        AddPhoto();
+        PhotoImage.Transform.Value = null;
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        Assert.That(changes.LostAdditions.Single().Additions, Is.EqualTo(new[] { "SourceImage.Transform" }));
+    }
+
+    [TestCase(70f)]
+    [TestCase(100f)]
+    public void An_opacity_a_person_gave_a_picture_is_named_when_the_picture_leaves(float opacity)
+    {
+        AddPhoto();
+        PhotoImage.Opacity.Value = opacity;
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        Assert.That(changes.LostAdditions.Single().Additions, Is.EqualTo(new[] { "SourceImage.Opacity" }));
+    }
+
+    [Test]
+    public void Keyframes_a_person_gave_the_opacity_of_a_picture_are_named_when_the_picture_leaves()
+    {
+        AddPhoto();
+        var animation = new KeyFrameAnimation<float>();
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.Zero }, Value = { Value = 50f } }, out _);
+        animation.KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1) }, Value = { Value = 0f } }, out _);
+        PhotoImage.Opacity.SetKeyFrameAnimation(animation);
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        string[] additions = [.. changes.LostAdditions.Single().Additions];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(additions, Does.Contain("SourceImage.Animations"));
+            Assert.That(additions, Does.Not.Contain("SourceImage.Transform"));
+        }
+    }
+
+    [Test]
+    public void Another_property_a_person_gave_a_picture_is_named_without_the_layout_when_the_picture_leaves([Values] bool blend)
+    {
+        AddPhoto();
+        string key;
+        if (blend)
+        {
+            PhotoImage.BlendMode.Value = BlendMode.Multiply;
+            key = "SourceImage.BlendMode";
+        }
+        else
+        {
+            ((FilterEffectGroup)PhotoImage.FilterEffect.Value!).Children.Add(new Blur());
+            key = "SourceImage.FilterEffect";
+        }
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        string[] additions = [.. changes.LostAdditions.Single().Additions];
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(additions, Does.Contain(key));
+            Assert.That(additions, Does.Not.Contain("SourceImage.Opacity"));
+            Assert.That(additions, Does.Not.Contain("SourceImage.Transform"));
+        }
+    }
+
+    [Test]
+    public void A_tie_that_keeps_no_layout_leaves_the_layout_of_the_picture_to_be_named()
+    {
+        AddPhoto();
+        HtmlClip tie = HtmlCompositionElements.FindTie(At("photo"))!;
+        tie.Opacity.Value = 100f;
+        tie.Transform.Value = new TransformGroup();
+
+        HtmlCompositionChanges changes = RemovePhoto();
+
+        Assert.That(changes.LostAdditions.Single().Additions, Is.EqualTo(new[] { "SourceImage.Transform", "SourceImage.Opacity" }));
+    }
+
+    [Test]
+    public void A_video_left_as_the_page_laid_it_out_takes_nothing_with_it_when_it_leaves()
+    {
+        AddPhoto(Composition.Replace("</div>", ExistingVideo + "</div>"));
+        Assert.That(At("photo").Objects.OfType<SourceVideo>().Single().Opacity.Value, Is.EqualTo(50f).Within(0.01));
+
+        HtmlCompositionChanges changes = TakeOut(ExistingVideo);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children.Select(e => e.Name.Value), Does.Not.Contain("photo"));
+            Assert.That(changes.LostAdditions, Is.Empty);
+        }
     }
 
     [Test]

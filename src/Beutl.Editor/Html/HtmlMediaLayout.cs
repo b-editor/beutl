@@ -55,10 +55,8 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
     {
         ArgumentNullException.ThrowIfNull(picture);
         ArgumentNullException.ThrowIfNull(tie);
-        bool opacity = picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
-        bool transform = picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
-                         && tie.Transform.Value is TransformGroup kept
-                         && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
+        bool opacity = KeepsOpacity(picture, tie);
+        bool transform = KeepsTransform(picture, tie);
         if (opacity)
         {
             ApplyOpacityTo(picture);
@@ -73,6 +71,16 @@ internal sealed record HtmlMediaLayout(double Opacity, double M11, double M12, d
 
         return opacity || transform;
     }
+
+    /// <summary>Whether the opacity of <paramref name="picture"/> is still the one <paramref name="tie"/> keeps.</summary>
+    internal static bool KeepsOpacity(Drawable picture, HtmlClip tie)
+        => picture.Opacity.Expression is null && picture.Opacity.Value == tie.Opacity.Value;
+
+    /// <summary>Whether the transform of <paramref name="picture"/> is still the one <paramref name="tie"/> keeps.</summary>
+    internal static bool KeepsTransform(Drawable picture, HtmlClip tie)
+        => picture.Transform is { Expression: null, Value: TransformGroup { IsEnabled.Value: true } now }
+           && tie.Transform.Value is TransformGroup kept
+           && JsonNode.DeepEquals(ChildrenOf(now), ChildrenOf(kept));
 
     // With their keyframes, expressions and switches, so that any of a person's tells.
     private static JsonNode? ChildrenOf(TransformGroup group)

@@ -17,6 +17,7 @@ internal sealed partial class HtmlCompositionSync
     internal static string[] DescribeAdditions(Element element)
     {
         var additions = new List<string>();
+        HtmlClip? tie = HtmlCompositionElements.FindTie(element);
         int contentCount = 0;
         foreach (EngineObject obj in element.Objects)
         {
@@ -32,7 +33,7 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
-            additions.AddRange(DescribeProperties(obj));
+            additions.AddRange(DescribeProperties(obj, tie));
         }
 
         if (element.EnterTransition.Value is not null || element.ExitTransition.Value is not null)
@@ -53,7 +54,7 @@ internal sealed partial class HtmlCompositionSync
         return [.. additions];
     }
 
-    private static List<string> DescribeProperties(EngineObject obj)
+    private static List<string> DescribeProperties(EngineObject obj, HtmlClip? tie)
     {
         // What a clip is made with, and what the element gives the objects it holds (its time and layer): not additions.
         HashSet<string> own =
@@ -62,6 +63,7 @@ internal sealed partial class HtmlCompositionSync
             "Start", "Duration", "ZIndex",
         ];
         var found = new List<string>();
+        bool comparesLayoutWithTie = obj is SourceImage or SourceVideo && tie is not null;
         JsonObject json;
         JsonObject baseline;
         try
@@ -81,6 +83,29 @@ internal sealed partial class HtmlCompositionSync
             if (own.Contains(key))
             {
                 continue;
+            }
+
+            if (comparesLayoutWithTie)
+            {
+                if (key == nameof(Drawable.Opacity))
+                {
+                    if (!HtmlMediaLayout.KeepsOpacity((Drawable)obj, tie!))
+                    {
+                        found.Add($"{obj.GetType().Name}.{key}");
+                    }
+
+                    continue;
+                }
+
+                if (key == nameof(Drawable.Transform))
+                {
+                    if (!HtmlMediaLayout.KeepsTransform((Drawable)obj, tie!))
+                    {
+                        found.Add($"{obj.GetType().Name}.{key}");
+                    }
+
+                    continue;
+                }
             }
 
             // The ids of what an object holds are new for every object that is made, and are no change.
