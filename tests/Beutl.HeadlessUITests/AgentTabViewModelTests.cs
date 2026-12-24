@@ -95,6 +95,31 @@ public sealed class AgentTabViewModelTests
         });
     }
 
+    [AvaloniaTest]
+    public async Task APlanGoesAwayWithItsLastStep()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var viewModel = workspace.CreateWorkspace(workspace.Editor);
+        await viewModel.InitializeAsync();
+        var given = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        workspace.Bridge.Script = async (request, ct) =>
+        {
+            void Plan(params string[] steps) => workspace.Bridge.Emit(new AgentPlanUpdated(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow,
+                [.. steps.Select(step => new AgentPlanStep(step, AgentPlanStepStatus.Pending))]));
+            Plan();
+            Plan("Trim the intro", "Add the title");
+            await given.Task.WaitAsync(ct);
+            Plan();
+        };
+        viewModel.Prompt = "Make a teaser";
+        Task sending = viewModel.SendAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => viewModel.Timeline.OfType<AgentPlanItem>().Any());
+        Assert.That(viewModel.Timeline.OfType<AgentPlanItem>().Single().Steps, Has.Count.EqualTo(2));
+        given.SetResult();
+        await sending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.That(viewModel.Timeline.OfType<AgentPlanItem>(), Is.Empty);
+    }
+
     // The provider echoes a message once its session is open. What it echoes is the message that shows already.
     [AvaloniaTest]
     public async Task ShowsAMessageFromWhenItIsSent()

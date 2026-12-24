@@ -1,5 +1,6 @@
 import { type SDKMessage } from "@anthropic-ai/claude-agent-sdk/core";
-import { type AdapterHost, type BackgroundCall, type TimelineEvent, type Turn, contentOutputs, planStatus, record } from "./protocol.js";
+import { type ClaudeTodos, todoTools } from "./claudeTodos.js";
+import { type AdapterHost, type BackgroundCall, type TimelineEvent, type Turn, contentOutputs, record } from "./protocol.js";
 
 // The background tasks that work as a part of the turn: they use Beutl's tools and ask for approvals. A shell command runs by
 // itself, which includes a Monitor, and may never end, as a server.
@@ -46,17 +47,20 @@ export class ClaudeEvents {
     private readonly textBlocks = new Map<string, StreamedTextBlock[]>();
     private readonly calls = new Map<string, Call>();
     private readonly describedCalls = new Set<string>();
+    private readonly todoCalls = new Map<string, { tool: string; input?: Record<string, unknown> }>();
     private readonly tasks = new Map<string, string>();
     private readonly finishedTasks = new Set<string>();
     // The background tasks that the CLI last listed.
     private liveTasks = new Set<string>();
     hasRunningAgents = false;
 
-    constructor(private readonly host: AdapterHost, private readonly contextWindow: (model?: string) => number) {}
+    constructor(private readonly host: AdapterHost, private readonly todos: ClaudeTodos,
+        private readonly contextWindow: (model?: string) => number) {}
 
     beginTurn(turn: Turn, onManualCompact?: () => void): void {
         this.turn = turn;
         this.onManualCompact = onManualCompact;
+        this.todos.beginTurn();
     }
 
     // Forgets the turn's messages and calls, but for the commands that it leaves in the background.
@@ -73,6 +77,7 @@ export class ClaudeEvents {
             if (!kept.has(id)) this.calls.delete(id);
         }
         this.describedCalls.clear();
+        this.todoCalls.clear();
         this.finishedTasks.clear();
     }
 
@@ -153,6 +158,10 @@ export class ClaudeEvents {
                 if (block.type !== "tool_use" || this.describedCalls.has(block.id)) continue;
                 this.describedCalls.add(block.id);
                 const input = record(block.input);
+                if (todoTools.has(block.name)) {
+                    this.todoCalls.set(block.id, { tool: block.name, input });
+                    continue;
+                }
                 const role = typeof input?.subagent_type === "string" ? input.subagent_type : undefined;
                 const description = typeof input?.description === "string" ? input.description : undefined;
                 const subagent = agentCalls.has(block.name) ? { role, description } : undefined;
@@ -162,17 +171,17 @@ export class ClaudeEvents {
                 const callParent = parentToolCallId ?? task ?? this.calls.get(block.id)?.parentToolCallId;
                 this.describeCall(block.id, block.name, callParent, background, input?.run_in_background === true, subagent,
                     typeof input?.command === "string" ? input.command : description, block.input);
-                const todos = input?.todos;
-                if (!callParent && block.name === "TodoWrite" && Array.isArray(todos)) {
-                    this.turn?.emit({
-                        type: "planUpdated", steps: todos.flatMap(item =>
-                            typeof item?.content === "string" ? [{ text: item.content, status: planStatus(item.status) }] : []),
-                    });
-                }
             }
         } else if (message.type === "user" && Array.isArray(message.message.content)) {
             for (const block of message.message.content) {
                 if (block.type !== "tool_result") continue;
+                const todoCall = this.todoCalls.get(block.tool_use_id);
+                if (todoCall) {
+                    if (!block.is_error && this.todos.accept(todoCall.tool, message.parent_tool_use_id !== null, todoCall.input,
+                        record(message.tool_use_result)))
+                        this.turn?.emit({ type: "planUpdated", steps: this.todos.steps });
+                    continue;
+                }
                 const call = this.calls.get(block.tool_use_id);
                 const parentToolCallId = message.parent_tool_use_id ?? call?.parentToolCallId;
                 if (this.finishedTasks.has(block.tool_use_id)) continue;

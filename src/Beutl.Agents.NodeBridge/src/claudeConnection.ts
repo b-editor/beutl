@@ -1,6 +1,7 @@
 import { USAGE_LIMIT_ERROR_PREFIXES, type Query, type SDKMessage, type SDKRateLimitInfo, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk/core";
 import { randomUUID } from "node:crypto";
 import { ClaudeEvents, claudeTokenUsage, fallbackContextWindow } from "./claudeEvents.js";
+import { type ClaudeTodos } from "./claudeTodos.js";
 import { type ProviderProcess } from "./process.js";
 import { type AdapterHost, type BackgroundStopResult, type Turn, type TurnResult, type TurnUsage, errorMessage, withTimeout } from "./protocol.js";
 
@@ -16,6 +17,7 @@ const goOnDelay = 1000;
 export interface ClaudeConnectionOwner {
     readonly host: AdapterHost;
     readonly contextWindows: Map<string, number>;
+    readonly todos: ClaudeTodos;
     saveSession(id: string): void;
     saveEntry(id: string): void;
     sessionStarted(messages: Query, message: InitMessage): Promise<void>;
@@ -49,7 +51,7 @@ export class ClaudeConnection {
     private ended = false;
 
     constructor(private readonly owner: ClaudeConnectionOwner, start: (connection: ClaudeConnection) => Query) {
-        this.events = new ClaudeEvents(owner.host, model => this.contextWindow(model));
+        this.events = new ClaudeEvents(owner.host, owner.todos, model => this.contextWindow(model));
         this.messages = start(this);
         void this.read();
     }

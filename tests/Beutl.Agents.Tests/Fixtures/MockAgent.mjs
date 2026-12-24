@@ -443,6 +443,44 @@ function claudeTaskEnds(id, status, summary) {
 const claudeSays = (id, text) => claudeMessage("assistant", { parent_tool_use_id: null, message: { id, role: "assistant", content: [{ type: "text", text }] } });
 const claudeResult = value => claudeMessage("result", { subtype: "success", is_error: false, result: "done", num_turns: 1, ...value });
 
+// Changes the CLI's list of what is to do. What a subagent's call has done comes without an output.
+let claudeTodoCalls = 0;
+function claudeTodo(name, input, output, subagent = null) {
+    const id = `todo-${claudeTodoCalls++}`;
+    claudeMessage("assistant", { parent_tool_use_id: subagent, message: { id: "message-" + id, role: "assistant", content: [{ type: "tool_use", name, id, input }] } });
+    claudeMessage("user", { parent_tool_use_id: subagent, ...(!subagent && { tool_use_result: output }), message: { role: "user", content: [
+        { type: "tool_result", tool_use_id: id, content: "Done" }] } });
+}
+
+const claudePlans = {
+    "plan the teaser"() {
+        claudeTodo("TaskCreate", { subject: "Cut the clips", description: "" }, { task: { id: "1", subject: "Cut the clips" } });
+        claudeTodo("TaskCreate", { subject: "Add the title", description: "" }, { task: { id: "2", subject: "Add the title" } });
+        claudeTodo("TaskUpdate", { taskId: "1", status: "in_progress" }, { success: true, taskId: "1", updatedFields: ["status"] });
+        claudeTodo("TaskUpdate", { taskId: "9", status: "completed" }, { success: false, taskId: "9", updatedFields: [], error: "Task not found" });
+        claudeTodo("TodoWrite", { todos: [{ content: "Watch the clips", status: "pending" }] }, undefined, "editor-call");
+        claudeTodo("TaskCreate", { subject: "Watch the clips", description: "" }, undefined, "editor-call");
+        claudeTodo("TaskUpdate", { task_id: "1", status: "completed" }, undefined, "editor-call");
+        claudeTodo("TaskUpdate", { taskId: "2", subject: "Add the title and the date" }, { success: true, taskId: "2", updatedFields: ["subject"] });
+    },
+    "go on with the teaser"() {
+        claudeTodo("TaskGet", { taskId: "2" }, { task: { id: "2", subject: "Add the title and the date", description: "", status: "pending" } });
+        claudeTodo("TaskUpdate", { taskId: "2", status: "completed" }, { success: true, taskId: "2", updatedFields: ["status"] });
+    },
+    "plan the trailer"() {
+        claudeTodo("TaskCreate", { subject: "Pick the music", description: "" }, { task: { id: "4", subject: "Pick the music" } });
+        claudeTodo("TaskList", {}, { tasks: [
+            { id: "1", subject: "Cut the clips", status: "completed" }, { id: "2", subject: "Add the title and the date", status: "completed" },
+            { id: "3", subject: "Watch the clips", status: "in_progress" }, { id: "4", subject: "Pick the music", status: "pending" }] });
+        claudeTodo("TaskUpdate", { taskId: "3", status: "deleted" }, { success: true, taskId: "3", updatedFields: ["deleted"] });
+        claudeTodo("TaskUpdate", { taskId: "4", status: "deleted" }, { success: true, taskId: "4", updatedFields: ["deleted"] });
+    },
+    // What it has instead with CLAUDE_CODE_ENABLE_TASKS=0.
+    "plan the credits"() {
+        claudeTodo("TodoWrite", { todos: [{ content: "List the names", status: "completed" }, { content: "Let them roll", status: "in_progress" }] });
+    },
+};
+
 // The CLI starts a turn by itself when a task has ended, and edits the scene in it. A message waits until that turn is over.
 let claudeBusy = false;
 const claudeQueued = [];
@@ -541,6 +579,7 @@ function claude(frame) {
         assert.ok(args.includes("--strict-mcp-config"));
         assert.match(args.join(" "), /--setting-sources[ =]user,project/);
         assert.ok(process.env.CLAUDE_CONFIG_DIR);
+        assert.ok(process.env.CLAUDE_CODE_ENABLE_TODO_TOOLS);
         claudePreToolHook = request.hooks?.PreToolUse?.[0]?.hookCallbackIds?.[0];
         const resume = args.find(arg => arg.startsWith("--resume="));
         const forkedAt = args.find(arg => arg.startsWith("--resume-session-at="))?.split("=")[1];
@@ -605,6 +644,16 @@ function claude(frame) {
             claudeMessage("assistant", { parent_tool_use_id: null, error: "rate_limit", message: { id: "message-limit", role: "assistant",
                 model: "<synthetic>", content: [{ type: "text", text }] } });
             claudeMessage("result", { subtype: "success", is_error: true, api_error_status: 429, result: text, user_message_uuids: [frame.uuid] });
+            return;
+        }
+        if (Object.hasOwn(claudePlans, content)) {
+            claudePlans[content]();
+            claudeMessage("control_request", { request_id: "mock-todo-hook", request: {
+                subtype: "hook_callback", callback_id: claudePreToolHook, tool_use_id: "next-todo", input: {
+                    hook_event_name: "PreToolUse", tool_name: "TaskUpdate", tool_input: {}, tool_use_id: "next-todo",
+                    cwd: process.cwd(), session_id: claudeSession, transcript_path: "mock-transcript.jsonl",
+                },
+            } });
             return;
         }
         if (content === "leave a command running") {
@@ -756,6 +805,11 @@ function claude(frame) {
                 modelUsage: { "claude-opus-test": { inputTokens: 2000, outputTokens: 900 } } });
             claudeBusy = false;
             for (const queued of claudeQueued.splice(0)) claude(queued);
+            return;
+        }
+        if (frame.response.request_id === "mock-todo-hook") {
+            mark("claude todo, hook=" + (frame.response.response.hookSpecificOutput?.permissionDecision ?? "none"));
+            claudeResult();
             return;
         }
         if (frame.response.request_id === "mock-question-hook") {
