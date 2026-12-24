@@ -59,6 +59,7 @@ export class CodexAdapter implements Adapter {
     private skills?: Promise<CodexSkill[]>;
     private mode: PermissionMode;
     private readonly events = new CodexEvents();
+    private summary?: Promise<string | undefined>;
 
     constructor(private readonly host: AdapterHost) {
         this.mode = host.options.permissionMode;
@@ -71,6 +72,7 @@ export class CodexAdapter implements Adapter {
     async open(): Promise<void> {
         const options = this.host.options;
         const rpc = await this.startServer();
+        this.summary = this.chooseSummary(rpc);
         const policy = this.policy();
         const params = { cwd: options.workingDirectory, model: options.model, sandbox: policy.sandbox, approvalPolicy: policy.approvalPolicy };
         // An older one ignores where to branch off, and would go on with the turns that were taken out. Beutl takes this for a
@@ -200,7 +202,7 @@ export class CodexAdapter implements Adapter {
         if (!rpc || !threadId) throw new Error("Codex thread is closed.");
         const { approvalPolicy, sandboxPolicy } = this.policy();
         const result = await this.runCore(turn, async () => {
-            const input = await this.createInput(turn, rpc);
+            const [input, summary] = await Promise.all([this.createInput(turn, rpc), this.summary]);
             turn.signal.throwIfAborted();
             return rpc.request("turn/start", {
                 threadId,
@@ -208,14 +210,30 @@ export class CodexAdapter implements Adapter {
                 input,
                 model: this.host.options.model,
                 effort: this.host.options.reasoningEffort,
+                summary,
                 approvalPolicy,
                 sandboxPolicy,
             });
         });
+        // The thread keeps what it was last told, so leaving the summary out would not end it.
+        if (result.status === "failed" && /reasoning.summar/i.test(result.error ?? "")) this.summary = Promise.resolve("none");
         const published = this.publishLimits();
         // Beutl then knows when the limit resets as it tells of the failure.
         if (result.status === "failed" && result.isUsageLimit) await published;
         return result;
+    }
+
+    // Current models say nothing of what they think about unless they are asked to. A setting of the user's own comes first. An
+    // API key can be refused a summary, and the turn with it, until its organization is verified.
+    private async chooseSummary(rpc: CodexRpc): Promise<string | undefined> {
+        try {
+            const [{ config }, { account }] = await withTimeout(Promise.all([
+                rpc.request("config/read", { cwd: this.host.options.workingDirectory }), rpc.request("account/read", { refreshToken: false }),
+            ]), 3000, "Codex did not report its settings.");
+            return config.model_reasoning_summary ?? (account?.type === "chatgpt" ? "auto" : undefined);
+        } catch {
+            return undefined;
+        }
     }
 
     private async publishLimits(): Promise<void> {
@@ -243,7 +261,7 @@ export class CodexAdapter implements Adapter {
 
     private async runCore(turn: Turn, start: () => Promise<{ turn: CodexTurn } | undefined>): Promise<TurnResult> {
         const active: ActiveCodexTurn = this.active = { turn, started: Promise.resolve().then(start), finished: Promise.withResolvers<TurnResult>(),
-            childThreads: new Map(), collabParents: new Map(), startedCollab: new Set() };
+            childThreads: new Map(), collabParents: new Map(), startedCollab: new Set(), reasoned: new Set() };
         try {
             const identify = active.started.then(response => { active.externalId ??= response?.turn.id; });
             const [, result] = await Promise.all([identify, active.finished.promise]);

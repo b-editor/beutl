@@ -556,6 +556,9 @@
   <data name="ThinkingForSeconds" xml:space="preserve">
     <value>Đang suy nghĩ… {0:0} giây</value>
   </data>
+  <data name="ThinkingAboutForSeconds" xml:space="preserve">
+    <value>{0}… {1:0} giây</value>
+  </data>
   <data name="ThoughtForSeconds" xml:space="preserve">
     <value>Đã suy nghĩ {0:0.#} giây</value>
   </data>

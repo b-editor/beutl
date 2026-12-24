@@ -94,7 +94,7 @@ internal sealed partial class AgentThreadTimeline
 
     private void NotifyPhase() => Notify(nameof(LiveStatus), nameof(LiveStatusIcon), nameof(IsCompacting));
 
-    private void RecordReasoning(AgentReasoningDelta entry, AgentToolItem? parent)
+    private AgentReasoningItem RecordReasoning(AgentReasoningDelta entry, AgentToolItem? parent)
     {
         if (parent is null)
             ChangePhase(entry, AgentTurnPhase.Thinking);
@@ -106,6 +106,7 @@ internal sealed partial class AgentThreadTimeline
             (parent?.Children ?? _timeline).Add(item);
         }
         item.Text += entry.Text;
+        return item;
     }
 
     private void RecordResponse(AgentTimelineEvent entry, string? parentId)

@@ -171,7 +171,7 @@
                             <Border Margin="8,2,0,2" Padding="9,4" CornerRadius="{DynamicResource ControlCornerRadius}"
                                     Background="{DynamicResource ControlAltFillColorSecondaryBrush}">
                                 <ScrollViewer MaxHeight="260" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <SelectableTextBlock Text="{Binding Text}" Classes="agent-secondary" TextWrapping="Wrap" />
+                                    <SelectableTextBlock Text="{Binding PlainText}" Classes="agent-secondary" TextWrapping="Wrap" />
                                 </ScrollViewer>
                             </Border>
                         </Template>

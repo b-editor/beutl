@@ -267,6 +267,16 @@ function codex(frame) {
                 ] }] });
             }
             break;
+        case "config/read":
+            assert.equal(params.cwd, process.cwd());
+            reply(id, { config: { model_reasoning_summary: process.env.BEUTL_MOCK_CODEX_SUMMARY ?? null }, origins: {} });
+            break;
+        case "account/read":
+            if (process.env.BEUTL_MOCK_CODEX_ACCOUNT === "unsupported")
+                send({ id, error: { code: -32600, message: "Invalid request: unknown variant 'account/read'" } });
+            else
+                reply(id, { account: process.env.BEUTL_MOCK_CODEX_ACCOUNT ? { type: process.env.BEUTL_MOCK_CODEX_ACCOUNT } : null, requiresOpenaiAuth: true });
+            break;
         case "account/rateLimits/read": {
             if (!planUsed) {
                 send({ id, error: { code: -32600, message: "codex account authentication required to read rate limits" } });
@@ -308,6 +318,7 @@ function codex(frame) {
             assert.equal(params.input[0].type, "text");
             assert.deepEqual(params.input[0].text_elements, []);
             if (params.effort) mark("codex effort=" + params.effort);
+            mark("codex summary=" + (params.summary ?? "not asked for"));
             active = { turn: { id: "external-turn-" + ++turnNumber, status: "inProgress" } };
             notify("turn/started", { turn: active.turn });
             reply(id, { turn: active.turn });
@@ -345,6 +356,28 @@ function codex(frame) {
                 break;
             }
             if (captureMentionPrompt(params.input[0].text)) {
+                notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
+                break;
+            }
+            if (process.env.BEUTL_MOCK_CODEX_REFUSES_SUMMARY === "1" && params.summary !== "none") {
+                const error = { message: "Unsupported parameter: 'reasoning.summary' is not supported with this model." };
+                notify("turn/completed", { turn: { ...active.turn, status: "failed", error } });
+                break;
+            }
+            if (params.input[0].text === "think aloud") {
+                const think = (id, summary, isStreamed) => {
+                    notify("item/started", { item: { type: "reasoning", id, summary: [], content: [] } });
+                    if (isStreamed) summary.forEach((text, summaryIndex) => {
+                        notify("item/reasoning/summaryPartAdded", { itemId: id, summaryIndex });
+                        for (const delta of [text.slice(0, 7), text.slice(7)]) notify("item/reasoning/summaryTextDelta", { itemId: id, summaryIndex, delta });
+                    });
+                    notify("item/completed", { item: { type: "reasoning", id, summary, content: [] } });
+                };
+                think("rs_1", ["**Looking at the scene**", "**Choosing fonts**"], true);
+                think("rs_2", ["**Planning the edit**"], true);
+                think("rs_3", [], false);
+                think("rs_4", ["**Checking a frame**", "**Writing the reply**"], false);
+                notify("item/completed", { item: { type: "agentMessage", id: "message-item", text: "Done" } });
                 notify("turn/completed", { turn: { ...active.turn, status: "completed" } });
                 break;
             }

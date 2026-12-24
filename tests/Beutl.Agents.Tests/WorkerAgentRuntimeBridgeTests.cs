@@ -229,6 +229,52 @@ public sealed class WorkerAgentRuntimeBridgeTests
             .And.Contain("thread/resume").And.Contain("codex effort=max"));
     }
 
+    [TestCase("chatgpt", null, "auto")]
+    [TestCase("chatgpt", "none", "none")]
+    [TestCase("apiKey", "detailed", "detailed")]
+    // It may be refused a summary, which would end every turn.
+    [TestCase("apiKey", null, null)]
+    [TestCase("unsupported", null, null)]
+    public async Task CodexIsAskedWhatItThinksAboutAndTellsItPartByPart(string account, string? configured, string? asked)
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var timeline = Capture(bridge);
+        var session = Session(AgentProviderKind.Codex, "codex");
+        var environment = new Dictionary<string, string>(session.Environment!) { ["BEUTL_MOCK_CODEX_ACCOUNT"] = account };
+        if (configured is not null)
+            environment["BEUTL_MOCK_CODEX_SUMMARY"] = configured;
+        session = session with { Environment = environment };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        var result = await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token);
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(AgentTurnStatus.Completed), result.Error);
+            Assert.That(ReadMockLog(), Does.Contain("codex summary=" + (asked ?? "not asked for")));
+            Assert.That(string.Concat(timeline.OfType<AgentReasoningDelta>().Select(delta => delta.Text)), Is.EqualTo(
+                "**Looking at the scene**\n\n**Choosing fonts**\n\n**Planning the edit**\n\n**Checking a frame**\n\n**Writing the reply**\n\n"));
+        });
+    }
+
+    [Test]
+    public async Task CodexIsNotAskedAgainOnceItIsRefusedASummary()
+    {
+        await using var bridge = new WorkerAgentRuntimeBridge();
+        var session = Session(AgentProviderKind.Codex, "codex");
+        session = session with
+        {
+            Environment = new Dictionary<string, string>(session.Environment!)
+            {
+                ["BEUTL_MOCK_CODEX_ACCOUNT"] = "chatgpt",
+                ["BEUTL_MOCK_CODEX_REFUSES_SUMMARY"] = "1"
+            }
+        };
+        await bridge.OpenSessionAsync(session, _timeout.Token);
+        Assert.That((await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Failed));
+        Assert.That((await bridge.RunTurnAsync(Turn(session, "think aloud"), _timeout.Token)).Status, Is.EqualTo(AgentTurnStatus.Completed));
+        Assert.That(ReadMockLog().Where(line => line.StartsWith("codex summary", StringComparison.Ordinal)),
+            Is.EqualTo(new[] { "codex summary=auto", "codex summary=none" }));
+    }
+
     [Test]
     public async Task ManagerRunsTwoCodexThreadsConcurrentlyAndPersistsSteeredPrompts()
     {
