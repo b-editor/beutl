@@ -2056,6 +2056,114 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // The composition with one variable, and its default as the file writes it.
+    private static string WithVariable(string type, string value)
+        => Edit(
+            Composition,
+            """[{"id":"title","type":"string","default":"Hello"},{"id":"size","type":"number","default":48}]""",
+            $$"""[{"id":"it","type":"{{type}}","default":{{value}}}]""");
+
+    // The composition with that variable, which the file then declares in another way, as a step of history.
+    private HistoryHarness PlaceAndDeclareAnew(string before, string after)
+    {
+        File.WriteAllText(_file, before);
+        HtmlCompositionSync sync = Place();
+        var history = new HistoryHarness(_scene);
+        File.WriteAllText(_file, after);
+        sync.Reconcile(_file);
+        history.History.Commit();
+        return history;
+    }
+
+    [TestCase("string", "\"Hello\"", "\"Bonjour\"")]
+    [TestCase("number", "48", "64.5")]
+    [TestCase("boolean", "true", "false")]
+    [TestCase("color", "\"#ff0000\"", "\"#0000ff\"")]
+    public void Undo_and_redo_of_a_default_that_the_file_changed_are_written_to_the_file(string type, string before, string after)
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable(type, before), WithVariable(type, after));
+
+        history.History.Undo();
+        _sync!.Flush();
+        Assert.That(Text, Is.EqualTo(WithVariable(type, before)), "undo");
+        history.History.Redo();
+        _sync.Flush();
+        Assert.That(Text, Is.EqualTo(WithVariable(type, after)), "redo");
+    }
+
+    [Test]
+    public void A_default_that_the_file_changed_stays_undone_where_a_later_edit_of_the_variable_was_undone_right_before()
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(Composition, Edit(Composition, "\"default\":\"Hello\"", "\"default\":\"Bonjour\""));
+        TitleOf(At("film")).Value.Value = "Goodbye";
+        history.History.Commit();
+        _sync!.Flush();
+
+        history.History.Undo();
+        history.History.Undo();
+        _sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Composition));
+            Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hello"));
+        }
+    }
+
+    [Test]
+    public void A_picture_and_the_variable_that_names_its_file_have_the_same_file_after_everything_was_undone_at_once()
+    {
+        AddPhoto(BoundUnderATitle("""<img id="photo" data-var-src="picture" data-start="0" data-duration="10" data-track-index="1">"""));
+        using var history = new HistoryHarness(_scene);
+        HtmlTextVariable Picture() => (HtmlTextVariable)PageOf(At("film")).Variables.Single();
+        File.WriteAllText(_file, Edit(Text, "\"default\":\"photo.png\"", "\"default\":\"b.png\""));
+        ReadPhoto();
+        history.History.Commit();
+        foreach (string name in new[] { "c.png", "b.png" })
+        {
+            Picture().Value.Value = name;
+            history.History.Commit();
+            _sync!.Flush();
+            ReadPhoto();
+        }
+
+        while (history.History.CanUndo)
+        {
+            history.History.Undo();
+        }
+
+        _sync!.Flush();
+        ReadPhoto();
+
+        Assert.That((Picture().Value.Value, Photo), Is.EqualTo(("photo.png", SmallPhoto)));
+    }
+
+    [Test]
+    public void A_default_that_is_undone_and_done_again_before_a_write_stays_as_the_file_writes_it()
+    {
+        string blue = WithVariable("color", "\"Blue\"");
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable("color", "\"Red\""), blue);
+
+        history.History.Undo();
+        history.History.Redo();
+        _sync!.Flush();
+
+        Assert.That(Text, Is.EqualTo(blue));
+    }
+
+    [TestCase("string", "\"Hello\"", "number", "5")]
+    [TestCase("color", "\"#ff0000\"", "string", "\"Hello\"")]
+    public void Undo_of_a_variable_that_the_file_gave_another_type_writes_no_default_of_the_old_type(
+        string oldType, string before, string newType, string after)
+    {
+        using HistoryHarness history = PlaceAndDeclareAnew(WithVariable(oldType, before), WithVariable(newType, after));
+
+        history.History.Undo();
+        _sync!.Flush();
+
+        Assert.That(Text, Is.EqualTo(WithVariable(newType, after)));
+    }
+
     [Test]
     public void A_trim_of_a_copy_writes_no_length_to_the_file_even_where_the_length_of_its_clip_is_a_guess()
     {

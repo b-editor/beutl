@@ -6,6 +6,7 @@ using Beutl.Audio;
 using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.Media;
+using Beutl.Media.Html;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.Logging;
 
@@ -60,6 +61,24 @@ internal sealed partial class HtmlCompositionSync
         }
 
         _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+    }
+
+    // A default that the file changed is another variable in the place of the old one. Undo and redo swap the two again, which is an edit of the
+    // variable like any other: the file is given the value that came back, where it has another one, and nothing of the one that went.
+    private void MarkSwapped(Placement placement, Element owner, HtmlVariable[] gone, HtmlVariable[] back)
+    {
+        lock (_gate)
+        {
+            placement.DirtyVariables.RemoveAll(d => gone.Contains(d.Variable));
+        }
+
+        foreach (HtmlVariable variable in back)
+        {
+            if (placement.Defaults.TryGetValue(variable.Name.Value, out JsonElement written) && !Matches(variable, written))
+            {
+                MarkVariable(placement, variable, owner);
+            }
+        }
     }
 
     private void RunFlush()
@@ -196,7 +215,7 @@ internal sealed partial class HtmlCompositionSync
         var last = new Dictionary<string, HtmlVariable>(StringComparer.Ordinal);
         foreach (DirtyVariable edited in variables)
         {
-            if (following.Contains(edited.Owner) && IsWritable(edited.Variable))
+            if (following.Contains(edited.Owner) && IsWritable(edited.Variable) && !IsOfAnotherType(edited.Variable, plan.Variables))
             {
                 last[edited.Variable.Name.Value] = edited.Variable;
             }
@@ -646,6 +665,11 @@ internal sealed partial class HtmlCompositionSync
                 return false;
         }
     }
+
+    // Whether the file declares the variable as another type by now, for which this one has no value.
+    private static bool IsOfAnotherType(HtmlVariable variable, IReadOnlyList<HtmlVariableDeclaration> declarations)
+        => declarations.FirstOrDefault(d => d.Id == variable.Name.Value) is { } declaration
+            && HtmlClip.VariableTypeFor(declaration) != variable.GetType();
 
     private static bool IsPlain<T>(IExpressionProperty<T> property)
         => !property.HasExpression && property.GetKeyFrameAnimation() is null;
