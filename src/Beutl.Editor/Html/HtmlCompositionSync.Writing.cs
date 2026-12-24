@@ -451,16 +451,12 @@ internal sealed partial class HtmlCompositionSync
             if (clip.Kind != HtmlClipKind.Audio)
             {
                 (double Start, double End) file = ToSeconds(new TimeRange(item.Start, item.Length));
-                (double Start, double End) before = element is null ? file : ToSeconds(element.Range);
-                (double Start, double End) now = before;
-                if ((kinds & DirtyKinds.Timing) != 0)
+                (double Start, double End) now = element is null ? file : ToSeconds(element.Range);
+                (double Start, double End) before = (kinds & DirtyKinds.Timing) != 0 ? file : now;
+                if (Edit(clip.Id).Start is null && starts[clip.Id] is { } start)
                 {
-                    before = file;
-                }
-                else if (starts[clip.Id] is { } start)
-                {
-                    // It goes along with the clip that it follows, which was trimmed or moved in time.
-                    now = (before.Start + start - clip.Start, before.End + start - clip.Start);
+                    // The write gives it no start of its own: it goes along with the clip that it follows, where that is trimmed or moved in time.
+                    now = (now.Start + start - clip.Start, now.End + start - clip.Start);
                 }
 
                 pictures.Add(new HtmlStackedClip(

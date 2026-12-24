@@ -3018,8 +3018,10 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
-    [Test]
-    public void A_clip_that_is_carried_into_another_with_the_one_that_a_person_trims_stays_on_its_layer()
+    [TestCase(3)]
+    // Its own end is trimmed at the same moment.
+    [TestCase(3.5)]
+    public void A_clip_that_is_carried_into_another_with_the_one_that_a_person_trims_stays_on_its_layer(double length)
     {
         const string scenes = """
             <div id="root" data-composition-id="main" data-start="0" data-duration="10" data-width="640" data-height="360">
@@ -3033,13 +3035,16 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(Layers(), Is.EqualTo((2, 2, 3)));
 
         At("one").Length.Value = MediaTime.FromSeconds(4);
+        At("two").Length.Value = MediaTime.FromSeconds(length);
         sync.Flush();
 
+        string expected = Edit(Edit(scenes, "data-start=\"0\" data-duration=\"3\"", "data-start=\"0\" data-duration=\"4\""), "z-index: 1", "z-index: 0");
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(At("two").Range.End, Is.EqualTo(MediaTime.FromSeconds(7)), "it plays with the note now");
+            Assert.That(At("two").Range.End, Is.EqualTo(MediaTime.FromSeconds(4 + length)), "it plays with the note now");
             Assert.That(Layers(), Is.EqualTo((2, 2, 3)));
-            Assert.That(Text, Is.EqualTo(Edit(Edit(scenes, "data-start=\"0\" data-duration=\"3\"", "data-start=\"0\" data-duration=\"4\""), "z-index: 1", "z-index: 0")));
+            Assert.That(
+                Text, Is.EqualTo(Edit(expected, "data-start=\"one\" data-duration=\"3\"", FormattableString.Invariant($"data-start=\"one\" data-duration=\"{length}\""))));
         }
     }
 
