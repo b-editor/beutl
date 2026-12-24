@@ -169,6 +169,35 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task Undo_goes_back_through_what_an_agent_wrote_while_an_edit_waited_to_be_written()
+    {
+        EditViewModel editor = await OpenAsync("html-undo-meanwhile");
+        string[] Described() =>
+        [
+            .. editor.Scene.Children.Select(e =>
+                $"{e.Name.Value}: {e.Start.Value}, {((HtmlTextVariable)e.Objects.OfType<HtmlClip>().Single().Variables.Single()).Value.Value}").Order(),
+        ];
+        void Write(string before, string after) => File.WriteAllText(_file, File.ReadAllText(_file).Replace(before, after, StringComparison.Ordinal));
+        string[] start = Described();
+        int undoCount = editor.HistoryManager.UndoCount;
+        Write("\"Hello\"", "\"Hi\"");
+        await WaitUntilAsync(() => Described().All(e => e.EndsWith("Hi", StringComparison.Ordinal)));
+        Named(editor, "title").Start.Value = MediaTime.FromSeconds(1.5);
+        editor.HistoryManager.Commit();
+
+        Write("\"Hi\"", "\"Hey\"");
+        editor.HtmlCompositions!.Flush();
+        await WaitUntilAsync(() => Described().All(e => e.EndsWith("Hey", StringComparison.Ordinal)));
+        Assert.That(editor.HistoryManager.UndoCount - undoCount, Is.EqualTo(3), "each change of the file is a step, and so is the move");
+        while (editor.HistoryManager.UndoCount > undoCount)
+        {
+            editor.HistoryManager.Undo();
+        }
+
+        Assert.That(Described(), Is.EqualTo(start));
+    }
+
+    [AvaloniaTest]
     public async Task What_was_done_a_moment_before_the_scene_is_saved_is_written_to_the_html_by_the_save()
     {
         EditViewModel editor = await OpenAsync("html-save");

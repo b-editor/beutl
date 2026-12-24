@@ -2980,6 +2980,354 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(read, Is.True, "the file is read again though its text is the one that was read last");
     }
 
+    // ---------------------------------------------------------------- undo, where the file changes meanwhile
+
+    private string[] Described()
+        => [.. _scene.Children.Select(e => $"{e.Name.Value}: {e.Start.Value}, {e.Length.Value}, {TitleOf(e).Value.Value}").Order()];
+
+    private void Move(string name, double seconds, HistoryHarness history)
+    {
+        At(name).Start.Value = MediaTime.FromSeconds(seconds);
+        history.History.Commit();
+    }
+
+    private void Read(HistoryHarness history)
+    {
+        _sync!.Reconcile(_file);
+        history.History.Commit();
+    }
+
+    private void WriteAndRead(string before, string after, HistoryHarness history)
+    {
+        File.WriteAllText(_file, Text.Replace(before, after));
+        Read(history);
+    }
+
+    private static void UndoAll(HistoryHarness history)
+    {
+        while (history.History.CanUndo)
+        {
+            history.History.Undo();
+        }
+    }
+
+    // The scene without the composition, which is added while the sync follows it.
+    private HistoryHarness FollowAnEmptyScene(TimeSpan? writeDelay = null)
+    {
+        _sync = new HtmlCompositionSync(_scene, _host)
+        {
+            Watches = false,
+            WriteDelay = writeDelay ?? TimeSpan.FromHours(1),
+            ReadDelay = TimeSpan.FromHours(1),
+        };
+        _sync.Start();
+        return new HistoryHarness(_scene);
+    }
+
+    private void AddTheComposition(HistoryHarness history, HtmlCompositionImport? import = null)
+    {
+        HtmlCompositionImporter.Add(_scene, import ?? HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        history.History.Commit();
+    }
+
+    private void DeleteAll(HistoryHarness history)
+    {
+        foreach (string name in Names().ToArray())
+        {
+            Delete(name);
+        }
+
+        history.History.Commit();
+    }
+
+    [TestCase("\"Hello\"", "\"Hi\"", "\"Hey\"")]
+    [TestCase("</div>", Outro + "</div>", "</div>")]
+    public void Undo_goes_back_through_a_change_of_the_file_that_came_while_an_edit_waited_to_be_written(string before, string read, string unread)
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        string[] start = Described();
+        WriteAndRead(before, read, history);
+        Move("title", 2, history);
+        string[] moved = Described();
+
+        File.WriteAllText(_file, Text.Replace(read, unread));
+        sync.Flush();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Text, Is.EqualTo(Composition.Replace(before, unread).Replace("data-start=\"1\"", "data-start=\"2\"")), "the file has both");
+            Assert.That(Described(), Is.EqualTo(moved), "and what somebody else did to it is not read by the write");
+            Assert.That(history.History.HasPendingOperations, Is.False);
+        }
+
+        Read(history);
+        Assert.That(history.History.UndoCount, Is.EqualTo(3), "but as a step of its own");
+        UndoAll(history);
+
+        Assert.That(Described(), Is.EqualTo(start));
+    }
+
+    [Test]
+    public void What_the_file_became_while_an_edit_waited_to_be_written_is_read_after_a_moment_without_asking()
+    {
+        Place();
+        FollowWithin(TimeSpan.FromMilliseconds(50));
+
+        _host.Run(() =>
+        {
+            At("title").Start.Value = MediaTime.FromSeconds(2);
+            File.WriteAllText(_file, Text.Replace("Hello", "Hi"));
+            _sync!.Flush();
+        });
+
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => TitleOf(At("intro")).Value.Value) == "Hi", TimeSpan.FromSeconds(20)), Is.True);
+    }
+
+    [Test]
+    public void An_image_that_the_file_gains_while_an_edit_waits_to_be_written_is_laid_out_as_the_page_lays_it_out()
+    {
+        HtmlCompositionSync sync = PlaceWithAnImage();
+        At("intro").Start.Value = MediaTime.FromSeconds(1);
+        GainAnImage(new FakePages((_, id) => id == "logo" ? Placed("logo", opacity: 0.5) : null));
+        sync.Flush();
+
+        sync.PrepareAll();
+        sync.Reconcile(_file);
+
+        Assert.That(At("logo").Objects.OfType<SourceImage>().Single().Opacity.Value, Is.EqualTo(50f).Within(0.01));
+    }
+
+    [TestCase("\"Hello\"", "\"Hi\"", "\"Hey\"", "intro")]
+    [TestCase("</div>", Outro + "</div>", "</div>", "outro")]
+    public void Undo_goes_back_through_what_a_lock_had_held_back(string before, string read, string heldBack, string locked)
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        string[] start = Described();
+        WriteAndRead(before, read, history);
+        At(locked).IsLocked.Value = true;
+        history.History.Commit();
+        WriteAndRead(read, heldBack, history);
+        At(locked).IsLocked.Value = false;
+        history.History.Commit();
+        Move("title", 2, history);
+        int told = _host.Reports.Count;
+
+        sync.Flush();
+        Assert.That(_host.Reports, Has.Count.EqualTo(told), "nothing is locked any longer");
+        string[] waiting = Described();
+        Read(history);
+        Assert.That(Described(), Is.Not.EqualTo(waiting), "it is taken once the clip is unlocked, as a step of its own");
+        UndoAll(history);
+
+        Assert.That(Described(), Is.EqualTo(start));
+    }
+
+    [Test]
+    public void Undo_takes_away_a_clip_that_a_locked_layer_had_kept_out()
+    {
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        File.WriteAllText(_file, Text.Replace("</div>", Outro + "</div>"));
+        int layer = HtmlCompositionPlanner.Plan(_file, Text).Elements.Single(item => item.ClipId == "outro").Layer;
+        var locked = new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } };
+        _scene.Layers.Add(locked);
+        Read(history);
+        locked.IsLocked.Value = false;
+        Move("title", 2, history);
+        sync.Flush();
+        Read(history);
+        Assert.That(Names(), Does.Contain("outro"));
+
+        history.History.Undo();
+
+        Assert.That(Names(), Does.Not.Contain("outro"));
+    }
+
+    [Test]
+    public void Undo_goes_back_through_a_change_of_the_file_that_came_while_every_element_was_deleted()
+    {
+        Place();
+        using var history = new HistoryHarness(_scene);
+        string[] start = Described();
+        WriteAndRead("</div>", Outro + "</div>", history);
+        DeleteAll(history);
+        File.WriteAllText(_file, Composition);
+
+        history.History.Undo();
+        Read(history);
+        Assert.That(Described(), Is.EqualTo(start), "the clip that has left the file meanwhile does not stay");
+        UndoAll(history);
+
+        Assert.That(Described(), Is.EqualTo(start));
+    }
+
+    [Test]
+    public void Elements_that_undo_brings_back_stay_where_the_file_has_lost_all_of_their_clips()
+    {
+        Place();
+        using var history = new HistoryHarness(_scene);
+        Delete("film");
+        history.History.Commit();
+        string[] before = Described();
+        File.WriteAllText(_file, System.Text.RegularExpressions.Regex.Replace(Composition, "<section.*</section>", string.Empty));
+        Read(history);
+        Assert.That(_scene.Children, Is.Empty);
+
+        history.History.Undo();
+        Read(history);
+
+        Assert.That(Described(), Is.EqualTo(before), "the file has not changed since, so it is not read again");
+    }
+
+    [Test]
+    public void Undo_takes_back_a_composition_whose_file_changed_while_it_was_added([Values] bool edited)
+    {
+        using HistoryHarness history = FollowAnEmptyScene();
+        HtmlCompositionImport import = HtmlCompositionImporter.Prepare(_file);
+        File.WriteAllText(_file, Composition.Replace(TitleClip, string.Empty));
+        AddTheComposition(history, import);
+        if (edited)
+        {
+            // The edit is written before the file was read for the first time.
+            Move("intro", 1, history);
+            _sync!.Flush();
+        }
+
+        _sync!.ReadAdded();
+        history.History.Commit();
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next" }));
+        UndoAll(history);
+
+        Assert.That(_scene.Children, Is.Empty);
+    }
+
+    [Test]
+    public void Undo_takes_back_a_composition_whose_file_changed_while_adding_it_was_undone()
+    {
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history);
+        _sync!.ReadAdded();
+        history.History.Commit();
+        Assert.That(history.History.UndoCount, Is.EqualTo(1), "reading what was added is no step where the file is the same");
+
+        history.History.Undo();
+        File.WriteAllText(_file, Composition.Replace(TitleClip, string.Empty));
+        history.History.Redo();
+        Read(history);
+        Assert.That(Names(), Is.EquivalentTo(new[] { "film", "intro", "next" }));
+        UndoAll(history);
+
+        Assert.That(_scene.Children, Is.Empty);
+    }
+
+    [Test]
+    public void Elements_that_undo_brings_back_follow_the_file_also_where_it_was_added_again_in_between()
+    {
+        Place();
+        using var history = new HistoryHarness(_scene);
+        DeleteAll(history);
+        File.WriteAllText(_file, Composition.Replace("data-start=\"1\"", "data-start=\"3\""));
+        AddTheComposition(history);
+        Read(history);
+
+        UndoAll(history);
+        Read(history);
+
+        Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+    }
+
+    // As with a key that is held down: the elements leave the scene before the file is told of the steps that were undone.
+    [Test]
+    public void Redo_goes_on_after_everything_was_undone_in_a_moment()
+    {
+        using HistoryHarness history = FollowAnEmptyScene();
+        AddTheComposition(history);
+        _sync!.ReadAdded();
+        foreach (double start in new[] { 2d, 3d })
+        {
+            Move("title", start, history);
+            _sync.Flush();
+        }
+
+        UndoAll(history);
+        history.History.Redo();
+        Read(history);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(At("title").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)), "as it was added, whatever the file still says");
+            Assert.That(history.History.RedoCount, Is.EqualTo(2));
+            _sync.Flush();
+            Assert.That(Text, Is.EqualTo(Composition));
+        }
+    }
+
+    [Test]
+    public void An_edit_whose_undo_could_not_be_written_as_its_element_was_gone_is_written_when_that_is_back()
+    {
+        TimeSpan delay = TimeSpan.FromMilliseconds(50);
+        using HistoryHarness history = FollowAnEmptyScene(delay);
+        _host.Run(() =>
+        {
+            AddTheComposition(history);
+            _sync!.ReadAdded();
+            Move("title", 2, history);
+            _sync.Flush();
+            UndoAll(history);
+        });
+        Thread.Sleep(delay * 4);
+        Assert.That(Text, Does.Contain("data-start=\"2\""));
+
+        _host.Run(() => history.History.Redo());
+
+        Assert.That(SpinWait.SpinUntil(() => _host.Run(() => Text) == Composition, TimeSpan.FromSeconds(20)), Is.True);
+    }
+
+    [Test]
+    public void Undo_changes_the_color_of_the_clip_after_it_was_changed_and_changed_back_before_a_write()
+    {
+        File.WriteAllText(_file, Composition.Replace("""{"id":"size","type":"number","default":48}""", """{"id":"tint","type":"color","default":"red"}"""));
+        HtmlCompositionSync sync = Place();
+        using var history = new HistoryHarness(_scene);
+        HtmlColorVariable Tint() => PageOf(At("film")).Variables.OfType<HtmlColorVariable>().Single();
+        foreach (Color color in new[] { Colors.Blue, Colors.Red })
+        {
+            Tint().Value.Value = color;
+            history.History.Commit();
+        }
+
+        sync.Flush();
+        history.History.Undo();
+
+        Assert.That(Tint().Value.Value, Is.EqualTo(Colors.Blue));
+    }
+
+    [Test]
+    public void Elements_that_are_put_back_take_a_default_of_the_file_also_where_an_edit_is_written_before_they_are_read_again()
+    {
+        HtmlCompositionSync sync = Place();
+        JsonNode saved = _scene.SourceParts.ReadingOf(_file)!;
+        File.WriteAllText(_file, WithDefault(Composition, "Hi"));
+        sync.Reconcile(_file);
+        using (sync.PauseWriting())
+        {
+            foreach (Element element in _scene.Children)
+            {
+                TitleOf(element).Value.Value = "Hello";
+            }
+
+            _scene.SourceParts.Remember(_file, saved);
+        }
+
+        sync.ReadAgainFromScene();
+        At("title").Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        sync.Reconcile(_file);
+
+        Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hi"));
+    }
+
     // ---------------------------------------------------------------- clips that a person deletes
 
     private const string TitleClip = """<section id="title" class="clip" data-start="1" data-duration="4" data-track-index="2">Title</section>""";

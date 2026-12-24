@@ -35,6 +35,9 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     // How many changes are kept for whoever asks what happened, which is more than a person or an agent can have missed.
     private const int MaxKeptChanges = 32;
 
+    // The name of the step of history that a change of a file is.
+    private const string ReloadName = "Reload HTML composition";
+
     // Two seconds that differ by less than this are the same: the file holds six places.
     private const double Tolerance = HtmlCompositionWriter.Tolerance;
 
@@ -51,8 +54,8 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     private readonly HashSet<string> _reloadPaths = new(PathComparer);
     private readonly List<HtmlCompositionChanges> _keptChanges = [];
     private readonly Dictionary<string, (long Ticks, long Length, double? Seconds)> _mediaLengths = new(PathComparer);
-    // What the scene remembered of the compositions that have no element left, for the elements that undo or redo brings back.
-    private readonly Dictionary<string, (IReadOnlyCollection<string> Parts, JsonNode? Reading)> _retiredParts = new(PathComparer);
+    // The compositions that have no element left, the latest at the end, for the elements that undo or redo brings back.
+    private readonly List<RetiredComposition> _retired = [];
     private int _suppressed;
     private bool _started;
     private bool _following;
