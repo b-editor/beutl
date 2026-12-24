@@ -492,7 +492,7 @@ public sealed class HtmlCompositionReaderTests
     }
 
     [Test]
-    public void However_clips_are_moved_on_the_timeline_the_page_paints_them_there_and_the_others_in_the_order_that_they_had()
+    public void However_clips_are_changed_on_the_timeline_the_page_paints_them_there_and_the_others_in_the_order_that_they_had()
     {
         var random = new Random(6135);
         HtmlClipLayerInput Clip(int order)
@@ -518,15 +518,33 @@ public sealed class HtmlCompositionReaderTests
                     file[index] = file[index] with { ZIndex = random.Next(-2, 3) };
                 }
 
-                HashSet<string> moved = [.. Enumerable.Range(0, random.Next(1, 4)).Select(_ => file[random.Next(file.Length)].Key).Where(key => key != missing)];
-                foreach (string key in moved)
+                var moved = new HashSet<string>();
+                var before = new Dictionary<string, (double Start, double End)>();
+                foreach (int index in Enumerable.Range(0, random.Next(1, 4)).Select(_ => random.Next(file.Length)).Distinct().Where(i => file[i].Key != missing))
                 {
-                    layers[key] = random.Next(1, 10);
+                    if (random.Next(2) == 0)
+                    {
+                        moved.Add(file[index].Key);
+                        layers[file[index].Key] = random.Next(1, 10);
+                    }
+
+                    if (random.Next(2) == 0)
+                    {
+                        before[file[index].Key] = (file[index].Start, file[index].End);
+                        HtmlClipLayerInput another = Clip(index);
+                        file[index] = file[index] with { Start = another.Start, End = another.End };
+                    }
                 }
 
-                HtmlStackedClip[] clips = [.. file.Select(clip => new HtmlStackedClip(clip, clip.Key == missing ? null : layers[clip.Key], moved.Contains(clip.Key)))];
+                HtmlStackedClip[] clips =
+                [
+                    .. file.Select(clip => new HtmlStackedClip(
+                        clip, clip.Key == missing ? null : layers[clip.Key], moved.Contains(clip.Key), before.TryGetValue(clip.Key, out var time) ? time : null)),
+                ];
+                static HtmlClipLayerInput Before(HtmlStackedClip clip) => clip.Before is { } time ? clip.Clip with { Start = time.Start, End = time.End } : clip.Clip;
                 bool IsOver(HtmlStackedClip a, HtmlStackedClip b)
-                    => HtmlClipLayers.Overlaps(a.Clip, b.Clip) && (a.IsMoved || b.IsMoved ? a.Layer > b.Layer : PaintsOver(a.Clip, b.Clip));
+                    => HtmlClipLayers.Overlaps(a.Clip, b.Clip)
+                        && (a.IsMoved || b.IsMoved || !HtmlClipLayers.Overlaps(Before(a), Before(b)) ? a.Layer > b.Layer : PaintsOver(a.Clip, b.Clip));
                 HtmlStackedClip[] circle = clips;
                 while (circle.Where(a => circle.Any(b => IsOver(a, b))).ToArray() is var rest && rest.Length < circle.Length)
                 {
@@ -539,13 +557,13 @@ public sealed class HtmlCompositionReaderTests
                 string state = $"round {round}, edit {edit}\n{string.Join("\n", clips)}\n{string.Join(", ", found)}";
                 foreach (HtmlStackedClip a in clips)
                 {
-                    foreach (HtmlStackedClip b in clips.Where(b => IsOver(a, b) && (a.IsMoved || b.IsMoved || circle.Length == 0)))
+                    foreach (HtmlStackedClip b in clips.Where(b => IsOver(a, b) && (a.IsMoved || b.IsMoved || !HtmlClipLayers.Overlaps(Before(a), Before(b)) || circle.Length == 0)))
                     {
                         Assert.That(PaintsOver(After(a.Clip), After(b.Clip)), Is.True, $"{a.Clip.Key} is over {b.Clip.Key}: {state}");
                     }
 
                     Assert.That(found.GetValueOrDefault(a.Clip.Key, int.MaxValue), Is.Not.EqualTo(a.Clip.ZIndex ?? 0), $"{a.Clip.Key} is said to need another one: {state}");
-                    int least = a.IsMoved ? Math.Min(0, a.Clip.ZIndex ?? 0) : a.Clip.ZIndex ?? 0;
+                    int least = a.IsMoved || a.Before is not null ? Math.Min(0, a.Clip.ZIndex ?? 0) : a.Clip.ZIndex ?? 0;
                     Assert.That(After(a.Clip).ZIndex ?? 0, Is.GreaterThanOrEqualTo(least), $"{a.Clip.Key} is raised, if anything, or goes no lower than 0: {state}");
                 }
 
@@ -558,7 +576,7 @@ public sealed class HtmlCompositionReaderTests
                     }
                 }
 
-                raises += found.Keys.Count(key => !moved.Contains(key));
+                raises += found.Keys.Count(key => !moved.Contains(key) && !before.ContainsKey(key));
                 circles += circle.Length > 0 ? 1 : 0;
                 file = [.. file.Select(After)];
             }
