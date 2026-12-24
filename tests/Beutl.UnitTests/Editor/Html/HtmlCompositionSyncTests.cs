@@ -203,8 +203,10 @@ public sealed class HtmlCompositionSyncTests
     {
         HtmlCompositionSync sync = PlaceWithAnImage();
         GainAnImage(new FakePages((_, id) => id == "logo" ? Placed("logo", opacity: 0.5) : null));
-        int layer = HtmlCompositionPlanner.Plan(_file, Text).Elements.Single(item => item.ClipId == "logo").Layer;
-        var locked = new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } };
+        // On the lane of the title, which is locked, after that has ended.
+        File.WriteAllText(
+            _file, Edit(Text, "data-start=\"1\" data-duration=\"3\" data-track-index=\"3\"", "data-start=\"6\" data-duration=\"3\" data-track-index=\"2\""));
+        var locked = new TimelineLayer { ZIndex = { Value = At("title").ZIndex.Value }, IsLocked = { Value = true } };
         _scene.Layers.Add(locked);
         sync.PrepareAll();
         sync.Reconcile(_file);
@@ -3214,6 +3216,82 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(
             (At("caption").ZIndex.Value, At("note").ZIndex.Value, At("logo").ZIndex.Value, At("narration").ZIndex.Value, At("music").ZIndex.Value),
             Is.EqualTo((5, 6, 8, 4, 7)));
+    }
+
+    private void LockLayer(int layer) => _scene.Layers.Add(new TimelineLayer { ZIndex = { Value = layer }, IsLocked = { Value = true } });
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void A_clip_whose_lane_falls_on_a_layer_that_is_locked_for_something_else_goes_on_another_one(bool hasNarration)
+    {
+        HtmlCompositionSync sync = Place();
+        if (hasNarration)
+        {
+            Put("narration", 4, new SourceSound());
+        }
+
+        LockLayer(4);
+        string edited = Gain(Composition, Clip("caption", lane: 3));
+        File.WriteAllText(_file, edited);
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Added, Is.EqualTo(new[] { "caption" }));
+            Assert.That(changes.Notes, Is.Empty);
+            Assert.That(At("caption").ZIndex.Value, Is.EqualTo(5), "it goes over the title, which is on 3");
+            Assert.That(_scene.Children.Where(e => e.ZIndex.Value == 4).Select(e => e.Name.Value), Is.EqualTo(hasNarration ? new[] { "narration" } : []));
+        }
+
+        sync.Flush();
+        Assert.That(Text, Is.EqualTo(edited));
+    }
+
+    [Test]
+    public void A_clip_that_the_file_puts_on_a_layer_which_is_locked_for_something_else_takes_what_else_the_file_says_of_it()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("narration", 4, new SourceSound());
+        LockLayer(4);
+        File.WriteAllText(
+            _file, Edit(Composition, "data-start=\"1\" data-duration=\"4\" data-track-index=\"2\"", "data-start=\"2\" data-duration=\"5\" data-track-index=\"3\""));
+
+        HtmlCompositionChanges changes = sync.Reconcile(_file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(changes.Notes, Is.Empty);
+            Assert.That((At("title").Start.Value, At("title").Length.Value), Is.EqualTo((MediaTime.FromSeconds(2), MediaTime.FromSeconds(5))));
+            Assert.That((At("title").ZIndex.Value, At("narration").ZIndex.Value), Is.EqualTo((3, 4)), "there is no free layer nearer to its lane");
+        }
+    }
+
+    [Test]
+    public void A_clip_goes_on_a_free_layer_under_a_logo_whose_layer_is_locked()
+    {
+        HtmlCompositionSync sync = Place();
+        Put("logo", 5, new EllipseShape());
+        LockLayer(5);
+        File.WriteAllText(_file, Gain(Composition, Clip("caption", lane: 4)));
+
+        sync.Reconcile(_file);
+
+        Assert.That((At("caption").ZIndex.Value, At("logo").ZIndex.Value), Is.EqualTo((4, 5)));
+    }
+
+    [Test]
+    public void A_page_that_is_made_again_does_not_go_on_a_layer_that_is_locked_for_something_else()
+    {
+        // As in a scene that was saved by a version which did not remember that the page was deleted. Its layer is the one under the clips.
+        HtmlCompositionImporter.Add(_scene, HtmlCompositionImporter.Prepare(_file), _host.GetElementUri, autoAdjustDuration: true);
+        Delete("film");
+        Put("backdrop", 1, new RectShape());
+        LockLayer(1);
+
+        Follow();
+
+        Assert.That(Names(), Is.EquivalentTo(new[] { "intro", "next", "title", "backdrop" }));
     }
 
     [Test]

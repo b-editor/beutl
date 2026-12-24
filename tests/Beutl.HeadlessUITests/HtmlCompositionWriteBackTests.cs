@@ -597,6 +597,48 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task A_clip_an_agent_adds_goes_past_the_locked_layer_of_a_narration_on_the_timeline()
+    {
+        EditViewModel editor = await OpenAsync("html-locked-lane");
+        int row = Named(editor, "title").ZIndex.Value + 1;
+        var narration = new Element { Name = { Value = "narration" }, Length = { Value = MediaTime.FromSeconds(10) }, ZIndex = { Value = row } };
+        narration.AddObject(new Beutl.Audio.SourceSound());
+        narration.Uri = new Uri(Path.Combine(TestShell.ProjectRoot(editor), "narration.belm"));
+        editor.Scene.AddChild(narration, ElementOverlapHandling.Allow, autoAdjustDuration: false);
+        editor.Scene.Layers.Add(new TimelineLayer { ZIndex = { Value = row }, Name = { Value = "Voice" }, IsLocked = { Value = true } });
+        editor.HistoryManager.Commit();
+        TimelineTabViewModel model = editor.FindToolTab<TimelineTabViewModel>()!;
+        model.Options.Value = model.Options.Value with { Scale = 0.6f, Offset = System.Numerics.Vector2.Zero };
+        var view = new TimelineTabView { DataContext = model };
+        var window = new Window { Content = view, Width = 1180, Height = 330 };
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "locked-lane-before");
+
+            File.WriteAllText(_file, Composition
+                .Replace("</div>", """<section id="caption" class="clip" data-start="1.5" data-duration="4" data-track-index="3">Caption</section></div>"""));
+            await WaitUntilAsync(() => editor.Scene.Children.Any(e => e.Name.Value == "caption"));
+            HeadlessTestHelpers.Render(6);
+            HeadlessCapture.SaveIfRequested(window, "html-composition", "locked-lane-after");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Named(editor, "caption").ZIndex.Value, Is.EqualTo(row + 1), "its lane is that of the narration");
+                Assert.That(narration.ZIndex.Value, Is.EqualTo(row));
+                Assert.That(model.LayerHeaders[row].Name.Value, Is.EqualTo("Voice"));
+            }
+        }
+        finally
+        {
+            view.DataContext = null;
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_clip_that_is_put_under_another_on_the_timeline_is_the_only_one_that_moves_and_one_undo_puts_it_back()
     {
         // The badge is over the title, and plays on after the caption, which is over the title too, has ended.

@@ -418,6 +418,12 @@ internal sealed partial class HtmlCompositionSync
             bool comparesLayers = placement.LastText is not null || placement.Raw.Count > 0;
             // What something locked kept on its layer the last time is compared with the other clips again.
             bool wasBlocked = placement.HasSkippedEdits;
+            // A locked layer with a clip of the composition on it is a lane that the person has locked: the file puts nothing on it. A clip whose
+            // lane falls on a layer that is locked for something else gets another layer, and only the page has no other one.
+            bool IsLaneLocked(HtmlPlannedElement item)
+                => _scene.IsLayerLocked(pageLayer + item.Layer)
+                   && (!makesRoom || item.Role == HtmlElementRole.Page || tied.Any(t => t.Element.ZIndex.Value == pageLayer + item.Layer));
+
             // The clips of the file, with the elements that they have.
             var clips = new List<ReadClip>();
             // The picture of each video, so that the sound that comes with it is put in a group with it, as the importer does.
@@ -442,7 +448,7 @@ internal sealed partial class HtmlCompositionSync
                         continue;
                     }
 
-                    if (!isStep || _scene.IsLayerLocked(pageLayer + item.Layer))
+                    if (!isStep || IsLaneLocked(item))
                     {
                         LeaveOut(item);
                         continue;
@@ -465,7 +471,7 @@ internal sealed partial class HtmlCompositionSync
                 // made of it.
                 bool relayered = comparesLayers && !pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
                     && RawChanged(placement, existing.Element, clip, layerOnly: true);
-                if (_scene.IsElementLocked(existing.Element) || (relayered && _scene.IsLayerLocked(pageLayer + item.Layer)))
+                if (_scene.IsElementLocked(existing.Element) || (relayered && IsLaneLocked(item)))
                 {
                     Skip(item.ClipId, existing.Element);
                     if (item.Role == HtmlElementRole.Clip) kept.Add(item.ClipId);
