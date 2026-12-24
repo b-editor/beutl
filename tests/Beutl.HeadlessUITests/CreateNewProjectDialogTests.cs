@@ -162,6 +162,42 @@ public class CreateNewProjectDialogTests
         }
     }
 
+    // As on a drive that is not connected: the user learns why, and no other folder takes the project.
+    [AvaloniaTest]
+    public async Task A_project_whose_default_location_cannot_be_made_is_not_created_and_the_user_learns_why()
+    {
+        await TestReset.ResetShellAsync();
+        IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
+        // No system makes a folder under a file.
+        string file = Path.Combine(
+            Beutl.Testing.Headless.BeutlHomeIsolation.CurrentHome!, "not-a-folder-" + Guid.NewGuid().ToString("N"));
+        File.WriteAllText(file, "");
+        try
+        {
+            using var notifications = new NotificationCapture(TestShell.Notifications);
+            setting.Value = Path.Combine(file, "projects");
+            CreateNewProjectViewModel viewModel = CreateViewModel(TestShell.Project);
+            viewModel.Name.Value = "nowhere";
+            Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
+
+            await viewModel.Create.ExecuteAsync();
+
+            Notification notification = notifications.All.Single();
+            Assert.Multiple(() =>
+            {
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+                Assert.That(notification.Type, Is.EqualTo(NotificationType.Error));
+                Assert.That(notification.Message, Does.Contain(file));
+            });
+        }
+        finally
+        {
+            setting.Value = null;
+            File.Delete(file);
+            await TestReset.ResetShellAsync();
+        }
+    }
+
     [AvaloniaTest]
     public async Task Track_history_uses_the_configured_default_and_is_present_in_the_dialog()
     {
