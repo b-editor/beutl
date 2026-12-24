@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Nuke.Common.Tools.InnoSetup;
@@ -54,7 +55,9 @@ class Build : NukeBuild
         {
             // Forward the RID so the assets file gains the runtime-specific target the
             // subsequent --no-restore publish needs; without it publish fails with NETSDK1047.
+            // The configuration selects the packages: a restore without it takes the developer tools of Debug.
             DotNetRestore(s => s
+                .SetProperty("Configuration", Configuration)
                 .When(_ => Runtime != null, s => s.SetRuntime(Runtime)));
         });
 
@@ -134,6 +137,16 @@ class Build : NukeBuild
         }
     }
 
+    private void TrimUnusedFiles(AbsolutePath appDirectory)
+    {
+        // Without a RID the output has the native libraries of every platform, and is not shipped.
+        if (Runtime == null)
+            return;
+
+        string[] removed = DistributionTrimmer.Trim(appDirectory, Runtime.ToString());
+        Serilog.Log.Information("Left out {Count} files that nothing loads: {Files}", removed.Length, removed.Order());
+    }
+
     Target Publish => _ => _
         .DependsOn(Restore)
         .Executes(() =>
@@ -157,6 +170,7 @@ class Build : NukeBuild
                 .SetProperty("NukePublish", true));
 
             AddHelpers(mainOutput, tfm, SelfContained, noRestore: true);
+            TrimUnusedFiles(mainOutput);
             CopyDistributionLicenses(mainOutput);
         });
 
@@ -184,7 +198,7 @@ class Build : NukeBuild
             fileName.Append(Version);
             fileName.Append(".zip");
 
-            mainOutput.CompressTo(ArtifactsDirectory / fileName.ToString());
+            mainOutput.ZipTo(ArtifactsDirectory / fileName.ToString(), compressionLevel: CompressionLevel.SmallestSize);
         });
 
     Target BuildInstaller => _ => _
@@ -218,7 +232,9 @@ class Build : NukeBuild
             string tfm = GetTFM();
             // The helpers are merged with FileSkip, which would keep those of an earlier bundle.
             output.CreateOrCleanDirectory();
-            DotNetRestore(s => s.SetProjectFile(directory / "Beutl.csproj"));
+            DotNetRestore(s => s
+                .SetProperty("Configuration", Configuration)
+                .SetProjectFile(directory / "Beutl.csproj"));
             DotNetMSBuild(s => s
                 .SetProcessWorkingDirectory(directory)
                 .SetTargets("BundleApp")
@@ -259,6 +275,7 @@ class Build : NukeBuild
             plist.Save(plistPath);
 
             AddHelpers(output / "Beutl.app" / "Contents" / "MacOS", tfm, selfContained: true, noRestore: false);
+            TrimUnusedFiles(output / "Beutl.app" / "Contents" / "MacOS");
             CopyDistributionLicenses(output / "Beutl.app" / "Contents" / "Resources");
             BuildDockTilePlugIn(output / "Beutl.app" / "Contents" / "PlugIns" / DockTilePlugInName);
         });
