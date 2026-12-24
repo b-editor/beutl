@@ -100,7 +100,16 @@ internal sealed partial class HtmlCompositionSync
 
     /// <summary>Writes what has been done to the elements since the last write, at once and without waiting for the delay.</summary>
     /// <remarks>Run it where the scene may be read, as the host's <see cref="IHtmlCompositionHost.Invoke"/> does.</remarks>
-    public void Flush()
+    public void Flush() => Flush(beforeReplay: false);
+
+    /// <summary>
+    /// Writes what has been done to the elements since the last write, before undo, redo or a jump replays a step of the history. What follows from an
+    /// edit is no step, so the elements have it only once the edit is written, and a step that is replayed without it would leave them somewhere else.
+    /// </summary>
+    /// <remarks>It records nothing, and says nothing of a file that cannot be written: that is tried again after the replay.</remarks>
+    public void FlushBeforeReplay() => Flush(beforeReplay: true);
+
+    private void Flush(bool beforeReplay)
     {
         ThrowIfDisposed();
         Placement[] placements;
@@ -111,11 +120,15 @@ internal sealed partial class HtmlCompositionSync
 
         foreach (Placement placement in placements)
         {
-            FlushPlacement(placement);
+            // Elements that have not been brought to their file yet are brought to it by a step of history, which there cannot be between two others.
+            if (!beforeReplay || placement is { LastText: not null, ReadAnyway: false })
+            {
+                FlushPlacement(placement, isReported: !beforeReplay);
+            }
         }
     }
 
-    private void FlushPlacement(Placement placement)
+    private void FlushPlacement(Placement placement, bool isReported)
     {
         if (!TryReadText(placement, out string text))
         {
@@ -140,7 +153,11 @@ internal sealed partial class HtmlCompositionSync
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
-                _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
+                if (isReported)
+                {
+                    _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
+                }
+
                 return;
             }
         }

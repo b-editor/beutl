@@ -18,6 +18,7 @@ public sealed partial class HistoryManager : IDisposable
     private readonly OperationSequenceGenerator _sequenceGenerator;
     private readonly FaultIsolatedSubject<HistoryState> _stateChanged;
     private readonly FaultIsolatedSubject<System.Reactive.Unit> _beforeMutation;
+    private readonly FaultIsolatedSubject<System.Reactive.Unit> _beforeReplay;
     private readonly List<IDisposable> _subscriptions = new();
     private readonly List<EntrySubscriber> _entrySubscribers = [];
     // A branched undo can take an actor's last edit off the undo stack; the commit-order boundary
@@ -48,6 +49,8 @@ public sealed partial class HistoryManager : IDisposable
             _logger.LogError(ex, "A history state observer failed; continuing publication."));
         _beforeMutation = new FaultIsolatedSubject<System.Reactive.Unit>(ex =>
             _logger.LogError(ex, "A BeforeMutation observer failed; continuing publication."));
+        _beforeReplay = new FaultIsolatedSubject<System.Reactive.Unit>(ex =>
+            _logger.LogError(ex, "A BeforeReplay observer failed; continuing the replay."));
         _sequenceGenerator = sequenceGenerator ?? throw new ArgumentNullException(nameof(sequenceGenerator));
         _currentTransaction = CreateTransaction();
         _entries.Add(HistoryEntry.CreateInitial());
@@ -67,6 +70,10 @@ public sealed partial class HistoryManager : IDisposable
     // 購読側 (例: タイムラインの Nudge) が、ヒストリ操作に巻き込まれる前に
     // 自前で Commit を流し切るためのフック。
     public IObservable<System.Reactive.Unit> BeforeMutation => _beforeMutation.AsObservable();
+
+    // Fires before each committed step that undo, redo or a jump replays, so several times in a jump, for changes that follow from the step before
+    // and are otherwise made a moment later. It fires under the lock: an observer must record and commit nothing.
+    internal IObservable<System.Reactive.Unit> BeforeReplay => _beforeReplay.AsObservable();
 
     /// <summary>
     /// Fires <see cref="BeforeMutation"/> now, so a pending debounced edit is flushed before the caller
@@ -901,6 +908,7 @@ public sealed partial class HistoryManager : IDisposable
     // originating stack; only retryable failures may be replayed again.
     private void ReplayTopTransaction_NoLock(HistoryTransaction transaction, bool redo)
     {
+        _beforeReplay.OnNext(System.Reactive.Unit.Default);
         ReplayTransaction_NoLock(transaction, redo);
 
         Stack<HistoryTransaction> source = redo ? _redoStack : _undoStack;
@@ -1053,6 +1061,8 @@ public sealed partial class HistoryManager : IDisposable
         _stateChanged.Dispose();
         _beforeMutation.OnCompleted();
         _beforeMutation.Dispose();
+        _beforeReplay.OnCompleted();
+        _beforeReplay.Dispose();
         _undoStack.Clear();
         _redoStack.Clear();
     }

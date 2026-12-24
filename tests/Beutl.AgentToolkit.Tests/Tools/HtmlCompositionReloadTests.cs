@@ -76,6 +76,12 @@ public sealed class HtmlCompositionReloadTests
     private void PlaceAndSave()
     {
         WritePage("Hello", "a.mp3", "4", SavedClips);
+        Add();
+        _session.Save(skipConflictCheck: false);
+    }
+
+    private void Add()
+    {
         var clip = new JsonObject
         {
             ["$type"] = IdentityHelper.WriteDiscriminator(typeof(HtmlClip)),
@@ -90,7 +96,6 @@ public sealed class HtmlCompositionReloadTests
             [nameof(Element.Objects)] = new JsonArray(clip),
         };
         ApplyEdit(element);
-        _session.Save(skipConflictCheck: false);
     }
 
     private void ApplyEdit(JsonObject element)
@@ -326,5 +331,32 @@ public sealed class HtmlCompositionReloadTests
         await new HistoryTools(_manager).Undo(_session.History.UndoCount - undoCount);
 
         Assert.That(Described(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task Undo_of_several_steps_in_one_call_takes_back_what_followed_from_each()
+    {
+        WritePage("Hello", "a.mp3", "4", Clip("one", "0", 1, "2.5"), Clip("two", "one + 0.5", 1));
+        Add();
+        string[] before = Described();
+        string html = File.ReadAllText(_file);
+
+        // "two" moves with the end of "one", and is moved itself after that.
+        Edit("one", new JsonObject { [nameof(Element.Length)] = 1 });
+        Assert.That(Named("two").Start.Value, Is.EqualTo(MediaTime.FromSeconds(1.5)));
+        Edit("two", new JsonObject { [nameof(Element.Start)] = 3 });
+        await new HistoryTools(_manager).Undo(2);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(Described(), Is.EqualTo(before));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(html));
+        }
+    }
+
+    private void Edit(string name, JsonObject change)
+    {
+        change["Id"] = Named(name).Id.Value.ToString();
+        ApplyEdit(change);
     }
 }

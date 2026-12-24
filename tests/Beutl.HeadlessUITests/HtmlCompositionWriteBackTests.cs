@@ -141,6 +141,32 @@ public sealed class HtmlCompositionWriteBackTests
     }
 
     [AvaloniaTest]
+    public async Task Going_back_over_several_steps_at_once_brings_the_html_back_as_it_was_and_saves_once()
+    {
+        EditViewModel editor = await OpenAsync("html-jump");
+        int start = editor.HistoryManager.UndoCount;
+        // "scene-2" moves with the end of "intro", and is moved by hand after that.
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+        editor.HtmlCompositions!.Flush();
+        Named(editor, "scene-2").Start.Value = MediaTime.FromSeconds(5);
+        editor.HistoryManager.Commit();
+        editor.HtmlCompositions.Flush();
+        await TestShell.WaitForAutoSavesAsync(editor);
+
+        await editor.JumpToHistoryAsync(start);
+        int saves = editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave);
+        editor.HtmlCompositions.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(saves, Is.EqualTo(1));
+            Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
+        }
+    }
+
+    [AvaloniaTest]
     public async Task An_edit_that_is_left_alone_is_written_by_itself_after_a_moment()
     {
         EditViewModel editor = await OpenAsync("html-writeback-timer");

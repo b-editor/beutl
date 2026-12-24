@@ -18,6 +18,7 @@ public sealed partial class EditViewModel
     // are dropped, as after a step.
     private readonly Subject<System.Reactive.Unit> _htmlCompositionsRead = new();
     private HtmlCompositionSync? _htmlCompositions;
+    private bool _isReplayingHistory;
 
     // For tests, and for what has to be written before the scene is saved.
     internal HtmlCompositionSync? HtmlCompositions => _htmlCompositions;
@@ -39,14 +40,28 @@ public sealed partial class EditViewModel
 
         // What opening the scene has changed is not saved by itself. It comes from the HTML, which is read each time the scene is opened.
         sync.Reconciled += OnHtmlCompositionRead;
+        HistoryManager.BeforeReplay.Subscribe(_ => FlushHtmlCompositionsBeforeReplay()).DisposeWith(_disposables);
     }
 
     private void OnHtmlCompositionRead(object? sender, EventArgs e)
     {
-        // An edit that is going on is not saved half-way. What was read is saved with it when it is over.
-        if (!_disposed && !HistoryManager.HasPendingOperations)
+        // An edit that is going on is not saved half-way. What was read is saved with it when it is over, and so it is with a replay of the history.
+        if (!_disposed && !_isReplayingHistory && !HistoryManager.HasPendingOperations)
         {
             _htmlCompositionsRead.OnNext(System.Reactive.Unit.Default);
+        }
+    }
+
+    private void FlushHtmlCompositionsBeforeReplay()
+    {
+        _isReplayingHistory = true;
+        try
+        {
+            _htmlCompositions?.FlushBeforeReplay();
+        }
+        finally
+        {
+            _isReplayingHistory = false;
         }
     }
 

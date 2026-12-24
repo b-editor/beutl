@@ -2265,4 +2265,43 @@ public class HistoryManagerTests
     }
 
     #endregion
+
+    #region BeforeReplay Tests
+
+    [Test]
+    public void BeforeReplay_fires_before_each_committed_step_that_undo_redo_and_a_jump_replay()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        for (int i = 0; i < 3; i++)
+        {
+            manager.Record(CreateTestOperation());
+            manager.Commit();
+        }
+
+        var places = new List<int>();
+        using IDisposable subscription = manager.BeforeReplay.Subscribe(_ => places.Add(manager.UndoCount));
+        manager.Undo();
+        manager.Redo();
+        manager.JumpTo(0);
+        manager.JumpTo(2);
+        // An edit that is not committed is taken back alone.
+        manager.Record(CreateTestOperation());
+        manager.Undo();
+
+        Assert.That(places, Is.EqualTo(new[] { 3, 2, 3, 2, 1, 0, 1 }));
+    }
+
+    [Test]
+    public void BeforeReplay_SubscriberThrows_DoesNotAbortUndo()
+    {
+        using var manager = new HistoryManager(_sequenceGenerator);
+        manager.Record(CreateTestOperation());
+        manager.Commit();
+        using IDisposable subscription = manager.BeforeReplay.Subscribe(_ => throw new InvalidOperationException("subscriber blew up"));
+
+        Assert.DoesNotThrow(() => manager.Undo());
+        Assert.That(manager.CanUndo, Is.False);
+    }
+
+    #endregion
 }
