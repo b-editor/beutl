@@ -780,6 +780,10 @@ public sealed class WorkerAgentRuntimeBridgeTests
         Assert.That(await RunAsync("limit reached"), Is.Empty);
         Assert.That(await RunAsync("go on with the teaser"), Is.EqualTo(new[] { "Cut the clips: Completed, Add the title and the date: Completed" }));
         Assert.That(ReadMockLog().Count(line => line.StartsWith("claude resume", StringComparison.Ordinal)), Is.EqualTo(1));
+        Assert.That(await RunAsync("change the title of the teaser"), Is.EqualTo(new[]
+        {
+            "Add the title and the date: InProgress", "Add the title and the date: Completed"
+        }));
         // What is done by then is not a part of the next plan.
         Assert.That(await RunAsync("plan the trailer"), Is.EqualTo(new[]
         {
@@ -789,7 +793,7 @@ public sealed class WorkerAgentRuntimeBridgeTests
 
         Assert.That(timeline.Where(entry => entry is AgentToolCallStarted or AgentToolCallCompleted), Is.Empty, "The plan shows what the calls do.");
         Assert.That(ReadMockLog().Where(line => line.StartsWith("claude todo", StringComparison.Ordinal)),
-            Is.EqualTo(Enumerable.Repeat("claude todo, hook=none", 4)), "They need no permission in the supervised mode.");
+            Is.EqualTo(Enumerable.Repeat("claude todo, hook=none", 5)), "They need no permission in the supervised mode.");
     }
 
     [Test]

@@ -467,6 +467,11 @@ const claudePlans = {
         claudeTodo("TaskGet", { taskId: "2" }, { task: { id: "2", subject: "Add the title and the date", description: "", status: "pending" } });
         claudeTodo("TaskUpdate", { taskId: "2", status: "completed" }, { success: true, taskId: "2", updatedFields: ["status"] });
     },
+    // Takes up what was done.
+    "change the title of the teaser"() {
+        claudeTodo("TaskUpdate", { taskId: "2", status: "in_progress" }, { success: true, taskId: "2", updatedFields: ["status"] });
+        claudeTodo("TaskUpdate", { taskId: "2", status: "completed" }, { success: true, taskId: "2", updatedFields: ["status"] });
+    },
     "plan the trailer"() {
         claudeTodo("TaskCreate", { subject: "Pick the music", description: "" }, { task: { id: "4", subject: "Pick the music" } });
         claudeTodo("TaskList", {}, { tasks: [

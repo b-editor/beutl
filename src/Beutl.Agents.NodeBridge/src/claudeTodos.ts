@@ -6,16 +6,17 @@ export const todoTools = new Set(["TaskCreate", "TaskUpdate", "TaskList", "TaskG
 
 // What is to do in a session. It goes on from turn to turn, and when the CLI starts anew.
 export class ClaudeTodos {
-    // By the ID that the CLI gives each.
-    private readonly todos = new Map<string, PlanStep>();
+    // By the ID that the CLI gives each. What was done for an earlier plan is only shown again once a call takes it up.
+    private readonly todos = new Map<string, PlanStep & { isPast?: boolean }>();
 
     get steps(): PlanStep[] {
-        return [...this.todos.values()];
+        return [...this.todos.values()].filter(todo => !todo.isPast).map(({ text, status }) => ({ text, status }));
     }
 
     // A list that is all done was the plan of earlier turns.
     beginTurn(): void {
-        if (this.steps.every(step => step.status === "completed")) this.todos.clear();
+        if (this.steps.every(step => step.status === "completed"))
+            for (const todo of this.todos.values()) todo.isPast = true;
     }
 
     // Takes what a call has done, and returns whether the plan is another one now. A subagent works on the same tasks, but its
@@ -41,12 +42,12 @@ export class ClaudeTodos {
     private update(id: unknown, text: unknown, status: unknown): void {
         if (typeof id !== "string") return;
         const known = this.todos.get(id);
+        const step = { text: typeof text === "string" ? text : known?.text,
+            status: typeof status === "string" ? planStatus(status) : known?.status ?? "pending" };
         if (status === "deleted")
             this.todos.delete(id);
-        else if (known)
-            this.todos.set(id, { text: typeof text === "string" ? text : known.text, status: typeof status === "string" ? planStatus(status) : known.status });
-        // The CLI also lists what earlier plans have finished.
-        else if (typeof text === "string" && status !== "completed")
-            this.todos.set(id, { text, status: planStatus(typeof status === "string" ? status : "pending") });
+        else if (step.text !== undefined)
+            // The CLI also lists what earlier plans have finished.
+            this.todos.set(id, { text: step.text, status: step.status, isPast: step.status === "completed" && (known?.isPast ?? true) });
     }
 }
