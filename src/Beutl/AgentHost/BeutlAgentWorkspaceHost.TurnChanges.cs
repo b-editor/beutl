@@ -147,10 +147,11 @@ internal sealed partial class BeutlAgentWorkspaceHost
             => scene.Children.DistinctBy(element => element.Id.Value).ToDictionary(element => element.Id.Value, element => element.Range);
     }
 
-    // The elements that the settings of a layer show or hide: those on it, and with solo those on the others too.
+    // The elements that a layer shows or hides: those on it, and with solo those on the others too.
     private static IEnumerable<Guid> FindOnChangedLayers(SceneChanges changes, Scene scene)
     {
-        ProjectChange[] settings = [.. changes.SceneItems.Where(item => item.Kind == ProjectChangeKind.LayerSettingChanged)];
+        ProjectChange[] settings = [.. changes.SceneItems.Where(item => item.Kind == ProjectChangeKind.LayerSettingChanged
+            && item.PropertyName is nameof(TimelineLayer.IsVideoMuted) or nameof(TimelineLayer.IsSolo))];
         bool isAny = settings.Any(item => item.PropertyName == nameof(TimelineLayer.IsSolo));
         var layers = scene.Layers.Where(layer => settings.Any(item => item.ObjectPath.Contains(layer.Id.Value)))
             .Select(layer => layer.ZIndex.Value).ToHashSet();
