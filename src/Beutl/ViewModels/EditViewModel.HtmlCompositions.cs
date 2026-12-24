@@ -18,7 +18,7 @@ public sealed partial class EditViewModel
     // are dropped, as after a step.
     private readonly Subject<System.Reactive.Unit> _htmlCompositionsRead = new();
     private HtmlCompositionSync? _htmlCompositions;
-    private bool _isReplayingHistory;
+    private bool _isWritingBetweenSteps;
 
     // For tests, and for what has to be written before the scene is saved.
     internal HtmlCompositionSync? HtmlCompositions => _htmlCompositions;
@@ -40,28 +40,39 @@ public sealed partial class EditViewModel
 
         // What opening the scene has changed is not saved by itself. It comes from the HTML, which is read each time the scene is opened.
         sync.Reconciled += OnHtmlCompositionRead;
-        HistoryManager.BeforeReplay.Subscribe(_ => FlushHtmlCompositionsBeforeReplay()).DisposeWith(_disposables);
     }
 
     private void OnHtmlCompositionRead(object? sender, EventArgs e)
     {
-        // An edit that is going on is not saved half-way. What was read is saved with it when it is over, and so it is with a replay of the history.
-        if (!_disposed && !_isReplayingHistory && !HistoryManager.HasPendingOperations)
+        // An edit that is going on is not saved half-way. What was read is saved with it when it is over, and what is written between two steps of the
+        // history is saved with the step that was made or replayed.
+        if (!_disposed && !_isWritingBetweenSteps && !HistoryManager.HasPendingOperations)
         {
             _htmlCompositionsRead.OnNext(System.Reactive.Unit.Default);
         }
     }
 
-    private void FlushHtmlCompositionsBeforeReplay()
+    // What follows from an edit is not in the history. The next step has to find it there, whether it is made or replayed.
+    private void FlushHtmlCompositionsBetweenSteps()
     {
-        _isReplayingHistory = true;
+        // Off the UI thread, and in the middle of an edit, it is left to the timer of the sync.
+        if (_htmlCompositions is not { } sync || !Avalonia.Threading.Dispatcher.UIThread.CheckAccess() || HistoryManager.HasPendingOperations)
+        {
+            return;
+        }
+
+        _isWritingBetweenSteps = true;
         try
         {
-            _htmlCompositions?.FlushBeforeReplay();
+            sync.FlushBetweenSteps();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogError(ex, "Writing the HTML compositions of scene ({SceneId}) failed.", SceneId);
         }
         finally
         {
-            _isReplayingHistory = false;
+            _isWritingBetweenSteps = false;
         }
     }
 

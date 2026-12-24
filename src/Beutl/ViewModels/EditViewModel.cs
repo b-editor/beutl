@@ -269,6 +269,9 @@ public sealed partial class EditViewModel
         WarnAboutEditsPendingAfterInput();
         Usage = new EditorUsageTracker(Scene, HistoryManager).DisposeWith(_disposables);
 
+        // Ahead of the batch that a step ends, which saves what follows from the step in the HTML compositions with it.
+        HistoryManager.StateChanged.Subscribe(_ => FlushHtmlCompositionsBetweenSteps()).DisposeWith(_disposables);
+        HistoryManager.BeforeReplay.Subscribe(_ => FlushHtmlCompositionsBetweenSteps()).DisposeWith(_disposables);
         observer.Operations
             .Buffer(HistoryManager.StateChanged.Select(static _ => System.Reactive.Unit.Default).Merge(_htmlCompositionsRead))
             .Subscribe(OnChangeOperations)

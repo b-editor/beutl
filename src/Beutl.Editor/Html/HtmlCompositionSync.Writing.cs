@@ -100,16 +100,26 @@ internal sealed partial class HtmlCompositionSync
 
     /// <summary>Writes what has been done to the elements since the last write, at once and without waiting for the delay.</summary>
     /// <remarks>Run it where the scene may be read, as the host's <see cref="IHtmlCompositionHost.Invoke"/> does.</remarks>
-    public void Flush() => Flush(beforeReplay: false);
+    public void Flush() => Flush(betweenSteps: false);
 
     /// <summary>
-    /// Writes what has been done to the elements since the last write, before undo, redo or a jump replays a step of the history. What follows from an
-    /// edit is no step, so the elements have it only once the edit is written, and a step that is replayed without it would leave them somewhere else.
+    /// Writes what has been done to the elements since the last write, after a step of the history was made and before another is made or replayed. What
+    /// follows from an edit is no step, so the elements have it only once the edit is written. A step that came before that would hold places from before
+    /// the edit, and one that is replayed before that would leave the elements somewhere else.
     /// </summary>
-    /// <remarks>It records nothing, and says nothing of a file that cannot be written: that is tried again after the replay.</remarks>
-    public void FlushBeforeReplay() => Flush(beforeReplay: true);
+    /// <remarks>
+    /// It records nothing, and says nothing of a file that cannot be written: that is tried again after a moment. In the middle of reading a file, which
+    /// is a step as well, it writes nothing.
+    /// </remarks>
+    public void FlushBetweenSteps()
+    {
+        if (!_isReading)
+        {
+            Flush(betweenSteps: true);
+        }
+    }
 
-    private void Flush(bool beforeReplay)
+    private void Flush(bool betweenSteps)
     {
         ThrowIfDisposed();
         Placement[] placements;
@@ -121,9 +131,9 @@ internal sealed partial class HtmlCompositionSync
         foreach (Placement placement in placements)
         {
             // Elements that have not been brought to their file yet are brought to it by a step of history, which there cannot be between two others.
-            if (!beforeReplay || placement is { LastText: not null, ReadAnyway: false })
+            if (!betweenSteps || placement is { LastText: not null, ReadAnyway: false })
             {
-                FlushPlacement(placement, isReported: !beforeReplay);
+                FlushPlacement(placement, isReported: !betweenSteps);
             }
         }
     }
