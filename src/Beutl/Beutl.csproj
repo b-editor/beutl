@@ -26,10 +26,6 @@
     <ApplicationIcon>..\Beutl.Controls\Assets\logo.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$(TargetFramework.Contains('windows'))">
-    <UseWindowsForms>true</UseWindowsForms>
-  </PropertyGroup>
-
   <PropertyGroup>
     <CFBundleName>Beutl</CFBundleName>
     <CFBundleDisplayName>Beutl</CFBundleDisplayName>
@@ -41,11 +37,6 @@
     <NSPrincipalClass>NSApplication</NSPrincipalClass>
     <NSHighResolutionCapable>true</NSHighResolutionCapable>
   </PropertyGroup>
-
-  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
-    <Using Remove="System.Drawing" />
-    <Using Remove="System.Windows.Forms" />
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AsyncImageLoader.Avalonia" />

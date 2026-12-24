@@ -1,9 +1,5 @@
 ﻿#if WINDOWS
 
-using System.Drawing;
-using System.Drawing.Imaging;
-using System.Windows.Forms;
-
 using FluentAvalonia.UI.Media;
 
 namespace Beutl.Controls.PropertyEditors;
@@ -17,23 +13,22 @@ public partial class ColorDropper
         => User32.GetKeyState(User32.VK_ESCAPE) < 0;
 
     private static (int X, int Y) WindowsGetCursorPosition()
-    {
-        Point pos = Cursor.Position;
-        return (pos.X, pos.Y);
-    }
+        => User32.GetCursorPos(out User32.POINT position) ? (position.X, position.Y) : default;
 
     private static Color2 WindowsGetColorAtPoint(int x, int y)
     {
-        Screen screen = Screen.PrimaryScreen!;
-        using var bitmap = new Bitmap(screen.Bounds.Width, screen.Bounds.Height, PixelFormat.Format32bppArgb);
-
-        using (var bmpGraphics = System.Drawing.Graphics.FromImage(bitmap))
+        // The device context of the desktop covers every screen.
+        nint desktop = User32.GetDC(0);
+        try
         {
-            bmpGraphics.CopyFromScreen(0, 0, 0, 0, bitmap.Size);
+            // 0x00BBGGRR
+            uint color = User32.GetPixel(desktop, x, y);
+            return Color2.FromRGB((byte)color, (byte)(color >> 8), (byte)(color >> 16));
         }
-
-        Color c = bitmap.GetPixel(x, y);
-        return Color2.FromARGB(c.A, c.R, c.G, c.B);
+        finally
+        {
+            User32.ReleaseDC(0, desktop);
+        }
     }
 }
 

@@ -7,6 +7,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Api.Services;
 using Beutl.Configuration;
@@ -21,9 +23,15 @@ using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
+using FluentAvalonia.UI.Controls;
 using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
+using BtlColor = Beutl.Media.Color;
+using BtlColors = Beutl.Media.Colors;
 using BtlMatrix = Beutl.Graphics.Matrix;
 using BtlPixelSize = Beutl.Media.PixelSize;
+using RectShape = Beutl.Graphics.Shapes.RectShape;
+using TranslateTransform = Beutl.Graphics.Transformation.TranslateTransform;
 
 namespace Beutl.HeadlessUITests;
 
@@ -1147,5 +1155,81 @@ public sealed class PlayerViewControlsTests
             config.IsOnionSkinEnabled.Value = onion;
             config.IsPreviewCheckerboardEnabled.Value = checkerboard;
         }
+    }
+
+    [AvaloniaTest]
+    public async Task A_part_of_the_preview_copied_as_an_image_goes_to_the_clipboard()
+    {
+        EditViewModel editor = await OpenEditor();
+        var view = new PlayerView { DataContext = editor.Player };
+        var window = new Window { Content = view, Width = 1200, Height = 800 };
+        FAMenuFlyoutItem? copyAsImage = null;
+        using IDisposable opened = Control.LoadedEvent.AddClassHandler<FAMenuFlyoutItem>((item, _) =>
+        {
+            if (item.Text == Strings.CopyAsImage)
+                copyAsImage = item;
+        });
+        try
+        {
+            await Prepare(view, window);
+            // The part is copied at the scene's scale, not at the preview's. Its upper half is red and green.
+            double scale = editor.Scene.FrameSize.Value.Width / view.image.Bounds.Width;
+            var quarter = new Size(40 * scale, 22.5 * scale);
+            AddRectangle(editor.Scene, BtlColors.Red, new Rect(quarter));
+            AddRectangle(editor.Scene, BtlColors.Lime, new Rect(new Point(quarter.Width, 0), quarter));
+
+            editor.Player.SelectPreviewTool(PreviewTool.Crop);
+            HeadlessTestHelpers.Render();
+            Point start = PreviewCenter(view, window);
+            Point end = start + new Vector(80, 45);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            await HeadlessTestHelpers.WaitUntilAsync(() => copyAsImage is not null);
+
+            await window.Clipboard!.ClearAsync();
+            copyAsImage!.RaiseEvent(new RoutedEventArgs(FAMenuFlyoutItem.ClickEvent));
+            Avalonia.Media.Imaging.Bitmap? copied = null;
+            for (int attempt = 0; copied is null && attempt < 200; attempt++)
+            {
+                await Task.Delay(20);
+                copied = await window.Clipboard!.TryGetBitmapAsync();
+            }
+
+            Assert.That(copied, Is.Not.Null);
+            using var stream = new MemoryStream();
+            copied!.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            stream.Position = 0;
+            using SKBitmap picture = SKBitmap.Decode(stream);
+            Assert.Multiple(() =>
+            {
+                Assert.That(picture.Width, Is.EqualTo(80 * scale).Within(1.5));
+                Assert.That(picture.Height, Is.EqualTo(45 * scale).Within(1.5));
+                Assert.That(picture.GetPixel(picture.Width / 4, picture.Height / 4), Is.EqualTo(SKColors.Red));
+                Assert.That(picture.GetPixel(picture.Width * 3 / 4, picture.Height / 4), Is.EqualTo(SKColors.Lime));
+                Assert.That(picture.GetPixel(picture.Width / 2, picture.Height * 3 / 4).Alpha, Is.Zero);
+            });
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    // The bounds count from the middle of the frame.
+    private static void AddRectangle(Scene scene, BtlColor color, Rect bounds)
+    {
+        var element = new Element { Length = { Value = scene.Duration.Value }, ZIndex = { Value = scene.Children.Count } };
+        element.AddObject(new RectShape
+        {
+            Width = { Value = (float)bounds.Width },
+            Height = { Value = (float)bounds.Height },
+            Fill = { Value = new Beutl.Media.SolidColorBrush(color) },
+            Transform =
+            {
+                Value = new TranslateTransform { X = { Value = (float)bounds.Center.X }, Y = { Value = (float)bounds.Center.Y } }
+            }
+        });
+        scene.Children.Add(element);
     }
 }
