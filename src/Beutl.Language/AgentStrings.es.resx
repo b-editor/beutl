@@ -495,6 +495,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>No se pudo regenerar el título</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Instrucciones del proyecto</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Los agentes que trabajan en este proyecto leen estas instrucciones. Se guardan en su carpeta, en AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Títulos: Noto Sans Bold, en blanco, con una sombra suave
+- Color de acento: #F4B740
+- No mover el logotipo de la esquina superior derecha</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Añadir @AGENTS.md a CLAUDE.md, el archivo que Claude Code lee en su lugar en esta carpeta</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Pedir un borrador al agente</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Examina este proyecto tal como está y escribe instrucciones para agentes en AGENTS.md: fuentes, colores, aspecto y movimiento de los títulos, tono de los textos, nombres de los elementos y lo que no debe cambiar. Que sean breves, y omite lo que el proyecto no muestre.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>AGENTS.md ha cambiado en otro lugar mientras tanto. Guarda de nuevo para sustituir esa versión por la tuya.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Bifurcar conversación</value>
   </data>

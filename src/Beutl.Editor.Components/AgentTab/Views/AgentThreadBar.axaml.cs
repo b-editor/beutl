@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
+using Beutl.Editor.Components.Helpers;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
@@ -77,6 +79,15 @@ internal sealed partial class AgentThreadBar : UserControl
     {
         if (sender is MenuItem { DataContext: AgentThreadRow row } && DataContext is AgentTabViewModel viewModel)
             await viewModel.SetArchivedAsync(row.Thread);
+    }
+
+    private async void OnEditInstructions(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AgentTabViewModel viewModel || await viewModel.LoadInstructionsAsync() is not { } instructions)
+            return;
+        var dialog = new AgentInstructionsDialog { DataContext = instructions };
+        if (await dialog.ShowForViewAsync(this) == FAContentDialogResult.Secondary)
+            await viewModel.AskForInstructionsAsync();
     }
 
     private void ShowThreadAction(object? sender, bool rename)

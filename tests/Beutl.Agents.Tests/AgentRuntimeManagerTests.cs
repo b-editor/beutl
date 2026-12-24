@@ -415,6 +415,65 @@ public sealed class AgentRuntimeManagerTests
     }
 
     [Test]
+    public async Task InstructionsThatWereSavedAreReadWithTheNextTurn()
+    {
+        var directory = Directory.CreateTempSubdirectory("beutl-agent-instructions-");
+        string? sessionId = "saved-id";
+        try
+        {
+            var bridge = new PermissionBridge
+            {
+                OnRunTurn = (request, emit) =>
+                {
+                    emit(new AgentTurnStarted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                    emit(new AgentSessionStateChanged(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, AgentSessionState.Open, sessionId));
+                    emit(new AgentTurnCompleted(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow));
+                    return new AgentTurnSummary(request.TurnId, AgentTurnStatus.Completed);
+                }
+            };
+            await using var runtime = new AgentRuntimeManager(bridge, new AgentThreadStore(directory.FullName));
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = Environment.ProcessPath! };
+            string project = Path.Combine(directory.FullName, "project.beutl");
+            var thread = await runtime.CreateThreadAsync(project, provider, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "one", []);
+            runtime.ReloadInstructions(Path.Combine(directory.FullName, "other.beutl"));
+            await RunTurnAsync(runtime, project, thread.Id, provider, "two", []);
+            Assert.That(bridge.Closed, Is.Empty);
+
+            runtime.ReloadInstructions(project);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "three", []);
+            Assert.That(bridge.Closed, Is.EqualTo(new[] { thread.Id }));
+            Assert.That(bridge.LastOpen!.ExternalSessionId, Is.EqualTo("saved-id"));
+
+            // Another session would end the commands that this one has in the background.
+            void Work(params AgentBackgroundCall[] running)
+                => bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+            Work(new AgentBackgroundCall(Guid.NewGuid(), "render"));
+            runtime.ReloadInstructions(project);
+            await RunTurnAsync(runtime, project, thread.Id, provider, "four", []);
+            Assert.That(bridge.Closed, Has.Count.EqualTo(1));
+            Work();
+            await RunTurnAsync(runtime, project, thread.Id, provider, "five", []);
+            Assert.That(bridge.Closed, Has.Count.EqualTo(2));
+            await RunTurnAsync(runtime, project, thread.Id, provider, "six", []);
+            Assert.That(bridge.Closed, Has.Count.EqualTo(2));
+
+            // One without an ID could not be taken up again.
+            sessionId = null;
+            var acp = new AgentProviderDescriptor("acp", AgentProviderKind.Acp, "ACP", Environment.ProcessPath!);
+            var other = await runtime.CreateThreadAsync(project, acp, "Cut", AgentPermissionMode.FullAccess);
+            await RunTurnAsync(runtime, project, other.Id, acp, "one", []);
+            runtime.ReloadInstructions(project);
+            await RunTurnAsync(runtime, project, other.Id, acp, "two", []);
+            Assert.That(bridge.Closed, Has.Count.EqualTo(2));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ATitleIsMadeAnewFromTheConversationAsItIs()
     {
         var directory = Directory.CreateTempSubdirectory("beutl-agent-regenerate-");

@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Der Titel konnte nicht neu erzeugt werden</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Projektanweisungen</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Agents, die an diesem Projekt arbeiten, lesen diese Anweisungen. Sie liegen als AGENTS.md im Projektordner.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Titel: Noto Sans Bold, weiß, mit weichem Schatten
+- Akzentfarbe: #F4B740
+- Das Logo oben rechts nicht verschieben</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>@AGENTS.md in CLAUDE.md aufnehmen, da Claude Code in diesem Ordner stattdessen diese Datei liest</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Den Agent um einen Entwurf bitten</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Sieh dir dieses Projekt an, wie es ist, und schreibe Anweisungen für Agents in AGENTS.md: Schriften, Farben, Aussehen und Bewegung der Titel, Ton der Texte, Benennung der Elemente und was unverändert bleiben muss. Fasse dich kurz und lass weg, was das Projekt nicht zeigt.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>AGENTS.md wurde inzwischen anderswo geändert. Speichern Sie erneut, um diese Fassung durch Ihre zu ersetzen.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Thread abzweigen</value>
   </data>

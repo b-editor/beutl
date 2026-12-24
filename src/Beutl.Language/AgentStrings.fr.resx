@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Impossible de régénérer le titre</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Instructions du projet</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Les agents qui travaillent sur ce projet lisent ces instructions. Elles se trouvent dans son dossier, dans AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Titres : Noto Sans Bold, en blanc, avec une ombre douce
+- Couleur d'accentuation : #F4B740
+- Ne pas déplacer le logo en haut à droite</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Ajouter @AGENTS.md à CLAUDE.md, que Claude Code lit à la place dans ce dossier</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Demander un brouillon à l'agent</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Examinez ce projet tel qu'il est et rédigez des instructions pour les agents dans AGENTS.md : polices, couleurs, aspect et mouvement des titres, ton des textes, noms des éléments et ce qui doit rester tel quel. Soyez bref et laissez de côté ce que le projet ne montre pas.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>AGENTS.md a été modifié ailleurs entre-temps. Enregistrez à nouveau pour remplacer cette version par la vôtre.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Dupliquer le fil</value>
   </data>

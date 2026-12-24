@@ -717,6 +717,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>The title could not be regenerated</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Project instructions</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Read by the agents that work on this project. Saved as AGENTS.md in its folder.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Titles: Noto Sans Bold, white, with a soft shadow
+- Accent color: #F4B740
+- Do not move the logo in the top right corner</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Add @AGENTS.md to CLAUDE.md, which Claude Code reads instead in this folder</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Ask the agent for a draft</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Look at this project as it is, and write instructions for agents to AGENTS.md: fonts, colors, how titles look and move, the tone of the texts, how elements are named, and what has to stay as it is. Keep them short, and leave out what the project does not show.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>AGENTS.md was changed elsewhere in the meantime. Save again to replace that version with yours.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Fork thread</value>
   </data>

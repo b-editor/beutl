@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Không thể tạo lại tiêu đề</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Hướng dẫn của dự án</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Các tác nhân làm việc trong dự án này đọc những hướng dẫn này. Chúng được lưu trong thư mục dự án dưới tên AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Tiêu đề: Noto Sans Bold, màu trắng, có bóng mềm
+- Màu nhấn: #F4B740
+- Không di chuyển logo ở góc trên bên phải</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Thêm @AGENTS.md vào CLAUDE.md, tệp mà Claude Code đọc thay thế trong thư mục này</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Nhờ tác nhân soạn bản nháp</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Hãy xem dự án này ở trạng thái hiện tại và viết hướng dẫn cho tác nhân vào AGENTS.md: phông chữ, màu sắc, kiểu dáng và chuyển động của tiêu đề, giọng văn, cách đặt tên phần tử và những gì phải giữ nguyên. Viết ngắn gọn và bỏ qua những gì dự án không thể hiện.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>Trong lúc đó AGENTS.md đã bị thay đổi ở nơi khác. Lưu lại lần nữa để thay phiên bản đó bằng phiên bản của bạn.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Tách nhánh cuộc trò chuyện</value>
   </data>

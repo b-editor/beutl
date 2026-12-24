@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Başlık yeniden oluşturulamadı</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Proje talimatları</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Bu projede çalışan ajanlar bu talimatları okur. Talimatlar proje klasöründe AGENTS.md olarak saklanır.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Başlıklar: Noto Sans Bold, beyaz, yumuşak gölgeli
+- Vurgu rengi: #F4B740
+- Sağ üst köşedeki logoyu taşıma</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Claude Code bu klasörde bunun yerine CLAUDE.md dosyasını okuduğundan, o dosyaya @AGENTS.md ekle</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Ajandan bir taslak iste</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Bu projeyi olduğu gibi incele ve ajanlar için talimatları AGENTS.md dosyasına yaz: yazı tipleri, renkler, başlıkların görünümü ve hareketi, metinlerin tonu, öğelerin adlandırılması ve değişmemesi gerekenler. Kısa tut ve projede görünmeyenleri yazma.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>Bu arada AGENTS.md başka bir yerde değiştirildi. O sürümü kendinizinkiyle değiştirmek için yeniden kaydedin.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Konuşmayı çatalla</value>
   </data>

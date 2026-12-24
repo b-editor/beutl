@@ -717,6 +717,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>タイトルを再生成できませんでした</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>プロジェクトの指示</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>このプロジェクトで作業するエージェントが読む指示です。プロジェクトのフォルダーに AGENTS.md として保存されます。</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- タイトルは Noto Sans JP の Bold、白、やわらかい影
+- アクセントカラーは #F4B740
+- 右上のロゴは動かさない</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>CLAUDE.md に @AGENTS.md を追加する（このフォルダーでは、Claude Code は代わりに CLAUDE.md を読みます）</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>エージェントに下書きを頼む</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>このプロジェクトの現状を調べて、エージェント向けの指示を AGENTS.md に書いてください。フォント、配色、タイトルの見た目と動き、文章のトーン、要素の名前の付け方、変えてはいけないものなどです。短くまとめ、プロジェクトから読み取れないことは書かないでください。</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>開いている間に、AGENTS.md がほかで変更されました。もう一度保存すると、この内容で置き換えます。</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>スレッドを分岐</value>
   </data>

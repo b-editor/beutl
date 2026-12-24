@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Не удалось создать название заново</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Инструкции проекта</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Эти инструкции читают агенты, работающие над проектом. Они хранятся в его папке, в файле AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Заголовки: Noto Sans Bold, белые, с мягкой тенью
+- Акцентный цвет: #F4B740
+- Не перемещать логотип в правом верхнем углу</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Добавить @AGENTS.md в CLAUDE.md, который Claude Code читает вместо него в этой папке</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Попросить агента составить черновик</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Изучить этот проект в его нынешнем виде и записать инструкции для агентов в AGENTS.md: шрифты, цвета, вид и движение заголовков, тон текстов, имена элементов и то, что должно остаться без изменений. Писать кратко и не добавлять того, чего в проекте не видно.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>Тем временем файл AGENTS.md был изменён в другом месте. Сохраните ещё раз, чтобы заменить ту версию своей.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Ответвить диалог</value>
   </data>

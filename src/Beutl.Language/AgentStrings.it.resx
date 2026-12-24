@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Impossibile rigenerare il titolo</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Istruzioni del progetto</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Gli agenti che lavorano a questo progetto leggono queste istruzioni. Si trovano nella sua cartella, in AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Titoli: Noto Sans Bold, bianchi, con un'ombra morbida
+- Colore principale: #F4B740
+- Non spostare il logo in alto a destra</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Aggiungi @AGENTS.md a CLAUDE.md, che in questa cartella Claude Code legge al suo posto</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Chiedi una bozza all'agente</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Esamina questo progetto così com'è e scrivi istruzioni per gli agenti in AGENTS.md: caratteri, colori, aspetto e movimento dei titoli, tono dei testi, nomi degli elementi e ciò che deve restare com'è. Falle brevi e tralascia ciò che il progetto non mostra.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>Nel frattempo AGENTS.md è stato modificato altrove. Salva di nuovo per sostituire quella versione con la tua.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Crea un fork del thread</value>
   </data>

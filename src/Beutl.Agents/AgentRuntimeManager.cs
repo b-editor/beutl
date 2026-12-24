@@ -167,7 +167,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         }
     }
 
-    private static bool IsSamePath(string path, string other)
+    internal static bool IsSamePath(string path, string other)
         => string.Equals(path, other, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     private async Task<T> RunWithSessionGateAsync<T>(
@@ -337,6 +337,8 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         // The provider that the session was last opened with.
         public volatile string? ProviderId;
         public volatile AgentBackgroundWorkChanged? BackgroundWork;
+        // Whether the project's instructions have changed since it was opened (ReloadInstructions).
+        public volatile bool HasOldInstructions;
         // Whether it was last opened to tell what the user may write next, and what it told.
         public volatile bool PredictsNextMessage;
         public volatile string? PredictedMessage;
