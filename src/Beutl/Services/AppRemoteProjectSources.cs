@@ -302,7 +302,17 @@ internal sealed class AppRemoteProjectSources
             }
 
             string parent = await OnUIThreadAsync(() => CreateNewProjectViewModel.GetDefaultLocation(_configuration));
-            Directory.CreateDirectory(parent);
+            try
+            {
+                Directory.CreateDirectory(parent);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The phone shows this message, which names no path of the desktop.
+                s_logger.LogWarning(ex, "Could not create the folder for a hosted clone at {Directory}.", parent);
+                throw new RemoteRpcException(RemoteErrorCodes.InternalError,
+                    "The default project location is not available. Change it in Beutl's settings on the desktop.");
+            }
             string folder = RepositoryFolderName(repository.Name);
             string candidate = folder;
             for (int number = 2; Directory.Exists(Path.Combine(parent, candidate)) || File.Exists(Path.Combine(parent, candidate));

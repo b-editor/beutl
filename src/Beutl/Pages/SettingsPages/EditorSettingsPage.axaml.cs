@@ -182,12 +182,16 @@ public sealed partial class EditorSettingsPage : UserControl
 
     private async Task<string?> PickFolderAsync(string title, string? suggestedStartLocation = null)
     {
+        // Looked for off the UI thread: a network drive that does not answer would freeze the window for seconds.
+        bool startExists = !string.IsNullOrEmpty(suggestedStartLocation)
+                           && await Task.Run(() => Directory.Exists(suggestedStartLocation));
+        // Asked for after the wait, in which the window can have been closed.
         if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
             return null;
 
-        IStorageFolder? start = null;
-        if (!string.IsNullOrEmpty(suggestedStartLocation) && Directory.Exists(suggestedStartLocation))
-            start = await storage.TryGetFolderFromPathAsync(suggestedStartLocation);
+        IStorageFolder? start = startExists
+            ? await storage.TryGetFolderFromPathAsync(suggestedStartLocation!)
+            : null;
 
         IReadOnlyList<IStorageFolder> folders = await storage.OpenFolderPickerAsync(
             new FolderPickerOpenOptions

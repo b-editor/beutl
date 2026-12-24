@@ -102,8 +102,13 @@ public sealed class SettingsPageViewModelTests
         var folder = new Mock<IStorageFolder>();
         folder.SetupGet(x => x.Path).Returns(new Uri(projects));
         IReadOnlyList<IStorageFolder> picked = [];
+        int picks = 0;
         var storage = new Mock<IStorageProvider>(MockBehavior.Strict);
-        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>())).ReturnsAsync(() => picked);
+        storage.Setup(x => x.OpenFolderPickerAsync(It.IsAny<FolderPickerOpenOptions>())).ReturnsAsync(() =>
+        {
+            picks++;
+            return picked;
+        });
         storage.Setup(x => x.TryGetFolderFromPathAsync(It.IsAny<Uri>())).ReturnsAsync(folder.Object);
         TestStorageProviderFactory.SetProvider(window, storage.Object);
         try
@@ -126,11 +131,11 @@ public sealed class SettingsPageViewModelTests
                 Assert.That(notFound.IsEffectivelyVisible, Is.False);
             });
 
-            Browse();
+            await BrowseAsync();
             Assert.That(setting.Value, Is.Null, "Leaving the picker without a folder changes nothing.");
 
             picked = [folder.Object];
-            Browse();
+            await BrowseAsync();
             Assert.Multiple(() =>
             {
                 Assert.That(setting.Value, Is.EqualTo(projects));
@@ -139,7 +144,7 @@ public sealed class SettingsPageViewModelTests
             HeadlessTestHelpers.Render(3);
             HeadlessCapture.SaveIfRequested(window, nameof(SettingsPageViewModelTests), "default-location-chosen");
 
-            Browse();
+            await BrowseAsync();
             storage.Verify(x => x.OpenFolderPickerAsync(
                     It.Is<FolderPickerOpenOptions>(options => options.SuggestedStartLocation == folder.Object)),
                 Times.Once, "The picker starts in the folder chosen before.");
@@ -161,9 +166,11 @@ public sealed class SettingsPageViewModelTests
             Assert.That(setting.Value, Is.Null);
             await HeadlessTestHelpers.WaitUntilAsync(() => !notFound.IsEffectivelyVisible);
 
-            void Browse()
+            async Task BrowseAsync()
             {
+                int before = picks;
                 browse.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await HeadlessTestHelpers.WaitUntilAsync(() => picks > before);
                 HeadlessTestHelpers.Settle();
             }
         }

@@ -5,6 +5,7 @@ using Beutl.Api;
 using Beutl.Api.Clients;
 using Beutl.Api.Services;
 using Beutl.Configuration;
+using Beutl.RemoteControl;
 using Beutl.Serialization;
 using Beutl.Services;
 
@@ -122,6 +123,73 @@ public sealed class SharedMediaHostedRepositoriesTests
         }
         finally
         {
+            await runtime.DisposeAsync();
+            TestShell.Configuration.ViewConfig.RecentProjects.Replace(savedRecentProjects);
+            await TestReset.ResetShellAsync();
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // The phone shows the message, so it says what to change, without a path of the desktop.
+    [AvaloniaTest]
+    public async Task A_clone_for_a_phone_says_that_the_default_project_location_is_not_available()
+    {
+        await TestReset.ResetShellAsync();
+        string[] savedRecentProjects = [.. TestShell.Configuration.ViewConfig.RecentProjects];
+        TestShell.Configuration.ViewConfig.RecentProjects.Clear();
+        IProperty<string?> setting = TestShell.Configuration.EditorConfig.DefaultProjectDirectory;
+        string directory = Directory.CreateTempSubdirectory("beutl-remote-clone-location-").FullName;
+        // No system makes a folder under a file.
+        string file = Path.Combine(directory, "file");
+        await File.WriteAllTextAsync(file, "");
+        Guid id = Guid.NewGuid();
+        string json = $$"""
+            {
+              "repositories": [
+                {
+                  "id": "{{id:D}}",
+                  "name": "Project",
+                  "url": "{{BeutlApiApplication.BaseUrl}}/api/v3/git/{{id:D}}.git",
+                  "createdAt": "2026-11-24T07:00:00Z",
+                  "updatedAt": "2026-11-24T07:00:00Z",
+                  "kind": "project"
+                }
+              ]
+            }
+            """;
+        using var http = new HttpClient(new StaticJsonHandler(json));
+        var runtime = new AgentRuntimeManager(
+            new AgentTabTestBridge(),
+            new AgentThreadStore(Path.Combine(directory, "agents")),
+            new AgentBinaryLocator(probeVersions: false));
+        try
+        {
+            setting.Value = Path.Combine(file, "projects");
+            await using var api = new BeutlApiApplication(
+                http,
+                new ExtensionProvider(new ExtensionConfig()),
+                new ViewConfig(),
+                new UpdateConfig());
+            AccountTestSupport.SetAuthenticatedUser(api, "owner");
+            using var sources = new AppRemoteProjectSources(
+                BeutlApplication.Current,
+                TestShell.Configuration.ViewConfig,
+                runtime,
+                TestShell.Project.Sessions.Ledger,
+                TestShell.CreateRenderServices(),
+                TestShell.Configuration.EditorConfig,
+                api,
+                TestShell.Configuration);
+
+            var error = await Assert.ThrowsAsync<RemoteRpcException>(
+                () => sources.CloneHostedRepositoryAsync(id.ToString("D"), CancellationToken.None));
+
+            Assert.That(error!.Message, Is.EqualTo(
+                "The default project location is not available. Change it in Beutl's settings on the desktop."));
+        }
+        finally
+        {
+            setting.Value = null;
             await runtime.DisposeAsync();
             TestShell.Configuration.ViewConfig.RecentProjects.Replace(savedRecentProjects);
             await TestReset.ResetShellAsync();
