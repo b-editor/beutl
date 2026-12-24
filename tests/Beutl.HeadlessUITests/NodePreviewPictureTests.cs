@@ -369,9 +369,10 @@ public class NodePreviewPictureTests
     {
         HeadlessTestHelpers.Render(3);
         BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
-        Rect? drawn = FindColor(window, color);
-        Assert.That(drawn, Is.Not.Null, $"The window has no {color} pixel.");
         var shown = new Rect(view.TranslatePoint(default, window)!.Value, view.Bounds.Size);
+        // A hollow picture has the same bounds, so the pixels inside the view, away from its edge, are checked too.
+        (Rect? drawn, int otherPixels) = FindColor(window, color, shown.Deflate(2));
+        Assert.That(drawn, Is.Not.Null, $"The window has no {color} pixel.");
         Assert.Multiple(() =>
         {
             Assert.That(shown.Width / shown.Height, Is.EqualTo((double)width / height).Within(3).Percent);
@@ -379,24 +380,26 @@ public class NodePreviewPictureTests
             Assert.That(drawn.Value.Y, Is.EqualTo(shown.Y).Within(2));
             Assert.That(drawn.Value.Width, Is.EqualTo(shown.Width).Within(2));
             Assert.That(drawn.Value.Height, Is.EqualTo(shown.Height).Within(2));
+            Assert.That(otherPixels, Is.Zero, $"Pixels inside the picture view are not {color}.");
         });
     }
 
     private static void AssertShowsNo(Window window, SKColor color)
     {
         HeadlessTestHelpers.Render(3);
-        Assert.That(FindColor(window, color), Is.Null, $"The window has {color} pixels.");
+        Assert.That(FindColor(window, color).Bounds, Is.Null, $"The window has {color} pixels.");
     }
 
-    // The smallest rectangle around the pixels of the color in the window's last frame, or null when it has none.
-    private static Rect? FindColor(Window window, SKColor color)
+    // The smallest rectangle around the pixels of the color in the window's last frame (null when it has none), and the
+    // number of pixels in the area that are of another color.
+    private static (Rect? Bounds, int OtherPixels) FindColor(Window window, SKColor color, Rect area = default)
     {
         using var frame = window.CaptureRenderedFrame()!;
         using ILockedFramebuffer buffer = frame.Lock();
         Assert.That(buffer.Format, Is.EqualTo(PixelFormat.Rgba8888).Or.EqualTo(PixelFormat.Bgra8888));
         int red = buffer.Format == PixelFormat.Rgba8888 ? 0 : 2;
         var row = new byte[buffer.RowBytes];
-        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1, otherPixels = 0;
         for (int y = 0; y < buffer.Size.Height; y++)
         {
             Marshal.Copy(buffer.Address + y * buffer.RowBytes, row, 0, row.Length);
@@ -411,10 +414,14 @@ public class NodePreviewPictureTests
                     right = Math.Max(right, x);
                     bottom = Math.Max(bottom, y);
                 }
+                else if (area.Contains(new Point(x + 0.5, y + 0.5)))
+                {
+                    otherPixels++;
+                }
             }
         }
 
-        return right < 0 ? null : new Rect(left, top, right - left + 1, bottom - top + 1);
+        return (right < 0 ? null : new Rect(left, top, right - left + 1, bottom - top + 1), otherPixels);
 
         static bool IsNear(byte actual, byte expected) => Math.Abs(actual - expected) <= 8;
     }
