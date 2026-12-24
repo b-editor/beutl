@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Nie udało się ponownie wygenerować tytułu</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Instrukcje projektu</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Agenci pracujący nad tym projektem czytają te instrukcje. Są zapisywane w jego folderze jako AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Tytuły: Noto Sans Bold, białe, z miękkim cieniem
+- Kolor akcentu: #F4B740
+- Nie przesuwać logo w prawym górnym rogu</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Dodaj @AGENTS.md do CLAUDE.md, który Claude Code czyta zamiast niego w tym folderze</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Poproś agenta o szkic</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Przyjrzyj się temu projektowi w obecnej postaci i zapisz instrukcje dla agentów w AGENTS.md: czcionki, kolory, wygląd i ruch tytułów, ton tekstów, nazwy elementów i to, co ma pozostać bez zmian. Pisz krótko i pomiń to, czego projekt nie pokazuje.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>W międzyczasie AGENTS.md zmieniono gdzie indziej. Zapisz ponownie, aby zastąpić tamtą wersję swoją.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Rozgałęź wątek</value>
   </data>

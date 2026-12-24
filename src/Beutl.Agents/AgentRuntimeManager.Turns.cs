@@ -203,12 +203,20 @@ public sealed partial class AgentRuntimeManager
         string executable, IReadOnlyList<McpServerSpec> mcpServers, CancellationToken cancellationToken)
     {
         session.ProviderId = probe.Provider.Id;
-        // An open session gives way to another one for it, but not while it has commands in the background, which end with it.
+        string folder = GetWorkingDirectory(session.ProjectPath);
+        // An open session gives way to another one for these, but not while it has commands in the background, which end with it.
         if (session.BackgroundWork is not { HasWork: true })
+        {
             session.PredictsNextMessage = PredictsNextMessages;
+            // Agents read them only as a session starts. Some ACP agents cannot take one up again, and then have no ID for it.
+            string instructions = AgentProjectInstructions.GetVersion(folder);
+            if (session.ProviderOpen && session.InstructionsVersion != instructions && thread.ExternalSessionId is not null)
+                await CloseIdleSessionAsync(session, thread.Id, cancellationToken).ConfigureAwait(false);
+            session.InstructionsVersion = instructions;
+        }
         bool predicts = session.PredictsNextMessage && probe.Provider.Kind == AgentProviderKind.ClaudeCode;
         var info = await _bridge.OpenSessionAsync(new AgentSessionOpenRequest(
-            thread.Id, probe.Provider.Kind, executable, GetWorkingDirectory(session.ProjectPath), thread.PermissionMode,
+            thread.Id, probe.Provider.Kind, executable, folder, thread.PermissionMode,
             mcpServers, probe.Provider.Arguments, GetEnvironment(probe), probe.Provider.PermissionModes, thread.Model,
             thread.ExternalSessionId, thread.ReasoningEffort, thread.ForkFrom, predicts), cancellationToken).ConfigureAwait(false);
         session.ProviderOpen = true;

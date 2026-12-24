@@ -193,14 +193,12 @@ internal sealed class AgentComposerDecorationLayer : Control
 
         if (_attached is not null)
         {
-            _attached.DisplayChanged -= OnInvalidated;
             _attached.LayoutUpdated -= OnInvalidated;
         }
 
         _attached = presenter;
         if (_attached is not null)
         {
-            _attached.DisplayChanged += OnInvalidated;
             _attached.LayoutUpdated += OnInvalidated;
         }
 

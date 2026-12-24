@@ -715,6 +715,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>Não foi possível gerar o título novamente</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>Instruções do projeto</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>Os agentes que trabalham neste projeto leem estas instruções. Elas ficam na pasta do projeto, em AGENTS.md.</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- Títulos: Noto Sans Bold, em branco, com uma sombra suave
+- Cor de destaque: #F4B740
+- Não mover o logotipo no canto superior direito</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>Adicionar @AGENTS.md ao CLAUDE.md, que o Claude Code lê no lugar dele nesta pasta</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>Pedir um rascunho ao agente</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>Analise este projeto como ele está e escreva instruções para agentes em AGENTS.md: fontes, cores, aparência e movimento dos títulos, tom dos textos, nomes dos elementos e o que deve ficar como está. Seja breve e deixe de fora o que o projeto não mostra.</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>AGENTS.md foi alterado em outro lugar nesse meio-tempo. Salve novamente para substituir aquela versão pela sua.</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>Ramificar conversa</value>
   </data>

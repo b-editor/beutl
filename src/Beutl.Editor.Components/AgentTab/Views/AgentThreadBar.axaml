@@ -208,6 +208,9 @@
                             <MenuItem.Icon><icons:FluentIcon Icon="Delete" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>
                         <Separator />
+                        <MenuItem Header="{x:Static lang:AgentStrings.ProjectInstructions}" Click="OnEditInstructions">
+                            <MenuItem.Icon><icons:FluentIcon Icon="DocumentText" FontSize="14" /></MenuItem.Icon>
+                        </MenuItem>
                         <MenuItem Header="{x:Static lang:AgentStrings.RefreshThreads}" Command="{Binding RefreshThreadsAsync}">
                             <MenuItem.Icon><icons:FluentIcon Icon="ArrowClockwise" FontSize="14" /></MenuItem.Icon>
                         </MenuItem>

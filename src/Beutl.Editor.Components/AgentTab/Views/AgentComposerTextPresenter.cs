@@ -44,8 +44,6 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
     // What the current TextLayout shows, or null while the prompt is empty.
     internal AgentComposerDisplay? Display { get; private set; }
 
-    internal event EventHandler? DisplayChanged;
-
     // Keeps the syntax that shows as it is until ReleaseReveal, for a mouse selection in progress.
     internal void HoldReveal() => _holdReveal = true;
 
@@ -270,7 +268,6 @@ internal sealed class AgentComposerTextPresenter : TextPresenter
         Display = display;
         _layoutDocument = document;
         _layoutReveal = reveal;
-        DisplayChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private AgentComposerTypography CreateTypography()

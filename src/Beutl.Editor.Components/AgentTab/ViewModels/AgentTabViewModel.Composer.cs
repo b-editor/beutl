@@ -85,7 +85,8 @@ internal sealed partial class AgentTabViewModel
             Prompt = starter.Prompt;
     }
 
-    internal async Task PopulateComposerAsync(IReadOnlyList<AgentContextMention>? mentions, bool captureFrame, string? filePath)
+    internal async Task PopulateComposerAsync(IReadOnlyList<AgentContextMention>? mentions = null, bool captureFrame = false,
+        string? filePath = null, string? message = null)
     {
         await InitializeAsync();
         // A thread change can still be restoring its draft. Apply this input to the draft once it is ready.
@@ -101,6 +102,8 @@ internal sealed partial class AgentTabViewModel
                 var tokens = mentions.Select(mention => RegisterMention(mention, MentionToken(mention)));
                 Prompt = text + separator + string.Join(' ', tokens) + " ";
             }
+            if (message is not null)
+                Prompt = string.IsNullOrWhiteSpace(Prompt) ? message : $"{Prompt.TrimEnd()}\n\n{message}";
             if (captureFrame)
             {
                 await CaptureFrameIntoDraftAsync(ct);

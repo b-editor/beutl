@@ -495,6 +495,29 @@
   <data name="TitleNotRegenerated" xml:space="preserve">
     <value>无法重新生成标题</value>
   </data>
+  <data name="ProjectInstructions" xml:space="preserve">
+    <value>项目指令</value>
+  </data>
+  <data name="ProjectInstructionsDescription" xml:space="preserve">
+    <value>处理此项目的智能体会读取这些指令。它们以 AGENTS.md 的形式保存在项目文件夹中。</value>
+  </data>
+  <data name="ProjectInstructionsExample" xml:space="preserve">
+    <value>- 标题：Noto Sans SC Bold，白色，带柔和阴影
+- 强调色：#F4B740
+- 不要移动右上角的标志</value>
+  </data>
+  <data name="ImportIntoClaudeFile" xml:space="preserve">
+    <value>将 @AGENTS.md 添加到 CLAUDE.md（在此文件夹中，Claude Code 改为读取该文件）</value>
+  </data>
+  <data name="DraftProjectInstructions" xml:space="preserve">
+    <value>让智能体起草</value>
+  </data>
+  <data name="DraftProjectInstructionsPrompt" xml:space="preserve">
+    <value>请查看此项目的现状，并把给智能体的指令写入 AGENTS.md：字体、颜色、标题的外观和动效、文字的语气、元素的命名方式，以及不能改动的内容。请保持简短，不要写项目中看不出来的内容。</value>
+  </data>
+  <data name="ProjectInstructionsChanged" xml:space="preserve">
+    <value>在此期间，AGENTS.md 已在别处被更改。再次保存会用你的版本替换它。</value>
+  </data>
   <data name="ForkThread" xml:space="preserve">
     <value>创建会话分支</value>
   </data>
