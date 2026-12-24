@@ -142,6 +142,35 @@ public sealed class AgentTabNodeTests
         }
     }
 
+    [AvaloniaTest]
+    public async Task AThreadThatALimitStoppedDownloadsNothingUntilTheUserWrites()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        workspace.Bridge.HasNode = false;
+        workspace.Bridge.PlanLimits = [new(100, 300, DateTimeOffset.UtcNow.AddHours(2), IsReached: true)];
+        var thread = await workspace.Runtime.CreateThreadAsync(
+            workspace.ProjectPath, workspace.ProviderDescriptors[0], "Stopped", AgentPermissionMode.Auto);
+        var store = new AgentThreadStore(workspace.Root);
+        Guid turn = Guid.NewGuid();
+        await store.AppendAsync(workspace.ProjectPath, new AgentUserMessage(thread.Id, turn, DateTimeOffset.UtcNow, Message));
+        await store.AppendAsync(workspace.ProjectPath, new AgentTurnFailed(thread.Id, turn, DateTimeOffset.UtcNow, "You've hit your limit.",
+            AgentDiagnosticKind.RateLimited));
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        HeadlessTestHelpers.Settle();
+        Assert.That((model.SelectedThread?.Title, model.UsageNotice?.IsReached), Is.EqualTo(("Stopped", (bool?)false)));
+        Assert.That((workspace.Bridge.NodeRequests, workspace.Bridge.PlanRequests), Is.EqualTo((0, 0)));
+
+        model.Prompt = Message;
+        await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Bridge.NodeRequests == 1);
+        Assert.That(workspace.Bridge.PlanRequests, Is.Zero);
+
+        workspace.Bridge.HasNode = true;
+        workspace.Bridge.ReportNode(new(AgentNodeState.Idle));
+        await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice?.IsReached == true);
+        Assert.That(workspace.Bridge.PlanRequests, Is.EqualTo(1));
+    }
+
     private static void FailNode(AgentTabTestWorkspace workspace, bool isOffline)
     {
         const string failure = "The server stopped sending.";

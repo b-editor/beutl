@@ -51,6 +51,8 @@ public interface IAgentRuntimeBridge : IAsyncDisposable
     Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 
+    // Whether Node.js is there. Without it, what needs the provider's CLI downloads it first.
+    bool HasNode { get; }
     // The download of Node.js, which what needs it starts by itself. The event is raised on any thread.
     AgentNodeStatus NodeStatus { get; }
     event Action? NodeStatusChanged;

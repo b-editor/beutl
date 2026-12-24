@@ -41,6 +41,7 @@ public sealed class AgentNodeInstallerTests
         File.Delete(Path.Combine(_worker, AgentNodeInstaller.PackageFileName));
         await using var node = Create(new Server(_ => throw new AssertionException("Nothing is to be downloaded.")));
 
+        Assert.That(node.HasLibrary(_worker), Is.True);
         Assert.That(await node.EnsureAsync(_worker, _timeout.Token), Is.Null);
         Assert.That(Directory.Exists(Path.Combine(_home, "node")), Is.False);
     }
@@ -50,11 +51,19 @@ public sealed class AgentNodeInstallerTests
     {
         var server = new Server(_ => Respond(_package));
         List<AgentNodeStatus> seen = [];
+        int folders = 0;
         string? library;
         await using (var node = Create(server))
         {
-            node.StatusChanged += () => seen.Add(node.Status);
+            node.StatusChanged += () =>
+            {
+                seen.Add(node.Status);
+                if (node.Status.State == AgentNodeState.Idle)
+                    folders = Directory.GetDirectories(Path.Combine(_home, "node")).Length;
+            };
+            Assert.That(node.HasLibrary(_worker), Is.False);
             library = await node.EnsureAsync(_worker, _timeout.Token);
+            Assert.That(node.HasLibrary(_worker), Is.True);
             Assert.That(await node.EnsureAsync(_worker, _timeout.Token), Is.EqualTo(library));
         }
         await using var later = Create(server);
@@ -70,7 +79,7 @@ public sealed class AgentNodeInstallerTests
             Assert.That(seen.Select(status => status.State).Distinct(),
                 Is.EqualTo(new[] { AgentNodeState.Downloading, AgentNodeState.Unpacking, AgentNodeState.Idle }));
             Assert.That(seen.Last(status => status.State == AgentNodeState.Downloading).BytesTotal, Is.EqualTo(_package.Length));
-            Assert.That(Directory.GetDirectories(Path.Combine(_home, "node")), Has.Length.EqualTo(1));
+            Assert.That(folders, Is.EqualTo(1), "The rest of the download is deleted before the end is reported.");
         });
     }
 

@@ -43,16 +43,17 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
     // How long the server may send nothing.
     internal TimeSpan StallTimeout { get; init; } = TimeSpan.FromSeconds(30);
 
+    // Whether the worker in this folder can start without a download.
+    internal bool HasLibrary(string workerDirectory)
+        => ReadPackage(workerDirectory) is not { } package || FindLibrary(Path.Combine(_root, package.FullName)) is not null;
+
     // The path of the library for the worker in this folder. Null for a worker that was only built, which has its own.
     // Cancelling stops the wait, and the download goes on for the next one who asks.
     internal async Task<string?> EnsureAsync(string workerDirectory, CancellationToken cancellationToken)
     {
-        string file = Path.Combine(workerDirectory, PackageFileName);
-        if (!File.Exists(file))
+        if (ReadPackage(workerDirectory) is not { } package)
             return null;
 
-        var package = JsonSerializer.Deserialize<Package>(await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false),
-            AgentJson.Options)!;
         string directory = Path.Combine(_root, package.FullName);
         if (FindLibrary(directory) is { } installed)
             return installed;
@@ -66,6 +67,12 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
         return await running.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static Package? ReadPackage(string workerDirectory)
+    {
+        string file = Path.Combine(workerDirectory, PackageFileName);
+        return File.Exists(file) ? JsonSerializer.Deserialize<Package>(File.ReadAllBytes(file), AgentJson.Options) : null;
+    }
+
     private static string? FindLibrary(string directory)
         => Directory.Exists(directory) ? Directory.EnumerateFiles(directory, "libnode.*").FirstOrDefault() : null;
 
@@ -73,6 +80,7 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
     {
         // Only what is complete gets the final name. The dot keeps the other out of the way of DeleteOthers.
         string work = Path.Combine(_root, $".{Guid.NewGuid():N}");
+        var outcome = new AgentNodeStatus(AgentNodeState.Idle);
         try
         {
             logger.LogInformation("Downloading Node.js for the agents ({Package}).", package.FullName);
@@ -86,29 +94,24 @@ internal sealed class AgentNodeInstaller(string beutlHome, ILogger logger, Func<
             Unpack(archive, unpacked);
             string library = MoveInPlace(unpacked, directory);
             DeleteOthers(directory);
-            Finish(new AgentNodeStatus(AgentNodeState.Idle));
             return library;
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
-        {
-            Finish(new AgentNodeStatus(AgentNodeState.Idle));
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !_lifetime.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Could not download Node.js for the agents.");
-            Finish(new AgentNodeStatus(AgentNodeState.Failed, Failure: ex.Message)
+            outcome = new AgentNodeStatus(AgentNodeState.Failed, Failure: ex.Message)
             {
                 IsOffline = ex is HttpRequestException
                 {
                     HttpRequestError: HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
                 }
-            });
+            };
             throw new AgentNodeException(ex.Message, ex);
         }
         finally
         {
             TryDelete(work);
+            Finish(outcome);
         }
     }
 

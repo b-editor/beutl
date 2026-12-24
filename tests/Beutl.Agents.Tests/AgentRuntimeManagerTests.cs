@@ -273,6 +273,10 @@ public sealed class AgentRuntimeManagerTests
                 asked.Enqueue(request);
                 return Task.FromException<IReadOnlyList<AgentUsageLimit>>(new IOException("The provider did not answer."));
             };
+            bridge.HasNode = false;
+            await runtime.RequestUsageLimitsAsync(codex);
+            Assert.That(asked, Is.Empty, "The limits are not worth the download of Node.js.");
+            bridge.HasNode = true;
             await runtime.RequestUsageLimitsAsync(claude, thread.Id);
             await runtime.RequestUsageLimitsAsync(codex);
             await runtime.RequestUsageLimitsAsync(codex);
@@ -1567,6 +1571,7 @@ public sealed class AgentRuntimeManagerTests
 
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
         public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
+        public bool HasNode { get; set; } = true;
         public AgentNodeStatus NodeStatus { get; } = new(AgentNodeState.Idle);
         public Task PrepareAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public List<AgentPermissionDecision> Decisions { get; } = [];

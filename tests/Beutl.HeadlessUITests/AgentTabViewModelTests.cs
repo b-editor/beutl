@@ -1154,6 +1154,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
     public event Action? NodeStatusChanged;
+    public bool HasNode { get; set; } = true;
     public AgentNodeStatus NodeStatus { get; private set; } = new(AgentNodeState.Idle);
     // The download of Node.js, which whoever needs it waits for, and how often it was asked for.
     public Task NodeDownload { get; set; } = Task.CompletedTask;

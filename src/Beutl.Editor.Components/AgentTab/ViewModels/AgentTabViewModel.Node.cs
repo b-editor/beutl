@@ -12,7 +12,13 @@ internal sealed partial class AgentTabViewModel
     public AgentNodeNotice? NodeNotice { get; private set => Set(ref field, value); }
     public bool HasNodeNotice => NodeNotice is not null;
 
-    private void OnNodeStatusChanged() => Post(UpdateNodeNotice);
+    private void OnNodeStatusChanged() => Post(() =>
+    {
+        UpdateNodeNotice();
+        // Nobody could be asked for the limits of the plan before.
+        if (_host.Runtime.NodeStatus.State == AgentNodeState.Idle && (HasPromptContent || Transcript.LimitedTurnId is not null))
+            _ = RequestUsageLimitsAsync();
+    });
 
     private void UpdateNodeNotice()
     {

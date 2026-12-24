@@ -24,6 +24,7 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         remove => _node.StatusChanged -= value;
     }
 
+    public bool HasNode => _node.HasLibrary(FindWorkerDirectory(AppContext.BaseDirectory));
     public AgentNodeStatus NodeStatus => _node.Status;
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
@@ -200,14 +201,21 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         }
     }
 
-    internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
+    private static string ExecutableName => OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
+
+    // Beside Beutl once it is published, and in a folder of its own in a build.
+    private static string FindWorkerDirectory(string applicationDirectory)
     {
         string location = Path.GetFullPath(applicationDirectory);
-        string executableName = OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
         string nested = Path.Combine(location, WorkerName);
-        if (File.Exists(Path.Combine(nested, executableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll")))
-            location = nested;
-        string executable = Path.Combine(location, executableName);
+        return File.Exists(Path.Combine(nested, ExecutableName)) || File.Exists(Path.Combine(nested, WorkerName + ".dll"))
+            ? nested : location;
+    }
+
+    internal static ProcessStartInfo CreateStartInfo(string applicationDirectory)
+    {
+        string location = FindWorkerDirectory(applicationDirectory);
+        string executable = Path.Combine(location, ExecutableName);
         string dll = Path.Combine(location, WorkerName + ".dll");
 
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
