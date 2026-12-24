@@ -63,12 +63,16 @@ internal sealed partial class BeutlAgentWorkspaceHost
     private static async Task<AgentTurnFrames?> RenderTurnAsync(
         EditViewModel editor, AgentTurnScene scene, MediaTime? playhead, CancellationToken cancellationToken)
     {
-        var (before, after) = await Task.Run(() => (scene.CopyBefore(), scene.CopyAfter()), cancellationToken);
+        var (before, after, moments) = await Task.Run(() =>
+        {
+            var (before, after) = (scene.CopyBefore(), scene.CopyAfter());
+            return (before, after, FindMoments(scene.Changes, before, after, playhead).Take(MaxTurnMoments).ToArray());
+        }, cancellationToken);
         SceneRenderer? drawsBefore = null;
         SceneRenderer? drawsAfter = null;
         try
         {
-            foreach (MediaTime time in FindMoments(scene.Changes, after, playhead).Take(MaxTurnMoments))
+            foreach (MediaTime time in moments)
             {
                 // Each at a low priority, so that the preview goes first.
                 var frames = await RenderThread.Dispatcher.InvokeAsync(() =>
@@ -116,17 +120,26 @@ internal sealed partial class BeutlAgentWorkspaceHost
     }
 
     // The moments that show the most of what changed, the best first: the one at the playhead, if it is as good as any.
-    private static IEnumerable<MediaTime> FindMoments(SceneChanges changes, Scene scene, MediaTime? playhead)
+    private static IEnumerable<MediaTime> FindMoments(SceneChanges changes, Scene before, Scene after, MediaTime? playhead)
     {
-        var window = new TimeRange(scene.Start.Value, scene.Duration.Value);
-        TimeRange[] ranges = [.. changes.Elements.Select(element => new TimeRange(element.Start, element.Length)).Where(window.Intersects)
-            .Select(window.Intersect)];
-        Rational rate = scene.GetFrameRate();
+        var window = new TimeRange(after.Start.Value, after.Duration.Value);
+        Rational rate = after.GetFrameRate();
+        var (oldRanges, newRanges) = (RangesOf(before), RangesOf(after));
+        // An element that was only moved or trimmed looks the same where it is in both.
+        var elements = changes.Elements.Select(element => (Old: oldRanges.GetValueOrDefault(element.ElementId),
+            New: newRanges.GetValueOrDefault(element.ElementId),
+            IsOnlyRetimed: element.Items.All(item => item.PropertyName is nameof(Element.Start) or nameof(Element.Length)))).ToArray();
+        // Between two of these, the same of them are there.
+        MediaTime[] edges = [.. elements.SelectMany(element => new[] { element.Old.Start, element.Old.End, element.New.Start, element.New.End })
+            .Where(window.Contains).Append(window.Start).Append(window.End).Distinct().Order()];
         return new[] { playhead }.OfType<MediaTime>()
-            .Concat(ranges.Select(range => new MediaTime(range.Start.Flicks + range.Duration.Flicks / 2)))
+            .Concat(edges.Zip(edges.Skip(1), (start, end) => new MediaTime(start.Flicks + (end - start).Flicks / 2)))
             .Concat(changes.Elements.SelectMany(element => element.Items).Select(item => item.Time).OfType<MediaTime>())
-            .Append(window.Start)
             .Select(time => time.RoundToFrame(rate, MidpointRounding.ToNegativeInfinity)).Where(window.Contains).Distinct()
-            .OrderByDescending(time => ranges.Count(range => range.Contains(time)));
+            .OrderByDescending(time => elements.Count(element => element.Old.Contains(time) != element.New.Contains(time)
+                || (!element.IsOnlyRetimed && element.New.Contains(time))));
+
+        static Dictionary<Guid, TimeRange> RangesOf(Scene scene)
+            => scene.Children.DistinctBy(element => element.Id.Value).ToDictionary(element => element.Id.Value, element => element.Range);
     }
 }

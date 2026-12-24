@@ -211,6 +211,15 @@ public sealed class AgentTurnChangesTests
         await item.PicturesShown;
         Assert.That(item.Pictures!.After.Label, Does.EndWith("0:05.5"));
 
+        // Something that was moved or trimmed looks the same where it still is.
+        clock.Seek(MediaTime.FromSeconds(0.5));
+        await ExpectMomentAsync("0:05.5", () => agent.Logo.Start.Value = MediaTime.FromSeconds(6));
+        await ExpectMomentAsync("0:02.5", () => agent.Title.Length.Value = MediaTime.FromSeconds(1));
+        agent.Title.Length.Value = MediaTime.FromSeconds(6.5);
+        agent.Editor.HistoryManager.Commit("Lengthen");
+        // Both are there from 6 s to 6.5 s only.
+        await ExpectMomentAsync("0:06.2", () => agent.Text.Size.Value = 90, () => ((RectShape)agent.Logo.Objects[0]).Width.Value = 100);
+
         // A name looks the same.
         item = await agent.EditAsync(() => agent.Logo.Name.Value = "Mark");
         item.IsExpanded = true;
@@ -226,6 +235,32 @@ public sealed class AgentTurnChangesTests
         stored.IsExpanded = true;
         await stored.PicturesShown;
         Assert.That(stored.Pictures, Is.Null);
+
+        async Task ExpectMomentAsync(string time, params Action[] edits)
+        {
+            AgentHistoryItem row = await agent.EditAsync(edits);
+            row.IsExpanded = true;
+            await row.PicturesShown;
+            Assert.That(row.Pictures?.After.Label, Is.EqualTo($"{AgentStrings.SurfaceCompareAfter} · {time}"));
+        }
+    }
+
+    // As when the editor of one has closed during the turn.
+    [Test]
+    public void ATurnOfWhichOnlySomeScenesAreDescribedKeepsTheNamesOfItsEdits()
+    {
+        AgentHistoryItem Create(params AgentTurnSceneEdits[] scenes) => new(new AgentTurnHistoryRecorded(Guid.NewGuid(), Guid.NewGuid(),
+            DateTimeOffset.UtcNow, 3, ["Move title", "Agent edit", "Agent edit"], scenes), "Opening", new(_ => Task.CompletedTask, _ => { },
+            _ => null, _ => Task.FromResult<AgentTurnFrames?>(null)));
+        var described = new AgentTurnSceneEdits("Opening", 2, Guid.NewGuid().ToString(), [],
+            [new(Guid.NewGuid().ToString(), "Title", AgentElementStatus.Added, 0, 1, 0, [])], 1, 1);
+        AgentHistoryItem all = Create(described), some = Create(described, new AgentTurnSceneEdits("End card", 1));
+        Assert.Multiple(() =>
+        {
+            Assert.That((all.Rows.Count, all.Changes.Count), Is.EqualTo((1, 0)));
+            Assert.That((some.Rows.Count, some.Changes.Count, some.HasMoreChanges), Is.EqualTo((0, 3, false)));
+            Assert.That(some.Summary, Does.Contain("3").And.Contain("End card"));
+        });
     }
 
     private static (int R, int G, int B) ColorAtCenter(AgentTurnPicture picture)

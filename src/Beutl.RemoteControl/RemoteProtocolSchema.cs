@@ -1,4 +1,6 @@
-﻿using System.ComponentModel;
+﻿using System.Collections.Immutable;
+using System.ComponentModel;
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -250,7 +252,40 @@ public static class RemoteProtocolSchema
             options = new JsonSerializerOptions(options) { TypeInfoResolver = new DefaultJsonTypeInfoResolver() };
             options.MakeReadOnly();
         }
-        return options.GetJsonSchemaAsNode(type, exporter);
+        JsonNode schema = options.GetJsonSchemaAsNode(type, exporter);
+        return Repeat(schema, schema, []);
+    }
+
+    // The exporter writes a type that comes up again as a reference to where it came first, such as
+    // #/anyOf/28/properties/scenes. That place moves, and the code generators only follow references to definitions.
+    private static JsonNode Repeat(JsonNode node, JsonNode root, ImmutableHashSet<string> within)
+    {
+        if (node is JsonObject schema)
+        {
+            if (schema["$ref"]?.GetValue<string>() is { } reference && !reference.StartsWith("#/$defs/", StringComparison.Ordinal))
+            {
+                if (within.Contains(reference))
+                    throw new NotSupportedException($"{reference} is a recursive type, which needs a definition of its own.");
+                JsonNode target = root;
+                foreach (string key in reference.Split('/').Skip(1).Select(key => key.Replace("~1", "/").Replace("~0", "~")))
+                    target = (target is JsonArray items ? items[int.Parse(key, CultureInfo.InvariantCulture)] : target[key])!;
+                return Repeat(target.DeepClone(), root, within.Add(reference));
+            }
+            foreach (var (key, value) in schema.ToArray())
+            {
+                if (value is not null && Repeat(value, root, within) is var repeated && !ReferenceEquals(repeated, value))
+                    schema[key] = repeated;
+            }
+        }
+        else if (node is JsonArray array)
+        {
+            for (int i = 0; i < array.Count; i++)
+            {
+                if (array[i] is { } value && Repeat(value, root, within) is var repeated && !ReferenceEquals(repeated, value))
+                    array[i] = repeated;
+            }
+        }
+        return node;
     }
 
     // Enums written through a converter as camelCase names.

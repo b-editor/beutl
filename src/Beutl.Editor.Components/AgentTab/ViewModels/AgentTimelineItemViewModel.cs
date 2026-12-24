@@ -379,9 +379,11 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
 
     public AgentTurnHistoryRecorded Entry => entry;
     public int TransactionCount => entry.TransactionCount;
-    // By element, what the edits came to. Without it, as an earlier version recorded a turn, there are the names of the edits.
-    public IReadOnlyList<AgentTurnChangeRow> Rows => field ??= AgentTurnChangeRow.Create(entry.Scenes, scene, actions.Open);
-    public IReadOnlyList<string> Changes => entry.Scenes?.Any(edits => edits.ChangeCount.HasValue) == true ? [] : entry.Changes ?? [];
+    // Whether it is known of every scene what the edits came to. An earlier version did not record that.
+    private bool IsDescribed => entry.Scenes is { Count: > 0 } scenes && scenes.All(edits => edits.ChangeCount.HasValue);
+    // By element, what the edits came to, or else the names of the edits.
+    public IReadOnlyList<AgentTurnChangeRow> Rows => field ??= IsDescribed ? AgentTurnChangeRow.Create(entry.Scenes, scene, actions.Open) : [];
+    public IReadOnlyList<string> Changes => IsDescribed ? [] : entry.Changes ?? [];
     public bool HasChanges => Rows.Count > 0 || Changes.Count > 0;
     // Null until the row is opened, and where there are none.
     public AgentTurnPictures? Pictures { get; private set => Set(ref field, value); }
@@ -415,7 +417,7 @@ internal sealed class AgentHistoryItem(AgentTurnHistoryRecorded entry, string? s
             var culture = CultureInfo.CurrentCulture;
             // Names the scenes when the turn edited one other than the tab's.
             var others = entry.Scenes is { Count: > 0 } scenes && (scenes.Count > 1 || scenes[0].Scene != scene) ? scenes : null;
-            if (ElementCount > 0)
+            if (IsDescribed && ElementCount > 0)
             {
                 return others is null ? string.Format(culture, AgentStrings.TurnChangeCount, ElementCount, ChangeCount)
                     : string.Format(culture, AgentStrings.TurnChangeCountByScene, ElementCount, ChangeCount,
