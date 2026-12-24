@@ -126,9 +126,11 @@ internal sealed partial class BeutlAgentWorkspaceHost
         Rational rate = after.GetFrameRate();
         var (oldRanges, newRanges) = (RangesOf(before), RangesOf(after));
         // An element that was only moved or trimmed looks the same where it is in both.
-        var elements = changes.Elements.Select(element => (Old: oldRanges.GetValueOrDefault(element.ElementId),
-            New: newRanges.GetValueOrDefault(element.ElementId),
-            IsOnlyRetimed: element.Items.All(item => item.PropertyName is nameof(Element.Start) or nameof(Element.Length)))).ToArray();
+        var elements = changes.Elements.Select(element => (Id: element.ElementId, IsOnlyRetimed: element.Items.All(item => item is
+            { Kind: ProjectChangeKind.Moved or ProjectChangeKind.Trimmed, PropertyName: nameof(Element.Start) or nameof(Element.Length) })))
+            .Concat(FindOnChangedLayers(changes, after).Select(id => (Id: id, IsOnlyRetimed: false)))
+            .Select(element => (Old: oldRanges.GetValueOrDefault(element.Id), New: newRanges.GetValueOrDefault(element.Id), element.IsOnlyRetimed))
+            .ToArray();
         // Between two of these, the same of them are there.
         MediaTime[] edges = [.. elements.SelectMany(element => new[] { element.Old.Start, element.Old.End, element.New.Start, element.New.End })
             .Where(window.Contains).Append(window.Start).Append(window.End).Distinct().Order()];
@@ -141,5 +143,15 @@ internal sealed partial class BeutlAgentWorkspaceHost
 
         static Dictionary<Guid, TimeRange> RangesOf(Scene scene)
             => scene.Children.DistinctBy(element => element.Id.Value).ToDictionary(element => element.Id.Value, element => element.Range);
+    }
+
+    // The elements that the settings of a layer show or hide: those on it, and with solo those on the others too.
+    private static IEnumerable<Guid> FindOnChangedLayers(SceneChanges changes, Scene scene)
+    {
+        ProjectChange[] settings = [.. changes.SceneItems.Where(item => item.Kind == ProjectChangeKind.LayerSettingChanged)];
+        bool isAny = settings.Any(item => item.PropertyName == nameof(TimelineLayer.IsSolo));
+        var layers = scene.Layers.Where(layer => settings.Any(item => item.ObjectPath.Contains(layer.Id.Value)))
+            .Select(layer => layer.ZIndex.Value).ToHashSet();
+        return scene.Children.Where(element => isAny || layers.Contains(element.ZIndex.Value)).Select(element => element.Id.Value);
     }
 }

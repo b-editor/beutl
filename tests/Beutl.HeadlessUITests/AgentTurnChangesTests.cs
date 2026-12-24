@@ -219,6 +219,17 @@ public sealed class AgentTurnChangesTests
         agent.Editor.HistoryManager.Commit("Lengthen");
         // Both are there from 6 s to 6.5 s only.
         await ExpectMomentAsync("0:06.2", () => agent.Text.Size.Value = 90, () => ((RectShape)agent.Logo.Objects[0]).Width.Value = 100);
+        // A layer hides what is on it.
+        var layer = new TimelineLayer { ZIndex = { Value = agent.Logo.ZIndex.Value }, IsVideoMuted = { Value = true } };
+        await ExpectMomentAsync("0:07.5", () => agent.Scene.Layers.Add(layer));
+        agent.Scene.Layers.Remove(layer);
+        // The length of a shadow is not that of the element.
+        var shadow = new FlatShadow { Length = { Value = 20 }, Brush = { Value = new SolidColorBrush(Colors.White) } };
+        ((RectShape)agent.Logo.Objects[0]).FilterEffect.Value = shadow;
+        Element[] dots = [.. Enumerable.Range(0, 7).Select(index => agent.Add($"Dot {index}", new RectShape(), index * 0.5, 0.5, 10))];
+        agent.Editor.HistoryManager.Commit("Add a shadow and dots");
+        clock.Seek(MediaTime.FromSeconds(8));
+        await ExpectMomentAsync("0:08.0", [() => shadow.Length.Value = 80, .. dots.Select(dot => (Action)(() => dot.Name.Value += "!"))]);
 
         // A name looks the same.
         item = await agent.EditAsync(() => agent.Logo.Name.Value = "Mark");
@@ -324,7 +335,7 @@ public sealed class AgentTurnChangesTests
             return agent;
         }
 
-        private Element Add(string name, EngineObject content, double start, double length, int layer)
+        public Element Add(string name, EngineObject content, double start, double length, int layer)
         {
             var element = new Element
             {
