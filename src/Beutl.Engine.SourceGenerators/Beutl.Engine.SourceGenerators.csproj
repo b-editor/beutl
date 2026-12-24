@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Roslyn source generators and analyzers for classes built on the Beutl engine.</Description>
     <BeutlSdkAutoReference>SourceGenerators</BeutlSdkAutoReference>
     <IsRoslynComponent>true</IsRoslynComponent>
     <TargetFramework>netstandard2.0</TargetFramework>

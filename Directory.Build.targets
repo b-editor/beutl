@@ -26,6 +26,11 @@
   <!-- Sideload output layout is not hoisted here: it sets OutputPath, which must be set before
        OutDir is derived (too late in this file). See build/props/SideloadOutput.props. -->
 
+  <!-- The author of the packed libraries. Each project describes itself; build/BeutlLibraries.proj checks that it does. -->
+  <PropertyGroup Condition="'$(BeutlPublicLibrary)' == 'true'">
+    <Authors>b-editor</Authors>
+  </PropertyGroup>
+
   <!-- Reports a project marked BeutlPublicLibrary (packed) or BeutlHostLibrary (host-resolved only) to build/BeutlLibraries.proj. -->
   <Target Name="GetBeutlLibrary" Returns="@(_BeutlLibrary)">
     <PropertyGroup>
@@ -40,6 +45,7 @@
                      TargetFramework="$(TargetFramework)"
                      SdkAutoReference="$(BeutlSdkAutoReference)"
                      IsAnalyzer="$(IsRoslynComponent)"
+                     Description="$(Description)"
                      References="@(ProjectReference->'%(Filename)')" />
     </ItemGroup>
   </Target>

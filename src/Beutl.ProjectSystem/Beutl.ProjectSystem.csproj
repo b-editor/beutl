@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Projects, scenes and elements of the Beutl video editor, with their persistence and rendering.</Description>
     <BeutlSdkAutoReference>ProjectSystem</BeutlSdkAutoReference>
     <RootNameSpace>Beutl</RootNameSpace>
   </PropertyGroup>

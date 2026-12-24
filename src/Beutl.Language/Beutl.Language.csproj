@@ -2,6 +2,7 @@
 
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Localized strings of the Beutl video editor.</Description>
     <NeutralLanguage>en</NeutralLanguage>
     <UseResXGenerator>true</UseResXGenerator>
   </PropertyGroup>

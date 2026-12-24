@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Interfaces and base classes for writing extensions for the Beutl video editor.</Description>
     <BeutlSdkAutoReference>Extensibility</BeutlSdkAutoReference>
   </PropertyGroup>
 

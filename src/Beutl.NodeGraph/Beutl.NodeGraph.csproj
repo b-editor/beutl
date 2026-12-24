@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Node graph of the Beutl video editor: nodes, connections and their evaluation.</Description>
     <BeutlSdkAutoReference>NodeGraph</BeutlSdkAutoReference>
   </PropertyGroup>
 
