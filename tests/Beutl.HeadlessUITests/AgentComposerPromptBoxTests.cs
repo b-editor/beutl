@@ -116,6 +116,20 @@ public sealed class AgentComposerPromptBoxTests
         Assert.That(host.ShownSyntax(), Is.Empty, "leaving the prompt hides all syntax");
     }
 
+    // What is hidden is not laid out, but what has changed in it is still rendered, which makes the text's layout then.
+    [AvaloniaTest]
+    public async Task A_prompt_that_loses_the_focus_as_it_is_hidden_can_be_rendered()
+    {
+        await using var host = await Host.ShowAsync();
+        host.SetPrompt("- a **cut**", caret: 6);
+        Assert.That(host.ShownSyntax(), Is.Not.Empty);
+        host.Composer.IsVisible = false;
+        HeadlessTestHelpers.Render(3);
+        host.Composer.IsVisible = true;
+        HeadlessTestHelpers.Render(3);
+        Assert.That(host.ShownSyntax(), Is.Empty);
+    }
+
     [AvaloniaTest]
     public async Task Arrow_keys_step_over_hidden_syntax_and_every_press_moves_something()
     {
