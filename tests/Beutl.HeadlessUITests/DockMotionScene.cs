@@ -1,9 +1,11 @@
-﻿using Avalonia;
+﻿using System.Runtime.InteropServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -27,6 +29,9 @@ namespace Beutl.HeadlessUITests;
 internal sealed class DockMotionScene : IDisposable
 {
     public static readonly TimeSpan Settled = TimeSpan.FromMilliseconds(500);
+
+    // How much of its way something has gone in the first frame that it moves in.
+    public const double FirstStep = 0.18;
 
     // Splitters come and go without a picture, and Dock lays out one too many beside an empty pane.
     private const double Splitter = 5.5;
@@ -206,6 +211,37 @@ internal sealed class DockMotionScene : IDisposable
     }
 
     public byte[] PixelsIn(Rect area) => PixelsIn(Window, area);
+
+    // Lays out what has changed, as the frame does that shows the change first. Nothing has moved in that one yet, and it is
+    // over by the end of the clock's next frame.
+    public static void LayOut(Window window)
+    {
+        // What the end of a layout pass changes is laid out in another one.
+        for (int i = 0; i < 3; i++)
+            window.UpdateLayout();
+    }
+
+    // What the window shows in the area in that frame, one row of pixels after another.
+    public static byte[] PixelsLaidOut(Window window, Rect area)
+    {
+        LayOut(window);
+        double scaling = window.RenderScaling;
+        PixelRect rect = PixelRect.FromRect(area, scaling);
+        using var picture = new RenderTargetBitmap(PixelSize.FromSize(window.ClientSize, scaling), new Vector(96 * scaling, 96 * scaling));
+        picture.Render(window);
+        byte[] pixels = new byte[rect.Width * rect.Height * 4];
+        GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            picture.CopyPixels(rect, handle.AddrOfPinnedObject(), pixels.Length, rect.Width * 4);
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return pixels;
+    }
 
     // What the window shows in the area, one row of pixels after another.
     public static byte[] PixelsIn(Window window, Rect area)

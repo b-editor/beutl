@@ -121,6 +121,7 @@ internal sealed class ToolTabsPanel : StackPanel
         {
             slot.At = at;
             slot.Room = slot.Length.ToPixels(slot.Goal, scale);
+            slot.AwaitsLayout = false;
             if (slot is { IsShown: true, Tab: { } tab })
             {
                 double full = Along(tab.DesiredSize);
@@ -287,6 +288,7 @@ internal sealed class ToolTabsPanel : StackPanel
         if (panel.CanMove && !(isDragged && to != 0))
         {
             slot.Shift.Set(slot.Shift.Value + from - to, slot.Shift.Velocity);
+            slot.AwaitsLayout = to == 0;
             slot.IsOnTop = isDragged;
             panel._frames.Start();
         }
@@ -422,6 +424,10 @@ internal sealed class ToolTabsPanel : StackPanel
         // How far Dock has moved the tab in a drag.
         public double Pulled { get; set; }
 
+        // Whether Dock has let go of the tab, as at the end of a drag. The tabs may change places right after that, so it stays
+        // where it is drawn until they are laid out.
+        public bool AwaitsLayout { get; set; }
+
         // Whether the tab was dropped here and slides over the others.
         public bool IsOnTop { get; set; }
 
@@ -434,7 +440,7 @@ internal sealed class ToolTabsPanel : StackPanel
         public void Step(TimeSpan elapsed)
         {
             if (Turns && Length.Step(Goal, elapsed)) Turns = false;
-            if (IsUnderway(Shift)) Shift.Step(0, elapsed);
+            if (IsUnderway(Shift) && !AwaitsLayout) Shift.Step(0, elapsed);
         }
 
         public void Settle()

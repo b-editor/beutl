@@ -58,8 +58,8 @@ public sealed class DockPaneMotionTests
         });
     }
 
-    // Nothing has moved yet in the first frame after a change, so a picture of what has gone looks like it did. Text that has
-    // subpixel antialiasing, as on Linux, differs by as much as what is behind it is bright: very little in a dark window.
+    // Nothing has moved yet as a change is laid out, so a picture of what has gone looks like it did. Text that has subpixel
+    // antialiasing, as on Linux, differs by as much as what is behind it is bright: very little in a dark window.
     [AvaloniaTest]
     public void What_has_gone_looks_as_it_did_when_it_sets_off([Values(1, 1.5, 2)] double scaling)
     {
@@ -68,10 +68,9 @@ public sealed class DockPaneMotionTests
         scene.Clock.Advance(Settled);
         Rect pane = scene.PlaceOf(scene.Right);
         Rect content = pane.WithY(pane.Y + 40).WithHeight(pane.Height - 40);
-        byte[] before = scene.PixelsIn(content);
+        byte[] before = PixelsLaidOut(scene.Window, content);
         scene.Factory.CloseDockable(scene.Right.ActiveDockable!);
-        scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(16), "a pane");
+        Assert.That(Differ(before, PixelsLaidOut(scene.Window, content)), Is.LessThan(16), "a pane");
         scene.Clock.Advance(Settled);
 
         // One in the middle that is not selected, so the line stays where it is.
@@ -79,10 +78,9 @@ public sealed class DockPaneMotionTests
         scene.Factory.SetActiveDockable(scene.Center.VisibleDockables![2]);
         scene.Clock.Advance(Settled);
         Rect tab = scene.PlaceOf(scene.TabOf(scene.Center.VisibleDockables[1])).Deflate(1);
-        before = scene.PixelsIn(tab);
+        before = PixelsLaidOut(scene.Window, tab);
         scene.Factory.CloseDockable(scene.Center.VisibleDockables[1]);
-        scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(tab)), Is.LessThan(16), "a tab");
+        Assert.That(Differ(before, PixelsLaidOut(scene.Window, tab)), Is.LessThan(16), "a tab");
         scene.Clock.Advance(Settled);
 
         var hidden = (ColoredTool)scene.Left.VisibleDockables![1];
@@ -92,10 +90,9 @@ public sealed class DockPaneMotionTests
         Rect tool = scene.PlaceOf(scene.Dock.GetVisualDescendants().OfType<PinnedDockSlide>().Single()
             .GetVisualDescendants().OfType<ToolControl>().Single());
         content = tool.WithY(tool.Y + 40).WithHeight(tool.Height - 40);
-        before = scene.PixelsIn(content);
+        before = PixelsLaidOut(scene.Window, content);
         scene.Factory.HidePreviewingDockables(scene.Root);
-        scene.Clock.NextFrame();
-        Assert.That(Differ(before, scene.PixelsIn(content)), Is.LessThan(16), "a hidden tool");
+        Assert.That(Differ(before, PixelsLaidOut(scene.Window, content)), Is.LessThan(16), "a hidden tool");
         scene.Clock.Advance(Settled);
 
         scene.Factory.PinDockable(scene.Left.VisibleDockables[0]);
@@ -104,11 +101,10 @@ public sealed class DockPaneMotionTests
         {
             ToolPinItemControl item = scene.Dock.GetVisualDescendants().OfType<ToolPinItemControl>().First();
             Rect place = scene.PlaceOf(item);
-            before = scene.PixelsIn(place);
+            before = PixelsLaidOut(scene.Window, place);
             Assert.That(MemoryMarshal.Cast<byte, int>(before).ToArray().Distinct().Count(), Is.GreaterThan(4), "Its name is there.");
             scene.Factory.PinDockable((ColoredTool)item.DataContext!);
-            scene.Clock.NextFrame();
-            Assert.That(Differ(before, scene.PixelsIn(place)), Is.LessThan(16), which);
+            Assert.That(Differ(before, PixelsLaidOut(scene.Window, place)), Is.LessThan(16), which);
             scene.Clock.Advance(Settled);
         }
     }
@@ -140,11 +136,10 @@ public sealed class DockPaneMotionTests
             clock.Advance(Settled);
             ToolControl tool = floating.GetVisualDescendants().OfType<ToolControl>().Single(tool => ReferenceEquals(tool.DataContext, closed.Owner));
             var place = new Rect(tool.TranslatePoint(default, floating)!.Value, tool.Bounds.Size);
-            byte[] before = PixelsIn(floating, place);
+            byte[] before = PixelsLaidOut(floating, place);
 
             factory.CloseDockable(closed);
-            clock.NextFrame();
-            Assert.That(Differ(before, PixelsIn(floating, place)), Is.LessThan(32));
+            Assert.That(Differ(before, PixelsLaidOut(floating, place)), Is.LessThan(32));
         }
         finally
         {

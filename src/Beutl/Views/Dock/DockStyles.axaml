@@ -294,7 +294,7 @@
                     <Transitions>
                         <DoubleTransition Easing="0,0 0,1"
                                           Property="Opacity"
-                                          Duration="00:00:00.120" />
+                                          Duration="00:00:00.083" />
                     </Transitions>
                 </Setter>
             </Style>
@@ -361,7 +361,7 @@
                     <Transitions>
                         <DoubleTransition Easing="0,0 0,1"
                                           Property="Opacity"
-                                          Duration="00:00:00.120" />
+                                          Duration="00:00:00.083" />
                     </Transitions>
                 </Setter>
             </Style>
@@ -378,7 +378,8 @@
                         <DockPanel Background="Transparent" DockProperties.IsDropArea="False">
                             <ctrls:RevealHost DockPanel.Dock="Left"
                                               IsOpen="{Binding !!LeftPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
-                                              From="Left">
+                                              From="Left"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding LeftPinnedDockables}" Orientation="Vertical" />
@@ -387,7 +388,8 @@
                             </ctrls:RevealHost>
                             <ctrls:RevealHost DockPanel.Dock="Right"
                                               IsOpen="{Binding !!RightPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
-                                              From="Right">
+                                              From="Right"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding RightPinnedDockables}" Orientation="Vertical" />
@@ -396,7 +398,8 @@
                             </ctrls:RevealHost>
                             <ctrls:RevealHost DockPanel.Dock="Top"
                                               IsOpen="{Binding !!TopPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
-                                              From="Top">
+                                              From="Top"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding TopPinnedDockables}" Orientation="Horizontal" />
@@ -405,7 +408,8 @@
                             </ctrls:RevealHost>
                             <ctrls:RevealHost DockPanel.Dock="Bottom"
                                               IsOpen="{Binding !!BottomPinnedDockables?.Count, TargetNullValue={x:False}, FallbackValue={x:False}}"
-                                              From="Bottom">
+                                              From="Bottom"
+                                              Pace="{x:Static local:MotionFrames.Pace}">
                                 <ctrls:RevealHost.ChildTemplate>
                                     <Template>
                                         <ToolPinnedControl ItemsSource="{Binding BottomPinnedDockables}" Orientation="Horizontal" />
@@ -681,10 +685,12 @@
                                RenderTransform="scale(1)">
                         <Rectangle.Transitions>
                             <Transitions>
-                                <BrushTransition Property="Fill" Duration="00:00:00.100" />
+                                <BrushTransition Easing="0,0 0,1"
+                                                 Property="Fill"
+                                                 Duration="00:00:00.083" />
                                 <TransformOperationsTransition Easing="0,0 0,1"
                                                                Property="RenderTransform"
-                                                               Duration="00:00:00.120" />
+                                                               Duration="00:00:00.083" />
                             </Transitions>
                         </Rectangle.Transitions>
                     </Rectangle>

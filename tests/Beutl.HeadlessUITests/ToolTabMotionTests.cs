@@ -57,9 +57,10 @@ public sealed class ToolTabMotionTests
         bool isShown = false;
         List<double> places = EachFrame(scene, () =>
         {
+            double at = line.Bounds.X;
             isShown |= scene.PixelAt(scene.PlaceOf(scene.Center).Center) == (next.Color.R, next.Color.G, next.Color.B);
             Assert.That(isShown, Is.True, "The tool waits for the line.");
-            return line.Bounds.X;
+            return at;
         });
 
         ToolTabStripItem tab = scene.TabOf(next);
@@ -93,7 +94,7 @@ public sealed class ToolTabMotionTests
         Assert.Multiple(() =>
         {
             Assert.That(letGo, Is.EqualTo(origin + past.X).Within(2), "The tab stays at the pointer.");
-            Assert.That(making[0], Is.EqualTo(origin + width).Within(10), "The other tab starts where it was.");
+            Assert.That(making[0], Is.EqualTo(origin + width).Within(width * FirstStep), "The other tab starts where it was.");
             Assert.That(making, Is.Ordered.Descending);
             Assert.That(making[^1], Is.EqualTo(origin).Within(1));
         });
@@ -116,7 +117,10 @@ public sealed class ToolTabMotionTests
     public void A_tab_that_is_dragged_to_another_pane_fades_as_its_gap_closes()
     {
         using var scene = new DockMotionScene();
-        ToolTabStripItem dragged = scene.TabOf(scene.Center.VisibleDockables![0]);
+        // Wide enough to be seen in some frames of the few that it takes to go.
+        ((ColoredTool)scene.Center.VisibleDockables![0]).Title = "A tool with a long name";
+        scene.Clock.Advance(Settled);
+        ToolTabStripItem dragged = scene.TabOf(scene.Center.VisibleDockables[0]);
         IDockable next = scene.Center.VisibleDockables[1];
         Point at = HeadlessTestHelpers.Center(dragged, scene.Window);
         Rect place = scene.PlaceOf(dragged);
@@ -130,7 +134,7 @@ public sealed class ToolTabMotionTests
         EachFrame(scene, () =>
         {
             double gap = scene.DrawnX(scene.TabOf(next)) - place.X;
-            if (gap > 20)
+            if (gap > place.Width / 3)
             {
                 byte[] pixels = scene.PixelsIn(new Rect(place.X, place.Y + 4, Math.Floor(gap) - 1, place.Height - 10));
                 frames.Add((gap, pixels.Where((_, index) => index % 4 == 1).Max()));
@@ -196,9 +200,11 @@ public sealed class ToolTabMotionTests
         Assert.That(scene.DrawnX(scene.TabOf(last)), Is.EqualTo(start).Within(0.01));
     }
 
+    // As the change is laid out and in each frame after that.
     private static List<double> EachFrame(DockMotionScene scene, Func<double> read)
     {
-        List<double> values = [];
+        LayOut(scene.Window);
+        List<double> values = [read()];
         for (TimeSpan at = TimeSpan.Zero; at < Settled; at += FrameClock.Frame)
         {
             scene.Clock.NextFrame();

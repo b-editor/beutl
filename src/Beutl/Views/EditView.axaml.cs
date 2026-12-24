@@ -18,7 +18,7 @@ public sealed partial class EditView : UserControl
                 && e is { OldValue: not null, NewValue: not null }
                 && UiMotion.CanFade(DockControl))
             {
-                UiMotion.FadeIn(DockControl, UiMotion.Normal);
+                UiMotion.FadeIn(DockControl, UiMotion.Fast);
             }
         };
     }

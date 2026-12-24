@@ -4,9 +4,15 @@ using Avalonia.Controls;
 namespace Beutl.Views.Dock;
 
 // The frames of the owner's window, from when something in it sets off until all of it has arrived. Each one calls step with
-// the time since the last, which returns whether everything is there.
+// the time that its springs go on by, which returns whether everything is there.
 internal sealed class MotionFrames(Visual owner, Func<TimeSpan, bool> step)
 {
+    // How many times as fast as others the springs of the dock go: 2% of the way is left after 130 ms.
+    public const double Pace = 1.5;
+
+    // What the first frame counts as. It comes after what may be a slow layout, and nothing has moved in that time.
+    private static readonly TimeSpan s_firstStep = TimeSpan.FromSeconds(1 / 60d);
+
     private object? _run;
 
     public void Start()
@@ -21,10 +27,9 @@ internal sealed class MotionFrames(Visual owner, Func<TimeSpan, bool> step)
         {
             if (_run != run) return;
 
-            // The first frame comes after what may be a slow layout, and nothing has moved in that time.
-            TimeSpan? before = last;
+            TimeSpan elapsed = last is { } before ? now - before : s_firstStep;
             last = now;
-            if (before is { } then && step(now - then))
+            if (step(elapsed * Pace))
                 _run = null;
             else
                 topLevel.RequestAnimationFrame(OnFrame);

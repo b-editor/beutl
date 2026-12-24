@@ -24,11 +24,18 @@ internal sealed class DropZone : Panel
 // there is none, or as the tab is dropped and the pane opens there.
 internal sealed class DropHighlight : Decorator
 {
-    private static readonly TimeSpan s_fade = TimeSpan.FromMilliseconds(120);
+    // How long it stays without a zone, by the time of its frames: from the mark of one zone to that of the next, the pointer
+    // is over neither for a moment.
+    private static readonly TimeSpan s_linger = TimeSpan.FromMilliseconds(50) * MotionFrames.Pace;
 
     private readonly MotionFrames _frames;
     private PaneEdges _edges;
+
+    // The zone it is at, or goes to. Null once it goes out of sight.
     private Rect? _goal;
+
+    // How long it has been without one. Null while there is a zone.
+    private TimeSpan? _strayed;
     private bool _isFading;
 
     public DropHighlight()
@@ -53,17 +60,21 @@ internal sealed class DropHighlight : Decorator
         Rect? goal = zone is not null && this.GetVisualParent() is { } parent && zone.TranslatePoint(default, parent) is { } at
             ? new Rect(at, zone.Bounds.Size)
             : null;
-        if (goal != _goal)
+        if (goal is { } next)
         {
+            _strayed = null;
             // One that is out of sight starts at the new place.
             bool isSeen = Opacity > 0 && (_goal is not null || _isFading);
-            if (goal is { } next && !(isSeen && UiMotion.CanMove(this)))
-                _edges = PaneEdges.At(next);
-            _goal = goal;
-            FadeTo(goal is null ? 0 : 1);
+            if (next != _goal && !(isSeen && UiMotion.CanMove(this))) _edges = PaneEdges.At(next);
+            if (_goal is null) FadeTo(1);
+            _goal = next;
+        }
+        else if (_goal is not null)
+        {
+            _strayed ??= TimeSpan.Zero;
         }
 
-        if (_goal is { } place && !_edges.IsAt(place)) _frames.Start();
+        if (_strayed is not null || (_goal is { } place && !_edges.IsAt(place))) _frames.Start();
         Child?.Arrange(_edges.ToPixels(LayoutHelper.GetLayoutScale(this)));
         return finalSize;
     }
@@ -77,13 +88,14 @@ internal sealed class DropHighlight : Decorator
         Opacity = 0;
         _isFading = false;
         _goal = null;
+        _strayed = null;
     }
 
     private void FadeTo(double opacity)
     {
         double from = Opacity;
         _isFading = true;
-        UiMotion.Run(this, s_fade, progress => Opacity = from + ((opacity - from) * progress), () => _isFading = false);
+        UiMotion.Run(this, UiMotion.Fast, progress => Opacity = from + ((opacity - from) * progress), () => _isFading = false);
     }
 
     // Dock takes its target away at once. A picture of the highlight fades out in its place.
@@ -110,12 +122,20 @@ internal sealed class DropHighlight : Decorator
         Canvas.SetLeft(last, at.X);
         Canvas.SetTop(last, at.Y);
         layer.Children.Add(last);
-        UiMotion.FadeOut(last, UiMotion.Normal, () => layer.Children.Remove(last));
+        UiMotion.FadeOut(last, UiMotion.Fast, () => layer.Children.Remove(last));
     }
 
     private bool Step(TimeSpan elapsed)
     {
         InvalidateArrange();
-        return _goal is not { } goal || _edges.Step(goal, elapsed);
+        _strayed += elapsed;
+        if (_strayed >= s_linger)
+        {
+            _strayed = null;
+            _goal = null;
+            FadeTo(0);
+        }
+
+        return (_goal is not { } goal || _edges.Step(goal, elapsed)) && _strayed is null;
     }
 }

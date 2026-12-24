@@ -121,6 +121,33 @@ public sealed class RevealHostTests
     }
 
     [AvaloniaTest]
+    public void A_banner_with_twice_the_pace_is_as_far_in_half_the_frames()
+    {
+        List<double> usual = Heights(pace: 1);
+        List<double> brisk = Heights(pace: 2);
+        Assert.That(brisk.Where(height => height is > 0 and < BannerHeight).Count(), Is.GreaterThan(3), string.Join(' ', brisk));
+        Assert.That(brisk, Is.EqualTo(usual.Where((_, frame) => frame % 2 == 0)));
+
+        // From the last frame in which nothing has moved yet.
+        static List<double> Heights(double pace)
+        {
+            using var scene = new Scene();
+            scene.Host.Pace = pace;
+            scene.Host.IsOpen = true;
+            var heights = new List<double>();
+            while (heights.Count < (int)(24 / pace))
+            {
+                scene.Clock.NextFrame();
+                double height = scene.Host.Bounds.Height;
+                if (height > 0 && heights.Count == 0) heights.Add(0);
+                if (height > 0) heights.Add(height);
+            }
+
+            return heights;
+        }
+    }
+
+    [AvaloniaTest]
     public void A_banner_closed_on_its_way_in_goes_back_from_where_it_is()
     {
         using var scene = new Scene();

@@ -43,6 +43,26 @@ public sealed class PinnedToolMotionTests
         });
     }
 
+    // A control of its own opens the strip, and not the frames that the rest of the dock goes by.
+    [AvaloniaTest]
+    public void The_strip_opens_as_briskly_as_the_panes_make_way_for_each_other()
+    {
+        using var scene = new DockMotionScene();
+        var tool = (ColoredTool)scene.Left.VisibleDockables![1];
+        double start = scene.PlaceOf(scene.Center).Right;
+        scene.CloseAll(scene.Right);
+        scene.Factory.PinDockable(tool);
+        List<(double Strip, double Pane)> frames = EachFrame(scene, () => (scene.PlaceOf(scene.Left).X, scene.PlaceOf(scene.Center).Right));
+
+        (double strip, double pane) = frames[^1];
+        (double Strip, double Pane) late = frames[8];
+        Assert.Multiple(() =>
+        {
+            Assert.That(late.Strip / strip, Is.GreaterThan(0.9), string.Join(' ', frames.Select(frame => frame.Strip)));
+            Assert.That((late.Pane - start) / (pane - start), Is.GreaterThan(0.9), string.Join(' ', frames.Select(frame => frame.Pane)));
+        });
+    }
+
     [AvaloniaTest]
     [TestCase("Left")]
     [TestCase("Bottom")]
@@ -97,6 +117,8 @@ public sealed class PinnedToolMotionTests
         List<double> making = EachFrame(scene, () => PlaceInStrip(scene, other));
         double letGo = PlaceInStrip(scene, dragged);
         scene.Window.MouseUp(at + past, MouseButton.Left);
+        LayOut(scene.Window);
+        double setsOff = PlaceInStrip(scene, dragged);
         List<double> settling = EachFrame(scene, () => PlaceInStrip(scene, dragged));
 
         Assert.Multiple(() =>
@@ -105,7 +127,7 @@ public sealed class PinnedToolMotionTests
             Assert.That(making, Is.Ordered.Descending);
             Assert.That(making[^1], Is.EqualTo(origin).Within(1));
             Assert.That(scene.HiddenTools, Is.EqualTo(new[] { other, dragged }));
-            Assert.That(settling[0], Is.EqualTo(letGo).Within(2), "The tool jumped as it was let go.");
+            Assert.That(setsOff, Is.EqualTo(letGo).Within(2), "The tool jumped as it was let go.");
             Assert.That(settling, Is.Ordered.Ascending);
             Assert.That(settling[^1], Is.EqualTo(end).Within(1));
         });
@@ -124,9 +146,10 @@ public sealed class PinnedToolMotionTests
         scene.Factory.TogglePreviewPinnedDockable(tool);
         List<double> coming = EachFrame(scene, () => WayOf(scene));
         Size size = scene.Dock.GetVisualDescendants().OfType<PinnedDockSlide>().Single().GetVisualDescendants().OfType<ToolDockControl>().Single().Bounds.Size;
+        double length = edge == "Bottom" ? size.Height : size.Width;
         Assert.Multiple(() =>
         {
-            Assert.That(coming[0], Is.EqualTo(edge == "Bottom" ? size.Height : size.Width).Within(2), "It starts out of sight.");
+            Assert.That(coming[0], Is.EqualTo(length).Within(length * FirstStep), "It starts out of sight.");
             Assert.That(coming, Is.Ordered.Descending);
             Assert.That(coming.Distinct().Count(), Is.GreaterThan(6));
             Assert.That(coming[^1], Is.Zero);
@@ -144,7 +167,7 @@ public sealed class PinnedToolMotionTests
         List<bool> shown = EachFrame(scene, () => scene.PixelAt(middle) == color);
         Assert.Multiple(() =>
         {
-            Assert.That(shown.Count(isShown => isShown), Is.InRange(4, 20), "Its picture goes back under the edge.");
+            Assert.That(shown.Count(isShown => isShown), Is.InRange(3, 12), "Its picture goes back under the edge.");
             Assert.That(shown, Is.Ordered.Descending);
             Assert.That(scene.FindFault(), Is.Null);
         });
