@@ -83,8 +83,7 @@ public partial class EditViewModel : ISceneLocator
         }
         else if (location.Animation is { } keyAnimation && location.KeyFrame is not null)
         {
-            if (options.HasFlag(SceneLocateOptions.RevealProperties))
-                RevealProperties(location, element);
+            RevealProperties(location, element, options);
             if (options.HasFlag(SceneLocateOptions.OpenGraphEditor))
                 OpenGraphEditor(element, keyAnimation);
         }
@@ -93,9 +92,9 @@ public partial class EditViewModel : ISceneLocator
             if (options.HasFlag(SceneLocateOptions.OpenNodeGraph))
                 OpenNodeGraph(root, containing, location.GraphNode);
         }
-        else if (options.HasFlag(SceneLocateOptions.RevealProperties))
+        else
         {
-            RevealProperties(location, element);
+            RevealProperties(location, element, options);
         }
     }
 
@@ -147,19 +146,22 @@ public partial class EditViewModel : ISceneLocator
         if (!OpenToolTab(nodeGraph)) nodeGraph.Dispose();
     }
 
-    private void RevealProperties(SceneLocation location, Element element)
+    private void RevealProperties(SceneLocation location, Element element, SceneLocateOptions options)
     {
-        if ((location.PropertyOwner ?? location.TargetObject) is { } target)
-            RevealElementProperty(element, target, location.PropertyName);
+        bool toFront = options.HasFlag(SceneLocateOptions.RevealProperties);
+        if ((toFront || options.HasFlag(SceneLocateOptions.RevealVisibleProperties))
+            && (location.PropertyOwner ?? location.TargetObject) is { } target)
+            RevealElementProperty(element, target, location.PropertyName, toFront);
     }
 
-    internal void RevealElementProperty(Element element, CoreObject target, string? propertyName)
+    internal void RevealElementProperty(Element element, CoreObject target, string? propertyName, bool toFront = true)
     {
         // Selecting the element also opens or retargets its property tab, including when it was closed.
         if (FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element) is not { } properties)
             return;
 
-        OpenToolTab(properties);
+        if (toFront)
+            OpenToolTab(properties);
         Dispatcher.UIThread.Post(() =>
         {
             if (!IsDisposingOrDisposed && properties.Element.Value == element)

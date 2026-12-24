@@ -38,6 +38,8 @@ internal enum SceneLocateOptions
     OpenGraphEditor = 2,
     OpenNodeGraph = 4,
     OpenTransitionEditor = 8,
+    // As RevealProperties where the property tab can be seen. It stays behind another tab, such as the one that asks for this.
+    RevealVisibleProperties = 16,
     // What the Undisplayable Data tab does today.
     RevealDetails = RevealProperties | OpenGraphEditor | OpenNodeGraph | OpenTransitionEditor,
 }

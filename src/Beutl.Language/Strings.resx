@@ -2820,6 +2820,9 @@ Resolve the conflicts with an external Git tool before editing. The project may 
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>Custom</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>Element</value>
   </data>

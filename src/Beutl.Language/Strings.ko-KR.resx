@@ -3481,6 +3481,9 @@ GetProperty&lt;T&gt;("path", time) 또는 GetProperty&lt;T&gt;(guid, "propertyNa
   <data name="VersionChange_Custom" xml:space="preserve">
     <value>사용자 지정</value>
   </data>
+  <data name="VersionChange_Enabled" xml:space="preserve">
+    <value>사용</value>
+  </data>
   <data name="VersionChange_Element" xml:space="preserve">
     <value>요소</value>
   </data>

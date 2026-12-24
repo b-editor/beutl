@@ -584,7 +584,7 @@ public sealed class AgentTabViewTests
             FrameClock.SkipMotion(window);
             Click(window, VisibleAction(view, AgentStrings.Stop)!);
             await send.WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.That(view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible, Is.True);
+            await HeadlessTestHelpers.WaitUntilAsync(() => view.FindControl<AgentComposerView>("Composer")!.IsEffectivelyVisible);
             Assert.That(viewModel.Timeline.OfType<AgentQuestionItem>().Single().ResolutionText, Is.EqualTo(AgentStrings.RequestClosed));
         }
         finally

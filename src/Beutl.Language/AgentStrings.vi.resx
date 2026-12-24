@@ -166,6 +166,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>Số lần chỉnh sửa cảnh trong lượt này: {0} ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>Lượt này: {0} phần tử, {1} thay đổi</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>Lượt này: {0} phần tử, {1} thay đổi ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>Đi tới</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1}</value>
   </data>

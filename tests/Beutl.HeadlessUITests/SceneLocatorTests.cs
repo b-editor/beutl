@@ -136,6 +136,43 @@ public sealed class SceneLocatorTests
     }
 
     [AvaloniaTest]
+    public async Task RevealingVisiblePropertiesLeavesTheTabInFrontAlsoForAKeyFrame()
+    {
+        (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-visible-properties", duration: s_duration);
+        var shape = new RectShape();
+        var animation = new KeyFrameAnimation<float>();
+        var keyFrame = new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 60 } };
+        animation.KeyFrames.Add(keyFrame);
+        shape.Width.SetKeyFrameAnimation(animation);
+        Element clip = AddClip(scene, shape);
+        editor.DockHost.OpenToolTabFromExtension(SceneSettingsTabExtension.Instance, target: null);
+        var window = ShowEditor(editor);
+        try
+        {
+            BeutlToolDockable settings = Tool<SceneSettingsTabViewModel>(editor);
+            var place = new SceneLocation { Scene = scene, Element = clip, TargetObject = shape, PropertyName = nameof(RectShape.Width) };
+            ((ISceneLocator)editor).Locate(place, SceneLocateOptions.None);
+            HeadlessTestHelpers.Settle();
+            var properties = (ElementPropertyTabViewModel)ElementProperty(editor, clip)!.ToolContext;
+            int revealed = 0;
+            using var reveal = properties.RevealRequested.Subscribe(target => revealed += target.Property is null ? 0 : 1);
+
+            ((ISceneLocator)editor).Locate(place, SceneLocateOptions.RevealVisibleProperties);
+            HeadlessTestHelpers.Settle();
+            Assert.That(revealed, Is.EqualTo(1));
+            ((ISceneLocator)editor).Locate(place with { Animation = animation, KeyFrame = keyFrame }, SceneLocateOptions.RevealVisibleProperties);
+            HeadlessTestHelpers.Settle();
+            Assert.That(revealed, Is.EqualTo(2));
+            Assert.That(FrontTool(settings), Is.SameAs(settings.ToolContext));
+        }
+        finally
+        {
+            window.Close();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    [AvaloniaTest]
     public async Task LocatingASpanSeeksAndFlashesItWithoutSelecting()
     {
         (_, Scene scene, EditViewModel editor) = await TestShell.OpenNewSceneAsync("locator-span", duration: s_duration);

@@ -8,6 +8,7 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.ProjectSystem;
 using Reactive.Bindings;
+using PixelSize = Beutl.Media.PixelSize;
 
 namespace Beutl.Editor.Components.AgentTab;
 
@@ -69,6 +70,10 @@ internal interface IAgentWorkspaceHost
     Task<AgentTurnRevert> RevertTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
     // For a conversation that goes back before turns, all of them together. Null when the scenes hold none of their edits.
     AgentTurnEdits? FindTurnEdits(IEditorContext editor, IReadOnlyList<AgentTurnHistoryRecorded> turns);
+    // The size of what RenderTurnAsync draws, or null when what the turn's scenes were like is no longer kept.
+    PixelSize? FindTurnFrameSize(Guid turnId);
+    // The frame that shows best what the turn changed, before and after it. Null when none looks any different.
+    Task<AgentTurnFrames?> RenderTurnAsync(IEditorContext editor, Guid turnId, CancellationToken cancellationToken);
     Task<AgentTurnRevert> RevertTurnsAsync(IEditorContext editor, IReadOnlySet<Guid> turnIds, CancellationToken cancellationToken);
     // The turn has left its thread, so the agent is not told what became of its edits.
     void ForgetTurn(Guid turnId);
@@ -77,6 +82,9 @@ internal interface IAgentWorkspaceHost
 // The elements under a mark: first those it goes around, then those it lies on, each the front-most first. Region is the mark,
 // or for a click on an element the box of that element.
 internal sealed record AgentMarkedElements(AgentNoteRegion Region, IReadOnlyList<AgentNoteElement> Elements);
+
+// The same frame as encoded pictures, at a time of the scene's timeline.
+internal sealed record AgentTurnFrames(byte[] Before, byte[] After, double Seconds);
 
 internal sealed record AgentMentionCandidate(AgentContextMention Mention, string Detail);
 

@@ -1,4 +1,6 @@
-﻿using System.Text.Json.Nodes;
+﻿using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Beutl.Engine;
 using Beutl.ProjectSystem;
@@ -22,7 +24,7 @@ internal static partial class SceneSnapshot
             KeepUnknownMembers = false
         });
 
-        return new SceneCapture(json, scene.Uri, CaptureReferencedObjects(scene), CreateProject(scene));
+        return new SceneCapture(json, scene.Uri, CaptureReferencedObjects(scene), CreateProject(scene.FindHierarchicalParent<Project>()));
     }
 
     // Builds the copy on any thread. It takes over the capture, so a capture is materialized once.
@@ -130,10 +132,10 @@ internal static partial class SceneSnapshot
     }
 
     // A Project of its own, with the source project's settings, gives the clone a root apart from the open project.
-    private static Project CreateProject(Scene source)
+    private static Project CreateProject(Project? sourceProject)
     {
         var project = new Project();
-        if (source.FindHierarchicalParent<Project>() is { } sourceProject)
+        if (sourceProject is not null)
         {
             project.Id.Value = sourceProject.Id.Value;
             project.Name.Value = sourceProject.Name.Value;
@@ -155,4 +157,35 @@ internal static partial class SceneSnapshot
         Project Project);
 
     internal sealed record CapturedObject(JsonObject Json, Type Type, Uri? Uri);
+
+    // A capture that takes up little memory, to keep for later. Every Unpack gives one to materialize. Both can run on any
+    // thread, once the capture is not used otherwise.
+    internal sealed class PackedCapture(SceneCapture capture)
+    {
+        private readonly byte[] _scene = Pack(capture.Scene);
+        private readonly (byte[] Json, Type Type, Uri? Uri)[] _references =
+            [.. capture.References.Select(reference => (Pack(reference.Json), reference.Type, reference.Uri))];
+        private readonly Uri? _uri = capture.Uri;
+        private readonly Project _project = CreateProject(capture.Project);
+
+        public int Size => _scene.Length + _references.Sum(reference => reference.Json.Length);
+
+        public SceneCapture Unpack() => new(Unpack(_scene), _uri,
+            [.. _references.Select(reference => new CapturedObject(Unpack(reference.Json), reference.Type, reference.Uri))],
+            CreateProject(_project));
+
+        private static byte[] Pack(JsonObject json)
+        {
+            using var packed = new MemoryStream();
+            using (var deflate = new DeflateStream(packed, CompressionLevel.Fastest))
+                JsonSerializer.Serialize(deflate, json);
+            return packed.ToArray();
+        }
+
+        private static JsonObject Unpack(byte[] packed)
+        {
+            using var inflate = new DeflateStream(new MemoryStream(packed), CompressionMode.Decompress);
+            return JsonNode.Parse(inflate)!.AsObject();
+        }
+    }
 }

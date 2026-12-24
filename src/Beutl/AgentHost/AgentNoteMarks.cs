@@ -39,7 +39,7 @@ internal static class AgentNoteMarks
 
     private static double Round(double value) => Math.Round(value, 1);
 
-    public static void WritePicture(Bitmap frame, AgentNoteRegion region, Stream stream)
+    public static void WritePicture(Bitmap frame, AgentNoteRegion? region, Stream stream)
     {
         float scale = Math.Min(1f, (float)MaxPictureExtent / Math.Max(frame.Width, frame.Height));
         var info = new SKImageInfo(Math.Max(1, (int)(frame.Width * scale)), Math.Max(1, (int)(frame.Height * scale)),
@@ -54,7 +54,8 @@ internal static class AgentNoteMarks
             surface.Canvas.DrawImage(image, SKRect.Create(info.Width, info.Height), new SKSamplingOptions(SKCubicResampler.Mitchell));
         }
 
-        Draw(surface.Canvas, region, scale, Math.Max(info.Width, info.Height) / 320f);
+        if (region is not null)
+            Draw(surface.Canvas, region, scale, Math.Max(info.Width, info.Height) / 320f);
         // With all of the colors, as a JPEG otherwise mixes those of a thin line with what is around it.
         using SKPixmap picture = surface.PeekPixels();
         using SKData data = picture.Encode(new SKJpegEncoderOptions(90, SKJpegEncoderDownsample.Downsample444, SKJpegEncoderAlphaOption.Ignore))

@@ -4,6 +4,7 @@ using Beutl.AgentHost;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Operations;
+using Beutl.ProjectSystem;
 using Beutl.ViewModels;
 
 namespace Beutl.HeadlessUITests;
@@ -93,7 +94,7 @@ public sealed class AgentTurnHistoryTrackerTests
             await Task.Yield();
             var routed = AgentTurnHistoryTracker.RequestTurn;
             Assert.That(routed, Is.SameAs(turn));
-            routed!.TrackEdit(other, () => other.ExecuteInTransaction(() => Record(other, () => value, next => value = next, 1)), "End card");
+            routed!.TrackEdit(other, () => other.ExecuteInTransaction(() => Record(other, () => value, next => value = next, 1)), Named("End card"));
         });
         Assert.That(AgentTurnHistoryTracker.RequestTurn, Is.Null);
         Assert.That(tracker.Finish(turn), Is.EqualTo(new[] { (other, "End card", 1) }));
@@ -113,9 +114,9 @@ public sealed class AgentTurnHistoryTrackerTests
         var turn = tracker.TryBegin(Guid.NewGuid(), Guid.NewGuid(), opening)!;
         int first = 0;
         int second = 0;
-        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 1), "Move title"), "Opening");
-        turn.TrackEdit(endCard, () => endCard.ExecuteInTransaction(() => Record(endCard, () => second, next => second = next, 1), "Fade out"), "End card");
-        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 2), "Shorten fade"), "Opening");
+        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 1), "Move title"), Named("Opening"));
+        turn.TrackEdit(endCard, () => endCard.ExecuteInTransaction(() => Record(endCard, () => second, next => second = next, 1), "Fade out"), Named("End card"));
+        turn.TrackEdit(opening, () => opening.ExecuteInTransaction(() => Record(opening, () => first, next => first = next, 2), "Shorten fade"), Named("Opening"));
         Assert.That(tracker.Finish(turn), Is.EqualTo(new[] { (opening, "Opening", 2), (endCard, "End card", 1) }));
         Assert.That(turn.Changes, Is.EqualTo(new[] { "Move title", "Fade out", "Shorten fade" }));
 
@@ -210,8 +211,10 @@ public sealed class AgentTurnHistoryTrackerTests
     private static void EditOnce(AgentTurnHistoryTracker.Turn turn, HistoryManager history, string scene)
     {
         int value = 0;
-        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)), scene);
+        turn.TrackEdit(history, () => history.ExecuteInTransaction(() => Record(history, () => value, next => value = next, 1)), Named(scene));
     }
+
+    private static Scene Named(string name) => new(640, 360, name);
 
     private static void Record(HistoryManager history, Func<int> get, Action<int> set, int value)
     {

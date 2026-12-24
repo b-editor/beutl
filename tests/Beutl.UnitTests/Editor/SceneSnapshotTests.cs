@@ -26,6 +26,30 @@ public sealed class SceneSnapshotTests
     }
 
     [Test]
+    public void A_packed_capture_gives_a_new_copy_each_time_and_stays_as_the_scene_was()
+    {
+        var scene = new Scene(320, 240, "Before");
+        _ = new BeutlApplication { Projects = { new Project { Name = { Value = "Film" }, Items = { scene } } } };
+        AddText(scene).Text.Value = "Before";
+        var packed = new SceneSnapshot.PackedCapture(SceneSnapshot.Capture(scene));
+        scene.Children.Clear();
+        scene.Name.Value = "After";
+
+        Scene first = SceneSnapshot.Materialize(packed.Unpack());
+        first.Children.Clear();
+        Scene second = SceneSnapshot.Materialize(packed.Unpack());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(((TextBlock)second.Children.Single().Objects.Single()).Text.Value, Is.EqualTo("Before"));
+            Assert.That((second.Name.Value, second.Id.Value), Is.EqualTo(("Before", scene.Id.Value)));
+            Assert.That(second.FindHierarchicalParent<Project>()!.Name.Value, Is.EqualTo("Film"));
+            Assert.That(second.FindHierarchicalParent<Project>(), Is.Not.SameAs(first.FindHierarchicalParent<Project>()));
+            Assert.That(packed.Size, Is.InRange(1, 4096));
+        });
+    }
+
+    [Test]
     public void Create_CopiesSceneAudioLayoutAndRates()
     {
         var scene = new Scene(320, 240, "Surround")

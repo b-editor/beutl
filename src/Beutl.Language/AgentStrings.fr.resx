@@ -166,6 +166,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>Modifications de la scène dans ce tour : {0} ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>Ce tour : {0} éléments, {1} modifications</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>Ce tour : {0} éléments, {1} modifications ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>Aller</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1}</value>
   </data>

@@ -1,6 +1,8 @@
 ﻿using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Beutl.Engine;
+using Beutl.Language;
 using Beutl.Serialization;
 
 namespace Beutl.Editor.VersionControl.Changes;
@@ -99,8 +101,14 @@ internal static class PersistedMembers
         return null;
     }
 
+    // An object's name and whether it is on carry no name of their own, as no editor row shows them.
     public static string DisplayName(Type? owner, string member)
-        => FindProperty(owner, member) is { } property ? TypeDisplayHelpers.GetLocalizedName(property) : member;
+        => (FindProperty(owner, member) is { } property ? TypeDisplayHelpers.GetLocalizedName(property) : member) switch
+        {
+            nameof(CoreObject.Name) => Strings.Name,
+            nameof(EngineObject.IsEnabled) => Strings.VersionChange_Enabled,
+            var name => name
+        };
 
     // T of an IProperty<T> member, or the type of a plain property.
     public static Type? ValueType(Type? owner, string member)

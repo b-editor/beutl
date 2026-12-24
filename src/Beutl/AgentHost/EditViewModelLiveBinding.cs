@@ -223,7 +223,7 @@ public sealed class EditViewModelLiveBinding(EditViewModel editViewModel, AgentE
         if (turn is null)
             return InvokeAndFollow(operation);
         TResult result = default!;
-        turn.TrackEdit(editViewModel.HistoryManager, () => result = InvokeAndFollow(operation), editViewModel.Scene.Name.Value);
+        turn.TrackEdit(editViewModel.HistoryManager, () => result = InvokeAndFollow(operation), editViewModel.Scene);
         return result;
     }
 

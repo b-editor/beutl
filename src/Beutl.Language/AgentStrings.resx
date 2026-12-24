@@ -168,6 +168,15 @@
   <data name="TurnEditCountByScene" xml:space="preserve">
     <value>Scene edits in this turn: {0} ({1})</value>
   </data>
+  <data name="TurnChangeCount" xml:space="preserve">
+    <value>This turn: {0} elements, {1} changes</value>
+  </data>
+  <data name="TurnChangeCountByScene" xml:space="preserve">
+    <value>This turn: {0} elements, {1} changes ({2})</value>
+  </data>
+  <data name="GoToChange" xml:space="preserve">
+    <value>Go to</value>
+  </data>
   <data name="SceneEditCount" xml:space="preserve">
     <value>{0} {1}</value>
   </data>

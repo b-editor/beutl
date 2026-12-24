@@ -271,16 +271,7 @@
                     <controls:RevealHost IsOpen="{Binding IsExpanded}">
                         <controls:RevealHost.ChildTemplate>
                             <Template>
-                                <StackPanel Margin="16,6,0,3" Spacing="4">
-                                    <ItemsControl ItemsSource="{Binding Changes}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="x:String">
-                                                <TextBlock Classes="agent-secondary" Margin="0,1" Text="{Binding}" TextWrapping="Wrap" />
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <TextBlock Classes="agent-caption" Text="{Binding MoreChanges}" IsVisible="{Binding HasMoreChanges}" />
-                                </StackPanel>
+                                <views:AgentTurnChangesView />
                             </Template>
                         </controls:RevealHost.ChildTemplate>
                     </controls:RevealHost>

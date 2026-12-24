@@ -45,6 +45,25 @@ public sealed class RemoteProtocolSchemaTests
             Is.EqualTo("#/$defs/RemoteResume"));
     }
 
+    // The code generators of the mobile apps follow no others.
+    [Test]
+    public void EveryReferenceNamesADefinition()
+    {
+        var schema = JsonNode.Parse(RemoteProtocolSchema.Generate())!;
+        var definitions = schema["$defs"]!.AsObject().Select(pair => $"#/$defs/{pair.Key}").ToHashSet();
+        var references = ReferencesIn(schema).ToArray();
+        Assert.That(references, Is.Not.Empty);
+        Assert.That(references.Where(reference => !definitions.Contains(reference)), Is.Empty);
+
+        static IEnumerable<string> ReferencesIn(JsonNode? node) => node switch
+        {
+            JsonObject schema => schema.SelectMany(member => member is { Key: "$ref", Value: JsonValue reference }
+                ? [reference.GetValue<string>()] : ReferencesIn(member.Value)),
+            JsonArray items => items.SelectMany(ReferencesIn),
+            _ => []
+        };
+    }
+
     [Test]
     public void MembersWrittenOnlyWhenSetAreNotRequired()
     {

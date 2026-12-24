@@ -4,11 +4,19 @@ using System.Runtime.CompilerServices;
 using Avalonia.Threading;
 using Beutl.Editor;
 using Beutl.Editor.Components.AgentTab;
+using Beutl.Editor.Operations;
+using Beutl.Logging;
+using Beutl.ProjectSystem;
+using Microsoft.Extensions.Logging;
 
 namespace Beutl.AgentHost;
 
 internal sealed class AgentTurnHistoryTracker
 {
+    // About what an hour of work on a large scene takes up.
+    private const long MaxKeptSize = 64 * 1024 * 1024;
+
+    private static readonly ILogger s_logger = Log.CreateLogger<AgentTurnHistoryTracker>();
     private static readonly AsyncLocal<Turn?> s_requestTurn = new();
     private readonly ConcurrentDictionary<Guid, Turn> _activeTurns = new();
     private readonly ConditionalWeakTable<HistoryManager, Dictionary<Guid, long[]>> _committed = new();
@@ -16,6 +24,8 @@ internal sealed class AgentTurnHistoryTracker
     // A scene's name outlives its history, which is collected after its editor closes, so a revert can still name it.
     private readonly Dictionary<Guid, (WeakReference<HistoryManager> History, string Scene)[]> _turnScenes = [];
     private readonly HashSet<Guid> _forgottenTurns = [];
+    // What the turns' scenes were like, oldest first. They go with the history that holds the turns' edits.
+    private readonly ConditionalWeakTable<HistoryManager, List<(Guid TurnId, AgentTurnScene Scene)>> _scenes = new();
 
     // Raised when a history that holds a finished turn changes, which can change whether the turn can be reverted.
     internal event EventHandler? HistoryChanged;
@@ -76,6 +86,21 @@ internal sealed class AgentTurnHistoryTracker
             .Select(target => (target.History.TryGetTarget(out var history) ? history : null, target.Scene)).ToArray();
     }
 
+    internal void Keep(Guid turnId, HistoryManager history, AgentTurnScene scene)
+    {
+        Dispatcher.UIThread.VerifyAccess();
+        var kept = _scenes.GetOrCreateValue(history);
+        kept.Add((turnId, scene));
+        while (kept.Count > 1 && kept.Sum(entry => entry.Scene.Size) > MaxKeptSize)
+            kept.RemoveAt(0);
+    }
+
+    // The scenes of the turn that are still kept, each with its history.
+    internal IReadOnlyList<(HistoryManager History, AgentTurnScene Scene)> ScenesOf(Guid turnId)
+        => [.. (HistoriesOf(turnId) ?? []).Select(target => target.History).OfType<HistoryManager>()
+            .SelectMany(history => _scenes.TryGetValue(history, out var kept)
+                ? kept.Where(entry => entry.TurnId == turnId).Select(entry => (history, entry.Scene)) : [])];
+
     // What a history would undo of the turns' edits, oldest first. Some may have been undone already, one by one.
     internal static HistoryTransaction[] FindApplied(HistoryManager history, IReadOnlySet<Guid> turnIds)
         => [.. history.GetUndoTransactionsSnapshot().Where(edit => edit.Origin.TurnId is { } id && turnIds.Contains(id))];
@@ -96,6 +121,11 @@ internal sealed class AgentTurnHistoryTracker
     {
         Dispatcher.UIThread.VerifyAccess();
         _forgottenTurns.Add(turnId);
+        foreach (var (history, _) in HistoriesOf(turnId) ?? [])
+        {
+            if (history is not null && _scenes.TryGetValue(history, out var kept))
+                kept.RemoveAll(entry => entry.TurnId == turnId);
+        }
     }
 
     internal bool IsForgotten(HistoryTransaction edit) => edit.Origin.TurnId is { } id && _forgottenTurns.Contains(id);
@@ -142,6 +172,8 @@ internal sealed class AgentTurnHistoryTracker
         private readonly Dictionary<HistoryManager, string> _scenes = [];
         private readonly List<(HistoryManager History, long Transaction)> _applied = [];
         private readonly List<(HistoryManager History, long Transaction)> _undone = [];
+        // Each scene as it was when the turn first reached it.
+        private readonly Dictionary<HistoryManager, (Scene Scene, SceneSnapshot.SceneCapture? Before)> _before = [];
 
         internal Guid ThreadId { get; } = threadId;
         internal Guid Id { get; } = id;
@@ -159,7 +191,7 @@ internal sealed class AgentTurnHistoryTracker
             => [.. _applied.Select(entry => entry.History).Distinct().Select(target => (target, _scenes.GetValueOrDefault(target, ""),
                 _applied.Where(entry => ReferenceEquals(entry.History, target)).Select(entry => entry.Transaction).ToArray()))];
 
-        internal void TrackEdit(HistoryManager target, Action edit, string? scene = null)
+        internal void TrackEdit(HistoryManager target, Action edit, Scene? scene = null)
         {
             Dispatcher.UIThread.VerifyAccess();
             if (IsFinished)
@@ -169,7 +201,12 @@ internal sealed class AgentTurnHistoryTracker
             }
 
             if (scene is not null)
-                _scenes[target] = scene;
+            {
+                _scenes[target] = scene.Name.Value;
+                // Whether the call edits is not known yet, and afterwards is too late.
+                if (!_before.ContainsKey(target))
+                    _before[target] = (scene, Capture(scene));
+            }
             // An isolated edit can also commit a pending user operation before its own work.
             // Only the isolated transaction belongs to the live MCP request.
             var (subscription, _, _) = target.SubscribeEntries((_, args) =>
@@ -184,6 +221,57 @@ internal sealed class AgentTurnHistoryTracker
             using (subscription)
                 edit();
             FollowUndoStack(target);
+        }
+
+        // The scenes that the turn edited, before and after it. Call it as the turn ends, before anyone else edits them.
+        internal IReadOnlyList<AgentTurnSceneCapture> CaptureScenes()
+        {
+            Dispatcher.UIThread.VerifyAccess();
+            var scenes = new List<AgentTurnSceneCapture>();
+            foreach (var (history, _, transactions) in Edited)
+            {
+                HistoryTransaction[] undo;
+                try
+                {
+                    undo = history.GetUndoTransactionsSnapshot();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Its editor has closed during the turn.
+                    continue;
+                }
+                if (_before.TryGetValue(history, out var entry) && entry.Before is { } before && Capture(entry.Scene) is { } after)
+                    scenes.Add(new(history, before, after, FindTouched(undo.Where(edit => transactions.Contains(edit.Id)))));
+            }
+            return scenes;
+        }
+
+        private static SceneSnapshot.SceneCapture? Capture(Scene scene)
+        {
+            try
+            {
+                return SceneSnapshot.Capture(scene);
+            }
+            catch (Exception ex) when (!Beutl.Utilities.ExceptionHelpers.ContainsFatalFailure(ex))
+            {
+                s_logger.LogWarning(ex, "Could not keep the scene that an agent turn edits.");
+                return null;
+            }
+        }
+
+        // The Ids of all that the edits went to, or null when one of them does not say.
+        private static HashSet<Guid>? FindTouched(IEnumerable<HistoryTransaction> edits)
+        {
+            var touched = new HashSet<Guid>();
+            foreach (ChangeOperation operation in edits.SelectMany(edit => edit.Operations))
+            {
+                var (target, items) = ChangeOperationTargets.Find(operation);
+                if (target is not CoreObject changed)
+                    return null;
+                touched.Add(changed.Id.Value);
+                touched.UnionWith(items.OfType<CoreObject>().Select(item => item.Id.Value));
+            }
+            return touched;
         }
 
         // The agent's own undo takes this turn's transactions off the undo stack, and its redo puts them back.
