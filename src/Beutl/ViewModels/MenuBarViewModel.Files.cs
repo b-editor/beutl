@@ -64,14 +64,15 @@ public partial class MenuBarViewModel
             .WithSubscribe(() => _editorService.ProjectAssets?.OpenInFileTab(_shownTab.Value?.Context.Value as EditViewModel, _show));
 
         ViewConfig viewConfig = _editorService.AppServices.GetRequiredService<GlobalConfiguration>().ViewConfig;
+        // In the order of the settings, newest first.
         _subscriptions.Add(viewConfig.RecentFiles.ForEachItem(
-            item => RecentFileItems.Insert(0, item),
-            item => RecentFileItems.Remove(item),
+            (index, item) => RecentFileItems.Insert(index, item),
+            (index, _) => RecentFileItems.RemoveAt(index),
             RecentFileItems.Clear));
 
         _subscriptions.Add(viewConfig.RecentProjects.ForEachItem(
-            item => RecentProjectItems.Insert(0, item),
-            item => RecentProjectItems.Remove(item),
+            (index, item) => RecentProjectItems.Insert(index, item),
+            (index, _) => RecentProjectItems.RemoveAt(index),
             RecentProjectItems.Clear));
 
         OpenRecentFile.Subscribe(async file =>
