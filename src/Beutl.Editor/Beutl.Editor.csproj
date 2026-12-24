@@ -2,6 +2,7 @@
 
     <PropertyGroup>
         <BeutlPublicLibrary>true</BeutlPublicLibrary>
+        <Description>Editing logic of the Beutl video editor without UI, including undo and redo and project packaging.</Description>
         <BeutlSdkAutoReference>Editor</BeutlSdkAutoReference>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>

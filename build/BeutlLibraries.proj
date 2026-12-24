@@ -19,11 +19,15 @@
       <_BeutlPublicReference Include="%(BeutlLibrary.References)" Condition="'%(BeutlLibrary.Kind)' == 'Public'" Library="%(BeutlLibrary.Project)" />
       <_BeutlUnpackedReference Include="@(_BeutlPublicReference)" Exclude="@(_BeutlPublicProject)" />
       <_BeutlUnpackedAutoReference Include="@(BeutlLibrary)" Condition="'%(SdkAutoReference)' != '' and '%(Kind)' != 'Public'" />
+      <_BeutlUndescribedLibrary Include="@(BeutlLibrary)" Condition="'%(Kind)' == 'Public' and '%(Description)' == ''" />
     </ItemGroup>
     <!-- The package of a packed library would depend on a package that is never published. -->
     <Error Condition="'@(_BeutlUnpackedReference)' != ''"
            Text="Packed Beutl libraries reference projects without BeutlPublicLibrary: @(_BeutlUnpackedReference->'%(Library) -> %(Identity)', ', ')." />
     <Error Condition="'@(_BeutlUnpackedAutoReference)' != ''"
            Text="BeutlSdkAutoReference needs BeutlPublicLibrary: @(_BeutlUnpackedAutoReference, ', ')." />
+    <!-- NuGet would publish the text "Package Description" for it. -->
+    <Error Condition="'@(_BeutlUndescribedLibrary)' != ''"
+           Text="Packed Beutl libraries need a Description: @(_BeutlUndescribedLibrary, ', ')." />
   </Target>
 </Project>

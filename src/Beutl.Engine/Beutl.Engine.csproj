@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Rendering engine of the Beutl video editor: 2D and 3D graphics, effects, animation, audio and media.</Description>
     <RootNameSpace>Beutl</RootNameSpace>
   </PropertyGroup>
   <ItemGroup>

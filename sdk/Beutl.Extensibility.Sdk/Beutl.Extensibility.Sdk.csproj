@@ -4,6 +4,8 @@
     <TargetFrameworks>netstandard2.0</TargetFrameworks>
     <PackageId>Beutl.Extensibility.Sdk</PackageId>
     <PackageType>MSBuildSdk</PackageType>
+    <Description>MSBuild SDK for building extensions for the Beutl video editor.</Description>
+    <Authors>b-editor</Authors>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

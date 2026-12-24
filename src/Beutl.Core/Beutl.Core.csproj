@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Object model of the Beutl video editor: properties, serialization, file sources and collections.</Description>
     <RootNameSpace>Beutl</RootNameSpace>
   </PropertyGroup>
   <ItemGroup>

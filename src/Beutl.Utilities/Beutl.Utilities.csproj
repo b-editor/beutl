@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Low-level helpers shared by the libraries of the Beutl video editor.</Description>
   </PropertyGroup>
 </Project>

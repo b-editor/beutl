@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <BeutlPublicLibrary>true</BeutlPublicLibrary>
+    <Description>Web API clients of the Beutl video editor, with package installation and extension loading.</Description>
     <BeutlSdkAutoReference>Api</BeutlSdkAutoReference>
   </PropertyGroup>
 
