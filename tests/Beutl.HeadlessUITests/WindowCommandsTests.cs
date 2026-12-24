@@ -847,6 +847,50 @@ public sealed class WindowCommandsTests
         }
     }
 
+    // The settings hold them so, and a window made at the start finds those of the earlier runs there.
+    [AvaloniaTest]
+    public async Task Recent_files_and_projects_are_listed_newest_first_also_those_of_earlier_runs()
+    {
+        await TestReset.ResetShellAsync();
+        ViewConfig config = TestShell.Configuration.ViewConfig;
+        string[] oldFiles = [.. config.RecentFiles], oldProjects = [.. config.RecentProjects];
+        config.RecentFiles.Replace(["newest", "middle", "oldest"]);
+        config.RecentProjects.Replace(["newest", "middle", "oldest"]);
+        var main = new MainViewModel(Main.AppServices, Main.SessionId);
+        try
+        {
+            AssertListed("newest", "middle", "oldest");
+
+            config.UpdateRecentFile("oldest");
+            config.UpdateRecentProject("oldest");
+            AssertListed("oldest", "newest", "middle");
+
+            // A rename on disk replaces the entry where it is.
+            config.RecentFiles[1] = "renamed";
+            config.RecentProjects[1] = "renamed";
+            AssertListed("oldest", "renamed", "middle");
+
+            config.RecentFiles.Remove("renamed");
+            config.RecentProjects.Remove("renamed");
+            AssertListed("oldest", "middle");
+        }
+        finally
+        {
+            main.Dispose();
+            await main.WaitForDisposalAsync();
+            config.RecentFiles.Replace(oldFiles);
+            config.RecentProjects.Replace(oldProjects);
+        }
+
+        void AssertListed(params string[] expected) => Assert.Multiple(() =>
+        {
+            Assert.That(Listed(Strings.RecentFiles), Is.EqualTo(expected));
+            Assert.That(Listed(Strings.RecentProjects), Is.EqualTo(expected));
+        });
+
+        string?[] Listed(string menu) => [.. Entry(main.Commands, Strings.File, menu).Items!.Select(item => item.Header)];
+    }
+
     [AvaloniaTest]
     public async Task A_closed_main_window_no_longer_follows_the_recent_files_and_projects()
     {
