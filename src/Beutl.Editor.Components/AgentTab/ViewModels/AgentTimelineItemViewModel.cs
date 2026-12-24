@@ -1,4 +1,5 @@
 ﻿using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using Beutl.Agents;
 using FluentAvalonia.UI.Controls;
 using FluentIcons.Common;
@@ -142,23 +143,42 @@ internal sealed class AgentAssistantItem(Guid? turnId, DateTimeOffset timestamp,
     }
 }
 
-internal sealed class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt) : AgentTimelineItemViewModel(turnId)
+internal sealed partial class AgentReasoningItem(Guid? turnId, DateTimeOffset startedAt) : AgentTimelineItemViewModel(turnId)
 {
+    // A summary of thoughts comes in paragraphs that begin with a bold line, and often are no more than that.
+    [GeneratedRegex(@"^\*\*(.+?)\*\*[ \t]*\r?$", RegexOptions.Multiline)]
+    private static partial Regex HeadingPattern();
+
     internal AgentToolGroupItem? Group { get; set; }
     public string Summary { get; private set => Set(ref field, value); } = AgentStrings.Thinking;
     public bool IsFinished { get; private set => Set(ref field, value); }
     public bool CanGroup => TurnId.HasValue && IsFinished;
     public bool IsExpanded { get; set => Set(ref field, value); }
 
-    // What the row of a thought in the timeline says: how long the agent has had it, as the live status said before it, and
-    // then how long it took.
-    public string Title => IsFinished ? Summary : ThinkingFor(DateTimeOffset.UtcNow - startedAt);
+    // What the row of a thought in the timeline says: what it is about, if a summary tells, and how long the agent has had it,
+    // as the live status said before it, and then how long it took.
+    public string Title => IsFinished ? Summary : Heading is null ? ThinkingFor(Elapsed)
+        : string.Format(CultureInfo.CurrentCulture, AgentStrings.ThinkingAboutForSeconds, Heading, Math.Floor(Elapsed.TotalSeconds));
+
+    private TimeSpan Elapsed => DateTimeOffset.UtcNow - startedAt;
+
+    // The latest heading of a summary.
+    public string? Heading { get; private set; }
 
     public string Text
     {
         get;
-        set => Set(ref field, value);
+        set
+        {
+            if (!Set(ref field, value))
+                return;
+            Heading = value.StartsWith("**", StringComparison.Ordinal) ? HeadingPattern().Matches(value).LastOrDefault()?.Groups[1].Value : null;
+            Notify(nameof(PlainText), nameof(Title));
+        }
     } = "";
+
+    // As the view shows it, which knows no Markdown.
+    public string PlainText => (Heading is null ? Text : HeadingPattern().Replace(Text, "$1")).TrimEnd();
 
     internal static string ThinkingFor(TimeSpan elapsed) => elapsed >= TimeSpan.FromSeconds(1)
         ? string.Format(CultureInfo.CurrentCulture, AgentStrings.ThinkingForSeconds, Math.Floor(elapsed.TotalSeconds))

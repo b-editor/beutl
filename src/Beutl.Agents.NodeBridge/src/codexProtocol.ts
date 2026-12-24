@@ -63,7 +63,8 @@ export interface CodexSkill {
 export type CodexInput = { type: "text"; text: string; text_elements: [] } | { type: "skill"; name: string; path: string };
 
 export type CodexItem = ParentRef & (
-    | { type: "userMessage" | "reasoning" | "contextCompaction"; id: string }
+    | { type: "userMessage" | "contextCompaction"; id: string }
+    | { type: "reasoning"; id: string; summary?: string[] }
     | { type: "agentMessage" | "plan"; id: string; text: string }
     | { type: "commandExecution"; id: string; command: string; status: ToolState; aggregatedOutput?: string; isBackground?: boolean; background?: boolean }
     | { type: "fileChange"; id: string; status: ToolState; changes: { path: string }[] }
@@ -83,6 +84,7 @@ type Notifications = {
     "item/agentMessage/delta": ItemRef & { delta: string };
     "item/reasoning/textDelta": ItemRef & { delta: string };
     "item/reasoning/summaryTextDelta": ItemRef & { delta: string };
+    "item/reasoning/summaryPartAdded": ItemRef & { summaryIndex: number };
     "item/commandExecution/outputDelta": ItemRef & { delta: string };
     "item/fileChange/outputDelta": ItemRef & { delta: string };
     "item/mcpToolCall/progress": ItemRef & { message: string };
@@ -115,12 +117,14 @@ interface Requests {
     // Through lastTurnId, inclusive.
     "thread/fork": [ThreadOptions & { threadId: string; lastTurnId: string; excludeTurns: boolean }, { thread: { id: string }; model?: string }];
     "thread/compact/start": [{ threadId: string }, object];
+    "config/read": [{ cwd: string }, { config: { model_reasoning_summary?: string | null } }];
+    "account/read": [{ refreshToken: boolean }, { account?: { type: string } | null }];
     "account/rateLimits/read": [undefined, { rateLimits: CodexRateLimits; rateLimitsByLimitId?: Record<string, CodexRateLimits> | null }];
     "model/list": [{ cursor?: string; includeHidden: boolean }, { data: CodexModel[]; nextCursor?: string | null }];
     "skills/list": [{ cwds: string[] }, { data: { skills: CodexSkill[] }[] }];
     "turn/start": [{
         threadId: string; input: CodexInput[];
-        cwd: string; approvalPolicy: ApprovalPolicy; sandboxPolicy: SandboxPolicy; model?: string; effort?: string;
+        cwd: string; approvalPolicy: ApprovalPolicy; sandboxPolicy: SandboxPolicy; model?: string; effort?: string; summary?: string;
     }, { turn: CodexTurn }];
     "turn/steer": [{ threadId: string; expectedTurnId: string; input: CodexInput[] }, { turnId: string }];
     "turn/interrupt": [TurnRef, object];

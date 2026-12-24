@@ -9,6 +9,8 @@ export interface ActiveCodexTurn {
     childThreads: Map<string, string>;
     collabParents: Map<string, string | undefined>;
     startedCollab: Set<string>;
+    // The reasoning items that have told something of themselves.
+    reasoned: Set<string>;
     usageBaseline?: CodexTokenCounts;
     hasCompactionItems?: boolean;
     usageAtCompactionStart?: ContextUsage;
@@ -96,7 +98,11 @@ export class CodexEvents {
                 break;
             case "item/reasoning/textDelta":
             case "item/reasoning/summaryTextDelta":
+                active.reasoned.add(notification.params.itemId);
                 turn.emit({ type: "reasoningDelta", text: notification.params.delta, parentToolCallId });
+                break;
+            case "item/reasoning/summaryPartAdded":
+                if (notification.params.summaryIndex > 0) turn.emit({ type: "reasoningDelta", text: "\n\n", parentToolCallId });
                 break;
             case "item/started":
             case "item/updated":
@@ -157,6 +163,14 @@ export class CodexEvents {
                     turn.emit({ type: "turnPhaseChanged", phase: finished ? "thinking" : "compacting" });
                 }
                 break;
+            case "reasoning": {
+                if (!finished) break;
+                // Each part is a paragraph, often no more than a bold heading, and the next item can follow at once.
+                const isTold = active.reasoned.has(item.id);
+                const text = isTold ? "" : item.summary?.join("\n\n") ?? "";
+                if (isTold || text) turn.emit({ type: "reasoningDelta", text: text + "\n\n", parentToolCallId });
+                break;
+            }
             case "agentMessage":
                 if (finished) turn.emit({ type: "assistantMessageCompleted", text: item.text, messageId: item.id, parentToolCallId });
                 break;

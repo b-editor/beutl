@@ -300,10 +300,10 @@ internal sealed partial class AgentThreadTimeline : AgentBindable
                 var reasoningParent = GetScope(reasoning, reasoning.ParentToolCallId);
                 if (reasoningParent is null)
                     ClearReplyCandidate(reasoning);
-                RecordReasoning(reasoning, reasoningParent);
+                var thought = RecordReasoning(reasoning, reasoningParent);
                 if (reasoningParent is not null)
                 {
-                    reasoningParent.UpdateScopedActivity(reasoning.Text);
+                    reasoningParent.UpdateScopedActivity(thought.Heading ?? reasoning.Text);
                     TrackBackgroundWork(reasoningParent);
                 }
                 break;

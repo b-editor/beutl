@@ -327,6 +327,9 @@
   <data name="ThinkingForSeconds" xml:space="preserve">
     <value>생각 중… {0:0}초</value>
   </data>
+  <data name="ThinkingAboutForSeconds" xml:space="preserve">
+    <value>{0}… {1:0}초</value>
+  </data>
   <data name="ThoughtForSeconds" xml:space="preserve">
     <value>{0:0.#}초 동안 생각함</value>
   </data>

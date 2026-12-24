@@ -53,6 +53,48 @@ public sealed class AgentTabLiveStatusTests
         }
     }
 
+    // As Codex tells its thoughts: a bold heading for each, and seldom more.
+    [AvaloniaTest]
+    public async Task A_thought_says_what_it_is_about_as_soon_as_a_heading_is_complete()
+    {
+        await using var workspace = new AgentTabTestWorkspace();
+        using var model = workspace.CreateWorkspace(workspace.Editor);
+        await model.InitializeAsync();
+        var end = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (thread, turn, run) = await StartTurnAsync(workspace, model, end.Task);
+        try
+        {
+            void Think(string text, string? agent = null)
+                => workspace.Bridge.Emit(new AgentReasoningDelta(thread, turn, DateTimeOffset.UtcNow, text, agent));
+            Think("**Looking at the scene**\n\n**Choosing");
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentReasoningItem>().Any());
+            var thought = model.Timeline.OfType<AgentReasoningItem>().Single();
+            Assert.That(thought.Title, Does.StartWith("Looking at the scene… "));
+            Think(" fonts**\nThe title needs a **serif** one.\n\n");
+            await HeadlessTestHelpers.WaitUntilAsync(() => thought.Heading == "Choosing fonts");
+            Assert.That(thought.Title, Does.StartWith("Choosing fonts… "));
+            Assert.That(thought.PlainText, Is.EqualTo("Looking at the scene\n\nChoosing fonts\nThe title needs a **serif** one."));
+
+            workspace.Bridge.Emit(new AgentToolCallStarted(thread, turn, DateTimeOffset.UtcNow, "worker", "spawnAgent", Subagent: new()));
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentToolItem>().Any());
+            Think("**Checking the", "worker");
+            Think(" opening frame**", "worker");
+            await HeadlessTestHelpers.WaitUntilAsync(() => Tool(model, "worker").WorkPreview == "Checking the opening frame");
+            Assert.That(thought.Title, Is.EqualTo(thought.Summary));
+
+            Think("It is **not** a heading.");
+            await HeadlessTestHelpers.WaitUntilAsync(() => model.Timeline.OfType<AgentReasoningItem>().Count() == 2);
+            var prose = model.Timeline.OfType<AgentReasoningItem>().Last();
+            Assert.That((prose.Heading, prose.PlainText), Is.EqualTo(((string?)null, "It is **not** a heading.")));
+            Assert.That(prose.Title, Does.StartWith(AgentStrings.ThinkingInProgress));
+        }
+        finally
+        {
+            end.TrySetResult();
+            await run.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+    }
+
     // A tool that ended below one that still runs does not bring the status back for the one above.
     [AvaloniaTest]
     public async Task A_tool_that_still_runs_above_one_that_ended_keeps_the_status_away()
