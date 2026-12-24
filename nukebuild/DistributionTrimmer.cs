@@ -1,13 +1,21 @@
 ﻿using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 // Takes the files that nothing loads out of a published output, which every package is made from. The deps.json files
-// still list them, which is harmless: the .NET host does not look for a listed file until something asks for it.
+// still list the native ones, which is harmless: the .NET host does not look for a listed file until something asks for it.
 internal static class DistributionTrimmer
 {
     // Beutl uses a part of ASP.NET Core. The base framework ships whole, since extensions may use any of it.
     private const string AspNetCoreRuntimePack = "runtimepack.Microsoft.AspNetCore.App.Runtime.";
+
+    private static readonly JsonSerializerOptions s_manifestOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
 
     // Returns the paths of the removed files, relative to the directory and with forward slashes.
     internal static string[] Trim(string directory, string runtimeIdentifier)
@@ -16,15 +24,17 @@ internal static class DistributionTrimmer
         ArgumentException.ThrowIfNullOrWhiteSpace(runtimeIdentifier);
 
         bool isMacOS = runtimeIdentifier.StartsWith("osx-", StringComparison.Ordinal);
+        string[] assemblies = [.. FindUnreferencedAspNetCoreAssemblies(directory)];
         string[] unused =
         [
             .. Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(directory, path).Replace('\\', '/'))
                 .Where(path => IsNeverLoaded(directory, path, isMacOS)),
-            .. FindUnreferencedAspNetCoreAssemblies(directory),
+            .. assemblies,
         ];
         foreach (string path in unused)
             File.Delete(Path.Combine(directory, path));
+        RemoveFromManifests(directory, assemblies);
 
         string runtimes = Path.Combine(directory, "runtimes");
         if (Directory.Exists(runtimes) && !Directory.EnumerateFiles(runtimes, "*", SearchOption.AllDirectories).Any())
@@ -50,10 +60,8 @@ internal static class DistributionTrimmer
     private static IEnumerable<string> FindUnreferencedAspNetCoreAssemblies(string directory)
     {
         var unreferenced = Directory.GetFiles(directory, "*.deps.json")
-            .SelectMany(path => JsonNode.Parse(File.ReadAllText(path))!["targets"]!.AsObject())
-            .SelectMany(target => target.Value!.AsObject())
-            .Where(library => library.Key.StartsWith(AspNetCoreRuntimePack, StringComparison.Ordinal))
-            .SelectMany(library => library.Value!["runtime"]!.AsObject())
+            .SelectMany(path => GetAspNetCoreAssemblies(JsonNode.Parse(File.ReadAllText(path))!))
+            .SelectMany(assemblies => assemblies)
             .Select(assembly => assembly.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
@@ -71,6 +79,24 @@ internal static class DistributionTrimmer
 
         return unreferenced.Where(references.ContainsKey);
     }
+
+    // Beutl refuses an extension's copy of an assembly that its own deps.json lists.
+    private static void RemoveFromManifests(string directory, string[] assemblies)
+    {
+        foreach (string path in Directory.GetFiles(directory, "*.deps.json"))
+        {
+            JsonNode manifest = JsonNode.Parse(File.ReadAllText(path))!;
+            int removed = GetAspNetCoreAssemblies(manifest).ToArray().Sum(listed => assemblies.Count(listed.Remove));
+            if (removed > 0)
+                File.WriteAllText(path, manifest.ToJsonString(s_manifestOptions));
+        }
+    }
+
+    private static IEnumerable<JsonObject> GetAspNetCoreAssemblies(JsonNode manifest)
+        => manifest["targets"]!.AsObject()
+            .SelectMany(target => target.Value!.AsObject())
+            .Where(library => library.Key.StartsWith(AspNetCoreRuntimePack, StringComparison.Ordinal))
+            .Select(library => library.Value!["runtime"]!.AsObject());
 
     // The files of the assemblies that an assembly names; none for a native library.
     private static string[] ReadReferences(string path)

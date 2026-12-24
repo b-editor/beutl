@@ -43,6 +43,10 @@ public class DistributionTrimmerTests
             {
                 "Beutl.dll", "Microsoft.AspNetCore.Http.dll", "Microsoft.AspNetCore.Kestrel.dll", "System.Unreferenced.dll",
             }));
+            Assert.That(ReadManifest("Beutl"), Is.EqualTo(new[]
+            {
+                "Microsoft.AspNetCore.Http.dll", "Microsoft.AspNetCore.Kestrel.dll", "System.Unreferenced.dll",
+            }), "An extension can bring a copy only of what Beutl does not list.");
         });
     }
 
@@ -132,6 +136,12 @@ public class DistributionTrimmerTests
         var root = new JsonObject { ["targets"] = new JsonObject { [".NETCoreApp,Version=v11.0"] = libraries } };
         File.WriteAllText(Path.Combine(_directory, program + ".deps.json"), root.ToJsonString());
     }
+
+    private string[] ReadManifest(string program)
+        => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(_directory, program + ".deps.json")))!["targets"]!.AsObject()
+            .SelectMany(target => target.Value!.AsObject())
+            .SelectMany(library => library.Value!["runtime"]!.AsObject())
+            .Select(assembly => assembly.Key)];
 
     private static JsonObject CreateRuntimePack(params string[] assemblies)
         => new() { ["runtime"] = new JsonObject(assemblies.Select(assembly => KeyValuePair.Create<string, JsonNode?>(assembly, new JsonObject()))) };
