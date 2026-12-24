@@ -175,7 +175,16 @@ internal sealed partial class HtmlCompositionSync
         }
         else
         {
-            _host.Edit(Apply, historyName);
+            // The host is told of the step before the text counts as read here, and nothing is to be written until it does.
+            _isReading = true;
+            try
+            {
+                _host.Edit(Apply, historyName);
+            }
+            finally
+            {
+                _isReading = false;
+            }
         }
 
         placement.LastText = text;

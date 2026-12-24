@@ -2,6 +2,7 @@
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Audio;
+using Beutl.Editor;
 using Beutl.Editor.Html;
 using Beutl.Engine;
 using Beutl.Graphics;
@@ -607,7 +608,7 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(OperatingSystem.IsWindows() || OperatingSystem.IsLinux() || OperatingSystem.IsMacOS());
         void Write()
         {
-            sync.FlushBeforeReplay();
+            sync.FlushBetweenSteps();
             Assert.That(_host.Reports, Is.Empty, "a write between two steps of the history is tried again after them");
             sync.Flush();
         }
@@ -3801,13 +3802,20 @@ public sealed class HtmlCompositionSyncTests
             at => TitleOf(at("next")).Value.Value = "Hello");
     }
 
+    // The history of the scene, between the steps of which the compositions are written, as in the editor.
+    private HistoryHarness WriteBetweenSteps(HistoryHarness history)
+    {
+        history.History.StateChanged.Subscribe(_ => _sync!.FlushBetweenSteps());
+        history.History.BeforeReplay.Subscribe(_ => _sync!.FlushBetweenSteps());
+        return history;
+    }
+
     [TestCaseSource(nameof(EditsOfWhatFollowed))]
-    public void Each_place_in_the_history_is_as_it_was_where_undo_and_redo_go_over_several_steps_before_a_write(
+    public void Each_place_in_the_history_is_as_it_was_where_edits_and_undo_and_redo_follow_each_other_at_once(
         Action<Func<string, Element>> first, Action<Func<string, Element>> second)
     {
         HtmlCompositionSync sync = Place();
-        using var history = new HistoryHarness(_scene);
-        using IDisposable writing = history.History.BeforeReplay.Subscribe(_ => sync.FlushBeforeReplay());
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
         string Described()
             => string.Join("\n", _scene.Children.Select(e => $"{e.Name.Value}: {e.Start.Value}, {e.Length.Value}, {TitleOf(e).Value.Value}").Append(Text));
         var places = new List<string> { Described() };
@@ -3815,16 +3823,17 @@ public sealed class HtmlCompositionSyncTests
         {
             edit(name => At(name));
             history.History.Commit();
-            sync.Flush();
             places.Add(Described());
         }
 
         void AssertPlace(string way)
         {
-            sync.Flush();
             Assert.That(Described(), Is.EqualTo(places[history.History.UndoCount]), way);
+            sync.Flush();
+            Assert.That(Described(), Is.EqualTo(places[history.History.UndoCount]), $"{way}: nothing is left to be written");
         }
 
+        AssertPlace("both edits");
         history.History.Undo();
         history.History.Undo();
         AssertPlace("undo, undo");
@@ -3835,6 +3844,27 @@ public sealed class HtmlCompositionSyncTests
         AssertPlace("a jump back");
         history.History.JumpTo(2);
         AssertPlace("a jump forward");
+        history.History.JumpTo(1);
+        AssertPlace("a jump to between the edits");
+    }
+
+    [Test]
+    public void An_edit_that_was_not_committed_is_not_written_in_the_middle_of_a_reading()
+    {
+        HtmlCompositionSync sync = Place();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        // A person types a title as an agent moves a clip. The reading commits the edit ahead of its own step, and tells of both at its end.
+        TitleOf(At("film")).Value.Value = "Hi";
+        File.WriteAllText(_file, Edit(Composition, "data-start=\"intro + 0.5\"", "data-start=\"intro + 3\""));
+
+        sync.Reconcile(_file);
+
+        Assert.That(At("next").Start.Value, Is.EqualTo(MediaTime.FromSeconds(6)));
+        // What waited is written with the next step.
+        Move("title", 2, history);
+        string read = Edit(Composition, "data-start=\"intro + 0.5\"", "data-start=\"intro + 3\"");
+        Assert.That(Text, Is.EqualTo(Edit(WithDefault(read, "Hi"), "data-start=\"1\"", "data-start=\"2\"")));
     }
 
     // Bringing these elements to their file for the first time changes them, which is a step of history.
@@ -3854,15 +3884,20 @@ public sealed class HtmlCompositionSyncTests
         }
 
         history.History.Commit();
+        WriteBetweenSteps(history);
+
         Move("intro", 1, history);
-        using IDisposable writing = history.History.BeforeReplay.Subscribe(_ => _sync!.FlushBeforeReplay());
-
+        AssertLeftAlone();
         history.History.Undo();
+        AssertLeftAlone();
 
-        using (Assert.EnterMultipleScope())
+        void AssertLeftAlone()
         {
-            Assert.That(history.History.HasPendingOperations, Is.False);
-            Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hello"));
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(history.History.HasPendingOperations, Is.False);
+                Assert.That(_scene.Children.Select(e => TitleOf(e).Value.Value), Is.All.EqualTo("Hello"));
+            }
         }
     }
 
@@ -4423,6 +4458,9 @@ public sealed class HtmlCompositionSyncTests
 
         public bool AutoAdjustDuration { get; set; } = true;
 
+        // Where a reading is a step, as in the editor. The tests that have none commit it themselves.
+        public HistoryManager? History { get; set; }
+
         public void Invoke(Action action)
         {
             lock (_gate)
@@ -4438,7 +4476,14 @@ public sealed class HtmlCompositionSyncTests
             lock (_gate)
             {
                 Edits.Add(name);
-                action();
+                if (History is { } history)
+                {
+                    history.ExecuteInTransaction(action, name);
+                }
+                else
+                {
+                    action();
+                }
             }
         }
 

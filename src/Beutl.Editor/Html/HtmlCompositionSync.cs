@@ -13,8 +13,9 @@ namespace Beutl.Editor.Html;
 /// <remarks>
 /// <para>
 /// The file is the one place the clips are kept. A move, a trim, a change of layer or of a media clip's offset or speed, and
-/// the value of a variable, are written to the attributes of the clip in the file after a moment, and nothing else of the file is
-/// changed (<see cref="HtmlCompositionWriter"/>). A change of the file, by an agent or by hand, is read after a moment: clips that
+/// the value of a variable, are written to the attributes of the clip in the file after a moment, or when the host says that a step of
+/// the history is made (<see cref="FlushBetweenSteps"/>), and nothing else of the file is changed
+/// (<see cref="HtmlCompositionWriter"/>). A change of the file, by an agent or by hand, is read after a moment: clips that
 /// are new get elements, clips that are gone lose theirs, and the others take the times of the file. What else is in the scene makes
 /// room for them (<see cref="HtmlLayerRoom"/>). What Beutl has added to an element that is removed, such as an effect, is reported. An
 /// element that an agent adds with such a file for its page does not wait for that moment: <see cref="SplitAddedPage"/> makes the
@@ -57,6 +58,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
     // The compositions that have no element left, the latest at the end, for the elements that undo or redo brings back.
     private readonly List<RetiredComposition> _retired = [];
     private int _suppressed;
+    private bool _isReading;
     private bool _started;
     private bool _following;
     private bool _disposed;
@@ -71,7 +73,7 @@ internal sealed partial class HtmlCompositionSync : IDisposable
         _reloadTimer = new Timer(_ => RunReload(), null, Timeout.Infinite, Timeout.Infinite);
     }
 
-    /// <summary>How long after the last edit of an element the file is written.</summary>
+    /// <summary>How long after the last edit of an element the file is written, where nothing asks for it before.</summary>
     public TimeSpan WriteDelay { get; init; } = TimeSpan.FromMilliseconds(400);
 
     /// <summary>How long after the last sign of a change in a folder the file in it is read.</summary>

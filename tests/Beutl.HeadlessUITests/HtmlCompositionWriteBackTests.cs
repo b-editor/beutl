@@ -1,6 +1,7 @@
 ﻿using Avalonia.Controls;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
+using Beutl.Editor;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.TimelineTab.Views;
 using Beutl.Editor.Html;
@@ -148,15 +149,12 @@ public sealed class HtmlCompositionWriteBackTests
         // "scene-2" moves with the end of "intro", and is moved by hand after that.
         Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
         editor.HistoryManager.Commit();
-        editor.HtmlCompositions!.Flush();
         Named(editor, "scene-2").Start.Value = MediaTime.FromSeconds(5);
         editor.HistoryManager.Commit();
-        editor.HtmlCompositions.Flush();
         await TestShell.WaitForAutoSavesAsync(editor);
 
         await editor.JumpToHistoryAsync(start);
         int saves = editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave);
-        editor.HtmlCompositions.Flush();
 
         using (Assert.EnterMultipleScope())
         {
@@ -164,6 +162,45 @@ public sealed class HtmlCompositionWriteBackTests
             Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(3.5)));
             Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
         }
+    }
+
+    [AvaloniaTest]
+    public async Task What_follows_from_an_edit_is_there_and_saved_with_it_as_soon_as_the_edit_is_committed()
+    {
+        EditViewModel editor = await OpenAsync("html-commit");
+        await TestShell.WaitForAutoSavesAsync(editor);
+
+        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(editor.Workspace.Activity.CountOf(SessionActivityKind.AutoSave), Is.EqualTo(1));
+            Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
+            Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition.Replace(
+                "id=\"intro\" class=\"clip\" data-start=\"0\" data-duration=\"3\"", "id=\"intro\" class=\"clip\" data-start=\"0\" data-duration=\"2\"")));
+        }
+
+        await TestShell.WaitForAutoSavesAsync(editor);
+        Assert.That(Saved(Named(editor, "scene-2")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_drag_that_is_going_on_is_not_written_because_another_edit_is_committed()
+    {
+        EditViewModel editor = await OpenAsync("html-open-gesture");
+        using EditSession drag = editor.HistoryManager.BeginEdit("drag");
+        using (drag.Enter())
+        {
+            Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+        }
+
+        Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
+        editor.HistoryManager.Commit();
+        Assert.That(File.ReadAllText(_file), Is.EqualTo(Composition));
+
+        drag.Complete();
+        Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
     }
 
     [AvaloniaTest]
@@ -183,8 +220,6 @@ public sealed class HtmlCompositionWriteBackTests
     public async Task A_clip_that_moves_with_a_trimmed_one_is_saved_and_its_old_frames_are_dropped()
     {
         EditViewModel editor = await OpenAsync("html-follower");
-        Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
-        editor.HistoryManager.Commit();
         FrameCacheManager cache = editor.FrameCacheManager.Value;
         bool enabled = cache.IsEnabled;
         cache.IsEnabled = true;
@@ -197,7 +232,8 @@ public sealed class HtmlCompositionWriteBackTests
                 cache.Add(frame, drawn);
             }
 
-            editor.HtmlCompositions!.Flush();
+            Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
+            editor.HistoryManager.Commit();
 
             bool isCached = cache.TryGet(frame, out Ref<Bitmap>? cached);
             cached?.Dispose();
@@ -245,7 +281,6 @@ public sealed class HtmlCompositionWriteBackTests
             HtmlClip page = Named(editor, "film").Objects.OfType<HtmlClip>().Single();
             ((HtmlTextVariable)page.Variables.Single(v => v.Name.Value == "picture")).Value.Value = "large.png";
             editor.HistoryManager.Commit();
-            editor.HtmlCompositions!.Flush();
             Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
             editor.HistoryManager.Commit();
             Assert.That(Describe(Named(editor, "photo")), Is.EqualTo("large.png at 100 %"), "the browser has not been asked yet");
@@ -265,21 +300,20 @@ public sealed class HtmlCompositionWriteBackTests
     public async Task An_edit_that_is_going_on_is_not_saved_by_what_a_composition_changes_meanwhile()
     {
         EditViewModel editor = await OpenAsync("html-gesture");
+        await TestShell.WaitForAutoSavesAsync(editor);
+        // As in a drag that is held still for a moment: it is written, what follows from it is there, and it is not over.
         Named(editor, "intro").Length.Value = MediaTime.FromSeconds(2);
-        editor.HistoryManager.Commit();
-        await TestShell.WaitForAutoSavesAsync(editor);
-        // As in a drag that is held still for a moment: the edit before it is written, and this one is not over.
-        Named(editor, "title").Start.Value = MediaTime.FromSeconds(2);
         editor.HtmlCompositions!.Flush();
+        Assert.That(Named(editor, "scene-2").Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
         await TestShell.WaitForAutoSavesAsync(editor);
-        Assert.That(Saved(Named(editor, "title")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        Assert.That(Saved(Named(editor, "intro")).Length.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
 
         editor.HistoryManager.Commit();
         await TestShell.WaitForAutoSavesAsync(editor);
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(Saved(Named(editor, "title")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(Saved(Named(editor, "intro")).Length.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
             Assert.That(Saved(Named(editor, "scene-2")).Start.Value, Is.EqualTo(MediaTime.FromSeconds(2.5)));
         }
     }
@@ -323,8 +357,8 @@ public sealed class HtmlCompositionWriteBackTests
         int undoCount = editor.HistoryManager.UndoCount;
         Write("\"Hello\"", "\"Hi\"");
         await WaitUntilAsync(() => Described().All(e => e.EndsWith("Hi", StringComparison.Ordinal)));
+        // An edit that was not committed waits.
         Named(editor, "title").Start.Value = MediaTime.FromSeconds(1.5);
-        editor.HistoryManager.Commit();
 
         Write("\"Hi\"", "\"Hey\"");
         editor.HtmlCompositions!.Flush();
@@ -344,8 +378,7 @@ public sealed class HtmlCompositionWriteBackTests
         EditViewModel editor = await OpenAsync("html-save");
 
         Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
-        editor.HistoryManager.Commit();
-        // Saved before the moment that the sync waits to write has passed.
+        // Saved before the edit is committed, and before the moment that the sync waits to write has passed.
         Assert.That(await editor.SaveAsync(), Is.True);
 
         Assert.That(File.ReadAllText(_file), Does.Contain("""<section id="intro" class="clip" data-start="1.5" data-duration="3" data-track-index="1">"""));
@@ -504,7 +537,6 @@ public sealed class HtmlCompositionWriteBackTests
         EditViewModel editor = await OpenAsync("html-close");
 
         Named(editor, "intro").Start.Value = MediaTime.FromSeconds(1.5);
-        editor.HistoryManager.Commit();
         // The editors are closed, as the application does when a project is.
         await TestReset.ResetShellAsync();
 
@@ -664,7 +696,7 @@ public sealed class HtmlCompositionWriteBackTests
             HeadlessTestHelpers.Render(6);
             HeadlessCapture.SaveIfRequested(window, "html-composition", "put-under-before");
 
-            // The file is written a moment after the move, and read again at once.
+            // The file is written as the move is committed, and read again at once.
             Named(editor, "caption").ZIndex.Value = 2;
             editor.HistoryManager.Commit();
             await WaitUntilAsync(() => File.ReadAllText(_file).Contains("data-duration=\"3\" data-track-index=\"1\""));

@@ -149,7 +149,7 @@ public sealed class FileEditingSession : IEditingSession, IDisposable
 
         _htmlCompositions = sync;
         // An undo of several steps is one call, and each step finds what followed from the one before.
-        History.BeforeReplay.Subscribe(_ => sync.FlushBeforeReplay());
+        History.BeforeReplay.Subscribe(_ => sync.FlushBetweenSteps());
     }
 
     // Writes what has been done to the elements of the compositions to their files.
