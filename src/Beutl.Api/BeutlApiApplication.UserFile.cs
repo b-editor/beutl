@@ -138,9 +138,10 @@ public partial class BeutlApiApplication
         string fileName = UserFilePath;
         if (File.Exists(fileName))
         {
+            // First the time: when another process saves in between, the file then looks changed and is read again.
+            DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
             JsonNode? node = JsonNode.Parse(await File.ReadAllTextAsync(fileName, token));
             token.ThrowIfCancellationRequested();
-            DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
 
             if (node != null)
             {

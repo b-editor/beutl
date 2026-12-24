@@ -467,6 +467,53 @@ public class NativeOAuthTests
         }
     }
 
+    // A file that looks unchanged is not read again, so the time of a newer file beside older tokens would hide that
+    // another process has used them.
+    [Test]
+    [NonParallelizable]
+    public async Task Read_NeverPairsSavedTokensWithTheTimeOfANewerFile()
+    {
+        using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
+        await using var app = CreateApp(transport);
+        string key = NativeProofKey.Create();
+        DateTime start = DateTime.UtcNow.AddDays(-1);
+        string[] versions = [.. Enumerable.Range(0, 100).Select(i => SavedUser($"{i}", key).ToJsonString())];
+        void Save(int version)
+        {
+            string temporary = UserFile + ".new";
+            File.WriteAllText(temporary, versions[version]);
+            File.SetLastWriteTimeUtc(temporary, start.AddSeconds(version));
+            File.Move(temporary, UserFile, overwrite: true);
+        }
+
+        try
+        {
+            Save(0);
+            Task otherProcess = Task.Run(() =>
+            {
+                for (int version = 1; version < versions.Length; version++)
+                {
+                    // Windows does not replace a file that is being read.
+                    try { Save(version); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                }
+            });
+
+            do
+            {
+                AuthenticatedUser? user = await app.ReadUserAsync(CancellationToken.None);
+                (AuthResponse saved, DateTime time) = user!.GetAuthenticationState();
+                int version = int.Parse(saved.RefreshToken.Split('-')[0]);
+                Assert.That(time, Is.LessThanOrEqualTo(start.AddSeconds(version)));
+            }
+            while (!otherProcess.IsCompleted);
+            await otherProcess;
+        }
+        finally
+        {
+            File.Delete(UserFile);
+        }
+    }
+
     [Test]
     [NonParallelizable]
     public async Task Restore_EncryptsTheSavedKeyWithoutAConnectionToo()
