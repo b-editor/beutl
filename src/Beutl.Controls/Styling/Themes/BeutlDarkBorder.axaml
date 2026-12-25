@@ -988,6 +988,10 @@
     <SolidColorBrush x:Key="DockChromeButtonHoverBackgroundBrush" Color="#0BFFFFFF" />
     <SolidColorBrush x:Key="DockChromeButtonPressedBackgroundBrush" Color="#14FFFFFF" />
 
+    <!-- ===== Property fields ===== -->
+    <!--  Between the primary and the secondary text, which is too dim for a name on the fill of its field.  -->
+    <SolidColorBrush x:Key="PropertyFieldNameForeground" Color="#D1D2D5" />
+
     <!-- ===== Graph editor (shared with Timeline) ===== -->
     <StaticResource x:Key="GraphEditorBackgroundBrush" ResourceKey="DockSurfacePanelBrush" />
     <StaticResource x:Key="GraphEditorGridLineBrush" ResourceKey="TextFillColorTertiaryBrush" />

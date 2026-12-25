@@ -33,6 +33,10 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
         set => SetValue(ValueProperty, value);
     }
 
+    internal override double? SharedValueWidth => ChoiceWidth;
+
+    internal override string? FieldName => null;
+
     public void Connect(IValueEditorContext<Media.FontFamily?> context)
     {
         CompositeDisposable connection = ConnectConfirmedValue<Media.FontFamily?>(context, ValueProperty!);

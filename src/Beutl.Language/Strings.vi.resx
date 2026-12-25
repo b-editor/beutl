@@ -644,6 +644,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Đặt mọi phần tử về giá trị này</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>Căn trên</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>Căn giữa theo chiều dọc</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>Căn dưới</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>Tệp dự án</value>
   </data>

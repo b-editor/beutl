@@ -21,6 +21,7 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
     private FileInfo? _value;
     private FileInfo? _oldValue;
     private string _oldText = string.Empty;
+    private Button? _button;
 
     public StorageFileEditor()
     {
@@ -51,11 +52,19 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
 
     public void Connect(IValueEditorContext<FileInfo?> context) => ConnectConfirmedValue(context, ValueProperty);
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TextProperty && InnerTextBox is null)
+            UpdateErrors();
+    }
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        Button button = e.NameScope.Get<Button>("PART_Button");
-        button.Click += OnButtonClick;
+        _button?.Click -= OnButtonClick;
+        _button = e.NameScope.Get<Button>("PART_Button");
+        _button.Click += OnButtonClick;
 
         UpdateErrors();
     }
@@ -189,14 +198,16 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
 
     private void UpdateErrors()
     {
-        if (InnerTextBox == null) return;
-        if (FileExists(InnerTextBox.Text))
+        // The field style has no text box for the file, so the editor itself is marked.
+        Control? marked = EditorStyle == PropertyEditorStyle.Field ? this : InnerTextBox;
+        if (marked == null) return;
+        if (FileExists(InnerTextBox?.Text ?? Text))
         {
-            DataValidationErrors.ClearErrors(InnerTextBox);
+            DataValidationErrors.ClearErrors(marked);
         }
         else
         {
-            DataValidationErrors.SetErrors(InnerTextBox, DataValidationMessages.FileDoesNotExist);
+            DataValidationErrors.SetErrors(marked, DataValidationMessages.FileDoesNotExist);
         }
     }
 }

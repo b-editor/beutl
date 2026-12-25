@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:lang="using:Beutl.Language"
                     xmlns:local="using:Beutl.Controls.PropertyEditors"
                     xmlns:ui="using:FluentAvalonia.UI.Controls">
     <Design.PreviewWith>
@@ -265,6 +266,64 @@
                     </OptionsDisplayItem>
                 </ControlTemplate>
             </Setter>
+        </Style>
+
+        <!--  The name of the file, and the whole field picks another one. The path is in the tooltip.  -->
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button Name="PART_Button"
+                                    IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                    Theme="{StaticResource PropertyFieldButton}"
+                                    ToolTip.Tip="{TemplateBinding Text}">
+                                <DockPanel>
+                                    <icons:FluentIcon Margin="0,0,9,0"
+                                                      DockPanel.Dock="Right"
+                                                      FontSize="16"
+                                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                      Icon="FolderOpen" />
+                                    <local:PropertyFieldPanel Margin="0,0,8,0">
+                                        <TextBlock Name="PART_HeaderTextBlock"
+                                                   Text="{TemplateBinding Header}"
+                                                   Theme="{StaticResource PropertyFieldName}" />
+                                        <TextBlock Name="FileName"
+                                                   VerticalAlignment="Center"
+                                                   Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}, FallbackValue={x:Static lang:StatusStrings.None}, TargetNullValue={x:Static lang:StatusStrings.None}}"
+                                                   TextTrimming="PrefixCharacterEllipsis" />
+                                    </local:PropertyFieldPanel>
+                                </DockPanel>
+                            </Button>
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+
+            <!--  The file is gone.  -->
+            <Style Selector="^:error">
+                <Style Selector="^ /template/ TextBlock#FileName">
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                </Style>
+                <Style Selector="^ /template/ Button#PART_Button">
+                    <Setter Property="ToolTip.Tip">
+                        <MultiBinding StringFormat="{}{0}&#x0a;{1}">
+                            <Binding Source="{x:Static lang:MessageStrings.FileDoesNotExist}" />
+                            <Binding Path="Text" RelativeSource="{RelativeSource TemplatedParent}" />
+                        </MultiBinding>
+                    </Setter>
+                </Style>
+            </Style>
         </Style>
 
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">

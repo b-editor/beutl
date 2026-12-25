@@ -185,6 +185,48 @@
             <Setter Property="MinWidth" Value="{DynamicResource ColorEditorValueMinWidth}" />
         </Style>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Button Name="PART_ColorPickerButton"
+                                    IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                    Theme="{StaticResource PropertyFieldButton}">
+                                <local:PropertyFieldPanel Margin="0,0,11,0">
+                                    <TextBlock Name="PART_HeaderTextBlock"
+                                           Text="{TemplateBinding Header}"
+                                           Theme="{StaticResource PropertyFieldName}" />
+                                    <!--  Its middle is under those of the icons that end other fields.  -->
+                                    <Border Name="Swatch"
+                                            Width="16"
+                                            Height="16"
+                                            Margin="0,0,-2,0"
+                                            Background="{Binding PreviewBrush, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                            BorderBrush="{DynamicResource ColorPickerButtonOutline}"
+                                            BorderThickness="1"
+                                            CornerRadius="4" />
+                                </local:PropertyFieldPanel>
+                            </Button>
+
+                            <!--  Beside a button here, the swatch is as far from it as two icons are from each other.  -->
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              Margin="6,0,0,0"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}"
+                                              IsVisible="{Binding Content.IsVisible, RelativeSource={RelativeSource Self}, FallbackValue=False}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">
             <Setter Property="IsEnabled" Value="False" />
         </Style>

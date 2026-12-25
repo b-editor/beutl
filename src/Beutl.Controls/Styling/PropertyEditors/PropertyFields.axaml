@@ -1,0 +1,477 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                    xmlns:lang="using:Beutl.Language"
+                    xmlns:local="using:Beutl.Controls.PropertyEditors"
+                    xmlns:sty="using:FluentAvalonia.Styling">
+    <Design.PreviewWith>
+        <Border Width="376" Padding="8">
+            <StackPanel Spacing="8">
+                <local:StringEditor EditorStyle="Field"
+                                    Header="Name"
+                                    Text="Value" />
+                <local:EnumEditor EditorStyle="Field" Header="Choice" />
+                <local:BooleanEditor EditorStyle="Field" Header="Switch" />
+                <local:ColorEditor EditorStyle="Field" Header="Color" />
+            </StackPanel>
+        </Border>
+    </Design.PreviewWith>
+
+    <!--  The parts that the field style of the property editors is made of: a box with the name inside it, at its start,
+          and the value at its end. It has a fill and no border, so that rows of fields do not look like a table; only the
+          box whose text is being edited has an outline. High contrast draws no fills, so there every box has one.  -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Default">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07000000" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0D000000" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
+            <!--  The heading of a row that opens, one step stronger than the fields below it.  -->
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0D000000" />
+            <!--  Behind one of several numbers in a field, under the pointer and while its text is edited.  -->
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#16000000" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#FFFFFFFF" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="#07FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="#0CFFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="#0DFFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="#18FFFFFF" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="#66000000" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="{x:Static sty:FluentAvaloniaTheme.HighContrastTheme}">
+            <StaticResource x:Key="PropertyFieldNameForeground" ResourceKey="TextFillColorSecondaryBrush" />
+            <SolidColorBrush x:Key="PropertyFieldBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldBackgroundPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldBorderBrush" Color="{DynamicResource ControlStrokeColorDefault}" />
+            <SolidColorBrush x:Key="PropertyHeadingBackground" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldNumberPointerOver" Color="Transparent" />
+            <SolidColorBrush x:Key="PropertyFieldNumberFocused" Color="Transparent" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <x:Double x:Key="PropertyFieldHeight">32</x:Double>
+    <!--  Where the name of a field starts, and the text of one without a name.  -->
+    <Thickness x:Key="PropertyFieldNameMargin">10,0,8,0</Thickness>
+
+    <ControlTheme x:Key="PropertyFieldBorder" TargetType="Border">
+        <Setter Property="MinHeight" Value="{StaticResource PropertyFieldHeight}" />
+        <Setter Property="Background" Value="{DynamicResource PropertyFieldBackground}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PropertyFieldBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource PropertyFieldBackgroundPointerOver}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="PropertyFieldName" TargetType="TextBlock">
+        <Setter Property="Margin" Value="{StaticResource PropertyFieldNameMargin}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource PropertyFieldNameForeground}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </ControlTheme>
+
+    <!--  A name that is dragged, from the edge of the field on and over all its height.  -->
+    <ControlTheme x:Key="PropertyFieldDraggedName"
+                  BasedOn="{StaticResource PropertyFieldName}"
+                  TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,-6" />
+        <Setter Property="Padding" Value="10,6,8,6" />
+        <Setter Property="Background" Value="Transparent" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="PropertyFieldNumbers" TargetType="local:VectorFieldPanel">
+        <Setter Property="Highlight" Value="{DynamicResource PropertyFieldNumberPointerOver}" />
+        <Setter Property="EditedBackground" Value="{DynamicResource PropertyFieldNumberFocused}" />
+        <Setter Property="EditedBorder" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    </ControlTheme>
+
+    <ControlTheme x:Key="PropertyFieldTextBox"
+                  BasedOn="{StaticResource VectorElementTextBox}"
+                  TargetType="TextBox">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Right" />
+        <!--  The menu of the field opens over a value that is not being edited.  -->
+        <Setter Property="ContextFlyout" Value="{x:Null}" />
+        <Style Selector="^:focus">
+            <Setter Property="ContextFlyout" Value="{StaticResource DefaultTextBoxContextFlyout}" />
+        </Style>
+        <Style Selector="^:error">
+            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  Several numbers that stay the same, as the corners of a box, are one number.  -->
+    <ControlTemplate x:Key="UniformVectorFieldTemplate" TargetType="local:VectorEditorBase">
+        <Border Name="FieldBorder"
+                x:CompileBindings="False"
+                Theme="{StaticResource PropertyFieldBorder}"
+                ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+            <Grid ColumnDefinitions="*,Auto">
+                <local:PropertyFieldPanel Margin="0,0,11,0" StretchesValue="True">
+                    <TextBlock Name="PART_HeaderTextBlock"
+                               Text="{TemplateBinding Header}"
+                               Theme="{StaticResource PropertyFieldDraggedName}" />
+                    <TextBox Name="PART_InnerFirstTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                </local:PropertyFieldPanel>
+
+                <ContentPresenter Name="PART_MenuContentPresenter"
+                                  Grid.Column="1"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding MenuContent}"
+                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+            </Grid>
+        </Border>
+    </ControlTemplate>
+
+    <!--  Two numbers that follow each other.  -->
+    <ControlTemplate x:Key="Vector2FieldTemplate" TargetType="local:VectorEditorBase">
+        <Border Name="FieldBorder"
+                x:CompileBindings="False"
+                Theme="{StaticResource PropertyFieldBorder}"
+                ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+            <local:VectorFieldPanel Name="PART_FieldPanel" Theme="{StaticResource PropertyFieldNumbers}">
+                <local:PropertyFieldPanel local:PropertyFieldPanel.MixedText="{x:Null}" StretchesValue="True">
+                    <TextBlock Name="PART_HeaderTextBlock"
+                               Text="{TemplateBinding Header}"
+                               Theme="{StaticResource PropertyFieldDraggedName}" />
+                </local:PropertyFieldPanel>
+                <TextBox Name="PART_InnerFirstTextBox"
+                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                         Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                         Theme="{StaticResource PropertyFieldTextBox}" />
+                <TextBox Name="PART_InnerSecondTextBox"
+                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                         Text="{Binding SecondText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                         Theme="{StaticResource PropertyFieldTextBox}" />
+                <ContentPresenter Name="PART_MenuContentPresenter"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding MenuContent}"
+                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+            </local:VectorFieldPanel>
+        </Border>
+    </ControlTemplate>
+
+    <!--  The same for an item that its number tells apart, such as a pin, which is dragged by that.  -->
+    <ControlTemplate x:Key="NumberedVector2FieldTemplate" TargetType="local:VectorEditorBase">
+        <Border Name="FieldBorder"
+                x:CompileBindings="False"
+                Theme="{StaticResource PropertyFieldBorder}"
+                ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+            <local:VectorFieldPanel Name="PART_FieldPanel" Theme="{StaticResource PropertyFieldNumbers}">
+                <Border Name="PART_ReorderHandle"
+                        Background="Transparent"
+                        Cursor="SizeNorthSouth">
+                    <TextBlock Name="NumberText"
+                               Text="{TemplateBinding Header}"
+                               Theme="{StaticResource PropertyFieldName}" />
+                </Border>
+                <TextBox Name="PART_InnerFirstTextBox"
+                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                         Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                         Theme="{StaticResource PropertyFieldTextBox}" />
+                <TextBox Name="PART_InnerSecondTextBox"
+                         IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                         Text="{Binding SecondText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                         Theme="{StaticResource PropertyFieldTextBox}" />
+                <ContentPresenter Name="PART_MenuContentPresenter"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding MenuContent}"
+                                  ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+            </local:VectorFieldPanel>
+        </Border>
+    </ControlTemplate>
+
+    <!--  Three or four numbers in the columns of a table, whose first row has the letters above it.  -->
+    <ControlTemplate x:Key="Vector3FieldTemplate" TargetType="local:VectorEditorBase">
+        <DockPanel>
+            <local:VectorLetters Name="PART_Letters"
+                                 DockPanel.Dock="Top"
+                                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                 IsHitTestVisible="False" />
+            <Border Name="FieldBorder"
+                    x:CompileBindings="False"
+                    Theme="{StaticResource PropertyFieldBorder}"
+                    ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                <local:VectorFieldPanel Name="PART_FieldPanel" Theme="{StaticResource PropertyFieldNumbers}">
+                    <local:PropertyFieldPanel local:PropertyFieldPanel.MixedText="{x:Null}" StretchesValue="True">
+                        <TextBlock Name="PART_HeaderTextBlock"
+                                   Text="{TemplateBinding Header}"
+                                   Theme="{StaticResource PropertyFieldDraggedName}" />
+                    </local:PropertyFieldPanel>
+                    <TextBox Name="PART_InnerFirstTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <TextBox Name="PART_InnerSecondTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding SecondText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <TextBox Name="PART_InnerThirdTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding ThirdText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <ContentPresenter Name="PART_MenuContentPresenter"
+                                      VerticalAlignment="Center"
+                                      Content="{TemplateBinding MenuContent}"
+                                      ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                </local:VectorFieldPanel>
+            </Border>
+        </DockPanel>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="Vector4FieldTemplate" TargetType="local:VectorEditorBase">
+        <DockPanel>
+            <local:VectorLetters Name="PART_Letters"
+                                 DockPanel.Dock="Top"
+                                 Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                 IsHitTestVisible="False" />
+            <Border Name="FieldBorder"
+                    x:CompileBindings="False"
+                    Theme="{StaticResource PropertyFieldBorder}"
+                    ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                <local:VectorFieldPanel Name="PART_FieldPanel" Theme="{StaticResource PropertyFieldNumbers}">
+                    <local:PropertyFieldPanel local:PropertyFieldPanel.MixedText="{x:Null}" StretchesValue="True">
+                        <TextBlock Name="PART_HeaderTextBlock"
+                                   Text="{TemplateBinding Header}"
+                                   Theme="{StaticResource PropertyFieldDraggedName}" />
+                    </local:PropertyFieldPanel>
+                    <TextBox Name="PART_InnerFirstTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding FirstText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <TextBox Name="PART_InnerSecondTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding SecondText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <TextBox Name="PART_InnerThirdTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding ThirdText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <TextBox Name="PART_InnerFourthTextBox"
+                             IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                             Text="{Binding FourthText, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                             Theme="{StaticResource PropertyFieldTextBox}" />
+                    <ContentPresenter Name="PART_MenuContentPresenter"
+                                      VerticalAlignment="Center"
+                                      Content="{TemplateBinding MenuContent}"
+                                      ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                </local:VectorFieldPanel>
+            </Border>
+        </DockPanel>
+    </ControlTemplate>
+
+    <!--  The whole field opens its list, and its list is as wide as the field. The name comes in the Tag.  -->
+    <ControlTheme x:Key="PropertyFieldComboBox"
+                  BasedOn="{StaticResource {x:Type ComboBox}}"
+                  TargetType="ComboBox">
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Panel Name="Background" Background="Transparent">
+                    <DockPanel>
+                        <icons:FluentIcon Name="DropDownGlyph"
+                                          Margin="0,0,11,0"
+                                          DockPanel.Dock="Right"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronDown"
+                                          IsHitTestVisible="False" />
+                        <local:PropertyFieldPanel Margin="0,0,10,0">
+                            <TextBlock Name="Name"
+                                       Text="{TemplateBinding Tag}"
+                                       Theme="{StaticResource PropertyFieldName}" />
+                            <ContentPresenter Name="ContentPresenter"
+                                              VerticalContentAlignment="Center"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              TextElement.FontWeight="{TemplateBinding FontWeight}" />
+                        </local:PropertyFieldPanel>
+                    </DockPanel>
+                    <Popup Name="PART_Popup"
+                           MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                           MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                           InheritsTransform="True"
+                           IsLightDismissEnabled="True"
+                           IsOpen="{TemplateBinding IsDropDownOpen,
+                                                    Mode=TwoWay}"
+                           PlacementTarget="Background"
+                           WindowManagerAddShadowHint="False">
+                        <Border Name="PopupBorder"
+                                Padding="{DynamicResource ComboBoxDropdownBorderPadding}"
+                                HorizontalAlignment="Stretch"
+                                Background="{DynamicResource ComboBoxDropDownBackground}"
+                                BackgroundSizing="InnerBorderEdge"
+                                BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
+                                BorderThickness="{DynamicResource ComboBoxDropdownBorderThickness}"
+                                CornerRadius="{DynamicResource OverlayCornerRadius}">
+                            <ScrollViewer HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                          IsDeferredScrollingEnabled="{TemplateBinding (ScrollViewer.IsDeferredScrollingEnabled)}"
+                                          VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}">
+                                <ItemsPresenter Name="PART_ItemsPresenter"
+                                                Margin="{DynamicResource ComboBoxDropdownContentMargin}"
+                                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Panel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--  A field that opens a picker: the whole of it is the button. Its content lays out the name and the value.  -->
+    <ControlTheme x:Key="PropertyFieldButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <ContentPresenter Name="PART_ContentPresenter"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Background="{TemplateBinding Background}"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  CornerRadius="{TemplateBinding CornerRadius}"
+                                  Foreground="{TemplateBinding Foreground}" />
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  A field that opens a picker which shows its value as text. The name comes in the Tag.  -->
+    <ControlTheme x:Key="PropertyFieldDropDownButton" TargetType="DropDownButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <DockPanel>
+                        <icons:FluentIcon Margin="0,0,11,0"
+                                          DockPanel.Dock="Right"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronDown"
+                                          IsHitTestVisible="False" />
+                        <local:PropertyFieldPanel Margin="0,0,10,0">
+                            <TextBlock Text="{TemplateBinding Tag}" Theme="{StaticResource PropertyFieldName}" />
+                            <ContentPresenter Name="PART_ContentPresenter"
+                                              VerticalContentAlignment="Center"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              TextBlock.TextTrimming="CharacterEllipsis" />
+                        </local:PropertyFieldPanel>
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  A value that says what it is, such as a font: it stands where another field has its name.  -->
+    <ControlTheme x:Key="PropertyFieldUnnamedDropDownButton"
+                  BasedOn="{StaticResource PropertyFieldDropDownButton}"
+                  TargetType="DropDownButton">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <DockPanel>
+                        <icons:FluentIcon Margin="0,0,11,0"
+                                          DockPanel.Dock="Right"
+                                          FontSize="12"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="ChevronDown"
+                                          IsHitTestVisible="False" />
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Margin="{StaticResource PropertyFieldNameMargin}"
+                                          VerticalContentAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          TextBlock.TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <!--  The whole field turns the value on and off, and says which it is.  -->
+    <ControlTheme x:Key="PropertyFieldToggleButton" TargetType="ToggleButton">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <local:PropertyFieldPanel Margin="0,0,11,0">
+                        <TextBlock Text="{TemplateBinding Content}" Theme="{StaticResource PropertyFieldName}" />
+                        <TextBlock Name="State"
+                                   VerticalAlignment="Center"
+                                   Foreground="{TemplateBinding Foreground}"
+                                   Text="{x:Static lang:Strings.Off}" />
+                    </local:PropertyFieldPanel>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:checked /template/ TextBlock#State">
+            <Setter Property="Text" Value="{x:Static lang:Strings.On}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+
+    <!--  One of a few choices that icons tell apart.  -->
+    <ControlTheme x:Key="PropertyFieldIconRadioButton" TargetType="RadioButton">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+                    <ContentPresenter HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Foreground="{TemplateBinding Foreground}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+        </Style>
+        <Style Selector="^:checked">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+        <Style Selector="^:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+        </Style>
+    </ControlTheme>
+</ResourceDictionary>

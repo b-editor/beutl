@@ -66,6 +66,13 @@ public static partial class TextBoxAttachment
                     return;
                 }
             }
+
+            // Where nothing around the box takes the focus, as in a field of the element panel, the edit still ends.
+            if (TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager)
+            {
+                focusManager.Focus(null);
+                e.Handled = true;
+            }
         }
     }
 }

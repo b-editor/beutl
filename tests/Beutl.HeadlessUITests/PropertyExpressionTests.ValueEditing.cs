@@ -703,7 +703,7 @@ public partial class PropertyExpressionTests
 
         boxes[0].Focus();
         HeadlessTestHelpers.Render();
-        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(($"{10f:f}%", "90")));
+        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("10%", "90")));
 
         AvaPoint point = HeadlessTestHelpers.Center(boxes[0], host.Window);
         host.Window.MouseWheel(point, new Avalonia.Vector(0, 1));
@@ -714,7 +714,7 @@ public partial class PropertyExpressionTests
             Assert.That(current.Unit, Is.EqualTo(RelativeUnit.Relative));
             Assert.That(current.Point.X, Is.EqualTo(0.2f).Within(1e-5f));
             Assert.That(current.Point.Y, Is.EqualTo(0.2f).Within(1e-5f));
-            Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(($"{20f:f}%", "90")));
+            Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("20%", "90")));
         });
 
         ((Border)host.Window.Content!).Focus();

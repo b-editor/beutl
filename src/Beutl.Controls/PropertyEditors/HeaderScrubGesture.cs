@@ -16,6 +16,7 @@ internal struct HeaderScrubGesture
     private Point _dragStart;
     private bool _pointerLocked;
     private double _accumulator;
+    private double _verticalAccumulator;
     // The travel of an armed press before its scrub began, which the scrub's first move adds.
     private Point _travel;
 
@@ -70,6 +71,7 @@ internal struct HeaderScrubGesture
     {
         _dragStart = position;
         _accumulator = 0;
+        _verticalAccumulator = 0;
         _travel = default;
         _pointerLocked = PointerLockHelper.Pressed(header, _dragStart);
         IsActive = true;
@@ -90,6 +92,18 @@ internal struct HeaderScrubGesture
         Point move = NextMove(header, e);
         double scaledX = NumberEditorHelper.ApplyScrubModifier(move.X, e.KeyModifiers);
         return NumberEditorHelper.ConsumeScrubAccumulator<TValue>(ref _accumulator, scaledX);
+    }
+
+    // For what moves in two dimensions.
+    public (TValue X, TValue Y) NextDeltas<TValue>(Visual header, PointerEventArgs e)
+        where TValue : INumber<TValue>
+    {
+        Point move = NextMove(header, e);
+        return (
+            NumberEditorHelper.ConsumeScrubAccumulator<TValue>(
+                ref _accumulator, NumberEditorHelper.ApplyScrubModifier(move.X, e.KeyModifiers)),
+            NumberEditorHelper.ConsumeScrubAccumulator<TValue>(
+                ref _verticalAccumulator, NumberEditorHelper.ApplyScrubModifier(move.Y, e.KeyModifiers)));
     }
 
     public void End()

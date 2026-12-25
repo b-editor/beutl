@@ -31,102 +31,6 @@
         </Border>
     </Design.PreviewWith>
 
-
-    <ControlTheme x:Key="VectorElementTextBox" TargetType="TextBox">
-        <Setter Property="Foreground" Value="{DynamicResource TextControlForeground}" />
-        <Setter Property="CaretBrush" Value="{DynamicResource TextControlForeground}" />
-        <Setter Property="SelectionBrush" Value="{DynamicResource TextControlSelectionHighlightColor}" />
-        <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextOnAccentFillColorSelectedTextBrush}" />
-        <Setter Property="FontSize" Value="{DynamicResource ControlContentThemeFontSize}" />
-        <Setter Property="MinHeight" Value="{DynamicResource TextControlThemeMinHeight}" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Padding" Value="{DynamicResource TextControlThemePadding}" />
-        <Setter Property="FocusAdorner" Value="{x:Null}" />
-        <Setter Property="ContextFlyout" Value="{StaticResource DefaultTextBoxContextFlyout}" />
-        <Setter Property="Cursor" Value="IBeam" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="CornerRadius" Value="0" />
-        <Setter Property="Template">
-            <ControlTemplate>
-                <Panel>
-                    <Border Name="PART_BorderElement"
-                            MinWidth="{TemplateBinding MinWidth}"
-                            MinHeight="{TemplateBinding MinHeight}"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}" />
-
-                    <Border Margin="{TemplateBinding BorderThickness}">
-                        <Grid ColumnDefinitions="Auto,*,Auto">
-                            <ContentPresenter Grid.Column="0"
-                                              Grid.ColumnSpan="1"
-                                              Content="{TemplateBinding InnerLeftContent}" />
-                            <DockPanel x:Name="PART_InnerDockPanel"
-                                       Grid.Column="1"
-                                       Grid.ColumnSpan="1"
-                                       Margin="{TemplateBinding Padding}">
-                                <ScrollViewer AllowAutoHide="{TemplateBinding (ScrollViewer.AllowAutoHide)}"
-                                              HorizontalScrollBarVisibility="{TemplateBinding (ScrollViewer.HorizontalScrollBarVisibility)}"
-                                              IsScrollChainingEnabled="{TemplateBinding (ScrollViewer.IsScrollChainingEnabled)}"
-                                              Theme="{StaticResource NoScrollBarsScrollViewerTheme}"
-                                              VerticalScrollBarVisibility="{TemplateBinding (ScrollViewer.VerticalScrollBarVisibility)}">
-                                    <Panel>
-                                        <TextBlock Name="PART_Watermark"
-                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                   IsVisible="{TemplateBinding Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                                                   Opacity="0.5"
-                                                   Text="{TemplateBinding PlaceholderText}"
-                                                   TextAlignment="{TemplateBinding TextAlignment}"
-                                                   TextWrapping="{TemplateBinding TextWrapping}" />
-                                        <TextPresenter Name="PART_TextPresenter"
-                                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                                       CaretBrush="{TemplateBinding CaretBrush}"
-                                                       CaretIndex="{TemplateBinding CaretIndex}"
-                                                       LineHeight="{TemplateBinding LineHeight}"
-                                                       PasswordChar="{TemplateBinding PasswordChar}"
-                                                       RevealPassword="{TemplateBinding RevealPassword}"
-                                                       SelectionBrush="{TemplateBinding SelectionBrush}"
-                                                       SelectionEnd="{TemplateBinding SelectionEnd}"
-                                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
-                                                       SelectionStart="{TemplateBinding SelectionStart}"
-                                                       Text="{TemplateBinding Text, Mode=TwoWay}"
-                                                       TextAlignment="{TemplateBinding TextAlignment}"
-                                                       TextWrapping="{TemplateBinding TextWrapping}" />
-                                    </Panel>
-                                </ScrollViewer>
-                            </DockPanel>
-                            <ContentPresenter Grid.Column="2"
-                                              Grid.ColumnSpan="1"
-                                              Content="{TemplateBinding InnerRightContent}" />
-                        </Grid>
-                    </Border>
-                </Panel>
-            </ControlTemplate>
-        </Setter>
-
-        <!--  VectorEditorBase marks the boxes that a drag scrubs. One whose text is being edited is a text box again.  -->
-        <Style Selector="^.scrub-box:not(:focus-within)">
-            <Setter Property="Cursor" Value="SizeWestEast" />
-        </Style>
-
-        <Style Selector="^:disabled">
-            <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundDisabled}" />
-        </Style>
-
-        <Style Selector="^:pointerover">
-            <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundPointerOver}" />
-        </Style>
-
-        <Style Selector="^:focus">
-            <Setter Property="Foreground" Value="{DynamicResource TextControlForegroundFocused}" />
-        </Style>
-    </ControlTheme>
-
     <ControlTheme x:Key="{x:Type local:Vector2Editor}" TargetType="local:Vector2Editor">
         <Setter Property="FirstHeader" Value="X" />
         <Setter Property="SecondHeader" Value="Y" />
@@ -405,7 +309,7 @@
             </Setter>
         </Style>
 
-        <Style Selector="^:uniform:not(:list-item)">
+        <Style Selector="^:uniform:not(:list-item):not(:field)">
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Padding="{TemplateBinding Padding}"
@@ -532,6 +436,36 @@
                     </Border>
                 </ControlTemplate>
             </Setter>
+        </Style>
+
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template" Value="{StaticResource Vector2FieldTemplate}" />
+            <Style Selector="^.numbered-list-item">
+                <Setter Property="Template" Value="{StaticResource NumberedVector2FieldTemplate}" />
+            </Style>
+            <Style Selector="^.selected">
+                <Style Selector="^ /template/ Border#FieldBorder">
+                    <Setter Property="Background" Value="{DynamicResource PropertyHeadingBackground}" />
+                </Style>
+                <Style Selector="^ /template/ TextBlock#NumberText">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                </Style>
+            </Style>
+            <Style Selector="^:uniform">
+                <Setter Property="Template" Value="{StaticResource UniformVectorFieldTemplate}" />
+            </Style>
+            <Style Selector="^:has-keyframes /template/ TextBox">
+                <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+            </Style>
+            <!--  Of several numbers the one that is edited has the outline.  -->
+            <Style Selector="^:uniform:focus-any-textbox /template/ Border#FieldBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+            </Style>
+            <Style Selector="^:error /template/ Border#FieldBorder">
+                <Setter Property="BorderBrush" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+            </Style>
         </Style>
 
         <Style Selector="^:border-pointerover /template/ Border#PART_BackgroundBorder">
