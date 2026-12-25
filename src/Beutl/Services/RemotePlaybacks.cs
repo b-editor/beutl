@@ -76,9 +76,13 @@ internal sealed class RemotePlaybacks : IAsyncDisposable
                 await playback.CandidateAsync(parameters, cancellationToken).ConfigureAwait(false);
                 return null;
             });
+        methods.AddCapability(RemotePlaybackMethods.ReducedCapability);
         methods.Add<RemotePreviewQualityParams, object?>(capability, RemotePlaybackMethods.SetQuality,
             async (session, parameters, cancellationToken) =>
             {
+                if (parameters.Mode == RemotePreviewQuality.Reduced && !session.Supports(RemotePlaybackMethods.ReducedCapability))
+                    throw new RemoteRpcException(RemoteErrorCodes.CapabilityNotNegotiated,
+                        "preview/setQuality needs the \"playback.reduced\" capability for the reduced quality.");
                 (await GetAsync(session, parameters.ProjectId, null, cancellationToken).ConfigureAwait(false)).SetQuality(parameters.Mode);
                 return null;
             });

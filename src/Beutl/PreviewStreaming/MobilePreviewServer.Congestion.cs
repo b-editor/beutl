@@ -49,8 +49,9 @@ internal sealed partial class MobilePreviewServer
                 await Task.Delay(left + TimeSpan.FromMilliseconds(1), _stop.Token).ConfigureAwait(false);
             lock (_gate)
             {
-                // Not for a viewer that has left since, nor while another viewer still needs the relayed settings.
-                if (_congestion.TryGetValue(id, out var current) && current == backoff && !UsesRelayedSettings())
+                // Not for a viewer that has left since, nor while the stream keeps to the relayed settings, for another
+                // viewer or because this one asks for no more.
+                if (_congestion.TryGetValue(id, out var current) && current == backoff && !CurrentSettings().Relayed)
                     RequestKeyFrame();
             }
         }

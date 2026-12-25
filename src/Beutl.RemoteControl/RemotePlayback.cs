@@ -9,6 +9,9 @@ namespace Beutl.RemoteControl;
 public static class RemotePlaybackMethods
 {
     public const string Capability = "playback";
+    // The reduced quality extends preview/setQuality and needs its own capability so a phone can tell an older desktop
+    // apart.
+    public const string ReducedCapability = "playback.reduced";
 
     // Request: RemotePlaybackParams; result: RemotePlaybackState.
     public const string State = "playback/state";
@@ -48,12 +51,15 @@ public enum RemotePlaybackResolution
     [JsonStringEnumMemberName("quarter")] Quarter,
 }
 
+// From the best to the lowest: viewers that share a stream get the best one that any of them asks for.
 [JsonConverter(typeof(JsonStringEnumConverter<RemotePreviewQuality>))]
 public enum RemotePreviewQuality
 {
     // The preview is shown: 30 frames a second on a direct path, 15 through a TURN relay.
     [JsonStringEnumMemberName("full")] Full,
-    // The picture is only a blurred backdrop: a few frames a second at a low bitrate and size.
+    // The preview is shown to a phone that pays for its data: what a TURN relay carries, on any path.
+    [JsonStringEnumMemberName("reduced")] Reduced,
+    // The picture is only a blurred backdrop: a few frames a second at a low bitrate and size, without sound.
     [JsonStringEnumMemberName("background")] Background,
 }
 
@@ -134,7 +140,7 @@ public sealed record RemotePreviewCandidateParams(
 [Description("The parameters of preview/setQuality.")]
 public sealed record RemotePreviewQualityParams(
     [property: Description("The project's ID from projects/list.")] string ProjectId,
-    [property: Description("background while the picture is only a blurred backdrop, full while the preview is shown.")] RemotePreviewQuality Mode);
+    [property: Description("full while the preview is shown, reduced to show it with less data (needs the \"playback.reduced\" capability), background while the picture is only a blurred backdrop.")] RemotePreviewQuality Mode);
 
 [Description("A signal from the host for a project's stream: the preview/signal notification.")]
 public sealed record RemotePreviewSignal(

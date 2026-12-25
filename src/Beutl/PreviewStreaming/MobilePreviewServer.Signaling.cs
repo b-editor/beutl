@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Beutl.Api;
+using Beutl.RemoteControl;
 
 namespace Beutl.PreviewStreaming;
 
@@ -8,8 +9,8 @@ internal sealed partial class MobilePreviewServer
     private PreviewTransport? _transport;
     private readonly SemaphoreSlim _transportGate = new(1);
     private readonly Dictionary<string, Viewer> _peers = [];
-    // Viewers that show the picture only as a blurred backdrop (SetBackground).
-    private readonly HashSet<string> _backgroundViewers = [];
+    // What viewers asked for with SetQuality; the others get the full quality.
+    private readonly Dictionary<string, RemotePreviewQuality> _qualities = [];
     // Set for a server whose one viewer signals over the remote control channel instead of a Beutl Web room.
     private Action<string, JsonElement>? _directSignals;
 
@@ -144,7 +145,7 @@ internal sealed partial class MobilePreviewServer
             lock (_gate)
             {
                 SetViewer(id, null);
-                _backgroundViewers.Remove(id);
+                _qualities.Remove(id);
             }
             EndControl(id);
             if (_transport is not null && !_stop.IsCancellationRequested)

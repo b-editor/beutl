@@ -4064,6 +4064,7 @@
     "RemotePreviewQuality": {
       "enum": [
         "full",
+        "reduced",
         "background"
       ]
     },
@@ -4076,7 +4077,7 @@
           "type": "string"
         },
         "mode": {
-          "description": "background while the picture is only a blurred backdrop, full while the preview is shown.",
+          "description": "full while the preview is shown, reduced to show it with less data (needs the \"playback.reduced\" capability), background while the picture is only a blurred backdrop.",
           "$ref": "#/$defs/RemotePreviewQuality"
         }
       },
