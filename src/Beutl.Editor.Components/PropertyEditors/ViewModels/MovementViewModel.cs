@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Reactive.Subjects;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -65,6 +66,7 @@ internal readonly record struct MovementPart(int Index, IKeyFrame Start, IKeyFra
 internal sealed class MovementViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
+    private readonly AsyncSubject<int> _closed = new();
     private readonly PropertyEditorViewModel _editor;
     private readonly IEditorClock? _clock;
     private readonly IPreviewPlayer? _player;
@@ -115,7 +117,7 @@ internal sealed class MovementViewModel : IDisposable
     public void GoToNext() => GoTo(1);
 
     // Plays from the start of this part to its end, and goes back to where the playhead was, so that the window stays at this
-    // part, whose end already belongs to the next one.
+    // part, whose end already belongs to the next one. It ends with the window.
     public async Task PlayAsync()
     {
         if (_part is not { } part || _clock is null || _player is null || ToScene(part.Start) is not { } from
@@ -135,14 +137,17 @@ internal sealed class MovementViewModel : IDisposable
 
         MediaTime before = _clock.CurrentTime.Value;
         await _player.Pause();
+        if (_disposables.IsDisposed) return;
+
         _clock.Seek(from);
         _player.PlayOnce();
         await _clock.CurrentTime.Where(time => time >= to).Select(_ => 0)
             .Merge(_player.IsPlaying.SkipWhile(playing => !playing).Where(playing => !playing).Select(_ => 0))
+            .Merge(_closed)
             .Take(1);
-        bool isAtEnd = _clock.CurrentTime.Value >= to;
+        bool goesBack = _disposables.IsDisposed || _clock.CurrentTime.Value >= to;
         if (_player.IsPlaying.Value) await _player.Pause();
-        if (isAtEnd) _clock.Seek(before);
+        if (goesBack) _clock.Seek(before);
     }
 
     public void Remove()
@@ -155,6 +160,8 @@ internal sealed class MovementViewModel : IDisposable
         _disposables.Dispose();
         (Start.Value as IDisposable)?.Dispose();
         (End.Value as IDisposable)?.Dispose();
+        _closed.OnNext(0);
+        _closed.OnCompleted();
     }
 
     private void Show(MovementPart? part)

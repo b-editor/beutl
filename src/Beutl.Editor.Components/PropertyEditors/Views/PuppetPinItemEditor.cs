@@ -9,6 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Graphics.Effects;
@@ -93,7 +94,11 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             ShowsAtRest = _isField,
         };
         editor.MenuContent = menu;
-        if (_isField) menu.OpenFrom(editor);
+        if (_isField)
+        {
+            menu.OpenFrom(editor);
+            PropertyEditorControls.ShowMovement(editor, position);
+        }
 
         var row = new PropertyLinkRow(
             editor,

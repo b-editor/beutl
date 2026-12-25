@@ -752,6 +752,35 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    // A player that still renders its last frame keeps the window's playing waiting.
+    [AvaloniaTest]
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task A_movement_is_not_played_on_once_its_window_is_closed(bool closesBeforeItStarts)
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (3, 60));
+        IPreviewPlayer player = panel.EditorContext.Player;
+        var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var shown = new List<MediaTime>();
+        using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
+        if (closesBeforeItStarts) player.Play();
+        Task playing = movement.PlayAsync();
+        if (!closesBeforeItStarts)
+            await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
+
+        movement.Dispose();
+        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        await HeadlessTestHelpers.WaitUntilAsync(() => !player.IsPlaying.Value);
+        HeadlessTestHelpers.Settle(4);
+        Assert.Multiple(() =>
+        {
+            Assert.That(shown, Has.All.LessThan(MediaTime.FromSeconds(closesBeforeItStarts ? 1 : 3)));
+            Assert.That(panel.Clock.CurrentTime.Value, Is.LessThan(MediaTime.FromSeconds(1)), "The playhead goes back to where it was.");
+        });
+    }
+
     [AvaloniaTest]
     public async Task The_part_of_a_movement_follows_a_move_of_the_element()
     {

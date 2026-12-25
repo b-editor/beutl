@@ -374,6 +374,26 @@ public sealed partial class ElementPanelTests
         double Top(PropertyEditor field) => tops.Single(top => top.Field == field).Top;
     }
 
+    // Its number stands where other fields have their name, and drags it.
+    [AvaloniaTest]
+    public async Task A_pin_that_moves_has_the_button_that_changes_how()
+    {
+        var pin = new PuppetPin();
+        Animate(pin.Position, (0, new Graphics.Point(0.1f, 0.2f)), (1, new Graphics.Point(0.55f, 0.75f)));
+        using Panel_ panel = await Panel_.OpenAsync(() => WithEffects(new RectShape(), new Puppet { Pins = { pin, new PuppetPin() } }));
+        OpenHeadings(panel.View);
+        await panel.RestAsync();
+        MovementButton button = panel.View.GetVisualDescendants().OfType<MovementButton>().Single(control => control.IsEffectivelyVisible);
+        var field = button.FindAncestorOfType<VectorEditorBase>()!;
+        TextBlock number = field.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "NumberText");
+        Assert.Multiple(() =>
+        {
+            Assert.That(BoundsOf(panel, button).Left, Is.GreaterThanOrEqualTo(BoundsOf(panel, number).Right));
+            Assert.That(BoundsOf(panel, button).Right, Is.LessThan(BoundsOf(panel, Boxes(field)[0]).Right));
+            Assert.That(field.InputHitTest(number.TranslatePoint(new Point(2, 8), field)!.Value), Is.SameAs(field.ReorderHandle));
+        });
+    }
+
     private static T WithEffects<T>(T shape, params FilterEffect[] effects)
         where T : Shape
     {
