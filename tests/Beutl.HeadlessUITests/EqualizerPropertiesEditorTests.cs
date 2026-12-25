@@ -200,6 +200,64 @@ public class EqualizerPropertiesEditorTests
         Assert.That(host.ViewModel.Bands[3].GetEffectiveValue(gain, MediaTime.FromSeconds(1.001)), Is.EqualTo(3));
     }
 
+    [AvaloniaTest]
+    public void AnEditOfTheCurveBetweenKeyframesAddsOneAtTheTimeItBegan()
+    {
+        using var host = new EqualizerHost(400);
+        EqualizerBandItemViewModel band = host.ViewModel.Bands[3];
+        Animate(band.Band.Gain, -6, 6);
+        Animate(band.Band.Q, 1, 3);
+        host.History.History.Commit();
+        host.History.History.Clear();
+        host.ViewModel.CurrentTime.Value = MediaTime.FromSeconds(1);
+        HeadlessTestHelpers.Render();
+        Assert.That(band.GetEffectiveValue(band.Band.Gain, MediaTime.FromSeconds(1)), Is.EqualTo(0).Within(1e-4));
+
+        Point start = host.Curve.TranslatePoint(host.Curve.GetHandleCenter(band), host.Window)!.Value;
+        host.Window.MouseMove(start);
+        host.Window.MouseDown(start, MouseButton.Left);
+        host.Window.MouseMove(start - new Point(0, 20), RawInputModifiers.LeftMouseButton);
+        // Playback moves the playhead on during the drag.
+        host.ViewModel.CurrentTime.Value = MediaTime.FromSeconds(1.5);
+        host.Window.MouseMove(start - new Point(0, 30), RawInputModifiers.LeftMouseButton);
+        host.Window.MouseUp(start - new Point(0, 30), MouseButton.Left);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(band.Band.Gain), Is.EqualTo(new[] { 0.0, 1, 2 }));
+            Assert.That(band.Band.Gain.GetKeyFrameAnimation()!.KeyFrames[1].Value, Is.GreaterThan(1f));
+            Assert.That(band.Band.Frequency.GetKeyFrameAnimation(), Is.Null);
+            Assert.That(host.History.History.UndoCount, Is.EqualTo(1));
+        });
+
+        Point handle = host.Curve.TranslatePoint(host.Curve.GetHandleCenter(band), host.Window)!.Value;
+        host.Window.MouseMove(handle);
+        host.Window.MouseWheel(handle, new Vector(0, 1));
+        host.ViewModel.CurrentTime.Value = MediaTime.FromSeconds(1.8);
+        host.Window.MouseWheel(host.Curve.TranslatePoint(host.Curve.GetHandleCenter(band), host.Window)!.Value, new Vector(0, -1));
+        host.Window.MouseMove(new Point(1, 1));
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(band.Band.Q), Is.EqualTo(new[] { 0.0, 2 }), "The wheel was turned back to where it began.");
+            Assert.That(host.History.History.UndoCount, Is.EqualTo(1));
+            Assert.That(host.History.History.HasPendingOperations, Is.False);
+        });
+
+        static void Animate(IProperty<float> property, float first, float last)
+            => property.SetKeyFrameAnimation(new KeyFrameAnimation<float>
+            {
+                KeyFrames =
+                {
+                    new KeyFrame<float> { Value = { Value = first } },
+                    new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(2) }, Value = { Value = last } }
+                }
+            });
+
+        static double[] Times(IProperty<float> property)
+            => [.. property.GetKeyFrameAnimation()!.KeyFrames.Select(key => key.KeyTime.Value.ToSeconds())];
+    }
+
     private sealed class EqualizerHost : IDisposable
     {
         private readonly List<IPropertyEditorContext> _contexts = [];

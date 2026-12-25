@@ -113,6 +113,13 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
             return;
         }
 
+        if (animation.KeyFrames.Count == 1)
+        {
+            // Each property ends its own animation and keeps the value its keyframe had.
+            EditAll(editor => editor.RemoveKeyFrame(keyTime));
+            return;
+        }
+
         AnimationOperations.RemoveKeyFrame(animation, keyFrame, Logger);
         Commit();
     }
@@ -190,6 +197,20 @@ public sealed class CombinedEditorViewModel<T, TValue, TEdit> : VectorEditorView
     }
 
     public override void WriteToJson(JsonObject json) => json[KeepsSeparatedKey] = _adapter.Pair.KeepsSeparated.Value;
+
+    // The properties take the edit at the time it began, also those that its first values leave alone.
+    private protected override void BeginPreview()
+    {
+        base.BeginPreview();
+        foreach (NumberEditorViewModel<T> component in _adapter.Components)
+            component.BeginValuePreview();
+    }
+
+    private protected override void EndOwnPreview(bool confirmed)
+    {
+        _adapter.EndPreview(confirmed);
+        base.EndOwnPreview(confirmed);
+    }
 
     private void ShowSeparation()
     {
@@ -302,13 +323,43 @@ internal sealed class CombinedPropertyAdapter<T, TValue>
     public TValue GetValue()
         => PropertyPair<T, TValue>.Compose([.. Components.Select(component => component.GetEditingValue())]);
 
+    // Writes the properties that value changes. Where that adds a keyframe to one of them, the others get one at the same
+    // time, as they share the row only while their keyframes lie at the same times.
     public void SetValue(TValue value)
     {
-        for (int i = 0; i < Components.Count; i++)
+        T[] values = [.. Components.Select((_, i) => PropertyPair<T, TValue>.Component(value, i))];
+        bool[] changes = [.. Components.Select((component, i) => component.GetEditingValue() != values[i])];
+        if (!changes.Contains(true)) return;
+
+        Pair.BeginEdit();
+        try
         {
-            T component = PropertyPair<T, TValue>.Component(value, i);
-            if (Components[i].GetEditingValue() != component)
-                Components[i].SetCurrentValue(component);
+            for (int i = 0; i < Components.Count; i++)
+            {
+                if (changes[i]) Components[i].SetCurrentValue(values[i]);
+                else if (!_isSeparated.Value) Components[i].AddEditedKeyFrame();
+            }
+        }
+        finally
+        {
+            Pair.EndEdit();
+        }
+    }
+
+    // Ends the edit that the properties' editors preview for the row. The keyframes it added go together, when none of them
+    // changed anything.
+    public void EndPreview(bool confirmed)
+    {
+        bool keepsAll = !_isSeparated.Value && Components.Any(component => !component.AddedKeyFrames.AreUnchanged);
+        Pair.BeginEdit();
+        try
+        {
+            foreach (NumberEditorViewModel<T> component in Components)
+                component.EndPreview(confirmed && !keepsAll);
+        }
+        finally
+        {
+            Pair.EndEdit();
         }
     }
 

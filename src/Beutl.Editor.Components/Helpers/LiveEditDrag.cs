@@ -13,9 +13,10 @@ internal sealed class LiveEditDrag
     private Action? _revert;
 
     // Runs write in the current session, opening it on owner if needed. A write without a session applies immediately.
-    public void Write(IServiceProvider editor, Control? owner, Action stop, Action write)
+    // endPreview ends the edit that write previews (DragSession.EndPreview).
+    public void Write(IServiceProvider editor, Control? owner, Action stop, Action write, Action<bool>? endPreview = null)
     {
-        Open(editor, owner, stop);
+        Open(editor, owner, stop, endPreview);
         using (_drag?.Enter())
         {
             write();
@@ -45,13 +46,16 @@ internal sealed class LiveEditDrag
         return true;
     }
 
-    public DragSession? Open(IServiceProvider editor, Control? owner, Action stop)
+    public DragSession? Open(IServiceProvider editor, Control? owner, Action stop, Action<bool>? endPreview = null)
     {
         if (_drag is null && owner is not null)
         {
             _drag = DragSession.Begin(editor, owner, CommandNames.EditProperty, OnConfirmed, OnCancelled);
             if (_drag is not null)
+            {
+                _drag.EndPreview = endPreview;
                 _stop = stop;
+            }
         }
 
         return _drag;

@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Beutl.Animation;
+using Beutl.Controls;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
@@ -246,7 +247,7 @@ public sealed class ColorPickerDragTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public async Task The_brush_picker_edits_the_next_color_key_between_keys(bool separated)
+    public async Task The_brush_picker_shows_the_color_between_keys_and_adds_one_there(bool separated)
     {
         var brush = new SolidColorBrush(Colors.Red);
         var animation = new KeyFrameAnimation<Color>();
@@ -263,14 +264,34 @@ public sealed class ColorPickerDragTests
             new SimplePropertyAdapter<Brush?>((SimpleProperty<Brush?>)shape.Fill, shape));
         viewModel.Accept(new ServiceVisitor((typeof(HistoryManager), history.History), (typeof(IEditorClock), clock.Object)));
         Color At(double seconds) => brush.Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(seconds)));
-        await HeadlessTestHelpers.WaitUntilAsync(() =>
-            viewModel.PickerBrush.Value is Avalonia.Media.SolidColorBrush picker && picker.Color == AvaColors.Lime);
-        viewModel.SetColor(Colors.Lime, Colors.White);
-        Assert.That(At(0), Is.EqualTo(Colors.Blue));
-        Assert.That(At(1), Is.EqualTo(Colors.White));
-        Assert.That(brush.Color.Value, Is.EqualTo(Colors.Red));
+        Color between = At(0.5);
+        await HeadlessTestHelpers.WaitUntilAsync(() => Picked() == between);
+
+        // The playhead moves before the color is confirmed.
+        viewModel.WriteColor(Colors.Black);
+        time.Value = MediaTime.FromSeconds(0.8);
+        viewModel.SetColor(between, Colors.White);
+        Assert.Multiple(() =>
+        {
+            Assert.That(At(0), Is.EqualTo(Colors.Blue));
+            Assert.That(At(0.5), Is.EqualTo(Colors.White));
+            Assert.That(At(1), Is.EqualTo(Colors.Lime));
+            Assert.That(brush.Color.Value, Is.EqualTo(Colors.Red));
+            Assert.That(history.History.UndoCount, Is.EqualTo(1));
+        });
+        await HeadlessTestHelpers.WaitUntilAsync(() => Picked() == At(0.8), message: "The picker follows the playhead again.");
+
         Assert.That(history.History.Undo(), Is.True);
-        Assert.That(At(1), Is.EqualTo(Colors.Lime));
+        Assert.That(At(0.5), Is.EqualTo(between));
+
+        // A color put back to what it was leaves nothing behind.
+        between = At(0.8);
+        viewModel.WriteColor(Colors.Black);
+        viewModel.SetColor(between, between);
+        Assert.That(history.History.UndoCount, Is.Zero);
+        Assert.That(history.History.HasPendingOperations, Is.False);
+
+        Color? Picked() => (viewModel.PickerBrush.Value as Avalonia.Media.SolidColorBrush)?.Color.ToBtlColor();
     }
 
     // The flyout's picker follows the color shown at the playhead, which must not become the brush's own color.

@@ -249,14 +249,14 @@ public class SoundPannerEditorTests
         Assert.That(host.Sound.SurroundPan.Value, Is.EqualTo(expectedBack).Within(0.01));
     }
 
+    // The sound plays from 3 to 13 seconds.
     [AvaloniaTest]
     [TestCase(false, -1, 0)]
     [TestCase(true, -1, 0)]
-    [TestCase(false, 1, 1)]
-    [TestCase(true, 1, 1)]
-    [TestCase(false, 3, 1)]
-    [TestCase(true, 3, 1)]
-    public void DragEditsAndDisplaysTheKeyAtOrAfterThePlayhead(bool global, int seconds, int index)
+    [TestCase(true, 1, 0)]
+    [TestCase(false, 11, 1)]
+    [TestCase(true, 14, 1)]
+    public void DragOutsideTheSoundsTimeEditsAndDisplaysTheNearestKey(bool global, int seconds, int index)
     {
         using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
         {
@@ -291,6 +291,45 @@ public class SoundPannerEditorTests
         host.Time.Value = MediaTime.FromSeconds(origin);
         HeadlessTestHelpers.Render();
         Assert.That(host.ViewModel.CanDrag.Value, Is.True);
+    }
+
+    [AvaloniaTest]
+    [TestCase(false, 1, 0f, 50f, 1)]
+    [TestCase(false, 3, 40f, 80f, 2)]
+    [TestCase(true, 3, 40f, 80f, 2)]
+    public void DragBetweenOrAfterTheKeysAddsOneAtThePlayhead(
+        bool global, int seconds, float expectedPan, float expectedBack, int index)
+    {
+        using var host = new PannerHost(SpeakerLayout.Surround51, 2, sound =>
+        {
+            AddKeys(sound.Pan, global, -40, 40);
+            AddKeys(sound.SurroundPan, global, 20, 80);
+        });
+        host.Time.Value = MediaTime.FromSeconds((global ? 0 : 3) + seconds);
+        HeadlessTestHelpers.Render();
+        Assert.That(host.ViewModel.Pan.Value, Is.EqualTo(expectedPan).Within(0.01));
+        Assert.That(host.ViewModel.SurroundPan.Value, Is.EqualTo(expectedBack).Within(0.01));
+
+        host.Drag(-60, 35);
+
+        foreach ((IExpressionProperty<float> property, float value, float[] others) in new[]
+                 {
+                     (host.Sound.Pan, -60f, new[] { -40f, 40f }), (host.Sound.SurroundPan, 35f, [20f, 80f])
+                 })
+        {
+            KeyFrame<float> added = GetKey(property, index);
+            Assert.That(property.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(3));
+            Assert.That(added.KeyTime.Value, Is.EqualTo(MediaTime.FromSeconds(seconds)));
+            Assert.That(added.Value.Value, Is.EqualTo(value).Within(0.01));
+            Assert.That(property.GetKeyFrameAnimation()!.KeyFrames.Where(key => key != added).Select(key => key.Value),
+                Is.EqualTo(others));
+        }
+
+        Assert.That(host.History.UndoCount, Is.EqualTo(1));
+        host.History.Undo();
+        Assert.That(host.Sound.Pan.GetKeyFrameAnimation()!.KeyFrames, Has.Count.EqualTo(2));
+        Assert.That(host.ViewModel.Pan.Value, Is.EqualTo(expectedPan).Within(0.01));
+        Assert.That(host.ViewModel.SurroundPan.Value, Is.EqualTo(expectedBack).Within(0.01));
     }
 
     [AvaloniaTest]

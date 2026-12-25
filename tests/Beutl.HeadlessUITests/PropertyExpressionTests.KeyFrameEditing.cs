@@ -37,13 +37,11 @@ namespace Beutl.HeadlessUITests;
 public partial class PropertyExpressionTests
 {
     [AvaloniaTest]
-    [TestCase(0, 1)]
-    [TestCase(0, 2)]
-    [TestCase(5, 1)]
-    [TestCase(5, 2)]
-    public void Typing_and_dragging_show_the_expression_at_the_keyframe_being_edited(double start, double localTime)
+    [TestCase(0)]
+    [TestCase(5)]
+    public void Typing_and_dragging_show_the_expression_at_the_keyframe_being_edited(double start)
     {
-        using var scope = new KeyFrameEditScope(start, localTime);
+        using var scope = new KeyFrameEditScope(start, localTime: 2);
         using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
         using var host = scope.Show();
         var key = (KeyFrame<float>)scope.WidthAnimation.KeyFrames[1];
@@ -52,7 +50,7 @@ public partial class PropertyExpressionTests
             Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.SameAs(key));
             Assert.That(scope.WidthEditor.Value, Is.EqualTo(450));
             Assert.That(scope.HeightEditor.Value, Is.EqualTo(300));
-            Assert.That(scope.WidthModel.IsAtKeyFrame.Value, Is.EqualTo(localTime == 2));
+            Assert.That(scope.WidthModel.IsAtKeyFrame.Value, Is.True);
         });
 
         TextBox box = scope.WidthEditor.GetVisualDescendants().OfType<TextBox>().Single(x => x.Name == "PART_InnerTextBox");
@@ -91,24 +89,110 @@ public partial class PropertyExpressionTests
             Assert.That(scope.Shape.Width.Expression!.ExpressionString, Is.EqualTo("Value + 50"));
             Assert.That(scope.History.UndoCount, Is.EqualTo(1));
         });
-        HeadlessCapture.SaveIfRequested(host.Window, nameof(PropertyExpressionTests), $"keyframe-drag-{start}-{localTime}");
+        HeadlessCapture.SaveIfRequested(host.Window, nameof(PropertyExpressionTests), $"keyframe-drag-{start}");
         scope.History.Undo();
         Assert.That(key.Value.Value, Is.EqualTo(400));
         Assert.That(scope.WidthEditor.Value, Is.EqualTo(450));
     }
 
     [AvaloniaTest]
-    public void Moving_to_another_segment_updates_the_expression_to_the_new_edited_keyframe()
+    [TestCase(0)]
+    [TestCase(5)]
+    public void Typing_and_dragging_between_keyframes_add_one_below_the_expression(double start)
+    {
+        using var scope = new KeyFrameEditScope(start, localTime: 1);
+        using var pointerLock = PointerLockScope.Off(TestShell.Configuration.EditorConfig);
+        using var host = scope.Show();
+        TextBox box = scope.WidthEditor.GetVisualDescendants().OfType<TextBox>().Single(x => x.Name == "PART_InnerTextBox");
+        Assert.Multiple(() =>
+        {
+            Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.Null);
+            Assert.That(scope.WidthModel.IsAtKeyFrame.Value, Is.False);
+            Assert.That(box.Text, Is.EqualTo("350"));
+            Assert.That(scope.HeightEditor.Value, Is.EqualTo(200));
+        });
+
+        box.Focus();
+        Assert.That(box.Text, Is.EqualTo("300"), "Focusing shows what the keyframes make before the expression.");
+        box.SelectAll();
+        host.Window.KeyTextInput("320");
+        host.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        HeadlessTestHelpers.Render();
+        Assert.That(Keys(), Is.EqualTo(new[] { (0.0, 200f), (1.0, 320f), (2.0, 400f), (4.0, 600f) }));
+        Assert.That(box.Text, Is.EqualTo("370"));
+        Assert.That(scope.History.UndoCount, Is.EqualTo(1));
+        scope.History.Undo();
+        Assert.That(Keys(), Is.EqualTo(new[] { (0.0, 200f), (2.0, 400f), (4.0, 600f) }));
+        Assert.That(box.Text, Is.EqualTo("350"));
+
+        var slider = scope.WidthEditor.GetVisualDescendants().OfType<ValueSliderField>().Single();
+        Point press = HeadlessTestHelpers.Center(slider, host.Window);
+        TimelineTestHost.WaitForHitTest(host.Window, slider, press);
+        host.Window.MouseMove(press);
+        host.Window.MouseDown(press, MouseButton.Left);
+        foreach (int distance in new[] { 4, 9, 14 })
+            host.Window.MouseMove(press + new Point(distance, 0), RawInputModifiers.LeftMouseButton);
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(360));
+        host.Window.MouseUp(press + new Point(14, 0), MouseButton.Left);
+        HeadlessTestHelpers.Render();
+        Assert.Multiple(() =>
+        {
+            Assert.That(Keys(), Is.EqualTo(new[] { (0.0, 200f), (1.0, 310f), (2.0, 400f), (4.0, 600f) }));
+            Assert.That(scope.Shape.Width.Expression!.ExpressionString, Is.EqualTo("Value + 50"));
+            Assert.That(scope.History.UndoCount, Is.EqualTo(1));
+        });
+
+        (double, float)[] Keys() => [.. scope.WidthAnimation.KeyFrames
+            .Select(key => (key.KeyTime.Value.ToSeconds(), ((KeyFrame<float>)key).Value.Value))];
+    }
+
+    [AvaloniaTest]
+    [TestCase(-2, 0, 200f)]
+    [TestCase(12, 2, 640f)]
+    public void Outside_the_shapes_time_the_expression_is_shown_and_edited_at_the_nearest_keyframe(
+        double localTime, int index, float expected)
+    {
+        using var scope = new KeyFrameEditScope(5, localTime, "Value + (float)Time * 10");
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(expected));
+
+        scope.WidthModel.SetValue(expected, 500);
+
+        Assert.That(scope.WidthAnimation.KeyFrames, Has.Count.EqualTo(3));
+        Assert.That(scope.WidthAnimation.KeyFrames[index].Value, Is.EqualTo(500f));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(index == 0 ? 500 : 540));
+    }
+
+    [AvaloniaTest]
+    public void The_shown_expression_follows_new_keyframes_and_the_control_points_of_an_easing()
     {
         using var scope = new KeyFrameEditScope(5, 1);
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(450));
+        var easing = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f);
+        scope.WidthAnimation.KeyFrames[1].Easing.Value = easing;
+        AssertShown();
+        easing.Y1 = 0.8f;
+        AssertShown();
+        scope.WidthAnimation.KeyFrames.Add(
+            new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.5) }, Value = { Value = 1000 } }, out _);
+        AssertShown();
+
+        void AssertShown()
+            => Assert.That(scope.WidthEditor.Value, Is.EqualTo(scope.WidthAnimation.Interpolate(MediaTime.FromSeconds(1)) + 50));
+    }
+
+    [AvaloniaTest]
+    public void Moving_the_playhead_updates_the_expression_to_the_value_there()
+    {
+        using var scope = new KeyFrameEditScope(5, 1);
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(350));
+        Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.Null);
         scope.Time.Value = MediaTime.FromSeconds(8);
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(650));
-        Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.SameAs(scope.WidthAnimation.KeyFrames[2]));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(550));
+        Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.Null);
         scope.Time.Value = MediaTime.FromSeconds(5);
         Assert.That(scope.WidthEditor.Value, Is.EqualTo(250));
+        Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.SameAs(scope.WidthAnimation.KeyFrames[0]));
         scope.Time.Value = MediaTime.FromSeconds(6);
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(450));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(350));
         Assert.That(scope.History.UndoCount, Is.Zero);
     }
 
@@ -117,35 +201,36 @@ public partial class PropertyExpressionTests
     {
         using var scope = new KeyFrameEditScope(5, 1, "Value + (float)Time * 10");
         var key = (KeyFrame<float>)scope.WidthAnimation.KeyFrames[1];
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(420));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(310));
         key.KeyTime.Value = MediaTime.FromSeconds(3);
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(430));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(276.667f).Within(0.001));
         key.Value.Value = 500;
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(530));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(310).Within(0.001));
     }
 
     [AvaloniaTest]
     public void Owner_moves_and_clock_mode_changes_update_the_keyframes_scene_time()
     {
         using var scope = new KeyFrameEditScope(5, 3, "Value + (float)Time * 10");
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(640));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(530));
         scope.Shape.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(7), MediaTime.FromSeconds(10));
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(420));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(310));
         scope.WidthAnimation.UseGlobalClock.Value = true;
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(570));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(610));
         scope.Shape.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(8), MediaTime.FromSeconds(10));
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(560), "The owner's start changes Time even with global key times.");
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(600), "The owner's start changes Time even with global key times.");
         Assert.That(scope.Time.Value, Is.EqualTo(MediaTime.FromSeconds(8)));
     }
 
     [AvaloniaTest]
     public void Removing_all_keys_returns_the_expression_display_to_the_playhead()
     {
-        using var scope = new KeyFrameEditScope(5, 1, "(float)Time * 10");
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(20));
+        using var scope = new KeyFrameEditScope(5, 11, "(float)Time * 10");
+        Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.SameAs(scope.WidthAnimation.KeyFrames[2]));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(40), "After the shape's end the last keyframe is edited.");
         scope.WidthAnimation.KeyFrames.Clear();
         Assert.That(scope.WidthModel.EditingKeyFrame.Value, Is.Null);
-        Assert.That(scope.WidthEditor.Value, Is.EqualTo(10));
+        Assert.That(scope.WidthEditor.Value, Is.EqualTo(110));
         scope.Time.Value = MediaTime.FromSeconds(8);
         Assert.That(scope.WidthEditor.Value, Is.EqualTo(30));
     }
@@ -251,16 +336,16 @@ public partial class PropertyExpressionTests
         PropertyEditorMenu menu = host.Window.GetVisualDescendants().OfType<PropertyEditorMenu>().Single(x => x.IsEffectivelyVisible);
         AssertMenuIcon(menu, animation: true, expression: true, onKey: false);
         var editor = host.Window.GetVisualDescendants().OfType<Vector2Editor<float>>().Single();
-        Assert.That((editor.FirstValue, editor.SecondValue), Is.EqualTo((20f, 40f)));
+        Assert.That((editor.FirstValue, editor.SecondValue), Is.EqualTo((10f, 20f)));
         TextBox[] boxes = editor.GetVisualDescendants().OfType<TextBox>().ToArray();
-        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("20", "40")));
+        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("10", "20")));
         boxes[0].Focus();
         HeadlessTestHelpers.Render();
-        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("400", "40")),
-            "Focusing a combined box shows the keyframe value before the expression.");
+        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("300", "20")),
+            "Focusing a combined box shows what the keyframes make before the expression.");
         boxes[1].Focus();
         HeadlessTestHelpers.Render();
-        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("20", "300")));
+        Assert.That((boxes[0].Text, boxes[1].Text), Is.EqualTo(("10", "200")));
         scope.Time.Value = MediaTime.FromSeconds(2);
         AssertMenuIcon(menu, animation: true, expression: true, onKey: true);
         HeadlessCapture.SaveIfRequested(host.Window, nameof(PropertyExpressionTests), "combined-animation-expression");
@@ -300,7 +385,7 @@ public partial class PropertyExpressionTests
                 Assert.That(scope.Shape.Height.Expression!.ExpressionString, Is.EqualTo("Value + 25"));
                 Assert.That(scope.Shape.Height.GetKeyFrameAnimation(), Is.SameAs(scope.HeightAnimation));
                 Assert.That(scope.HeightAnimation.KeyFrames, Has.Count.EqualTo(3));
-                Assert.That(scope.HeightEditor.Value, Is.EqualTo(325f));
+                Assert.That(scope.HeightEditor.Value, Is.EqualTo(225f));
                 Assert.That(scope.History.UndoCount, Is.EqualTo(before + 1));
             });
 
@@ -313,7 +398,7 @@ public partial class PropertyExpressionTests
                 Assert.That(scope.Shape.Height.HasExpression, Is.False);
                 Assert.That(scope.Shape.Height.GetKeyFrameAnimation(), Is.SameAs(scope.HeightAnimation));
                 Assert.That(scope.HeightAnimation.KeyFrames, Has.Count.EqualTo(3));
-                Assert.That(scope.HeightEditor.Value, Is.EqualTo(300f));
+                Assert.That(scope.HeightEditor.Value, Is.EqualTo(200f));
             });
         }
         finally

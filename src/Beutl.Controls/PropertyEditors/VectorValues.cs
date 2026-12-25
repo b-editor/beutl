@@ -222,6 +222,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         if (index >= 0 && !_editor.IsUniformValue && EditUnderlyingComponent is { } edit)
         {
             _hasUnderlyingComponentEdit = true;
+            _editor.MarkEdited();
             edit(index, value, false);
             return;
         }

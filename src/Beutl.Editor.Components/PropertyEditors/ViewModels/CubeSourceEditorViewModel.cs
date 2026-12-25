@@ -24,15 +24,7 @@ public sealed class CubeSourceEditorViewModel(IPropertyAdapter<CubeSource?> prop
         if (!IsElementEditable) return;
         if (!EqualityComparer<CubeSource?>.Default.Equals(oldValue, newValue))
         {
-            if (EditingKeyFrame.Value is { } kf)
-            {
-                kf.Value.Value = newValue;
-            }
-            else
-            {
-                PropertyAdapter.SetValue(newValue);
-            }
-
+            WriteValue(newValue);
             Commit();
         }
     }

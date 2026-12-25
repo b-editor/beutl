@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Beutl.Audio.Effects.Equalizer;
 using Beutl.Editor.Components.EqualizerProperties.ViewModels;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Services;
 
 namespace Beutl.Editor.Components.EqualizerProperties.Views;
 
@@ -40,6 +41,8 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
     private int _wheelBandIndex = -1;
     private EqualizerBandItemViewModel? _wheelBandVm;
     private float _wheelStartQ;
+    // The playhead when the drag or the turn of the wheel began.
+    private MediaTime _editTime;
 
     private ObservableCollection<EqualizerBandItemViewModel>? _bandViewModels;
     private bool _isAttached;
@@ -83,6 +86,10 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
 
     [GeneratedStyledProperty(DefaultValue = DefaultResponseSampleRate)]
     public partial int SampleRate { get; set; }
+
+    // The playhead, which stands still for the curve during an edit, so that all of the edit goes to the keyframe it began
+    // with.
+    private MediaTime EditTime => _draggingIndex >= 0 || _wheelBandVm is not null ? _editTime : CurrentTime;
 
     private int EffectiveSampleRate => SampleRate > 0 ? SampleRate : DefaultResponseSampleRate;
 
@@ -132,9 +139,9 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
         foreach (var vm in _bandViewModels)
         {
             var band = vm.Band;
-            _bandSubscriptions.Add(SubscribeEdited(band.Frequency));
-            _bandSubscriptions.Add(SubscribeEdited(band.Gain));
-            _bandSubscriptions.Add(SubscribeEdited(band.Q));
+            _bandSubscriptions.Add(SubscribeChanges(band.Frequency));
+            _bandSubscriptions.Add(SubscribeChanges(band.Gain));
+            _bandSubscriptions.Add(SubscribeChanges(band.Q));
             _bandSubscriptions.Add(SubscribeEdited(band.FilterType));
             _bandSubscriptions.Add(SubscribeEdited(band.IsEnabled));
         }
@@ -148,6 +155,9 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
         }
         _bandSubscriptions.Clear();
     }
+
+    private Action SubscribeChanges(IProperty property)
+        => AnimationOperations.ObserveChanges(property).Subscribe(_ => InvalidateVisual()).Dispose;
 
     private Action SubscribeEdited(INotifyEdited notifier)
     {
@@ -168,10 +178,11 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
         int hit = HitTestHandle(point);
         if (hit >= 0)
         {
+            _editTime = CurrentTime;
             _draggingIndex = hit;
             var vm = _bandViewModels[hit];
-            _dragStartFrequency = vm.GetEffectiveValue(vm.Band.Frequency, CurrentTime);
-            _dragStartGain = vm.GetEffectiveValue(vm.Band.Gain, CurrentTime);
+            _dragStartFrequency = vm.GetEffectiveValue(vm.Band.Frequency, EditTime);
+            _dragStartGain = vm.GetEffectiveValue(vm.Band.Gain, EditTime);
             _dragStartPoint = point;
             SelectedBandIndex = hit;
             e.Pointer.Capture(this);
@@ -198,32 +209,32 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
             bool onlyVertical = shift && Math.Abs(dy) >= Math.Abs(dx);
             bool onlyHorizontal = shift && Math.Abs(dx) > Math.Abs(dy);
 
-            bool canUpdateFrequency = !onlyVertical && vm.CanEditProperty(band.Frequency, CurrentTime);
+            bool canUpdateFrequency = !onlyVertical && vm.CanEditProperty(band.Frequency);
             float effectiveFreq = canUpdateFrequency
                 ? FrequencyFromX(point.X)
-                : vm.GetEffectiveValue(band.Frequency, CurrentTime);
+                : vm.GetEffectiveValue(band.Frequency, EditTime);
 
             if (!onlyHorizontal && EqualizerBandItemViewModel.IsGainUsed(band.FilterType.Value)
-                && vm.CanEditProperty(band.Gain, CurrentTime))
+                && vm.CanEditProperty(band.Gain))
             {
                 float targetCompositeDb = GainFromY(point.Y);
                 float othersContribution = CalculateResponseDb(effectiveFreq, ReadResponseBands(), EffectiveSampleRate,
                     _draggingIndex);
                 float responseRatio = GainToResponseRatioAtF0(band.FilterType.Value);
                 float newGain = Math.Clamp((targetCompositeDb - othersContribution) / responseRatio, MinGain, MaxGain);
-                float oldGain = vm.GetEffectiveValue(band.Gain, CurrentTime);
+                float oldGain = vm.GetEffectiveValue(band.Gain, EditTime);
                 if (!AreEqual(oldGain, newGain))
                 {
-                    vm.SetPropertyValue(band.Gain, CurrentTime, newGain);
+                    vm.SetPropertyValue(band.Gain, EditTime, newGain);
                 }
             }
 
             if (canUpdateFrequency)
             {
-                float oldFreq = vm.GetEffectiveValue(band.Frequency, CurrentTime);
+                float oldFreq = vm.GetEffectiveValue(band.Frequency, EditTime);
                 if (!AreEqual(oldFreq, effectiveFreq))
                 {
-                    vm.SetPropertyValue(band.Frequency, CurrentTime, effectiveFreq);
+                    vm.SetPropertyValue(band.Frequency, EditTime, effectiveFreq);
                 }
             }
 
@@ -258,16 +269,31 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
         if (_draggingIndex >= 0 && _bandViewModels is not null && _draggingIndex < _bandViewModels.Count)
         {
             var vm = _bandViewModels[_draggingIndex];
-            float newGain = vm.GetEffectiveValue(vm.Band.Gain, CurrentTime);
-            float newFreq = vm.GetEffectiveValue(vm.Band.Frequency, CurrentTime);
+            float newGain = vm.GetEffectiveValue(vm.Band.Gain, EditTime);
+            float newFreq = vm.GetEffectiveValue(vm.Band.Frequency, EditTime);
 
             if (!AreEqual(newGain, _dragStartGain) || !AreEqual(newFreq, _dragStartFrequency))
             {
                 vm.Commit();
             }
+            else
+            {
+                Restore(vm, vm.Band.Gain, _dragStartGain);
+                Restore(vm, vm.Band.Frequency, _dragStartFrequency);
+                vm.EndEdit();
+            }
+
+            InvalidateVisual();
         }
 
         _draggingIndex = -1;
+    }
+
+    // Writes back the value an edit began with, from which its steps can have come back rounded.
+    private void Restore(EqualizerBandItemViewModel vm, IProperty<float> property, float value)
+    {
+        if (vm.CanEditProperty(property))
+            vm.SetPropertyValue(property, EditTime, value);
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -280,22 +306,23 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
         if (hit < 0) return;
 
         var vm = _bandViewModels[hit];
-        if (!vm.CanEditProperty(vm.Band.Q, CurrentTime)) return;
+        if (!vm.CanEditProperty(vm.Band.Q)) return;
         if (e.Delta.Y == 0) return;
-        float oldQ = vm.GetEffectiveValue(vm.Band.Q, CurrentTime);
+        if (_wheelBandIndex != hit) FlushWheelCommit();
+        float oldQ = vm.GetEffectiveValue(vm.Band.Q, EditTime);
         double factor = e.Delta.Y > 0 ? 1.1 : 1.0 / 1.1;
         float newQ = Math.Clamp((float)(oldQ * factor), MinQ, MaxQ);
         if (!AreEqual(oldQ, newQ))
         {
             if (_wheelBandIndex != hit)
             {
-                FlushWheelCommit();
+                if (_draggingIndex < 0) _editTime = CurrentTime;
                 _wheelBandIndex = hit;
                 _wheelBandVm = vm;
                 _wheelStartQ = oldQ;
             }
 
-            vm.SetPropertyValue(vm.Band.Q, CurrentTime, newQ);
+            vm.SetPropertyValue(vm.Band.Q, EditTime, newQ);
             InvalidateVisual();
 
             RestartWheelTimer();
@@ -323,15 +350,22 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
     private void FlushWheelCommit()
     {
         var vm = _wheelBandVm;
-        _wheelBandVm = null;
-        _wheelBandIndex = -1;
         if (vm is null) return;
 
-        float newQ = vm.GetEffectiveValue(vm.Band.Q, CurrentTime);
-        if (!AreEqual(_wheelStartQ, newQ))
+        bool changed = !AreEqual(_wheelStartQ, vm.GetEffectiveValue(vm.Band.Q, EditTime));
+        if (!changed) Restore(vm, vm.Band.Q, _wheelStartQ);
+        _wheelBandVm = null;
+        _wheelBandIndex = -1;
+        if (changed)
         {
             vm.Commit();
         }
+        else
+        {
+            vm.EndEdit();
+        }
+
+        InvalidateVisual();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -430,7 +464,7 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
             ResponseCurve = null;
         }
 
-        var time = CurrentTime;
+        var time = EditTime;
         for (int i = 0; i < count; i++)
         {
             var vm = _bandViewModels![i];
@@ -491,7 +525,7 @@ public sealed partial class EqualizerCurveEditor : AudioCanvas
 
     // A band's handle sits on the combined response curve at the band's frequency.
     internal Point GetHandleCenter(EqualizerBandItemViewModel vm)
-        => GetHandleCenter(vm.GetEffectiveValue(vm.Band.Frequency, CurrentTime), ReadResponseBands());
+        => GetHandleCenter(vm.GetEffectiveValue(vm.Band.Frequency, EditTime), ReadResponseBands());
 
     private Point GetHandleCenter(float frequency, ReadOnlySpan<BandParameters> bands)
     {

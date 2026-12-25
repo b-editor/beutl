@@ -44,6 +44,8 @@ public abstract class VectorEditorBase : PropertyEditor
     private readonly NumberBoxDrag _boxDrag;
     private readonly NumberBoxDrag _headerDrag;
     private Control? _editSource;
+    // Whether the user changed a value since a box took the focus.
+    private bool _edited;
     private (RoutedEventArgs Args, int EditedComponents, bool IsUnderlyingEdit)? _valueChange;
 
     private bool IsRelativeEdit => _editSource is not TextBox;
@@ -95,6 +97,7 @@ public abstract class VectorEditorBase : PropertyEditor
         {
             // The text is the editor's own unless an edit already holds the source.
             using var edit = new PropertyEditorEditScope(ref _editSource, _editSource ?? this);
+            using var selection = new WholeTextSelection(_textBoxes[index]);
             SetAndRaise(_textProperties[index], ref _texts[index], value);
         }
     }
@@ -102,8 +105,11 @@ public abstract class VectorEditorBase : PropertyEditor
     internal bool IsTextBoxFocused(int index)
         => index >= 0 && index < _textBoxes.Length && _textBoxes[index]?.IsFocused == true;
 
+    internal void MarkEdited() => _edited = true;
+
     internal void RaiseValueChanged(RoutedEventArgs args, int editedComponents, bool isUnderlyingEdit = false)
     {
+        MarkEdited();
         var previous = _valueChange;
         _valueChange = (args, editedComponents, isUnderlyingEdit);
         try
@@ -270,6 +276,7 @@ public abstract class VectorEditorBase : PropertyEditor
 
     private void OnInnerTextBoxGotFocus(object? sender, FocusChangedEventArgs e)
     {
+        _edited = false;
         if (!DataValidationErrors.GetHasErrors(this))
         {
             Values!.Snapshot();
@@ -284,18 +291,24 @@ public abstract class VectorEditorBase : PropertyEditor
 
     private void OnInnerTextBoxLostFocus(object? sender, RoutedEventArgs e)
     {
-        if (!DataValidationErrors.GetHasErrors(this))
+        if (DataValidationErrors.GetHasErrors(this))
+        {
+            // The text stays to be corrected, but what was typed before it stopped parsing is an edit that ends here.
+            if (HasUnconfirmedEdit) Values!.RaiseConfirmedIfChanged();
+        }
+        else
         {
             int index = Array.IndexOf(_textBoxes, sender as TextBox);
             using var edit = new PropertyEditorEditScope(ref _editSource, this);
-            Values!.RaiseConfirmedIfChanged();
+            // The values can have followed the playhead while the box had the focus, which is no edit.
+            if (_edited) Values!.RaiseConfirmedIfChanged();
             if (index >= 0)
             {
-                Values.FormatText(index, focused: false);
+                Values!.FormatText(index, focused: false);
             }
             else
             {
-                Values.FormatTexts();
+                Values!.FormatTexts();
             }
         }
     }

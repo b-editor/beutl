@@ -27,3 +27,10 @@ internal interface ICollectionChangeKindSource
 
     int? Count => null;
 }
+
+// A removal of items, which can be the reverse of an insertion before it.
+internal interface ICollectionRemoval
+{
+    // Whether this takes out exactly the items that operation put into the same list, from the place it put them.
+    bool Reverses(ChangeOperation operation);
+}

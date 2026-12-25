@@ -1,4 +1,6 @@
 ﻿using System.Collections.Immutable;
+using System.Collections.Specialized;
+using System.Reactive;
 using System.Reactive.Linq;
 using System.Reflection;
 using Beutl.Animation;
@@ -15,6 +17,9 @@ internal static class AnimationOperations
 {
     private static readonly MethodInfo s_insertKeyFrame = typeof(AnimationOperations).GetMethods()
         .Single(m => m.Name == nameof(InsertKeyFrame) && m.IsGenericMethodDefinition);
+    private static readonly MethodInfo s_getEditingValue = typeof(AnimationOperations)
+        .GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
+        .Single(m => m.Name == nameof(GetEditingValue) && m.IsGenericMethodDefinition);
 
     private static MediaTime ConvertKeyTime(IKeyFrameAnimation animation, MediaTime globalkeyTime, ILogger logger,
         EngineObject? fallbackOwner = null, Scene? fallbackScene = null)
@@ -40,30 +45,102 @@ internal static class AnimationOperations
             : animation.ToScene(MediaTime.Zero);
 
     internal static IObservable<MediaTime> ObserveTimeOrigin(IKeyFrameAnimation animation, EngineObject? fallbackOwner = null)
+        => ObserveTimeRange(animation, fallbackOwner)
+            .CombineLatest(animation.UseGlobalClock.GetObservable())
+            .Select(_ => GetTimeOrigin(animation, fallbackOwner))
+            .DistinctUntilChanged();
+
+    // The time on the timeline of the object whose property the animation belongs to, now and whenever it changes.
+    internal static IObservable<TimeRange> ObserveTimeRange(IPropertyAnimation animation, EngineObject? fallbackOwner = null)
         => Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
                 h => animation.AttachedToHierarchy += h, h => animation.AttachedToHierarchy -= h)
             .Merge(Observable.FromEventPattern<HierarchyAttachmentEventArgs>(
                 h => animation.DetachedFromHierarchy += h, h => animation.DetachedFromHierarchy -= h))
             .Select(_ => 0)
             .StartWith(0)
-            .Select(_ => (animation.FindHierarchicalParent<EngineObject>() ?? fallbackOwner)?.TimeRange.GetObservable()
+            .Select(_ => GetOwner(animation, fallbackOwner)?.TimeRange.GetObservable()
                 ?? Observable.ReturnThenNever(default(TimeRange)))
-            .Switch()
-            .CombineLatest(animation.UseGlobalClock.GetObservable())
-            .Select(_ => GetTimeOrigin(animation, fallbackOwner))
-            .DistinctUntilChanged();
+            .Switch();
 
-    // The keyframe a property editor edits with the playhead at time: the one on that frame, else the next one, else the
-    // last, as the editor's keyframe index points it.
-    internal static IKeyFrame? FindEditingKeyFrame(IKeyFrameAnimation animation, MediaTime time, Rational rate)
+    private static EngineObject? GetOwner(IPropertyAnimation animation, EngineObject? fallbackOwner)
+        => animation.FindHierarchicalParent<EngineObject>() ?? fallbackOwner;
+
+    // The keyframe that an edit made with the playhead at time changes: the one on that frame. An edit with none there adds
+    // one, so this is null, unless the playhead is outside the time of the object the animation belongs to. A keyframe added
+    // there would show nowhere, so the edit changes the nearest one instead: the first before that time, the last after it.
+    internal static IKeyFrame? FindEditingKeyFrame(
+        IKeyFrameAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
     {
         IListProperty<IKeyFrame> keyFrames = animation.KeyFrames;
         if (keyFrames.Count == 0) return null;
 
-        MediaTime keyTime = (time - GetTimeOrigin(animation)).RoundToFrame(rate, MidpointRounding.AwayFromZero);
-        return keyFrames.FindKeyFrameOnFrame(keyTime, rate)
-               ?? keyFrames[Math.Clamp(keyFrames.IndexAtOrCount(keyTime), 0, keyFrames.Count - 1)];
+        MediaTime keyTime = ConvertKeyTime(animation, time, scene, fallbackOwner);
+        if (keyFrames.FindKeyFrameOnFrame(keyTime, scene.GetFrameRate()) is { } onFrame) return onFrame;
+
+        // An object with no time of its own, such as the one that holds the value of a scene's input, is there at any time.
+        TimeRange range = GetOwner(animation, fallbackOwner)?.TimeRange.Value ?? default;
+        if (range.IsEmpty || range.Contains(time)) return null;
+        return time < range.Start ? keyFrames[0] : keyFrames[^1];
     }
+
+    // The value an editor shows of a property that animation animates, with the playhead at time: that of the keyframe an
+    // edit changes, or what the keyframes make at the frame where an edit adds one. Separated components each go by their
+    // own keyframes.
+    internal static T GetEditingValue<T>(
+        IPropertyAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
+    {
+        if (animation is IComponentKeyFrames<T> components)
+            return components.GetEditingValue(time, keyFrames => FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner));
+
+        var typed = (KeyFrameAnimation<T>)animation;
+        return FindEditingKeyFrame(typed, time, scene, fallbackOwner) is KeyFrame<T> keyFrame
+            ? keyFrame.Value.Value!
+            : typed.Interpolate(ConvertKeyTime(typed, time, scene, fallbackOwner))!;
+    }
+
+    // GetEditingValue<T> for an animation whose value type is known only at run time.
+    internal static object? GetEditingValue(
+        IPropertyAnimation animation, MediaTime time, Scene? scene, EngineObject? fallbackOwner = null)
+        => s_getEditingValue.MakeGenericMethod(animation.ValueType)
+            .Invoke(null, BindingFlags.DoNotWrapExceptions, null, [animation, time, scene, fallbackOwner], null);
+
+    // Writes value to the keyframe an edit made with the playhead at time changes, or to one it adds, which added then
+    // holds. Separated components are written each on its own, and only those that value changes.
+    internal static void SetEditingValue<T>(
+        IPropertyAnimation animation, T value, MediaTime time, AddedKeyFrames added, ILogger logger, Scene? scene,
+        EngineObject? fallbackOwner = null)
+    {
+        T shown = GetEditingValue<T>(animation, time, scene, fallbackOwner);
+        if (animation is IComponentKeyFrames<T> components)
+        {
+            components.SetValue(value, shown, Pick);
+        }
+        else if (!EqualityComparer<T>.Default.Equals(value, shown)
+                 && Pick((IKeyFrameAnimation)animation) is KeyFrame<T> keyFrame)
+        {
+            keyFrame.Value.Value = value;
+        }
+
+        IKeyFrame? Pick(IKeyFrameAnimation keyFrames)
+            => FindEditingKeyFrame(keyFrames, time, scene, fallbackOwner)
+               ?? added.Add(keyFrames, time, logger, scene, fallbackOwner);
+    }
+
+    // Emits now and after each change of what the animation makes. Adding or removing a keyframe raises no Edited, and
+    // moving a control point of an easing edits neither its keyframe nor the animation.
+    internal static IObservable<Unit> ObserveChanges(IPropertyAnimation animation)
+        => Observable.Create<Unit>(observer => new AnimationWatch(animation, observer));
+
+    // Emits now and after each change of what property makes, by its own edits or by its animation's.
+    internal static IObservable<Unit> ObserveChanges(IProperty property)
+        => Observable.FromEventPattern(h => property.Edited += h, h => property.Edited -= h)
+            .Select(_ => Unit.Default)
+            .StartWith(Unit.Default)
+            .Publish(edits => edits.Merge(edits
+                .Select(_ => property.GetPropertyAnimation())
+                .DistinctUntilChanged()
+                .Select(animation => animation is null ? Observable.Empty<Unit>() : ObserveChanges(animation).Skip(1))
+                .Switch()));
 
     // What a drag on the preview edits: the keyframe on the playhead's frame, else the two around it, which it moves by
     // the same amount.
@@ -146,5 +223,74 @@ internal static class AnimationOperations
         var index = animation.KeyFrames.IndexOf(keyframe);
 
         SplineEasingHelper.Remove(animation, index);
+    }
+
+    private sealed class AnimationWatch : IDisposable
+    {
+        private readonly IPropertyAnimation _animation;
+        private readonly IObserver<Unit> _observer;
+        private readonly HashSet<IKeyFrameAnimation> _tracks = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<Easing> _easings = new(ReferenceEqualityComparer.Instance);
+
+        public AnimationWatch(IPropertyAnimation animation, IObserver<Unit> observer)
+        {
+            _animation = animation;
+            _observer = observer;
+            _animation.Edited += OnEdited;
+            Update();
+        }
+
+        public void Dispose()
+        {
+            _animation.Edited -= OnEdited;
+            Follow(_tracks, [], Watch, Unwatch);
+            Follow(_easings, [], Watch, Unwatch);
+        }
+
+        // An edit can put other keyframes on a separated component and another easing on a keyframe.
+        private void Update()
+        {
+            IKeyFrameAnimation[] tracks = _animation is IComponentAnimation components
+                ? [.. components.Components.Select(component => component.GetKeyFrameAnimation()).OfType<IKeyFrameAnimation>()]
+                : [(IKeyFrameAnimation)_animation];
+            Follow(_tracks, tracks, Watch, Unwatch);
+            Follow(
+                _easings,
+                tracks.SelectMany(track => track.KeyFrames)
+                    .Select(keyFrame => keyFrame.Easing.Value)
+                    .Where(easing => easing.ParameterNames.Count > 0),
+                Watch, Unwatch);
+            _observer.OnNext(Unit.Default);
+        }
+
+        private static void Follow<T>(HashSet<T> followed, IEnumerable<T> items, Action<T> watch, Action<T> unwatch)
+            where T : class
+        {
+            var current = new HashSet<T>(items, ReferenceEqualityComparer.Instance);
+            foreach (T item in followed.Where(item => !current.Contains(item)).ToArray())
+            {
+                unwatch(item);
+                followed.Remove(item);
+            }
+
+            foreach (T item in current)
+            {
+                if (followed.Add(item)) watch(item);
+            }
+        }
+
+        private void Watch(IKeyFrameAnimation track) => track.KeyFrames.CollectionChanged += OnKeyFramesChanged;
+
+        private void Unwatch(IKeyFrameAnimation track) => track.KeyFrames.CollectionChanged -= OnKeyFramesChanged;
+
+        private void Watch(Easing easing) => easing.Changed += OnEasingChanged;
+
+        private void Unwatch(Easing easing) => easing.Changed -= OnEasingChanged;
+
+        private void OnEdited(object? sender, EventArgs e) => Update();
+
+        private void OnKeyFramesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Update();
+
+        private void OnEasingChanged(object? sender, EventArgs e) => _observer.OnNext(Unit.Default);
     }
 }

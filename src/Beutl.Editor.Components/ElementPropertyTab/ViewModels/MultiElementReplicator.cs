@@ -1,4 +1,5 @@
 ﻿using System.Collections;
+using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
@@ -39,6 +40,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
     // held nothing. A group that takes a value's place takes the value in next, and each element then takes its own
     // value back rather than a copy of the copy's.
     private (CoreObject Copy, Dictionary<Element, CoreObject?> Targets)? _replaced;
+    // What each element held in place of an easing of the copy that another replaced. An edit that takes back a keyframe it
+    // added gives the copy its easing back, and each element then takes its own, so that nothing changed there either.
+    private readonly ConditionalWeakTable<Easing, Dictionary<Element, Easing>> _replacedEasings = [];
 
     // isEditable says whether an edit can change an element now.
     public MultiElementReplicator(
@@ -141,7 +145,10 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
                 break;
             case ICollectionChangeOperation collection:
                 ReplicateCollection(operation, collection);
-                OnStructureChanged();
+                // The elements' editors follow their own keyframes, and one that is previewing an edit goes on with it when
+                // the edit adds one.
+                if (collection.Object is IPropertyAnimation) _correspondence.Invalidate();
+                else OnStructureChanged();
                 break;
             case IUpdatePropertyValueOperation update:
                 ReplicateUpdate(update);
@@ -196,7 +203,13 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
             {
                 case PropertyPathSlot.Value:
                     if (replaced != null) replaced[target] = property.Value as CoreObject;
-                    property.Value = CopyValue(update.NewValue, exact);
+                    if (update.OldValue is Easing oldEasing && property.Value is Easing ownEasing)
+                        _replacedEasings.GetOrCreateValue(oldEasing)[target] = ownEasing;
+                    property.Value = update.NewValue is Easing newEasing
+                                     && _replacedEasings.TryGetValue(newEasing, out Dictionary<Element, Easing>? own)
+                                     && own.TryGetValue(target, out Easing? before)
+                        ? before
+                        : CopyValue(update.NewValue, exact);
                     break;
                 case PropertyPathSlot.Animation:
                     property.SetPropertyAnimation(CopyValue(update.NewValue, exact) as IPropertyAnimation);
@@ -351,6 +364,9 @@ internal sealed class MultiElementReplicator : IObserver<ChangeOperation>, IDisp
         {
             foreach (object? item in items)
             {
+                // A keyframe the element has at that time already stands for the new one.
+                if (MultiElementCorrespondence.FindKeyFrame(targetList, ((IKeyFrame)item!).KeyTime.Value) is not null) continue;
+
                 var keyFrame = (IKeyFrame)CopyValue(item, exact)!;
                 int sorted = targetList.OfType<IKeyFrame>().TakeWhile(k => k.KeyTime.Value <= keyFrame.KeyTime.Value).Count();
                 targetList.Insert(sorted, keyFrame);

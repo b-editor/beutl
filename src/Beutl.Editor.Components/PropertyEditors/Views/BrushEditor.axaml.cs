@@ -340,9 +340,9 @@ public sealed partial class BrushEditor : UserControl
                 viewModel.SetValue(null, new SolidColorBrush { Color = { Value = e.NewValue.ToBtlColor() } });
                 break;
             case SolidColorBrush:
-                // A drag's session holds its writes; SetColor then finds the value in place and commits nothing more.
-                _drag.Confirm();
-                viewModel.SetColor(e.OldValue.ToBtlColor(), e.NewValue.ToBtlColor());
+                // A drag's session holds its writes and commits them.
+                if (!_drag.Confirm())
+                    viewModel.SetColor(e.OldValue.ToBtlColor(), e.NewValue.ToBtlColor());
                 break;
         }
     }
@@ -350,9 +350,9 @@ public sealed partial class BrushEditor : UserControl
     private void OnColorChanged(object? sender, (Color2 OldValue, Color2 NewValue) e)
     {
         if (DataContext is not BrushEditorViewModel { IsDisposed: false } viewModel) return;
-        if (viewModel.FindEditedColor() is not { } color) return;
+        if (viewModel.FindEditedColor() is null) return;
 
-        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => viewModel.WriteColor(color, e.NewValue.ToBtlColor()));
+        _drag.Write(viewModel, DragOwner, StopFlyoutDrag, () => viewModel.WriteColor(e.NewValue.ToBtlColor()), viewModel.EndPreview);
         viewModel.InvalidateFrameCache();
     }
 

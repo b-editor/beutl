@@ -21,7 +21,7 @@ public class ValueEditorViewModel<T> : PropertyEditorViewModel<T, T>
         base.Accept(visitor);
         if (!IsDisposed && visitor is PropertyEditor editor
             && editor is IValueEditorControl<T> and (ValueStringEditor<T> or VectorEditorBase))
-            DragSession.Connect(editor, this, EndValuePreview, CompleteElementRepair);
+            DragSession.Connect(editor, this, EndPreview, CompleteElementRepair);
     }
 
     protected override T ToEdit(T value) => value;

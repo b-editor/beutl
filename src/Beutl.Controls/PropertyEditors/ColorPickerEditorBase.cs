@@ -123,6 +123,8 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
         base.OnDetachedFromVisualTree(e);
         if (_flyout != null)
         {
+            // It closes with the editor, and closing it confirms what it previewed.
+            if (_flyout.IsOpen) _flyout.Hide();
             _flyout.Closed -= OnFlyoutClosed;
             _flyout.Confirmed -= OnFlyoutConfirmed;
         }

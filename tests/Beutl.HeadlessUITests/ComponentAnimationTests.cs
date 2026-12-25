@@ -251,7 +251,7 @@ public class ComponentAnimationTests
 
     [AvaloniaTest]
     [TestCase(5, 10, 20)]
-    [TestCase(6, 30, 40)]
+    [TestCase(6, 20, 30)]
     public async Task Separating_at_an_offset_refreshes_the_combined_editor(int time, float x, float y)
     {
         await TestReset.ResetShellAsync();
@@ -277,8 +277,70 @@ public class ComponentAnimationTests
         vm.SetValue(vm.Value.Value with { X = 75 });
         var split = (IComponentAnimation<Vector2>)owner.Value.GetPropertyAnimation()!;
         Assert.That(split.GetEditingValue(clock.CurrentTime.Value), Is.EqualTo(new Vector2(75, y)));
+        Assert.That(split.Components[0].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
+            Is.EqualTo(time == 5 ? new object[] { 75f, 30f, 50f } : [10f, 75f, 30f, 50f]));
         Assert.That(split.Components[1].GetKeyFrameAnimation()!.KeyFrames.Select(key => key.Value),
             Is.EqualTo(new object[] { 20f, 40f, 60f }));
+    }
+
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public void An_edit_between_keyframes_adds_one_to_the_component_it_changes_alone(bool endsAtStart)
+    {
+        var owner = new ComponentTestObject<Vector2>();
+        ((IModifiableHierarchical)new ComponentTestRoot()).AddChild(owner);
+        var animation = new KeyFrameAnimation<Vector2>();
+        animation.KeyFrames.Add(new KeyFrame<Vector2> { Value = { Value = new Vector2(0, 100) } });
+        animation.KeyFrames.Add(new KeyFrame<Vector2>
+        {
+            KeyTime = { Value = MediaTime.FromSeconds(2) },
+            Value = { Value = new Vector2(100, 200) },
+            Easing = { Value = new SplineEasing(0.3f, 0.1f, 0.6f, 0.9f) }
+        });
+        owner.Value.SetKeyFrameAnimation(animation);
+        var split = (IComponentAnimation<Vector2>)ComponentAnimations.Separate(owner.Value);
+        IKeyFrameAnimation x = split.Components[0].GetKeyFrameAnimation()!;
+        IKeyFrameAnimation y = split.Components[1].GetKeyFrameAnimation()!;
+        Easing easing = x.KeyFrames[1].Easing.Value;
+        using var history = new PropertyEditorTestHost.HistoryScope(owner);
+        using var time = new ReactivePropertySlim<MediaTime>(MediaTime.FromSeconds(1));
+        var clock = new Mock<IEditorClock>();
+        clock.SetupGet(value => value.CurrentTime).Returns(time);
+        using var vm = VectorEditors.Vector2(new AnimatablePropertyAdapter<Vector2>(owner.Value, owner));
+        vm.Accept(new PropertyEditorTestHost.ServiceVisitor(
+            (typeof(IEditorClock), clock.Object), (typeof(HistoryManager), history.History)));
+        (float X, float Y) shown = default;
+        using IDisposable subscription = vm.EditValue.Subscribe(value => shown = value);
+        (float X, float Y) start = shown;
+        Vector2 made = split.EvaluateAt(MediaTime.FromSeconds(1));
+        Assert.That(start, Is.EqualTo((made.X, made.Y)));
+
+        vm.PreviewEdit((75, start.Y), new ValueEditRequest { EditedComponents = 0b01 });
+        time.Value = MediaTime.FromSeconds(1.5);
+        Assert.That(shown, Is.EqualTo((75f, start.Y)), "The row stays at the frame the edit began at.");
+        (float X, float Y) end = endsAtStart ? start : (80, start.Y);
+        vm.PreviewEdit(end, new ValueEditRequest { EditedComponents = 0b01 });
+        vm.ConfirmEdit(start, end);
+
+        Assert.That(y.KeyFrames, Has.Count.EqualTo(2));
+        if (!endsAtStart)
+        {
+            Assert.That(x.KeyFrames.Select(key => (key.KeyTime.Value.ToSeconds(), key.Value)),
+                Is.EqualTo(new (double, object?)[] { (0, 0f), (1, 80f), (2, 100f) }));
+            Assert.That(history.History.UndoCount, Is.EqualTo(1));
+            history.History.Undo();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(x.KeyFrames.Select(key => key.Value), Is.EqualTo(new object[] { 0f, 100f }));
+            Assert.That(x.KeyFrames[1].Easing.Value, Is.SameAs(easing));
+            Assert.That(history.History.UndoCount, Is.Zero);
+            Assert.That(history.History.HasPendingOperations, Is.False);
+            made = split.EvaluateAt(MediaTime.FromSeconds(1.5));
+            Assert.That(shown, Is.EqualTo((made.X, made.Y)), "The row follows the playhead again.");
+        });
     }
 
     [AvaloniaTest]
@@ -310,7 +372,7 @@ public class ComponentAnimationTests
         vm.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock), (typeof(HistoryManager), scope.Model.HistoryManager)));
         var expected = new Vector3(20, 30, 75);
         Assert.That(owner.Value.Evaluate(new EvaluationContext(clock.CurrentTime.Value)), Is.EqualTo(expected));
-        Assert.That(vm.Value.Value, Is.EqualTo(new Vector3(30, 60, 75)), "the editable endpoints differ from the rendered value");
+        Assert.That(vm.Value.Value, Is.EqualTo(expected), "the editor shows what the tracks make at the playhead");
 
         vm.UnseparateComponents();
         Assert.That(owner.Value.GetPropertyAnimation(), Is.Null);
@@ -360,7 +422,7 @@ public class ComponentAnimationTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void Combined_color_evaluates_component_expressions_and_keeps_editable_key_endpoints(bool roundTrip)
+    public void Combined_color_shows_component_expressions_and_keys_at_the_playhead(bool roundTrip)
     {
         var brush = new SolidColorBrush();
         var split = ComponentAnimations.Separate(brush.Color);
@@ -384,7 +446,10 @@ public class ComponentAnimationTests
         Assert.That(reopened.Value.Value, Is.EqualTo(Colors.Cyan));
         Assert.That(components.GetEditingValue(MediaTime.FromSeconds(1)).R, Is.EqualTo(10));
         ((IExpressionProperty<byte>)split.Components.Single(p => p.Name == "R")).Expression = null;
-        Assert.That(components.GetEditingValue(MediaTime.FromSeconds(1)).R, Is.EqualTo(200), "ordinary keys use the editable endpoint");
+        Assert.That(components.GetEditingValue(MediaTime.FromSeconds(1)).R,
+            Is.EqualTo(brush.Color.Evaluate(new EvaluationContext(MediaTime.FromSeconds(1))).R).And.InRange(101, 199),
+            "between ordinary keys the editor shows what they make");
+        Assert.That(components.GetEditingValue(MediaTime.FromSeconds(2)).R, Is.EqualTo(200));
     }
 
     [AvaloniaTest]
@@ -406,9 +471,9 @@ public class ComponentAnimationTests
         using var vm = new ValueEditorViewModel<Vector2>(new AnimatablePropertyAdapter<Vector2>(owner.Value, owner));
         vm.Accept(new PropertyEditorTestHost.ServiceVisitor((typeof(IEditorClock), clock)));
         clock.Seek(MediaTime.FromSeconds(1));
-        Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(30, 40)));
+        Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(20, 30)));
         owner.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(10));
-        Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(10, 20)));
+        Assert.That(vm.Value.Value, Is.EqualTo(new Vector2(10, 20)), "before the owner's time an edit changes the first keys");
         Assert.That(clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
     }
 

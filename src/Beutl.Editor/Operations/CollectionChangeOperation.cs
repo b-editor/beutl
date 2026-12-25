@@ -62,7 +62,10 @@ public abstract class CollectionChangeOperation<T> : ChangeOperation, IPropertyP
             s_logger.LogWarning("Replay of {PropertyPath} {Relocation}.", PropertyPath, relocation);
     }
 
-    private static bool IsSame(T left, T right)
+    private protected bool IsOfSameList(CollectionChangeOperation<T> other)
+        => ReferenceEquals(other.Object, Object) && other.PropertyPath == PropertyPath;
+
+    private protected static bool IsSame(T left, T right)
         => typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(left, right) : ReferenceEquals(left, right);
 
     private static bool IsAt(IList<T> list, int index, T[] items)
