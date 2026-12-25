@@ -78,13 +78,16 @@ public abstract class VectorEditorBase : PropertyEditor
             },
             // A press on a box being edited, or on a value that does not parse, goes to the text box.
             canArm: box => !box.IsKeyboardFocusWithin && !DataValidationErrors.GetHasErrors(this),
-            left: () => IsPointerOverChanged(false));
+            left: () => IsPointerOverChanged(false),
+            origin: this);
         _headerDrag = new NumberBoxDrag(
             this,
             began: () => Values!.Snapshot(),
             scrub: ScrubFromHeader,
             ended: () => Values!.RaiseConfirmedIfChanged(),
             canArm: _ => !DataValidationErrors.GetHasErrors(this),
+            left: () => IsPointerOverChanged(false),
+            origin: this,
             beginOnPress: true);
     }
 
@@ -163,7 +166,13 @@ public abstract class VectorEditorBase : PropertyEditor
             if (field == value) return;
 
             field = value;
-            if (EditorStyle == PropertyEditorStyle.Field) Values?.FormatTexts();
+            if (EditorStyle != PropertyEditorStyle.Field) return;
+
+            for (int i = 0; i < _textBoxes.Length; i++)
+            {
+                // What is being typed stays, although other text in it leaves the rest more or less room.
+                if (!IsTextBoxFocused(i)) Values?.FormatText(i, focused: false);
+            }
         }
     } = NumberEditorHelper.ShortDecimals;
 
@@ -236,6 +245,7 @@ public abstract class VectorEditorBase : PropertyEditor
         _fieldPanel = e.NameScope.Find<VectorFieldPanel>("PART_FieldPanel");
         _letters = e.NameScope.Find<VectorLetters>("PART_Letters");
         FieldRow = null;
+        DecimalsAtRest = NumberEditorHelper.ShortDecimals;
         _header = e.NameScope.Find<TextBlock>("PART_HeaderTextBlock");
         LitNumbers = 0;
         UpdateJoins();
@@ -305,20 +315,8 @@ public abstract class VectorEditorBase : PropertyEditor
 
             _boxDrag.Subscribe(box, _disposables, RoutingStrategies.Tunnel);
             box.Classes.Add(ScrubBox);
-            if (EditorStyle == PropertyEditorStyle.Field)
-                box.AddDisposableHandler(KeyDownEvent, OnFieldBoxKeyDown, RoutingStrategies.Tunnel).DisposeWith(_disposables);
-            else
-                TextBoxAttachment.SetEnterDownBehavior(box, TextBoxAttachment.EnterBehaviorMode.LostFocus);
+            TextBoxAttachment.SetEnterDownBehavior(box, TextBoxAttachment.EnterBehaviorMode.LostFocus);
         }
-    }
-
-    // Enter ends the edit of a field, and does not go on to its next number as elsewhere.
-    private void OnFieldBoxKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || TopLevel.GetTopLevel(this)?.FocusManager is not { } focusManager) return;
-
-        focusManager.Focus(null);
-        e.Handled = true;
     }
 
     // bind binds the boxes; show puts a preview's result in them and, after a confirmation, the value the context kept.
@@ -575,11 +573,11 @@ public abstract class VectorEditorBase : PropertyEditor
 
     // Scrubs the component of box, or every component while they are one value.
     private void ScrubBoxComponent(ref HeaderScrubGesture gesture, Control box, PointerEventArgs e)
-        => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, box, e);
+        => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, e);
 
-    private void ScrubComponent(int index, ref HeaderScrubGesture gesture, Control part, PointerEventArgs e)
+    private void ScrubComponent(int index, ref HeaderScrubGesture gesture, PointerEventArgs e)
     {
-        Values!.Scrub(index, ref gesture, part, e);
+        Values!.Scrub(index, ref gesture, e);
         UpdateErrors();
     }
 
@@ -591,11 +589,11 @@ public abstract class VectorEditorBase : PropertyEditor
         int component = Array.IndexOf(_componentHeaders, header as TextBlock);
         if (component < 0 && IsPoint && !IsUniformValue && _fieldPanel is not null)
         {
-            Values!.ScrubPoint(ref gesture, header, e);
+            Values!.ScrubPoint(ref gesture, e);
             UpdateErrors();
             return;
         }
 
-        ScrubComponent(component, ref gesture, header, e);
+        ScrubComponent(component, ref gesture, e);
     }
 }

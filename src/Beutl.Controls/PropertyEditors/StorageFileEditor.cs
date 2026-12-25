@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Beutl.Extensibility;
+using Beutl.Language;
 
 namespace Beutl.Controls.PropertyEditors;
 
@@ -57,7 +58,16 @@ public partial class StorageFileEditor : StringEditorBase, IValueEditorControl<F
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty && InnerTextBox is null)
             UpdateErrors();
+
+        if (change.Property == TextProperty || change.Property == EditorStyleProperty || change.Property == DataValidationErrors.HasErrorsProperty)
+            UpdateHeaderTooltip();
     }
+
+    // The path of the file, of which the field style shows the name.
+    private protected override string? ValueTooltip
+        => EditorStyle != PropertyEditorStyle.Field ? null
+            : DataValidationErrors.GetHasErrors(this) ? $"{MessageStrings.FileDoesNotExist}\n{Text}"
+            : Text;
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
