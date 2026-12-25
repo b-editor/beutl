@@ -710,6 +710,7 @@ public class ProjectDiskDeletionTests
         var dialog = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor);
         dialog.Location.Value = location;
         dialog.Name.Value = "created";
+        await dialog.Checking;
         using var notifications = new NotificationCapture(TestShell.Notifications);
         IDisposable deletion = TestShell.Editor.ActiveWorkspace.Value.TryBeginWorktreeMutation()!;
         bool? mutationAdmittedDuringCreate = null;

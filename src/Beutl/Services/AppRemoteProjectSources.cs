@@ -65,6 +65,7 @@ internal sealed class AppRemoteProjectSources
     private readonly BeutlApiApplication _api;
     private readonly GlobalConfiguration _configuration;
     private readonly IServiceProvider? _appServices;
+    private readonly Func<string, bool> _directoryExists;
     private readonly SemaphoreSlim _projectCreation = new(1, 1);
     private readonly SemaphoreSlim _hostedClone = new(1, 1);
     private readonly object _hostedClonesGate = new();
@@ -82,8 +83,10 @@ internal sealed class AppRemoteProjectSources
     // its editor and proxy settings.
     public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
         SceneRenderServices renderServices, EditorConfig editorConfig, BeutlApiApplication api,
-        GlobalConfiguration configuration, IServiceProvider? appServices = null)
+        GlobalConfiguration configuration, IServiceProvider? appServices = null,
+        Func<string, bool>? directoryExists = null)
     {
+        _directoryExists = directoryExists ?? Directory.Exists;
         _renderServices = renderServices;
         _editorConfig = editorConfig;
         _app = app;
@@ -133,9 +136,8 @@ internal sealed class AppRemoteProjectSources
         => Dispatcher.UIThread.InvokeAsync(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (_ledger.Current is not { } window || !window.Services.Any())
-                throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to create a project in.");
-            var (projects, _) = window.Services.First();
+            // Told at once when there is no window, without waiting for the disk.
+            _ = ProjectHost();
             await _projectCreation.WaitAsync(cancellationToken);
             try
             {
@@ -155,18 +157,24 @@ internal sealed class AppRemoteProjectSources
                 string projectName;
                 if (string.IsNullOrWhiteSpace(name))
                 {
-                    projectName = NewDocumentValidation.UniqueName(location, "Project");
+                    projectName = await NewDocumentValidation.AskDiskAsync(
+                        () => NewDocumentValidation.UniqueName(location, "Project", _directoryExists, cancellationToken),
+                        cancellationToken);
                 }
                 else
                 {
                     projectName = name.Trim();
                     if (projectName.Length > 120 || projectName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                         throw new RemoteRpcException(RemoteErrorCodes.InvalidParams, "The project name is not valid.");
-                    if (Directory.Exists(Path.Combine(location, projectName)))
+                    if (await NewDocumentValidation.AskDiskAsync(
+                            () => _directoryExists(Path.Combine(location, projectName)), cancellationToken))
                         throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                             "A project folder with that name already exists.");
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
+                // The window the request began with can have closed while the UI thread was free.
+                ProjectService projects = ProjectHost();
                 Project? project = template.IsUserTemplate
                     ? await projects.CreateProjectFromTemplate(template.PackagePath!, projectName, location, beforeOpening: null)
                     : await projects.CreateProject(
@@ -181,6 +189,14 @@ internal sealed class AppRemoteProjectSources
                 _projectCreation.Release();
             }
         });
+
+    // The projects of the current window, which a project a phone creates goes to.
+    private ProjectService ProjectHost()
+    {
+        if (_ledger.Current is not { } window || !window.Services.Any())
+            throw new RemoteRpcException(RemoteErrorCodes.ProjectHostUnavailable, "Beutl has no window to create a project in.");
+        return window.Services.First().Projects;
+    }
 
     private static RemoteProjectTemplate ToRemoteTemplate(ProjectTemplateItem template, bool isUserTemplate)
         => new(template.Id, template.Name, template.Width, template.Height, template.FrameRate, isUserTemplate,

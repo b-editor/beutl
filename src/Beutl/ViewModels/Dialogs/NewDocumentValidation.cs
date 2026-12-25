@@ -3,26 +3,16 @@
 namespace Beutl.ViewModels.Dialogs;
 
 /// <summary>
-/// The checks the new project and new scene dialogs share: a folder name that can still be
-/// created where it goes, a frame that has a size, positive rates, and the first free default name.
+/// The checks the new project and new scene dialogs share: a name a folder can have, a frame that has a size,
+/// positive rates, the first free default name, and the question to the disk that they ask off the UI thread.
 /// </summary>
 internal static class NewDocumentValidation
 {
-    public static string? ValidateName(string? name, string location)
-    {
-        if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) > -1)
-        {
-            return MessageStrings.InvalidString;
-        }
-        else if (Directory.Exists(Path.Combine(location, name)))
-        {
-            return MessageStrings.AlreadyExists;
-        }
-        else
-        {
-            return null;
-        }
-    }
+    // What is wrong with the name itself. Whether a folder has it already is asked of the disk apart.
+    public static string? ValidateName(string? name)
+        => string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) > -1
+            ? MessageStrings.InvalidString
+            : null;
 
     public static string? ValidateSize(PixelSize size)
         => size.Width <= 0 || size.Height <= 0
@@ -32,25 +22,26 @@ internal static class NewDocumentValidation
     public static string? ValidatePositive(int value)
         => value <= 0 ? MessageStrings.ValueLessThanOrEqualToZero : null;
 
-    // Whether the folder can be created and the frame has a size. Nothing can be created
-    // without a name and a location.
-    public static bool CanCreateAt(string? name, string? location, PixelSize size)
-        => location != null
-            && name != null
-            && !Directory.Exists(Path.Combine(location, name))
-            && size.Width > 0
-            && size.Height > 0;
-
-    // The first of baseName1, baseName2, ... that is not a folder in location yet.
-    public static string UniqueName(string location, string baseName)
+    // The first of baseName1, baseName2, ... that is not a folder in location yet. A search that is no longer wanted
+    // stops before it asks about the next number.
+    public static string UniqueName(
+        string location, string baseName, Func<string, bool> directoryExists, CancellationToken cancellationToken)
     {
         int n = 1;
 
-        while (Directory.Exists(Path.Combine(location, baseName + n)))
+        while (directoryExists(Path.Combine(location, baseName + n)))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             n++;
         }
 
         return baseName + n;
     }
+
+    // Asks on a thread of its own, as Directory.Exists on a network drive that does not answer blocks for about 21
+    // seconds, which must hold neither the UI thread nor a thread of the pool. Cancellation ends the wait; the question
+    // goes on until the drive answers.
+    public static Task<T> AskDiskAsync<T>(Func<T> ask, CancellationToken cancellationToken)
+        => Task.Factory.StartNew(ask, cancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)
+            .WaitAsync(cancellationToken);
 }

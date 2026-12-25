@@ -523,6 +523,7 @@ public class VersionControlSaveTests
             viewModel.Location.Value = location;
             viewModel.Name.Value = "dialog-tracked";
             viewModel.TrackHistory.Value = true;
+            await viewModel.Checking;
             HeadlessTestHelpers.Settle();
 
             await viewModel.Create.ExecuteAsync();

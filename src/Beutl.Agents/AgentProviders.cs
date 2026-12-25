@@ -130,7 +130,7 @@ public static class AgentProviderPresets
 public sealed record AgentProviderProbeResult(
     AgentProviderDescriptor Provider, string? ExecutablePath, string? SearchPath, string? Error, string? CliVersion = null)
 {
-    private static readonly Version s_minimumClaudeCodeVersion = new(2, 1, 353);
+    private static readonly Version s_minimumClaudeCodeVersion = new(2, 1, 355);
 
     public bool IsAvailable => ExecutablePath != null;
     public Version? MinimumVersion => Provider.Kind == AgentProviderKind.ClaudeCode ? s_minimumClaudeCodeVersion : null;

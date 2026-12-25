@@ -1,6 +1,10 @@
 ﻿using System.Reactive.Linq;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Beutl.Configuration;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
@@ -9,8 +13,10 @@ using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
+using Beutl.Testing.Headless;
 using Beutl.ViewModels.Dialogs;
 using Beutl.Views.Dialogs;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
@@ -66,6 +72,7 @@ public class CreateNewProjectDialogTests
             viewModel.Name.Value = "ntsc-project";
             viewModel.FrameRate.Value = "29.97";
             viewModel.ChannelLayout.Value = SpeakerLayout.Surround71;
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
             Assert.That(viewModel.CanCreate.Value, Is.True);
 
@@ -89,10 +96,11 @@ public class CreateNewProjectDialogTests
     }
 
     [AvaloniaTest]
-    public void A_frame_rate_that_is_not_a_rate_blocks_creation()
+    public async Task A_frame_rate_that_is_not_a_rate_blocks_creation()
     {
         CreateNewProjectViewModel viewModel = CreateViewModel(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions));
         viewModel.FrameRate.Value = "fast";
+        await AnsweredAsync(viewModel);
         Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
         Assert.Multiple(() =>
@@ -139,6 +147,7 @@ public class CreateNewProjectDialogTests
             CreateNewProjectViewModel viewModel = CreateViewModel(TestShell.Project);
             Assert.That(viewModel.Location.Value, Is.EqualTo(location));
             viewModel.Name.Value = "in-default";
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             await viewModel.Create.ExecuteAsync();
@@ -150,6 +159,7 @@ public class CreateNewProjectDialogTests
             viewModel = CreateViewModel(TestShell.Project);
             viewModel.Location.Value = Path.Combine(location, "elsewhere");
             viewModel.Name.Value = "once";
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
             await viewModel.Create.ExecuteAsync();
 
@@ -178,6 +188,7 @@ public class CreateNewProjectDialogTests
             setting.Value = Path.Combine(file, "projects");
             CreateNewProjectViewModel viewModel = CreateViewModel(TestShell.Project);
             viewModel.Name.Value = "nowhere";
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             await viewModel.Create.ExecuteAsync();
@@ -369,6 +380,7 @@ public class CreateNewProjectDialogTests
             Directory.CreateDirectory(location);
             viewModel.Location.Value = location;
             viewModel.Name.Value = "untracked-project";
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
             Assert.Multiple(() =>
             {
@@ -435,6 +447,7 @@ public class CreateNewProjectDialogTests
             viewModel.Location.Value = location;
             viewModel.Name.Value = "untracked-project";
             viewModel.TrackHistory.Value = true;
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             await viewModel.Create.ExecuteAsync();
@@ -490,6 +503,7 @@ public class CreateNewProjectDialogTests
             viewModel.Location.Value = location;
             viewModel.Name.Value = "created-project";
             viewModel.TrackHistory.Value = true;
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             createTask = viewModel.Create.ExecuteAsync();
@@ -562,6 +576,7 @@ public class CreateNewProjectDialogTests
             viewModel.Location.Value = location;
             viewModel.Name.Value = "created-project";
             viewModel.TrackHistory.Value = true;
+            await AnsweredAsync(viewModel);
             Beutl.Testing.Headless.HeadlessTestHelpers.Settle();
 
             await viewModel.Create.ExecuteAsync();
@@ -586,8 +601,394 @@ public class CreateNewProjectDialogTests
         }
     }
 
+    // #6170: on a network drive that does not answer, each question to the disk takes about 21 seconds.
+    [AvaloniaTest]
+    public async Task The_dialog_opens_before_the_disk_answers_and_then_takes_the_first_free_name()
+    {
+        string location = NewLocation("Project1", "Project2");
+        using var disk = new HeldDisk();
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Location.Value, Is.EqualTo(location));
+            Assert.That(viewModel.Name.Value, Is.EqualTo("Project1"));
+            Assert.That(shown.NameBox.Text, Is.EqualTo("Project1"));
+            Assert.That(viewModel.Name.HasErrors, Is.False);
+            Assert.That(viewModel.CanCreate.Value, Is.False);
+            Assert.That(shown.CreateButton.IsEffectivelyEnabled, Is.False);
+        });
+
+        disk.Release();
+        await AnsweredAsync(viewModel);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Name.Value, Is.EqualTo("Project3"));
+            Assert.That(shown.NameBox.Text, Is.EqualTo("Project3"));
+            Assert.That(viewModel.Name.HasErrors, Is.False);
+            Assert.That(viewModel.CanCreate.Value, Is.True);
+            Assert.That(shown.CreateButton.IsEffectivelyEnabled, Is.True);
+        });
+
+        // Neither does a later change of the name, the location or the size ask on the UI thread.
+        viewModel.Name.Value = "Project2";
+        await AnsweredAsync(viewModel);
+        viewModel.Location.Value = NewLocation();
+        await AnsweredAsync(viewModel);
+        viewModel.Width.Value = 1280;
+        await AnsweredAsync(viewModel);
+
+        Assert.That(disk.Asked, Is.Not.Empty);
+        Assert.That(disk.Asked.Where(question => question.OnUIThread), Is.Empty);
+    }
+
+    // A name the user types while the first free one is looked for is theirs, even once it reads as the proposed one.
+    [AvaloniaTest]
+    [TestCase("mine", true)]
+    [TestCase("Project1", false)]
+    public async Task A_name_typed_before_the_answer_is_not_replaced(string typed, bool free)
+    {
+        string location = NewLocation("Project1");
+        using var disk = new HeldDisk();
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        Task first = viewModel.Checking;
+
+        viewModel.Name.Value = "Project";
+        viewModel.Name.Value = typed;
+        disk.Release();
+        await first.WaitAsync(s_answerTimeout);
+        await AnsweredAsync(viewModel);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Name.Value, Is.EqualTo(typed));
+            Assert.That(viewModel.CanCreate.Value, Is.EqualTo(free));
+        });
+    }
+
+    // Another location can be chosen while the disk does not answer, as it is asked about at once.
+    [AvaloniaTest]
+    public async Task Another_location_is_asked_about_without_waiting_for_the_first_one()
+    {
+        string slow = NewLocation("Project1");
+        string other = NewLocation("Project1", "Project2");
+        using var disk = new HeldDisk();
+        CreateNewProjectViewModel viewModel = CreateViewModel(slow, disk);
+        Task first = viewModel.Checking;
+
+        viewModel.Location.Value = other;
+        disk.Release(path => path.StartsWith(other, StringComparison.Ordinal));
+        await AnsweredAsync(viewModel);
+        AssertTheFreeNameOfTheOtherLocation();
+
+        // The late answer about the first location changes nothing.
+        disk.Release();
+        await first.WaitAsync(s_answerTimeout);
+        HeadlessTestHelpers.Settle();
+        AssertTheFreeNameOfTheOtherLocation();
+
+        // Once a first name is found, a new location is only asked about it.
+        viewModel.Location.Value = NewLocation("Project3");
+        await AnsweredAsync(viewModel);
+        Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Name.Value, Is.EqualTo("Project3"));
+            Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.AlreadyExists));
+        });
+
+        void AssertTheFreeNameOfTheOtherLocation() => Assert.Multiple(() =>
+        {
+            Assert.That(viewModel.Location.Value, Is.EqualTo(other));
+            Assert.That(viewModel.Name.Value, Is.EqualTo("Project3"));
+            Assert.That(viewModel.Name.HasErrors, Is.False);
+            Assert.That(viewModel.CanCreate.Value, Is.True);
+        });
+    }
+
+    // Only the answer about the current name counts, whatever order the answers come in.
+    [AvaloniaTest]
+    [TestCase("taken", "free")]
+    [TestCase("free", "taken")]
+    public async Task An_answer_that_a_later_change_overtook_is_dropped(string earlier, string later)
+    {
+        string location = NewLocation("taken");
+        using var disk = new HeldDisk();
+        disk.Release(path => Path.GetFileName(path) is not ("taken" or "free"));
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        await AnsweredAsync(viewModel);
+
+        viewModel.Name.Value = earlier;
+        Task earlierCheck = viewModel.Checking;
+        viewModel.Name.Value = later;
+        disk.Release(path => Path.GetFileName(path) == later);
+        await AnsweredAsync(viewModel);
+        AssertTheAnswerAboutTheLaterName();
+
+        disk.Release();
+        await earlierCheck.WaitAsync(s_answerTimeout);
+        HeadlessTestHelpers.Settle();
+        AssertTheAnswerAboutTheLaterName();
+
+        void AssertTheAnswerAboutTheLaterName() => Assert.Multiple(() =>
+        {
+            Assert.That(NameError(viewModel), Is.EqualTo(later == "taken" ? MessageStrings.AlreadyExists : null));
+            Assert.That(viewModel.CanCreate.Value, Is.EqualTo(later == "free"));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_errors_of_the_name_follow_the_name_and_the_location()
+    {
+        string location = NewLocation("taken");
+        using var disk = new HeldDisk();
+        disk.Release(path => !path.EndsWith("a/b", StringComparison.Ordinal));
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        await AnsweredAsync(viewModel);
+
+        viewModel.Name.Value = "taken";
+        await AnsweredAsync(viewModel);
+        AssertName(MessageStrings.AlreadyExists, canCreate: false);
+
+        viewModel.Name.Value = "untaken";
+        await AnsweredAsync(viewModel);
+        AssertName(null, canCreate: true);
+
+        // An invalid name shows before the disk has answered about it.
+        viewModel.Name.Value = "a/b";
+        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.InvalidString));
+        disk.Release();
+        await AnsweredAsync(viewModel);
+        Assert.That(NameError(viewModel), Is.EqualTo(MessageStrings.InvalidString));
+
+        viewModel.Name.Value = "taken";
+        await AnsweredAsync(viewModel);
+        AssertName(MessageStrings.AlreadyExists, canCreate: false);
+
+        // A new location is asked about the same name.
+        viewModel.Location.Value = NewLocation();
+        await AnsweredAsync(viewModel);
+        AssertName(null, canCreate: true);
+
+        viewModel.Location.Value = location;
+        await AnsweredAsync(viewModel);
+        AssertName(MessageStrings.AlreadyExists, canCreate: false);
+
+        void AssertName(string? error, bool canCreate) => Assert.Multiple(() =>
+        {
+            Assert.That(NameError(viewModel), Is.EqualTo(error));
+            Assert.That(viewModel.CanCreate.Value, Is.EqualTo(canCreate));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task A_change_of_the_format_asks_the_disk_nothing_and_leaves_Create_enabled()
+    {
+        using var disk = new HeldDisk();
+        disk.Release();
+        CreateNewProjectViewModel viewModel = CreateViewModel(NewLocation(), disk);
+        await AnsweredAsync(viewModel);
+        int asked = disk.Asked.Count;
+
+        viewModel.Size.Value = new PixelSize(1280, 720);
+        viewModel.FrameRate.Value = "60";
+        viewModel.SampleRate.Value = 48000;
+        viewModel.ChannelLayout.Value = SpeakerLayout.Surround51;
+        viewModel.SelectTemplate(viewModel.BuiltInTemplates.Single(t => t.Id == "builtin:portrait-short"));
+        Assert.That(viewModel.CanCreate.Value, Is.True);
+
+        await AnsweredAsync(viewModel);
+        Assert.That(disk.Asked, Has.Count.EqualTo(asked));
+    }
+
+    // #6170: the free name can come after the dialog selected the proposed one, and typing then still replaces it.
+    [AvaloniaTest]
+    [TestCase("nothing", "Project10", "Project10")]
+    [TestCase("types", "mine", "")]
+    [TestCase("moves the caret", "Project10", "")]
+    [TestCase("goes to another box", "Project10", "")]
+    public async Task The_free_name_keeps_what_the_user_did_with_the_name_box(
+        string userDoes, string expectedName, string expectedSelection)
+    {
+        // The free name is longer than the proposed one.
+        string location = NewLocation([.. Enumerable.Range(1, 9).Select(number => $"Project{number}")]);
+        using var disk = new HeldDisk();
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+        TextBox name = shown.NameBox;
+        TextBox locationBox = shown.Dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Text == location);
+        Assert.That(name.IsFocused, Is.True);
+        Assert.That(name.SelectedText, Is.EqualTo("Project1"));
+
+        switch (userDoes)
+        {
+            case "types":
+                shown.Window.KeyTextInput("mine");
+                break;
+            case "moves the caret":
+                PressKey(shown.Window, PhysicalKey.End);
+                break;
+            case "goes to another box":
+                locationBox.Focus();
+                break;
+        }
+
+        disk.Release();
+        await AnsweredAsync(viewModel);
+
+        TextBox focused = userDoes == "goes to another box" ? locationBox : name;
+        Assert.Multiple(() =>
+        {
+            Assert.That(name.Text, Is.EqualTo(expectedName));
+            Assert.That(name.SelectedText, Is.EqualTo(expectedSelection));
+            Assert.That(shown.Window.FocusManager!.GetFocusedElement(), Is.SameAs(focused));
+            if (userDoes == "types")
+                Assert.That(name.CaretIndex, Is.EqualTo("mine".Length));
+            else if (userDoes == "moves the caret")
+                Assert.That(name.CaretIndex, Is.EqualTo("Project1".Length));
+        });
+
+        if (userDoes == "nothing")
+        {
+            shown.Window.KeyTextInput("replaced");
+            Assert.That(viewModel.Name.Value, Is.EqualTo("replaced"));
+        }
+    }
+
+    // While the disk has yet to answer, neither Enter nor a double click on a template creates anything.
+    [AvaloniaTest]
+    [TestCase("Enter")]
+    [TestCase("double click")]
+    public async Task Nothing_is_created_until_the_disk_has_answered(string gesture)
+    {
+        await TestReset.ResetShellAsync();
+        string location = NewLocation();
+        using var disk = new HeldDisk();
+        CreateNewProjectViewModel viewModel = CreateViewModel(location, disk);
+        try
+        {
+            await using ShownDialog shown = await ShownDialog.OpenAsync(viewModel);
+            ListBox templates = shown.Dialog.GetVisualDescendants().OfType<ListBox>()
+                .Single(list => list.Name == "BuiltInTemplates");
+            // The height box leaves Enter to the dialog, which the name box and a template card keep for themselves.
+            TextBox height = shown.Dialog.GetVisualDescendants().OfType<TextBox>()
+                .Single(box => box.Name == "PART_InnerSecondTextBox");
+            // Nothing is created either way when the gesture never arrives, so what reaches the dialog is counted.
+            int reached = 0;
+            if (gesture == "Enter")
+                shown.Dialog.PrimaryButtonClick += (_, _) => reached++;
+            else
+                shown.Dialog.AddHandler(InputElement.DoubleTappedEvent, (_, _) => reached++, handledEventsToo: true);
+            async Task ActAsync(int template)
+            {
+                if (gesture == "Enter")
+                {
+                    height.Focus();
+                    PressKey(shown.Window, PhysicalKey.Enter);
+                }
+                else
+                {
+                    await DoubleClickAsync(shown.Window, templates.ContainerFromIndex(template)!);
+                }
+            }
+
+            await ActAsync(template: 1);
+            await SettleDialogAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(reached, Is.EqualTo(1));
+                Assert.That(shown.Closed.IsCompleted, Is.False);
+                Assert.That(shown.Dialog.IsVisible, Is.True);
+                Assert.That(TestShell.Project.CurrentProject.Value, Is.Null);
+                Assert.That(Directory.EnumerateFileSystemEntries(location), Is.Empty);
+            });
+
+            disk.Release();
+            await AnsweredAsync(viewModel);
+            // Another card, which the double click selects and then creates from.
+            await ActAsync(template: 2);
+
+            await shown.Closed.WaitAsync(s_answerTimeout);
+            await HeadlessTestHelpers.WaitUntilAsync(() => TestShell.Project.CurrentProject.Value is not null);
+            Assert.That(TestShell.Project.CurrentProject.Value!.Uri!.LocalPath,
+                Is.EqualTo(Path.Combine(location, "Project1", "Project1.bep")));
+        }
+        finally
+        {
+            disk.Release();
+            await TestReset.ResetShellAsync();
+        }
+    }
+
+    private static readonly TimeSpan s_answerTimeout = TimeSpan.FromSeconds(10);
+
     private static readonly GitAvailability s_installedGit =
         new(GitAvailabilityState.Installed, "git", new Version(2, 50, 0), LfsInstalled: false);
+
+    // A new folder that holds the given ones.
+    private static string NewLocation(params string[] folders)
+    {
+        string location = Path.Combine(BeutlHomeIsolation.CurrentHome!, $"new-project-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(location);
+        foreach (string folder in folders)
+            Directory.CreateDirectory(Path.Combine(location, folder));
+        return location;
+    }
+
+    // Waits until the running check has been applied.
+    private static async Task AnsweredAsync(NewDocumentViewModel viewModel)
+    {
+        await viewModel.Checking.WaitAsync(s_answerTimeout);
+        HeadlessTestHelpers.Settle();
+    }
+
+    private static object? NameError(NewDocumentViewModel viewModel)
+        => viewModel.Name.GetErrors(null)?.Cast<object>().Single();
+
+    // The first press on a card selects it, which draws and can take longer than the double-click window (500 ms by
+    // default), so it is made apart, and the double click follows once that window has passed.
+    private static async Task DoubleClickAsync(Window window, Control control)
+    {
+        Point point = HeadlessTestHelpers.Center(control, window);
+        window.MouseMove(point);
+        Press();
+        HeadlessTestHelpers.Settle(4);
+        await Task.Delay(1000);
+        Press();
+        Press();
+        HeadlessTestHelpers.Settle(4);
+
+        void Press()
+        {
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+        }
+    }
+
+    private static void PressKey(TopLevel topLevel, PhysicalKey key)
+    {
+        topLevel.KeyPressQwerty(key, RawInputModifiers.None);
+        topLevel.KeyReleaseQwerty(key, RawInputModifiers.None);
+        HeadlessTestHelpers.Settle();
+    }
+
+    private static async Task SettleDialogAsync()
+    {
+        HeadlessTestHelpers.Render(4);
+        await Task.Delay(300);
+        HeadlessTestHelpers.Render(4);
+    }
+
+    private static CreateNewProjectViewModel CreateViewModel(string location, HeldDisk disk)
+    {
+        return new CreateNewProjectViewModel(
+            TestShell.Project,
+            new TestVersionControlInitializer(
+                _ => Task.FromResult(GitAvailability.NotInstalled),
+                (_, _) => Task.FromResult(true)), TestShell.Configuration,
+            location, savedLayouts: [], directoryExists: disk.Exists);
+    }
 
     private static CreateNewProjectViewModel CreateViewModel(ProjectService projectService)
     {
@@ -596,6 +997,45 @@ public class CreateNewProjectDialogTests
             new TestVersionControlInitializer(
                 _ => Task.FromResult(GitAvailability.NotInstalled),
                 (_, _) => Task.FromResult(true)), TestShell.Configuration);
+    }
+
+    // The new project dialog, shown over a window of its own.
+    private sealed class ShownDialog : IAsyncDisposable
+    {
+        private ShownDialog(Window window, CreateNewProject dialog)
+        {
+            Window = window;
+            Dialog = dialog;
+            window.Show();
+            Closed = dialog.ShowAsync(window);
+        }
+
+        public Window Window { get; }
+
+        public CreateNewProject Dialog { get; }
+
+        public Task<FAContentDialogResult> Closed { get; }
+
+        public TextBox NameBox => Dialog.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "NameBox");
+
+        public Button CreateButton
+            => Dialog.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PrimaryButton");
+
+        public static async Task<ShownDialog> OpenAsync(CreateNewProjectViewModel viewModel)
+        {
+            var shown = new ShownDialog(
+                new Window { Width = 1200, Height = 800 }, new CreateNewProject { DataContext = viewModel });
+            await SettleDialogAsync();
+            return shown;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!Closed.IsCompleted)
+                Dialog.Hide();
+            await Closed;
+            Window.Close();
+        }
     }
 
     private sealed class TestVersionControlInitializer(
