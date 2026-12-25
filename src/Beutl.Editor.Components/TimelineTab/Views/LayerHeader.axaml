@@ -11,6 +11,9 @@
              xmlns:usage="using:Beutl.Editor.Components.Helpers"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
              Height="{Binding Height.Value}"
+             ClipToBounds="True"
+             IsVisible="{Binding TakesRoom.Value}"
+             Opacity="{Binding Opacity.Value}"
              HorizontalAlignment="Stretch"
              VerticalAlignment="Top"
              VerticalContentAlignment="Top"
@@ -20,7 +23,7 @@
              x:DataType="vm:LayerHeaderViewModel"
              PositionY="{Binding PosY.Value}"
              mc:Ignorable="d">
-    <Grid RowDefinitions="Auto,*">
+    <Grid RowDefinitions="Auto,Auto,*">
         <!--
             The handle, the toggles, the color and the name. A narrow header drops the color first, then the toggles,
             then the name (see LayerHeader.ApplyLayout), and the handle's right-click menu offers whatever it dropped.
@@ -174,7 +177,12 @@
             </TextBox.Styles>
         </TextBox>
 
-        <ItemsControl Grid.Row="1"
+        <!--  Beside the lower part of the bar of a folded group.  -->
+        <Control Grid.Row="1"
+                 Height="{Binding FoldedHeight.Value}"
+                 IsHitTestVisible="False" />
+
+        <ItemsControl Grid.Row="2"
                       Grid.ColumnSpan="4"
                       ItemsSource="{CompiledBinding Inlines}">
             <ItemsControl.ItemTemplate>

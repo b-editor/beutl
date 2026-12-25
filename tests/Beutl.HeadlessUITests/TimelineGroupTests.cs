@@ -1,4 +1,5 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -27,14 +28,14 @@ namespace Beutl.HeadlessUITests;
 
 // A group is a box on the timeline: its bar, and below it the rows of what is in it.
 [TestFixture]
-public sealed class TimelineGroupTests
+public sealed partial class TimelineGroupTests
 {
     private const double RowHeight = 25;
 
     // A scene with "group" on row 1 from 1 to 4 seconds, "first" and "second" in it, and "other" on row 5.
     private static async Task<TimelineTestHost> CreateAsync(int rows = 2)
     {
-        TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-group", MediaTime.FromSeconds(20));
+        TimelineTestHost host = await TimelineTestHost.CreateAsync("timeline-group", MediaTime.FromSeconds(20), width: 1300);
         Add(host, "group", 1, 1, 4, new DrawableGroup()).Objects.OfType<PortalObject>().Single().Count.Value = rows;
         Add(host, "first", 2, 1, 4);
         Add(host, "second", 3, 2, 3);
@@ -66,11 +67,14 @@ public sealed class TimelineGroupTests
 
     private static string? Hint(TimelineTestHost host) => host.View.FindControl<TimelineOverlay>("overlay")!.DragHint?.Text;
 
-    // Drags the element by its middle. The caller releases it, with the point that this gives.
-    private static AvaPoint Drag(TimelineTestHost host, string name, double seconds, int rows)
+    // Drags the element by its middle, or by the time given. The caller releases it, with the point that this gives.
+    private static AvaPoint Drag(TimelineTestHost host, string name, double seconds, double rows, double? at = null)
     {
         ElementView view = View(host, name);
-        AvaPoint from = HeadlessTestHelpers.Center(view.border, host.Window);
+        AvaPoint from = at is { } time
+            ? view.border.TranslatePoint(new AvaPoint(
+                (MediaTime.FromSeconds(time) - Find(host, name).Start.Value).TimeToPixel(1), view.border.Bounds.Height / 2), host.Window)!.Value
+            : HeadlessTestHelpers.Center(view.border, host.Window);
         TimelineTestHost.WaitForHitTest(host.Window, view, from);
         host.Window.MouseMove(from);
         host.Window.MouseDown(from, MouseButton.Left);

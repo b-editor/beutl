@@ -1178,6 +1178,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Сгруппировать</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Развернуть</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>Начало «{0}» ({1}) вне группы.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>Конец «{0}» ({1}) вне группы.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>Трансформация и эффекты группы не действуют за её пределами.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Выровнять</value>
   </data>

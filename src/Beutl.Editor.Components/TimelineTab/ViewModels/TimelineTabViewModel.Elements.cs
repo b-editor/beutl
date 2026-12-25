@@ -28,7 +28,7 @@ public sealed partial class TimelineTabViewModel
 
         viewModel = new ElementViewModel(element, this);
         _elementsByModel.Add(element, viewModel);
-        viewModel.ShowGroups(_groupLayout);
+        viewModel.ShowGroups(_groupLayout, _folding);
         ElementRealized?.Invoke(viewModel);
         return viewModel;
     }
@@ -57,7 +57,12 @@ public sealed partial class TimelineTabViewModel
         {
             if (_elementsByModel.ContainsKey(element)) continue;
 
-            if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
+            if (_folding.Hides(element))
+            {
+                // What shows of it beside the bar of its group follows the element's view model.
+                if (_folding.Tails.ContainsKey(element)) GetViewModelFor(element);
+            }
+            else if (element.Length.Value.TimeToPixel(scale) >= ElementViewModel.MinimumThumbnailWidth)
                 GetViewModelFor(element);
             else
                 leftOut = true;
@@ -66,9 +71,11 @@ public sealed partial class TimelineTabViewModel
         return leftOut;
     }
 
-    // Where an element without a view model is on the timeline, in pixels.
+    // Where an element without a view model is on the timeline, in pixels. One in a folded group is nowhere.
     internal Rect GetElementBounds(Element element)
     {
+        if (_folding.Hides(element)) return default;
+
         float scale = Options.Value.Scale;
         return new Rect(
             element.Start.Value.TimeToPixel(scale),
@@ -92,6 +99,7 @@ public sealed partial class TimelineTabViewModel
                 {
                     _logger.LogDebug("Element added {Id}.", item.Id.Value);
                     AddLayerHeaders(item.ZIndex.Value + 1);
+                    FoldCopy(item);
                     RealizeIfItHasAPortal(item);
                 },
                 item =>

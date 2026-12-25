@@ -299,6 +299,39 @@ public class ElementGroupServiceTests
         Assert.That(service.CanUngroup(timeline.Scene, timeline["g", "a"]), Is.False);
     }
 
+    // What is dropped on the bar of a folded group goes below its content, without empty rows between.
+    [TestCase("g@0+1 0-4, a@1 0-4, x@3 5-7", "x", -3, "g@0+2 0-4, a@1 0-4, x@2 2-4")]
+    [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, x@4 1-3, y@6 2-4", "x y", 0, "g@0+3 0-4, a@1 0-4, x@2 1-3, y@3 2-4, other@4 0-9")]
+    [TestCase("g@0+1 0-4, a@1 0-4, h@3+2 0-4, b@4 0-4, x@5 0-4", "x", 0, "g@0+2 0-4, a@1 0-4, x@2 0-4, h@3+1 0-4, b@4 0-4")]
+    [TestCase("g@0+1 0-4, a@1 0-4, x@3 1-3", "a x", 0, "g@0+2 0-4, a@1 0-4, x@2 1-3")]
+    [TestCase("g@0+1 0-4, a@1 0-4, h@3+3 0-4, b@4 0-4, c@6 0-4, x@8 5-9", "h b c", 0, "g@0+5 0-4, a@1 0-4, h@2+3 0-4, b@3 0-4, c@5 0-4, x@8 5-9")]
+    [TestCase("g@0+1 0-4, a@1 0-4, other@2 0-9, h@3+9 0-4, b@4 0-4", "h b", 0, "g@0+3 0-4, a@1 0-4, h@2+1 0-4, b@3 0-4, other@4 0-9")]
+    [TestCase("g@0+1 0-4, a@1 0-4, x@3 1-3", "x", -5, "g@0+2 0-4, a@1 0-4, x@2 0-2")]
+    public void ElementsGoIntoAGroupBelowItsContent(string before, string names, double seconds, string after)
+    {
+        using var timeline = new GroupTestTimeline(before);
+        int undoCount = timeline.History.UndoCount;
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], timeline[names.Split(' ')], MediaTime.FromSeconds(seconds)), Is.True);
+        Assert.That(timeline.ToString(), Is.EqualTo(after));
+        Assert.That(timeline.History.UndoCount, Is.EqualTo(undoCount + 1));
+
+        timeline.History.Undo();
+        Assert.That(timeline.ToString(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void NothingLockedGoesIntoAGroupAndNothingIntoALockedOne()
+    {
+        using var timeline = new GroupTestTimeline("g@0+1 0-4, a@1 0-4, x@3 0-4");
+        timeline["x"].IsLocked.Value = true;
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+
+        timeline["x"].IsLocked.Value = false;
+        timeline["g"].IsLocked.Value = true;
+        Assert.That(Service(timeline).PutInto(timeline.Scene, timeline["g"], [timeline["x"]], MediaTime.Zero), Is.False);
+        Assert.That(timeline["x"].ZIndex.Value, Is.EqualTo(3));
+    }
+
     [TestCase("g@0+5 0-9, a@1 0-5, b@3 0-5", "g@0+3 0-9, a@1 0-5, b@3 0-5")]
     [TestCase("g@0+5 0-9, late@1 10-12", "g@0+0 0-9, late@1 10-12")]
     [TestCase("outer@0+6 0-9, g@1+5 0-9, a@2 0-5", "outer@0+2 0-9, g@1+1 0-9, a@2 0-5")]

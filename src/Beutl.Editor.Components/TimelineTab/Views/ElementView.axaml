@@ -12,7 +12,7 @@
              xmlns:v="using:Beutl.Editor.Components.TimelineTab.Views"
              xmlns:vm="using:Beutl.Editor.Components.TimelineTab.ViewModels"
              x:Name="root"
-             Height="{CompiledBinding Timeline.LayerRowHeight.Value}"
+             Height="{CompiledBinding ViewHeight.Value}"
              Margin="{CompiledBinding Margin.Value}"
              Padding="0,1"
              HorizontalAlignment="Stretch"
@@ -24,6 +24,19 @@
              ClipToBounds="True"
              Focusable="True"
              mc:Ignorable="d">
+    <UserControl.Template>
+        <!--  The name beside a folded group can stand outside the element.  -->
+        <ControlTemplate>
+            <Panel>
+                <ContentPresenter x:Name="PART_ContentPresenter"
+                                  Padding="{TemplateBinding Padding}"
+                                  Content="{TemplateBinding Content}" />
+                <v:FoldedTailNames x:DataType="vm:ElementViewModel"
+                                   IsHitTestVisible="False"
+                                   IsVisible="{Binding IsTail.Value, FallbackValue=False}" />
+            </Panel>
+        </ControlTemplate>
+    </UserControl.Template>
     <Border x:Name="border"
             Width="{Binding Width.Value}"
             Margin="{Binding BorderMargin.Value}"
@@ -283,7 +296,13 @@
                 </ui:FAMenuFlyoutSubItem>
             </ui:FAMenuFlyout>
         </Border.ContextFlyout>
-        <Panel>
+        <Panel x:Name="layers" Classes.tail="{Binding IsTail.Value}">
+            <Panel.Styles>
+                <!--  Beside a folded group only the color, the hatching and the name are left of the element.  -->
+                <Style Selector="Panel#layers.tail > :is(Control)">
+                    <Setter Property="IsVisible" Value="False" />
+                </Style>
+            </Panel.Styles>
             <!--  One pixel tighter than TimelineElementCornerRadius, so it sits flush inside the element's stroke.  -->
             <Border x:Name="mediaClip"
                     ClipToBounds="True"
@@ -310,9 +329,15 @@
                 </Panel>
             </Border>
             <v:TimeOutsideHatching x:Name="timeOutsideHatching"
-                                   IsVisible="{Binding TimeOutsideGroup.Value.Length}"
-                                   Parts="{Binding TimeOutsideGroup.Value}"
-                                   ToolTip.Tip="{x:Static lang:Strings.Group_TimeOutside}" />
+                                   IsVisible="{Binding HatchedParts.Value.Length}"
+                                   Parts="{Binding HatchedParts.Value}"
+                                   ToolTip.Tip="{Binding HatchingToolTip.Value}" />
+            <!--  What a folded group holds, as lines below its name.  -->
+            <v:FoldedGroupMiniature x:Name="miniature"
+                                    IsHitTestVisible="False"
+                                    IsVisible="{Binding IsFolded.Value}"
+                                    Fold="{Binding Fold.Value}"
+                                    Top="{Binding MiniatureTop.Value}" />
             <!--  This element's parts of the transitions at its start and end. Double-click edits one; dragging
                   its inner edge changes the duration this element adds.  -->
             <Panel x:Name="enterTransitionPart"
@@ -355,14 +380,26 @@
                   border too, so a time maps to the same x as on the clip and a key at its end is not cut off.  -->
             <v:ElementKeyFrameMarks x:Name="keyFrameMarks"
                                     Height="9"
-                                    Margin="-1,0"
+                                    Margin="{Binding KeyFrameMarksMargin.Value}"
                                     VerticalAlignment="Bottom"
                                     Fill="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}"
                                     Scale="{Binding Timeline.Scale^}"
                                     Stroke="{Binding Color.Value, Converter={StaticResource ColorToBrushConverter}}"
                                     Times="{Binding KeyFrameMarkTimes.Value}" />
             <!-- The status glyphs own columns and leave pointer input to the clip. -->
-            <Grid Height="21" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+            <Grid x:Name="content"
+                  Height="21"
+                  Margin="{Binding ContentMargin.Value}"
+                  Classes.folded="{Binding IsFolded.Value}"
+                  ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,*">
+                <Grid.Styles>
+                    <Style Selector="Grid#content">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                    </Style>
+                    <Style Selector="Grid#content.folded">
+                        <Setter Property="VerticalAlignment" Value="Top" />
+                    </Style>
+                </Grid.Styles>
                 <StackPanel x:Name="followIndicator"
                             Grid.Column="0"
                             Margin="6,0,0,0"
@@ -489,6 +526,40 @@
                          Text="{Binding Name.Value, UpdateSourceTrigger=LostFocus}"
                          Theme="{StaticResource ElementNameTextBoxTheme}" />
             </Grid>
+
+            <Button x:Name="foldButton"
+                    Width="20"
+                    Height="19"
+                    Margin="{Binding FoldButtonMargin.Value}"
+                    Padding="0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    AutomationProperties.Name="{x:Static lang:Strings.Group_Fold}"
+                    Background="#38000000"
+                    BorderThickness="0"
+                    Classes.folded="{Binding IsFolded.Value}"
+                    Click="FoldClick"
+                    CornerRadius="4"
+                    Focusable="False"
+                    IsVisible="{Binding IsGroup.Value}">
+                <Button.Styles>
+                    <Style Selector="Button#foldButton">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Fold}" />
+                    </Style>
+                    <Style Selector="Button#foldButton.folded">
+                        <Setter Property="ToolTip.Tip" Value="{x:Static lang:Strings.Group_Unfold}" />
+                    </Style>
+                    <Style Selector="Button#foldButton icons|FluentIcon">
+                        <Setter Property="Icon" Value="ChevronDown" />
+                    </Style>
+                    <Style Selector="Button#foldButton.folded icons|FluentIcon">
+                        <Setter Property="Icon" Value="ChevronRight" />
+                    </Style>
+                </Button.Styles>
+                <icons:FluentIcon FontSize="12" Foreground="{Binding TextColor.Value, Converter={StaticResource ColorToBrushConverter}}" />
+            </Button>
 
             <!--  The element's markers, along its top edge over the name. Like the keyframe marks it spans the border, so a
                   time maps to the same x as on the clip. Only the pins take the pointer.  -->

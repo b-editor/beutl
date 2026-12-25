@@ -36,7 +36,9 @@ public sealed partial class TimelineTabViewModel
             _pendingLayerHeaderCount = count;
             for (int next = NextLayerNumber(); next < _pendingLayerHeaderCount; next = NextLayerNumber())
             {
-                LayerHeaders.Add(new LayerHeaderViewModel(next, this) { IsInGroup = { Value = IsLayerInGroup(next) } });
+                var header = new LayerHeaderViewModel(next, this) { IsInGroup = { Value = IsLayerInGroup(next) } };
+                header.SetFolding(_folding.HidesRow(next), GetFoldedHeight(next));
+                LayerHeaders.Add(header);
             }
         }
         finally
@@ -176,6 +178,24 @@ public sealed partial class TimelineTabViewModel
         return _layerTops[LayerHeaders.Count];
     }
 
+    // Where the lines between the rows go, and between a row and those of its animations.
+    internal IEnumerable<double> GetRowLines()
+    {
+        double top = 0;
+        foreach (LayerHeaderViewModel header in LayerHeaders)
+        {
+            if (!header.TakesRoom.Value) continue;
+
+            yield return top;
+            double bottom = top + header.Height.Value;
+            for (double y = top + LayerRowHeight.Value + header.FoldedHeight.Value; y < bottom; y += LayerRowHeight.Value)
+                yield return y;
+            top = bottom;
+        }
+
+        yield return top;
+    }
+
     public int ToLayerNumber(double pixel) => ToLayerNumber(pixel, addHeaders: true);
 
     internal int ToLayerNumber(double pixel, bool addHeaders) => FindLayerNumber(pixel, pixel, addHeaders);
@@ -188,10 +208,13 @@ public sealed partial class TimelineTabViewModel
     internal int ToLayerNumber(Thickness thickness, bool addHeaders)
         => FindLayerNumber(thickness.Top + (LayerRowHeight.Value / 2), thickness.Top, addHeaders);
 
-    // The rows a band of the timeline covers. Unlike ToLayerNumber, this adds none.
+    // The rows a band of the timeline covers, with those that a folded group at its end hides. Unlike ToLayerNumber, this
+    // adds none.
     internal (int First, int Last) FindLayerRange(double top, double bottom)
     {
-        return (FindRow(top), Math.Min(FindRow(bottom), LayerHeaders.Count - 1));
+        int last = Math.Min(FindRow(bottom), LayerHeaders.Count - 1);
+        while (last + 1 < LayerHeaders.Count && LayerHeaders[last + 1].IsHidden.Value) last++;
+        return (FindRow(top), last);
     }
 
     // The first row that ends at or below y, or the row count when none does.
@@ -231,14 +254,17 @@ public sealed partial class TimelineTabViewModel
         _layerHeightChanged.OnNext(value);
     }
 
-    private void ApplyLayerRowHeight(double rowHeight)
+    private void ApplyLayerRowHeight(double rowHeight) => UpdateLayerHeights(header => header.UpdateHeight(rowHeight));
+
+    // Tells of all the changed heights at once.
+    private void UpdateLayerHeights(Action<LayerHeaderViewModel> update)
     {
         _updatingLayerRowHeight = true;
         try
         {
             foreach (LayerHeaderViewModel header in LayerHeaders)
             {
-                header.UpdateHeight(rowHeight);
+                update(header);
             }
         }
         finally

@@ -45,16 +45,7 @@ internal sealed class NewGroupPlan
         _outer = [.. groups.Where(group => group.Holds(front))];
         _others = [.. groups.Except(_outer)];
 
-        // A group in the content takes all of its rows along, as far as the scene goes.
-        int lastRow = scene.GetFirstFreeLayer() - 1;
-        var rows = new SortedSet<int>(content.Select(element => element.ZIndex.Value));
-        foreach (GroupElement group in scene.GroupElements)
-        {
-            if (!content.Contains(group.Element)) continue;
-            for (int row = group.Layer; row <= Math.Min(group.LastLayer, lastRow); row++) rows.Add(row);
-        }
-
-        _contentRows = [.. rows];
+        _contentRows = GroupRoom.GetRows(scene, content);
     }
 
     // Null when there is nothing to group, or no group that could hold it.
@@ -185,7 +176,7 @@ internal sealed class NewGroupPlan
 
         int last = _gathers ? _layer + _contentRows.Length
             : insertion?.GetRow(_contentRows[^1]) ?? _contentRows[^1];
-        CutSpareRows(last);
+        GroupRoom.CutSpareRows(_content, last);
         Element created = CreateElement(last);
         _scene.AddChild(created, ElementOverlapHandling.Allow, autoAdjustDuration);
 
@@ -215,16 +206,6 @@ internal sealed class NewGroupPlan
         element.Objects.OfType<PortalObject>().Single().Count.Value = last - _layer;
         element.Uri = ElementFileNaming.GetUri(_scene.Uri!, element.Id.Value);
         return element;
-    }
-
-    // A group in the content can hold rows past the last one there is, where the other elements may have moved to now.
-    private void CutSpareRows(int last)
-    {
-        foreach (GroupElement group in _scene.GroupElements)
-        {
-            if (_content.Contains(group.Element) && group.CanResize && group.LastLayer > last)
-                group.Portal.Count.Value = last - group.Layer;
-        }
     }
 
     // Each element with a track matte, with the element that is the matte when it starts. New rows and another order of the

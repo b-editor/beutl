@@ -89,6 +89,35 @@ internal sealed class ElementGroupService : IElementGroupService
         ];
     }
 
+    public bool PutInto(Scene scene, Element group, IReadOnlyCollection<Element> elements, MediaTime deltaStart)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        ArgumentNullException.ThrowIfNull(group);
+        ArgumentNullException.ThrowIfNull(elements);
+        HashSet<Element> moving = [.. elements.Where(element => element != group && !scene.IsElementLocked(element))];
+        if (moving.Count == 0 || GroupElement.Of(group) is not { } target || !GroupRoom.CanMake(scene, target, moving)) return false;
+
+        int[] rows = GroupRoom.GetRows(scene, moving);
+        MediaTime start = moving.Min(element => element.Start.Value);
+        if (start + deltaStart < MediaTime.Zero) deltaStart = -start;
+        _historyManager.ExecuteInTransaction(() =>
+        {
+            // The groups that they leave close up.
+            GroupBoxKeeper? boxes = GroupBoxKeeper.Capture(scene, moving);
+            int row = GroupRoom.Make(scene, target, rows.Length, moving)
+                ?? throw new InvalidOperationException("The group cannot hold the elements.");
+            foreach (Element element in moving)
+            {
+                element.ZIndex.Value = row + Array.BinarySearch(rows, element.ZIndex.Value);
+                element.Start.Value += deltaStart;
+            }
+
+            GroupRoom.CutSpareRows(moving, row + rows.Length - 1);
+            boxes?.Apply();
+        }, CommandNames.MoveElement);
+        return true;
+    }
+
     public bool FitToContent(Scene scene, Element element)
     {
         ArgumentNullException.ThrowIfNull(scene);

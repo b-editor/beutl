@@ -85,8 +85,10 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         if (sender is not FAMenuFlyoutItem { Tag: LibraryElementItem item }) return;
 
+        bool joinsGroups = IsClickInGroup(ViewModel);
         AddEngineObjectAtClick(
-            ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type, IsClickInGroup(ViewModel));
+            ViewModel, ViewModel.GetRequiredService<LibraryService>(), item.LibraryItemId, item.Type,
+            description => description with { JoinsGroups = joinsGroups });
     }
 
     // An empty group shows a row below it, and what is added there goes into the group.
@@ -98,7 +100,7 @@ public sealed partial class TimelineTabView
         LibraryService libraryService,
         string? libraryItemId,
         Type type,
-        bool joinsGroups)
+        Func<ElementDescription, ElementDescription> place)
     {
         ElementDescription description = LibraryElementDescription.Create(
             libraryService,
@@ -107,7 +109,7 @@ public sealed partial class TimelineTabView
             viewModel.ClickedFrame,
             s_defaultElementLength,
             viewModel.CalculateClickedLayer());
-        viewModel.AddElement.Execute(description with { JoinsGroups = joinsGroups });
+        viewModel.AddElement.Execute(place(description));
     }
 
     // An HTML file whose clips become the elements of the timeline, or a page that is one element: the same as dropping it.

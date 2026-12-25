@@ -828,9 +828,10 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
         var entering = new HashSet<Element>(candidates.Count);
         foreach (Element element in candidates)
         {
-            if (range.Intersects(element.Range)) entering.Add(element);
+            if (range.Intersects(element.Range) && !_folding.Hides(element)) entering.Add(element);
         }
 
+        entering.UnionWith(_folding.FindTails(range, firstLayer, lastLayer));
         if (keep is not null)
         {
             foreach (Element element in keep)

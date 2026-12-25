@@ -1103,6 +1103,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>编组</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>折叠</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>展开</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>“{0}”开头的 {1}在组的范围之外。</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>“{0}”末尾的 {1}在组的范围之外。</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>组的变换和效果不作用于组的范围之外。</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>对齐</value>
   </data>

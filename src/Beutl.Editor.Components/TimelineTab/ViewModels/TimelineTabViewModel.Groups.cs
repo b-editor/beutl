@@ -78,11 +78,15 @@ public sealed partial class TimelineTabViewModel
     private void UpdateGroups()
     {
         GroupLayout previous = _groupLayout;
+        GroupFolding previousFolding = _folding;
         _groupLayout = GroupLayout.Create(Scene, _groupDrag);
+        // The rows stay where they are under a drag.
+        if (_groupDrag is null) UpdateFolding();
         foreach (Element element in new[] { previous, _groupLayout }
-                     .SelectMany(layout => layout.Boxes.Keys.Concat(layout.TimeOutside.Keys)).Distinct())
+                     .SelectMany(layout => layout.Boxes.Keys.Concat(layout.TimeOutside.Keys))
+                     .Concat(previousFolding.Hidden).Concat(_folding.Hidden).Distinct())
         {
-            FindViewModelFor(element)?.ShowGroups(_groupLayout);
+            FindViewModelFor(element)?.ShowGroups(_groupLayout, _folding);
         }
 
         foreach (LayerHeaderViewModel header in LayerHeaders)
@@ -91,21 +95,29 @@ public sealed partial class TimelineTabViewModel
 
     private bool IsLayerInGroup(int layer)
     {
-        foreach (GroupBoxLayout box in _groupLayout.Boxes.Values)
+        foreach ((Element group, GroupBoxLayout box) in _groupLayout.Boxes)
         {
-            if (layer > box.Layer && layer <= (long)box.Layer + box.Rows) return true;
+            if (layer > box.Layer && layer <= (long)box.Layer + box.Rows && !_folding.Groups.ContainsKey(group) && !_folding.Hides(group))
+                return true;
         }
 
         return false;
     }
 
+    // After an edit whose result is about to be shown, instead of with the next frame.
+    internal void FlushGroups()
+    {
+        if (_groupUpdateQueued) UpdateGroups();
+    }
+
     // While elements are dragged, the boxes show what the drag would leave.
-    internal void DragGroups(IReadOnlyCollection<Element> dragged, Element anchor, MediaTime deltaStart, int deltaLayer)
+    internal void DragGroups(
+        IReadOnlyCollection<Element> dragged, Element anchor, MediaTime deltaStart, int deltaLayer, Element? foldedTarget = null)
     {
         if (Scene.GroupElements.Count == 0) return;
 
         _groupDrag ??= new GroupDrag(Scene, dragged);
-        _groupDrag.MoveTo(deltaStart, deltaLayer);
+        _groupDrag.MoveTo(deltaStart, deltaLayer, foldedTarget);
         UpdateGroups();
         ShowGroupChange(_groupDrag.GetChange(anchor));
     }

@@ -1103,6 +1103,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>그룹화</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>접기</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>펼치기</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>‘{0}’의 처음 {1}은(는) 그룹의 범위 밖입니다.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>‘{0}’의 마지막 {1}은(는) 그룹의 범위 밖입니다.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>그룹의 범위 밖에는 그룹의 변형과 효과가 적용되지 않습니다.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>정렬</value>
   </data>

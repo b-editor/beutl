@@ -191,6 +191,9 @@ public sealed partial class LayerHeader : UserControl
                     realized.Margin.Value = newMargin;
             }
 
+            foreach (ElementViewModel tail in vm.Timeline.FindTailsOf(_elements))
+                tail.Margin.Value = new Thickness(0, newMargin.Top + tail.TailOffset, 0, 0);
+
             e.Handled = true;
         }
     }
@@ -275,8 +278,11 @@ public sealed partial class LayerHeader : UserControl
         foreach (Element item in directElements)
         {
             if (vm.Timeline.FindViewModelFor(item) is { } realized)
-                realized.Margin.Value = new Thickness(0, vm.Timeline.CalculateLayerTop(item.ZIndex.Value), 0, 0);
+                realized.Margin.Value = new Thickness(0, realized.GetTop(), 0, 0);
         }
+
+        foreach (ElementViewModel tail in vm.Timeline.FindTailsOf(directElements))
+            tail.Margin.Value = new Thickness(0, tail.GetTop(), 0, 0);
     }
 
     private void Border_PointerPressed(object? sender, PointerPressedEventArgs e)

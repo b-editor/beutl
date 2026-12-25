@@ -1173,6 +1173,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>グループ化</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>折りたたむ</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>展開</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>「{0}」の先頭 {1} はグループの範囲外です。</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>「{0}」の末尾 {1} はグループの範囲外です。</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>範囲外にはグループのトランスフォームとエフェクトが適用されません。</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>整列</value>
   </data>

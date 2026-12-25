@@ -1178,6 +1178,21 @@
   <data name="Group_Make" xml:space="preserve">
     <value>Nhóm lại</value>
   </data>
+  <data name="Group_Fold" xml:space="preserve">
+    <value>Thu gọn</value>
+  </data>
+  <data name="Group_Unfold" xml:space="preserve">
+    <value>Mở rộng</value>
+  </data>
+  <data name="Group_StartsEarlier" xml:space="preserve">
+    <value>{1} đầu của “{0}” nằm ngoài nhóm.</value>
+  </data>
+  <data name="Group_LastsLonger" xml:space="preserve">
+    <value>{1} cuối của “{0}” nằm ngoài nhóm.</value>
+  </data>
+  <data name="Group_NothingAppliesOutside" xml:space="preserve">
+    <value>Biến đổi và hiệu ứng của nhóm không áp dụng ngoài phạm vi của nhóm.</value>
+  </data>
   <data name="AlignTime" xml:space="preserve">
     <value>Căn chỉnh</value>
   </data>
