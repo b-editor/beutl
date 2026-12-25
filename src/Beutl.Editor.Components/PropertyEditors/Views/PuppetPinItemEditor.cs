@@ -86,19 +86,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 
         editor.DataContext = position;
         _isField = PropertiesEditorViewModel.SurfaceOf(model) == PropertyEditorSurface.Field;
-        var menu = new PropertyEditorMenu
-        {
-            DataContext = position,
-            EditComponentsInFlyout = true,
-            IsField = _isField,
-            ShowsAtRest = _isField,
-        };
-        editor.MenuContent = menu;
-        if (_isField)
-        {
-            menu.OpenFrom(editor);
-            PropertyEditorControls.ShowMovement(editor, position);
-        }
+        if (!_isField) editor.MenuContent = new PropertyEditorMenu { DataContext = position, EditComponentsInFlyout = true };
 
         var row = new PropertyLinkRow(
             editor,
@@ -123,7 +111,7 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
 
         if (presented is PropertyEditor editor)
         {
-            if (_isField) editor.EditorStyle = PropertyEditorStyle.Field;
+            if (_isField) ShowAsField(editor);
             editor.GetObservable(PropertyEditor.ReorderHandleProperty)
                 .Subscribe(handle => ReorderHandle = handle).DisposeWith(_presentedSubscriptions);
         }
@@ -197,6 +185,20 @@ internal sealed class PuppetPinItemEditor : ContentControl, IListItemEditor
             if (e.GetCurrentPoint(presented).Properties.IsLeftButtonPressed)
                 preview!.SelectPin(effect!, pin);
         }
+    }
+
+    // Also the editor of the property that the pin's position is linked to, which takes the place of its own.
+    private static void ShowAsField(PropertyEditor editor)
+    {
+        if (editor.EditorStyle == PropertyEditorStyle.Field) return;
+
+        editor.EditorStyle = PropertyEditorStyle.Field;
+        if (editor.DataContext is not PropertyEditorViewModel viewModel) return;
+
+        var menu = new PropertyEditorMenu { DataContext = viewModel, EditComponentsInFlyout = true, IsField = true, ShowsAtRest = true };
+        editor.MenuContent = menu;
+        menu.OpenFrom(editor);
+        PropertyEditorControls.ShowMovement(editor, viewModel);
     }
 
     private void DeletePin(object? sender, EventArgs e)

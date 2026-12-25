@@ -46,8 +46,13 @@ public interface IPreviewPlayer
     {
     }
 
-    // Plays on from the playhead like Play, but neither within the range that is looped nor again from the start.
-    internal void PlayOnce() => Play();
+    // Plays from the playhead to end, neither within the range that is looped nor again from the start, and says once it is over
+    // whether it got there: not when it was paused on the way.
+    internal Task<bool> PlayUntilAsync(MediaTime end)
+    {
+        Play();
+        return Task.FromResult(false);
+    }
 
     /// <summary>
     /// Gets where playback is now, or <see langword="null"/> while it is not playing.
