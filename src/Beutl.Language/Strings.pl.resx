@@ -683,6 +683,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Brak projektów.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>Jaki film mamy stworzyć?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Pusty projekt</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Pokaż wszystkie</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Pokaż mniej</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Format projektu</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>Wybierze agent</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>Agent dobierze rozmiar, liczbę klatek na sekundę i długość do Twojej wiadomości.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Dodaj profil</value>
   </data>

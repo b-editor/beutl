@@ -87,6 +87,9 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     public Task<AgentProviderProbeResult> ProbeProviderAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
         => _locator.ProbeAsync(provider, cancellationToken);
 
+    // Answers at once, where ProbeProviderAsync can take seconds. It looks in fewer places.
+    public bool IsProviderInUsualPlace(AgentProviderDescriptor provider) => _locator.IsInUsualPlace(provider);
+
     public void RefreshSearchPath() => _locator.RefreshSearchPath();
 
     public async Task<bool?> CheckProviderAuthenticationAsync(AgentProviderDescriptor provider, CancellationToken cancellationToken = default)

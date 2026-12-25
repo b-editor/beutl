@@ -20,7 +20,7 @@ internal sealed partial class AgentTabViewModel
             return GetMentionSuggestions(token.Prefix);
 
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        AgentComposerSuggestion[] builtIn = token.Trigger == '/'
+        AgentComposerSuggestion[] builtIn = token.Trigger == '/' && !StartsProject
             ? [new("compact", AgentStrings.CompactContext, AgentComposerSuggestionKind.Command),
                 new("clear", AgentStrings.ClearContext, AgentComposerSuggestionKind.Command)]
             : [];
@@ -135,10 +135,10 @@ internal sealed partial class AgentTabViewModel
     {
         if (trigger == '@')
         {
-            if (!_mentionsRequested)
+            if (!_mentionsRequested && _editor is { } editor)
             {
                 _mentionsRequested = true;
-                _ = LoadMentionCandidatesAsync(_mentionVersion);
+                _ = LoadMentionCandidatesAsync(editor, _mentionVersion);
             }
             return;
         }
@@ -151,12 +151,12 @@ internal sealed partial class AgentTabViewModel
         _ = LoadComposerSuggestionsAsync(provider.Descriptor, _selectedThread?.Id, _suggestionsVersion);
     }
 
-    private async Task LoadMentionCandidatesAsync(int version)
+    private async Task LoadMentionCandidatesAsync(IEditorContext editor, int version)
     {
         var ct = _lifetime.Token;
         try
         {
-            var candidates = await _host.GetMentionCandidatesAsync(_editor, _projectPath, ct);
+            var candidates = await _host.GetMentionCandidatesAsync(editor, _projectPath, ct);
             if (!_disposed && version == _mentionVersion)
             {
                 _mentionCandidates = candidates;

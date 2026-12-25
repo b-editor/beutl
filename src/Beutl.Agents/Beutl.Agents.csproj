@@ -8,5 +8,6 @@
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <InternalsVisibleTo Include="Beutl.Agents.Worker" />
     <InternalsVisibleTo Include="Beutl.Agents.Tests" />
+    <InternalsVisibleTo Include="Beutl.HeadlessUITests" />
   </ItemGroup>
 </Project>

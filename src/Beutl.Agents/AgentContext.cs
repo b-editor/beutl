@@ -50,4 +50,6 @@ public sealed record AgentContextSnapshot(
     IReadOnlyList<AgentAttachedFile> AttachedFiles,
     IReadOnlyList<AgentContextMention>? Mentions = null,
     IReadOnlyList<AgentManualEditSummary>? EditsSinceLastTurn = null,
-    int? UndoneSelfEditsCount = null);
+    int? UndoneSelfEditsCount = null,
+    // What the agent has to know of a project that Beutl made for its first message.
+    string? ProjectNote = null);

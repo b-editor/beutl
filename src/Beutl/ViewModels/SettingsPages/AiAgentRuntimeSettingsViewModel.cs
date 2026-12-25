@@ -270,6 +270,7 @@ public sealed class AiAgentRuntimeSettingsViewModel : IDisposable
         _availableProviders = probes.Where(probe => probe.ExecutablePath is not null)
             .Select(probe => probe.Provider.Id)
             .ToHashSet(StringComparer.Ordinal);
+        _config.HasAgent.Value = _providers.Any(provider => _availableProviders.Contains(provider.Id));
         ApplyProviderLists();
         FoundAgents.Value = probes.Where(probe => probe.ExecutablePath is not null)
             .Select(probe => AgentProviderPresets.FindForProvider(probe.Provider)?.Id ?? probe.Provider.Id)

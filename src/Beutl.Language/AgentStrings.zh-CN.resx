@@ -126,6 +126,9 @@
   <data name="AutoDescription" xml:space="preserve"><value>支持的提供程序会自动批准常规操作，其余操作仍会询问。</value></data>
   <data name="FullAccessDescription" xml:space="preserve"><value>无需提示即可执行命令和编辑。</value></data>
   <data name="EmptyTitle" xml:space="preserve"><value>要编辑什么？</value></data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>描述你想制作的视频</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve"><value>查看此帧</value></data>
   <data name="StarterReviewFramePrompt" xml:space="preserve"><value>查看播放位置的帧，并提出改进构图的建议。</value></data>
   <data name="StarterSuggestCuts" xml:space="preserve"><value>查找剪切点</value></data>

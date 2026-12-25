@@ -405,7 +405,7 @@ public sealed class App : Application
 
     private AppRuntime GetRuntime()
     {
-        return _runtime ??= new AppRuntime(_appServices, _sessionId);
+        return _runtime ??= new AppRuntime(_appServices, _sessionId) { OffersAgentStart = true };
     }
 
     private MainWindows GetWindows()

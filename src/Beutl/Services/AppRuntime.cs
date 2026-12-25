@@ -117,6 +117,10 @@ internal sealed partial class AppRuntime
 
     public string SessionId { get; }
 
+    // Whether the start screen offers to instruct an agent once it finds one on this PC. App turns it on; tests would find
+    // what the developer has installed.
+    public bool OffersAgentStart { get; init; }
+
     // The projects of every main window. Each window has those of its own in a registry on it.
     public LoadedProjects LoadedProjects { get; } = LoadedProjects.Of(BeutlApplication.Current);
 

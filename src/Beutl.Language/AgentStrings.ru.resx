@@ -280,6 +280,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>Что отредактируем?</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Опишите видео, которое хотите создать</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>Проверить этот кадр</value>
   </data>

@@ -1069,10 +1069,12 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     private readonly AgentAttachmentStore _attachmentStore;
     private Guid? _revertibleTurn;
 
-    public AgentTabTestWorkspace(IAgentNotificationSoundPlayer? soundPlayer = null, bool probeVersions = false)
+    public AgentTabTestWorkspace(IAgentNotificationSoundPlayer? soundPlayer = null, bool probeVersions = false,
+        Func<Task<string?>>? readLoginPath = null)
     {
         _attachmentStore = new(Root);
-        Runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(Root), new AgentBinaryLocator(probeVersions));
+        Runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(Root), readLoginPath is null
+            ? new AgentBinaryLocator(probeVersions) : new AgentBinaryLocator(probeVersions) { ReadLoginPath = readLoginPath });
         ThreadSessions = new(Root, soundPlayer);
     }
 
@@ -1083,6 +1085,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
     public string Root => _directory.FullName;
     public string ProjectPath => Path.Combine(Root, "test.beutl");
     public IProperty<bool> FollowLiveMcpEdits { get; } = Property.CreateValue(false);
+    public IProperty<bool> HasAgent { get; } = Property.CreateValue(false);
     public string DefaultProviderId { get; init; } = "";
     public AgentPermissionMode DefaultPermissionMode { get; init; } = AgentPermissionMode.Auto;
     public string? DefaultModel { get; init; }

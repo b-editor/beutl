@@ -683,6 +683,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>No projects yet.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>What video should we make?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Blank Project</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Show All</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Show Less</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Project format</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>Let the Agent Decide</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>The agent sets the frame size, frame rate and length to fit your message.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Add Profile</value>
   </data>

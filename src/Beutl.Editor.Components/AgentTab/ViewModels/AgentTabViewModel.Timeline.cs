@@ -103,7 +103,7 @@ internal sealed partial class AgentTabViewModel
     private AgentTurnEdits? FindEditsFrom(AgentMessageItem item, bool includeTurn = false)
     {
         var turns = TurnsFrom(item, includeTurn);
-        return turns.Length > 0 ? _host.FindTurnEdits(_editor, turns) : null;
+        return turns.Length > 0 ? _host.FindTurnEdits(Editor, turns) : null;
     }
 
     private AgentTurnHistoryRecorded[] TurnsFrom(AgentMessageItem item, bool includeTurn)
@@ -121,9 +121,9 @@ internal sealed partial class AgentTabViewModel
         if (!revertsScene)
             return (true, FindEditsFrom(item, includeTurn)?.Changes);
         var revert = await _host.RevertTurnsAsync(
-            _editor, TurnsFrom(item, includeTurn).Select(turn => turn.TurnId).OfType<Guid>().ToHashSet(), cancellationToken);
+            Editor, TurnsFrom(item, includeTurn).Select(turn => turn.TurnId).OfType<Guid>().ToHashSet(), cancellationToken);
         if (revert.Result != AgentTurnRevertResult.Reverted)
-            _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, DescribeRevert(revert));
+            Editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, DescribeRevert(revert));
         return (revert.Result == AgentTurnRevertResult.Reverted, null);
     }
 
@@ -192,7 +192,7 @@ internal sealed partial class AgentTabViewModel
         if (turnUsers.Length == 1)
         {
             var entry = turnUsers[0].Entry;
-            return new AgentQueuedMessage(_editor, provider, entry.Text, entry.IncludeSceneContext ?? true,
+            return new AgentQueuedMessage(Editor, provider, entry.Text, entry.IncludeSceneContext ?? true,
                 entry.Attachments ?? [], GetInvokedProviderSkills(entry.Text), entry.Mentions, entry.Notes);
         }
 
@@ -208,7 +208,7 @@ internal sealed partial class AgentTabViewModel
         AgentContextMention[] mentions = [.. turnUsers.SelectMany(user => user.Entry.Mentions ?? []).Distinct()];
         AgentReviewNote[] notes = [.. turnUsers.SelectMany(user => user.Entry.Notes ?? [])];
 
-        return new AgentQueuedMessage(_editor, provider, text, includeSceneContext,
+        return new AgentQueuedMessage(Editor, provider, text, includeSceneContext,
             attachments, GetInvokedProviderSkills(text), mentions.Length > 0 ? mentions : null, notes.Length > 0 ? notes : null);
     }
 
@@ -218,8 +218,8 @@ internal sealed partial class AgentTabViewModel
         var ct = _lifetime.Token;
         try
         {
-            if (!await _host.TryOpenMarkdownLinkAsync(_editor, _projectPath, link, ct) && !ct.IsCancellationRequested)
-                _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
+            if (!await _host.TryOpenMarkdownLinkAsync(Editor, _projectPath, link, ct) && !ct.IsCancellationRequested)
+                Editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -306,7 +306,7 @@ internal sealed partial class AgentTabViewModel
                     || !Uri.TryCreate(navigate.Uri, UriKind.Absolute, out Uri? uri)
                     || AgentMarkdownLink.Parse(uri) is not { } link)
                 {
-                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
+                    Editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.LinkUnavailable);
                     return false;
                 }
                 if (accepted is not null)
@@ -317,13 +317,13 @@ internal sealed partial class AgentTabViewModel
             case AgentUiPromptAction prompt:
                 if (!CanManage || string.IsNullOrWhiteSpace(prompt.Prompt))
                 {
-                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
+                    Editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionUnavailable);
                     return false;
                 }
                 // Never overwrite something the user is composing; they decide what happens to it.
                 if (!string.IsNullOrWhiteSpace(Prompt) || _attachments.Count > 0 || HasNotes || AwaitsNotes)
                 {
-                    _editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
+                    Editor.GetService<INotificationService>()?.ShowWarning(AgentStrings.Title, AgentStrings.SurfaceActionDraftInUse);
                     return false;
                 }
                 // The composer takes the prompt and the send reads it before anything awaits, so nothing typed while the
@@ -346,7 +346,7 @@ internal sealed partial class AgentTabViewModel
     // Fires after each change to this tab's scene history, so a card can retry targets it could not find, for example after
     // the undo of a deletion it never saw. Null when the editor has no history.
     internal IObservable<System.Reactive.Unit>? SceneHistoryChanged
-        => _editor.GetService(typeof(HistoryManager)) is HistoryManager history
+        => Editor.GetService(typeof(HistoryManager)) is HistoryManager history
             ? System.Reactive.Linq.Observable.Select(history.StateChanged, _ => System.Reactive.Unit.Default)
             : null;
 
@@ -358,7 +358,7 @@ internal sealed partial class AgentTabViewModel
     internal IObservable<System.Reactive.Unit>? RetryChangesFor(IAgentUiObjectTarget target)
     {
         if (target.ElementId is not null) return SceneHistoryChanged;
-        if (_editor.GetService<Scene>() is not { } scene) return null;
+        if (Editor.GetService<Scene>() is not { } scene) return null;
 
         return System.Reactive.Linq.Observable.Select(
             System.Reactive.Linq.Observable.FromEventPattern<NotifyCollectionChangedEventHandler, NotifyCollectionChangedEventArgs>(
@@ -371,7 +371,7 @@ internal sealed partial class AgentTabViewModel
     internal bool CanResolveLiveTarget(AgentUiPropertyTarget target) => FindLiveObject(target) is not null;
 
     // The frame rate a form's duration fields read timecodes at: the scene's, or 30 without one.
-    internal Rational SurfaceFrameRate => _editor.GetService<Scene>().GetFrameRate();
+    internal Rational SurfaceFrameRate => Editor.GetService<Scene>().GetFrameRate();
 
     // Binds one target of a propertyEditor card to the live object in this tab's scene, or null when it cannot be edited
     // here now. The caller disposes the result.
@@ -379,14 +379,14 @@ internal sealed partial class AgentTabViewModel
     {
         AgentLiveObject? found = FindLiveObject(target);
         objectFound = found is not null;
-        return found is { } live ? AgentLivePropertyEditor.TryCreate(_editor, live, target.PropertyName) : null;
+        return found is { } live ? AgentLivePropertyEditor.TryCreate(Editor, live, target.PropertyName) : null;
     }
 
     // Binds the target of an easing card to that keyframe of the live property in this tab's scene, or to pinned, the
     // keyframe the card already edits, or null when it cannot be edited here now. The caller disposes the result.
     internal AgentLiveKeyFrameEasing? CreateLiveKeyFrameEasing(AgentUiEasingTarget target, KeyFrame? pinned)
         => FindLiveObject(target) is { } live
-            ? AgentLiveKeyFrameEasing.TryCreate(_editor, live, target, pinned)
+            ? AgentLiveKeyFrameEasing.TryCreate(Editor, live, target, pinned)
             : null;
 
     // Whether the keyframe an easing card targets can be edited in this tab's scene now.
@@ -401,11 +401,11 @@ internal sealed partial class AgentTabViewModel
     {
         if (_disposed) return false;
 
-        GraphEditorTabViewModel? reusable = GraphEditorTabViewModel.FindReusable(_editor, live.Element, live.Animation);
-        GraphEditorTabViewModel tab = reusable ?? new GraphEditorTabViewModel(_editor);
+        GraphEditorTabViewModel? reusable = GraphEditorTabViewModel.FindReusable(Editor, live.Element, live.Animation);
+        GraphEditorTabViewModel tab = reusable ?? new GraphEditorTabViewModel(Editor);
         tab.Element.Value = live.Element;
         tab.Select(live.Animation);
-        if (_editor.OpenToolTab(tab)) return true;
+        if (Editor.OpenToolTab(tab)) return true;
 
         if (reusable is null) tab.Dispose();
         return false;
@@ -421,7 +421,7 @@ internal sealed partial class AgentTabViewModel
             return null;
         }
 
-        return _host.FindLiveObject(_editor, id, element, scene);
+        return _host.FindLiveObject(Editor, id, element, scene);
 
         static bool TryParseOptionalId(string? value, out Guid? id)
         {
@@ -687,7 +687,7 @@ internal sealed partial class AgentTabViewModel
     private void UpdateRevertButtons()
     {
         foreach (var item in _timeline.OfType<AgentHistoryItem>())
-            item.CanRevert = CanConfigure && item.TurnId is Guid id && _host.CanRevertTurn(_editor, id);
+            item.CanRevert = CanConfigure && item.TurnId is Guid id && _host.CanRevertTurn(Editor, id);
     }
 
     private Task RevertTurnAsync(AgentHistoryItem item) => ManageAsync(async ct =>
@@ -695,7 +695,7 @@ internal sealed partial class AgentTabViewModel
         if (IsRunning || item.TurnId is not Guid id)
             return;
 
-        item.Result = DescribeRevert(await _host.RevertTurnAsync(_editor, id, ct));
+        item.Result = DescribeRevert(await _host.RevertTurnAsync(Editor, id, ct));
     });
 
     private static string DescribeRevert(AgentTurnRevert revert) => revert.Result switch

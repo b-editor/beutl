@@ -629,6 +629,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Los proyectos que abras aparecerán aquí.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>¿Qué vídeo quieres crear?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Proyecto vacío</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Mostrar todos</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Mostrar menos</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Formato del proyecto</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>Que decida el agente</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>El agente define el tamaño, la velocidad de fotogramas y la duración según tu mensaje.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Agregar perfil</value>
   </data>

@@ -11,6 +11,7 @@ internal sealed partial class AgentTabViewModel
     private AgentDiagnostic? _dismissedDiagnostic;
 
     public AgentDiagnosticItem? Diagnostic { get; private set => Set(ref field, value); }
+    public bool HasDiagnostic => Diagnostic is not null;
 
     // The title says what has failed, where the tab went on meanwhile.
     private void SetError(string? error, string? title = null)
@@ -22,13 +23,16 @@ internal sealed partial class AgentTabViewModel
 
     private void UpdateDiagnostic()
     {
-        var issue = _localDiagnostic ?? _controller?.Diagnostic ?? SelectedProvider?.Diagnostic;
+        var issue = _localDiagnostic ?? _controller?.Diagnostic ?? _signInDiagnostic ?? SelectedProvider?.Diagnostic;
         // The notice above the composer tells more of a turn that a usage limit stopped (UsageNotice).
         if (ReferenceEquals(issue, _dismissedDiagnostic)
             || (Transcript.LimitedTurnId is not null && ReferenceEquals(issue, _controller?.Diagnostic)))
             issue = null;
         if (!ReferenceEquals(issue, Diagnostic?.Issue))
+        {
             Diagnostic = issue is null ? null : new AgentDiagnosticItem(issue, ReferenceEquals(issue, _localDiagnostic) ? _localTitle : null);
+            Notify(nameof(HasDiagnostic), nameof(CanSend));
+        }
     }
 
     public void DismissDiagnostic()

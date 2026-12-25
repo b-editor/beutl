@@ -2,12 +2,10 @@
 using Avalonia;
 using Beutl.Configuration;
 using Beutl.Controls.PropertyEditors;
-using Beutl.Editor;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.VersionControl;
 using Beutl.Logging;
-using Beutl.ProjectSystem;
 using Beutl.Services;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
@@ -23,7 +21,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     private readonly CompositeDisposable _disposables = [];
     private readonly ProjectService _projectService;
     private readonly GlobalConfiguration _configuration;
-    private readonly IProjectVersionControlInitializer _versionControlInitializer;
+    private readonly NewProjectCreator _creator;
     private readonly ProjectTemplateLibrary? _templateLibrary;
     private readonly List<ProjectTemplateItem> _userTemplates = [];
     private DockLayoutOption? _templateLayout;
@@ -48,7 +46,7 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     {
         _configuration = configuration;
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));
-        _versionControlInitializer = versionControlInitializer;
+        _creator = new NewProjectCreator(projectService, versionControlInitializer);
         _templateLibrary = templateLibrary;
         _ = DetectGitAsync();
 
@@ -431,125 +429,30 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
     private async Task CreateAsync()
     {
         ProjectTemplateItem? template = SelectedTemplate.Value;
-        DockLayoutOption? layout = SelectedLayout.Value;
-        string name = Name.Value;
-        string location = Location.Value;
-
-        // Capture only an option that was visible before creation started. Git detection can
-        // finish while the project is being written, but that must not silently opt the user in.
-        bool initializeVersionControl = IsGitAvailable.Value && TrackHistory.Value;
-
-        // The first version is recorded before the project opens, so the editor never appears while
-        // it still has to wait for Git.
-        INewProjectVersionControlSetup? versionControl =
-            initializeVersionControl
-                ? _versionControlInitializer.BeginNewProject()
-                : null;
-        try
-        {
-            async Task BeforeOpening(Project project, CancellationToken cancellationToken)
+        Project? created = await _creator.CreateAsync(
+            new NewProject(
+                Name.Value,
+                Location.Value,
+                Width.Value, Height.Value,
+                FrameRateText.Parse(FrameRate.Value)!.Value, SampleRate.Value,
+                ChannelLayout.Value,
+                template?.PackagePath)
             {
-                if (layout is not null)
-                    WriteLayout(project, layout);
-                if (versionControl is not null)
-                    await InitializeVersionControlAsync(versionControl, project, cancellationToken);
-            }
+                Layout = SelectedLayout.Value,
+                // Capture only an option that was visible before creation started. Git detection can
+                // finish while the project is being written, but that must not silently opt the user in.
+                TracksHistory = IsGitAvailable.Value && TrackHistory.Value,
+            });
 
-            // Creating surfaces failures to the user itself, so no fallback notification here.
-            Project? created = template is { PackagePath: { } packagePath }
-                ? await _projectService.CreateProjectFromTemplate(packagePath, name, location, BeforeOpening)
-                : await _projectService.CreateProject(
-                    Width.Value, Height.Value,
-                    FrameRateText.Parse(FrameRate.Value)!.Value, SampleRate.Value,
-                    name,
-                    location,
-                    BeforeOpening,
-                    ChannelLayout.Value);
-
-            if (created is not null && template is not null)
-                _configuration.ViewConfig.LastProjectTemplate.Value = template.Id;
-        }
-        finally
-        {
-            if (versionControl is not null)
-            {
-                await versionControl.DisposeAsync();
-            }
-        }
-    }
-
-    // Opens the project's first scene in layout, with the project list open or closed as the layout has it. The
-    // scene's view state is where the editor finds its layout; a layout that cannot be written leaves the default.
-    private void WriteLayout(Project project, DockLayoutOption layout)
-    {
-        try
-        {
-            if (project.Items.OfType<Scene>().FirstOrDefault() is { Uri: { IsFile: true } sceneUri } scene)
-            {
-                bool isDefault = layout.BuiltIn is { } builtIn
-                                 && builtIn == BuiltInDockLayouts.DefaultFor(scene.FrameSize.Value.Width, scene.FrameSize.Value.Height);
-                string file = Path.Combine(
-                    Path.GetDirectoryName(sceneUri.LocalPath)!,
-                    EditorConstants.BeutlFolder,
-                    EditorConstants.ViewStateFolder,
-                    Path.GetFileNameWithoutExtension(sceneUri.LocalPath) + ".config");
-                // A scene opens in the layout for its size without a view state, but one a template brought would
-                // open the template's layout instead of the one picked.
-                if (!isDefault || File.Exists(file))
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                    layout.CreateSceneViewState().JsonSave(file);
-                }
-            }
-
-            // A layout that does not say leaves the project list as it was last used.
-            if (layout.ShowsProjectList is { } expanded && project.Uri is { IsFile: true } projectUri)
-                ProjectViewState.SaveProjectListExpanded(projectUri.LocalPath, expanded);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(ex, "Failed to write the dock layout of the new project.");
-        }
-    }
-
-    // A failed or canceled initialization still opens the project, untracked, so the user keeps what they
-    // created.
-    private async Task InitializeVersionControlAsync(
-        INewProjectVersionControlSetup versionControl,
-        Project project,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            await versionControl.InitializeAsync(project, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            await ex.Handle(_projectService.Notifications);
-        }
+        if (created is not null && template is not null)
+            _configuration.ViewConfig.LastProjectTemplate.Value = template.Id;
     }
 
     private async Task DetectGitAsync()
     {
-        try
-        {
-            GitAvailability availability = await _versionControlInitializer.GetAvailabilityAsync(
-                CancellationToken.None);
-            bool isAvailable = availability.State == GitAvailabilityState.Installed;
-            TrackHistory.Value = isAvailable
-                                 && _configuration.VersionControlConfig.EnableForNewProjects.Value;
-            IsGitAvailable.Value = isAvailable;
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            TrackHistory.Value = false;
-            IsGitAvailable.Value = false;
-            _logger.LogWarning(ex, "Failed to detect Git while creating a project.");
-        }
+        bool isAvailable = await _creator.CanTrackHistoryAsync();
+        TrackHistory.Value = isAvailable && _configuration.VersionControlConfig.EnableForNewProjects.Value;
+        IsGitAvailable.Value = isAvailable;
     }
 
     // The folder chosen in the settings, otherwise the one that holds the project used last. The chosen one stays the

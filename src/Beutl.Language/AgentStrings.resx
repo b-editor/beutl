@@ -282,6 +282,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>What should we edit?</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Describe the video you want to make</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>Review this frame</value>
   </data>

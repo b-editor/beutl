@@ -263,6 +263,8 @@ public partial class MainViewModel
 
         try
         {
+            // Its draft is written with those of the threads.
+            AgentStart?.Dispose();
             if (_editorService.AgentWorkspaceHost is { } workspace)
                 await workspace.ThreadSessions.DisposeAsync();
         }

@@ -146,7 +146,7 @@ internal sealed partial class AgentTabViewModel
         return ManageAsync(async ct =>
         {
             AgentQueuedMessage message = goesOn
-                ? new(_editor, provider.Descriptor, AgentStrings.UsageLimitContinue, IncludeSceneContext, [], [], null)
+                ? new(Editor, provider.Descriptor, AgentStrings.UsageLimitContinue, IncludeSceneContext, [], [], null)
                 : BuildRetryMessage(provider.Descriptor, asked);
             message.SendAt = sendAt;
             if (goesOn)

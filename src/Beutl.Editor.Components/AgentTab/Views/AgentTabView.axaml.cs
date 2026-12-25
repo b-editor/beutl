@@ -12,7 +12,7 @@ using Beutl.Editor.Components.Helpers;
 
 namespace Beutl.Editor.Components.AgentTab.Views;
 
-internal sealed partial class AgentTabView : UserControl
+internal sealed partial class AgentTabView : AgentComposerHost
 {
     private const double WideLayoutThreshold = 550;
     private bool _escapePressed;
@@ -34,8 +34,7 @@ internal sealed partial class AgentTabView : UserControl
         };
     }
 
-    internal void FocusComposer() => Composer.FocusPrompt();
-    internal void OpenModelPicker() => Composer.OpenModelPicker();
+    private protected override AgentComposerView ComposerView => Composer;
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

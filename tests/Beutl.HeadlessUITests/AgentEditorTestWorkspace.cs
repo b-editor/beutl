@@ -15,7 +15,7 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
     private readonly AgentHostEndpoint _endpoint;
     private readonly AgentRuntimeManager _runtime;
 
-    public AgentEditorTestWorkspace(string name)
+    public AgentEditorTestWorkspace(string name, Func<Task<string?>>? readLoginPath = null)
     {
         string home = Root = TestShell.NewWorkspace($"{name}-{Guid.NewGuid():N}");
         var config = new AiAgentConfig
@@ -25,7 +25,8 @@ internal sealed class AgentEditorTestWorkspace : IAsyncDisposable
             DefaultRuntimeProviderId = { Value = "codex" }
         };
         _endpoint = new AgentHostEndpoint(TestShell.Project, TestShell.Editor, config, home);
-        _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), new AgentBinaryLocator(probeVersions: false));
+        _runtime = new AgentRuntimeManager(Bridge, new AgentThreadStore(home), readLoginPath is null
+            ? new AgentBinaryLocator(probeVersions: false) : new AgentBinaryLocator(probeVersions: false) { ReadLoginPath = readLoginPath });
         Host = new BeutlAgentWorkspaceHost(_runtime, _endpoint, config, home);
         _previous = TestShell.Editor.AgentWorkspaceHost;
         TestShell.Editor.AgentWorkspaceHost = Host;

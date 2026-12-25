@@ -280,6 +280,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>Co mamy zmienić?</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Opisz film, który chcesz stworzyć</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>Oceń tę klatkę</value>
   </data>

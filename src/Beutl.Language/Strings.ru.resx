@@ -683,6 +683,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Проектов пока нет.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>Какое видео создадим?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Пустой проект</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Показать все</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Свернуть</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Формат проекта</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>На выбор агента</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>Агент подберёт размер, частоту кадров и длительность по вашему сообщению.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Добавить профиль</value>
   </data>

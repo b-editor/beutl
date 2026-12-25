@@ -116,6 +116,10 @@ public sealed partial class AiAgentConfig : ConfigurationBase
     [SyncScope(SettingSyncScope.NotSynced)]
     public IProperty<bool> EnableFilmCraftSkill { get; } = Property.CreateValue(false);
 
+    // Whether an agent was on this PC when Beutl last looked, which takes seconds. The start screen goes by it.
+    [SyncScope(SettingSyncScope.NotSynced)]
+    public IProperty<bool> HasAgent { get; } = Property.CreateValue(false);
+
     protected override void OnPropertyChanged(PropertyChangedEventArgs args)
     {
         base.OnPropertyChanged(args);

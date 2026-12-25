@@ -56,6 +56,10 @@ public sealed record AgentTurnRequest(Guid ThreadId, Guid TurnId, string Text, A
     // message started has taken it meanwhile, the turn completes without an event.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IsContinuation { get; init; }
+
+    // The project was made for this message, and nobody chose what its scene is like. The context says so (ProjectNote).
+    [JsonIgnore]
+    public bool LeavesFormatOpen { get; init; }
 }
 
 public interface IAgentRuntimeBridge : IAsyncDisposable

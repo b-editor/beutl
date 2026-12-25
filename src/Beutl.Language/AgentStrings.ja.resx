@@ -282,6 +282,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>何を編集しますか？</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>作りたい動画を書いてください</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>現在のフレームを確認</value>
   </data>

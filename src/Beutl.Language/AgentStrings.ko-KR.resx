@@ -126,6 +126,9 @@
   <data name="AutoDescription" xml:space="preserve"><value>지원되는 공급자는 일반 작업을 자동 승인하고 그 외에는 확인합니다.</value></data>
   <data name="FullAccessDescription" xml:space="preserve"><value>확인 없이 명령 실행과 편집을 허용합니다.</value></data>
   <data name="EmptyTitle" xml:space="preserve"><value>무엇을 편집할까요?</value></data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>만들고 싶은 동영상을 설명해 주세요</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve"><value>이 프레임 검토</value></data>
   <data name="StarterReviewFramePrompt" xml:space="preserve"><value>재생 위치의 프레임을 검토하고 구도를 개선할 방법을 제안해 주세요.</value></data>
   <data name="StarterSuggestCuts" xml:space="preserve"><value>컷 지점 찾기</value></data>

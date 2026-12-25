@@ -1,6 +1,7 @@
 <UserControl x:Class="Beutl.Views.EditorHostFallback"
              xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:agent="using:Beutl.Editor.Components.AgentTab.Views"
              xmlns:beutl="using:Beutl"
              xmlns:controls="using:Beutl.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -278,12 +279,61 @@
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="Grid.RowSpan" Value="2" />
         </Style>
-        <Style Selector="Grid#sheet">
+        <Style Selector="ScrollViewer#page">
             <Setter Property="Grid.Column" Value="1" />
             <Setter Property="Grid.RowSpan" Value="2" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled" />
         </Style>
         <Style Selector="WrapPanel#actions">
             <Setter Property="Orientation" Value="Vertical" />
+        </Style>
+        <Style Selector="TextBlock#projectsHeading">
+            <Setter Property="Text" Value="{x:Static lang:Strings.StartupProjects}" />
+        </Style>
+        <Style Selector="Grid#projectsHeader">
+            <Setter Property="Margin" Value="24,22,24,12" />
+        </Style>
+        <Style Selector="StackPanel#agentStart">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+
+        <!-- On a PC with an agent, the page is for what to make next: a composer in its middle, and a line of the projects
+             below it. It scrolls as a whole, and the rail's actions stand under the composer. -->
+        <Style Selector="Grid#startLayout.agent">
+            <Style Selector="^ DockPanel#rail, ^ Border#railDivider, ^ Panel#emptyHost">
+                <Setter Property="IsVisible" Value="False" />
+            </Style>
+            <Style Selector="^ ScrollViewer#page">
+                <Setter Property="Grid.Row" Value="0" />
+                <Setter Property="Grid.Column" Value="0" />
+                <Setter Property="Grid.RowSpan" Value="2" />
+                <Setter Property="Grid.ColumnSpan" Value="2" />
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            </Style>
+            <Style Selector="^ StackPanel#agentStart">
+                <Setter Property="IsVisible" Value="True" />
+            </Style>
+            <Style Selector="^ Grid#projects">
+                <Setter Property="Margin" Value="16,37,16,0" />
+            </Style>
+            <Style Selector="^ Grid#projectsHeader">
+                <Setter Property="Margin" Value="24,0,24,2" />
+                <Setter Property="MinHeight" Value="32" />
+            </Style>
+            <Style Selector="^ TextBlock#projectsHeading">
+                <Setter Property="FontSize" Value="16" />
+                <Setter Property="Text" Value="{x:Static lang:Strings.RecentProjects}" />
+            </Style>
+            <Style Selector="^ ListBox#recentList">
+                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            </Style>
+        </Style>
+        <Style Selector="TextBlock.format-heading">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.start-action">
+            <Setter Property="Height" Value="32" />
+            <Setter Property="Padding" Value="12,0" />
         </Style>
     </UserControl.Styles>
 
@@ -303,7 +353,7 @@
                     <Setter Property="Grid.RowSpan" Value="1" />
                     <Setter Property="Grid.ColumnSpan" Value="2" />
                 </Style>
-                <Style Selector="Grid#sheet">
+                <Style Selector="ScrollViewer#page">
                     <Setter Property="Grid.Row" Value="1" />
                     <Setter Property="Grid.Column" Value="0" />
                     <Setter Property="Grid.RowSpan" Value="1" />
@@ -318,10 +368,13 @@
                 <Style Selector="Grid#railFooter">
                     <Setter Property="IsVisible" Value="False" />
                 </Style>
+                <Style Selector="Grid#startLayout.agent Grid#projects">
+                    <Setter Property="Margin" Value="0,32,0,0" />
+                </Style>
             </ContainerQuery>
         </Border.Styles>
 
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
+        <Grid x:Name="startLayout" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
             <DockPanel x:Name="rail">
                 <Grid x:Name="railFooter"
                       Margin="26,0,16,16"
@@ -415,73 +468,176 @@
             </DockPanel>
             <Border x:Name="railDivider" Background="{DynamicResource DividerStrokeColorDefaultBrush}" />
 
-            <Grid x:Name="sheet" RowDefinitions="Auto,*">
-                <Grid Margin="24,22,24,12" ColumnDefinitions="*,Auto">
-                    <TextBlock VerticalAlignment="Center"
-                               Text="{x:Static lang:Strings.StartupProjects}"
-                               TextTrimming="CharacterEllipsis"
-                               Theme="{StaticResource SubtitleTextBlockStyle}" />
-                    <TabStrip x:Name="layoutTabs"
-                              Grid.Column="1"
-                              Margin="12,0,0,0"
-                              Theme="{DynamicResource SegmentedTabStrip}">
-                        <TabStripItem AutomationProperties.Name="{x:Static lang:Strings.GridView}" ToolTip.Tip="{x:Static lang:Strings.GridView}">
-                            <icons:FluentIcon FontSize="16" Icon="Grid" />
-                        </TabStripItem>
-                        <TabStripItem AutomationProperties.Name="{x:Static lang:Strings.ListView}" ToolTip.Tip="{x:Static lang:Strings.ListView}">
-                            <icons:FluentIcon FontSize="16" Icon="TextBulletList" />
-                        </TabStripItem>
-                    </TabStrip>
-                </Grid>
-
-                <ListBox x:Name="recentList" Grid.Row="1" controls:UiMotion.Slides="False">
-                    <ListBox.Styles>
-                        <!-- The rows and tiles after a project that goes move up to close the gap instead of jumping. -->
-                        <Style Selector="ListBoxItem">
-                            <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                            <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
-                            <Setter Property="ContextFlyout">
-                                <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
-                                    <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" Text="{CompiledBinding OpenLabel}" />
-                                    <ui:FAMenuFlyoutItem Click="RenameRecentProject_Click"
-                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
-                                                         Text="{x:Static lang:Strings.RenameMenu}" />
-                                    <ui:FAMenuFlyoutItem Click="ShowRecentItemInFileManager_Click"
-                                                         IsVisible="{CompiledBinding !IsRemoteOnly}"
-                                                         Text="{x:Static local:EditorHostFallback.FileManagerMenuHeader}" />
-                                    <ui:FAMenuFlyoutItem Click="DeleteRecentItem_Click" IsVisible="{CompiledBinding !IsRemoteOnly}"
-                                                         Text="{x:Static lang:Strings.Remove}" />
-                                    <ui:FAMenuFlyoutSeparator />
-                                    <ui:FAMenuFlyoutItem Click="DeleteRecentProjectFromDisk_Click"
-                                                         IsVisible="{CompiledBinding !IsRemoteOnly}" Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
-                                    <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
-                                                         IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                                         Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
-                                </ui:FAMenuFlyout>
-                            </Setter>
-                        </Style>
-                    </ListBox.Styles>
-                </ListBox>
-
-                <!-- Stands where the first frame will go. -->
-                <local:WideFramePanel x:Name="emptyState"
-                                      Grid.Row="1"
-                                      MaxWidth="360"
-                                      Margin="24,8,24,24"
-                                      HorizontalAlignment="Left"
-                                      VerticalAlignment="Top"
-                                      controls:RevealMotion.Mode="Fade"
-                                      IsVisible="{Binding !#recentList.ItemCount}">
-                    <ContentControl CornerRadius="{DynamicResource ControlCornerRadius}" Theme="{StaticResource ViewfinderTheme}">
-                        <TextBlock Margin="32,0"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                   Text="{x:Static lang:Strings.RecentProjectsEmpty}"
+            <ScrollViewer x:Name="page" HorizontalScrollBarVisibility="Disabled">
+                <Grid RowDefinitions="Auto,*">
+                    <!-- The composer has room of its own around its card, 10 at the sides and below it and 4 above it. It and the
+                         picker get view models of their own (BindAgentStart), and have none until then. -->
+                    <StackPanel x:Name="agentStart" Margin="14,72,14,0">
+                        <TextBlock HorizontalAlignment="Center"
+                                   Text="{x:Static lang:Strings.StartScreen_Title}"
                                    TextAlignment="Center"
-                                   TextWrapping="Wrap" />
-                    </ContentControl>
-                </local:WideFramePanel>
-            </Grid>
+                                   TextWrapping="Wrap"
+                                   Theme="{StaticResource TitleTextBlockStyle}" />
+                        <agent:AgentStartComposerView x:Name="agentComposer" MaxWidth="760" Margin="0,16,0,6" DataContext="{x:Null}">
+                            <agent:AgentStartComposerView.ProjectFormat>
+                                <ComboBox x:Name="formatPicker"
+                                          x:CompileBindings="True"
+                                          x:DataType="vm:AgentStartViewModel"
+                                          Height="28"
+                                          DataContext="{x:Null}"
+                                          MinWidth="0"
+                                          MinHeight="28"
+                                          Padding="5,0,0,0"
+                                          VerticalContentAlignment="Center"
+                                          AutomationProperties.Name="{x:Static lang:Strings.StartScreen_Format}"
+                                          ItemsSource="{Binding Formats.Value}"
+                                          SelectedItem="{Binding Format.Value}"
+                                          SelectionChanged="OnFormatChanged"
+                                          Theme="{StaticResource LiteComboBoxStyle}"
+                                          ToolTip.Tip="{Binding Format.Value.Description}">
+                                    <ComboBox.Styles>
+                                        <Style Selector="ComboBoxItem">
+                                            <Setter Property="IsEnabled" Value="{ReflectionBinding !IsHeading}" />
+                                        </Style>
+                                    </ComboBox.Styles>
+                                    <ComboBox.SelectionBoxItemTemplate>
+                                        <DataTemplate x:DataType="vm:ProjectFormatChoice">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <icons:FluentIcon FontSize="15"
+                                                                  VerticalAlignment="Center"
+                                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                  Icon="Resize" />
+                                                <TextBlock VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Text="{Binding Name}"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ComboBox.SelectionBoxItemTemplate>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ProjectFormatChoice">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                                                <TextBlock Classes.format-heading="{Binding IsHeading}" Text="{Binding Name}" />
+                                                <TextBlock Grid.Column="1"
+                                                           VerticalAlignment="Center"
+                                                           FontSize="12"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                           Text="{Binding FrameSize}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </agent:AgentStartComposerView.ProjectFormat>
+                        </agent:AgentStartComposerView>
+                        <WrapPanel HorizontalAlignment="Center"
+                                   ItemSpacing="8"
+                                   ItemsAlignment="Center"
+                                   LineSpacing="8">
+                            <Button x:Name="blankProjectButton" Classes="start-action" Click="CreateNewProject_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon FontSize="16" Icon="Add" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.StartScreen_BlankProject}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="start-action" Click="OpenProject_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon FontSize="16" Icon="FolderOpen" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Open}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="start-action" Click="CloneRepository_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon FontSize="16" Icon="ArrowDownload" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.HostedGit_Clone}" />
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="start-action" Click="StartTutorial_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <icons:FluentIcon FontSize="16" Icon="QuestionCircle" />
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Static lang:Strings.Tutorials}" />
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <Grid x:Name="projects" Grid.Row="1" RowDefinitions="Auto,*">
+                        <Grid x:Name="projectsHeader" ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock x:Name="projectsHeading"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Theme="{StaticResource SubtitleTextBlockStyle}" />
+                            <Button x:Name="showAllButton"
+                                    Grid.Column="2"
+                                    Margin="8,0,-8,0"
+                                    Padding="8,4"
+                                    VerticalAlignment="Center"
+                                    Click="ShowAllProjects_Click"
+                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                    Theme="{StaticResource TransparentButton}" />
+                            <TabStrip x:Name="layoutTabs"
+                                      Grid.Column="1"
+                                      Margin="12,0,0,0"
+                                      Theme="{DynamicResource SegmentedTabStrip}">
+                                <TabStripItem AutomationProperties.Name="{x:Static lang:Strings.GridView}" ToolTip.Tip="{x:Static lang:Strings.GridView}">
+                                    <icons:FluentIcon FontSize="16" Icon="Grid" />
+                                </TabStripItem>
+                                <TabStripItem AutomationProperties.Name="{x:Static lang:Strings.ListView}" ToolTip.Tip="{x:Static lang:Strings.ListView}">
+                                    <icons:FluentIcon FontSize="16" Icon="TextBulletList" />
+                                </TabStripItem>
+                            </TabStrip>
+                        </Grid>
+
+                        <ListBox x:Name="recentList" Grid.Row="1" controls:UiMotion.Slides="False">
+                            <ListBox.Styles>
+                                <!-- The rows and tiles after a project that goes move up to close the gap instead of jumping. -->
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="AutomationProperties.Name" Value="{ReflectionBinding Name}" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="controls:ImplicitMotion.AnimatesOffset" Value="True" />
+                                    <Setter Property="ContextFlyout">
+                                        <ui:FAMenuFlyout x:DataType="vm:RecentProjectItem">
+                                            <ui:FAMenuFlyoutItem Click="OpenRecentItem_Click" Text="{CompiledBinding OpenLabel}" />
+                                            <ui:FAMenuFlyoutItem Click="RenameRecentProject_Click"
+                                                                 IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                                 Text="{x:Static lang:Strings.RenameMenu}" />
+                                            <ui:FAMenuFlyoutItem Click="ShowRecentItemInFileManager_Click"
+                                                                 IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                                 Text="{x:Static local:EditorHostFallback.FileManagerMenuHeader}" />
+                                            <ui:FAMenuFlyoutItem Click="DeleteRecentItem_Click" IsVisible="{CompiledBinding !IsRemoteOnly}"
+                                                                 Text="{x:Static lang:Strings.Remove}" />
+                                            <ui:FAMenuFlyoutSeparator />
+                                            <ui:FAMenuFlyoutItem Click="DeleteRecentProjectFromDisk_Click"
+                                                                 IsVisible="{CompiledBinding !IsRemoteOnly}" Text="{x:Static lang:Strings.DeleteFromDiskMenu}" />
+                                            <ui:FAMenuFlyoutItem Click="DeleteHostedRepository_Click"
+                                                                 IsVisible="{CompiledBinding RepositoryLabel.Value, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                                                 Text="{x:Static lang:Strings.HostedGit_DeleteRepositoryMenu}" />
+                                        </ui:FAMenuFlyout>
+                                    </Setter>
+                                </Style>
+                            </ListBox.Styles>
+                        </ListBox>
+
+                        <!-- Stands where the first frame will go. -->
+                        <Panel x:Name="emptyHost" Grid.Row="1">
+                            <local:WideFramePanel x:Name="emptyState"
+                                                  MaxWidth="360"
+                                                  Margin="24,8,24,24"
+                                                  HorizontalAlignment="Left"
+                                                  VerticalAlignment="Top"
+                                                  controls:RevealMotion.Mode="Fade"
+                                                  IsVisible="{Binding !#recentList.ItemCount}">
+                                <ContentControl CornerRadius="{DynamicResource ControlCornerRadius}" Theme="{StaticResource ViewfinderTheme}">
+                                    <TextBlock Margin="32,0"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               Text="{x:Static lang:Strings.RecentProjectsEmpty}"
+                                               TextAlignment="Center"
+                                               TextWrapping="Wrap" />
+                                </ContentControl>
+                            </local:WideFramePanel>
+                        </Panel>
+                    </Grid>
+                </Grid>
+            </ScrollViewer>
         </Grid>
     </Border>
 </UserControl>

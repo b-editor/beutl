@@ -629,6 +629,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>打开过的项目会显示在这里。</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>要制作什么视频？</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>空白项目</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>全部显示</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>收起</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>项目格式</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>由代理决定</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>代理会根据你的消息决定画面尺寸、帧率和时长。</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>添加配置文件</value>
   </data>

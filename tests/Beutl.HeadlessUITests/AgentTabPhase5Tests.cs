@@ -912,7 +912,7 @@ public sealed class AgentTabPhase5Tests
         HeadlessCapture.SaveIfRequested(control, string.Empty, name);
     }
 
-    private static string WriteCli(string directory, string name, string version, bool authenticated = true)
+    internal static string WriteCli(string directory, string name, string version, bool authenticated = true)
     {
         string path = Path.Combine(directory, OperatingSystem.IsWindows() ? name + ".cmd" : name);
         int authResult = authenticated ? 0 : 1;

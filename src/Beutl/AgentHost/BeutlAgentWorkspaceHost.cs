@@ -32,11 +32,15 @@ internal sealed partial class BeutlAgentWorkspaceHost(
     AgentRuntimeManager runtime, AgentHostEndpoint endpoint, AiAgentConfig config, string beutlHome,
     Func<SettingsDialogViewModel>? createDialog = null, IAgentNotificationSoundPlayer? soundPlayer = null) : IAgentWorkspaceHost
 {
+    private const string NewProjectNote = "Beutl made this project for this message, and nobody chose its format: set the "
+        + "scene's frame size, frame rate and duration to what the request needs.";
+
     private static readonly ILogger s_logger = Log.CreateLogger<BeutlAgentWorkspaceHost>();
     private readonly AgentAttachmentStore _attachmentStore = new(beutlHome);
     public AgentRuntimeManager Runtime => runtime;
     public AgentThreadSessionHub ThreadSessions { get; } = new(beutlHome, soundPlayer);
     public IProperty<bool> FollowLiveMcpEdits => config.FollowLiveMcpEdits;
+    public IProperty<bool> HasAgent => config.HasAgent;
     public string DefaultProviderId => config.DefaultRuntimeProviderId.Value?.Trim() ?? "";
     public string? DefaultModel => string.IsNullOrWhiteSpace(config.DefaultModel.Value) ? null : config.DefaultModel.Value.Trim();
     public string? DefaultReasoningEffort => string.IsNullOrWhiteSpace(config.DefaultReasoningEffort.Value)
@@ -209,7 +213,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
             DispatcherPriority.Normal, cancellationToken);
         return request with
         {
-            Context = context,
+            Context = request.LeavesFormatOpen ? context with { ProjectNote = NewProjectNote } : context,
             BundledSkills = ResolveBundledSkills(request.Text, OptionalSkillGroups)
         };
     }

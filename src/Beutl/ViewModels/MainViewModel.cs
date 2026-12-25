@@ -162,6 +162,11 @@ public sealed partial class MainViewModel : BasePageViewModel
             sweepInterval: ProjectIdleUnloader.DefaultSweepInterval);
         ProjectList = new ProjectListViewModel(_projectService, Configuration.ViewConfig, MenuBar, this);
         _editorService.IsProjectListExpanded = ProjectList.IsExpanded;
+        if (app.OffersAgentStart)
+        {
+            AgentStart = new AgentStartViewModel(agentWorkspaceHost, beutlHome, _projectService, _editorService,
+                _versionControl, Configuration, ProjectTemplateLibrary.CreateDefault());
+        }
 
         app.AddWindow(this);
     }
@@ -183,6 +188,9 @@ public sealed partial class MainViewModel : BasePageViewModel
     public EditorHostViewModel EditorHost { get; }
 
     public ProjectListViewModel ProjectList { get; }
+
+    // Tests give their own, with an agent that a script stands in for.
+    internal AgentStartViewModel? AgentStart { get; set; }
 
     // Exposed so views bound to this composition root (MainView, MacWindow) can read the
     // injected singletons via their DataContext.

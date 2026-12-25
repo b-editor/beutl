@@ -116,7 +116,7 @@ public partial class TutorialOverlay : UserControl
         }
     }
 
-    private Control? ResolveTargetElement(TargetElementDefinition definition, TopLevel topLevel)
+    internal static Control? ResolveTargetElement(TargetElementDefinition definition, TopLevel topLevel)
     {
         if (definition.ElementResolver != null)
         {
@@ -130,9 +130,10 @@ public partial class TutorialOverlay : UserControl
 
         if (definition.ElementName != null)
         {
+            // Several views can have an element of that name, and one that is hidden is no use.
             return topLevel.GetVisualDescendants()
                 .OfType<Control>()
-                .FirstOrDefault(c => c.Name == definition.ElementName);
+                .FirstOrDefault(c => c.Name == definition.ElementName && c.IsEffectivelyVisible);
         }
 
         return null;

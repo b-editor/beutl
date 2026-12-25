@@ -15,6 +15,13 @@ internal sealed partial class AgentComposerView : UserControl
 {
     private const double CompactPermissionThreshold = 330;
     private const double CompactPermissionThresholdWithScene = 420;
+    // The gap between the card and what opens above or below it.
+    private const double PopupGap = 6;
+
+    // What stands in for the scene on the start screen: the format of the project that the message makes.
+    public static readonly StyledProperty<Control?> ProjectFormatProperty =
+        AvaloniaProperty.Register<AgentComposerView, Control?>(nameof(ProjectFormat));
+
     private AgentTabViewModel? _viewModel;
 
     public AgentComposerView()
@@ -32,6 +39,12 @@ internal sealed partial class AgentComposerView : UserControl
         ComposerCard.AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         ComposerCard.AddHandler(DragDrop.DropEvent, OnDrop);
         AgentViewModelTracker.Track<AgentTabViewModel>(this, AttachViewModel);
+    }
+
+    public Control? ProjectFormat
+    {
+        get => GetValue(ProjectFormatProperty);
+        set => SetValue(ProjectFormatProperty, value);
     }
 
     public bool FocusPrompt()
@@ -184,14 +197,25 @@ internal sealed partial class AgentComposerView : UserControl
 
     private void OnModelPickerOpening(object? sender, EventArgs e)
     {
+        (bool above, double height) = FindPopupRoom();
         if (sender is Flyout flyout && ModelButton.TranslatePoint(default, ComposerCard) is { } anchor)
         {
-            flyout.VerticalOffset = -anchor.Y - 6;
+            flyout.Placement = above ? PlacementMode.TopEdgeAlignedRight : PlacementMode.BottomEdgeAlignedRight;
+            flyout.VerticalOffset = above ? -anchor.Y - PopupGap
+                : ComposerCard.Bounds.Height - anchor.Y - ModelButton.Bounds.Height + PopupGap;
             flyout.HorizontalOffset = ComposerCard.Bounds.Width - anchor.X - ModelButton.Bounds.Width;
         }
-        var top = TopLevel.GetTopLevel(this);
-        double height = top is null ? 380 : ComposerCard.TranslatePoint(default, top)?.Y ?? top.Bounds.Height;
         ModelPicker.Resize(ComposerCard.Bounds.Width, height);
+    }
+
+    // The side of the card with more room for what opens beside it, and how much. The tab has the composer at its bottom, and
+    // the start screen in the upper half.
+    private (bool Above, double Height) FindPopupRoom()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top || ComposerCard.TranslatePoint(default, top) is not { } card)
+            return (true, 380);
+        double below = top.Bounds.Height - card.Y - ComposerCard.Bounds.Height;
+        return card.Y >= below ? (true, card.Y) : (false, below);
     }
 
     private async void OnModelPickerOpened(object? sender, EventArgs e)

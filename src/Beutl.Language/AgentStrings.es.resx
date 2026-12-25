@@ -126,6 +126,9 @@
   <data name="AutoDescription" xml:space="preserve"><value>Los proveedores compatibles aprueban acciones habituales; otros preguntan.</value></data>
   <data name="FullAccessDescription" xml:space="preserve"><value>Permite comandos y ediciones sin confirmación.</value></data>
   <data name="EmptyTitle" xml:space="preserve"><value>¿Qué quieres editar?</value></data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Describe el vídeo que quieres crear</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve"><value>Revisar este fotograma</value></data>
   <data name="StarterReviewFramePrompt" xml:space="preserve"><value>Revisa el fotograma en la posición del cabezal de reproducción y sugiere mejoras en la composición.</value></data>
   <data name="StarterSuggestCuts" xml:space="preserve"><value>Buscar puntos de corte</value></data>

@@ -683,6 +683,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Henüz proje yok.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>Nasıl bir video yapalım?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Boş proje</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Tümünü göster</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Daha az göster</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Proje biçimi</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>Ajan karar versin</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>Ajan; boyutu, kare hızını ve süreyi mesajınıza göre belirler.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Profil ekle</value>
   </data>

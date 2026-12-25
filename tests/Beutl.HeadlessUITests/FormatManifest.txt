@@ -55,7 +55,7 @@ Beutl.Utilities
 
 [Beutl.Configuration]:AiAgentConfig
   sealed
-  keys: AgentId, ClaudeCodeExecutablePath, CodexExecutablePath, ComposerSendKey, CustomRuntimeProvidersJson, DefaultModel, DefaultPermissionMode, DefaultReasoningEffort, DefaultRuntimeProviderId, EnableFilmCraftSkill, EnableNotificationSound, EnableNotifications, FollowLiveMcpEdits, InstallMcp, InstallScope, InstallSkills, InstallSubagents, McpConfigFileName, McpServersPropertyName, ProjectRoot, SkillsDirectory, StdioArguments, StdioCommand, SteerOnSend, SubagentsDirectory, SuggestNextMessage
+  keys: AgentId, ClaudeCodeExecutablePath, CodexExecutablePath, ComposerSendKey, CustomRuntimeProvidersJson, DefaultModel, DefaultPermissionMode, DefaultReasoningEffort, DefaultRuntimeProviderId, EnableFilmCraftSkill, EnableNotificationSound, EnableNotifications, FollowLiveMcpEdits, HasAgent, InstallMcp, InstallScope, InstallSkills, InstallSubagents, McpConfigFileName, McpServersPropertyName, ProjectRoot, SkillsDirectory, StdioArguments, StdioCommand, SteerOnSend, SubagentsDirectory, SuggestNextMessage
 [Beutl.Configuration]:ConfigurationBase
   abstract
 [Beutl.Configuration]:EditorConfig

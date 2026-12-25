@@ -280,6 +280,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>Chúng ta sẽ chỉnh sửa gì?</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Mô tả video bạn muốn làm</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>Xem lại khung hình này</value>
   </data>

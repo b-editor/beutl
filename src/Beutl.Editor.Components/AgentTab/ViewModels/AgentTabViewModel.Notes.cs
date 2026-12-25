@@ -88,7 +88,7 @@ internal sealed partial class AgentTabViewModel
         UpdateReviewSession();
     }
 
-    private AgentReviewSession? ReviewSession => _editor.GetService(typeof(AgentReviewSession)) as AgentReviewSession;
+    private AgentReviewSession? ReviewSession => _editor?.GetService(typeof(AgentReviewSession)) as AgentReviewSession;
 
     private void UpdateReviewSession(AgentTabViewModel? closing = null) => ReviewSession?.Update(closing);
 

@@ -60,6 +60,11 @@ internal sealed partial class AgentTabViewModel
             _detectedProviders = probes.Select(probe =>
                 new AgentProviderChoice(probe.Provider, probe.IsAvailable, probe.CliVersion,
                     AgentDiagnosticClassifier.FromProbe(probe))).ToArray();
+            bool hasAgent = _detectedProviders.Any(provider => provider.IsAvailable);
+            // Without an agent the start screen loses its composer, unless there is a message in it. A notice then says what is
+            // missing.
+            if (hasAgent || !StartsProject || !HasPromptContent)
+                _host.HasAgent.Value = hasAgent;
             ResetModelCatalogs(providers.Zip(models));
             // Only a preset whose command was found is worth showing; the rest wait in the settings page.
             SetupProviders = setupCandidates

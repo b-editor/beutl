@@ -15,7 +15,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 {
     private static readonly ILogger s_logger = Log.CreateLogger<AgentTabViewModel>();
     private readonly IAgentWorkspaceHost _host;
-    private readonly IEditorContext _editor;
+    // Null on the start screen (_startProject).
+    private readonly IEditorContext? _editor;
     private readonly string _projectPath;
     private readonly AgentProjectThreadSessions _sessions;
     private readonly CancellationTokenSource _lifetime = new();
@@ -36,14 +37,30 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
     private bool _disposed;
 
     public AgentTabViewModel(IAgentWorkspaceHost host, IEditorContext editor, string projectPath)
+        : this(host, editor, projectPath, null)
+    {
+    }
+
+    // The composer of the start screen, where no project is open. Its draft belongs to draftFolder, and what it sends goes to
+    // startProject.
+    public AgentTabViewModel(
+        IAgentWorkspaceHost host, string draftFolder, Func<AgentProjectStart, CancellationToken, Task<bool>> startProject)
+        : this(host, null, draftFolder, startProject)
+    {
+    }
+
+    private AgentTabViewModel(IAgentWorkspaceHost host, IEditorContext? editor, string projectPath,
+        Func<AgentProjectStart, CancellationToken, Task<bool>>? startProject)
     {
         _host = host;
         _editor = editor;
+        _startProject = startProject;
         _sessions = host.ThreadSessions.ForProject(projectPath);
-        _sessions.AttachEditor(editor);
+        if (editor is not null)
+            _sessions.AttachEditor(editor);
         _projectPath = _sessions.ProjectPath;
         _permissionMode = PermissionModes.First(item => item.Mode == host.DefaultPermissionMode);
-        var scene = editor.Object as Scene;
+        var scene = editor?.Object as Scene;
         _sceneName = scene?.Name.Value;
         scene?.Name.GetObservable().Subscribe(name => Post(() =>
         {
@@ -116,9 +133,13 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         get;
         private set
         {
+            var previous = field;
             if (!Set(ref field, value))
                 return;
+            // Another provider has a sign-in of its own.
+            (_signInCheck, _signInDiagnostic) = (null, null);
             Notify(
+                nameof(IsLookingForAgents),
                 nameof(CanSend),
                 nameof(CanRegenerateTitle),
                 nameof(ProviderName),
@@ -127,8 +148,9 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             UpdateDiagnostic();
             ResetComposerSuggestions();
             UpdateUsage();
-            if (HasPromptContent)
-                _ = RequestUsageLimitsAsync();
+            // On the start screen the first one is found after a draft came back, and maybe after the user wrote more.
+            if (HasPromptContent && (previous is not null || _hasWritten))
+                PrepareToSend();
         }
     }
 
@@ -168,6 +190,13 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     public Task InitializeAsync() => _initialization ??= ManageAsync(async ct =>
     {
+        // The start screen has no threads, and does not wait for the agents (LookForAgentsAsync).
+        if (StartsProject)
+        {
+            await LoadThreadAsync(null, ct);
+            return;
+        }
+
         var probe = RefreshProvidersAsync();
         var list = _host.Runtime.ListThreadsAsync(_projectPath, ct);
         await Task.WhenAll(probe, list);
@@ -402,7 +431,10 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
 
     private void ReplaceThread(AgentThreadMetadata thread) => _sessions.PublishMetadata(thread);
 
-    public object? GetService(Type serviceType) => _editor.GetService(serviceType);
+    // For what a thread shows and does, and only a project has threads.
+    private IEditorContext Editor => _editor ?? throw new InvalidOperationException("No project is open.");
+
+    public object? GetService(Type serviceType) => _editor?.GetService(serviceType);
 
     public void ReadFromJson(JsonObject json)
     {
@@ -468,7 +500,8 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
         _sessions.ActivityNotified -= OnActivityNotified;
         _sessions.DraftChanged -= OnDraftChanged;
         _sessions.FlushingDrafts -= FlushDraft;
-        _sessions.DetachEditor(_editor);
+        if (_editor is not null)
+            _sessions.DetachEditor(_editor);
         CancelDraftSync();
         CancelThreadBodySearch();
         _lifetime.Cancel();

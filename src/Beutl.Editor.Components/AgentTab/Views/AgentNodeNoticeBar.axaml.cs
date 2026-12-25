@@ -9,7 +9,7 @@ internal sealed partial class AgentNodeNoticeBar : UserControl
 {
     public AgentNodeNoticeBar() => InitializeComponent();
 
-    private AgentTabViewModel? ViewModel => this.FindAncestorOfType<AgentTabView>()?.DataContext as AgentTabViewModel;
+    private AgentTabViewModel? ViewModel => this.FindAncestorOfType<AgentComposerHost>()?.ViewModel;
 
     private void OnClose(object? sender, RoutedEventArgs e) => ViewModel?.CloseNodeNotice();
 

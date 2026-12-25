@@ -17,6 +17,8 @@ internal interface IAgentWorkspaceHost
     AgentRuntimeManager Runtime { get; }
     AgentThreadSessionHub ThreadSessions { get; }
     IProperty<bool> FollowLiveMcpEdits { get; }
+    // Whether an agent was on this PC at the last look, by which the start screen has a composer or not.
+    IProperty<bool> HasAgent { get; }
     string DefaultProviderId { get; }
     AgentPermissionMode DefaultPermissionMode { get; }
     string? DefaultModel { get; }

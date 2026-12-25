@@ -683,6 +683,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>Chưa có dự án nào.</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>Chúng ta sẽ làm video gì?</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>Dự án trống</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>Hiện tất cả</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>Thu gọn</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>Định dạng dự án</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>Để tác nhân quyết định</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>Tác nhân sẽ chọn kích thước, tốc độ khung hình và thời lượng theo tin nhắn của bạn.</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>Thêm hồ sơ</value>
   </data>

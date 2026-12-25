@@ -35,7 +35,12 @@ public static class WelcomeTutorial
                     Id = "welcome-create",
                     Title = TutorialStrings.Tutorial_Welcome_Create_Title,
                     Content = TutorialStrings.Tutorial_Welcome_Create_Content,
-                    TargetElements = [new TargetElementDefinition { ElementName = "createNewButton", IsPrimary = true }],
+                    // The start screen has the second one instead of the first on a PC with an agent.
+                    TargetElements =
+                    [
+                        new TargetElementDefinition { ElementName = "createNewButton", IsPrimary = true },
+                        new TargetElementDefinition { ElementName = "blankProjectButton" },
+                    ],
                     PreferredPlacement = TutorialStepPlacement.Bottom,
                 },
             ]

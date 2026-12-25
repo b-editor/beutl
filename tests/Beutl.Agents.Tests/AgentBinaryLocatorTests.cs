@@ -38,6 +38,37 @@ public sealed class AgentBinaryLocatorTests
         }
     }
 
+    [Test]
+    public void TheUsualPlacesAreSearchedWithoutAskingAShell()
+    {
+        var home = Directory.CreateTempSubdirectory("beutl-agent-home-");
+        try
+        {
+            string command = $"beutl-test-agent-{Guid.NewGuid():N}";
+            var locator = new AgentBinaryLocator
+            {
+                HomeDirectory = home.FullName,
+                ReadLoginPath = () => throw new InvalidOperationException("A shell was asked."),
+            };
+            var provider = AgentProviderDescriptor.ClaudeCode with { Command = command };
+
+            bool before = locator.IsInUsualPlace(provider);
+            WriteExecutable(Path.Combine(home.FullName, ".local", "bin"), command);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(before, Is.False);
+                Assert.That(locator.IsInUsualPlace(provider), Is.True);
+                Assert.That(locator.IsInUsualPlace(provider with { Environment = new Dictionary<string, string> { ["PATH"] = home.FullName } }),
+                    Is.False, "A PATH in the provider's settings is searched instead.");
+            });
+        }
+        finally
+        {
+            home.Delete(recursive: true);
+        }
+    }
+
     // "Check again" reads the login shell's PATH again, so a CLI installed since it was read is found.
     [Test]
     [Platform(Exclude = "Win")]

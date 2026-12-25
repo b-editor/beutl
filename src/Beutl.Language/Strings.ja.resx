@@ -678,6 +678,27 @@
   <data name="RecentProjectsEmpty" xml:space="preserve">
     <value>プロジェクトはまだありません。</value>
   </data>
+  <data name="StartScreen_Title" xml:space="preserve">
+    <value>どんな動画を作りますか？</value>
+  </data>
+  <data name="StartScreen_BlankProject" xml:space="preserve">
+    <value>空のプロジェクト</value>
+  </data>
+  <data name="StartScreen_ShowAllProjects" xml:space="preserve">
+    <value>すべて表示</value>
+  </data>
+  <data name="StartScreen_ShowFewerProjects" xml:space="preserve">
+    <value>折りたたむ</value>
+  </data>
+  <data name="StartScreen_Format" xml:space="preserve">
+    <value>プロジェクトの形式</value>
+  </data>
+  <data name="StartScreen_OpenFormat" xml:space="preserve">
+    <value>サイズはおまかせ</value>
+  </data>
+  <data name="StartScreen_OpenFormat_Description" xml:space="preserve">
+    <value>サイズ、フレームレート、長さは、指示に合わせてエージェントが決めます。</value>
+  </data>
   <data name="AddOutputProfile" xml:space="preserve">
     <value>プロファイルを追加</value>
   </data>

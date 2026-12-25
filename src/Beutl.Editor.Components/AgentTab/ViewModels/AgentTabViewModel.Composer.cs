@@ -20,10 +20,17 @@ internal sealed partial class AgentTabViewModel
         get;
         set
         {
-            if (Set(ref field, value))
-                MarkDraftChanged();
+            if (!Set(ref field, value))
+                return;
+            Notify(nameof(ShowsSceneContext));
+            MarkDraftChanged();
         }
     } = true;
+
+    public bool ShowsSceneContext => IncludeSceneContext && !StartsProject;
+
+    // Whether the user wrote something here, instead of a draft that came back.
+    private bool _hasWritten;
 
     public string? Prompt
     {
@@ -35,8 +42,8 @@ internal sealed partial class AgentTabViewModel
             // Not for a draft that comes back as the tab opens, for which no CLI should start.
             if (!_restoringDraft && !string.IsNullOrWhiteSpace(value))
             {
-                _ = PrepareNodeAsync();
-                _ = RequestUsageLimitsAsync();
+                _hasWritten = true;
+                PrepareToSend();
             }
             if (!_recallingPrompt)
             {
@@ -47,7 +54,8 @@ internal sealed partial class AgentTabViewModel
         }
     }
 
-    public string PromptPlaceholder => HasNotes ? AgentStrings.ReviewNotesPrompt : IsRunning ? AgentStrings.RunningPrompt
+    public string PromptPlaceholder => StartsProject ? AgentStrings.StartPrompt
+        : HasNotes ? AgentStrings.ReviewNotesPrompt : IsRunning ? AgentStrings.RunningPrompt
         : PredictedMessage ?? AgentStrings.Prompt;
 
     // What the agent expects the user to write next, for as long as nothing is written. Tab takes it over.
@@ -58,11 +66,11 @@ internal sealed partial class AgentTabViewModel
     public bool CanStop => _controller is { IsRunning: true, IsStopping: false };
     public AgentComposerSendKey ComposerSendKey => _host.ComposerSendKey;
     private bool HasPromptContent => !string.IsNullOrWhiteSpace(Prompt) || HasNotes || _attachments.Any(item => item.IsPastedText);
-    private bool HasContextCommand => ContextCommand(Prompt) is not null;
+    private bool HasContextCommand => !StartsProject && ContextCommand(Prompt) is not null;
     private bool CanSubmitPrompt => CanManage && ShowComposer && (_controller?.CanSubmit ?? true)
-        && (HasContextCommand ? CanManageContext : SelectedProvider?.IsAvailable == true && HasPromptContent);
+        && (HasContextCommand ? CanManageContext : (IsLookingForAgents || SelectedProvider?.IsAvailable == true) && HasPromptContent);
     private bool SendSteers => IsRunning && _host.SteerOnSend;
-    public bool CanSend => CanSubmitPrompt && (!SendSteers || CanPromoteQueuedMessage);
+    public bool CanSend => CanSubmitPrompt && (!SendSteers || CanPromoteQueuedMessage) && !NeedsSignIn;
     private bool CanSendAlternate => IsRunning && CanSubmitPrompt && (SendSteers || CanPromoteQueuedMessage);
     public bool ShowSendButton => !IsRunning || HasPromptContent;
     public string SendLabel => SendSteers ? AgentStrings.SteerNow : IsRunning ? AgentStrings.QueueMessage : AgentStrings.Send;
@@ -124,7 +132,7 @@ internal sealed partial class AgentTabViewModel
 
     private async Task CaptureFrameIntoDraftAsync(CancellationToken ct)
     {
-        var file = await _host.CaptureFrameAsync(_editor, ct);
+        var file = await _host.CaptureFrameAsync(Editor, ct);
         await AddAttachmentAsync(file, ct);
     }
 
@@ -221,18 +229,24 @@ internal sealed partial class AgentTabViewModel
 
     private async Task SubmitAsync(bool steer, DateTimeOffset? sendAt = null)
     {
-        if (ContextCommand(Prompt) is { } command)
+        if (HasContextCommand && ContextCommand(Prompt) is { } command)
         {
             Prompt = null;
             await (command == "/compact" ? CompactContextAsync() : ClearContextAsync());
             return;
         }
-        if (SelectedProvider is not { } selected)
-            return;
 
         AgentReviewNote[]? notes = HasNotes ? [.. _notes.Select(item => item.Note)] : null;
         string text = Prompt?.Trim() is { Length: > 0 } prompt ? prompt
             : notes is not null ? AgentReviewNoteItem.TextOf(notes.Length) : AgentStrings.PastedText;
+        if (StartsProject)
+        {
+            await StartProjectAsync(text, sendAt);
+            return;
+        }
+        if (SelectedProvider is not { } selected)
+            return;
+
         Guid? originalThreadId = _selectedThread?.Id;
         var originalController = _controller;
         var snapshots = _attachments.Select(attachment => attachment.Snapshot()).ToList();
@@ -311,6 +325,14 @@ internal sealed partial class AgentTabViewModel
     }
 
     public Task StopAsync() => _controller?.StopAsync() ?? Task.CompletedTask;
+
+    // What a message needs is downloaded and asked for while the user writes it.
+    private void PrepareToSend()
+    {
+        _ = PrepareNodeAsync();
+        _ = RequestUsageLimitsAsync();
+        _ = CheckSignInAsync();
+    }
 
     private void NotifyPromptActions()
     {

@@ -280,6 +280,9 @@
   <data name="EmptyTitle" xml:space="preserve">
     <value>Neyi düzenleyelim?</value>
   </data>
+  <data name="StartPrompt" xml:space="preserve">
+    <value>Yapmak istediğiniz videoyu anlatın</value>
+  </data>
   <data name="StarterReviewFrame" xml:space="preserve">
     <value>Bu kareyi incele</value>
   </data>

@@ -72,8 +72,10 @@ internal sealed partial class AgentComposerView
         }
         _suggestionToken = token;
         SuggestionsCard.Width = ComposerCard.Bounds.Width;
-        if (TopLevel.GetTopLevel(this) is { } top && ComposerCard.TranslatePoint(default, top) is { } anchor)
-            SuggestionsList.MaxHeight = Math.Clamp(anchor.Y - 24, 70, 230);
+        (bool above, double height) = FindPopupRoom();
+        SuggestionsPopup.Placement = above ? PlacementMode.TopEdgeAlignedLeft : PlacementMode.BottomEdgeAlignedLeft;
+        SuggestionsPopup.VerticalOffset = above ? 1 - PopupGap : PopupGap - 1;
+        SuggestionsList.MaxHeight = Math.Clamp(height - 24, 70, 230);
         // The list fades in as it moves into place when it opens; a refresh of an open list keeps it where it is.
         bool opening = !SuggestionsPopup.IsOpen;
         SuggestionsPopup.IsOpen = true;

@@ -1,13 +1,13 @@
-<UserControl x:Class="Beutl.Editor.Components.AgentTab.Views.AgentTabView"
-             xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="using:Beutl.Controls"
-             xmlns:converters="using:Beutl.Controls.Converters"
-             xmlns:icons="using:FluentIcons.Avalonia.Fluent"
-             xmlns:lang="using:Beutl.Language"
-             xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
-             xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
-             x:DataType="vm:AgentTabViewModel">
+<views:AgentComposerHost x:Class="Beutl.Editor.Components.AgentTab.Views.AgentTabView"
+                         xmlns="https://github.com/avaloniaui"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                         xmlns:controls="using:Beutl.Controls"
+                         xmlns:converters="using:Beutl.Controls.Converters"
+                         xmlns:icons="using:FluentIcons.Avalonia.Fluent"
+                         xmlns:lang="using:Beutl.Language"
+                         xmlns:views="using:Beutl.Editor.Components.AgentTab.Views"
+                         xmlns:vm="using:Beutl.Editor.Components.AgentTab.ViewModels"
+                         x:DataType="vm:AgentTabViewModel">
     <UserControl.Styles>
         <StyleInclude Source="AgentTabStyles.axaml" />
     </UserControl.Styles>
@@ -154,4 +154,4 @@
             </Border>
         </Grid>
     </Grid>
-</UserControl>
+</views:AgentComposerHost>

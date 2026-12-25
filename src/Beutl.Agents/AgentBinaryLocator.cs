@@ -38,24 +38,14 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         AgentProviderDescriptor provider, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        string? path = Environment.GetEnvironmentVariable("PATH");
-        bool customPath = false;
-        if (provider.Environment?.FirstOrDefault(pair =>
-                string.Equals(pair.Key, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            is { Value: { } configuredPath })
-        {
-            path = configuredPath;
-            customPath = true;
-        }
-        else if (!OperatingSystem.IsWindows())
+        string? path = GetConfiguredPath(provider);
+        bool customPath = path is not null;
+        path ??= GetProcessPath();
+        if (!customPath && !OperatingSystem.IsWindows())
         {
             string? loginPath = await Volatile.Read(ref _loginPath).Value.WaitAsync(cancellationToken).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(loginPath) && loginPath != path)
                 path = string.IsNullOrEmpty(path) ? loginPath : loginPath + Path.PathSeparator + path;
-        }
-        else
-        {
-            path = AppendRegistryPath(path);
         }
 
         string? executable = Resolve(provider.Command, path);
@@ -71,6 +61,14 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
             executable is not null && probeVersions && provider.Kind != AgentProviderKind.Acp
                 ? await ProbeVersionAsync(executable, provider, path, cancellationToken).ConfigureAwait(false)
                 : null);
+    }
+
+    // Whether the provider's CLI is on Beutl's own PATH or where installers put it. ProbeAsync finds it in more places, for
+    // which it asks the login shell, and that can take seconds.
+    public bool IsInUsualPlace(AgentProviderDescriptor provider)
+    {
+        string path = GetConfiguredPath(provider) ?? string.Join(Path.PathSeparator, [GetProcessPath(), .. KnownLocations()]);
+        return Resolve(provider.Command, path) is not null;
     }
 
     public async Task<bool?> CheckAuthenticationAsync(AgentProviderProbeResult probe, CancellationToken cancellationToken = default)
@@ -270,14 +268,30 @@ public sealed partial class AgentBinaryLocator(bool probeVersions = true)
         yield return Path.Combine(HomeDirectory, ".volta", "bin");
         yield return Path.Combine(HomeDirectory, ".asdf", "shims");
         string nvm = Path.Combine(HomeDirectory, ".nvm", "versions", "node");
-        if (!Directory.Exists(nvm))
-            yield break;
-
-        foreach (string version in Directory.GetDirectories(nvm)
-                     .OrderByDescending(directory => Version.TryParse(Path.GetFileName(directory).TrimStart('v'), out Version? parsed) ? parsed : null))
+        if (Directory.Exists(nvm))
         {
-            yield return Path.Combine(version, "bin");
+            foreach (string version in Directory.GetDirectories(nvm)
+                         .OrderByDescending(directory => Version.TryParse(Path.GetFileName(directory).TrimStart('v'), out Version? parsed) ? parsed : null))
+            {
+                yield return Path.Combine(version, "bin");
+            }
         }
+        // Homebrew's. An app started from the Dock has neither on its PATH.
+        if (OperatingSystem.IsMacOS())
+        {
+            yield return "/opt/homebrew/bin";
+            yield return "/usr/local/bin";
+        }
+    }
+
+    // A PATH in the provider's own settings is searched instead of all others.
+    private static string? GetConfiguredPath(AgentProviderDescriptor provider) => provider.Environment?.FirstOrDefault(pair =>
+        string.Equals(pair.Key, "PATH", OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)).Value;
+
+    private static string? GetProcessPath()
+    {
+        string? path = Environment.GetEnvironmentVariable("PATH");
+        return OperatingSystem.IsWindows() ? AppendRegistryPath(path) : path;
     }
 
     // The process keeps the PATH it started with; the registry has what an installer added since.

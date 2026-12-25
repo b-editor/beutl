@@ -27,7 +27,7 @@ internal sealed partial class AgentDiagnosticCard : UserControl
 
     private async void OnOpenSettings(object? sender, RoutedEventArgs e)
     {
-        if (this.FindAncestorOfType<AgentTabView>()?.DataContext is AgentTabViewModel viewModel
+        if (this.FindAncestorOfType<AgentComposerHost>()?.ViewModel is { } viewModel
             && TopLevel.GetTopLevel(this) is Window owner)
             await viewModel.OpenAiAgentSettingsAsync(owner);
     }
