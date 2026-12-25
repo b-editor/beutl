@@ -9,8 +9,8 @@ internal static partial class RuntimeComponentProcess
 {
     private const int SigInt = 2;
 
-    // A canceled program is killed, or with isInterrupted told to end, as Ctrl+C does on Unix, and left to it however long it takes: one that
-    // changes files which other programs use puts them in order first.
+    // A canceled program is killed, or with isInterrupted told to end, as Ctrl+C does on Unix, and waited for however long it takes: one that
+    // changes files which other programs use puts them in order first, and another run of it could not go on beside it.
     public static async Task<(int ExitCode, string Output, string Error)> RunAsync(
         ProcessStartInfo info, CancellationToken cancellationToken, bool isInterrupted = false)
     {
@@ -21,14 +21,18 @@ internal static partial class RuntimeComponentProcess
         {
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         }
+        catch (OperationCanceledException) when (isInterrupted && !OperatingSystem.IsWindows())
+        {
+            if (!process.HasExited)
+                _ = SendSignal(process.Id, SigInt);
+            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            throw;
+        }
         catch (OperationCanceledException)
         {
             try
             {
-                if (!isInterrupted || OperatingSystem.IsWindows())
-                    process.Kill(entireProcessTree: true);
-                else if (!process.HasExited)
-                    _ = SendSignal(process.Id, SigInt);
+                process.Kill(entireProcessTree: true);
             }
             catch (InvalidOperationException)
             {
