@@ -12,6 +12,7 @@
 | `ExtensionsStrings` | 拡張機能画面用 |
 | `TutorialStrings` | チュートリアル画面用 |
 | `StatusStrings` | タイトルバーのステータスポップアップ用 |
+| `ComponentStrings` | 実行中にインストールするソフトウェア (追加コンポーネント) の設定画面と進捗表示用 |
 | `DockStrings` | ドッキングするツールウィンドウの操作用 |
 | `MissingMediaStrings` | 見つからないメディアのツールタブ用 |
 | `NodeGraphStrings` | ノードグラフのノードとエディター用 |

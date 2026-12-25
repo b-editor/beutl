@@ -35,7 +35,10 @@ public sealed class EnumEditorViewModel<T> : PropertyEditorViewModel<T, int>
     public override void ConfirmEdit(int oldValue, int newValue)
     {
         if (IsDisposed) return;
-        SetValue(ShownValue.Value, FromEdit(newValue));
+
+        // The box also confirms what it shows when that follows the playhead, which is no edit for the other elements either.
+        T value = FromEdit(newValue);
+        if (!EqualityComparer<T>.Default.Equals(value, ShownValue.Value)) SetValue(ShownValue.Value, value);
     }
 
     public override void Accept(IPropertyEditorContextVisitor visitor)

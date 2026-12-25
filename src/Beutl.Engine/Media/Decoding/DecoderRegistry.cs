@@ -44,7 +44,7 @@ public sealed class DecoderRegistry
     }
 
     /// <summary>
-    /// Raised after the set or priority of registered decoders changed.
+    /// Raised after the set or priority of registered decoders changed, or what one of them can open.
     /// </summary>
     /// <remarks>
     /// Raised outside <c>_lock</c> so a handler may call back into the registry.
@@ -60,7 +60,11 @@ public sealed class DecoderRegistry
 
     public DecoderFileExtensions FileExtensions { get; }
 
-    private void OnPriorityChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    private void OnPriorityChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Invalidate();
+
+    // Has what depends on the decoders asked of them again, such as media that none could open. A registered one can open more once the
+    // library it needs is installed.
+    internal void Invalidate()
     {
         lock (_lock)
         {

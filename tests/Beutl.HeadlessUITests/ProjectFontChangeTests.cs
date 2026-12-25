@@ -1,9 +1,15 @@
 ﻿using System.Text.Json.Nodes;
+using Avalonia;
 using Avalonia.Headless.NUnit;
+using Beutl.Agents;
+using Beutl.AgentToolkit.Rendering;
+using Beutl.Extensibility;
 using Beutl.Graphics.Shapes;
 using Beutl.Media;
+using Beutl.Media.Encoding;
 using Beutl.Media.Source;
 using Beutl.Models;
+using Beutl.RemoteControl;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -16,7 +22,7 @@ namespace Beutl.HeadlessUITests;
 [TestFixture]
 public class ProjectFontChangeTests
 {
-    private static readonly FontFamily s_family = new("Beutl Test Variable");
+    internal static readonly FontFamily Family = new("Beutl Test Variable");
 
     [AvaloniaTest]
     public async Task The_shown_frame_is_drawn_again()
@@ -73,7 +79,7 @@ public class ProjectFontChangeTests
         await using var host = CreateHost(TestShell.Editor, directory, Guid.NewGuid().ToString("N"));
         await host.StartAsync();
         await using McpClient client = await ConnectAsync(host);
-        var request = new Dictionary<string, object?> { ["nameFilter"] = s_family.Name };
+        var request = new Dictionary<string, object?> { ["nameFilter"] = Family.Name };
         JsonObject listed = Success(await client.CallToolAsync("list_fonts", request));
         Assert.Multiple(() =>
         {
@@ -84,7 +90,7 @@ public class ProjectFontChangeTests
         // Listed at once, where the editor waits a moment for the file to be complete.
         WriteFont(fonts);
         listed = Success(await client.CallToolAsync("list_fonts", request));
-        Assert.That(listed["families"]!.AsArray().Single()!["name"]!.GetValue<string>(), Is.EqualTo(s_family.Name));
+        Assert.That(listed["families"]!.AsArray().Single()!["name"]!.GetValue<string>(), Is.EqualTo(Family.Name));
     }
 
     [AvaloniaTest]
@@ -93,14 +99,53 @@ public class ProjectFontChangeTests
         (_, string fonts) = await OpenTextAsync("font-close");
         string file = WriteFont(fonts);
         FontManager projectFonts = TestShell.Project.ProjectFonts!;
-        await HeadlessTestHelpers.WaitUntilAsync(() => projectFonts.IsRegistered(s_family));
+        await HeadlessTestHelpers.WaitUntilAsync(() => projectFonts.IsRegistered(Family));
 
         await TestShell.Project.CloseProjectAsync();
         File.Delete(file);
         // Longer than an open project takes to notice.
         await Task.Delay(TimeSpan.FromSeconds(1));
 
-        Assert.That(projectFonts.IsRegistered(s_family), Is.True);
+        Assert.That(projectFonts.IsRegistered(Family), Is.True);
+    }
+
+    [AvaloniaTest]
+    public async Task An_export_started_from_the_phone_draws_with_them()
+    {
+        TestGpu.RequireAnyDevice();
+        (EditViewModel editor, string fonts) = await OpenTextAsync("font-phone-export");
+        string project = TestShell.Project.CurrentProject.Value!.Uri!.LocalPath;
+        var encoder = new FirstFrameEncoder();
+        await using var agents = new AgentRuntimeManager(new AgentTabTestBridge(),
+            new AgentThreadStore(CreateDirectory("phone-export-")), new AgentBinaryLocator(probeVersions: false));
+        await using var api = RemoteTestPhone.CreateApi();
+        using var sources = new AppRemoteProjectSources(BeutlApplication.Current, TestShell.Configuration.ViewConfig, agents,
+            TestShell.Project.Sessions.Ledger, TestShell.CreateRenderServices(), TestShell.Configuration.EditorConfig, api,
+            TestShell.Configuration, ((TestApp)Application.Current!).Services)
+        {
+            Encoders = new EncoderRegistration(encoder)
+        };
+        byte[] fallback = await ExportAsync();
+        Assert.That(await ExportAsync(), Is.EqualTo(fallback), "The same text is drawn alike each time.");
+
+        WriteFont(fonts);
+        FontManager projectFonts = TestShell.Project.ProjectFonts!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => projectFonts.IsRegistered(Family));
+
+        Assert.That((await ExportAsync()).SequenceEqual(fallback), Is.False, "The export drew the text in a fallback font.");
+
+        async Task<byte[]> ExportAsync()
+        {
+            var ended = new TaskCompletionSource<RemoteExport>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await sources.StartExportAsync(Guid.NewGuid().ToString("N"), "project", project, editor.Scene.Uri!.LocalPath, "account",
+                export =>
+                {
+                    if (export.State != RemoteExportState.Running) ended.TrySetResult(export);
+                }, CancellationToken.None);
+            RemoteExport export = await ended.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.That(export.State, Is.EqualTo(RemoteExportState.Completed), export.Message);
+            return encoder.Frame!;
+        }
     }
 
     // Opens a project with text in a font nobody has, and returns the folder for its fonts, which does not exist.
@@ -110,7 +155,7 @@ public class ProjectFontChangeTests
         await TestShell.AddElementAsync(editor, () => new TextBlock
         {
             Text = { Value = "IIII" },
-            FontFamily = { Value = s_family },
+            FontFamily = { Value = Family },
             Size = { Value = 80 },
         }, MediaTime.Zero, MediaTime.FromSeconds(2));
         string fonts = Path.Combine(Path.GetDirectoryName(project.Uri!.LocalPath)!, "resources", "fonts");
@@ -118,7 +163,7 @@ public class ProjectFontChangeTests
         return (editor, fonts);
     }
 
-    private static string WriteFont(string directory)
+    internal static string WriteFont(string directory)
     {
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "custom.ttf");
@@ -138,5 +183,28 @@ public class ProjectFontChangeTests
     {
         using Ref<Bitmap> frame = editor.Player.PreviewImage.Value!.Clone();
         return frame.Value.GetPixelSpan().ToArray();
+    }
+
+    private sealed class FirstFrameEncoder : ControllableEncodingExtension
+    {
+        public byte[]? Frame { get; private set; }
+
+        public override IEnumerable<string> SupportExtensions() => [".mp4"];
+
+        public override EncodingController CreateController(string file) => new Controller(file, this);
+
+        private sealed class Controller(string file, FirstFrameEncoder owner) : EncodingController(file)
+        {
+            public override VideoEncoderSettings VideoSettings { get; } = new();
+
+            public override AudioEncoderSettings AudioSettings { get; } = new();
+
+            public override async ValueTask Encode(IFrameProvider frames, ISampleProvider samples, CancellationToken token)
+            {
+                using Bitmap frame = (await frames.ReadNextFrame())!;
+                owner.Frame = frame.GetPixelSpan().ToArray();
+                await File.WriteAllTextAsync(OutputFile, "encoded", token);
+            }
+        }
     }
 }

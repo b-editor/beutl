@@ -5,6 +5,7 @@ using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
 using Beutl.Editor.VersionControl;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.ViewModels.SettingsPages;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +28,7 @@ public sealed class SettingsDialogViewModel : IDisposable
     private readonly Lazy<PrivacySettingsPageViewModel> _privacy;
     private readonly Lazy<FontSettingsPageViewModel> _font;
     private readonly Lazy<KeyMapSettingsPageViewModel> _keyMap;
+    private readonly Lazy<ComponentsSettingsPageViewModel> _components;
     private readonly Lazy<BrowserSettingsPageViewModel> _browser = new(() => new BrowserSettingsPageViewModel());
     // The pages with synced settings, which are built again when the scope selector changes whose settings they show.
     private SyncedPages _pages;
@@ -72,6 +74,10 @@ public sealed class SettingsDialogViewModel : IDisposable
         _privacy = new(() => new PrivacySettingsPageViewModel(configuration.TelemetryConfig));
         _font = new(() => new FontSettingsPageViewModel(configuration.FontConfig));
         _keyMap = new(() => new KeyMapSettingsPageViewModel(clients.GetResource<ContextCommandManager>(), extensionProvider));
+        _components = new(() => new ComponentsSettingsPageViewModel(
+            services.GetRequiredService<RuntimeComponentManager>(),
+            clients.GetResource<InstalledPackageRepository>().ExistsPackage,
+            services.GetService<RuntimeComponentNotifier>()));
         SettingsSync = new SettingsSyncScopeViewModel(services.GetService<SettingsSyncService>(), configuration);
         _pages = new SyncedPages(this);
         SettingsSync.EditedConfigurationChanged += OnEditedConfigurationChanged;
@@ -112,7 +118,10 @@ public sealed class SettingsDialogViewModel : IDisposable
 
     public BrowserSettingsPageViewModel Browser => _browser.Value;
 
+    public ComponentsSettingsPageViewModel Components => _components.Value;
+
     public void GoToBrowserSettingsPage() => _navigateRequested.OnNext(Browser);
+    public void GoToComponentsSettingsPage() => _navigateRequested.OnNext(Components);
     public void GoToAiAgentSettingsPage() => _navigateRequested.OnNext(AiAgent);
 
     public IObservable<object> NavigateRequested => _navigateRequested;
@@ -149,6 +158,9 @@ public sealed class SettingsDialogViewModel : IDisposable
 
         if (_keyMap.IsValueCreated)
             _keyMap.Value.Dispose();
+
+        if (_components.IsValueCreated)
+            _components.Value.Dispose();
 
         _pages.Dispose();
 

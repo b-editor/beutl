@@ -1,4 +1,30 @@
-﻿namespace Beutl.Html;
+﻿using Beutl.RuntimeComponents;
+
+namespace Beutl.Html;
+
+/// <summary>Whether CEF is installed, and if it is not, why a page cannot be drawn now.</summary>
+/// <param name="Installed">Whether CEF is installed and the page can be opened again.</param>
+/// <param name="Failure">Why not, in a sentence a person or an agent can act on, when it is not installed.</param>
+/// <param name="Installing">
+/// Whether CEF is being downloaded, so that it is not that CEF cannot be had but that it is not there yet: the page is drawn when the
+/// download ends. False when it is installed, and when it cannot be, which <paramref name="Failure"/> then says.
+/// </param>
+public readonly record struct CefInstallResult(bool Installed, string? Failure, bool Installing = false)
+{
+    /// <summary>What a page is told while CEF is being downloaded; it is the reason the page is not drawn yet, and it does not change with the progress.</summary>
+    internal const string DownloadingMessage =
+        "CEF, which draws HTML pages, is being downloaded; the page is drawn when it is installed.";
+
+    internal static CefInstallResult From(RuntimeComponentResult result) => result switch
+    {
+        { IsInstalled: true } => new CefInstallResult(true, null),
+        { IsInstalling: true } => new CefInstallResult(false, DownloadingMessage, Installing: true),
+        // These say it all.
+        { Failure: { Kind: RuntimeComponentFailureKind.Unsupported or RuntimeComponentFailureKind.Declined } failure }
+            => new CefInstallResult(false, failure.Message),
+        _ => new CefInstallResult(false, $"CEF, which draws HTML pages, could not be downloaded: {result.Failure?.Message}"),
+    };
+}
 
 /// <summary>
 /// Decides what happens when a page is to be drawn and CEF is not installed: nobody is asked, CEF is downloaded. The headless host

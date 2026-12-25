@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <!-- What is published goes without libnode, which would be its largest file. libnode.json takes its place: it names the
-       package that Beutl downloads when an agent first needs it (AgentNodeInstaller), with the checksum that NuGet has
+       package that Beutl downloads when an agent first needs it (NodeComponent), with the checksum that NuGet has
        written beside it. A worker that is only built keeps its own library. -->
   <Target Name="LeaveOutLibNode" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' != ''">
     <ItemGroup>

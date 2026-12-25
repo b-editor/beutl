@@ -209,6 +209,53 @@ public class FFmpegWorkerProcessTests
         Assert.That(error.Message, Is.EqualTo("FFmpeg worker exited unexpectedly with code 154 before establishing connection."));
     }
 
+    [TestCase(2, "found")]
+    [TestCase(4, "loaded")]
+    public async Task Libraries_that_cannot_be_used_count_as_missing_ones(int exitCode, string expected)
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
+        FFmpegLibraryState.MarkInstalled();
+        using var worker = new FFmpegWorkerProcess(false, start =>
+        {
+            start.FileName = "/bin/sh";
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add($"exit {exitCode}");
+        });
+        try
+        {
+            var error = await Assert.ThrowsAsync<FFmpegLibrariesNotFoundException>(async () => await worker.EnsureStartedAsync());
+
+            Assert.That(error!.Message, Does.Contain($"could not be {expected}"));
+        }
+        finally
+        {
+            FFmpegLibraryState.MarkInstalled();
+        }
+    }
+
+    [Test]
+    public async Task A_start_that_failed_can_be_tried_again_at_once_after_the_libraries_were_replaced()
+    {
+        if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");
+        FFmpegLibraryState.MarkInstalled();
+        int starts = 0;
+        using var worker = new FFmpegWorkerProcess(false, start =>
+        {
+            starts++;
+            start.FileName = "/bin/sh";
+            start.ArgumentList.Add("-c");
+            start.ArgumentList.Add("exit 154");
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await worker.EnsureStartedAsync());
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await worker.EnsureStartedAsync());
+        Assert.That(starts, Is.EqualTo(1), "Otherwise every frame would start a worker.");
+
+        await worker.WhileStoppedAsync(() => Task.CompletedTask, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await worker.EnsureStartedAsync());
+
+        Assert.That(starts, Is.EqualTo(2));
+    }
+
     private static async Task<InvalidOperationException> GetStartupFailureAsync(string script)
     {
         if (OperatingSystem.IsWindows()) Assert.Ignore("Uses a POSIX worker fixture.");

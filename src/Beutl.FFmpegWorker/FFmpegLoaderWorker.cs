@@ -13,6 +13,10 @@ internal static class FFmpegLoaderWorker
     private static readonly string s_defaultFFmpegPath =
         Path.Combine(BeutlEnvironment.GetHomeDirectoryPath(), "ffmpeg");
 
+    public static string Version => ffmpeg.av_version_info();
+
+    public static string LibraryDirectory => DynamicallyLoadedBindings.LibrariesPath;
+
     public static void Initialize()
     {
         DynamicallyLoadedBindings.LibrariesPath = GetRootPath();

@@ -9,5 +9,5 @@ public enum TitleBarActivities
     Output = 2,
     Agent = 4,
     Update = 8,
-    HtmlRenderer = 16,
+    Install = 16,
 }

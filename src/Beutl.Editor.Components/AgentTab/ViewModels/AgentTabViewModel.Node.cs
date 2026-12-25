@@ -1,14 +1,16 @@
 ﻿using Beutl.Agents;
+using Beutl.Editor.Components.Helpers;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Editor.Components.AgentTab.ViewModels;
 
 internal sealed partial class AgentTabViewModel
 {
-    private AgentNodeStatus? _closedNodeStatus;
+    private RuntimeComponentStatus? _closedNodeStatus;
     private bool _hasPreparedNode;
 
-    // The download of Node.js, which starts by itself when an agent is first asked for something. Every tab shows the same one.
+    // The installation of Node.js, which starts by itself when an agent is first asked for something. Every tab shows the same one.
     public AgentNodeNotice? NodeNotice { get; private set => Set(ref field, value); }
     public bool HasNodeNotice => NodeNotice is not null;
 
@@ -16,14 +18,16 @@ internal sealed partial class AgentTabViewModel
     {
         UpdateNodeNotice();
         // Nobody could be asked for the limits of the plan before.
-        if (_host.Runtime.NodeStatus.State == AgentNodeState.Idle && (HasPromptContent || Transcript.LimitedTurnId is not null))
+        if (_host.Runtime.NodeStatus.State == RuntimeComponentState.Idle
+            && (HasPromptContent || Transcript.LimitedTurnId is not null))
             _ = RequestUsageLimitsAsync();
     });
 
     private void UpdateNodeNotice()
     {
         var status = _host.Runtime.NodeStatus;
-        NodeNotice = status.State == AgentNodeState.Idle || ReferenceEquals(status, _closedNodeStatus) ? null : new(status);
+        NodeNotice = status.State is RuntimeComponentState.Installing or RuntimeComponentState.Failed
+            && !ReferenceEquals(status, _closedNodeStatus) ? new(status) : null;
         Notify(nameof(HasNodeNotice));
     }
 
@@ -33,10 +37,10 @@ internal sealed partial class AgentTabViewModel
         UpdateNodeNotice();
     }
 
-    // Sends the message that the failure kept back, which starts the download again, or else only the download.
+    // Sends the message that the failure kept back, which starts the installation again, or else only the installation.
     public Task RetryNodeAsync()
         => _controller?.MessageWithoutNode is { } message && CanPromoteQueuedMessage && QueuedMessages.Contains(message)
-            ? PromoteQueuedMessageAsync(message) : DownloadNodeAsync();
+            ? PromoteQueuedMessageAsync(message) : InstallNodeAsync(isAskedFor: true);
 
     // As the user begins to write, so that less is left to wait for once the message is sent. Only once: after a failure it is
     // up to the user to try again.
@@ -45,17 +49,17 @@ internal sealed partial class AgentTabViewModel
         if (_hasPreparedNode || SelectedProvider is not { IsAvailable: true })
             return Task.CompletedTask;
         _hasPreparedNode = true;
-        return DownloadNodeAsync();
+        return InstallNodeAsync(isAskedFor: false);
     }
 
-    private async Task DownloadNodeAsync()
+    private async Task InstallNodeAsync(bool isAskedFor)
     {
         if (_disposed)
             return;
         var ct = _lifetime.Token;
         try
         {
-            await Task.Run(() => _host.Runtime.PrepareAsync(ct), ct);
+            await Task.Run(() => _host.Runtime.PrepareAsync(isAskedFor, ct), ct);
         }
         catch (Exception ex) when (ex is AgentNodeException or OperationCanceledException)
         {
@@ -69,26 +73,25 @@ internal sealed partial class AgentTabViewModel
     }
 }
 
-// What stands above the composer while Node.js is downloaded, and when that has failed.
-internal sealed record AgentNodeNotice(AgentNodeStatus Status)
+// What stands above the composer while Node.js is installed, and when that has failed.
+internal sealed record AgentNodeNotice(RuntimeComponentStatus Status)
 {
-    public bool IsFailed => Status.State == AgentNodeState.Failed;
-    public string Title { get; } = Status.State switch
+    public bool IsFailed => Status.State == RuntimeComponentState.Failed;
+    public string Title { get; } = Status switch
     {
-        AgentNodeState.Failed => AgentStrings.NodeDownloadFailed,
-        AgentNodeState.Unpacking => AgentStrings.NodeUnpacking,
-        _ => AgentStrings.NodeDownloading
+        { State: RuntimeComponentState.Failed } => AgentStrings.NodeDownloadFailed,
+        { Progress.Stage: RuntimeComponentInstallStage.Preparing or RuntimeComponentInstallStage.Downloading } => AgentStrings.NodeDownloading,
+        _ => AgentStrings.NodeUnpacking
     };
     public string? Detail { get; } = Status switch
     {
-        { State: AgentNodeState.Failed, IsOffline: true } => AgentStrings.NodeOffline,
-        { State: AgentNodeState.Failed } => Status.Failure,
-        { State: AgentNodeState.Downloading, BytesTotal: { } total } => string.Format(CultureInfo.CurrentCulture,
-            AgentStrings.NodeDownloadProgress, FormatMegabytes(Status.BytesDone), FormatMegabytes(total)),
+        { Failure: { } failure } => RuntimeComponentText.DescribeFailure(failure),
+        { Progress: { Stage: RuntimeComponentInstallStage.Downloading, BytesTotal: { } total } progress } => string.Format(
+            CultureInfo.CurrentCulture, AgentStrings.NodeDownloadProgress, FormatMegabytes(progress.BytesDone), FormatMegabytes(total)),
         _ => null
     };
-    public double Progress => Status.BytesTotal is > 0 and var total ? (double)Status.BytesDone / total : 0;
-    public bool IsIndeterminate => Status is not { State: AgentNodeState.Downloading, BytesTotal: not null };
+    public double Progress => Status.Progress.Fraction ?? 0;
+    public bool IsIndeterminate => Status.Progress.Fraction is null;
 
-    private static string FormatMegabytes(long bytes) => (bytes / 1e6).ToString("0.0", CultureInfo.CurrentCulture);
+    private static string FormatMegabytes(long bytes) => (bytes / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture);
 }

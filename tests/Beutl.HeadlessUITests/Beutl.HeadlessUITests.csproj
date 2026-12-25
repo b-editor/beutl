@@ -51,6 +51,9 @@
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
     <!-- The in-memory settings sync server of the unit tests, for the Account page tests over the real service. -->
     <Compile Include="..\Beutl.UnitTests\Api\SettingsSync\FakeSettingsSyncServer.cs" Link="SettingsSync\FakeSettingsSyncServer.cs" />
+    <!-- Software to install, and the server it comes from, of the unit tests. -->
+    <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeComponent.cs" Link="RuntimeComponents\FakeComponent.cs" />
+    <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeServer.cs" Link="RuntimeComponents\FakeServer.cs" />
   </ItemGroup>
 
   <ItemGroup>

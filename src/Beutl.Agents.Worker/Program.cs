@@ -8,6 +8,6 @@ using var input = new StreamReader(Console.OpenStandardInput(), encoding);
 using var output = new StreamWriter(Console.OpenStandardOutput(), encoding) { NewLine = "\n" };
 Console.SetOut(Console.Error);
 
-string? libNode = args is [AgentNodeInstaller.WorkerOption, var path] ? path : null;
+string? libNode = args is [NodeComponent.WorkerOption, var path] ? path : null;
 var host = new AgentWorkerHost(input, output, libNode);
 await host.RunAsync();

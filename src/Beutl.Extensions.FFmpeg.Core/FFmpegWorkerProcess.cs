@@ -36,6 +36,7 @@ public sealed class FFmpegWorkerProcess : IDisposable
     private string? _pipeName;
     private Exception? _lastStartupFailure;
     private long _retryStartupAt;
+    private volatile HandshakeMessage? _handshake;
 
     public FFmpegWorkerProcess(bool multiplexed = false) : this(multiplexed, ConfigureWorkerProcess)
     {
@@ -53,6 +54,31 @@ public sealed class FFmpegWorkerProcess : IDisposable
         {
             lock (_lifetimeGate)
                 return IsReadyUnderGate();
+        }
+    }
+
+    // The FFmpeg that the last started worker has loaded: its version as FFmpeg writes it, and the folder it is in.
+    internal (string? Version, string? Directory) Library => (_handshake?.LibraryVersion, _handshake?.LibraryDirectory);
+
+    // Runs action while no shared decoding worker uses the libraries, so that they can be replaced. Open readers open their file again
+    // on the next worker. An encoder has a worker of its own, which goes on.
+    internal static Task WhileDecodingStoppedAsync(Func<Task> action, CancellationToken ct)
+        => DecodingInstance.WhileStoppedAsync(() => BackgroundDecodingInstance.WhileStoppedAsync(action, ct), ct);
+
+    // Keeps those who need the worker waiting until action ends.
+    internal async Task WhileStoppedAsync(Func<Task> action, CancellationToken ct)
+    {
+        await _startLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Cleanup(graceful: true);
+            await action().ConfigureAwait(false);
+            // What failed with the libraries that were there says nothing about the new ones.
+            _lastStartupFailure = null;
+        }
+        finally
+        {
+            _startLock.Release();
         }
     }
 
@@ -323,7 +349,7 @@ public sealed class FFmpegWorkerProcess : IDisposable
         // ハンドシェイク待機（プロトコルバージョン検証）
         var handshake = await connection.ReceiveAsync(ct).ConfigureAwait(false)
             ?? throw new InvalidOperationException("Worker closed connection during handshake");
-        ValidateHandshake(handshake);
+        _handshake = ValidateHandshake(handshake);
 
         // デコード用接続は多重化モードで起動（複数リーダーからの並行リクエスト対応）
         // Startup cancellation belongs to this caller; the shared receive loop lives until connection disposal.
@@ -379,14 +405,16 @@ public sealed class FFmpegWorkerProcess : IDisposable
             ObserveFault(connectTask);
 
             pipeServer.Dispose();
-            if (code == 2)
+            // 2 says that there are none, and 4 that they cannot be loaded, as when a part of them is damaged or gone. Both need another
+            // installation.
+            if (code is 2 or 4)
             {
 #if !BEUTL_FFMPEG_WORKER
                 // A real probe observed the libraries missing: throttle the next probe.
                 FFmpegLibraryState.ArmReprobeCooldown();
 #endif
                 throw new FFmpegLibrariesNotFoundException(
-                    "FFmpeg worker exited because the FFmpeg libraries could not be found." + details);
+                    $"FFmpeg worker exited because the FFmpeg libraries could not be {(code == 2 ? "found" : "loaded")}." + details);
             }
             throw new InvalidOperationException(
                 $"FFmpeg worker exited unexpectedly with code {code} before establishing connection." + details);
@@ -423,7 +451,7 @@ public sealed class FFmpegWorkerProcess : IDisposable
         };
     }
 
-    private static void ValidateHandshake(IpcMessage handshake)
+    private static HandshakeMessage? ValidateHandshake(IpcMessage handshake)
     {
         if (handshake.Type != MessageType.HandshakeAck)
             throw new InvalidOperationException($"Invalid handshake: expected HandshakeAck, got {handshake.Type}");
@@ -432,6 +460,8 @@ public sealed class FFmpegWorkerProcess : IDisposable
         if (handshakePayload != null && handshakePayload.ProtocolVersion != ProtocolConstants.CurrentVersion)
             throw new InvalidOperationException(
                 $"Protocol version mismatch: host={ProtocolConstants.CurrentVersion}, worker={handshakePayload.ProtocolVersion}");
+
+        return handshakePayload;
     }
 
     internal static Exception CreateWorkerStartCanceledException(CancellationToken ct)

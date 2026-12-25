@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using Beutl.Agents;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -36,30 +37,30 @@ public sealed class AgentTabNodeTests
 
             model.Prompt = "タイトルを";
             await HeadlessTestHelpers.WaitUntilAsync(() => workspace.Bridge.NodeRequests == 1);
-            workspace.Bridge.ReportNode(new(AgentNodeState.Downloading));
+            workspace.Bridge.ReportNode(Downloading());
             await HeadlessTestHelpers.WaitUntilAsync(() => model.HasNodeNotice);
             Assert.That(Visible<ProgressBar>(view, "DownloadProgress")!.IsIndeterminate, Is.True);
             model.Prompt = Message;
-            workspace.Bridge.ReportNode(new(AgentNodeState.Downloading, 18_200_000, 42_600_000));
+            workspace.Bridge.ReportNode(Downloading(18_200_000, 42_600_000));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.NodeNotice!.Progress > 0);
             Capture(window, "node-writing");
 
             var download = new TaskCompletionSource();
             workspace.Bridge.NodeDownload = download.Task;
             var sending = model.SendAsync();
-            workspace.Bridge.ReportNode(new(AgentNodeState.Downloading, 35_100_000, 42_600_000));
+            workspace.Bridge.ReportNode(Downloading(35_100_000, 42_600_000));
             await HeadlessTestHelpers.WaitUntilAsync(() => model.IsRunning && model.NodeNotice!.Progress > 0.8);
             Capture(window, "node-sent");
             Assert.Multiple(() =>
             {
                 Assert.That(Visible<TextBlock>(view, "ProgressTitle")!.Text, Is.EqualTo(model.NodeNotice!.Title));
-                Assert.That(Visible<TextBlock>(view, "ProgressDetail")!.Text, Is.EqualTo("35.1 / 42.6 MB"));
+                Assert.That(Visible<TextBlock>(view, "ProgressDetail")!.Text, Is.EqualTo("33.5 / 40.6 MB"));
                 Assert.That(Visible<ProgressBar>(view, "DownloadProgress")!.Value, Is.EqualTo(35.1 / 42.6).Within(0.001));
                 Assert.That(workspace.Submissions, Is.Empty);
                 Assert.That(workspace.Bridge.NodeRequests, Is.EqualTo(2), "Once as the user began to write, and once for the message.");
             });
 
-            workspace.Bridge.ReportNode(new(AgentNodeState.Idle));
+            workspace.Bridge.ReportNode(RuntimeComponentStatus.Idle);
             download.SetResult();
             await sending;
             await HeadlessTestHelpers.WaitUntilAsync(() => !model.IsRunning && !model.HasNodeNotice);
@@ -166,17 +167,21 @@ public sealed class AgentTabNodeTests
         Assert.That(workspace.Bridge.PlanRequests, Is.Zero);
 
         workspace.Bridge.HasNode = true;
-        workspace.Bridge.ReportNode(new(AgentNodeState.Idle));
+        workspace.Bridge.ReportNode(RuntimeComponentStatus.Idle);
         await HeadlessTestHelpers.WaitUntilAsync(() => model.UsageNotice?.IsReached == true);
         Assert.That(workspace.Bridge.PlanRequests, Is.EqualTo(1));
     }
 
     private static void FailNode(AgentTabTestWorkspace workspace, bool isOffline)
     {
-        const string failure = "The server stopped sending.";
-        workspace.Bridge.NodeDownload = Task.FromException(new AgentNodeException(failure));
-        workspace.Bridge.ReportNode(new(AgentNodeState.Failed, Failure: failure) { IsOffline = isOffline });
+        RuntimeComponentFailureKind kind = isOffline ? RuntimeComponentFailureKind.Offline : RuntimeComponentFailureKind.Other;
+        var failure = new RuntimeComponentFailure(kind, "The server stopped sending.") { Host = "api.nuget.org" };
+        workspace.Bridge.NodeDownload = Task.FromException(new AgentNodeException(failure.Message));
+        workspace.Bridge.ReportNode(new(RuntimeComponentState.Failed, Failure: failure));
     }
+
+    private static RuntimeComponentStatus Downloading(long done = 0, long? total = null)
+        => new(RuntimeComponentState.Installing, new(RuntimeComponentInstallStage.Downloading, done, total));
 
     // The notice is made in a job that is posted to the UI thread, which runs it with the culture of the thread and not with
     // that of the test.

@@ -43,4 +43,13 @@ public sealed partial class TitleBarStatusView : UserControl
             viewModel.OpenAppUpdate();
         }
     }
+
+    private async void OnOpenComponentsClick(object? sender, RoutedEventArgs e)
+    {
+        StatusButton.Flyout?.Hide();
+        if (DataContext is TitleBarStatusViewModel viewModel && TopLevel.GetTopLevel(this) is Window owner)
+        {
+            await viewModel.OpenComponentsAsync(owner);
+        }
+    }
 }

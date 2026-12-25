@@ -25,7 +25,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = TestMediaHelper.CreateTestAudioFile();
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
@@ -43,7 +43,7 @@ public sealed class ProxyGenerationE2ETests
         var decoder = new AudioOnlyDecoderInfo();
         _decoders.Register(decoder);
         string root = ProxyTestScope.CreateRoot();
-        var generator = new FFmpegProxyGenerator(new ProxyStore(root), new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(new ProxyStore(root), decoders: _decoders);
         string source = Path.Combine(root, "sound.audioonly");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
@@ -58,7 +58,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         // A JPEG can only be a single frame, so it is rejected by extension without opening a reader
         // (unlike an animatable APNG/GIF/WebP, whose stillness is decided by decoded frame count).
         string source = Path.Combine(root, "still.jpg");
@@ -163,7 +163,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: int.MaxValue);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         (string finalPath, ProxyEntry entry) = SeedFinalizedArtifact(root);
 
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await generator.FinalizeAsync(finalPath, entry));
@@ -181,7 +181,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 2);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         (string finalPath, ProxyEntry entry) = SeedFinalizedArtifact(root);
 
         await generator.FinalizeAsync(finalPath, entry);
@@ -199,7 +199,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         (string finalPath, ProxyEntry entry) = SeedFinalizedArtifact(root);
 
         // Occupy the sidecar path with a directory so WriteMetadata's File.WriteAllText throws; the
@@ -220,7 +220,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -249,7 +249,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -289,7 +289,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: int.MaxValue);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -330,7 +330,7 @@ public sealed class ProxyGenerationE2ETests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: int.MaxValue);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -387,7 +387,7 @@ public sealed class ProxyGenerationE2ETests
             MutateBeforeFailure = true,
             FailRollback = rollbackFails,
         };
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders: _decoders);
+        var generator = new FFmpegProxyGenerator(store, decoders: _decoders);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);

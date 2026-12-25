@@ -9,6 +9,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -38,6 +39,7 @@ public partial class EditViewModel : Beutl.Editor.Components.Helpers.IToolActivi
     private EditorServiceRegistry CreateServices() => new EditorServiceRegistry()
         .Add<FileThumbnailService>(() => EditorService.AppServices.GetRequiredService<FileThumbnailService>())
         .Add<DecoderRegistry>(() => EditorService.AppServices.GetRequiredService<DecoderRegistry>())
+        .Add<RuntimeComponentManager>(() => EditorService.AppServices.GetService<RuntimeComponentManager>())
         .Add<Beutl.Media.FontManager>(() => _fonts)
         .Add<IEditorWindowHost>(() => this)
         .AddOwned<INotificationService>(() => new WindowNotificationService(

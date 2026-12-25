@@ -72,7 +72,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
         _changed = changed;
         _signal = signal;
         _acceptDataChannel = acceptDataChannel;
-        Attach(scene.Scene);
+        Attach(scene);
         _loop = Task.Run(RunAsync);
         _audioLoop = Task.Run(RunAudioAsync);
     }
@@ -81,8 +81,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     internal Scene Scene { get { lock (_gate) return _scene.Scene; } }
 
-    // A frame was rendered and published at this time from the scene's start, at this size; for tests.
-    internal event Action<MediaTime, int, int>? FrameRendered;
+    // A frame was rendered and published at this time from the scene's start; for tests.
+    internal event Action<MediaTime, Bitmap>? FrameRendered;
 
     // An audio block was composed at this time from the scene's start; for tests.
     internal event Action<AudioFrameSnapshot>? AudioPublished;
@@ -109,8 +109,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
         {
             if (!ReferenceEquals(scene.Scene, _scene.Scene))
             {
-                Detach(_scene.Scene);
-                Attach(scene.Scene);
+                Detach(_scene);
+                Attach(scene);
                 _playing = false;
                 _anchor = MediaTime.Zero;
                 _playbackId++;
@@ -363,18 +363,20 @@ internal sealed class RemotePlayback : IAsyncDisposable
         return state;
     }
 
-    private void Attach(Scene scene)
+    private void Attach(RemotePlaybackScene scene)
     {
-        scene.Edited += OnSceneEdited;
-        scene.FrameSize.ValueChanged += OnFrameSizeChanged;
-        scene.Duration.ValueChanged += OnDurationChanged;
+        scene.Scene.Edited += OnSceneEdited;
+        scene.Scene.FrameSize.ValueChanged += OnFrameSizeChanged;
+        scene.Scene.Duration.ValueChanged += OnDurationChanged;
+        if (scene.Services.Fonts is { } fonts) fonts.Changed += OnFontsChanged;
     }
 
-    private void Detach(Scene scene)
+    private void Detach(RemotePlaybackScene scene)
     {
-        scene.Edited -= OnSceneEdited;
-        scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
-        scene.Duration.ValueChanged -= OnDurationChanged;
+        scene.Scene.Edited -= OnSceneEdited;
+        scene.Scene.FrameSize.ValueChanged -= OnFrameSizeChanged;
+        scene.Scene.Duration.ValueChanged -= OnDurationChanged;
+        if (scene.Services.Fonts is { } fonts) fonts.Changed -= OnFontsChanged;
     }
 
     private void OnSceneEdited(object? sender, EventArgs e)
@@ -382,6 +384,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
         // The picture a paused stream shows changed; a playing one renders its next frame anyway.
         Wake();
     }
+
+    // A font was put into the project or taken out of it, so a paused stream shows its text anew.
+    private void OnFontsChanged(object? sender, EventArgs e) => Wake();
 
     // The resolutions the phone chooses from changed, and a paused stream shows the resized picture.
     private void OnFrameSizeChanged(object? sender, PropertyValueChangedEventArgs<PixelSize> e) => Changed();
@@ -581,10 +586,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
             _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
             return _renderer.Snapshot();
         }, ct: token).ConfigureAwait(false);
-        int width = bitmap.Width, height = bitmap.Height;
-        using (var image = Ref<Bitmap>.Create(bitmap))
-            server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
-        FrameRendered?.Invoke(time, width, height);
+        using var image = Ref<Bitmap>.Create(bitmap);
+        server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
+        FrameRendered?.Invoke(time, bitmap);
     }
 
     private async Task RunAudioAsync()
@@ -784,14 +788,14 @@ internal sealed class RemotePlayback : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         MobilePreviewServer? server;
-        Scene scene;
+        RemotePlaybackScene scene;
         lock (_gate)
         {
             if (_disposed) return;
             _disposed = true;
             server = _server;
             _server = null;
-            scene = _scene.Scene;
+            scene = _scene;
         }
         Detach(scene);
         _stop.Cancel();

@@ -929,9 +929,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Could not download the agent runtime</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl cannot reach nuget.org. Check the network connection.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Try again</value>
   </data>

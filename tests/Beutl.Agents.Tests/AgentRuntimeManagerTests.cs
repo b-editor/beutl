@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Beutl.Agents;
+using Beutl.RuntimeComponents;
 
 namespace Beutl.Agents.Tests;
 
@@ -1831,8 +1832,8 @@ public sealed class AgentRuntimeManagerTests
         public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
         public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
         public bool HasNode { get; set; } = true;
-        public AgentNodeStatus NodeStatus { get; } = new(AgentNodeState.Idle);
-        public Task PrepareAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public RuntimeComponentStatus NodeStatus => RuntimeComponentStatus.Idle;
+        public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public List<AgentPermissionDecision> Decisions { get; } = [];
         public AgentSessionOpenRequest? LastOpen { get; private set; }
         public AgentTurnRequest? LastRequest { get; private set; }

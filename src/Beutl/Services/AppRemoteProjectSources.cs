@@ -79,8 +79,8 @@ internal sealed class AppRemoteProjectSources
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal);
 
-    // renderServices: what phones' scenes are rendered with, as the preview renders: the app's fonts and decoders, and
-    // its editor and proxy settings.
+    // renderServices: what phones' scenes are rendered with, as the preview renders: the app's decoders, and its editor
+    // and proxy settings. The fonts are those of the scene's project instead, which only its session has.
     public AppRemoteProjectSources(BeutlApplication app, ViewConfig view, AgentRuntimeManager agents, LoadedProjects ledger,
         SceneRenderServices renderServices, EditorConfig editorConfig, BeutlApiApplication api,
         GlobalConfiguration configuration, IServiceProvider? appServices = null,
@@ -106,6 +106,9 @@ internal sealed class AppRemoteProjectSources
     public event Action<string?>? Changed;
 
     public event Action<Project>? ProjectUnloaded;
+
+    // Test seam: exports with these encoders instead of the registered ones.
+    internal EncoderRegistration? Encoders { get; init; }
 
     public Task<IReadOnlyList<string>> GetRecentProjectsAsync()
         => OnUIThreadAsync<IReadOnlyList<string>>(() => [.. _view.RecentProjects]);
@@ -537,7 +540,7 @@ internal sealed class AppRemoteProjectSources
             PruneExportsLocked();
         }
         changed(entry.Snapshot());
-        _ = RunExportAsync(entry, changed);
+        _ = RunExportAsync(entry, found.Services, changed);
         return entry.Snapshot();
     }
 
@@ -586,14 +589,14 @@ internal sealed class AppRemoteProjectSources
         }
     }
 
-    private async Task RunExportAsync(ExportEntry entry, Action<RemoteExport> changed)
+    private async Task RunExportAsync(ExportEntry entry, SceneRenderServices renderServices, Action<RemoteExport> changed)
     {
         try
         {
             IServiceProvider services = _appServices!;
-            DecoderRegistry decoders = _renderServices.Decoders ?? services.GetRequiredService<DecoderRegistry>();
-            FontManager fonts = _renderServices.Fonts ?? services.GetRequiredService<FontManager>();
-            var exporter = new VideoExporter(new EncoderRegistration(services), decoders);
+            DecoderRegistry decoders = renderServices.Decoders ?? services.GetRequiredService<DecoderRegistry>();
+            FontManager fonts = renderServices.Fonts ?? services.GetRequiredService<FontManager>();
+            var exporter = new VideoExporter(Encoders ?? new EncoderRegistration(services), decoders);
             Scene scene = entry.Scene;
             await exporter.ExportAsync(
                 scene, entry.OutputPath, scene.GetFrameRate(), scene.GetSampleRate(), 1f, entry.Stop.Token, fonts,
@@ -850,7 +853,8 @@ internal sealed class AppRemoteProjectSources
                 if (scene is null)
                     throw new RemoteRpcException(RemoteErrorCodes.InvalidParams,
                         scenePath is null ? "The project has no scene." : "The project has no such scene.");
-                return new RemotePlaybackScene(scene, scene.Uri?.LocalPath ?? "", _renderServices, _editorConfig.ToneMappingMode.Value);
+                return new RemotePlaybackScene(scene, scene.Uri?.LocalPath ?? "",
+                    _renderServices with { Fonts = session.ProjectFonts }, _editorConfig.ToneMappingMode.Value);
             }
             return (RemotePlaybackScene?)null;
         }).GetTask();

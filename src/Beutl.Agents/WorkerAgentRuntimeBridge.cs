@@ -1,31 +1,38 @@
 ﻿using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Win32.SafeHandles;
 
 namespace Beutl.Agents;
 
-public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRuntimeBridge
+public sealed class WorkerAgentRuntimeBridge : IAgentRuntimeBridge
 {
     private const string WorkerName = "Beutl.Agents.Worker";
     private static readonly TimeSpan s_shutdownTimeout = TimeSpan.FromSeconds(5);
-    private readonly ILogger _logger = logger ?? NullLogger.Instance;
+    private readonly ILogger _logger;
     private readonly object _gate = new();
-    private readonly AgentNodeInstaller _node = new(BeutlEnvironment.GetHomeDirectoryPath(), logger ?? NullLogger.Instance);
+    private readonly RuntimeComponentInstaller? _nodeInstaller;
+    private readonly NodeComponent? _node;
     private WorkerConnection? _worker;
     private Task? _disposal;
 
-    public event Action<AgentTimelineEvent>? TimelineEventReceived;
-    public event Action? NodeStatusChanged
+    // nodeInstaller is that of a NodeComponent. Without it the worker has to have a library of its own, as that of a build does.
+    public WorkerAgentRuntimeBridge(RuntimeComponentInstaller? nodeInstaller = null, ILogger? logger = null)
     {
-        add => _node.StatusChanged += value;
-        remove => _node.StatusChanged -= value;
+        _logger = logger ?? NullLogger.Instance;
+        _nodeInstaller = nodeInstaller;
+        _node = (NodeComponent?)nodeInstaller?.Component;
+        nodeInstaller?.StatusChanged += OnNodeStatusChanged;
     }
 
-    public bool HasNode => _node.HasLibrary(FindWorkerDirectory(AppContext.BaseDirectory));
-    public AgentNodeStatus NodeStatus => _node.Status;
+    public event Action<AgentTimelineEvent>? TimelineEventReceived;
+    public event Action? NodeStatusChanged;
+
+    public bool HasNode => _node is null or { IsInstalled: true };
+    public RuntimeComponentStatus NodeStatus => _nodeInstaller?.Status ?? RuntimeComponentStatus.Idle;
     public Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 
@@ -48,16 +55,18 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
     public Task<string> GenerateTextAsync(AgentTextRequest request, CancellationToken cancellationToken = default)
         => RequestAsync<string>("text/generate", request, cancellationToken);
 
+    // For a message that the user has sent.
     public Task<AgentSessionInfo> OpenSessionAsync(AgentSessionOpenRequest request, CancellationToken cancellationToken = default)
-        => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken);
+        => RequestAsync<AgentSessionInfo>("session/open", request, cancellationToken, isAskedFor: true);
 
-    public Task PrepareAsync(CancellationToken cancellationToken = default)
-        => GetRunningWorker() is null ? CreateWorkerStartInfoAsync(cancellationToken) : Task.CompletedTask;
+    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default)
+        => GetRunningWorker() is null ? CreateWorkerStartInfoAsync(isAskedFor, cancellationToken) : Task.CompletedTask;
 
-    private async Task<TResult> RequestAsync<TResult>(string method, object? request, CancellationToken cancellationToken)
+    private async Task<TResult> RequestAsync<TResult>(
+        string method, object? request, CancellationToken cancellationToken, bool isAskedFor = false)
     {
         JsonElement? parameters = request is null ? null : AgentJson.ToElement(request);
-        var worker = await GetWorkerAsync(cancellationToken).ConfigureAwait(false);
+        var worker = await GetWorkerAsync(isAskedFor, cancellationToken).ConfigureAwait(false);
         return AgentJson.Read<TResult>(await worker.Rpc.RequestAsync(method, parameters, cancellationToken).ConfigureAwait(false));
     }
 
@@ -145,19 +154,27 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         }
     }
 
-    private async Task<WorkerConnection> GetWorkerAsync(CancellationToken cancellationToken)
+    private async Task<WorkerConnection> GetWorkerAsync(bool isAskedFor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return GetRunningWorker() ?? StartWorker(await CreateWorkerStartInfoAsync(cancellationToken).ConfigureAwait(false));
+        return GetRunningWorker() ?? StartWorker(await CreateWorkerStartInfoAsync(isAskedFor, cancellationToken).ConfigureAwait(false));
     }
 
-    // Downloads Node.js first when the worker needs it.
-    private async Task<ProcessStartInfo> CreateWorkerStartInfoAsync(CancellationToken cancellationToken)
+    // Installs Node.js first when the worker needs it.
+    private async Task<ProcessStartInfo> CreateWorkerStartInfoAsync(bool isAskedFor, CancellationToken cancellationToken)
     {
         var start = CreateStartInfo(AppContext.BaseDirectory);
-        if (await _node.EnsureAsync(start.WorkingDirectory, cancellationToken).ConfigureAwait(false) is { } library)
+        if (_nodeInstaller is { } installer)
         {
-            start.ArgumentList.Add(AgentNodeInstaller.WorkerOption);
+            var result = isAskedFor
+                ? await installer.InstallAsync(reinstall: false, cancellationToken).ConfigureAwait(false)
+                : await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
+            if (result.Failure is { } failure)
+                throw new AgentNodeException(failure.Message);
+        }
+        if (_node?.UseLibrary() is { } library)
+        {
+            start.ArgumentList.Add(NodeComponent.WorkerOption);
             start.ArgumentList.Add(library);
         }
         return start;
@@ -207,7 +224,7 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
     private static string ExecutableName => OperatingSystem.IsWindows() ? WorkerName + ".exe" : WorkerName;
 
     // Beside Beutl once it is published, and in a folder of its own in a build.
-    private static string FindWorkerDirectory(string applicationDirectory)
+    internal static string FindWorkerDirectory(string applicationDirectory)
     {
         string location = Path.GetFullPath(applicationDirectory);
         string nested = Path.Combine(location, WorkerName);
@@ -358,9 +375,11 @@ public sealed class WorkerAgentRuntimeBridge(ILogger? logger = null) : IAgentRun
         }
     }
 
+    private void OnNodeStatusChanged(RuntimeComponentStatus status) => NodeStatusChanged?.Invoke();
+
     private async Task ShutdownAsync(WorkerConnection? worker)
     {
-        await _node.DisposeAsync().ConfigureAwait(false);
+        _nodeInstaller?.StatusChanged -= OnNodeStatusChanged;
         if (worker == null)
             return;
         using var timeout = new CancellationTokenSource(s_shutdownTimeout);

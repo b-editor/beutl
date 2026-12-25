@@ -30,21 +30,21 @@ public sealed class FFmpegProxyGeneratorPublishTests
     [Test]
     public void IsAvailable_RemainsFalseDuringVerification()
     {
-        FFmpegInstallNotifier.MarkInstalled();
-        var generator = new FFmpegProxyGenerator(new TransitionRecordingStore(ProxyTestScope.CreateRoot()), new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        FFmpegLibraryState.MarkInstalled();
+        var generator = new FFmpegProxyGenerator(new TransitionRecordingStore(ProxyTestScope.CreateRoot()), new Beutl.Media.Decoding.DecoderRegistry(new()));
 
         try
         {
             Assert.That(generator.IsAvailable, Is.True);
 
-            FFmpegInstallNotifier.MarkVerificationStarted();
+            FFmpegLibraryState.MarkVerificationStarted();
 
             Assert.That(generator.IsAvailable, Is.False,
                 "proxy generation must stay paused while FFmpeg installation is being verified");
         }
         finally
         {
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -242,7 +242,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -282,7 +282,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -325,7 +325,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: 0);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Quarter);
@@ -350,7 +350,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new ProxyStore(root);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         var resolver = new ProxyResolver(store);
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
@@ -410,7 +410,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
         string root = ProxyTestScope.CreateRoot();
         // Register always throws, so FinalizeAsync fails after the move and rollback runs.
         var store = new CountingStore(root, failuresBeforeSuccess: 100);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -454,7 +454,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string root = ProxyTestScope.CreateRoot();
         var store = new CountingStore(root, failuresBeforeSuccess: int.MaxValue);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         string source = Path.Combine(root, "src.mov");
         File.WriteAllBytes(source, [1, 2, 3, 4]);
         ProxyFingerprint fingerprint = ProxyFingerprint.FromFile(source);
@@ -478,7 +478,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
         string temp = CreateTempArtifact();
 
         InvalidOperationException? thrown = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(new Beutl.Services.NotificationService(),
+            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
                 temp,
                 () => throw new InvalidOperationException("encode failed")));
 
@@ -495,7 +495,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
         string temp = CreateTempArtifact();
 
         await Assert.CatchAsync<OperationCanceledException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(new Beutl.Services.NotificationService(),
+            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
                 temp,
                 () => throw new OperationCanceledException()));
 
@@ -508,7 +508,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
         string temp = CreateTempArtifact();
 
         await Assert.ThrowsAsync<ProxyGeneratorUnavailableException>(
-            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(new Beutl.Services.NotificationService(),
+            () => FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(
                 temp,
                 () => throw new FFmpegLibrariesNotFoundException("libs missing")));
 
@@ -520,7 +520,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
     {
         string temp = CreateTempArtifact();
 
-        await FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(new Beutl.Services.NotificationService(), temp, () => Task.CompletedTask);
+        await FFmpegProxyGenerator.EncodeAndPublishGuardedAsync(temp, () => Task.CompletedTask);
 
         Assert.That(File.Exists(temp), Is.True);
     }
@@ -542,7 +542,7 @@ public sealed class FFmpegProxyGeneratorPublishTests
         // just the queued preset, or offline path resolution can still serve the other one.
         store.SeedReady(queued, ProxyPreset.Half);
         store.SeedReady(queued, ProxyPreset.Quarter);
-        var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), new Beutl.Media.Decoding.DecoderRegistry(new()));
+        var generator = new FFmpegProxyGenerator(store, new Beutl.Media.Decoding.DecoderRegistry(new()));
         var job = new ProxyJob(queued, ProxyPreset.Quarter);
 
         await Assert.ThrowsAsync<ProxyGenerationSkippedException>(async () => await generator.GenerateAsync(job));

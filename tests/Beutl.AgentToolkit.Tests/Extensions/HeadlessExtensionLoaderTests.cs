@@ -3,6 +3,7 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
 using Beutl.AgentToolkit.Tests.Helpers;
 using Beutl.AgentToolkit.Tools;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
@@ -58,6 +59,57 @@ public sealed class HeadlessExtensionLoaderTests
         }
 
         Assert.That(listed, Does.Contain("Test.SplitTools.split"));
+    }
+
+    // The software that a tool needs comes from another extension of its package, as in the editor.
+    [Test]
+    public async Task A_tool_finds_the_software_that_its_package_registers()
+    {
+        TestExtensionPackages.Install(_profile, "Test.Software", "SoftwareTools", """
+            using System.Collections.Generic;
+            using System.Threading;
+            using System.Threading.Tasks;
+            using Beutl.Extensibility;
+            using Beutl.RuntimeComponents;
+
+            [Export]
+            public sealed class ATool : McpToolExtension
+            {
+                private string _found = "nothing";
+
+                public override void Load(IExtensionContext context)
+                    => _found = ((RuntimeComponentManager)context.Services.GetService(typeof(RuntimeComponentManager))!).Find("software")!.Component.DisplayName;
+
+                public override IReadOnlyList<McpToolDefinition> Tools { get; } = new McpToolDefinition[] { new("find", "Says what it found.") };
+
+                public override ValueTask<McpToolResult> InvokeAsync(McpToolCall call, CancellationToken cancellationToken)
+                    => new(McpToolResult.Text(_found + ":" + call.Services.TryGetService<RuntimeComponentManager>(out _)));
+            }
+
+            [Export]
+            public sealed class SoftwareExtension : RuntimeComponentExtension
+            {
+                public override RuntimeComponent GetComponent() => new Software();
+            }
+
+            public sealed class Software : RuntimeComponent
+            {
+                public override string Id => "software";
+
+                public override string DisplayName => "Some software";
+
+                public override Task<RuntimeComponentInfo?> FindInstalledAsync(CancellationToken cancellationToken)
+                    => Task.FromResult<RuntimeComponentInfo?>(null);
+
+                public override Task InstallAsync(RuntimeComponentInstallContext context, CancellationToken cancellationToken)
+                    => Task.CompletedTask;
+            }
+            """, typeof(RuntimeComponent).Assembly.Location);
+
+        await using InProcessAgentToolkitServer server = await InProcessAgentToolkitServer.StartAsync(_profile);
+        CallToolResult result = await server.Client.CallToolAsync("Test.Software.find");
+
+        Assert.That(result.Content.OfType<TextContentBlock>().Single().Text, Is.EqualTo("Some software:True"));
     }
 
     private static bool NamesType(string assemblyPath, string typeName)
