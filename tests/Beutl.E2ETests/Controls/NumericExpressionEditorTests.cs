@@ -165,7 +165,7 @@ public class NumericExpressionEditorTests
             });
 
             host.MoveFocusToSink();
-            Assert.That(first.Text, Is.EqualTo($"{25f:f}%"));
+            Assert.That(first.Text, Is.EqualTo("25%"));
         }
         finally
         {

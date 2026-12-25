@@ -39,13 +39,13 @@ public sealed partial class TitleBarActivityIndicator : Control
     [
         TitleBarActivities.Output,
         TitleBarActivities.Update,
-        TitleBarActivities.HtmlRenderer,
+        TitleBarActivities.Install,
         TitleBarActivities.Agent,
         TitleBarActivities.Startup,
     ];
 
     private static readonly Geometry s_downloadArrow = CreateDownloadArrow();
-    private static readonly Geometry s_browserWindow = CreateBrowserWindow();
+    private static readonly Geometry s_package = CreatePackage();
     private static readonly Geometry s_gear = CreateGear();
 
     private readonly FluentIcon _pulse;
@@ -60,7 +60,7 @@ public sealed partial class TitleBarActivityIndicator : Control
     private double _shownSince;
     private double? _outputProgress;
     private double? _updateProgress;
-    private double? _rendererProgress;
+    private double? _installProgress;
     private bool _isUpdateInstalling;
     private Pen? _ringPen;
     private Pen? _trackPen;
@@ -103,9 +103,9 @@ public sealed partial class TitleBarActivityIndicator : Control
     [GeneratedStyledProperty]
     public partial bool IsUpdateInstalling { get; set; }
 
-    // From 0 to 1 while the browser that draws HTML clips downloads, and null otherwise.
+    // From 0 to 1 while software that Beutl needs downloads, and null otherwise.
     [GeneratedStyledProperty]
-    public partial double? RendererProgress { get; set; }
+    public partial double? InstallProgress { get; set; }
 
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextElement))]
     public partial IBrush? Foreground { get; set; }
@@ -151,9 +151,9 @@ public sealed partial class TitleBarActivityIndicator : Control
             _isUpdateInstalling = IsUpdateInstalling;
         }
 
-        // The download of the HTML renderer keeps its ring while it fades out, as the update's does.
-        if (Activities.HasFlag(TitleBarActivities.HtmlRenderer))
-            _rendererProgress = RendererProgress;
+        // An installation keeps its ring while it fades out, as the update does.
+        if (Activities.HasFlag(TitleBarActivities.Install))
+            _installProgress = InstallProgress;
 
         TitleBarActivities next = ChooseShown(time);
         if (next != _shown)
@@ -191,7 +191,7 @@ public sealed partial class TitleBarActivityIndicator : Control
             || change.Property == OutputProgressProperty
             || change.Property == UpdateProgressProperty
             || change.Property == IsUpdateInstallingProperty
-            || change.Property == RendererProgressProperty)
+            || change.Property == InstallProgressProperty)
         {
             // The hand-over happens on the next frame, which knows the time.
             RequestFrame();
@@ -353,8 +353,8 @@ public sealed partial class TitleBarActivityIndicator : Control
                 case TitleBarActivities.Update:
                     DrawDownload(context, foreground, accent, _updateProgress, _isUpdateInstalling, s_downloadArrow);
                     break;
-                case TitleBarActivities.HtmlRenderer:
-                    DrawDownload(context, foreground, accent, _rendererProgress, installing: false, s_browserWindow);
+                case TitleBarActivities.Install:
+                    DrawDownload(context, foreground, accent, _installProgress, installing: false, s_package);
                     break;
             }
         }
@@ -430,7 +430,7 @@ public sealed partial class TitleBarActivityIndicator : Control
 
     // A ring around a glyph: it fills with the download's progress where that is known and spins where it is not,
     // and the glyph turns into a spinning gear while the update installs. The update's glyph is a download arrow, and
-    // the HTML renderer's, which is the browser that draws HTML clips, is a window.
+    // that of the software that Beutl installs is a package.
     private void DrawDownload(
         DrawingContext context, IBrush foreground, IBrush accent, double? downloadProgress, bool installing, Geometry glyph)
     {
@@ -539,20 +539,27 @@ public sealed partial class TitleBarActivityIndicator : Control
         return geometry;
     }
 
-    // A small browser window: its frame and the bar along its top.
-    private static Geometry CreateBrowserWindow()
+    // A closed box seen from a corner above it: its outline, and the edges that meet in the middle.
+    private static Geometry CreatePackage()
     {
         var geometry = new StreamGeometry();
         using (StreamGeometryContext ctx = geometry.Open())
         {
-            ctx.BeginFigure(new Point(5.4, 5.6), false);
-            ctx.LineTo(new Point(12.6, 5.6));
-            ctx.LineTo(new Point(12.6, 12.4));
-            ctx.LineTo(new Point(5.4, 12.4));
+            ctx.BeginFigure(new Point(9, 4.7), false);
+            ctx.LineTo(new Point(12.7, 6.7));
+            ctx.LineTo(new Point(12.7, 11.3));
+            ctx.LineTo(new Point(9, 13.3));
+            ctx.LineTo(new Point(5.3, 11.3));
+            ctx.LineTo(new Point(5.3, 6.7));
             ctx.EndFigure(true);
 
-            ctx.BeginFigure(new Point(5.4, 8), false);
-            ctx.LineTo(new Point(12.6, 8));
+            ctx.BeginFigure(new Point(5.3, 6.7), false);
+            ctx.LineTo(new Point(9, 8.8));
+            ctx.LineTo(new Point(12.7, 6.7));
+            ctx.EndFigure(false);
+
+            ctx.BeginFigure(new Point(9, 8.8), false);
+            ctx.LineTo(new Point(9, 13.3));
             ctx.EndFigure(false);
         }
 

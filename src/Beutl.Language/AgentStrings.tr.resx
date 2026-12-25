@@ -927,9 +927,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Ajan çalışma ortamı indirilemedi</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl nuget.org adresine ulaşamıyor. Ağ bağlantısını denetleyin.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Yeniden dene</value>
   </data>

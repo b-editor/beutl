@@ -59,26 +59,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="FFmpegError" xml:space="preserve">
-    <value>FFmpeg hatası</value>
+  <data name="FFmpegMissing" xml:space="preserve">
+    <value>FFmpeg yüklü değil</value>
   </data>
-  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
-    <value>FFmpeg'in kurulu olduğundan emin olun.</value>
+  <data name="FFmpegMissing_Description" xml:space="preserve">
+    <value>Bazı videolar ve sesler açılamıyor. Yüklendiğinde açık projelerde de görünürler.</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>Kur</value>
   </data>
-  <data name="Install_FFmpeg" xml:space="preserve">
-    <value>FFmpeg'i kur</value>
-  </data>
-  <data name="Preparing" xml:space="preserve">
-    <value>Hazırlanıyor...</value>
-  </data>
-  <data name="Fetching_release_information" xml:space="preserve">
-    <value>Sürüm bilgileri alınıyor...</value>
-  </data>
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
-    <value>FFmpeg sürümü bulunamadı. Desteklenmeyen platform veya ağ hatası.</value>
+    <value>Bu bilgisayar için bir FFmpeg derlemesi bulunamadı.</value>
   </data>
   <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
     <value>GitHub istekleri sınırlıyor. Şu zamandan sonra yeniden deneyin: {0}.</value>
@@ -89,44 +80,17 @@
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>FFmpeg, Homebrew ile kuruluyor...</value>
   </data>
-  <data name="Installation_failed" xml:space="preserve">
-    <value>Kurulum başarısız oldu: {0}</value>
-  </data>
-  <data name="Failed_to_run_Homebrew" xml:space="preserve">
-    <value>Homebrew çalıştırılamadı: {0}</value>
-  </data>
-  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
-    <value>FFmpeg 8.0'ı BtbN/FFmpeg-Builds (GitHub) üzerinden indir</value>
-  </data>
-  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
-    <value>FFmpeg 8.0'ı Homebrew ile kur (brew install ffmpeg@8)</value>
-  </data>
-  <data name="Unknown_method" xml:space="preserve">
-    <value>Bilinmeyen yöntem</value>
-  </data>
-  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
-    <value>FFmpeg kurulumu doğrulanıyor...</value>
-  </data>
-  <data name="FFmpeg_installation_successful" xml:space="preserve">
-    <value>FFmpeg başarıyla kuruldu.</value>
-  </data>
   <data name="FFmpeg_verification_failed" xml:space="preserve">
-    <value>FFmpeg kurulumu tamamlandı ancak doğrulama başarısız oldu. Lütfen uygulamayı yeniden başlatın.</value>
+    <value>Kurulan FFmpeg yüklenemedi.</value>
   </data>
   <data name="Installing_Homebrew" xml:space="preserve">
     <value>Homebrew kuruluyor...</value>
-  </data>
-  <data name="Homebrew_not_found_installing" xml:space="preserve">
-    <value>Homebrew bulunamadı. Homebrew kuruluyor...</value>
   </data>
   <data name="Homebrew_installation_failed" xml:space="preserve">
     <value>Homebrew kurulumu başarısız oldu: {0}</value>
   </data>
   <data name="Homebrew_not_found_after_installation" xml:space="preserve">
     <value>Homebrew kurulumdan sonra bulunamadı.</value>
-  </data>
-  <data name="Failed_to_install_Homebrew" xml:space="preserve">
-    <value>Homebrew kurulamadı: {0}</value>
   </data>
   <data name="FFmpegEncoder" xml:space="preserve">
     <value>FFmpeg kodlayıcısı</value>

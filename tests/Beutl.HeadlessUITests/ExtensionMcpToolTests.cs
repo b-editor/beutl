@@ -427,7 +427,7 @@ public sealed class ExtensionMcpToolTests
         headlessProvider.AddExtensions(-45013, [Packaged("Test.Where", Create())]);
         var headlessTools = new HeadlessExtensionTools(new ExtensionToolCatalog(
             headlessProvider,
-            new HeadlessExtensionToolRunner(new HeadlessExtensionServices(headlessProvider)),
+            new HeadlessExtensionToolRunner(new HeadlessExtensionServices(headlessProvider, TestShell.Components)),
             Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance));
         HostApplicationBuilder builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();

@@ -23,6 +23,9 @@ public abstract class ThreeOptionRadioEditor<T> : PropertyEditor
 
     protected T _value;
 
+    // The three buttons.
+    internal override double? SharedValueWidth => 88;
+
     protected abstract T ButtonAValue { get; }
     protected abstract T ButtonBValue { get; }
     protected abstract T ButtonCValue { get; }

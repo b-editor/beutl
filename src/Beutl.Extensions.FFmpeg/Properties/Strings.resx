@@ -117,26 +117,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="FFmpegError" xml:space="preserve">
-    <value>FFmpeg Error</value>
+  <data name="FFmpegMissing" xml:space="preserve">
+    <value>FFmpeg is not installed</value>
   </data>
-  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
-    <value>Make sure you have FFmpeg installed.</value>
+  <data name="FFmpegMissing_Description" xml:space="preserve">
+    <value>Some videos and sounds cannot be opened. Once it is installed, they appear in the projects that are open, too.</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>Install</value>
   </data>
-  <data name="Install_FFmpeg" xml:space="preserve">
-    <value>Install FFmpeg</value>
-  </data>
-  <data name="Preparing" xml:space="preserve">
-    <value>Preparing...</value>
-  </data>
-  <data name="Fetching_release_information" xml:space="preserve">
-    <value>Fetching release information...</value>
-  </data>
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
-    <value>Failed to find FFmpeg release. Unsupported platform or network error.</value>
+    <value>Could not find an FFmpeg build for this PC.</value>
   </data>
   <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
     <value>GitHub is rate limiting requests. Try again after {0}.</value>
@@ -147,44 +138,17 @@
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Installing FFmpeg via Homebrew...</value>
   </data>
-  <data name="Installation_failed" xml:space="preserve">
-    <value>Installation failed: {0}</value>
-  </data>
-  <data name="Failed_to_run_Homebrew" xml:space="preserve">
-    <value>Failed to run Homebrew: {0}</value>
-  </data>
-  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
-    <value>Download FFmpeg 8.0 from BtbN/FFmpeg-Builds (GitHub)</value>
-  </data>
-  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
-    <value>Install FFmpeg 8.0 using Homebrew (brew install ffmpeg@8)</value>
-  </data>
-  <data name="Unknown_method" xml:space="preserve">
-    <value>Unknown method</value>
-  </data>
-  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
-    <value>Verifying FFmpeg installation...</value>
-  </data>
-  <data name="FFmpeg_installation_successful" xml:space="preserve">
-    <value>FFmpeg has been installed successfully.</value>
-  </data>
   <data name="FFmpeg_verification_failed" xml:space="preserve">
-    <value>FFmpeg installation completed, but verification failed. Please restart the application.</value>
+    <value>The installed FFmpeg could not be loaded.</value>
   </data>
   <data name="Installing_Homebrew" xml:space="preserve">
     <value>Installing Homebrew...</value>
-  </data>
-  <data name="Homebrew_not_found_installing" xml:space="preserve">
-    <value>Homebrew not found. Installing Homebrew...</value>
   </data>
   <data name="Homebrew_installation_failed" xml:space="preserve">
     <value>Homebrew installation failed: {0}</value>
   </data>
   <data name="Homebrew_not_found_after_installation" xml:space="preserve">
     <value>Homebrew not found after installation.</value>
-  </data>
-  <data name="Failed_to_install_Homebrew" xml:space="preserve">
-    <value>Failed to install Homebrew: {0}</value>
   </data>
   <data name="FFmpegEncoder" xml:space="preserve">
     <value>FFmpeg Encoder</value>

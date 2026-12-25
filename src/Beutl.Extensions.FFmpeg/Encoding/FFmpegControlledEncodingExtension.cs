@@ -2,8 +2,6 @@
 using Beutl.Extensibility;
 using Beutl.Extensions.FFmpeg.Properties;
 using Beutl.Serialization;
-using Beutl.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Extensions.FFmpeg.Encoding;
 
@@ -14,8 +12,6 @@ namespace Beutl.Extensions.FFmpeg.Encoding;
 [FormerPersistedName("[Beutl.Embedding.FFmpeg].Encoding:FFmpegControlledEncodingExtension")]
 public class FFmpegControlledEncodingExtension : ControllableEncodingExtension
 {
-    private INotificationService? _notifications;
-
     public override FFmpegEncodingSettings Settings { get; } = new();
 
     public override IEnumerable<string> SupportExtensions() => FFmpegHeadlessEncodingExtension.SupportedExtensions;
@@ -23,25 +19,5 @@ public class FFmpegControlledEncodingExtension : ControllableEncodingExtension
     public override EncodingController CreateController(string file)
     {
         return new FFmpegEncodingControllerProxy(file, Settings);
-    }
-
-    public override void Load(IExtensionContext context)
-    {
-        _notifications = context.Services.GetRequiredService<INotificationService>();
-        FFmpegLibraryState.LibrariesMissing += OnLibrariesMissing;
-        base.Load(context);
-    }
-
-    public override void Unload(IExtensionContext context)
-    {
-        FFmpegLibraryState.LibrariesMissing -= OnLibrariesMissing;
-        _notifications = null;
-        base.Unload(context);
-    }
-
-    private void OnLibrariesMissing(object? sender, EventArgs e)
-    {
-        if (_notifications is { } notifications)
-            FFmpegInstallNotifier.ShowMissingNotification(notifications);
     }
 }

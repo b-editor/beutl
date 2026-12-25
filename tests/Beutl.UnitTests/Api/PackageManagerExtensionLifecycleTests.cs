@@ -7,6 +7,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.UnitTests.TestInfrastructure;
@@ -121,6 +122,47 @@ public class PackageManagerExtensionLifecycleTests
         }
 
         public override void Unload(IExtensionContext context) => UnloadContext = context;
+    }
+
+    [Export]
+    private sealed class AskingExtension : Extension
+    {
+        public LocalPackage? PackageAtLoad { get; private set; }
+
+        public override void Load(IExtensionContext context) => PackageAtLoad = ExtensionGuard.GetPackage(this);
+    }
+
+    // What it registers while it loads is known by the package from then on.
+    [Test]
+    public void The_package_of_an_extension_is_known_while_it_loads()
+    {
+        PackageManager manager = CreatePackageManager(out _, out _);
+        var package = new LocalPackage { Name = "Test.Package" };
+
+        Extension extension = manager.LoadPackageExtensions([typeof(AskingExtension)], package).Single();
+
+        Assert.That(((AskingExtension)extension).PackageAtLoad, Is.SameAs(package));
+    }
+
+    [Export]
+    private sealed class SoftwareExtension : RuntimeComponentExtension
+    {
+        public override RuntimeComponent GetComponent() => throw new NotSupportedException();
+
+        public override void Load(IExtensionContext context)
+        {
+        }
+    }
+
+    // An extension that looks for the software as it loads finds it, whatever the order of the types is.
+    [Test]
+    public void The_software_of_a_package_is_loaded_before_its_other_extensions()
+    {
+        PackageManager manager = CreatePackageManager(out _, out _);
+
+        List<Extension> extensions = manager.LoadPackageExtensions([typeof(AskingExtension), typeof(SoftwareExtension)]);
+
+        Assert.That(extensions.Select(extension => extension.GetType()), Is.EqualTo(new[] { typeof(SoftwareExtension), typeof(AskingExtension) }));
     }
 
     [Test]

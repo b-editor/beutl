@@ -254,27 +254,32 @@ public sealed partial class SettingsDialog : FAAppWindow
         new(typeof(EditorExtensionPriorityPage), "EditorExtensionPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(DecoderPriorityPage), "DecoderPriorityPageViewModel", 8, IsSubPage: true),
         new(typeof(AnExtensionSettingsPage), "AnExtensionSettingsPageViewModel", 8, IsSubPage: true),
-        new(typeof(AiAgentSettingsPage), "AiAgentSettingsPageViewModel", 9,
+        new(typeof(ComponentsSettingsPage), nameof(ComponentsSettingsPageViewModel), 9,
+            CreateItem: () => NavigationItem(
+                ComponentStrings.Title, typeof(ComponentsSettingsPage),
+                new FluentIconSource { Icon = FluentIcons.Common.Icon.AppsAddIn }),
+            GetContext: settings => settings.Components),
+        new(typeof(AiAgentSettingsPage), "AiAgentSettingsPageViewModel", 10,
             CreateItem: () => NavigationItem(
                 SettingsStrings.AiAgents, typeof(AiAgentSettingsPage),
                 new FluentIcons.Avalonia.Fluent.SymbolIconSource { Symbol = FluentIcons.Common.Symbol.Chat }),
             GetContext: settings => settings.AiAgent),
-        new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 10,
+        new(typeof(BrowserSettingsPage), "BrowserSettingsPageViewModel", 11,
             CreateItem: () => NavigationItem(
                 Strings.WebBrowser, typeof(BrowserSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Globe }),
             GetContext: settings => settings.Browser),
-        new(typeof(TerminalSettingsPage), nameof(TerminalSettingsPageViewModel), 11,
+        new(typeof(TerminalSettingsPage), nameof(TerminalSettingsPageViewModel), 12,
             CreateItem: () => NavigationItem(
                 Strings.Terminal, typeof(TerminalSettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.WindowConsole }),
             GetContext: settings => settings.Terminal),
-        new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 12,
+        new(typeof(PrivacySettingsPage), nameof(PrivacySettingsPageViewModel), 13,
             CreateItem: () => NavigationItem(
                 SettingsStrings.Privacy, typeof(PrivacySettingsPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.LockClosed }),
             GetContext: settings => settings.Privacy),
-        new(typeof(InformationPage), "InformationPageViewModel", 13,
+        new(typeof(InformationPage), "InformationPageViewModel", 14,
             CreateItem: () => NavigationItem(
                 Strings.Info, typeof(InformationPage),
                 new FluentIconSource { Icon = FluentIcons.Common.Icon.Info }),

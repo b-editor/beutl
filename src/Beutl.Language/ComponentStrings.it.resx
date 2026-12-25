@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Componenti aggiuntivi</value></data>
+  <data name="Own" xml:space="preserve"><value>Software usato da Beutl</value></data>
+  <data name="Own_Description" xml:space="preserve"><value>Beutl installa da solo ciò che gli serve. È possibile installarlo anche in anticipo.</value></data>
+  <data name="Extensions" xml:space="preserve"><value>Software usato dalle estensioni</value></data>
+  <data name="InstallAll" xml:space="preserve"><value>Installa tutto</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>Aggiorna tutto</value></data>
+  <data name="Total" xml:space="preserve"><value>Totale: {0}</value></data>
+  <data name="DownloadSize" xml:space="preserve"><value>Download: {0}</value></data>
+  <data name="Installed" xml:space="preserve"><value>Installato</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Aggiornamento disponibile</value></data>
+  <data name="UpdateTo" xml:space="preserve"><value>Aggiorna a {0}</value></data>
+  <data name="Failed" xml:space="preserve"><value>Non riuscito</value></data>
+  <data name="FromSystem" xml:space="preserve"><value>Usa quello di sistema</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Non disponibile su questo PC</value></data>
+  <data name="Unused" xml:space="preserve"><value>Non usato</value></data>
+  <data name="ExtensionUninstalled" xml:space="preserve"><value>Estensione disinstallata</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>Reinstalla</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Disinstallazione…</value></data>
+  <data name="Actions" xml:space="preserve"><value>Altre azioni</value></data>
+  <data name="Retry" xml:space="preserve"><value>Riprova</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Preparazione…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Download… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Verifica…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Estrazione…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Completamento…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Impossibile connettersi a {0}. Controllare la connessione di rete.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} ha risposto con l'errore {1}. Riprovare più tardi.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>La connessione a {0} è stata interrotta. Riprovare.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>Il file scaricato è danneggiato. Riprovare.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>Spazio libero su disco insufficiente.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>I file sono in uso. Chiudere tutte le finestre di Beutl, riaprirlo e riprovare.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Impossibile installare. {0}</value></data>
+  <data name="InstallSucceeded" xml:space="preserve"><value>Installazione completata.</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Disegna le clip HTML</value></data>
+  <data name="FFmpeg_Purpose" xml:space="preserve"><value>Legge e scrive video e audio</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Esegue gli agenti IA</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Installazioni</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>Apri i componenti aggiuntivi</value></data>
+  <data name="ImportWaits" xml:space="preserve"><value>Installazione in corso. Il file verrà aggiunto al termine.</value></data>
+</root>

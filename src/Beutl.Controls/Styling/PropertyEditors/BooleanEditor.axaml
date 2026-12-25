@@ -109,6 +109,32 @@
             </Setter>
         </Style>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <ToggleButton Name="PART_CheckBox"
+                                          Content="{TemplateBinding Header}"
+                                          IsChecked="{TemplateBinding Value, Mode=TwoWay}"
+                                          IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
+                                          Theme="{StaticResource PropertyFieldToggleButton}" />
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
         <Style Selector="^:not(:visible-left-button) /template/ Button#PART_LeftButton">
             <Setter Property="IsEnabled" Value="False" />
         </Style>

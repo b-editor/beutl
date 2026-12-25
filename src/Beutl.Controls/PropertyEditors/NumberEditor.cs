@@ -72,6 +72,8 @@ public class NumberEditor<TValue> : ValueStringEditor<TValue>
         return NumberEditorHelper.Format(value, NumberFormat);
     }
 
+    private protected override string FormatShort(TValue value) => NumberEditorHelper.FormatShort(value, NumberFormat);
+
     private protected override bool Differs(TValue x, TValue y) => x != y;
 
     private protected override bool TryParse(string? text, [MaybeNullWhen(false)] out TValue value)

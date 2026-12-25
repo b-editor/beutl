@@ -707,9 +707,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>No se pudo descargar el entorno del agente</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl no puede conectarse a nuget.org. Comprueba la conexión de red.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Reintentar</value>
   </data>

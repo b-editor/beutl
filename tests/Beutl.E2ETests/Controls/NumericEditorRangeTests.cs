@@ -301,7 +301,7 @@ public class NumericEditorRangeTests
         Assert.That(changes, Is.EqualTo(new[] { editor.Compose(initial, RelativeUnit.Relative) }));
 
         editor.Host.WheelOver(box, 1);
-        Assert.That(box.Text, Is.EqualTo($"{10f:f}%"));
+        Assert.That(box.Text, Is.EqualTo("10%"));
         Assert.That(editor.Values, Is.EqualTo(editor.WithEditedValue(initial, index, 0.1f)).Within(0.00001f));
         editor.Host.MoveFocusToSink();
         Assert.That(editor.Confirmed, Is.EqualTo(new[] { editor.Compose(editor.Values, RelativeUnit.Relative) }));
@@ -334,11 +334,11 @@ public class NumericEditorRangeTests
         Assert.That(editor.Values, Is.EqualTo(expected).Within(0.00001f));
 
         editor.Host.MoveFocusToSink();
-        Assert.That(box.Text, Is.EqualTo($"{70f:f}%"));
+        Assert.That(box.Text, Is.EqualTo("70%"));
         Assert.That(editor.Confirmed, Is.EqualTo(new[] { editor.Compose(editor.Values, RelativeUnit.Relative) }));
 
         editor.Host.WheelOver(box, 1);
-        Assert.That(box.Text, Is.EqualTo($"{80f:f}%"));
+        Assert.That(box.Text, Is.EqualTo("80%"));
         Assert.That(editor.Values, Is.EqualTo(editor.WithEditedValue(initial, index, 0.8f)).Within(0.00001f));
     }
 

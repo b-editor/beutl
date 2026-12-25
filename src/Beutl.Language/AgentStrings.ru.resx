@@ -927,9 +927,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Не удалось загрузить среду выполнения агента</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl не может подключиться к nuget.org. Проверьте сетевое подключение.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Повторить</value>
   </data>

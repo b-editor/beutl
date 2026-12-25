@@ -48,6 +48,7 @@ public sealed class VideoSource : MediaSource
         private Ref<Bitmap>? _offlineBitmap;
         private Uri? _loadedUri;
         private DecoderRegistry? _loadedDecoders;
+        private long _loadedDecodersVersion;
         private bool _loadedPreferProxy;
         private ProxyPreset _loadedPreferredProxyPreset;
         private VideoDeinterlaceOptions _loadedDeinterlace;
@@ -160,6 +161,7 @@ public sealed class VideoSource : MediaSource
             if (NeedsReload(videoSource, context, proxyResolverVersion, deinterlace))
             {
                 var decoders = context.Decoders ?? throw new InvalidOperationException("Opening video requires a decoder registry.");
+                _loadedDecodersVersion = decoders.Version;
                 _traceOriginal?.Dispose();
                 _traceOriginal = null;
                 _reader?.Dispose();
@@ -233,6 +235,8 @@ public sealed class VideoSource : MediaSource
         {
             return videoSource.HasUri && (_loadedUri != videoSource.Uri
                     || _loadedDecoders != context.Decoders
+                    // Another decoder may be able to open what none could before.
+                    || (IsOffline && _loadedDecodersVersion != context.Decoders?.Version)
                     || ReloadRequested
                     || _loadedPreferProxy != context.PreferProxy
                     || _loadedPreferredProxyPreset != context.PreferredProxyPreset

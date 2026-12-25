@@ -1,38 +1,121 @@
 ﻿using System.Collections.Concurrent;
 using Beutl.Extensions.FFmpeg;
+using Beutl.RuntimeComponents;
+using Beutl.Services;
+using Beutl.UnitTests.Core.RuntimeComponents;
+using Beutl.UnitTests.TestInfrastructure;
+using FFmpegStrings = Beutl.Extensions.FFmpeg.Properties.Strings;
 
 namespace Beutl.UnitTests.Extensions.FFmpeg;
 
 [TestFixture]
 public class FFmpegInstallNotifierTests
 {
+    private string _home = null!;
+    private NotificationCapture _notifications = null!;
+    private RuntimeComponentManager _components = null!;
+    private FFmpegInstallNotifier _notifier = null!;
+
     [SetUp]
-    public void ResetState()
+    public void SetUp()
     {
-        // MarkInstalled clears the throttle slot (Interlocked.Exchange to 0).
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
+        _home = Directory.CreateTempSubdirectory("beutl-ffmpeg-notifier-").FullName;
+        _notifications = new NotificationCapture();
+        CreateNotifier(RuntimeComponentAutoInstall.Never);
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _notifier.Dispose();
+        _components.Dispose();
+        _notifications.Dispose();
+        Directory.Delete(_home, recursive: true);
+        FFmpegLibraryState.MarkInstalled();
+    }
+
+    private FakeComponent CreateNotifier(RuntimeComponentAutoInstall when)
+    {
+        _notifier?.Dispose();
+        _components?.Dispose();
+        var component = new FakeComponent(Path.Combine(_home, "ffmpeg")) { When = when };
+        _components = new RuntimeComponentManager(_home, () => new FakeServer(_ => throw new AssertionException("Nothing is to be downloaded.")));
+        _notifier = new FFmpegInstallNotifier(_components, _components.Register(component), _notifications);
+        return component;
+    }
+
+    [Test]
+    public async Task A_missing_FFmpeg_is_told_with_a_button_that_installs_it()
+    {
+        FakeComponent component = CreateNotifier(RuntimeComponentAutoInstall.Never);
+
+        FFmpegLibraryState.NotifyMissing();
+        FFmpegLibraryState.NotifyMissing();
+
+        Notification notification = _notifications.All.Single();
+        Assert.That((notification.Title, notification.Type), Is.EqualTo((FFmpegStrings.FFmpegMissing, NotificationType.Warning)));
+        notification.Actions!.Single().Callback();
+        await WaitUntilAsync(() => component.IsInstalled);
+    }
+
+    [Test]
+    public async Task A_missing_FFmpeg_that_comes_by_itself_is_asked_for_instead()
+    {
+        FakeComponent component = CreateNotifier(RuntimeComponentAutoInstall.AtStartup);
+        component.Put();
+        _components.Start();
+        await Task.Delay(50);
+        // Another program has removed it meanwhile.
+        Directory.Delete(component.Directory, recursive: true);
+
+        FFmpegLibraryState.NotifyMissing();
+
+        await WaitUntilAsync(() => component.IsInstalled);
+        Assert.That(_notifications.All, Is.Empty);
+    }
+
+    [Test]
+    public async Task A_missing_FFmpeg_that_the_user_uninstalled_is_told_and_not_installed()
+    {
+        FakeComponent component = CreateNotifier(RuntimeComponentAutoInstall.AtStartup);
+        component.Put();
+        _components.Start();
+        await _components.Installers[0].UninstallAsync(CancellationToken.None);
+
+        FFmpegLibraryState.NotifyMissing();
+
+        Assert.That(_notifications.All.Single().Title, Is.EqualTo(FFmpegStrings.FFmpegMissing));
+        Assert.That(component.Installations, Is.Zero);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition())
+            await Task.Delay(5, timeout.Token);
     }
 
     [Test]
     public void TryAcquireNotifySlot_FirstCall_Wins()
     {
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 1_000), Is.True);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 1_000), Is.True);
     }
 
     [Test]
     public void TryAcquireNotifySlot_SecondCallWithinWindow_Loses()
     {
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 1_000), Is.True);
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 1_000), Is.False);
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 5_000), Is.False);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 1_000), Is.True);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 1_000), Is.False);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 5_000), Is.False);
     }
 
     [Test]
     public void TryAcquireNotifySlot_AfterWindowElapsed_WinsAgain()
     {
         const long throttleMs = 10_000;
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 1_000), Is.True);
-        Assert.That(FFmpegInstallNotifier.TryAcquireNotifySlot(now: 1_000 + throttleMs), Is.True);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 1_000), Is.True);
+        Assert.That(_notifier.TryAcquireNotifySlot(now: 1_000 + throttleMs), Is.True);
     }
 
     [Test]
@@ -46,7 +129,7 @@ public class FFmpegInstallNotifierTests
         {
             FFmpegLibraryState.MarkMissing();
             FFmpegLibraryState.MarkMissing();
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
         finally
         {
@@ -66,7 +149,7 @@ public class FFmpegInstallNotifierTests
         FFmpegLibraryState.AvailabilityChanged += OnAvailabilityChanged;
         try
         {
-            FFmpegInstallNotifier.MarkVerificationStarted();
+            FFmpegLibraryState.MarkVerificationStarted();
             Assert.Multiple(() =>
             {
                 Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
@@ -74,7 +157,7 @@ public class FFmpegInstallNotifierTests
                 Assert.That(changes, Is.EqualTo(0));
             });
 
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
         finally
         {
@@ -88,7 +171,7 @@ public class FFmpegInstallNotifierTests
     [Test]
     public void MarkVerificationStarted_DropsQueuedAvailabilityNotifications()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         using var firstNotificationEntered = new ManualResetEventSlim();
         using var releaseFirstNotification = new ManualResetEventSlim();
         var observedStates = new ConcurrentQueue<bool>();
@@ -107,7 +190,7 @@ public class FFmpegInstallNotifierTests
         FFmpegLibraryState.AvailabilityChanged += OnAvailabilityChanged;
         try
         {
-            Task blocker = Task.Run(FFmpegInstallNotifier.MarkInstalled);
+            Task blocker = Task.Run(FFmpegLibraryState.MarkInstalled);
             Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
                 "the first availability notification did not start");
 
@@ -117,7 +200,7 @@ public class FFmpegInstallNotifierTests
                 TimeSpan.FromSeconds(5)), Is.True,
                 "the missing transition did not update state");
 
-            FFmpegInstallNotifier.MarkVerificationStarted();
+            FFmpegLibraryState.MarkVerificationStarted();
             Assert.That(FFmpegLibraryState.IsLibrariesMissing, Is.False);
 
             releaseFirstNotification.Set();
@@ -133,7 +216,7 @@ public class FFmpegInstallNotifierTests
         {
             releaseFirstNotification.Set();
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -173,7 +256,7 @@ public class FFmpegInstallNotifierTests
     [Test]
     public void RecordMissingObserved_FirstObservation_ReturnsFalse()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
 
         Assert.Multiple(() =>
         {
@@ -188,7 +271,7 @@ public class FFmpegInstallNotifierTests
     [Test]
     public void RecordMissingObserved_SecondObservation_ReturnsTrue()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         FFmpegLibraryState.RecordMissingObserved();
 
         Assert.That(FFmpegLibraryState.RecordMissingObserved(), Is.True,
@@ -213,7 +296,7 @@ public class FFmpegInstallNotifierTests
         FFmpegLibraryState.MarkMissing();
         long since = FFmpegLibraryState.MissingSinceTicks;
 
-        FFmpegInstallNotifier.NotifyMissing(new Beutl.Services.NotificationService());
+        FFmpegLibraryState.NotifyMissing();
 
         Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since),
             "a short-circuited encoding retry must not re-arm the cooldown");
@@ -226,7 +309,7 @@ public class FFmpegInstallNotifierTests
         long since = FFmpegLibraryState.MissingSinceTicks;
         RunConcurrentIterations(32, 1,
             beforeIteration: () => { },
-            action: () => FFmpegInstallNotifier.NotifyMissing(new Beutl.Services.NotificationService()),
+            action: () => FFmpegLibraryState.NotifyMissing(),
             afterIteration: () => Assert.That(FFmpegLibraryState.MissingSinceTicks, Is.EqualTo(since)));
     }
 
@@ -237,7 +320,7 @@ public class FFmpegInstallNotifierTests
         RunConcurrentIterations(64, 25,
             beforeIteration: () =>
             {
-                FFmpegInstallNotifier.MarkInstalled();
+                FFmpegLibraryState.MarkInstalled();
                 firstObservations = 0;
             },
             action: () =>
@@ -251,7 +334,7 @@ public class FFmpegInstallNotifierTests
     [Test]
     public void AvailabilityChanged_DoesNotDeadlockWhenSubscriberDispatchesTransition()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         using var firstNotificationEntered = new ManualResetEventSlim();
         var observedStates = new List<bool>();
         int callbackCount = 0;
@@ -262,7 +345,7 @@ public class FFmpegInstallNotifierTests
             if (Interlocked.Increment(ref callbackCount) == 1)
             {
                 firstNotificationEntered.Set();
-                FFmpegInstallNotifier.MarkInstalled();
+                FFmpegLibraryState.MarkInstalled();
             }
         }
 
@@ -287,20 +370,20 @@ public class FFmpegInstallNotifierTests
         finally
         {
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_CallbackCanWaitForCrossThreadTransition()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
 
         void OnAvailabilityChanged(object? sender, EventArgs e)
         {
             if (((FFmpegLibraryAvailabilityChangedEventArgs)e).IsLibrariesMissing)
             {
-                Task descendant = Task.Run(FFmpegInstallNotifier.MarkInstalled);
+                Task descendant = Task.Run(FFmpegLibraryState.MarkInstalled);
                 if (!descendant.Wait(TimeSpan.FromSeconds(1)))
                     throw new TimeoutException("a callback-dispatched transition must not wait for the active dispatcher");
             }
@@ -319,14 +402,14 @@ public class FFmpegInstallNotifierTests
         finally
         {
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_CallbackCanWaitForSuppressedFlowTransition()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
 
         void OnAvailabilityChanged(object? sender, EventArgs e)
         {
@@ -334,7 +417,7 @@ public class FFmpegInstallNotifierTests
             {
                 Task descendant;
                 using (ExecutionContext.SuppressFlow())
-                    descendant = Task.Run(FFmpegInstallNotifier.MarkInstalled);
+                    descendant = Task.Run(FFmpegLibraryState.MarkInstalled);
 
                 if (!descendant.Wait(TimeSpan.FromSeconds(1)))
                     throw new TimeoutException("a suppressed-flow transition must not wait for the active dispatcher");
@@ -354,14 +437,14 @@ public class FFmpegInstallNotifierTests
         finally
         {
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_ReentrantTransitionPreservesFifoOrder()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         using var firstNotificationEntered = new ManualResetEventSlim();
         using var allowReentrantTransition = new ManualResetEventSlim();
         var observedStates = new ConcurrentQueue<bool>();
@@ -392,7 +475,7 @@ public class FFmpegInstallNotifierTests
             Task installed = Task.Run(() =>
             {
                 installedStarted.Set();
-                FFmpegInstallNotifier.MarkInstalled();
+                FFmpegLibraryState.MarkInstalled();
             });
             Assert.That(installedStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
                 "the installed transition did not start");
@@ -412,20 +495,20 @@ public class FFmpegInstallNotifierTests
         {
             allowReentrantTransition.Set();
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_NestedSubscriberExceptionDoesNotFaultOwningTransition()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         var expected = new InvalidOperationException("nested availability callback failed");
 
         void QueueInstalledTransition(object? sender, EventArgs e)
         {
             if (((FFmpegLibraryAvailabilityChangedEventArgs)e).IsLibrariesMissing)
-                FFmpegInstallNotifier.MarkInstalled();
+                FFmpegLibraryState.MarkInstalled();
         }
 
         void ThrowForInstalledTransition(object? sender, EventArgs e)
@@ -449,14 +532,14 @@ public class FFmpegInstallNotifierTests
         {
             FFmpegLibraryState.AvailabilityChanged -= QueueInstalledTransition;
             FFmpegLibraryState.AvailabilityChanged -= ThrowForInstalledTransition;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_ConcurrentTransitionDoesNotBlockOnForeignCallbackException()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         using var firstNotificationEntered = new ManualResetEventSlim();
         using var releaseFirstNotification = new ManualResetEventSlim();
         using var secondTransitionStarted = new ManualResetEventSlim();
@@ -485,7 +568,7 @@ public class FFmpegInstallNotifierTests
             Task second = Task.Run(() =>
             {
                 secondTransitionStarted.Set();
-                FFmpegInstallNotifier.MarkInstalled();
+                FFmpegLibraryState.MarkInstalled();
             });
             Assert.That(secondTransitionStarted.Wait(TimeSpan.FromSeconds(5)), Is.True,
                 "the second transition did not start");
@@ -504,14 +587,14 @@ public class FFmpegInstallNotifierTests
         {
             releaseFirstNotification.Set();
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_PropagatesSubscriberException()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         var expected = new InvalidOperationException("availability callback failed");
 
         void OnAvailabilityChanged(object? sender, EventArgs e) => throw expected;
@@ -526,14 +609,14 @@ public class FFmpegInstallNotifierTests
         finally
         {
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
     [Test]
     public void AvailabilityChanged_ReportsQueuedTransitionSnapshot()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         using var firstNotificationEntered = new ManualResetEventSlim();
         using var releaseFirstNotification = new ManualResetEventSlim();
         var observedStates = new ConcurrentQueue<bool>();
@@ -556,7 +639,7 @@ public class FFmpegInstallNotifierTests
             Assert.That(firstNotificationEntered.Wait(TimeSpan.FromSeconds(5)), Is.True,
                 "the first availability notification did not start");
 
-            Task second = Task.Run(FFmpegInstallNotifier.MarkInstalled);
+            Task second = Task.Run(FFmpegLibraryState.MarkInstalled);
             Assert.That(second.Wait(TimeSpan.FromSeconds(1)), Is.True,
                 "an unrelated transition must enqueue without waiting for the active callback");
 
@@ -573,7 +656,7 @@ public class FFmpegInstallNotifierTests
         {
             releaseFirstNotification.Set();
             FFmpegLibraryState.AvailabilityChanged -= OnAvailabilityChanged;
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 
@@ -612,13 +695,12 @@ public class FFmpegInstallNotifierTests
         RunConcurrentIterations(64, 25,
             beforeIteration: () =>
             {
-                FFmpegInstallNotifier.MarkInstalled();
-                now++;
+                now += 10_000;
                 winners = 0;
             },
             action: () =>
             {
-                if (FFmpegInstallNotifier.TryAcquireNotifySlot(now))
+                if (_notifier.TryAcquireNotifySlot(now))
                     Interlocked.Increment(ref winners);
             },
             afterIteration: () => Assert.That(winners, Is.EqualTo(1)));

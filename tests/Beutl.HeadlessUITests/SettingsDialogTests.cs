@@ -21,6 +21,7 @@ public class SettingsDialogTests
     [TestCase(typeof(PreviewSettingsPage), "preview")]
     [TestCase(typeof(PerformanceSettingsPage), "performance")]
     [TestCase(typeof(VersionControlSettingsPage), "version-control")]
+    [TestCase(typeof(ComponentsSettingsPage), "components")]
     [TestCase(typeof(PrivacySettingsPage), "privacy")]
     [TestCase(typeof(TerminalSettingsPage), "terminal")]
     [TestCase(typeof(InformationPage), "about")]

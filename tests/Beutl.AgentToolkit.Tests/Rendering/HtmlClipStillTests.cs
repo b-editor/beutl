@@ -11,6 +11,7 @@ using Beutl.Media.Decoding;
 using Beutl.Media.Html;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using SkiaSharp;
 
 namespace Beutl.AgentToolkit.Tests.Rendering;
@@ -22,10 +23,11 @@ public sealed class HtmlClipStillTests
     public void The_headless_host_registers_the_browser_that_draws_html_clips()
     {
         var decoders = new DecoderRegistry(new());
+        using var components = new RuntimeComponentManager();
 
-        DecoderRegistration.EnsureRegistered(decoders);
+        DecoderRegistration.EnsureRegistered(decoders, components);
         IHtmlPageProvider? first = decoders.HtmlPages;
-        DecoderRegistration.EnsureRegistered(decoders);
+        DecoderRegistration.EnsureRegistered(decoders, components);
 
         Assert.Multiple(() =>
         {

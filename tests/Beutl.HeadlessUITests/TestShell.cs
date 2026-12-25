@@ -6,6 +6,7 @@ using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -25,6 +26,8 @@ internal static class TestShell
     public static DecoderRegistry Decoders => ((TestApp)Application.Current!).Decoders;
 
     public static Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService Thumbnails => (Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService)MainViewModel.AppServices.GetService(typeof(Beutl.Editor.Components.FileBrowserTab.Services.FileThumbnailService))!;
+
+    public static RuntimeComponentManager Components => ((TestApp)Application.Current!).Components;
 
     public static Beutl.Media.FontManager FontManager => ((TestApp)Application.Current!).Fonts;
 

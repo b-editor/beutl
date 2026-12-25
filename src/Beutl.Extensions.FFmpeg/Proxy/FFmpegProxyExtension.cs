@@ -1,8 +1,6 @@
 ﻿using Beutl.Extensibility;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
-using Beutl.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Extensions.FFmpeg.Proxy;
 
@@ -14,26 +12,10 @@ namespace Beutl.Extensions.FFmpeg.Proxy;
 [Export]
 public sealed class FFmpegProxyExtension : ProxyExtension
 {
-    private INotificationService? _notifications;
+    public override IProxyGeneratorFactory GetProxyGeneratorFactory() => new FFmpegProxyGeneratorFactory();
 
-    public override void Load(IExtensionContext context)
+    private sealed class FFmpegProxyGeneratorFactory : IProxyGeneratorFactory
     {
-        _notifications = context.Services.GetRequiredService<INotificationService>();
-        base.Load(context);
-    }
-
-    public override void Unload(IExtensionContext context)
-    {
-        base.Unload(context);
-        _notifications = null;
-    }
-
-    public override IProxyGeneratorFactory GetProxyGeneratorFactory()
-        => new FFmpegProxyGeneratorFactory(_notifications ?? throw new InvalidOperationException("The extension is not loaded."));
-
-    private sealed class FFmpegProxyGeneratorFactory(INotificationService notifications) : IProxyGeneratorFactory
-    {
-        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders)
-            => new FFmpegProxyGenerator(store, notifications, decoders);
+        public IProxyGenerator Create(IProxyStore store, DecoderRegistry decoders) => new FFmpegProxyGenerator(store, decoders);
     }
 }

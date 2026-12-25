@@ -1,4 +1,5 @@
 ﻿using System.Text.Json.Serialization;
+using Beutl.RuntimeComponents;
 
 namespace Beutl.Agents;
 
@@ -64,13 +65,14 @@ public interface IAgentRuntimeBridge : IAsyncDisposable
     Func<AgentPermissionRequest, CancellationToken, Task<AgentPermissionDecision>>? PermissionHandler { get; set; }
     Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
 
-    // Whether Node.js is there. Without it, what needs the provider's CLI downloads it first.
+    // Whether Node.js is there. Without it, what needs the provider's CLI installs it first.
     bool HasNode { get; }
-    // The download of Node.js, which what needs it starts by itself. The event is raised on any thread.
-    AgentNodeStatus NodeStatus { get; }
+    // The installation of Node.js, which what needs it starts by itself. The event is raised on any thread.
+    RuntimeComponentStatus NodeStatus { get; }
     event Action? NodeStatusChanged;
-    // Completes when Node.js is there. Fails with an AgentNodeException.
-    Task PrepareAsync(CancellationToken cancellationToken = default);
+    // Completes when Node.js is there. Fails with an AgentNodeException, at once when the user did not ask for it and it has just failed,
+    // or they have canceled or uninstalled it.
+    Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<AgentModelDescriptor>> ListModelsAsync(AgentModelListRequest request, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<AgentComposerSuggestion>> ListComposerSuggestionsAsync(

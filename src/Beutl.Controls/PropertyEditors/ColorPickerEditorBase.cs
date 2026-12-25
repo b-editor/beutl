@@ -46,6 +46,9 @@ public abstract class ColorPickerEditorBase<TColor, TPicker, TFlyout> : Property
         _previewBrush = previewBrush;
     }
 
+    // The swatch.
+    internal override double? SharedValueWidth => 30;
+
     public TColor Value
     {
         get => _value;

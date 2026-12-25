@@ -581,27 +581,6 @@
   <data name="Cancel" xml:space="preserve">
     <value>Отмена</value>
   </data>
-  <data name="HtmlRendererTitle" xml:space="preserve">
-    <value>Рендерер HTML</value>
-  </data>
-  <data name="HtmlRendererInstallDescription" xml:space="preserve">
-    <value>HTML-страницы рисуются с помощью Chromium (CEF). Он загружается один раз с сервера сборок CEF, проверяется по контрольной сумме и сохраняется для дальнейшего использования.</value>
-  </data>
-  <data name="HtmlRendererPreparing" xml:space="preserve">
-    <value>Подготовка...</value>
-  </data>
-  <data name="HtmlRendererDownloading" xml:space="preserve">
-    <value>Загрузка... {0} / {1} МБ</value>
-  </data>
-  <data name="HtmlRendererVerifying" xml:space="preserve">
-    <value>Проверка загрузки...</value>
-  </data>
-  <data name="HtmlRendererExtracting" xml:space="preserve">
-    <value>Распаковка...</value>
-  </data>
-  <data name="HtmlRendererInstallFailed" xml:space="preserve">
-    <value>Не удалось установить рендерер HTML: {0}</value>
-  </data>
   <data name="Yes" xml:space="preserve">
     <value>Да</value>
   </data>
@@ -643,6 +622,15 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Задать это значение всем элементам</value>
+  </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>По верхнему краю</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>По центру по вертикали</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>По нижнему краю</value>
   </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>Файл проекта</value>

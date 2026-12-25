@@ -12,6 +12,9 @@ public partial class BooleanEditor : PropertyEditor, IValueEditorControl<bool>
     [GeneratedDirectProperty(DefaultBindingMode = BindingMode.TwoWay)]
     public partial bool Value { get; set; }
 
+    // The word for on or off.
+    internal override double? SharedValueWidth => 40;
+
     public void Connect(IValueEditorContext<bool> context) => ConnectConfirmedValue(context, ValueProperty);
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

@@ -6,12 +6,11 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Proxy;
-using Beutl.Services;
 using Microsoft.Extensions.Logging;
 
 namespace Beutl.Extensions.FFmpeg.Proxy;
 
-public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificationService notifications, DecoderRegistry decoders) : IProxyGenerator, IProxyGeneratorAvailability
+public sealed partial class FFmpegProxyGenerator(IProxyStore store, DecoderRegistry decoders) : IProxyGenerator, IProxyGeneratorAvailability
 {
     private static readonly ILogger s_logger = Log.CreateLogger<FFmpegProxyGenerator>();
 
@@ -82,7 +81,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificatio
         string tempPath = CreateTempPathForOutput(finalPath);
         Directory.CreateDirectory(Path.GetDirectoryName(finalPath)!);
 
-        await EncodeAndPublishGuardedAsync(notifications, tempPath, async () =>
+        await EncodeAndPublishGuardedAsync(tempPath, async () =>
         {
             if (File.Exists(tempPath))
                 File.Delete(tempPath);
@@ -126,7 +125,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificatio
 
     // The temp artifact must not outlive a failed or canceled generation: nothing else reclaims it
     // until the age-based reconcile sweep, so every failure path deletes it here.
-    internal static async Task EncodeAndPublishGuardedAsync(INotificationService notifications, string tempPath, Func<Task> encodeAndPublish)
+    internal static async Task EncodeAndPublishGuardedAsync(string tempPath, Func<Task> encodeAndPublish)
     {
         try
         {
@@ -135,7 +134,7 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificatio
         catch (FFmpegLibrariesNotFoundException ex)
         {
             TryDelete(tempPath);
-            throw CreateUnavailableException(notifications, ex);
+            throw CreateUnavailableException(ex);
         }
         catch
         {
@@ -202,14 +201,14 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificatio
         }
         catch (FFmpegLibrariesNotFoundException ex)
         {
-            throw CreateUnavailableException(notifications, ex);
+            throw CreateUnavailableException(ex);
         }
         catch (Exception ex) when (FFmpegLibraryState.IsLibrariesMissing)
         {
             // The FFmpeg decoder recorded the libraries missing while opening and no fallback decoder
             // could open this source; treat it as unavailable so the queue pauses rather than draining
             // the batch as ordinary per-file failures.
-            throw CreateUnavailableException(notifications, ex);
+            throw CreateUnavailableException(ex);
         }
         catch (UnsupportedMediaException) when (OpensAsAudio(sourcePath))
         {
@@ -252,9 +251,9 @@ public sealed partial class FFmpegProxyGenerator(IProxyStore store, INotificatio
             or ".webp";
     }
 
-    private static ProxyGeneratorUnavailableException CreateUnavailableException(INotificationService notifications, Exception ex)
+    private static ProxyGeneratorUnavailableException CreateUnavailableException(Exception ex)
     {
-        FFmpegInstallNotifier.NotifyMissing(notifications);
+        FFmpegLibraryState.NotifyMissing();
         return new ProxyGeneratorUnavailableException(ex.Message);
     }
 

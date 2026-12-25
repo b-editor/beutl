@@ -2,6 +2,7 @@
 using Beutl.Extensions.FFmpeg.Decoding;
 using Beutl.Html;
 using Beutl.Media.Decoding;
+using Beutl.RuntimeComponents;
 
 namespace Beutl.AgentToolkit.Rendering;
 
@@ -12,7 +13,7 @@ namespace Beutl.AgentToolkit.Rendering;
 /// </summary>
 public static class DecoderRegistration
 {
-    public static void EnsureRegistered(DecoderRegistry decoders)
+    public static void EnsureRegistered(DecoderRegistry decoders, RuntimeComponentManager components)
     {
         lock (decoders.RegistrationLock)
         {
@@ -28,7 +29,7 @@ public static class DecoderRegistration
             }
 
             // HTML clips are drawn by CEF in a worker. Nobody is there to ask, so it is downloaded when a page first needs it.
-            decoders.HtmlPages ??= new CefHtmlPageProvider(new AutomaticCefInstallPolicy());
+            decoders.HtmlPages ??= new CefHtmlPageProvider(new AutomaticCefInstallPolicy(components.Register(new CefComponent())));
         }
     }
 }

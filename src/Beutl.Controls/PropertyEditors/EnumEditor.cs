@@ -26,6 +26,8 @@ public partial class EnumEditor : PropertyEditor, IValueEditorControl<int>
     [GeneratedDirectProperty(AddOwnerFrom = typeof(SelectingItemsControl), DefaultBindingMode = BindingMode.TwoWay)]
     public partial int SelectedIndex { get; set; }
 
+    internal override double? SharedValueWidth => ChoiceWidth;
+
     private ComboBox InnerComboBox { get; set; } = null!;
 
     public void Connect(IValueEditorContext<int> context) => ConnectConfirmedValue(context, SelectedIndexProperty);

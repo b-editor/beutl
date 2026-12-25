@@ -54,6 +54,47 @@
             </ControlTemplate>
         </Setter>
 
+        <Style Selector="^:field">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="FieldBorder"
+                            Theme="{StaticResource PropertyFieldBorder}"
+                            ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <DropDownButton Name="PART_TargetPickerButton"
+                                            Content="{TemplateBinding TargetName}"
+                                            Tag="{TemplateBinding Header}"
+                                            Theme="{StaticResource PropertyFieldDropDownButton}" />
+
+                            <Border Name="PART_ReorderHandle"
+                                    Width="24"
+                                    HorizontalAlignment="Left"
+                                    Background="Transparent"
+                                    Cursor="SizeNorthSouth"
+                                    IsVisible="False">
+                                <icons:FluentIcon FontSize="14"
+                                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                  Icon="ReOrderDotsVertical" />
+                            </Border>
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="1"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+
+        <!--  A reference in the place of an object in a list is dragged as that is.  -->
+        <Style Selector="^:field.list-row /template/ Border#PART_ReorderHandle">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+
         <Style Selector="^:list-item">
             <Setter Property="Template">
                 <ControlTemplate>

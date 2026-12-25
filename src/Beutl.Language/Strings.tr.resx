@@ -581,27 +581,6 @@
   <data name="Cancel" xml:space="preserve">
     <value>İptal</value>
   </data>
-  <data name="HtmlRendererTitle" xml:space="preserve">
-    <value>HTML oluşturucu</value>
-  </data>
-  <data name="HtmlRendererInstallDescription" xml:space="preserve">
-    <value>HTML sayfaları Chromium (CEF) ile çizilir. CEF derleme sunucusundan bir kez indirilir, sağlama toplamıyla doğrulanır ve sonraki kullanımlar için saklanır.</value>
-  </data>
-  <data name="HtmlRendererPreparing" xml:space="preserve">
-    <value>Hazırlanıyor...</value>
-  </data>
-  <data name="HtmlRendererDownloading" xml:space="preserve">
-    <value>İndiriliyor... {0} / {1} MB</value>
-  </data>
-  <data name="HtmlRendererVerifying" xml:space="preserve">
-    <value>İndirme doğrulanıyor...</value>
-  </data>
-  <data name="HtmlRendererExtracting" xml:space="preserve">
-    <value>Çıkarılıyor...</value>
-  </data>
-  <data name="HtmlRendererInstallFailed" xml:space="preserve">
-    <value>HTML oluşturucu yüklenemedi: {0}</value>
-  </data>
   <data name="Yes" xml:space="preserve">
     <value>Evet</value>
   </data>
@@ -643,6 +622,15 @@
   </data>
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Tüm öğeleri bu değere ayarla</value>
+  </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>Üste hizala</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>Dikey ortala</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>Alta hizala</value>
   </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>Proje dosyası</value>

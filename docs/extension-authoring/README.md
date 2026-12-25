@@ -19,6 +19,8 @@ package name, shows one notice and turns the extension off until it restarts.
 - [Tool tabs](tool-tabs.md): adding a dockable editor tool.
 - [MCP tools](mcp-tools.md): giving AI agents tools through Beutl's MCP servers, in the editor and in the installed server.
 - [Browser downloads](browser-downloads.md): taking over files that pages in the browser tab offer for download.
+- [Software an extension installs](runtime-components.md): having Beutl install a program or a library that the package
+  needs and does not contain, with a row in the settings.
 - [File source properties](file-source-properties.md): file pickers for custom file-source and `FileInfo`
   properties.
 - [Element recovery](element-recovery.md): completing repairs of recovered elements from a plugin.

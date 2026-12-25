@@ -25,6 +25,25 @@ public static class NumberEditorHelper
         return value == 0 ? 0 : value;
     }
 
+    // The decimals of a box that is not edited.
+    internal const int ShortDecimals = 2;
+
+    // The value in few digits, for a box that shows it while it is not edited: two decimals at most, or the first two
+    // digits of a number below one. A box without the room for that asks for fewer with decimals.
+    internal static string FormatShort<TValue>(TValue value, string? format, int decimals = ShortDecimals)
+        where TValue : INumber<TValue>
+    {
+        double number = double.CreateSaturating(value);
+        double magnitude = Math.Abs(number);
+        if (format is not null || !IsFloatingPoint<TValue>() || !(magnitude < 1e15))
+            return Format(value, format);
+
+        int shown = magnitude is 0 or >= 1 || decimals < ShortDecimals
+            ? decimals
+            : Math.Min(1 - (int)Math.Floor(Math.Log10(magnitude)), 15);
+        return Format(Math.Round(number, shown, MidpointRounding.AwayFromZero), null);
+    }
+
     private static double GetScrubModifierCoefficient(KeyModifiers modifiers)
     {
         bool shift = modifiers.HasFlag(KeyModifiers.Shift);

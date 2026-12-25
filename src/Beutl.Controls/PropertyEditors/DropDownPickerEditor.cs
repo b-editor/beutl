@@ -25,6 +25,8 @@ public partial class DropDownPickerEditor : PropertyEditor
         remove => RemoveHandler(DropDownClickEvent, value);
     }
 
+    internal override double? SharedValueWidth => ChoiceWidth;
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         _disposable?.Dispose();

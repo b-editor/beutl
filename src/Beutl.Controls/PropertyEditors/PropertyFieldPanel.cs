@@ -1,0 +1,156 @@
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.VisualTree;
+
+namespace Beutl.Controls.PropertyEditors;
+
+// The inside of a field: its name first, then what follows the name, and the value last, at the end of the row. When a name
+// and a value do not fit side by side, the name is cut short first, until the value has 60% of the width.
+public sealed partial class PropertyFieldPanel : Panel
+{
+    // Between two fields that share a row.
+    internal const double ColumnGap = 8;
+
+    private const double ValueShare = 0.6;
+    // How much of the room behind a name a long value may take before the name is cut short.
+    private const double NameMarginSlack = 4;
+
+    private TextBlock? _mixedText;
+
+    // What the field shows in place of its value while the things it stands for hold different ones, until it is edited.
+    [GeneratedAttachedProperty(Inherits = true)]
+    public static partial string? GetMixedText(Control control);
+
+    // The room that a row of a list leaves before the names of its fields, for its grip.
+    [GeneratedAttachedProperty(Inherits = true)]
+    internal static partial double GetGripWidth(Control control);
+
+    // Whether the value gets all the room behind the name, for a box that is to be pressed anywhere there.
+    [GeneratedStyledProperty]
+    public partial bool StretchesValue { get; set; }
+
+    private bool ShowsMixedText => GetMixedText(this) is { Length: > 0 } && !IsKeyboardFocusWithin && Children.Count > 1;
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == MixedTextProperty || change.Property == GripWidthProperty || change.Property == IsKeyboardFocusWithinProperty)
+            InvalidateMeasure();
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Children.Count == 0) return default;
+
+        UpdateMixedText();
+        double start = GetGripWidth(this);
+        availableSize = availableSize.WithWidth(Math.Max(availableSize.Width - start, 0));
+        Size unbounded = availableSize.WithWidth(double.PositiveInfinity);
+        double height = 0;
+        double needed = 0;
+        foreach (Control child in Children)
+        {
+            child.Measure(unbounded);
+            needed += child.DesiredSize.Width;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+
+        _mixedText?.Measure(unbounded);
+        needed += ValueNeeds - Children[^1].DesiredSize.Width;
+        if (needed <= availableSize.Width + NameMarginSlack || Children.Count == 1)
+        {
+            // Without a limit it is not known yet how much room the name gets, as in the first pass of a field with several
+            // numbers, where the name is all there is in here.
+            if (double.IsFinite(availableSize.Width)) TellNameCut(needed > availableSize.Width + NameMarginSlack);
+            return new Size(start + Math.Min(needed, availableSize.Width), height);
+        }
+
+        (double nameWidth, double valueWidth) = Share(availableSize.Width);
+        TellNameCut(nameWidth < Children[0].DesiredSize.Width);
+        Children[0].Measure(availableSize.WithWidth(nameWidth));
+        Children[^1].Measure(availableSize.WithWidth(valueWidth));
+        return new Size(start + availableSize.Width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (Children.Count == 0) return finalSize;
+
+        double x = GetGripWidth(this);
+        if (Children.Count == 1)
+        {
+            Children[0].Arrange(new Rect(x, 0, Math.Max(finalSize.Width - x, 0), finalSize.Height));
+            return finalSize;
+        }
+
+        (double nameWidth, double valueWidth) = Share(finalSize.Width - x);
+        for (int i = 0; i < Children.Count - 1; i++)
+        {
+            double width = i == 0 ? nameWidth : Children[i].DesiredSize.Width;
+            Children[i].Arrange(new Rect(x, 0, width, finalSize.Height));
+            x += width;
+        }
+
+        double valueStart = StretchesValue ? x : Math.Max(x - NameMarginSlack, finalSize.Width - valueWidth);
+        var value = new Rect(valueStart, 0, Math.Max(finalSize.Width - valueStart, 0), finalSize.Height);
+        Children[^1].Arrange(value);
+        _mixedText?.Arrange(value);
+        return finalSize;
+    }
+
+    private void TellNameCut(bool isCut)
+    {
+        if (this.FindAncestorOfType<PropertyEditor>() is { } editor)
+            editor.IsNameCut = isCut;
+    }
+
+    private double ValueNeeds
+        => _mixedText is { IsVisible: true } mixed
+            ? Math.Max(mixed.DesiredSize.Width, Children[^1].DesiredSize.Width)
+            : Children[^1].DesiredSize.Width;
+
+    // The widths of the name and the value in what the children between them leave.
+    private (double Name, double Value) Share(double width)
+    {
+        double free = width;
+        for (int i = 1; i < Children.Count - 1; i++)
+            free -= Children[i].DesiredSize.Width;
+
+        free = Math.Max(free, 0);
+        double name = Children[0].DesiredSize.Width;
+        double value = ValueNeeds;
+        if (name + value <= free + NameMarginSlack) return (name, value);
+
+        value = Math.Min(value, Math.Max(free - name, free * ValueShare));
+        return (free - value, value);
+    }
+
+    // The value keeps its place and takes the pointer while the text stands for it.
+    private void UpdateMixedText()
+    {
+        bool shows = ShowsMixedText;
+        if (shows && _mixedText is null)
+        {
+            _mixedText = new TextBlock
+            {
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("TextFillColorSecondaryBrush"),
+            };
+            LogicalChildren.Add(_mixedText);
+            VisualChildren.Add(_mixedText);
+        }
+
+        if (_mixedText is not null)
+        {
+            _mixedText.IsVisible = shows;
+            _mixedText.Text = GetMixedText(this);
+        }
+
+        if (Children.Count > 1)
+            Children[^1].Opacity = shows ? 0 : 1;
+    }
+}

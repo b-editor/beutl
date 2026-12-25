@@ -269,7 +269,7 @@ public sealed class AgentHostMediaToolsTests
         try { await Task.Run(() => FFmpegWorkerProcess.DecodingInstance.EnsureStarted()); }
         catch (FFmpegLibrariesNotFoundException ex) { Assert.Ignore($"FFmpeg natives unavailable ({ex.Message})."); }
 
-        var factory = new GeneratorFactory((store, decoders) => new FFmpegProxyGenerator(store, TestShell.Notifications, decoders));
+        var factory = new GeneratorFactory((store, decoders) => new FFmpegProxyGenerator(store, decoders));
         await WithProxyProjectAsync(factory, async (client, proxy, scene, clip, path) =>
         {
             var arguments = Target(scene);
