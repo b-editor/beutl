@@ -11,6 +11,7 @@ using Beutl.Configuration;
 using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.AgentTab.Views;
+using Beutl.Editor.Components.Helpers;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.Tutorials;
@@ -310,6 +311,54 @@ public sealed class AgentStartScreenTests
         Assert.That(showAll.IsVisible, Is.True);
         HeadlessTestHelpers.Click(showAll, ticks: 3);
         Assert.That((showAll.IsVisible, ui.View.FindControl<TabStrip>("layoutTabs")!.IsVisible), Is.EqualTo((false, false)));
+    }
+
+    // The composer is in the upper half of the screen, so what it lists opens below it.
+    [AvaloniaTest]
+    public async Task The_shortcuts_and_lists_of_the_composer_work_without_a_thread()
+    {
+        await using var host = new AgentTabTestWorkspace(readLoginPath: s_noLoginPath);
+        host.Bridge.SuggestionCatalog = _ => [new("storyboard", "カット割りを考えます。", AgentComposerSuggestionKind.Skill)];
+        await using var ui = await StartScreen.OpenAsync(host, projects: 6);
+        var composer = ui.View.GetVisualDescendants().OfType<AgentComposerView>().Single();
+        composer.FocusPrompt();
+
+        AgentPermissionMode mode = ui.Composer.SelectedPermissionMode.Mode;
+        ui.Window.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.Shift);
+        await HeadlessTestHelpers.WaitUntilAsync(() => ui.Composer.CanConfigure && ui.Composer.SelectedPermissionMode.Mode != mode);
+
+        var models = (Flyout)ui.Find<Button>("ModelButton").Flyout!;
+        ui.Window.KeyPressQwerty(PhysicalKey.M, KeyGestureHelper.GetCommandModifier() == KeyModifiers.Meta
+            ? RawInputModifiers.Meta : RawInputModifiers.Control);
+        await HeadlessTestHelpers.WaitUntilAsync(() => models.IsOpen);
+        HeadlessTestHelpers.Render(4);
+        ui.Capture("model-picker");
+        AssertOpensBelow((Control)models.Content!);
+        models.Hide();
+
+        composer.FocusPrompt();
+        ui.Type("/");
+        var suggestions = composer.FindControl<ListBox>("SuggestionsList")!;
+        await HeadlessTestHelpers.WaitUntilAsync(() => composer.HasOpenSuggestions && suggestions.ItemCount == 1);
+        // It slides into place as it fades in.
+        await HeadlessTestHelpers.WaitUntilAsync(() =>
+        {
+            HeadlessTestHelpers.Render();
+            return composer.FindControl<Border>("SuggestionsCard")!.Opacity == 1;
+        });
+        ui.Capture("suggestions");
+        AssertOpensBelow(suggestions);
+
+        void AssertOpensBelow(Control list)
+        {
+            Border card = ui.Find<Border>("ComposerCard");
+            double top = list.TranslatePoint(default, ui.Window)!.Value.Y;
+            Assert.Multiple(() =>
+            {
+                Assert.That(top, Is.GreaterThan(card.TranslatePoint(new Point(0, card.Bounds.Height), ui.Window)!.Value.Y));
+                Assert.That(top + list.Bounds.Height, Is.LessThan(ui.Window.Bounds.Height));
+            });
+        }
     }
 
     [AvaloniaTest]
