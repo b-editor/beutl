@@ -107,6 +107,13 @@ internal sealed class MediaFieldPreview
             ThumbnailsKind.Video => MediaFileKind.Video,
             _ => files.Decoders.FileExtensions.Classify(file.Path),
         };
+        // Several elements play the same sound in different ways, at another speed or from another start.
+        if (kind == MediaFileKind.Audio && viewModel.EditsSeveralElements)
+        {
+            ShowPlainField();
+            return;
+        }
+
         // The place of the picture is there at once, so that the panel does not move when it comes.
         Task picture;
         if (kind == MediaFileKind.Audio && source is not null)
@@ -266,7 +273,8 @@ internal sealed class MediaFieldPreview
             return Observable.Return(info is { Width: { } width, Height: { } height } ? $"{width} × {height}" : null);
 
         MediaTime length = MediaTime.FromTimeSpan(duration);
-        if (viewModel.GetService<Element>() is not { } element
+        if (viewModel.EditsSeveralElements
+            || viewModel.GetService<Element>() is not { } element
             || viewModel.PropertyAdapter.GetEngineProperty()?.GetOwnerObject() is not EngineObject owner
             || owner is not ITimeMappedSource source)
         {

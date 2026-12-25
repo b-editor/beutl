@@ -111,6 +111,32 @@ public sealed partial class ElementPanelTests
         }
     }
 
+    // Each of several elements can play it at another speed or from another start.
+    [AvaloniaTest]
+    [TestCase(1, true)]
+    [TestCase(2, false)]
+    public async Task A_sound_has_a_waveform_while_one_element_plays_it(int count, bool hasWaveform)
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
+        var decoder = new LateDecoder();
+        try
+        {
+            string path = Path.Combine(folder.FullName, "sound" + LateDecoder.Extension);
+            WriteWave(path, seconds: 1);
+            TestShell.Decoders.Register(decoder);
+            using Panel_ panel = await Panel_.OpenAsync(
+                [.. Enumerable.Repeat<Func<EngineObject>>(() => new SourceSound { Source = { Value = Read<SoundSource>(path) } }, count)]);
+            var field = (StorageFileEditor)panel.Field(((SourceSound)panel.Object).Source);
+            await panel.RestAsync();
+            Assert.That(field.Preview, hasWaveform ? Is.Not.Null : Is.Null);
+        }
+        finally
+        {
+            TestShell.Decoders.Unregister(decoder);
+            folder.Delete(recursive: true);
+        }
+    }
+
     [AvaloniaTest]
     public async Task A_sound_says_how_much_of_it_its_element_uses()
     {
