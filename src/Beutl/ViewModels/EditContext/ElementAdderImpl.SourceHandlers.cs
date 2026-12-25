@@ -116,19 +116,21 @@ internal sealed partial class ElementAdderImpl
         }
     }
 
-    // Whether software that opens media was being installed and is there now, so that a file that nothing could open is worth another try.
-    private async Task<bool> WaitForMediaComponentsAsync(CancellationToken cancellationToken)
+    // The software that opens media and is being installed now.
+    private RuntimeComponentInstaller[] FindMediaComponentsBeingInstalled()
+        => _context.GetService<RuntimeComponentManager>() is { } components
+            ? [.. components.Installers.Where(installer => installer
+                is { Component.Refresh: RuntimeComponentRefresh.Media, Status.State: RuntimeComponentState.Installing })]
+            : [];
+
+    // Whether one of them is there in the end, so that a file that nothing could open is worth another try.
+    private async Task<bool> WaitForMediaComponentsAsync(RuntimeComponentInstaller[] installers, CancellationToken cancellationToken)
     {
-        if (_context.GetService<RuntimeComponentManager>() is not { } components)
-            return false;
-
         bool isInstalled = false;
-        foreach (RuntimeComponentInstaller installer in components.Installers)
+        foreach (RuntimeComponentInstaller installer in installers)
         {
-            if (installer is not { Component.Refresh: RuntimeComponentRefresh.Media, Status.State: RuntimeComponentState.Installing })
-                continue;
-
-            _context.GetRequiredService<INotificationService>().ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
+            if (installer.Status.IsBusy)
+                _context.GetRequiredService<INotificationService>().ShowInformation(installer.Component.DisplayName, ComponentStrings.ImportWaits);
             isInstalled |= (await installer.EnsureInstalledAsync(cancellationToken)).IsInstalled;
         }
 
@@ -369,10 +371,12 @@ internal sealed partial class ElementAdderImpl
                         $"The file '{fileName}' is not supported by a registered media decoder."));
             }
 
+            // Before the file is looked at, as the installation can end while it is.
+            RuntimeComponentInstaller[] beingInstalled = owner.FindMediaComponentsBeingInstalled();
             MediaProbe probe = kind == FileSourceKind.Image
                 ? new MediaProbe(MediaProbeState.Opened, true, false)
                 : await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
-            if (probe.State == MediaProbeState.Unsupported && await owner.WaitForMediaComponentsAsync(cancellationToken))
+            if (probe.State == MediaProbeState.Unsupported && await owner.WaitForMediaComponentsAsync(beingInstalled, cancellationToken))
                 probe = await Task.Run(() => owner.ProbeMediaFile(fileName), cancellationToken);
             bool reject = probe.State == MediaProbeState.Unsupported;
             if (probe.State == MediaProbeState.Opened)

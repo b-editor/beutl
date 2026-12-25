@@ -93,6 +93,21 @@ public sealed class RuntimeComponentInstallContextTests
     }
 
     [Test]
+    public async Task A_file_that_ends_early_is_refused_when_the_server_told_no_size()
+    {
+        using RuntimeComponentInstallContext context = Context(_ =>
+        {
+            HttpResponseMessage response = FakeServer.Ok(s_content);
+            response.Content.Headers.ContentLength = null;
+            return response;
+        });
+
+        RuntimeComponentException failure = await FailAsync(context, new RuntimeComponentDownload(Url) { Size = s_content.Length + 1 });
+
+        Assert.That(failure.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
+    }
+
+    [Test]
     public async Task An_error_of_the_server_is_told_with_its_status()
     {
         using RuntimeComponentInstallContext context = Context(_ => new HttpResponseMessage(HttpStatusCode.NotFound));

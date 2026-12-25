@@ -68,7 +68,10 @@ public enum RuntimeComponentFailureKind
     /// <summary>The software is not offered for this operating system and processor.</summary>
     Unsupported,
 
-    /// <summary>The user stopped the installation, or uninstalled the software, so it is not installed again without being asked for.</summary>
+    /// <summary>
+    /// The user stopped the installation, or uninstalled the software, or it is only installed by them, so it is not installed without
+    /// being asked for.
+    /// </summary>
     Declined,
 
     /// <summary>There was no connection to the server.</summary>
