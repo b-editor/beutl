@@ -12,10 +12,11 @@ public partial class BeutlDockFactory
 {
     private sealed class FloatingPlace
     {
-        // The dock it was in last in the layout of the main window, and its place among the tabs there.
+        // The dock it was in last in the layout of the main window, and the ids of the tabs there as it left, its own included.
+        // To hold the tabs themselves would keep closed ones alive.
         public IToolDock? Dock { get; set; }
 
-        public int Index { get; set; }
+        public string[] Tabs { get; set; } = [];
 
         // The last window that it had to itself.
         public (double X, double Y, double Width, double Height)? Window { get; set; }
@@ -40,9 +41,7 @@ public partial class BeutlDockFactory
             return;
         }
 
-        int index = _floatingPlaces.TryGetValue(dockable, out FloatingPlace? place) && ReferenceEquals(place.Dock, to)
-            ? Math.Min(place.Index, tabs.Count)
-            : tabs.Count;
+        int index = FindIndexToReturnTo(dockable, to, tabs);
         MoveDockable(from, to, dockable, index > 0 ? tabs[index - 1] : null);
         // Dock has no way to say that it goes before all the others.
         if (tabs.IndexOf(dockable) != index)
@@ -99,19 +98,10 @@ public partial class BeutlDockFactory
 
     public override void FloatAllDockables(IDockable dockable, DockWindowOptions? options)
     {
-        var owner = dockable.Owner as IDock;
-        IDockable[] tabs = owner is not null && IsInMainLayout(owner) ? [.. owner.VisibleDockables ?? []] : [];
         PutMainDockControlFirst();
-        using (BeginToolContentReparenting(owner ?? dockable))
-        {
-            base.FloatAllDockables(dockable, options);
-        }
-
-        // They left one after the other, each as the first of those that were left.
-        for (int i = 0; i < tabs.Length; i++)
-        {
-            if (_floatingPlaces.TryGetValue(tabs[i], out FloatingPlace? place)) place.Index = i;
-        }
+        IDockable reparentingRoot = dockable.Owner is IDock owner ? owner : dockable;
+        using CompositeDisposable reparentingScopes = BeginToolContentReparenting(reparentingRoot);
+        base.FloatAllDockables(dockable, options);
     }
 
     // Dock gives a floating window the window of the first dock control as its owner, and with its owner a window closes. The one of
@@ -131,7 +121,7 @@ public partial class BeutlDockFactory
     {
         if (dockable is not ITool
             || dockable.Owner is not IToolDock { VisibleDockables: { } tabs } dock
-            || tabs.IndexOf(dockable) is not (>= 0 and var index))
+            || !tabs.Contains(dockable))
         {
             return;
         }
@@ -140,7 +130,7 @@ public partial class BeutlDockFactory
         {
             FloatingPlace place = _floatingPlaces.GetOrCreateValue(dockable);
             place.Dock = dock;
-            place.Index = index;
+            place.Tabs = [.. tabs.Select(tab => tab.Id)];
         }
         else if (FindFloatingWindow(dockable) is { } window && TabsOf(window).Length == 1)
         {
@@ -162,6 +152,36 @@ public partial class BeutlDockFactory
             anchor = tool.ToolContext.Extension.DefaultAnchor;
 
         return FindAnchoredDockInLayout(anchor) as IToolDock ?? FindFirstToolDock();
+    }
+
+    // Behind the last of the tabs that it was behind, or else before the first of those that were behind it.
+    private int FindIndexToReturnTo(IDockable dockable, IToolDock dock, IList<IDockable> tabs)
+    {
+        int index = tabs.Count;
+        for (int i = tabs.Count - 1; i >= 0; i--)
+        {
+            if (WasBefore(tabs[i], dockable, dock) is not { } wasBefore) continue;
+            if (wasBefore) return i + 1;
+            index = i;
+        }
+
+        return index;
+    }
+
+    // Whether tab was before dockable in the dock: as dockable left it, or else, where tab was away by then, as tab left it.
+    // Null where neither left the other one behind.
+    private bool? WasBefore(IDockable tab, IDockable dockable, IToolDock dock)
+    {
+        foreach (IDockable left in (IDockable[])[dockable, tab])
+        {
+            if (!_floatingPlaces.TryGetValue(left, out FloatingPlace? place) || !ReferenceEquals(place.Dock, dock)) continue;
+
+            int at = Array.IndexOf(place.Tabs, tab.Id);
+            int own = Array.IndexOf(place.Tabs, dockable.Id);
+            if (at >= 0 && own >= 0) return at < own;
+        }
+
+        return null;
     }
 
     // A dock that was taken out of the layout still has its owner.

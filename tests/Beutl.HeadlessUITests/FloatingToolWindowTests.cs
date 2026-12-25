@@ -121,19 +121,53 @@ public sealed class FloatingToolWindowTests
         });
     }
 
-    // Floated together they leave one after the other, and each was the first of those that were left.
+    // Floated together they leave one after the other, and each was the first of those that were left. The order that they get in
+    // their window does not count.
     [AvaloniaTest]
-    public async Task Tabs_that_floated_together_come_back_in_their_order()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Tabs_that_floated_together_come_back_in_their_order(bool reversedInWindow)
     {
-        await using Scene scene = await Scene.CreateAsync("floating-back-order");
-        var home = (IDock)scene.Library.Owner!;
+        await using Scene scene = await Scene.CreateAsync($"floating-back-order-{reversedInWindow}");
+        var home = (IToolDock)scene.Library.Owner!;
+        scene.Factory.OpenNewToolTab(home);
         IDockable[] tabs = [.. home.VisibleDockables!];
+        Assert.That(tabs, Has.Length.EqualTo(3));
 
         scene.Factory.FloatAllDockables(scene.Library);
         HeadlessTestHelpers.Render(2);
         Assert.That(home.VisibleDockables, Is.Empty);
+        var floating = (IDock)scene.Library.Owner!;
+        if (reversedInWindow)
+        {
+            foreach (IDockable tab in tabs[1..])
+                scene.Factory.MoveDockable(floating, tab, floating.VisibleDockables![0]);
+        }
+
+        Assert.That(floating.VisibleDockables, Is.EqualTo(reversedInWindow ? Enumerable.Reverse(tabs) : tabs));
         scene.WindowOf(scene.Library)!.DockBack();
         HeadlessTestHelpers.Render(2);
+
+        Assert.That(home.VisibleDockables, Is.EqualTo(tabs));
+    }
+
+    // Each of them left other tabs behind.
+    [AvaloniaTest]
+    [TestCase("01", "01")]
+    [TestCase("10", "10")]
+    [TestCase("201", "120")]
+    public async Task Tabs_that_floated_one_by_one_come_back_in_their_order(string floated, string returned)
+    {
+        await using Scene scene = await Scene.CreateAsync($"floating-back-one-by-one-{floated}-{returned}");
+        var home = (IToolDock)scene.Library.Owner!;
+        scene.Factory.OpenNewToolTab(home);
+        IDockable[] tabs = [.. home.VisibleDockables!];
+        Assert.That(tabs, Has.Length.EqualTo(3));
+
+        foreach (char index in floated)
+            scene.Float(tabs[index - '0']);
+        foreach (char index in returned)
+            scene.Factory.DockBack(tabs[index - '0']);
 
         Assert.That(home.VisibleDockables, Is.EqualTo(tabs));
     }
