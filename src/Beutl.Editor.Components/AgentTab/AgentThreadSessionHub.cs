@@ -175,6 +175,10 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
     // Whether the project's sessions are closing, so no agent should go on in it by itself.
     public bool IsLeaving { get; private set; }
 
+    // The thread whose first message the project was made for, when nobody chose the project's format. That also holds for a
+    // retry of that message, or for the one written in its place.
+    public Guid? ThreadWithOpenFormat { get; set; }
+
     public void TrackSession(AgentRuntimeManager runtime, Guid threadId) => _sessions[threadId] = runtime;
 
     public void Leave(string reason)
@@ -294,6 +298,13 @@ internal sealed class AgentProjectThreadSessions(string path, AgentDraftStore dr
         else
             _shown.Remove(threadId);
         ReleaseIfIdle(threadId);
+    }
+
+    // For a tab that is about to show the thread: a turn that ends while the thread loads would have the controller released.
+    public IDisposable KeepController(Guid threadId)
+    {
+        ShowController(threadId);
+        return Disposable.Create(() => HideController(threadId));
     }
 
     public void ReleaseIfIdle(Guid threadId)

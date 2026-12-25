@@ -150,6 +150,13 @@ public sealed class AgentStartScreenTests
         await tab.InitializeAsync();
         await HeadlessTestHelpers.WaitUntilAsync(() => !tab.IsRunning);
 
+        Assert.That(tab.SelectedThread, Is.Not.Null, "The tab has the thread, though its turn can end while the tab loads it.");
+
+        // The thread's controller goes while no tab shows the thread.
+        AgentThreadMetadata thread = tab.SelectedThread!;
+        await tab.NewThreadAsync();
+        await tab.SelectThreadAsync(thread);
+        await HeadlessTestHelpers.WaitUntilAsync(() => tab.CanManage && tab.Timeline.OfType<AgentAssistantItem>().Any());
         await tab.RetryMessageAsync(tab.Timeline.OfType<AgentAssistantItem>().Single());
         await HeadlessTestHelpers.WaitUntilAsync(() => requests.Count == 2 && !tab.IsRunning);
         tab.Prompt = "もっと短くして";

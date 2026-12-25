@@ -22,8 +22,9 @@ internal sealed record AgentProjectStart(
     public async Task SendAsync(IAgentWorkspaceHost host, string projectPath, AgentThreadMetadata thread, IEditorContext? editor,
         bool leavesFormatOpen, CancellationToken cancellationToken)
     {
-        AgentThreadController controller = host.ThreadSessions.ForProject(projectPath).GetOrCreate(host, thread.Id);
-        controller.FirstMessageLeavesFormatOpen = leavesFormatOpen;
+        AgentProjectThreadSessions project = host.ThreadSessions.ForProject(projectPath);
+        project.ThreadWithOpenFormat = leavesFormatOpen ? thread.Id : null;
+        AgentThreadController controller = project.GetOrCreate(host, thread.Id);
         await controller.LoadAsync(thread, cancellationToken);
         _ = controller.SubmitAsync(new AgentQueuedMessage(
             editor, Provider, Text, includeSceneContext: true, Attachments, ProviderSkills, mentions: null)

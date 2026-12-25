@@ -282,6 +282,7 @@ internal sealed partial class AgentTabViewModel : AgentBindable, IToolContext
             targetDraftKey = claimedNewThreadDraftKey;
         }
 
+        using IDisposable? kept = thread is null ? null : _sessions.KeepController(thread.Id);
         AgentThreadController? controller;
         AgentDraftEntry draft;
         try

@@ -74,9 +74,6 @@ internal sealed partial class AgentThreadController : AgentBindable
     public AgentDiagnostic? Diagnostic { get; private set => Set(ref field, value); }
     // The message that went back to the queue because Node.js, which every agent needs, could not be downloaded.
     public AgentQueuedMessage? MessageWithoutNode { get; private set; }
-    // The project was made for the thread's first message, and nobody chose its format. That also holds for a retry of that
-    // message, or for the one written in its place.
-    public bool FirstMessageLeavesFormatOpen { get; set; }
     public void UpdateTitle(string title) => _title = title;
 
     private void OnThreadNamed(string projectPath, AgentThreadMetadata thread)
@@ -504,7 +501,7 @@ internal sealed partial class AgentThreadController : AgentBindable
             var turn = new ActiveTurn(cancellation, message);
             AgentTurnRequest request = message.CreateRequest(ThreadId, turn.Id) with
             {
-                LeavesFormatOpen = FirstMessageLeavesFormatOpen && !Timeline.OfType<AgentUserItem>().Any()
+                LeavesFormatOpen = _project.ThreadWithOpenFormat == ThreadId && !Timeline.OfType<AgentUserItem>().Any()
             };
             _active = turn;
             _project.TrackSession(_host.Runtime, ThreadId);
