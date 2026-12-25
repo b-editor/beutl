@@ -1,7 +1,9 @@
 ﻿using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.LibraryTab;
@@ -14,8 +16,10 @@ using Beutl.ViewModels;
 using Beutl.ViewModels.Dialogs;
 using Beutl.ViewModels.Dock;
 using Beutl.Views;
+using Beutl.Views.Dialogs;
 using Dock.Model.Controls;
 using Dock.Model.Core;
+using FluentAvalonia.UI.Controls;
 
 namespace Beutl.HeadlessUITests;
 
@@ -124,6 +128,90 @@ public class NewSceneEntryPointTests
             () => new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor));
     }
 
+    // #6170: the folder of the open project can be on a network drive that does not answer.
+    [AvaloniaTest]
+    public async Task The_dialog_opens_before_the_disk_answers_and_then_takes_the_first_free_name()
+    {
+        await TestReset.ResetShellAsync();
+        Project project = await TestShell.CreateProjectAsync("new-scene-held-disk");
+        string folder = Path.GetDirectoryName(project.Uri!.LocalPath)!;
+        Directory.CreateDirectory(Path.Combine(folder, "Scene1"));
+        using var disk = new HeldDisk();
+        // The control behind the dialog holds the focus as the editor would when the dialog is asked for.
+        var behind = new Button();
+        var window = new Window { Width = 800, Height = 720, Content = behind };
+        window.Show();
+        behind.Focus();
+        var viewModel = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor, disk.Exists);
+        var dialog = new CreateNewScene { DataContext = viewModel };
+        Task<FAContentDialogResult>? closed = null;
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.Location.Value, Is.EqualTo(folder));
+                Assert.That(viewModel.Name.Value, Is.EqualTo("Scene1"));
+                Assert.That(viewModel.CanCreate.Value, Is.False);
+            });
+
+            closed = dialog.ShowAsync(window);
+            await SettleDialogAsync();
+            // The keys reach the dialog, not the window behind, and Enter leaves it open.
+            Assert.That(dialog.IsKeyboardFocusWithin, Is.True);
+            PressEnter(window);
+            await SettleDialogAsync();
+            Assert.Multiple(() =>
+            {
+                Assert.That(closed.IsCompleted, Is.False);
+                Assert.That(project.Items.OfType<Scene>().Count(), Is.EqualTo(1));
+            });
+
+            disk.Release();
+            await viewModel.Checking.WaitAsync(TimeSpan.FromSeconds(10));
+            HeadlessTestHelpers.Settle();
+            Assert.Multiple(() =>
+            {
+                Assert.That(viewModel.Name.Value, Is.EqualTo("Scene2"));
+                Assert.That(viewModel.CanCreate.Value, Is.True);
+                Assert.That((window.FocusManager!.GetFocusedElement() as Control)?.Name, Is.EqualTo("PrimaryButton"));
+                Assert.That(disk.Asked.Where(question => question.OnUIThread), Is.Empty);
+            });
+
+            PressEnter(window);
+            await closed.WaitAsync(TimeSpan.FromSeconds(10));
+            // One scene, though the dialog also saw the Enter that was pressed while the disk was asked.
+            Assert.That(project.Items.OfType<Scene>().Select(scene => scene.Name.Value),
+                Is.EqualTo(new[] { "new-scene-held-disk", "Scene2" }));
+        }
+        finally
+        {
+            disk.Release();
+            if (closed is { IsCompleted: false })
+            {
+                dialog.Hide();
+                await closed;
+            }
+
+            window.Close();
+            HeadlessTestHelpers.Settle();
+            await TestReset.ResetShellAsync();
+        }
+
+        static void PressEnter(Window window)
+        {
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            HeadlessTestHelpers.Settle();
+        }
+
+        static async Task SettleDialogAsync()
+        {
+            HeadlessTestHelpers.Render(4);
+            await Task.Delay(300);
+            HeadlessTestHelpers.Render(4);
+        }
+    }
+
     [AvaloniaTest]
     public async Task The_menus_run_the_new_scene_command()
     {
@@ -177,6 +265,7 @@ public class NewSceneEntryPointTests
             vm.FrameRate.Value = "29.97";
             vm.SampleRate.Value = 48000;
             vm.ChannelLayout.Value = SpeakerLayout.Surround51;
+            await vm.Checking;
             HeadlessTestHelpers.Settle();
             Assert.That(vm.CanCreate.Value, Is.True);
 
@@ -231,6 +320,7 @@ public class NewSceneEntryPointTests
             var dialog = new CreateNewSceneViewModel(TestShell.Project, TestShell.Editor);
             dialog.Name.Value = "AddedScene";
             dialog.Size.Value = new PixelSize(newWidth, newHeight);
+            await dialog.Checking;
             await dialog.Create.ExecuteAsync();
             HeadlessTestHelpers.Settle();
 
