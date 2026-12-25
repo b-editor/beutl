@@ -42,8 +42,9 @@ public sealed class CreateNewProjectViewModel : NewDocumentViewModel, IDisposabl
         GlobalConfiguration configuration,
         string? initialLocation = null,
         ProjectTemplateLibrary? templateLibrary = null,
-        IEnumerable<DockLayoutPresetItem>? savedLayouts = null)
-        : base(initialLocation ?? GetDefaultLocation(configuration), "Project")
+        IEnumerable<DockLayoutPresetItem>? savedLayouts = null,
+        Func<string, bool>? directoryExists = null)
+        : base(initialLocation ?? GetDefaultLocation(configuration), "Project", directoryExists)
     {
         _configuration = configuration;
         _projectService = projectService ?? throw new ArgumentNullException(nameof(projectService));

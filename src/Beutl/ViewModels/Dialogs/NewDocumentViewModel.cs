@@ -1,5 +1,7 @@
 ﻿using Avalonia;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Logging;
+using Microsoft.Extensions.Logging;
 using Reactive.Bindings;
 
 namespace Beutl.ViewModels.Dialogs;
@@ -7,27 +9,42 @@ namespace Beutl.ViewModels.Dialogs;
 // The new project and new scene dialogs ask for the same name, folder and format.
 public abstract class NewDocumentViewModel
 {
-    private protected NewDocumentViewModel(string initialLocation, string baseName)
-    {
-        Location.Value = initialLocation;
-        Name.Value = NewDocumentValidation.UniqueName(Location.Value, baseName);
+    private static readonly ILogger s_logger = Log.CreateLogger<NewDocumentViewModel>();
+    private readonly Func<string, bool> _directoryExists;
+    // What the disk answered about the name and location it was last asked about; null until it answers about the
+    // current ones. It is asked apart, as it can take long on a network drive.
+    private readonly ReactivePropertySlim<FolderAnswer?> _answer = new();
+    private CancellationTokenSource? _check;
+    // The base of the proposed name while the first free one is still looked for; null once one was found, or once the
+    // user changed the name.
+    private string? _firstNameBase;
+    private bool _proposingName;
 
-        Name.SetValidateNotifyError(n => NewDocumentValidation.ValidateName(n, Location.Value));
-        Location.Subscribe(_ => Name.ForceValidate());
+    private protected NewDocumentViewModel(
+        string initialLocation, string baseName, Func<string, bool>? directoryExists = null)
+    {
+        _directoryExists = directoryExists ?? Directory.Exists;
+        _firstNameBase = baseName;
+        Location.Value = initialLocation;
+        Name.Value = baseName + 1;
+
+        Name.SetValidateNotifyError(ValidateName);
         Size.SetValidateNotifyError(NewDocumentValidation.ValidateSize);
         FrameRate.SetValidateNotifyError(FrameRateText.Validate);
         SampleRate.SetValidateNotifyError(NewDocumentValidation.ValidatePositive);
 
-        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate)
-            .Select(t =>
-            {
-                (string name, string location, PixelSize size, string framerate, int samplerate) = t;
-                return NewDocumentValidation.CanCreateAt(name, location, size)
+        CanCreate = Name.CombineLatest(Location, Size, FrameRate, SampleRate, _answer,
+                (name, location, size, framerate, samplerate, answer) =>
+                    answer is { Exists: false } && answer.IsAbout(name, location)
+                    && NewDocumentValidation.ValidateSize(size) is null
                     && FrameRateText.Parse(framerate) is { Numerator: > 0, Denominator: > 0 }
-                    && samplerate > 0;
-            })
+                    && samplerate > 0)
             .ToReadOnlyReactivePropertySlim();
         Create = new AsyncReactiveCommand(CanCreate);
+
+        Name.Skip(1).Subscribe(_ => OnNameChanged());
+        Location.Skip(1).Subscribe(_ => Check());
+        Check();
     }
 
     public ReactiveProperty<PixelSize> Size { get; } = new(new PixelSize(1920, 1080));
@@ -48,4 +65,115 @@ public abstract class NewDocumentViewModel
     public ReadOnlyReactivePropertySlim<bool> CanCreate { get; }
 
     public AsyncReactiveCommand Create { get; }
+
+    // Completes once the running check has been applied, for a test to wait for.
+    internal Task Checking { get; private set; } = Task.CompletedTask;
+
+    // Raised after the first free name has replaced the proposed one, with the one it replaced.
+    internal event Action<string>? ProposedNameReplaced;
+
+    // The name itself, then whether the disk has found a folder that has it already.
+    private string? ValidateName(string name)
+        => NewDocumentValidation.ValidateName(name)
+           ?? (_answer.Value is { Exists: true } answer && answer.IsAbout(name, Location.Value)
+               ? MessageStrings.AlreadyExists
+               : null);
+
+    private void OnNameChanged()
+    {
+        // The name the dialog proposes has its answer already.
+        if (_proposingName)
+            return;
+
+        // The name is the user's from now on, even once it reads as the proposed one again.
+        _firstNameBase = null;
+        Check();
+    }
+
+    // Asks about the current name and location, or, while the first name is still looked for, for the first free one
+    // there. The answer to an earlier question is then dropped.
+    private void Check()
+    {
+        _check?.Cancel();
+        _answer.Value = null;
+        Name.ForceValidate();
+
+        // A binding can leave either null, and there is then no folder to ask about.
+        if (Name.Value is not { } name || Location.Value is not { } location)
+        {
+            Checking = Task.CompletedTask;
+            return;
+        }
+
+        _check = new CancellationTokenSource();
+        Checking = CheckAsync(name, location, _firstNameBase, _check.Token);
+    }
+
+    private async Task CheckAsync(
+        string name, string location, string? firstNameBase, CancellationToken cancellationToken)
+    {
+        FolderAnswer answer;
+        try
+        {
+            // Yields even when the answer is already there, so it never arrives in the middle of a change.
+            answer = await NewDocumentValidation.AskDiskAsync(
+                    () => firstNameBase is null
+                        ? new FolderAnswer(name, location, _directoryExists(Path.Combine(location, name)))
+                        : new FolderAnswer(
+                            NewDocumentValidation.UniqueName(
+                                location, firstNameBase, _directoryExists, cancellationToken),
+                            location, Exists: false),
+                    cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.ForceYielding | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex)
+        {
+            // Directory.Exists answers false when it cannot tell, and creating then says why it fails.
+            s_logger.LogWarning(ex, "Failed to look for a folder in {Location}.", location);
+            answer = new FolderAnswer(name, location, Exists: false);
+        }
+
+        // A later change overtook the question.
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        if (firstNameBase is not null)
+        {
+            Propose(answer);
+        }
+        else
+        {
+            _answer.Value = answer;
+            Name.ForceValidate();
+        }
+    }
+
+    // The first free name replaces the proposed one. The disk has just said no folder has it, so it is not asked again.
+    private void Propose(FolderAnswer answer)
+    {
+        string replaced = Name.Value;
+        _firstNameBase = null;
+        _answer.Value = answer;
+        _proposingName = true;
+        try
+        {
+            Name.Value = answer.Name;
+        }
+        finally
+        {
+            _proposingName = false;
+        }
+
+        if (replaced != answer.Name)
+            ProposedNameReplaced?.Invoke(replaced);
+    }
+
+    private sealed record FolderAnswer(string Name, string Location, bool Exists)
+    {
+        public bool IsAbout(string? name, string? location) => Name == name && Location == location;
+    }
 }
