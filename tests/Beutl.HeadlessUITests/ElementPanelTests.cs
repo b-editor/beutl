@@ -546,13 +546,23 @@ public sealed partial class ElementPanelTests
         panel.Window.MouseDown(key, MouseButton.Left);
         Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.7)));
 
-        panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width / 2, 5), panel.Window)!.Value);
-        Assert.That(panel.Clock.CurrentTime.Value.ToSeconds(), Is.EqualTo(2).Within(0.05));
+        Rational rate = panel.Element.FindHierarchicalParent<Scene>().GetFrameRate();
+        Drag(0.37);
+        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.74).RoundToFrame(rate, MidpointRounding.AwayFromZero)));
+        Drag(1);
+        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(3) - MediaTime.FromFrames(1, rate)),
+            "The element is no longer there at its end.");
         panel.Window.MouseUp(key, MouseButton.Left);
 
         panel.Window.MouseMove(HeadlessTestHelpers.Center(panel.Field(shape.Height), panel.Window));
         HeadlessTestHelpers.Render(2);
         Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(1.5) }), "Only the keys of the field under the pointer stay in color.");
+
+        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.9) } });
+        await HeadlessTestHelpers.WaitUntilAsync(() => line.PointedTimes?.Count == 2);
+
+        void Drag(double part)
+            => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
     }
 
     [AvaloniaTest]
@@ -582,6 +592,10 @@ public sealed partial class ElementPanelTests
         await panel.RestAsync();
         list = panel.View.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
         Assert.That(VisibleRows(list), Is.EqualTo(1), "The rows of a newly shown element are searched as well.");
+
+        panel.View.FindControl<TextBox>("searchBox")!.Text = GraphicsStrings.Scale;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(VisibleRows(list), Is.EqualTo(1), "The scale is inside the row of the transform.");
 
         panel.View.FindControl<TextBox>("searchBox")!.Text = "no such property";
         HeadlessTestHelpers.Render(2);

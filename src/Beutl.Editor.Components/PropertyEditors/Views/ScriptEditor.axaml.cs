@@ -21,7 +21,7 @@ public partial class ScriptEditor : UserControl
             && PropertiesEditorViewModel.SurfaceOf(viewModel) == PropertyEditorSurface.Field
             && ScriptStringEditor.EditorStyle != PropertyEditorStyle.Field)
         {
-            PropertyEditorControls.FitField(viewModel, this);
+            PropertyEditorControls.FitField(viewModel, this, isInPlace: true);
         }
     }
 

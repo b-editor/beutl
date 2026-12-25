@@ -40,6 +40,7 @@
                 Theme="{StaticResource PropertyFieldBorder}"
                 ToolTip.Tip="{Binding HoverInfo.Value}">
             <DockPanel>
+                <ContentPresenter x:Name="menuHost" VerticalAlignment="Center" DockPanel.Dock="Right" />
                 <Button Margin="0,0,5,0"
                         Padding="0"
                         AutomationProperties.Name="{x:Static lang:GraphicsStrings.MeshWarp_Reset}"

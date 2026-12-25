@@ -69,7 +69,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
         </Style>
     </UserControl.Styles>
-    <StackPanel x:Name="root">
+    <StackPanel x:Name="root" IsVisible="{Binding Owner.IsShown.Value}">
         <!--  The objects of an element are told apart once there are several. Each can be turned off alone.  -->
         <Border Padding="8,0"
                 BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
