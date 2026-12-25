@@ -94,6 +94,7 @@ public sealed partial class TimelineTabView : UserControl
 
         TimelinePanel.AddHandler(DragDrop.DragOverEvent, TimelinePanel_DragOver);
         TimelinePanel.AddHandler(DragDrop.DropEvent, TimelinePanel_Drop);
+        TimelinePanel.AddHandler(DragDrop.DragLeaveEvent, (_, _) => HideDropOnGroups());
         DragDrop.SetAllowDrop(TimelinePanel, true);
 
         this.SubscribeDataContextChange<TimelineTabViewModel>(OnDataContextAttached, OnDataContextDetached);
@@ -135,6 +136,20 @@ public sealed partial class TimelineTabView : UserControl
 
         _dragReadoutOwner = null;
         overlay.SetDragReadout(null);
+    }
+
+    // Beside the bar of the group that the drag would change.
+    private void ShowGroupChange(GroupChangeHint? change)
+    {
+        if (change is null || ViewModel?.FindViewModelFor(change.Group) is not { } group)
+        {
+            overlay.SetDragHint(null);
+            return;
+        }
+
+        const double Gap = 10;
+        overlay.SetDragHint((
+            new Point(group.BorderMargin.Value.Left + group.Width.Value + Gap, group.Margin.Value.Top + 1), change.Text));
     }
 
     internal (double Offset, double Width)? ReadVisibleViewport(TimelineTabViewModel model)
@@ -226,6 +241,7 @@ public sealed partial class TimelineTabView : UserControl
                 if (_showsUnrealizedClips) InvalidateElementViewport();
             })
             .DisposeWith(_disposables);
+        vm.GroupChange.Subscribe(ShowGroupChange).DisposeWith(_disposables);
         vm.Scale.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
         vm.LayerHeightChanged.Subscribe(_ => InvalidateElementViewport()).DisposeWith(_disposables);
 

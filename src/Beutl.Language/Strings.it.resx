@@ -1139,6 +1139,27 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Scollega elementi selezionati</value>
   </data>
+  <data name="Group_Count" xml:space="preserve">
+    <value>{0} all’interno</value>
+  </data>
+  <data name="Group_Empty" xml:space="preserve">
+    <value>Vuoto</value>
+  </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Trascina qui gli elementi</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>Adatta al contenuto</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>La parte tratteggiata è fuori dal gruppo</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>Aggiungi a «{0}»</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>Rimuovi da «{0}»</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Accetto</value>
   </data>

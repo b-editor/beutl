@@ -1139,6 +1139,27 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Bỏ liên kết các phần tử đã chọn</value>
   </data>
+  <data name="Group_Count" xml:space="preserve">
+    <value>{0} phần tử</value>
+  </data>
+  <data name="Group_Empty" xml:space="preserve">
+    <value>Trống</value>
+  </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Kéo phần tử vào đây</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>Vừa với nội dung</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>Phần gạch chéo nằm ngoài nhóm</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>Thêm vào “{0}”</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>Xóa khỏi “{0}”</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Đồng ý</value>
   </data>

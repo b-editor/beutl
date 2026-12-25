@@ -22,6 +22,23 @@ namespace Beutl.HeadlessUITests;
 public class TimelineDragReadoutTests
 {
     [AvaloniaTest]
+    public void The_hint_makes_way_for_the_readout_at_the_pointer()
+    {
+        var overlay = new TimelineOverlay { Viewport = new Size(800, 300), Offset = new Vector(100, 50) };
+        Rect readout = overlay.GetReadoutBounds(new Point(400, 100))!.Value;
+        var beside = new Point(300, 100);
+        Point under = readout.TopLeft + new Point(20, 5);
+        Rect low = overlay.GetReadoutBounds(new Point(400, 230))!.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(overlay.GetHintBounds(beside, 120, readout).TopLeft, Is.EqualTo(beside));
+            Assert.That(overlay.GetHintBounds(under, 120, null).TopLeft, Is.EqualTo(under));
+            Assert.That(overlay.GetHintBounds(under, 120, readout).TopLeft, Is.EqualTo(new Point(readout.X, readout.Bottom + 4)));
+            Assert.That(overlay.GetHintBounds(low.TopLeft, 120, low).Bottom, Is.EqualTo(low.Y - 4), "above it where there is no room below");
+        });
+    }
+
+    [AvaloniaTest]
     [TestCase("left", "-15f", 0.5, 2.5)]
     [TestCase("right", "+15f", 1, 2.5)]
     [TestCase("move", "+15f", 1.5, 2)]

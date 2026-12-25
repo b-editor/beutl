@@ -39,12 +39,26 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
         return portal is not null && worksOnContent ? new GroupElement(element, portal) : null;
     }
 
-    // Whether something at that place is in the group, for all of its time or a part of it. That holds for what is hidden or
-    // turned off too.
-    public bool Holds(int layer, TimeRange range)
-        => layer > Layer && layer <= LastLayer && range.Intersects(Element.Range);
+    public GroupSpan Span => new(this, Layer, LastLayer, Element.Range);
 
-    public bool Holds(Element element) => Holds(element.ZIndex.Value, element.Range);
+    // Whether the element is in the group, for all of its time or a part of it. That holds for one that is hidden or turned
+    // off too.
+    public bool Holds(Element element) => Span.Holds(element, element.ZIndex.Value, element.Range);
+
+    // Whether an object of the group takes in what the element shows or plays.
+    public bool WorksOn(Element element)
+    {
+        FlowInputKind output = FlowInputDiagnostics.GetOutputKinds(element);
+        if (output == FlowInputKind.None) return true;
+
+        foreach (EngineObject obj in Element.Objects)
+        {
+            if (obj is IFlowInputOperator input ? ((input.RequiredInput | input.ConsumedInputs) & output) != 0 : obj is IFlowOperator)
+                return true;
+        }
+
+        return false;
+    }
 
     public List<Element> GetMembers(Scene scene)
     {
@@ -71,4 +85,17 @@ internal readonly record struct GroupElement(Element Element, PortalObject Porta
 
     // Whether the rows end with the content, with none to spare below it.
     public bool Fits(IEnumerable<Element> members) => LastLayer == GetContentEnd(members);
+}
+
+// The rows and the time of a group, as they are or as a drag would make them.
+internal readonly record struct GroupSpan(GroupElement Group, int Layer, long LastLayer, TimeRange Range)
+{
+    public bool Holds(Element element, int layer, TimeRange range)
+        => layer > Layer && layer <= LastLayer && TakesIn(element, range);
+
+    // Whether the element would be in the group at that time, on one of its rows. What the group does nothing with is in it
+    // only for its whole time: music on the row of a title just passes by.
+    public bool TakesIn(Element element, TimeRange range)
+        => range.Intersects(Range)
+           && ((range.Start >= Range.Start && range.End <= Range.End) || Group.WorksOn(element));
 }

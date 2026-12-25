@@ -376,6 +376,8 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
                     return;
 
                 Action? validate = captureValidation?.Invoke(scene);
+                Element[] joining = [.. itemResults.Where((_, i) => plans[i].Description.JoinsGroups).SelectMany(item => item.Elements)];
+                GroupBoxKeeper? boxes = joining.Length > 0 ? GroupBoxKeeper.Capture(scene, joining) : null;
                 var layerEnds = new Dictionary<(int Layer, bool StacksAboveScene), MediaTime>();
                 int? firstFreeLayer = null;
                 int? audioLayerDelta = null;
@@ -421,6 +423,10 @@ internal sealed partial class ElementAdderImpl : IElementAdder, IAsyncDisposable
 
                     layerEnds[row] = elements.Max(element => element.Range.End);
                 }
+
+                boxes?.Apply();
+                foreach (Element element in itemResults.Where((_, i) => plans[i].Description.TakesInNextLayer).SelectMany(item => item.Elements))
+                    GroupBoxKeeper.TakeInNextRow(scene, element);
 
                 if (groups.Count > 0)
                 {

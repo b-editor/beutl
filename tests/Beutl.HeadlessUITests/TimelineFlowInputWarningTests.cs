@@ -102,7 +102,7 @@ public class TimelineFlowInputWarningTests
                 HeadlessTestHelpers.Render(3);
                 ElementView view = FindView()!;
                 Assert.That(view, Is.Not.Null);
-                Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.EqualTo(expected));
+                Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.EqualTo(expected && !HasDropRow(view)));
                 Border clip = view.FindControl<Border>("border")!;
                 if (expected) Assert.That(ToolTip.GetTip(clip), Does.Contain(hint));
                 else Assert.That(ToolTip.GetTip(clip), Is.Null);
@@ -327,6 +327,7 @@ public class TimelineFlowInputWarningTests
                 typeof(ExtensionFlowOperator), MediaTime.Zero, MediaTime.FromSeconds(3), 0));
             Assert.That(added.IsSuccess, Is.True);
             Element receiver = added.Items.Single().PrimaryElement;
+            receiver.Objects.OfType<PortalObject>().Single().Count.Value = 2;
             string hint = string.Format(
                 CultureInfo.CurrentCulture,
                 ExtensionFlowOperator.WarningMessage,
@@ -383,11 +384,15 @@ public class TimelineFlowInputWarningTests
         HeadlessTestHelpers.Render(3);
         ElementView view = FindElementView(host, element)!;
         Assert.That(view, Is.Not.Null);
-        Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.True);
+        Assert.That(view.FindControl<Control>("flowInputWarningIcon")!.IsVisible, Is.EqualTo(!HasDropRow(view)));
         Border clip = view.FindControl<Border>("border")!;
         Assert.That(ToolTip.GetTip(clip), Does.Contain(hint), message);
         return clip;
     }
+
+    // The row that an empty group has to drop on stands in for the mark.
+    private static bool HasDropRow(ElementView view)
+        => ((ElementViewModel)view.DataContext!).Group.Value is { ShowsDropRow: true };
 
     private static void AssertNoWarning(TimelineTestHost host, Element element, string? message = null)
     {

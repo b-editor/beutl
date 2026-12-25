@@ -7,10 +7,12 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.TimelineTab.ViewModels;
 
+// The box below an element whose portal takes in the rows below it.
 public sealed class ElementScopeViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
     private PortalObject? _model;
+    private int? _shownRows;
 
     public ElementScopeViewModel(Element element, ElementViewModel parent)
     {
@@ -71,6 +73,15 @@ public sealed class ElementScopeViewModel : IDisposable
 
     public Element Model { get; }
 
+    // The rows of the box as the timeline shows them: a drag can change them before it ends, and an empty group has a row to
+    // drop on. Null leaves them to the portal.
+    internal void ShowRows(int? rows)
+    {
+        if (_shownRows == rows) return;
+        _shownRows = rows;
+        Update();
+    }
+
     private void OnChildrenDetached(EngineObject obj)
     {
         if (obj is PortalObject portal)
@@ -90,8 +101,7 @@ public sealed class ElementScopeViewModel : IDisposable
         {
             if (_model == null || _model.Count.Value < portal.Count.Value)
             {
-                _model = portal;
-                Count.Value = portal.Count.Value;
+                Update();
             }
 
             portal.Count.ValueChanged += OnPortalCountChanged;
@@ -100,19 +110,9 @@ public sealed class ElementScopeViewModel : IDisposable
 
     private void OnPortalCountChanged(object? sender, PropertyValueChangedEventArgs<int> e)
     {
-        if (e.Property.GetOwnerObject() is PortalObject portal)
-        {
-            int newCount = portal.Count.Value;
-            if (Count.Value < newCount)
-            {
-                _model = portal;
-                Count.Value = newCount;
-            }
-            else if (ReferenceEquals(_model, portal))
-            {
-                Update();
-            }
-        }
+        // The timeline says how to show the new rows in a moment.
+        _shownRows = null;
+        Update();
     }
 
     private void Update()
@@ -129,15 +129,8 @@ public sealed class ElementScopeViewModel : IDisposable
             }
         }
 
-        if (model != null)
-        {
-            _model = model;
-            Count.Value = maxCount;
-            return;
-        }
-
-        _model = null;
-        Count.Value = 0;
+        _model = model;
+        Count.Value = _shownRows ?? (model is null ? 0 : maxCount);
     }
 
     public void Dispose()

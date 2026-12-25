@@ -11,6 +11,9 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
     private const double ReadoutHeight = 44;
     private const double ReadoutPadding = 9;
     private const double PointerGap = 12;
+    private const double HintPadding = 10;
+    private const double HintHeight = 23;
+    private const double HintGap = 4;
     private static readonly Typeface s_readoutTypeface = new(FontFamily.Default);
     private static readonly Typeface s_deltaTypeface = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly FontFeatureCollection s_tabularNumbers = [new FontFeature { Tag = "tnum" }];
@@ -100,6 +103,16 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
         InvalidateVisual();
     }
 
+    // What the drag is about to do, on the row it is about. Its position is in the timeline, where it scrolls along.
+    internal (Point Position, string Text)? DragHint { get; private set; }
+
+    internal void SetDragHint((Point Position, string Text)? value)
+    {
+        if (DragHint == value) return;
+        DragHint = value;
+        InvalidateVisual();
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -131,7 +144,17 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             }
         }
 
-        if (DragReadout is { } readout && GetReadoutBounds(readout.Position) is { } bounds)
+        Rect? readoutBounds = DragReadout is { } shown ? GetReadoutBounds(shown.Position) : null;
+        if (DragHint is { } hint)
+        {
+            using var text = new TextLayout(hint.Text, s_readoutTypeface, 12, ReadoutForeground,
+                textTrimming: TextTrimming.CharacterEllipsis, maxWidth: ReadoutWidth, maxLines: 1);
+            Rect plate = GetHintBounds(hint.Position, text.WidthIncludingTrailingWhitespace + 2 * HintPadding, readoutBounds);
+            context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), plate.Deflate(0.5), 8, 8);
+            text.Draw(context, new Point(plate.X + HintPadding, plate.Y + (HintHeight - text.Height) / 2));
+        }
+
+        if (DragReadout is { } readout && readoutBounds is { } bounds)
         {
             context.DrawRectangle(ReadoutBackground, new Pen(ReadoutBorderBrush), bounds, 5, 5);
             double textWidth = bounds.Width - 2 * ReadoutPadding;
@@ -142,6 +165,19 @@ public sealed partial class TimelineOverlay : TimelineBarsControl
             change.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 5));
             details.Draw(context, new Point(bounds.X + ReadoutPadding, bounds.Y + 24));
         }
+    }
+
+    internal Rect GetHintBounds(Point position, double width, Rect? readout)
+    {
+        // A group can end past the right edge; the hint stays on screen.
+        double right = _offset.X + _viewport.Width;
+        var bounds = new Rect(Math.Max(_offset.X, Math.Min(position.X, right - width - PointerGap)), position.Y, width, HintHeight);
+        if (readout is not { } taken || !taken.Intersects(bounds)) return bounds;
+
+        // Near the end of the group's bar the readout would lie on it. There it follows the readout.
+        double below = taken.Bottom + HintGap;
+        double y = below + HintHeight <= _offset.Y + _viewport.Height ? below : taken.Y - HintGap - HintHeight;
+        return bounds.WithX(taken.X).WithY(y);
     }
 
     internal Rect? GetReadoutBounds(Point pointer)

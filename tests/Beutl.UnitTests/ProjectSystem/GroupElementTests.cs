@@ -1,4 +1,5 @@
-﻿using Beutl.Graphics;
+﻿using Beutl.Audio;
+using Beutl.Graphics;
 using Beutl.Graphics.Shapes;
 using Beutl.ProjectSystem;
 using Beutl.UnitTests.TestInfrastructure;
@@ -25,6 +26,23 @@ public class GroupElementTests
             Assert.That(group.Element, Is.SameAs(timeline["g"]));
             Assert.That(Names(group.GetMembers(timeline.Scene)), Is.EqualTo("first second"));
             Assert.That(timeline.Scene.Children.Where(group.Holds), Is.EquivalentTo(group.GetMembers(timeline.Scene)));
+        });
+    }
+
+    [Test]
+    public void WhatAGroupDoesNothingWithIsInItOnlyWithAllOfItsTime()
+    {
+        using var timeline = new GroupTestTimeline("titles@0+4 2-6, title@1 0-9");
+        timeline.Add("music@2 0-9", new SourceSound());
+        timeline.Add("effect@3 3-4", new SourceSound());
+        timeline.Add("sounds@5+2 2-6", new SoundGroup());
+        timeline.Add("voice@6 0-9", new SourceSound());
+        timeline.Add("video@7 0-9", new RectShape());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Names(timeline.Scene.GroupElements[0].GetMembers(timeline.Scene)), Is.EqualTo("title effect"));
+            Assert.That(Names(timeline.Scene.GroupElements[1].GetMembers(timeline.Scene)), Is.EqualTo("voice"));
         });
     }
 
@@ -116,9 +134,10 @@ public class GroupElementTests
         Assert.That(Locked(), Is.EqualTo("outer inner deep a"));
         Assert.Multiple(() =>
         {
-            Assert.That(scene.IsPlaceLocked(3, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.True, "in the group");
-            Assert.That(scene.IsPlaceLocked(3, new(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1))), Is.False, "after it");
-            Assert.That(scene.IsPlaceLocked(4, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.False, "below it");
+            Element element = timeline["out"];
+            Assert.That(scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.True, "in the group");
+            Assert.That(scene.IsPlaceLocked(element, 3, new(MediaTime.FromSeconds(10), MediaTime.FromSeconds(1))), Is.False, "after it");
+            Assert.That(scene.IsPlaceLocked(element, 4, new(MediaTime.FromSeconds(6), MediaTime.FromSeconds(1))), Is.False, "below it");
         });
     }
 

@@ -106,6 +106,7 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
 
         TrackSceneElements();
         TrackFlowInputWarnings();
+        TrackGroups();
 
         // SelectedElements mirrors the editor's selection, which outlives this tab.
         _selection = editorContext.GetRequiredService<IEditorSelection>();

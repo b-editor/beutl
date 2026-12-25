@@ -1139,6 +1139,27 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Seçili öğelerin bağlantısını kaldır</value>
   </data>
+  <data name="Group_Count" xml:space="preserve">
+    <value>{0} öğe</value>
+  </data>
+  <data name="Group_Empty" xml:space="preserve">
+    <value>Boş</value>
+  </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Öğeleri buraya sürükleyin</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>İçeriğe sığdır</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>Taralı kısım grubun dışında</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>“{0}” içine ekle</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>“{0}” içinden çıkar</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Kabul et</value>
   </data>

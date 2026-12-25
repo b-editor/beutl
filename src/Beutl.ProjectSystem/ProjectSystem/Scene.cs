@@ -453,7 +453,7 @@ public partial class Scene : ProjectItem, INotifyEdited, IFrameRateSource, IMark
     {
         ArgumentNullException.ThrowIfNull(element);
         return element.IsLocked.Value || IsLayerLocked(element.ZIndex.Value)
-               || IsInLockedGroup(element.ZIndex.Value, element.Range);
+               || IsInLockedGroup(element);
     }
 
     // Prunes ids from every group and disbands any group left with fewer than two

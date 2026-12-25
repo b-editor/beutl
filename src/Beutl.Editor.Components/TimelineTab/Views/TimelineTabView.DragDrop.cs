@@ -7,6 +7,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Components.WebBrowserTab;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.ProjectSystem;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +17,9 @@ public sealed partial class TimelineTabView
 {
     private readonly CaptionTemplateChooser _captionTemplateChooser = new();
 
+    // Stands for what is dragged over the timeline, which is no element yet, with the type it was made for.
+    private (string? Type, Element Element)? _dropPlaceholder;
+
     private async void TimelinePanel_Drop(object? sender, DragEventArgs e)
     {
         var storage = e.DataTransfer.TryGetValue(StorageDragData.Format);
@@ -23,6 +27,7 @@ public sealed partial class TimelineTabView
         if (ViewModel == null) return;
         TimelinePanel.Cursor = Cursors.Arrow;
         TimelineTabViewModel viewModel = ViewModel;
+        HideDropOnGroups();
         Point pt = e.GetPosition(TimelinePanel);
 
         SetClickedPosition(viewModel, pt);
@@ -48,10 +53,11 @@ public sealed partial class TimelineTabView
         {
             if (ElementTemplateResolver.CanCreateDescription(template))
             {
-                viewModel.AddElement.Execute(ElementTemplateResolver.CreateDescription(
+                ElementDescription description = ElementTemplateResolver.CreateDescription(
                     template,
                     viewModel.ClickedFrame,
-                    viewModel.CalculateClickedLayer()));
+                    viewModel.CalculateClickedLayer());
+                viewModel.AddElement.Execute(description with { JoinsGroups = true });
             }
 
             e.Handled = true;
@@ -76,7 +82,7 @@ public sealed partial class TimelineTabView
         {
             string? libraryItemId = e.DataTransfer.TryGetValue(BeutlDataFormats.LibraryItemId);
             AddEngineObjectAtClick(
-                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type);
+                viewModel, viewModel.GetRequiredService<Beutl.Services.LibraryService>(), libraryItemId, type, joinsGroups: true);
 
             e.Handled = true;
         }
@@ -90,7 +96,7 @@ public sealed partial class TimelineTabView
     private Task AddDroppedFilesAsync(TimelineTabViewModel viewModel, string[] files, StorageDragData? storage = null)
         => SceneFileDrop.AddAsync(
             viewModel.EditorContext, viewModel.Scene, files, viewModel.ClickedFrame, viewModel.CalculateClickedLayer(),
-            TimelinePanel, _captionTemplateChooser, viewModel, storage: storage);
+            TimelinePanel, _captionTemplateChooser, viewModel, storage: storage, joinsGroups: true);
 
     // The file does not exist yet when the button is dropped: wait for the browser to save it, then add it where the
     // pointer landed.
@@ -100,11 +106,49 @@ public sealed partial class TimelineTabView
         if (await download.GetSavedFileAsync() is not { } file) return;
         await SceneFileDrop.AddAsync(
             viewModel.EditorContext, viewModel.Scene, [file], start, layer,
-            TimelinePanel, _captionTemplateChooser, viewModel);
+            TimelinePanel, _captionTemplateChooser, viewModel, joinsGroups: true);
+    }
+
+    // Shows which group the drop would go into, as for an element dragged on the timeline.
+    private void ShowDropOnGroups(DragEventArgs e)
+    {
+        if (ViewModel is not { } viewModel || viewModel.Scene.GroupElements.Count == 0) return;
+
+        string? type = e.DataTransfer.TryGetValue(BeutlDataFormats.EngineObject);
+        if (_dropPlaceholder is not { } placeholder || placeholder.Type != type)
+        {
+            HideDropOnGroups();
+            var element = new Element { Length = { Value = s_defaultElementLength } };
+            // What the type gives a group decides whether the group takes in a part of it.
+            if (type is not null && TypeFormat.ToType(type) is { IsAbstract: false } found
+                && Activator.CreateInstance(found) is EngineObject obj)
+            {
+                element.Objects.Add(obj);
+            }
+
+            _dropPlaceholder = placeholder = (type, element);
+        }
+
+        Point position = e.GetPosition(TimelinePanel);
+        MediaTime start = position.X.PixelToTime(viewModel.Options.Value.Scale)
+            .RoundToFrame(viewModel.Scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+        int layer = viewModel.ToLayerNumber(position.Y, addHeaders: false);
+        if (viewModel.Scene.IsPlaceLocked(placeholder.Element, layer, new Beutl.Media.TimeRange(start, s_defaultElementLength)))
+            viewModel.EndGroupDrag();
+        else
+            viewModel.DragGroups([placeholder.Element], placeholder.Element, start, layer);
+    }
+
+    private void HideDropOnGroups()
+    {
+        _dropPlaceholder = null;
+        ViewModel?.EndGroupDrag();
     }
 
     private void TimelinePanel_DragOver(object? sender, DragEventArgs e)
     {
+        if (!e.DataTransfer.Contains(BeutlDataFormats.ClipTransition)) ShowDropOnGroups(e);
+
         if (e.DataTransfer.Contains(BrowserDownloadDragData.Format))
         {
             e.DragEffects = ViewModel is not null ? DragDropEffects.Copy : DragDropEffects.None;

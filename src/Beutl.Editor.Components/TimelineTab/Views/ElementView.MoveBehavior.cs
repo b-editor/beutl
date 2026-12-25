@@ -81,6 +81,7 @@ public sealed partial class ElementView
             _dragPassedThreshold = false;
             _isSlipDrag = false;
             _duplicateMode = false;
+            EndGroupDrag();
             _slipTargets = [];
             SlipPreviewEntry[] slipPreviewElements = _slipPreviewElements;
             _slipPreviewElements = [];
@@ -220,6 +221,8 @@ public sealed partial class ElementView
             }
         }
 
+        private void EndGroupDrag() => (AssociatedObject?.DataContext as ElementViewModel)?.Timeline.EndGroupDrag();
+
         private void ShowMoveReadout(ElementView view, ElementViewModel viewModel, PointerEventArgs e, float scale, Rational rate)
         {
             Element anchor = _relatedElements.Contains(viewModel) ? viewModel.Model : _relatedElements[0].Model;
@@ -229,7 +232,7 @@ public sealed partial class ElementView
             int resultLayer = anchor.ZIndex.Value;
             if (_relatedElements.Count == 1 && anchor == viewModel.Model)
             {
-                if (!viewModel.Scene.IsPlaceLocked(request.ZIndex, new TimeRange(request.NewStart, request.NewLength))
+                if (!viewModel.Scene.IsPlaceLocked(request.Element, request.ZIndex, new TimeRange(request.NewStart, request.NewLength))
                     && viewModel.Timeline.EditorContext.GetService<IElementResizeService>() is ElementResizeService resize)
                 {
                     var placement = resize.PreviewResize(viewModel.Scene, [request], ripple: false, anchor);
@@ -243,6 +246,9 @@ public sealed partial class ElementView
                     _relatedElements.Select(item => item.Model).ToArray(), anchor,
                     request.NewStart - viewModel.Model.Start.Value, deltaLayer);
             }
+
+            viewModel.Timeline.DragGroups([.. _relatedElements.Select(item => item.Model)], anchor,
+                resultStart - anchor.Start.Value, resultLayer - anchor.ZIndex.Value);
 
             string? layerName = viewModel.Timeline.LayerHeaders.ElementAtOrDefault(resultLayer)?.Name.Value;
             view.ShowDragReadout(e, resultStart - anchor.Start.Value, string.Format(Strings.TimelineDrag_StartLayer,
@@ -414,6 +420,7 @@ public sealed partial class ElementView
         private async void ConfirmDrag()
         {
             AssociatedObject?.ClearDragFeedback();
+            EndGroupDrag();
             _drag = null;
             _pressed = false;
             _dragPassedThreshold = false;
@@ -460,7 +467,7 @@ public sealed partial class ElementView
             if (!duplicate && elems.Length == 1 && pressedMoves)
             {
                 // IElementResizeService.Resize does not check the locks of the destination, so check them here.
-                if (viewModel.Scene.IsPlaceLocked(newIndex, new TimeRange(newStart, viewModel.Model.Length.Value)))
+                if (viewModel.Scene.IsPlaceLocked(viewModel.Model, newIndex, new TimeRange(newStart, viewModel.Model.Length.Value)))
                 {
                     ForceRestoreVisualToModel(relatedElements);
                     return;

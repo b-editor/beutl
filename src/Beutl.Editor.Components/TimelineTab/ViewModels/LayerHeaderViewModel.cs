@@ -129,6 +129,9 @@ public sealed class LayerHeaderViewModel : IDisposable
 
     public ReactiveProperty<bool> IsSolo { get; }
 
+    // Whether a group holds the row.
+    internal ReactivePropertySlim<bool> IsInGroup { get; } = new();
+
     public ReactiveProperty<double> Height { get; }
 
     public CoreList<InlineAnimationLayerViewModel> Inlines { get; } = new() { ResetBehavior = ResetBehavior.Remove };

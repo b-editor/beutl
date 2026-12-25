@@ -1064,6 +1064,27 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>선택한 요소 연결 해제</value>
   </data>
+  <data name="Group_Count" xml:space="preserve">
+    <value>{0}개</value>
+  </data>
+  <data name="Group_Empty" xml:space="preserve">
+    <value>비어 있음</value>
+  </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>요소를 여기로 드래그하세요</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>내용에 맞추기</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>빗금 부분은 그룹의 범위 밖입니다</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>‘{0}’에 추가</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>‘{0}’에서 제거</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>동의</value>
   </data>

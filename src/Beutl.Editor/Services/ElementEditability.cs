@@ -209,7 +209,7 @@ internal static class ElementEditability
             .Merge(element.ZIndex.GetObservable().Select(_ => Unit.Default))
             .Merge(element.Start.GetObservable().Select(_ => Unit.Default))
             .Merge(element.Length.GetObservable().Select(_ => Unit.Default))
-            .Select(_ => scene.IsInLockedGroup(element.ZIndex.Value, element.Range))
+            .Select(_ => scene.IsInLockedGroup(element))
             .DistinctUntilChanged();
 
     // Fires on subscription and whenever the element's lock, its recovery protection, or the lock

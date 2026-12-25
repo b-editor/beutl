@@ -36,7 +36,7 @@ public sealed partial class TimelineTabViewModel
             _pendingLayerHeaderCount = count;
             for (int next = NextLayerNumber(); next < _pendingLayerHeaderCount; next = NextLayerNumber())
             {
-                LayerHeaders.Add(new LayerHeaderViewModel(next, this));
+                LayerHeaders.Add(new LayerHeaderViewModel(next, this) { IsInGroup = { Value = IsLayerInGroup(next) } });
             }
         }
         finally
@@ -176,10 +176,9 @@ public sealed partial class TimelineTabViewModel
         return _layerTops[LayerHeaders.Count];
     }
 
-    public int ToLayerNumber(double pixel)
-    {
-        return FindLayerNumber(pixel, pixel);
-    }
+    public int ToLayerNumber(double pixel) => ToLayerNumber(pixel, addHeaders: true);
+
+    internal int ToLayerNumber(double pixel, bool addHeaders) => FindLayerNumber(pixel, pixel, addHeaders);
 
     // A clip's margin is hit-tested at the clip's vertical centre, while rows past the last
     // header are counted from its top.

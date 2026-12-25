@@ -53,18 +53,21 @@ public partial class Scene
         GroupElementsChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    // Whether nothing may be put there: the layer is locked, or a group whose content it would join.
-    internal bool IsPlaceLocked(int layer, TimeRange range) => IsLayerLocked(layer) || IsInLockedGroup(layer, range);
+    // Whether the element may not be put there: the layer is locked, or a group that it would join.
+    internal bool IsPlaceLocked(Element element, int layer, TimeRange range)
+        => IsLayerLocked(layer) || IsInLockedGroup(element, layer, range);
 
-    // Whether a locked group holds that place. A locked group locks everything in it, down through the groups in it.
-    internal bool IsInLockedGroup(int layer, TimeRange range)
+    internal bool IsInLockedGroup(Element element) => IsInLockedGroup(element, element.ZIndex.Value, element.Range);
+
+    // Whether a locked group holds the element at that place. It locks everything in it, down through the groups in it.
+    private bool IsInLockedGroup(Element element, int layer, TimeRange range)
     {
         if (!_hasLockedGroup) return false;
 
         foreach (GroupElement group in _groupElements)
         {
-            if (group.Holds(layer, range)
-                && (group.Element.IsLocked.Value || IsInLockedGroup(group.Layer, group.Element.Range)))
+            if (group.Span.Holds(element, layer, range)
+                && (group.Element.IsLocked.Value || IsInLockedGroup(group.Element)))
             {
                 return true;
             }

@@ -36,6 +36,16 @@ internal static class ElementKind
         _ => Icon.Square,
     };
 
+    // Tells the kinds of groups apart. A plain group of pictures needs none.
+    public static Icon? GetGroupIcon(EngineObject? obj) => obj switch
+    {
+        Scene3D or Object3D => Icon.Cube,
+        DrawableTimeController => Icon.TopSpeed,
+        DrawableDecorator => Icon.Sparkle,
+        SoundGroup => Icon.Speaker2,
+        _ => null,
+    };
+
     // Seconds for what lasts less than a minute, and minutes and hours above that.
     public static string FormatLength(MediaTime length, string secondsFormat = "0.00")
     {

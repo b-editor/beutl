@@ -12,8 +12,6 @@ internal readonly record struct LibraryElementItem(string? LibraryItemId, Type T
 
 internal static class LibraryElementDescription
 {
-    private const int DefaultPortalCount = 5;
-
     public static ElementDescription Create(Type type, MediaTime start, MediaTime length, int layer, Point? position = null)
         => Create(null, null, type, start, length, layer, position);
 
@@ -28,7 +26,7 @@ internal static class LibraryElementDescription
     {
         if (type == typeof(Scene3D))
         {
-            // Place the scene and cube together so the portal always reaches the cube's layer.
+            // Place the scene and cube together, the cube in the scene's box.
             return new ElementDescription(start, Length: null, layer,
                 new ElementSource.ElementSetTemplate(() => CreateScene3DSet(library, libraryItemId, start, length, position)));
         }
@@ -44,7 +42,10 @@ internal static class LibraryElementDescription
                         length,
                         layer,
                         position)),
-                Position: null);
+                Position: null)
+            {
+                TakesInNextLayer = true,
+            };
         }
 
         return new ElementDescription(start, length, layer,
@@ -62,6 +63,7 @@ internal static class LibraryElementDescription
     {
         var scene = (Scene3D)LibraryItemFactory.CreateInstance(library, libraryItemId, typeof(Scene3D));
         Element sceneElement = CreateElement(scene, start, length, layer: 0, position: position);
+        sceneElement.Objects.OfType<PortalObject>().Single().Count.Value = 1;
         Element cubeElement = CreateElement(new Cube3D(), start, length, layer: 1);
         var set = new ElementSet();
         set.Elements.AddRange([sceneElement, cubeElement]);
@@ -69,14 +71,6 @@ internal static class LibraryElementDescription
     }
 
     private static Element CreateElement(EngineObject value, MediaTime start, MediaTime length, int layer, Point? position = null)
-    {
-        Element element = ElementDescriptionMaterializer.CreateElement(
+        => ElementDescriptionMaterializer.CreateElement(
             value, TypeDisplayHelpers.GetLocalizedName(value.GetType()), start, length, layer, position);
-        if (value is IFlowOperator)
-        {
-            element.Objects.OfType<PortalObject>().First().Count.Value = DefaultPortalCount;
-        }
-
-        return element;
-    }
 }

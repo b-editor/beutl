@@ -1139,6 +1139,27 @@
   <data name="UnlinkSelectedElements" xml:space="preserve">
     <value>Unlink Selected Elements</value>
   </data>
+  <data name="Group_Count" xml:space="preserve">
+    <value>{0} inside</value>
+  </data>
+  <data name="Group_Empty" xml:space="preserve">
+    <value>Empty</value>
+  </data>
+  <data name="Group_DropHere" xml:space="preserve">
+    <value>Drag elements here</value>
+  </data>
+  <data name="Group_FitToContent" xml:space="preserve">
+    <value>Fit to Content</value>
+  </data>
+  <data name="Group_TimeOutside" xml:space="preserve">
+    <value>The hatched part is outside the group</value>
+  </data>
+  <data name="Group_PutInto" xml:space="preserve">
+    <value>Add to “{0}”</value>
+  </data>
+  <data name="Group_TakeOutOf" xml:space="preserve">
+    <value>Remove from “{0}”</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Agree</value>
   </data>

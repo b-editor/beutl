@@ -162,10 +162,17 @@
 
         <TextBox x:Name="NameTextBox"
                  Grid.Column="3"
+                 Classes.in-group="{Binding IsInGroup.Value}"
                  Theme="{StaticResource LayerHeaderNameTextBoxTheme}"
                  InputMethod.IsInputMethodEnabled="True"
                  LostFocus="NameTextBox_LostFocus"
-                 Text="{Binding Name.Value, Mode=OneWay}" />
+                 Text="{Binding Name.Value, Mode=OneWay}">
+            <TextBox.Styles>
+                <Style Selector="TextBox.in-group">
+                    <Setter Property="Foreground" Value="{DynamicResource TimelineGroupLayerForeground}" />
+                </Style>
+            </TextBox.Styles>
+        </TextBox>
 
         <ItemsControl Grid.Row="1"
                       Grid.ColumnSpan="4"

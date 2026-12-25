@@ -28,6 +28,7 @@ public sealed partial class TimelineTabViewModel
 
         viewModel = new ElementViewModel(element, this);
         _elementsByModel.Add(element, viewModel);
+        viewModel.ShowGroups(_groupLayout);
         ElementRealized?.Invoke(viewModel);
         return viewModel;
     }
