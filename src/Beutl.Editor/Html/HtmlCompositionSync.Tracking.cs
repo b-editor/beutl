@@ -145,6 +145,8 @@ internal sealed partial class HtmlCompositionSync
             _scene.SourceParts.Add(path, PartOf(tie.ClipId.Value!, HtmlCompositionElements.GetContent(element, tie) == HtmlElementContent.Sound));
         }
 
+        NoteChangedElements(path, element, isGone: false);
+
         void Start(object? sender, EventArgs e) => Mark(element, DirtyKinds.Start);
         void Length(object? sender, EventArgs e) => Mark(element, DirtyKinds.Length);
         void Layer(object? sender, EventArgs e) => Mark(element, DirtyKinds.Layer);
@@ -228,6 +230,7 @@ internal sealed partial class HtmlCompositionSync
     {
         if (_tiedPaths.Remove(element, out string? path))
         {
+            NoteChangedElements(path, element, isGone: true);
             int count = _tieCounts.GetValueOrDefault(path) - 1;
             if (count > 0)
             {
@@ -298,6 +301,12 @@ internal sealed partial class HtmlCompositionSync
 
         /// <summary>What was changed since the file was written, and how, by the clip and the element that was changed.</summary>
         public Dictionary<DirtyKey, DirtyKinds> Dirty { get; } = new();
+
+        /// <summary>Whether elements have come or gone since the file was written, so that a clip can have another one now.</summary>
+        public bool HasChangedElements { get; set; }
+
+        /// <summary>The elements that undo has taken out of the scene since the file was written, and that have not come back, by id.</summary>
+        public HashSet<Guid> Undone { get; } = [];
 
         /// <summary>The variables whose values were changed since the file was written, in the order they were changed.</summary>
         public List<DirtyVariable> DirtyVariables { get; } = [];
@@ -397,6 +406,11 @@ internal sealed partial class HtmlCompositionSync
                 _scene.SourceParts.Set(path, retired.Parts);
                 _scene.SourceParts.Remember(path, retired.Reading);
                 _flushTimer.Change(WriteDelay, Timeout.InfiniteTimeSpan);
+            }
+            else if (_places.TryGetValue(path, out Dictionary<string, ClipPlace>? places))
+            {
+                // Its clips are on the layers that there was room on, which are not those that they were on before.
+                _places[path] = places.ToDictionary(place => place.Key, place => place.Value with { Lane = null }, StringComparer.Ordinal);
             }
 
             _placements[path] = placement;

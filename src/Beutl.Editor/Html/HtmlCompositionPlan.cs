@@ -106,8 +106,7 @@ internal static class HtmlCompositionPlanner
             }
             else if (clip.Kind is HtmlClipKind.Element or HtmlClipKind.Composition && clip.Duration is null)
             {
-                // The page's own clock ends where the composition does.
-                length = compositionLength > clip.Start ? compositionLength - clip.Start : DefaultClipSeconds;
+                length = GetOpenLength(composition, clip.Start);
                 notes.Add($"'{clip.Id}' has no data-duration; it lasts until the end of the composition.");
             }
             else if (clip.Duration is null)
@@ -190,6 +189,13 @@ internal static class HtmlCompositionPlanner
 
         return new HtmlCompositionPlan(path, composition, elements, notes, HtmlVariableDeclaration.ReadMarkup(html));
     }
+
+    /// <summary>
+    /// How many seconds a clip that says nothing of its length lasts when it starts at <paramref name="start"/>: until the composition ends, where the page's
+    /// own clock does, and as long as any other clip where it starts after that.
+    /// </summary>
+    internal static double GetOpenLength(HtmlComposition composition, double start)
+        => composition.Length > start ? composition.Length - start : DefaultClipSeconds;
 
     // A video has an element for its sound when Beutl plays its file. A file that is not local is one that only the page could play, and
     // the page has no sound to give: an element for it would be the page drawing the clip a second time.

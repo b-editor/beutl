@@ -22,6 +22,9 @@ namespace Beutl.Editor.Html;
 /// elements of its clips at once.
 /// </para>
 /// <para>
+/// A clip that is cut and pasted is written to the file as if it had been moved to where it was pasted.
+/// </para>
+/// <para>
 /// The sync does not know a thread: it asks its <see cref="IHtmlCompositionHost"/> to run what changes the scene, and what runs
 /// there is what the editor gets from the person.
 /// </para>
@@ -137,6 +140,8 @@ internal sealed partial class HtmlCompositionSync : IDisposable
             {
                 placement.Dirty.Clear();
                 placement.DirtyVariables.Clear();
+                placement.HasChangedElements = false;
+                placement.Undone.Clear();
             }
         }
 

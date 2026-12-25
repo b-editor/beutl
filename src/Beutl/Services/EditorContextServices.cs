@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
+using Beutl.RuntimeComponents;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Beutl.Services;
 
@@ -20,6 +22,9 @@ internal sealed class EditorContextServices(EditorService editorService, Extensi
         service = editorService as T;
         if (service is null && typeof(T) == typeof(IExtensionProvider))
             service = (T)(object)(IExtensionProvider)extensionProvider;
+        // A tool asks for the software that its extension has Beutl install, also while no editor is open.
+        if (service is null && typeof(T) == typeof(RuntimeComponentManager))
+            service = editorService.AppServices.GetService<T>();
         return service is not null;
     }
 }
