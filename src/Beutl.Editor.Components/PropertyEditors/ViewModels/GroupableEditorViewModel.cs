@@ -5,6 +5,7 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Beutl.Serialization;
 using Beutl.Services;
@@ -23,6 +24,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     private ReadOnlyReactivePropertySlim<string?>? _summary;
     private ReadOnlyReactivePropertySlim<bool>? _canResetProperties;
     private ReadOnlyReactivePropertySlim<bool>? _isGroupOff;
+    private ReadOnlyReactivePropertySlim<bool>? _canTurnGroupOn;
 
     protected GroupableEditorViewModel(IPropertyAdapter<T?> property)
         : base(property)
@@ -84,8 +86,11 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
             {
                 if (Value.Value is { } value && value.IsEnabled.Value != v)
                 {
-                    // A fallback that saves the JSON it was read from as it is would lose the change.
-                    if (!IsElementEditable || value is IFallback fallback && !fallback.SavesItsMembers())
+                    // What an expression gives is locked with the element that holds it, and a fallback that saves the
+                    // JSON it was read from as it is would lose the change.
+                    if (!IsElementEditable
+                        || !ElementEditability.IsEditable(value.FindHierarchicalParent<Element>())
+                        || value is IFallback fallback && !fallback.SavesItsMembers())
                     {
                         IsEnabled.Value = value.IsEnabled.Value;
                         return;
@@ -129,9 +134,18 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);
 
-    // Made for the first section that shows it.
+    // Made for the first section that shows it. Of the group itself, as IsEnabled takes a change back that is not allowed.
     public IReadOnlyReactiveProperty<bool> IsGroupOff => _isGroupOff ??= Value
-        .CombineLatest(IsEnabled, (value, isEnabled) => value is TGroup && !isEnabled)
+        .Select(value => value is TGroup ? value.IsEnabled.GetObservable() : Observable.ReturnThenNever(true))
+        .Switch()
+        .Select(isEnabled => !isEnabled)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
+    public IReadOnlyReactiveProperty<bool> CanTurnGroupOn => _canTurnGroupOn ??= Value
+        .Select(value => ElementEditability.Observe(value?.FindHierarchicalParent<Element>()))
+        .Switch()
+        .CombineLatest(CanEditProperty, (isOpen, canEdit) => isOpen && canEdit)
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);
 

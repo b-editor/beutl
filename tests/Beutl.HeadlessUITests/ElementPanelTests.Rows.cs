@@ -198,6 +198,32 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task Effects_of_another_element_are_locked_with_that_one()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var followed = new FilterEffectGroup { Children = { new Blur() }, IsEnabled = { Value = false } };
+        await TestShell.AddElementAsync(
+            panel.EditorContext, () => new RectShape { FilterEffect = { Value = followed } }, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        Element other = panel.EditorContext.Scene.Children.Single(element => element != panel.Element);
+        ((RectShape)panel.Object).FilterEffect.Expression = new ReferenceExpression<FilterEffect?>(followed.Id.Value);
+        HeadlessTestHelpers.Render(2);
+        ToggleButton button = panel.View.GetVisualDescendants().OfType<ObjectListSection>().Single().FindControl<ToggleButton>("groupVisibilityButton")!;
+        Assert.That((button.IsVisible, button.IsEnabled), Is.EqualTo((true, true)));
+
+        other.IsLocked.Value = true;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(button.IsEnabled, Is.False);
+        ((FilterEffectEditorViewModel)button.DataContext!).IsEnabled.Value = true;
+        Assert.That((followed.IsEnabled.Value, button.IsChecked), Is.EqualTo((false, (bool?)false)));
+
+        other.IsLocked.Value = false;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(button.IsVisible, Is.True);
+        HeadlessTestHelpers.Click(button);
+        Assert.That(followed.IsEnabled.Value, Is.True);
+    }
+
+    [AvaloniaTest]
     [TestCase(8, false)]
     [TestCase(4, true)]
     public async Task A_size_that_differs_between_elements_is_one_number_where_both_of_its_numbers_differ(float width, bool isOne)
