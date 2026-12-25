@@ -38,6 +38,10 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     private static readonly AttachedProperty<TextBlock?> MarkerTextProperty =
         AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, MarkdownListMarker, TextBlock?>("MarkerText");
 
+    // On that text block, the marker to line up again when the block's font size changes.
+    private static readonly AttachedProperty<MarkdownListMarker?> TextMarkerProperty =
+        AvaloniaProperty.RegisterAttached<AgentMarkdownRenderer, TextBlock, MarkdownListMarker?>("TextMarker");
+
     private const int BaselineCacheLimit = 64;
     private static readonly Dictionary<(Typeface Typeface, double Size, double LineHeight, string Text), double> s_baselines = [];
 
@@ -127,12 +131,42 @@ internal sealed class AgentMarkdownRenderer : MarkdownRenderer
     // template is applied, and again when it loads.
     private static void AlignMarker(MarkdownListMarker marker, TextBlock? text)
     {
-        marker.SetValue(MarkerTextProperty, text);
+        FollowText(marker, text);
         marker.TemplateApplied -= OnMarkerReady;
         marker.TemplateApplied += OnMarkerReady;
         marker.Loaded -= OnMarkerReady;
         marker.Loaded += OnMarkerReady;
         AlignGlyphs(marker);
+    }
+
+    // A text block takes its font size from its place in the tree, so it can still have the default size when
+    // the marker's template is applied. The marker follows the block's size: each block has one handler, for
+    // its current marker, and a marker that moves to another block leaves none behind.
+    private static void FollowText(MarkdownListMarker marker, TextBlock? text)
+    {
+        if (marker.GetValue(MarkerTextProperty) is { } previous && previous != text
+            && previous.GetValue(TextMarkerProperty) == marker)
+        {
+            previous.PropertyChanged -= OnMarkerTextChanged;
+            previous.ClearValue(TextMarkerProperty);
+        }
+
+        marker.SetValue(MarkerTextProperty, text);
+        if (text is null)
+            return;
+
+        text.SetValue(TextMarkerProperty, marker);
+        text.PropertyChanged -= OnMarkerTextChanged;
+        text.PropertyChanged += OnMarkerTextChanged;
+    }
+
+    private static void OnMarkerTextChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBlock.FontSizeProperty && sender is TextBlock text
+            && text.GetValue(TextMarkerProperty) is { } marker)
+        {
+            AlignGlyphs(marker);
+        }
     }
 
     private static void OnMarkerReady(object? sender, RoutedEventArgs e)

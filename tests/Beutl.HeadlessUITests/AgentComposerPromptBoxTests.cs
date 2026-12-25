@@ -409,15 +409,8 @@ public sealed class AgentComposerPromptBoxTests
         var shifts = new List<double>();
         foreach (MarkdownListMarker marker in markers)
         {
-            var grid = (Panel)marker.GetVisualParent()!;
-            Control content = grid.Children.Single(child => Grid.GetRow(child) == Grid.GetRow(marker) && Grid.GetColumn(child) == 1);
-            MarkdownTextBlock text = content.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
+            AssertOnItsItemsBaseline(marker, bubble);
             TextBlock glyph = Glyphs(marker);
-            double markerBaseline = glyph.TranslatePoint(
-                new Point(0, glyph.Padding.Top + glyph.TextLayout.TextLines[0].Baseline), bubble)!.Value.Y;
-            double textBaseline = text.TranslatePoint(
-                new Point(0, text.Padding.Top + text.TextLayout.TextLines[0].Baseline), bubble)!.Value.Y;
-            Assert.That(markerBaseline, Is.EqualTo(textBaseline).Within(0.5), $"'{glyph.Text}' sits on its item's baseline");
             Assert.That(glyph.RenderTransform, Is.TypeOf<TranslateTransform>(), $"'{glyph.Text}' is lined up with its item's text");
             shifts.Add(((TranslateTransform)glyph.RenderTransform!).Y);
         }
@@ -606,27 +599,77 @@ public sealed class AgentComposerPromptBoxTests
     public void A_list_is_lined_up_on_its_first_layout()
     {
         var renderer = new AgentMarkdownRenderer { StaticMarkdown = "- one\n\n1. first" };
-        var window = new Window { Width = 390, Height = 300 };
-        // Before the renderer, which takes its theme from these as it joins the window.
-        window.Styles.Add(new StyleInclude((Uri?)null)
-        {
-            Source = new Uri("avares://Beutl.Editor.Components/AgentTab/Views/AgentMarkdownStyles.axaml"),
-        });
-        window.Content = renderer;
+        Window window = MarkdownWindow(renderer);
         try
         {
             // Show lays the window out, as for the first frame. What that queued, such as Loaded, has not run.
             window.Show();
-            TextBlock[] glyphs = renderer.GetVisualDescendants().OfType<TextBlock>()
-                .Where(block => block.Name == "PART_Marker").ToArray();
-            Assert.That(glyphs.Select(glyph => glyph.Text), Is.EqualTo(new[] { "●", "1." }));
-            Assert.That(glyphs.Select(glyph => glyph.RenderTransform), Is.All.TypeOf<TranslateTransform>());
+            MarkdownListMarker[] markers = renderer.GetVisualDescendants().OfType<MarkdownListMarker>().ToArray();
+            Assert.That(markers.Select(marker => Glyphs(marker).Text), Is.EqualTo(new[] { "●", "1." }));
+            Assert.That(markers.Select(marker => Glyphs(marker).RenderTransform), Is.All.TypeOf<TranslateTransform>());
+            foreach (MarkdownListMarker marker in markers)
+                AssertOnItsItemsBaseline(marker, renderer);
         }
         finally
         {
             window.Close();
             HeadlessTestHelpers.Settle();
         }
+    }
+
+    // A floating Agent tab's window is hidden while another scene is shown, and its reply goes on growing.
+    [AvaloniaTest]
+    public async Task A_marker_added_while_the_window_is_hidden_is_lined_up_when_it_shows()
+    {
+        var markdown = new ObservableStringBuilder();
+        var renderer = new AgentMarkdownRenderer { MarkdownBuilder = markdown };
+        Window window = MarkdownWindow(renderer);
+        MarkdownListMarker[] Markers() => renderer.GetVisualDescendants().OfType<MarkdownListMarker>().ToArray();
+        try
+        {
+            window.Show();
+            markdown.Append("1. first\n   - one\n");
+            await HeadlessTestHelpers.WaitUntilAsync(() =>
+            {
+                HeadlessTestHelpers.Render();
+                return Markers().Length == 2;
+            });
+            window.Hide();
+            markdown.Append("   - two\n2. second\n");
+            // Without a render tick, so the new markers are loaded before anything lays them out.
+            await HeadlessTestHelpers.WaitUntilAsync(() => Markers().Length == 4);
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+
+            Assert.That(Markers().Select(marker => Glyphs(marker).Text), Is.EquivalentTo(new[] { "1.", "○", "○", "2." }));
+            foreach (MarkdownListMarker marker in Markers())
+                AssertOnItsItemsBaseline(marker, renderer);
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task A_sent_tables_cells_start_at_the_top_of_their_row()
+    {
+        await using var host = await Host.ShowAsync();
+        host.Model.Prompt = "+------+---------+-------+\n"
+            + "| Name | Notes   | Value |\n"
+            + "+======+=========+=======+\n"
+            + "| Fade | First.  | 2 s   |\n"
+            + "|      |         |       |\n"
+            + "|      | Second. |       |\n"
+            + "+------+---------+-------+";
+        await host.Model.SendAsync();
+        AgentMarkdownRenderer bubble = await host.WaitForRendererAsync<AgentUserItem>();
+
+        double Top(string text) => bubble.GetVisualDescendants().OfType<MarkdownTextBlock>()
+            .Single(block => block.Inlines?.Text == text).TranslatePoint(default, bubble)!.Value.Y;
+        Assert.That(Top("Second."), Is.GreaterThan(Top("First.")), "the row is as tall as two paragraphs");
+        Assert.That(new[] { Top("Fade"), Top("2 s") }, Is.All.EqualTo(Top("First.")).Within(0.5));
     }
 
     [AvaloniaTest]
@@ -1117,6 +1160,31 @@ public sealed class AgentComposerPromptBoxTests
     // The bullet or number a marker draws, the text block of its template.
     private static TextBlock Glyphs(MarkdownListMarker marker)
         => marker.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "PART_Marker");
+
+    // A marker's bullet or number is drawn on the baseline of its item's first line.
+    private static void AssertOnItsItemsBaseline(MarkdownListMarker marker, Visual relativeTo)
+    {
+        var grid = (Panel)marker.GetVisualParent()!;
+        Control content = grid.Children.Single(child => Grid.GetRow(child) == Grid.GetRow(marker) && Grid.GetColumn(child) == 1);
+        MarkdownTextBlock text = content.GetVisualDescendants().OfType<MarkdownTextBlock>().First();
+        TextBlock glyph = Glyphs(marker);
+        double Baseline(TextBlock block) => block.TranslatePoint(
+            new Point(0, block.Padding.Top + block.TextLayout.TextLines[0].Baseline), relativeTo)!.Value.Y;
+        Assert.That(Baseline(glyph), Is.EqualTo(Baseline(text)).Within(0.5), $"'{glyph.Text}' sits on its item's baseline");
+    }
+
+    // A window with the Agent tab's Markdown styles, added before the renderer, which takes its theme from them
+    // as it joins the window.
+    private static Window MarkdownWindow(AgentMarkdownRenderer renderer)
+    {
+        var window = new Window { Width = 390, Height = 300 };
+        window.Styles.Add(new StyleInclude((Uri?)null)
+        {
+            Source = new Uri("avares://Beutl.Editor.Components/AgentTab/Views/AgentMarkdownStyles.axaml"),
+        });
+        window.Content = renderer;
+        return window;
+    }
 
     private static TextRun TextRun(Host host, string text)
     {

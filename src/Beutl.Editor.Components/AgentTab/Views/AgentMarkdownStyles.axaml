@@ -48,6 +48,11 @@
     <Style Selector="md|MarkdownRenderer md|MarkdownTable /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Margin" Value="0,4" />
     </Style>
+    <!-- LiveMarkdown sets a cell's content at the foot of its row. It starts at the top, level with the other
+         cells of the row. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownTableCell">
+        <Setter Property="VerticalContentAlignment" Value="Top" />
+    </Style>
     <!-- The bullets of the first four levels; LiveMarkdown's are smaller. A style here wins over its control
          theme, which also gives an ordered item's marker its number, so these are for bullets only. -->
     <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsOrdered=False][Level=0] /template/ TextBlock#PART_Marker">
@@ -66,11 +71,6 @@
          bullet keeps its column. -->
     <Style Selector="md|MarkdownRenderer md|MarkdownListMarker[IsTaskItem=True] /template/ TextBlock#PART_Marker">
         <Setter Property="IsVisible" Value="True" />
-    </Style>
-    <!-- Task boxes are rounded squares, as the composer draws them. The theme's control corner radius makes
-         them circles, which read as the second level of bullets. -->
-    <Style Selector="md|MarkdownRenderer CheckBox.TaskList">
-        <Setter Property="CornerRadius" Value="3" />
     </Style>
     <!-- A task box that opens a bullet item takes the bullet's place, as the composer draws it. The bullet
          keeps its column but is not drawn. The box, FontSizeM (14) wide, moves into that column without

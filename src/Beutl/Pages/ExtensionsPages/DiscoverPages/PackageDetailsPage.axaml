@@ -51,6 +51,12 @@
             <Setter Property="HeaderBackground" Value="{DynamicResource PackageCodeHeaderBackground}" />
             <!--  Code has no frame here; LiveMarkdown's theme draws one.  -->
             <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <!--  The space around code is inside its scroll viewer, so the scroll bar of a line that does not wrap stays
+              below the code. The theme puts that space outside, as Padding.  -->
+        <Style Selector="md|CodeBlock /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Margin" Value="4" />
         </Style>
         <!--  The wrap and copy buttons of a code block keep a gap between them.  -->
         <Style Selector="md|CodeBlock /template/ StackPanel[Orientation=Horizontal]">
@@ -83,6 +89,10 @@
         </Style>
         <Style Selector="md|MarkdownTable /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Margin" Value="0,8" />
+        </Style>
+        <!--  A cell's content starts at the top of its row; LiveMarkdown's theme sets it at the foot.  -->
+        <Style Selector="md|MarkdownTableCell">
+            <Setter Property="VerticalContentAlignment" Value="Top" />
         </Style>
         <Style Selector="md|MarkdownRenderer">
             <Setter Property="CodeBlockColorTheme" Value="{Binding $self.ActualThemeVariant, Converter={x:Static converters:MarkdownConverters.CodeBlockTheme}}" />
