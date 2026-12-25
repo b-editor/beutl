@@ -15,6 +15,9 @@ internal static class ElementKind
     public static EngineObject? FindMainObject(Element element)
         => element.Objects.FirstOrDefault(obj => obj is not PortalObject) ?? element.Objects.FirstOrDefault();
 
+    // The object of an element that has no other, which has no eye of its own then.
+    public static EngineObject? FindOnlyObject(Element element) => element.Objects is [var only] ? only : null;
+
     public static string GetName(EngineObject? obj)
         => obj is null ? "" : TypeDisplayHelpers.GetLocalizedName(obj.GetType());
 

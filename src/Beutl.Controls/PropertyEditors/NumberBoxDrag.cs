@@ -16,7 +16,8 @@ namespace Beutl.Controls.PropertyEditors;
 // - stopped: resets the editor's drag state when the scrub ends;
 // - canArm: whether a press on the box can be a drag at all;
 // - canBegin: whether an armed press may begin to scrub once it has travelled;
-// - left: what follows a press that ended where nothing says whether the pointer is still over the box.
+// - left: what follows a press that ended where nothing says whether the pointer is still over the box;
+// - origin: what the pointer's moves are measured from, for a box that moves itself while its number changes.
 internal sealed class NumberBoxDrag(
     PropertyEditor editor,
     Action began,
@@ -27,6 +28,7 @@ internal sealed class NumberBoxDrag(
     Func<Control, bool>? canArm = null,
     Func<bool>? canBegin = null,
     Action? left = null,
+    Visual? origin = null,
     bool beginOnPress = false)
 {
     private HeaderScrubGesture _gesture;
@@ -52,7 +54,7 @@ internal sealed class NumberBoxDrag(
             || editor.ValueDragOwner != null || canArm?.Invoke(box) == false)
             return;
 
-        PointerPoint point = e.GetCurrentPoint(box);
+        PointerPoint point = e.GetCurrentPoint(origin ?? box);
         if (!point.Properties.IsLeftButtonPressed)
             return;
 
@@ -61,7 +63,7 @@ internal sealed class NumberBoxDrag(
         if (beginOnPress)
         {
             began();
-            _gesture.Begin(box, point.Position);
+            _gesture.Begin(origin ?? box, point.Position);
             editor.BeginValueDrag(box, e.Pointer, Stop);
             return;
         }
@@ -85,7 +87,7 @@ internal sealed class NumberBoxDrag(
         e.Handled = true;
         if (_gesture.IsArmed)
         {
-            if (canBegin?.Invoke() == false || !_gesture.TryBegin(box, e.GetPosition(box)))
+            if (canBegin?.Invoke() == false || !_gesture.TryBegin(origin ?? box, e.GetPosition(origin ?? box)))
                 return;
 
             began();

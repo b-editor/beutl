@@ -1,0 +1,173 @@
+﻿using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Headless.NUnit;
+using Avalonia.VisualTree;
+using Beutl.Controls.PropertyEditors;
+using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
+using Beutl.Editor.Components.ElementPropertyTab.Views;
+using Beutl.Editor.Components.PropertyEditors;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
+using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.PropertyEditors;
+using Beutl.Extensibility;
+using Beutl.Graphics;
+using Beutl.Graphics.Effects;
+using Beutl.Graphics.Shapes;
+using Beutl.Graphics.Transformation;
+using Beutl.IO;
+using Beutl.Media;
+using Beutl.Media.Source;
+using Beutl.Testing.Headless;
+
+namespace Beutl.HeadlessUITests;
+
+// The rows of effects, the menus and links of the fields, and what the panel does with objects that are off or missing.
+public sealed partial class ElementPanelTests
+{
+    [AvaloniaTest]
+    public async Task The_eye_of_the_head_covers_the_only_object_of_an_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        ToggleButton eye = panel.View.GetVisualDescendants().OfType<ElementHeadView>().Single().FindControl<ToggleButton>("visibilityButton")!;
+        panel.Object.IsEnabled.Value = false;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(eye.IsChecked, Is.False, "Nothing of the element shows.");
+
+        HeadlessTestHelpers.Click(eye);
+        Assert.That((panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked), Is.EqualTo((true, true, (bool?)true)));
+
+        HeadlessTestHelpers.Click(eye);
+        Assert.That((panel.Element.IsEnabled.Value, panel.Object.IsEnabled.Value, eye.IsChecked), Is.EqualTo((false, true, (bool?)false)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_reset_covers_an_editor_of_several_properties_and_is_not_offered_for_a_group()
+    {
+        var grading = new ColorGrading { Contrast = { Value = 30 } };
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
+        {
+            FilterEffect = { Value = new FilterEffectGroup { Children = { grading, new FilterEffectGroup { Children = { new Blur() } } } } },
+        });
+        ObjectRow[] rows = [panel.EffectRows[0], panel.EffectRows[1]];
+        foreach (ObjectRow row in rows)
+            ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        Button[] resets = [.. rows.Select(row => row.FindControl<Button>("resetButton")!)];
+        Assert.That(resets.Select(button => button.IsVisible), Is.EqualTo(new[] { true, false }));
+
+        HeadlessTestHelpers.Click(resets[0]);
+        Assert.That(grading.Contrast.Value, Is.EqualTo(grading.Contrast.DefaultValue));
+        panel.History.Undo();
+        Assert.That(grading.Contrast.Value, Is.EqualTo(30));
+    }
+
+    [AvaloniaTest]
+    public async Task An_opened_effect_is_still_open_after_the_element_was_not_shown()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape
+        {
+            FilterEffect = { Value = new FilterEffectGroup { Children = { new DropShadow(), new Blur() } } },
+        });
+        ((FilterEffectEditorViewModel)panel.EffectRows[1].DataContext!).IsExpanded.Value = true;
+
+        panel.Tab.Element.Value = null;
+        HeadlessTestHelpers.Render(2);
+        panel.Tab.Element.Value = panel.Element;
+        HeadlessTestHelpers.Render(4);
+        Assert.That(panel.EffectRows.Select(row => ((FilterEffectEditorViewModel)row.DataContext!).IsExpanded.Value),
+            Is.EqualTo(new[] { false, true }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_field_that_is_no_property_editor_has_the_menu_of_its_property_as_well()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new MeshWarp() } });
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        MeshWarpGridEditor field = panel.View.GetVisualDescendants().OfType<MeshWarpGridEditor>().Single();
+        PropertyEditorMenu menu = field.GetVisualDescendants().OfType<PropertyEditorMenu>().Single(part => part.IsField);
+        Assert.That(menu.DataContext, Is.InstanceOf<PropertyEditorViewModel>().And.SameAs(field.DataContext));
+    }
+
+    [AvaloniaTest]
+    public async Task A_file_can_be_the_target_of_a_link_and_a_transform_that_is_not_there_cannot()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage());
+        var image = (SourceImage)panel.Object;
+        panel.Transforms.Remove(panel.Transforms.OfType<ScaleTransform>().Single());
+        panel.History.Commit("test setup");
+        HeadlessTestHelpers.Render(2);
+        Assert.That(panel.Field(image.Source).FindAncestorOfType<PropertyLinkRow>(), Is.Not.Null);
+
+        var selection = (IPropertyLinkSelection)panel.EditorContext.GetService(typeof(IPropertyLinkSelection))!;
+        PropertyEditorViewModel scale = ScaleField();
+        selection.BeginLinkSelection(panel.Editor(image.Opacity));
+        Assert.That(selection.CanLinkTo(scale), Is.False);
+        selection.CancelLinkSelection();
+
+        ((PropertyEditorViewModel<float>)scale).SetValue(100, 50);
+        HeadlessTestHelpers.Render(2);
+        selection.BeginLinkSelection(panel.Editor(image.Opacity));
+        Assert.That(selection.CanLinkTo(ScaleField()), Is.True, "The first edit has put it into the scene.");
+        selection.CancelLinkSelection();
+
+        PropertyEditorViewModel ScaleField()
+            => panel.Placement.Fields.OfType<PropertyEditorViewModel>()
+                .Single(field => field.EngineProperties is [{ Name: nameof(ScaleTransform.Scale) }]);
+    }
+
+    [AvaloniaTest]
+    public async Task A_stroke_is_as_thick_in_its_field_as_at_the_playhead()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { Pen = { Value = new Pen { Thickness = { Value = 1 } } } });
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Pen.Value!.Thickness, (0, 2), (2, 10));
+        panel.Clock.Seek(MediaTime.FromSeconds(1));
+        HeadlessTestHelpers.Render(2);
+        Assert.That(((PenEditorViewModel)panel.Editor(shape.Pen)).ThicknessText.Value, Is.EqualTo("6"));
+    }
+
+    [AvaloniaTest]
+    public async Task What_replaces_a_property_of_a_section_is_revealed_in_the_panel()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        foreach (string property in new[] { nameof(Drawable.FilterEffect), nameof(Drawable.Transform) })
+        {
+            Assert.That(panel.Tab.Reveal(panel.Object, property), Is.True);
+            Assert.That(panel.Tab.ShowsAllProperties.Value, Is.False, property);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Files_that_differ_are_mixed_and_an_object_only_one_element_has_is_left_out()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage(), () => new SourceImage());
+        ImageSource?[] sources = [Read<ImageSource>(FilePath("a.png")), Read<ImageSource>(FilePath("a.png")), Read<ImageSource>(FilePath("b.png"))];
+        for (int i = 0; i < 2; i++)
+            ((SourceImage)panel.Elements[i].Objects[0]).Source.Value = sources[i];
+        panel.Tab.MultipleElements.Value!.Refresh();
+        HeadlessTestHelpers.Render(2);
+        PropertyEditor field = panel.Field(((SourceImage)panel.Object).Source);
+        Assert.That(PropertyFieldPanel.GetMixedText(field), Is.Null);
+
+        ((SourceImage)panel.Elements[1].Objects[0]).Source.Value = sources[2];
+        panel.Tab.MultipleElements.Value!.Refresh();
+        HeadlessTestHelpers.Render(2);
+        Assert.That(PropertyFieldPanel.GetMixedText(panel.Field(((SourceImage)panel.Object).Source)), Is.EqualTo(Beutl.Language.Strings.PropertyPanel_Mixed));
+
+        panel.Elements[0].AddObject(new RectShape());
+        panel.Tab.MultipleElements.Value!.Refresh();
+        HeadlessTestHelpers.Render(4);
+        Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => ((Control)view.Content!).IsEffectivelyVisible), Is.EqualTo(1));
+
+        static string FilePath(string name) => Path.Combine(Path.GetTempPath(), name);
+    }
+
+    private static T Read<T>(string path)
+        where T : IFileSource, new()
+    {
+        var source = new T();
+        source.ReadFrom(new Uri(path));
+        return source;
+    }
+}

@@ -36,21 +36,21 @@ internal abstract partial class VectorValues
     public abstract bool Step(int index, string? text, PointerWheelEventArgs e);
 
     // index is -1 for what scrubs every component: the editor's header, or the one box of a uniform value.
-    public abstract void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e);
+    public abstract void Scrub(int index, ref HeaderScrubGesture scrub, PointerEventArgs e);
 
     // Moves the first component by how far the pointer goes to the right, and the second by how far it goes down.
-    public abstract void ScrubPoint(ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e);
+    public abstract void ScrubPoint(ref HeaderScrubGesture scrub, PointerEventArgs e);
 
     // The numbers of a text such as "1920, 1080", which fill the components from the edited one on, or null for the text of one
-    // number, in which a comma can stand before the decimals or between the thousands. The last is empty while it is yet to come.
+    // number, in which a comma can stand before the decimals or after the thousands. The last is empty while it is yet to come.
     protected static string[]? SplitNumbers(string? text, Func<string, bool> isNumber)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
 
         bool isDecimalComma = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == ",";
-        text = text.Trim();
+        text = isDecimalComma ? text.Trim() : ThousandsComma().Replace(text.Trim(), "$1");
         string[] parts = (isDecimalComma ? ListWithDecimalCommas() : List()).Split(text);
-        if (parts.Length > 1 && !(isDecimalComma ? isNumber(text) : Thousands().IsMatch(text)))
+        if (parts.Length > 1 && !(isDecimalComma && isNumber(text)))
             return AreNumbers(parts) ? parts : null;
 
         // A space is also part of a sum such as "1920 / 2".
@@ -69,8 +69,10 @@ internal abstract partial class VectorValues
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
-    [GeneratedRegex(@"^[+-]?\d{1,3}(,\d{3})+(\.\d*)?$")]
-    private static partial Regex Thousands();
+    // One digit before the comma, as in "1,920", or a zero after it, as in "10,000". Anything else, such as "640,360", is more
+    // likely a place or a size than hundreds of thousands.
+    [GeneratedRegex(@"(?<![\d.,])(\d|\d{2,3}(?=,0)),(?=\d{3}(?!\d|,\d))")]
+    private static partial Regex ThousandsComma();
 
     // The component that the first of several numbers goes to.
     protected static int FirstOf(int index) => Math.Max(index, 0);
@@ -88,6 +90,22 @@ internal abstract partial class VectorValues
         => [NumberEditorHelper.AddPreservingScale(values[0], x), NumberEditorHelper.AddPreservingScale(values[1], y), .. values[2..]];
 
     protected const int PointComponents = 0b11;
+
+    // Gives the components that a longer list has filled what they had before it. Returns those that change, by their bits.
+    protected static int TakeBack<T>(T[] values, T[] before)
+        where T : INumber<T>
+    {
+        int changed = 0;
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (values[i] == before[i]) continue;
+
+            values[i] = before[i];
+            changed |= 1 << i;
+        }
+
+        return changed;
+    }
 
     // The values with value at index, or in every component while they are one value.
     protected static T[] Edited<T>(T[] values, int index, T value, bool uniform)
@@ -132,6 +150,9 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     private readonly TElement[] _values;
     private readonly TElement[] _oldValues;
     private bool _hasUnderlyingComponentEdit;
+    // The values before a list in the box being edited went on into others, which get them back when the text becomes a shorter
+    // list or one number, as every key that is typed edits them.
+    private TElement[]? _beforeList;
 
     // createEventArgs builds the event's tuple from the new and the old values.
     public NumberVectorValues(
@@ -200,6 +221,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     public override void Snapshot()
     {
         _hasUnderlyingComponentEdit = false;
+        _beforeList = null;
         _values.CopyTo(_oldValues, 0);
     }
 
@@ -207,6 +229,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     {
         bool editedUnderlyingComponent = _hasUnderlyingComponentEdit;
         _hasUnderlyingComponentEdit = false;
+        _beforeList = null;
         for (int i = 0; i < _values.Length; i++)
         {
             if (editedUnderlyingComponent || _editor.HasUnconfirmedEdit || _values[i] != _oldValues[i])
@@ -223,12 +246,13 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
 
     private string[]? SeveralNumbers(string? text) => _editor.TakesSeveralNumbers ? SplitNumbers(text, IsNumber) : null;
 
-    // Puts numbers in the components from index on, and leaves the rest.
+    // Puts numbers in the components from index on. The rest has what it had before the first of these edits.
     private void EditSeveral(int index, string[] numbers)
     {
         TElement[]? focused = ReadFocusedValues?.Invoke();
         TElement[] newValues = [.. focused ?? _values];
-        int edited = 0;
+        _beforeList ??= [.. newValues];
+        int edited = TakeBack(newValues, _beforeList);
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
@@ -254,6 +278,12 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         if (SeveralNumbers(newText) is { } numbers)
         {
             EditSeveral(index, numbers);
+            return;
+        }
+
+        if (_beforeList is not null && !_editor.IsUniformValue && IsNumber(newText))
+        {
+            EditSeveral(index, [newText!]);
             return;
         }
 
@@ -330,9 +360,9 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
             EditedComponents(index, _values.Length, uniform));
     }
 
-    public override void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    public override void Scrub(int index, ref HeaderScrubGesture scrub, PointerEventArgs e)
     {
-        TElement delta = scrub.NextDelta<TElement>(header, e) * SmallChange;
+        TElement delta = scrub.NextDelta<TElement>(_editor, e) * SmallChange;
 
         TElement[] oldValues = [.. _values];
         if (index >= 0 && EditUnderlyingComponent is { } edit && ReadFocusedValues?.Invoke() is { } underlying)
@@ -355,9 +385,9 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
         PulseIfCrossed(_editor, oldValues, _values, _editor.HapticReferenceValues, e.Timestamp);
     }
 
-    public override void ScrubPoint(ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    public override void ScrubPoint(ref HeaderScrubGesture scrub, PointerEventArgs e)
     {
-        (TElement x, TElement y) = scrub.NextDeltas<TElement>(header, e);
+        (TElement x, TElement y) = scrub.NextDeltas<TElement>(_editor, e);
         TElement[] oldValues = [.. _values];
         ApplyScrub(
             MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * SmallChange, y * SmallChange), oldValues, PointComponents);
@@ -391,6 +421,8 @@ internal sealed class RelativeVectorValues : VectorValues
     private readonly float[] _oldValues;
     private RelativeUnit _unit;
     private RelativeUnit _oldUnit;
+    // As in NumberVectorValues.
+    private float[]? _beforeList;
 
     // createEventArgs builds the event's value from the new values and unit and the old ones.
     public RelativeVectorValues(
@@ -471,12 +503,14 @@ internal sealed class RelativeVectorValues : VectorValues
 
     public override void Snapshot()
     {
+        _beforeList = null;
         _values.CopyTo(_oldValues, 0);
         _oldUnit = _unit;
     }
 
     public override void RaiseConfirmedIfChanged()
     {
+        _beforeList = null;
         bool changed = _editor.HasUnconfirmedEdit || _unit != _oldUnit;
         for (int i = 0; i < _values.Length && !changed; i++)
             changed = _values[i] != _oldValues[i];
@@ -491,23 +525,31 @@ internal sealed class RelativeVectorValues : VectorValues
 
     private static bool IsNumber(string? text) => RelativeUnitParser.TryParse(text, out _, out _);
 
-    private string[]? SeveralNumbers(string? text) => _editor.TakesSeveralNumbers ? SplitNumbers(text, IsNumber) : null;
+    // A value has one unit, so a list with two is none.
+    private string[]? SeveralNumbers(string? text)
+        => _editor.TakesSeveralNumbers && SplitNumbers(text, IsNumber) is { } numbers
+           && numbers.Where(number => number.Length > 0).Select(UnitOf).Distinct().Count() == 1
+            ? numbers
+            : null;
 
-    // Puts numbers in the components from index on, and leaves the rest. The value has one unit, that of the first.
+    private static RelativeUnit UnitOf(string number)
+    {
+        RelativeUnitParser.TryParse(number, out _, out RelativeUnit unit);
+        return unit;
+    }
+
+    // Puts numbers in the components from index on. The rest has what it had before the first of these edits.
     private void EditSeveral(int index, string[] numbers)
     {
         (float[] Values, RelativeUnit Unit)? focused = ReadFocusedValues?.Invoke();
         float[] newValues = [.. focused?.Values ?? _values];
         RelativeUnit unit = focused?.Unit ?? _unit;
-        int edited = 0;
+        _beforeList ??= [.. newValues];
+        int edited = TakeBack(newValues, _beforeList);
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
-            if (component >= newValues.Length || !RelativeUnitParser.TryParse(number, out float value, out RelativeUnit partUnit)
-                || (i > 0 && partUnit != unit))
-            {
-                break;
-            }
+            if (component >= newValues.Length || !RelativeUnitParser.TryParse(number, out float value, out RelativeUnit partUnit)) break;
 
             unit = partUnit;
             newValues[component] = value;
@@ -533,6 +575,12 @@ internal sealed class RelativeVectorValues : VectorValues
         if (SeveralNumbers(newText) is { } numbers)
         {
             EditSeveral(index, numbers);
+            return;
+        }
+
+        if (_beforeList is not null && !_editor.IsUniformValue && IsNumber(newText))
+        {
+            EditSeveral(index, [newText!]);
             return;
         }
 
@@ -588,18 +636,18 @@ internal sealed class RelativeVectorValues : VectorValues
     }
 
     // A pixel is a percent of a relative value and a whole unit of an absolute one, the small step of the wheel.
-    public override void Scrub(int index, ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    public override void Scrub(int index, ref HeaderScrubGesture scrub, PointerEventArgs e)
     {
-        float delta = scrub.NextDelta<float>(header, e) * ScrubStep;
+        float delta = scrub.NextDelta<float>(_editor, e) * ScrubStep;
         float[] oldValues = [.. _values];
         ApplyScrub(
             Scrubbed(ReadIncrementValues?.Invoke() ?? oldValues, index, delta), oldValues,
             EditedComponents(index, _values.Length, allComponents: index < 0), e);
     }
 
-    public override void ScrubPoint(ref HeaderScrubGesture scrub, Visual header, PointerEventArgs e)
+    public override void ScrubPoint(ref HeaderScrubGesture scrub, PointerEventArgs e)
     {
-        (float x, float y) = scrub.NextDeltas<float>(header, e);
+        (float x, float y) = scrub.NextDeltas<float>(_editor, e);
         float[] oldValues = [.. _values];
         ApplyScrub(
             MovedPoint(ReadIncrementValues?.Invoke() ?? oldValues, x * ScrubStep, y * ScrubStep), oldValues, PointComponents, e);

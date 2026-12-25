@@ -1,10 +1,13 @@
-﻿using Beutl.Animation;
+﻿using System.ComponentModel.DataAnnotations;
+using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Services;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.ProjectSystem;
+using Beutl.PropertyAdapters;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
@@ -45,12 +48,14 @@ internal readonly record struct MovementPart(int Index, IKeyFrame Start, IKeyFra
             local >= keys[0].KeyTime.Value && local <= keys[^1].KeyTime.Value);
     }
 
-    // The part of the editor's animation, now and whenever the playhead, a keyframe or an easing changes it.
+    // The part of the editor's animation, now and whenever the playhead, a keyframe, an easing or a move of its object on the
+    // timeline changes it.
     public static IObservable<MovementPart?> Observe(PropertyEditorViewModel editor)
         => ((IAnimatablePropertyAdapter)editor.PropertyAdapter).ObserveAnimation
             .Select(animation => animation is null
                 ? Observable.Return<IKeyFrameAnimation?>(null)
-                : AnimationOperations.ObserveChanges(animation).Select(IKeyFrameAnimation? (_) => animation))
+                : AnimationOperations.ObserveChanges(animation)
+                    .CombineLatest(AnimationOperations.ObserveTimeOrigin(animation), IKeyFrameAnimation? (_, _) => animation))
             .Switch()
             .CombineLatest(editor.CurrentTime, Find);
 }
@@ -109,7 +114,8 @@ internal sealed class MovementViewModel : IDisposable
 
     public void GoToNext() => GoTo(1);
 
-    // Plays from the start of this part to its end.
+    // Plays from the start of this part to its end, and goes back to where the playhead was, so that the window stays at this
+    // part, whose end already belongs to the next one.
     public async Task PlayAsync()
     {
         if (_part is not { } part || _clock is null || _player is null || ToScene(part.Start) is not { } from
@@ -118,13 +124,25 @@ internal sealed class MovementViewModel : IDisposable
             return;
         }
 
+        if (_editor.GetService<Scene>() is { } scene)
+        {
+            // Nothing is shown at the end of the scene itself, and after its last frame a loop begins again.
+            Rational rate = scene.GetFrameRate();
+            long end = (scene.Start.Value + scene.Duration.Value).ToFrame(rate, MidpointRounding.ToPositiveInfinity);
+            var last = MediaTime.FromFrames(end - 1, rate);
+            if (last < to) to = last;
+        }
+
+        MediaTime before = _clock.CurrentTime.Value;
         await _player.Pause();
         _clock.Seek(from);
         _player.Play();
         await _clock.CurrentTime.Where(time => time >= to).Select(_ => 0)
             .Merge(_player.IsPlaying.SkipWhile(playing => !playing).Where(playing => !playing).Select(_ => 0))
             .Take(1);
+        bool isAtEnd = _clock.CurrentTime.Value >= to;
         if (_player.IsPlaying.Value) await _player.Pause();
+        if (isAtEnd) _clock.Seek(before);
     }
 
     public void Remove()
@@ -158,22 +176,24 @@ internal sealed class MovementViewModel : IDisposable
         Length.Value = ElementKind.FormatLength(shown.End.KeyTime.Value - shown.Start.KeyTime.Value);
     }
 
-    // Edits the value of a keyframe as the field edits the one at the playhead.
+    // Edits the value of a keyframe as the field edits the one at the playhead, with the same steps and limits, which the
+    // keyframe does not know.
     private void Replace(ReactivePropertySlim<IPropertyEditorContext?> place, IKeyFrame key, string name)
     {
         IPropertyEditorContext? previous = place.Value;
         var holder = (CoreObject)key;
+        Attribute[] attributes =
+        [
+            .. _editor.PropertyAdapter.GetAttributes()
+                .Where(attribute => attribute is UnitAttribute or NumberStepAttribute or RangeAttribute or DisplayFormatAttribute),
+        ];
         IPropertyEditorContext? context = PropertyEditorResolver.CreateContext(
-            CoreObjectPropertyEditorBuilder.CreateAdapter(
-                holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)), holder),
+            PropertyAdapterFactory.CreateEngineAdapter(
+                holder.Properties.First(property => property.Name == nameof(IKeyFrame.Value)), holder, attributes),
             [PropertyEditorExtension.Instance],
             PropertyEditorSurface.Field,
             _editor.GetService<INotificationService>());
-        if (context is PropertyEditorViewModel editor)
-        {
-            editor.RowName = name;
-            editor.RowUnit = _editor.UnitSymbol;
-        }
+        if (context is PropertyEditorViewModel editor) editor.RowName = name;
 
         context?.Accept(new ChildVisitor(_editor));
         place.Value = context;
@@ -187,9 +207,13 @@ internal sealed class MovementViewModel : IDisposable
         int index = part.Index + offset;
         if (index < 0 || index >= animation.KeyFrames.Count - 1) return;
 
-        MediaTime start = animation.KeyFrames[index].KeyTime.Value;
-        MediaTime end = animation.KeyFrames[index + 1].KeyTime.Value;
-        _clock?.Seek(AnimationOperations.GetTimeOrigin(animation) + new MediaTime((start.Flicks + end.Flicks) / 2));
+        // The frame in the middle of the part, unless there is none within it.
+        MediaTime origin = AnimationOperations.GetTimeOrigin(animation);
+        MediaTime start = origin + animation.KeyFrames[index].KeyTime.Value;
+        MediaTime end = origin + animation.KeyFrames[index + 1].KeyTime.Value;
+        var middle = new MediaTime((start.Flicks + end.Flicks) / 2);
+        MediaTime frame = middle.RoundToFrame(_editor.GetService<Scene>().GetFrameRate(), MidpointRounding.ToNegativeInfinity);
+        _clock?.Seek(frame >= start ? frame : middle);
     }
 
     private MediaTime? ToScene(IKeyFrame key)

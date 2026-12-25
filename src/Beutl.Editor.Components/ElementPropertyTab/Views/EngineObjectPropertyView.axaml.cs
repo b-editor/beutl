@@ -57,7 +57,7 @@ public sealed partial class EngineObjectPropertyView : UserControl
         propertiesList.ContainerPrepared += (_, e) =>
         {
             if (DataContext is EngineObjectPropertyViewModel viewModel)
-                ShowRow(e.Container, viewModel.SearchText.Value);
+                ShowRow(e.Container, viewModel.FindRows(viewModel.SearchText.Value));
         };
         Interaction.SetBehaviors(this,
         [
@@ -123,15 +123,15 @@ public sealed partial class EngineObjectPropertyView : UserControl
     // Leaves the rows whose name is searched for, and nothing of an object without one.
     private void Search(EngineObjectPropertyViewModel viewModel, string text)
     {
-        bool found = text.Length == 0 || viewModel.HasProperty(text);
-        if (found && text.Length > 0) viewModel.IsExpanded.Value = true;
-        ((Control)Content!).IsVisible = found;
+        IReadOnlyCollection<IPropertyEditorContext?> rows = viewModel.FindRows(text);
+        if (rows.Count > 0 && text.Length > 0) viewModel.IsExpanded.Value = true;
+        ((Control)Content!).IsVisible = rows.Count > 0 || text.Length == 0;
         foreach (Control row in propertiesList.GetRealizedContainers())
-            ShowRow(row, text);
+            ShowRow(row, rows);
     }
 
-    private void ShowRow(Control row, string text)
-        => row.IsVisible = EngineObjectPropertyViewModel.HasName(propertiesList.ItemFromContainer(row) as IPropertyEditorContext, text);
+    private void ShowRow(Control row, IReadOnlyCollection<IPropertyEditorContext?> rows)
+        => row.IsVisible = rows.Contains(propertiesList.ItemFromContainer(row) as IPropertyEditorContext);
 
     protected override void OnDataContextChanged(EventArgs e)
     {

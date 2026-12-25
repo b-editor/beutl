@@ -7,7 +7,10 @@ using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Editor.Services;
+using Beutl.Graphics3D.Models;
+using Beutl.IO;
 using Beutl.Logging;
+using Beutl.Media.Source;
 using Beutl.ProjectSystem;
 using Beutl.PropertyAdapters;
 using Microsoft.Extensions.DependencyInjection;
@@ -231,6 +234,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
     {
         null => "-",
         ExpressionValue expression => $"= {expression.Source} ({Format(expression.Value)})",
+        IFileSource file => FindFile(file) is { } uri ? Path.GetFileName(uri.LocalPath) : "-",
         CoreObject obj => TypeDisplayHelpers.GetLocalizedName(obj.GetType()),
         float number => number.ToString("0.###", CultureInfo.CurrentCulture),
         double number => number.ToString("0.###", CultureInfo.CurrentCulture),
@@ -239,12 +243,16 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         _ => value.ToString() ?? "-",
     };
 
+    // Where the file is, or null for a source that has none yet.
+    private static Uri? FindFile(IFileSource source)
+        => source is MediaSource { HasUri: false } or ModelSource { HasUri: false } ? null : source.Uri;
+
     // An expression and the editable value below it: two properties show the same when both match.
     private readonly record struct ExpressionValue(string? Source, object? Value);
 
     // Objects are told apart by their type only: an editor of an object property shows of what type it is, and the
-    // editors of its properties show what differs inside. Each element holds a list of its own, so lists are told apart
-    // by their items.
+    // editors of its properties show what differs inside. Of a file it shows which one it is. Each element holds a list of
+    // its own, so lists are told apart by their items.
     private sealed class ValueComparer : IEqualityComparer<object?>
     {
         public static readonly ValueComparer Instance = new();
@@ -252,6 +260,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         public new bool Equals(object? x, object? y) => (x, y) switch
         {
             (ExpressionValue a, ExpressionValue b) => a.Source == b.Source && Equals(a.Value, b.Value),
+            (IFileSource a, _) => y is IFileSource b && a.GetType() == b.GetType() && FindFile(a) == FindFile(b),
             (CoreObject a, _) => y is CoreObject b && a.GetType() == b.GetType(),
             (IEnumerable a, IEnumerable b) when x is not string => a.Cast<object?>().SequenceEqual(b.Cast<object?>(), this),
             _ => object.Equals(x, y),
@@ -260,6 +269,7 @@ internal sealed class MultiElementMirror : IPropertyEditorMirror, IDisposable
         public int GetHashCode(object? obj) => obj switch
         {
             ExpressionValue e => HashCode.Combine(e.Source, GetHashCode(e.Value)),
+            IFileSource file => HashCode.Combine(file.GetType(), FindFile(file)),
             CoreObject => obj.GetType().GetHashCode(),
             _ => obj?.GetHashCode() ?? 0,
         };

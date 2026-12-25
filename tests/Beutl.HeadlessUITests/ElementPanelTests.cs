@@ -547,13 +547,23 @@ public sealed partial class ElementPanelTests
         panel.Window.MouseDown(key, MouseButton.Left);
         Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.7)));
 
-        panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width / 2, 5), panel.Window)!.Value);
-        Assert.That(panel.Clock.CurrentTime.Value.ToSeconds(), Is.EqualTo(2).Within(0.05));
+        Rational rate = panel.Element.FindHierarchicalParent<Scene>().GetFrameRate();
+        Drag(0.37);
+        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(1.74).RoundToFrame(rate, MidpointRounding.AwayFromZero)));
+        Drag(1);
+        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.FromSeconds(3) - MediaTime.FromFrames(1, rate)),
+            "The element is no longer there at its end.");
         panel.Window.MouseUp(key, MouseButton.Left);
 
         panel.Window.MouseMove(HeadlessTestHelpers.Center(panel.Field(shape.Height), panel.Window));
         HeadlessTestHelpers.Render(2);
         Assert.That(line.PointedTimes, Is.EqualTo(new[] { MediaTime.FromSeconds(1.5) }), "Only the keys of the field under the pointer stay in color.");
+
+        ((KeyFrameAnimation<float>)shape.Height.GetPropertyAnimation()!).KeyFrames.Add(new KeyFrame<float> { KeyTime = { Value = MediaTime.FromSeconds(1.9) } });
+        await HeadlessTestHelpers.WaitUntilAsync(() => line.PointedTimes?.Count == 2);
+
+        void Drag(double part)
+            => panel.Window.MouseMove(line.TranslatePoint(new Point(line.Bounds.Width * part, 5), panel.Window)!.Value);
     }
 
     [AvaloniaTest]
@@ -583,6 +593,10 @@ public sealed partial class ElementPanelTests
         await panel.RestAsync();
         list = panel.View.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
         Assert.That(VisibleRows(list), Is.EqualTo(1), "The rows of a newly shown element are searched as well.");
+
+        panel.View.FindControl<TextBox>("searchBox")!.Text = GraphicsStrings.Scale;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(VisibleRows(list), Is.EqualTo(1), "The scale is inside the row of the transform.");
 
         panel.View.FindControl<TextBox>("searchBox")!.Text = "no such property";
         HeadlessTestHelpers.Render(2);
@@ -642,6 +656,10 @@ public sealed partial class ElementPanelTests
             Assert.That(((PropertyEditorViewModel<float>)movement.End.Value!).GetEditingValue(), Is.EqualTo(60));
         });
 
+        // The end of a part is the start of the next one, which the window does not go on to when it has been played.
+        await movement.PlayAsync();
+        Assert.That((movement.Position.Value, panel.Clock.CurrentTime.Value), Is.EqualTo(("1 / 2", MediaTime.FromSeconds(1.2))));
+
         movement.GoToNext();
         Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
         MovementKind smooth = MovementKind.All.Single(kind => kind.Easing is CubicEaseInOut);
@@ -669,6 +687,40 @@ public sealed partial class ElementPanelTests
         });
         panel.History.Undo();
         Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
+    }
+
+    // A keyframe does not know what its value is for.
+    [AvaloniaTest]
+    public async Task The_values_of_a_movement_have_the_steps_and_the_unit_of_the_property()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new Bloom() } });
+        IExpressionProperty<float> intensity = ((Bloom)((RectShape)panel.Object).FilterEffect.Value!).Intensity;
+        Animate(intensity, (0, 0), (1, 1));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        PropertyEditorViewModel field = panel.Editor(intensity);
+        using var movement = new MovementViewModel(field);
+        var end = (PropertyEditorViewModel)movement.End.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange, Is.EqualTo(0.01));
+            Assert.That(end.UnitSymbol, Is.EqualTo(field.UnitSymbol));
+            Assert.That(end.HeaderWithoutUnit, Is.EqualTo(Strings.Movement_End));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_part_of_a_movement_follows_a_move_of_the_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (0, 10), (1, 60));
+        panel.Clock.Seek(MediaTime.FromSeconds(1.5));
+        var parts = new List<bool?>();
+        using IDisposable subscription = MovementPart.Observe(panel.Editor(shape.Width)).Subscribe(part => parts.Add(part?.HoldsPlayhead));
+        panel.Element.Start.Value = MediaTime.FromSeconds(5);
+        HeadlessTestHelpers.Settle();
+        Assert.That((parts[0], parts[^1]), Is.EqualTo(((bool?)true, (bool?)false)));
     }
 
     [AvaloniaTest]

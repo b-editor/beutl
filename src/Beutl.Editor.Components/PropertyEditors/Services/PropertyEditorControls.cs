@@ -157,14 +157,15 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         return control;
     }
 
-    // Puts the editor of a property that can be linked in a row that shows the editor of the property its links end at.
-    private static Control FollowLinks(IPropertyEditorContext context, PropertyEditor editor, PropertyEditorSurface surface)
+    // Puts the editor of a property that can be linked in a row that shows the editor of the property its links end at. Any
+    // property editor can also be picked for something else than a link.
+    private static Control FollowLinks(IPropertyEditorContext context, Control editor, PropertyEditorSurface surface)
     {
         if (context is not PropertyEditorViewModel { LinkedFrom: null } viewModel) return editor;
 
         IPropertyLinkSelection? linkSelection = viewModel.GetService<IPropertyLinkSelection>();
         IReadOnlyList<IProperty> engineProperties = viewModel.EngineProperties;
-        return linkSelection is not null
+        return linkSelection is not null && editor is PropertyEditor
             || engineProperties.Count > 0
             && engineProperties.All(property => property is IExpressionProperty { IsReference: false })
                 ? new PropertyLinkRow(editor, viewModel, linkSelection, surface)
@@ -172,14 +173,15 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
     }
 
     // A field has its name inside the box and its unit after the value. Its button adds and removes keyframes, and a right
-    // click anywhere on it opens the menu that other rows have on their button.
-    internal static Control FitField(IPropertyEditorContext context, Control control)
+    // click anywhere on it opens the menu that other rows have on their button. No row for links can be put around a control that
+    // is already in its place.
+    internal static Control FitField(IPropertyEditorContext context, Control control, bool isInPlace = false)
     {
         if (control.GetSelfAndLogicalDescendants().OfType<IFieldView>().FirstOrDefault() is { } view)
         {
             control.Margin = default;
             view.ShowAsField();
-            return control;
+            return FollowLinks(context, control, PropertyEditorSurface.Field);
         }
 
         // The editors of files and references hold the property editor that shows them.
@@ -222,7 +224,7 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         var menu = new PropertyEditorMenu { IsField = true, ShowsAtRest = editor.EditsNumbers };
         editor.MenuContent = menu;
         menu.OpenFrom(editor);
-        Control field = ReferenceEquals(control, editor) ? FollowLinks(context, editor, PropertyEditorSurface.Field) : control;
+        Control field = isInPlace ? control : FollowLinks(context, control, PropertyEditorSurface.Field);
         if (editor is VectorEditorBase vector && context is PropertyEditorViewModel numbers)
             FitNumbers(field, vector, numbers);
         ShareRow(field, editor, context);

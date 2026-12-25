@@ -22,9 +22,11 @@ internal sealed class ElementHeadViewModel : IDisposable
     {
         Element = element;
         _services = services;
-        IObservable<EngineObject?> mainObject = element.Objects.CollectionChangedAsObservable()
+        IObservable<int> objectChanges = element.Objects.CollectionChangedAsObservable()
+            .Select(_ => 0)
+            .StartWith(0);
+        IObservable<EngineObject?> mainObject = objectChanges
             .Select(_ => ElementKind.FindMainObject(element))
-            .StartWith(ElementKind.FindMainObject(element))
             .DistinctUntilChanged();
         IObservable<string> kind = mainObject.Select(ElementKind.GetName);
 
@@ -53,7 +55,14 @@ internal sealed class ElementHeadViewModel : IDisposable
             .Select(color => color.ToAvaColor())
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
+        // Nothing shows either while the only object is off, as the list of all properties and earlier versions can leave it.
+        IObservable<bool> isObjectOn = objectChanges
+            .Select(_ => ElementKind.FindOnlyObject(element))
+            .DistinctUntilChanged()
+            .Select(only => only?.IsEnabled.GetObservable() ?? Observable.ReturnThenNever(true))
+            .Switch();
         IsEnabled = element.IsEnabled.GetObservable()
+            .CombineLatest(isObjectOn, (isShown, isOn) => isShown && isOn)
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         CanEdit = canEdit
@@ -95,7 +104,14 @@ internal sealed class ElementHeadViewModel : IDisposable
 
     private IElementAttributeService? Attributes => _services.GetService<IElementAttributeService>();
 
-    public void ToggleEnabled() => Attributes?.SetEnabled(Element, !IsEnabled.Value);
+    public void ToggleEnabled()
+    {
+        bool enable = !IsEnabled.Value;
+        if (enable && ElementKind.FindOnlyObject(Element) is { IsEnabled.Value: false } only)
+            _services.GetService<IElementObjectService>()?.SetEnabled(only, true);
+        if (Element.IsEnabled.Value != enable)
+            Attributes?.SetEnabled(Element, enable);
+    }
 
     public void ToggleLocked() => Attributes?.SetLocked(Element, !IsLocked.Value);
 
@@ -115,6 +131,7 @@ internal sealed class ElementTimeLineViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
     private readonly Element _element;
+    private readonly Scene? _scene;
     private readonly IEditorClock? _clock;
     private readonly ElementKeyTimes _keyTimes;
     private PropertyEditorViewModel? _pointed;
@@ -122,6 +139,7 @@ internal sealed class ElementTimeLineViewModel : IDisposable
     public ElementTimeLineViewModel(Element element, IServiceProvider services)
     {
         _element = element;
+        _scene = services.GetService<Scene>();
         _clock = services.GetService<IEditorClock>();
         _keyTimes = new ElementKeyTimes(element).AddTo(_disposables);
         Length = element.Length.GetObservable()
@@ -133,6 +151,13 @@ internal sealed class ElementTimeLineViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .AddTo(_disposables);
         PointedTimes.AddTo(_disposables);
+        // The field the pointer stays on can get and lose keyframes, as with its button.
+        Times.Skip(1)
+            .Subscribe(_ =>
+            {
+                if (_pointed is { } field) Point(field, isPointed: true);
+            })
+            .AddTo(_disposables);
     }
 
     public IReadOnlyReactiveProperty<IReadOnlyList<MediaTime>> Times => _keyTimes.Times;
@@ -152,12 +177,21 @@ internal sealed class ElementTimeLineViewModel : IDisposable
         set => _keyTimes.IsShown = value;
     }
 
-    // Moves the playhead to a time counted from the element's start.
+    // Moves the playhead to a time counted from the element's start: to a keyframe that is there, or else to a frame that shows
+    // the element, which its end does not.
     public void Seek(MediaTime position)
     {
-        MediaTime end = Length.Value;
-        position = position < MediaTime.Zero ? MediaTime.Zero : position > end ? end : position;
-        _clock?.Seek(_element.Start.Value + position);
+        MediaTime start = _element.Start.Value;
+        if (!Times.Value.Contains(position))
+        {
+            Rational rate = _scene.GetFrameRate();
+            long first = start.ToFrame(rate, MidpointRounding.ToPositiveInfinity);
+            long last = Math.Max((start + Length.Value).ToFrame(rate, MidpointRounding.ToPositiveInfinity) - 1, first);
+            long frame = (start + position).ToFrame(rate, MidpointRounding.AwayFromZero);
+            position = MediaTime.FromFrames(Math.Clamp(frame, first, last), rate) - start;
+        }
+
+        _clock?.Seek(start + position);
     }
 
     public void Point(PropertyEditorViewModel field, bool isPointed)

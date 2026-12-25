@@ -43,22 +43,25 @@
 
         <!--  In a field of the element panel, in place of the row above: the whole of it opens the tab.  -->
         <Border x:Name="field" IsVisible="False" Theme="{StaticResource PropertyFieldBorder}">
-            <Button Click="OnButtonClick"
-                    IsEnabled="{Binding CanEdit.Value}"
-                    Theme="{StaticResource PropertyFieldButton}"
-                    ToolTip.Tip="{Binding HoverInfo.Value}">
-                <DockPanel>
-                    <icons:FluentIcon Margin="0,0,9,0"
-                                      DockPanel.Dock="Right"
-                                      FontSize="16"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                      Icon="Open" />
-                    <pe:PropertyFieldPanel Margin="0,0,8,0">
-                        <TextBlock Text="{Binding HeaderWithoutUnit}" Theme="{StaticResource PropertyFieldName}" />
-                        <TextBlock VerticalAlignment="Center" Text="{Binding #TextElement.Text}" />
-                    </pe:PropertyFieldPanel>
-                </DockPanel>
-            </Button>
+            <Grid ColumnDefinitions="*,Auto">
+                <Button Click="OnButtonClick"
+                        IsEnabled="{Binding CanEdit.Value}"
+                        Theme="{StaticResource PropertyFieldButton}"
+                        ToolTip.Tip="{Binding HoverInfo.Value}">
+                    <DockPanel>
+                        <icons:FluentIcon Margin="0,0,9,0"
+                                          DockPanel.Dock="Right"
+                                          FontSize="16"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Icon="Open" />
+                        <pe:PropertyFieldPanel Margin="0,0,8,0">
+                            <TextBlock Text="{Binding HeaderWithoutUnit}" Theme="{StaticResource PropertyFieldName}" />
+                            <TextBlock VerticalAlignment="Center" Text="{Binding #TextElement.Text}" />
+                        </pe:PropertyFieldPanel>
+                    </DockPanel>
+                </Button>
+                <ContentPresenter x:Name="menuHost" Grid.Column="1" VerticalAlignment="Center" />
+            </Grid>
         </Border>
     </Panel>
 </UserControl>

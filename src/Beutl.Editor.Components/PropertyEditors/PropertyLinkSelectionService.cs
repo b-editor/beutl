@@ -97,9 +97,10 @@ internal sealed class PropertyLinkSelectionService(INotificationService notifica
             return false;
         if (target.EditsSeveralElements)
             return false;
-        // Another editor of the same property, as its object's own panel shows, is the property itself too.
+        // Another editor of the same property, as its object's own panel shows, is the property itself too. An object that is
+        // still outside the scene, as a transform that its element lacks is until its first edit, would not be found again.
         if (target.PropertyAdapter.GetEngineProperty() is not { } targetProperty
-            || targetProperty.GetOwnerObject() is null
+            || targetProperty.GetOwnerObject() is null or IHierarchical { HierarchicalParent: null }
             || PropertyLinkSource.IsSameProperty(source.Property, targetProperty))
         {
             return false;

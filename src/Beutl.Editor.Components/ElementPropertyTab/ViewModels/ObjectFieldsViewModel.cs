@@ -30,6 +30,9 @@ internal sealed class ObjectFieldsViewModel : IServiceProvider, IPropertyEditorC
 
     public IReadOnlyList<PropertySectionViewModel> Sections { get; }
 
+    // The editors of all sections, in the order of the object's properties.
+    public IReadOnlyList<IPropertyEditorContext> Contexts => _contexts;
+
     // The field or row that shows target's propertyName, or null when the panel has none for it.
     public IPropertyEditorContext? Find(CoreObject target, string? propertyName)
         => ReferenceEquals(target, _owner.Model) && propertyName is null

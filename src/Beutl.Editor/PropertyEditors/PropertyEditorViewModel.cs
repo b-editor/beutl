@@ -350,10 +350,7 @@ public abstract class PropertyEditorViewModel : IPropertyEditorContext, IService
     internal string HeaderWithoutUnit => LinkedFrom?.HeaderWithoutUnit ?? RowName ?? _displayName;
 
     // The unit of the value this editor shows, or null for one without.
-    internal string? UnitSymbol => RowUnit ?? _unitSymbol;
-
-    // The unit the host gives the row when the property itself does not know it, as a keyframe's value does not.
-    internal string? RowUnit { get; set; }
+    internal string? UnitSymbol => _unitSymbol;
 
     // The symbol of the unit a property with these attributes is in, or null for one without.
     internal static string? FindUnitSymbol(IEnumerable<Attribute>? attributes)

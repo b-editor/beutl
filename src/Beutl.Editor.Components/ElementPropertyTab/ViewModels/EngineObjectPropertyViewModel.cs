@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Animation;
+using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.HtmlClipProperties.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Services;
@@ -18,13 +19,15 @@ namespace Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditorContextVisitor, IServiceProvider, IFallbackObjectViewModel
 {
     private const string PropertiesJsonKey = "properties";
+    private const string FieldsJsonKey = "fields";
     private ElementPropertyTabViewModel _parent;
     private readonly IDisposable _enabledSubscription;
     private bool _isDisposed;
     private CoreList<IPropertyEditorContext?>? _properties;
     private ObjectFieldsViewModel? _fields;
-    // What was saved for Properties, until they are made.
+    // What was saved for Properties and for Fields, until they are made.
     private JsonObject? _pendingState;
+    private JsonObject? _pendingFieldsState;
 
     public EngineObjectPropertyViewModel(EngineObject model, ElementPropertyTabViewModel parent)
     {
@@ -86,7 +89,21 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     public CoreList<IPropertyEditorContext?> Properties => _properties ??= CreateProperties();
 
     // The object's properties as the panel shows them.
-    internal ObjectFieldsViewModel Fields => _fields ??= new ObjectFieldsViewModel(this);
+    internal ObjectFieldsViewModel Fields
+    {
+        get
+        {
+            if (_fields is null)
+            {
+                _fields = new ObjectFieldsViewModel(this);
+                if (_pendingFieldsState is { } pending)
+                    NestedEditorContextHelper.ReadEditorArray(pending, FieldsJsonKey, _fields.Contexts);
+                _pendingFieldsState = null;
+            }
+
+            return _fields;
+        }
+    }
 
     public IReadOnlyReactiveProperty<bool> IsFallback { get; }
 
@@ -111,18 +128,42 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
     // What the list of all properties is searched for.
     internal IReadOnlyReactiveProperty<string> SearchText => _parent.SearchText;
 
-    // Whether the object has a row whose name holds text.
-    internal bool HasProperty(string text) => Properties.Any(context => HasName(context, text));
+    // The rows that a search for text finds: by their names, or by those of what is nested in them where no row has the name.
+    internal IReadOnlyCollection<IPropertyEditorContext?> FindRows(string text)
+    {
+        SearchWords words = SearchWords.Parse(text);
+        if (words.IsEmpty) return Properties;
 
-    // Whether the name of the row holds text. A group has the names of its rows as well as its own.
-    internal static bool HasName(IPropertyEditorContext? context, string text)
-        => text.Length == 0 || context switch
+        IPropertyEditorContext?[] named = Find(isNested: false);
+        return named.Length > 0 ? named : Find(isNested: true);
+
+        IPropertyEditorContext?[] Find(bool isNested)
+            => [.. Properties.Where(context => words.Match([.. Names(context, isNested)]))];
+    }
+
+    // A group has the names of its rows as well as its own.
+    private static IEnumerable<string> Names(IPropertyEditorContext? context, bool isNested)
+        => context switch
         {
-            PropertyEditorGroupContext group => group.GroupName.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-                || group.Properties.Any(member => HasName(member, text)),
-            PropertyEditorViewModel editor => editor.Header.Contains(text, StringComparison.CurrentCultureIgnoreCase),
-            _ => false,
+            PropertyEditorGroupContext group => group.Properties.SelectMany(member => Names(member, isNested)).Prepend(group.GroupName),
+            PropertyEditorViewModel editor => (isNested ? editor.EngineProperties.SelectMany(NestedNames) : []).Prepend(editor.Header),
+            ISharedEditorViewModel shared => shared.Properties.SelectMany(member => Names(member, isNested)),
+            _ => [],
         };
+
+    // The names of the objects that property holds, and of their properties. An object it only refers to belongs elsewhere.
+    private static IEnumerable<string> NestedNames(IProperty property)
+    {
+        IEnumerable<EngineObject> objects = property switch
+        {
+            IExpressionProperty { IsReference: true } => [],
+            IListProperty list => list.OfType<EngineObject>(),
+            _ => property.Value is EngineObject held ? [held] : [],
+        };
+        return objects.SelectMany(obj => obj.GetDisplayProperties()
+            .SelectMany(nested => NestedNames(nested).Prepend(Property.GetLocalizedName(nested)))
+            .Prepend(TypeDisplayHelpers.GetLocalizedName(obj.GetType())));
+    }
 
     public void RestoreState(JsonNode json)
     {
@@ -137,6 +178,11 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
                 _pendingState = obj.DeepClone().AsObject();
             else
                 NestedEditorContextHelper.ReadEditorArray(obj, PropertiesJsonKey, _properties);
+
+            if (_fields is null)
+                _pendingFieldsState = obj.DeepClone().AsObject();
+            else
+                NestedEditorContextHelper.ReadEditorArray(obj, FieldsJsonKey, _fields.Contexts);
         }
     }
 
@@ -147,6 +193,11 @@ public sealed class EngineObjectPropertyViewModel : IDisposable, IPropertyEditor
             NestedEditorContextHelper.WriteEditorArray(json, PropertiesJsonKey, _properties);
         else if (_pendingState?[PropertiesJsonKey] is { } pending)
             json[PropertiesJsonKey] = pending.DeepClone();
+
+        if (_fields is not null)
+            NestedEditorContextHelper.WriteEditorArray(json, FieldsJsonKey, _fields.Contexts);
+        else if (_pendingFieldsState?[FieldsJsonKey] is { } pendingFields)
+            json[FieldsJsonKey] = pendingFields.DeepClone();
         return json;
     }
 

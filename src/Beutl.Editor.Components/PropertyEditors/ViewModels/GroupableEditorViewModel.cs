@@ -21,6 +21,7 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     where TFallback : T
 {
     private ReadOnlyReactivePropertySlim<string?>? _summary;
+    private ReadOnlyReactivePropertySlim<bool>? _canResetProperties;
 
     protected GroupableEditorViewModel(IPropertyAdapter<T?> property)
         : base(property)
@@ -121,6 +122,12 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);
 
+    // Made for the first row that shows it, as well.
+    public IReadOnlyReactiveProperty<bool> CanResetProperties => _canResetProperties ??= Properties
+        .Select(properties => properties?.Properties.Any(editor => editor is PropertyEditorViewModel or ISharedEditorViewModel) == true)
+        .ToReadOnlyReactivePropertySlim()
+        .DisposeWith(Disposables);
+
     Type IObjectListEditorViewModel.ItemType => typeof(T);
 
     public abstract string LibraryFormat { get; }
@@ -200,6 +207,9 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
 
     public IPropertyEditorContext? FindRow(CoreObject target, string? propertyName)
     {
+        // What the list itself is, for a value that has been replaced.
+        if (propertyName is not null && EngineProperties.Any(property => property.Name == propertyName && ReferenceEquals(property.GetOwnerObject(), target)))
+            return this;
         if (!EngineObjectPropertyViewModel.Holds(Value.Value, target)) return null;
 
         IsExpanded.Value = true;
@@ -227,7 +237,12 @@ public abstract class GroupableEditorViewModel<T, TGroup, TFallback> : ValueEdit
     {
         if (IsDisposed || !IsElementEditable || Properties.Value is not { } properties) return;
 
-        PropertyEditorViewModel[] editors = [.. properties.Properties.OfType<PropertyEditorViewModel>()];
+        PropertyEditorViewModel[] editors =
+        [
+            .. properties.Properties
+                .SelectMany(editor => editor is ISharedEditorViewModel shared ? shared.Properties : [editor])
+                .OfType<PropertyEditorViewModel>(),
+        ];
         foreach (PropertyEditorViewModel editor in editors)
         {
             bool defers = editor.DefersCommit;

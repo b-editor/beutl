@@ -10,6 +10,8 @@ public sealed partial class MeshWarpGridEditor : UserControl, IFieldView
     {
         row.IsVisible = false;
         field.IsVisible = true;
-        new PropertyEditorMenu { IsField = true, DataContext = DataContext }.OpenFrom(this);
+        var menu = new PropertyEditorMenu { IsField = true };
+        menuHost.Content = menu;
+        menu.OpenFrom(this);
     }
 }
