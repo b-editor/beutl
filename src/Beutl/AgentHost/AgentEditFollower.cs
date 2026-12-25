@@ -18,7 +18,7 @@ namespace Beutl.AgentHost;
 
 // Experimental "follow" mode: while AiAgentConfig.FollowLiveMcpEdits is on, the editor jumps to
 // whatever a live MCP client just edited or rendered (scene tab, selection, playhead, timeline
-// scroll, property editor), so the user can watch the agent work.
+// scroll, and the property editor while its tab is in front), so the user can watch the agent work.
 public sealed partial class AgentEditFollower(EditorService editorService, AiAgentConfig config)
 {
     public bool IsEnabled => config.FollowLiveMcpEdits.Value;
@@ -180,9 +180,8 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
             return;
         }
 
-        // Following an edit to the element already selected still tells the editor, which reopens a closed
-        // element property tab on it.
-        editor.GetRequiredService<IEditorSelection>().Select(element, notifyIfSelected: true);
+        // The tab in front can be the agent's own, which the user reads while it works.
+        ElementPropertyTabViewModel? properties = editor.SelectWithoutCoveringTools(element);
         if (!editor.Player.IsPlaying.Value)
         {
             IEditorClock clock = editor.GetRequiredService<IEditorClock>();
@@ -200,14 +199,8 @@ public sealed partial class AgentEditFollower(EditorService editorService, AiAge
             timeline.HighlightElement.Execute(element);
         }
 
-        // Selecting the element above opened it in an element property tab, possibly next to tabs pinned to
-        // other elements, so reveal the edit in the tab showing this element.
-        if (target.Object is { } edited && !ReferenceEquals(edited, element)
-            && editor.FindToolTab<ElementPropertyTabViewModel>(t => t.Element.Value == element) is { } properties)
-        {
-            properties.IsSelected.Value = true;
-            properties.Reveal(edited, target.PropertyName);
-        }
+        if (target.Object is { } edited && !ReferenceEquals(edited, element))
+            properties?.Reveal(edited, target.PropertyName);
 
         // Selection alone does not redraw the preview, and its bounds outline the selected layer.
         editor.Player.QueuePreviewRender();
