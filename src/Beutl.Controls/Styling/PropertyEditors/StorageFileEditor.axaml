@@ -280,8 +280,7 @@
                         <Grid ColumnDefinitions="*,Auto">
                             <Button Name="PART_Button"
                                     IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}"
-                                    Theme="{StaticResource PropertyFieldButton}"
-                                    ToolTip.Tip="{TemplateBinding Text}">
+                                    Theme="{StaticResource PropertyFieldButton}">
                                 <DockPanel>
                                     <icons:FluentIcon Margin="0,0,9,0"
                                                       DockPanel.Dock="Right"
@@ -314,14 +313,6 @@
             <Style Selector="^:error">
                 <Style Selector="^ /template/ TextBlock#FileName">
                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
-                </Style>
-                <Style Selector="^ /template/ Button#PART_Button">
-                    <Setter Property="ToolTip.Tip">
-                        <MultiBinding StringFormat="{}{0}&#x0a;{1}">
-                            <Binding Source="{x:Static lang:MessageStrings.FileDoesNotExist}" />
-                            <Binding Path="Text" RelativeSource="{RelativeSource TemplatedParent}" />
-                        </MultiBinding>
-                    </Setter>
                 </Style>
             </Style>
         </Style>

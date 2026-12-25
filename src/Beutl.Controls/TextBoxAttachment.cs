@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Beutl.Controls.PropertyEditors;
 
 namespace Beutl.Controls;
 
@@ -49,6 +50,15 @@ public static partial class TextBoxAttachment
                 return;
             }
 
+            // Enter ends the edit of a field and goes nowhere, neither to its next number nor to what is around it.
+            if (tb.FindLogicalAncestorOfType<PropertyEditor>() is { EditorStyle: PropertyEditorStyle.Field }
+                && TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager)
+            {
+                focusManager.Focus(null);
+                e.Handled = true;
+                return;
+            }
+
             foreach (InputElement item in tb.GetLogicalSiblings().SkipWhile(v => v != tb).Skip(1).OfType<InputElement>())
             {
                 if (item.Focus())
@@ -65,13 +75,6 @@ public static partial class TextBoxAttachment
                     e.Handled = true;
                     return;
                 }
-            }
-
-            // Where nothing around the box takes the focus, as in a field of the element panel, the edit still ends.
-            if (TopLevel.GetTopLevel(tb)?.FocusManager is { } focusManager)
-            {
-                focusManager.Focus(null);
-                e.Handled = true;
             }
         }
     }
