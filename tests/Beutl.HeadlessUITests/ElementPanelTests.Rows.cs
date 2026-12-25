@@ -11,6 +11,8 @@ using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Components.SoundPannerProperties.ViewModels;
 using Beutl.Editor.PropertyEditors;
+using Beutl.Engine;
+using Beutl.Engine.Expressions;
 using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
@@ -164,6 +166,49 @@ public sealed partial class ElementPanelTests
         Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => ((Control)view.Content!).IsEffectivelyVisible), Is.EqualTo(1));
 
         static string FilePath(string name) => Path.Combine(Path.GetTempPath(), name);
+    }
+
+    [AvaloniaTest]
+    public async Task A_row_that_the_search_hides_is_shown_when_it_is_asked_for()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        panel.Tab.ShowsAllProperties.Value = true;
+        panel.Tab.SearchInput.Value = GraphicsStrings.Opacity;
+        HeadlessTestHelpers.Render(2);
+        EngineObjectPropertyView list = panel.View.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
+        Assert.That(VisibleRows(), Is.EqualTo(1));
+
+        Assert.That(panel.Tab.Reveal(panel.Object, nameof(RectShape.Width)), Is.True);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(VisibleRows(), Is.GreaterThan(1));
+
+        int VisibleRows() => list.propertiesList.GetRealizedContainers().Count(row => row.IsVisible);
+    }
+
+    // Its own would show nowhere.
+    [AvaloniaTest]
+    public async Task An_object_that_follows_the_transform_of_another_is_placed_by_that_one()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var followed = new TranslateTransform(30, 40);
+        await TestShell.AddElementAsync(
+            panel.EditorContext, () => new RectShape { Transform = { Value = followed } }, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        Transform[] own = [.. panel.Transforms];
+        Assert.That(Shown(), Is.EquivalentTo(own));
+
+        IExpressionProperty<Transform?> transform = ((RectShape)panel.Object).Transform;
+        transform.Expression = new ReferenceExpression<Transform?>(followed.Id.Value);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Shown(), Is.EqualTo(new[] { followed }), "What the other lacks is not added to it.");
+        panel.Type((PropertyEditorViewModel)panel.Placement.Fields[0], "55");
+        Assert.That((followed.X.Value, own.OfType<TranslateTransform>().Single().X.Value), Is.EqualTo((55f, 0f)));
+
+        transform.Expression = null;
+        HeadlessTestHelpers.Render(2);
+        Assert.That(Shown(), Is.EquivalentTo(own));
+
+        IEnumerable<CoreObject?> Shown()
+            => panel.Placement.Fields.Cast<PropertyEditorViewModel>().SelectMany(field => field.EngineProperties).Select(property => property.GetOwnerObject()).Distinct();
     }
 
     [AvaloniaTest]
