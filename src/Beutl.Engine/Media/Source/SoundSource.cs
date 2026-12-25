@@ -41,6 +41,7 @@ public sealed class SoundSource : MediaSource
         private MediaReader? _reader;
         private Uri? _loadedUri;
         private DecoderRegistry? _loadedDecoders;
+        private long _loadedDecodersVersion;
 
         public MediaTime Duration { get; private set; }
 
@@ -113,14 +114,16 @@ public sealed class SoundSource : MediaSource
             base.Reconcile(obj, context, ref versionBumped);
             var soundSource = (SoundSource)obj;
 
-            // A relink can restore the file at its original URI.
-            if (soundSource.HasUri && (_loadedUri != soundSource.Uri || _loadedDecoders != context.Decoders || ReloadRequested))
+            // A relink can restore the file at its original URI, and another decoder may be able to open what none could before.
+            if (soundSource.HasUri && (_loadedUri != soundSource.Uri || _loadedDecoders != context.Decoders || ReloadRequested
+                || (_reader is null && _loadedDecodersVersion != context.Decoders?.Version)))
             {
                 var decoders = context.Decoders ?? throw new InvalidOperationException("Opening audio requires a decoder registry.");
                 _reader?.Dispose();
                 _reader = null;
 
                 _loadedDecoders = decoders;
+                _loadedDecodersVersion = decoders.Version;
                 try
                 {
                     string path = soundSource.Uri.LocalPath;

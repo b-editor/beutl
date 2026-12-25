@@ -11,6 +11,7 @@ using Beutl.Editor.Services.Captions;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Models;
+using Beutl.RuntimeComponents;
 using Beutl.Views;
 using DynamicData;
 using DynamicData.Binding;
@@ -57,7 +58,8 @@ internal sealed partial class AppRuntime
         ApiApplication = new BeutlApiApplication(_authHttpClient, ExtensionProvider, Configuration.ViewConfig, Configuration.UpdateConfig, AppServices);
         string beutlHome = Path.GetFullPath(BeutlEnvironment.GetHomeDirectoryPath());
         var agentLogger = Log.CreateLogger<AgentRuntimeManager>();
-        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(logger: agentLogger),
+        RuntimeComponentInstaller? nodeInstaller = appServices.GetRequiredService<RuntimeComponentManager>().Find(NodeComponent.ComponentId);
+        AgentRuntimeManager = new AgentRuntimeManager(new WorkerAgentRuntimeBridge(nodeInstaller, agentLogger),
             new AgentThreadStore(beutlHome), logger: agentLogger);
         ContextCommandManager = ApiApplication.GetResource<ContextCommandManager>();
         SettingsSync = SettingsSyncService.Create(

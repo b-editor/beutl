@@ -11,6 +11,7 @@ using Beutl.Editor.Components.AgentTab.ViewModels;
 using Beutl.Editor.Components.OutputTab;
 using Beutl.Extensibility;
 using Beutl.Language;
+using Beutl.RuntimeComponents;
 using Beutl.Testing.Headless;
 using Moq;
 using Reactive.Bindings;
@@ -1152,7 +1153,7 @@ internal sealed class AgentTabTestWorkspace : IAgentWorkspaceHost, IAsyncDisposa
         IEditorContext? editor, string projectPath, AgentProviderDescriptor provider, AgentTurnRequest request,
         AgentTurnCallbacks callbacks, CancellationToken cancellationToken)
     {
-        await Runtime.PrepareAsync(cancellationToken);
+        await Runtime.PrepareAsync(isAskedFor: true, cancellationToken);
         IncludedScene = request.IncludeSceneContext ?? true;
         SentAttachments = AttachedFiles(request);
         Submissions.Add((request.Text, editor, IncludedScene, SentAttachments));
@@ -1271,7 +1272,7 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
     public Func<AgentUserQuestionRequest, CancellationToken, Task<IReadOnlyDictionary<string, string[]>>>? QuestionHandler { get; set; }
     public event Action? NodeStatusChanged;
     public bool HasNode { get; set; } = true;
-    public AgentNodeStatus NodeStatus { get; private set; } = new(AgentNodeState.Idle);
+    public RuntimeComponentStatus NodeStatus { get; private set; } = RuntimeComponentStatus.Idle;
     // The download of Node.js, which whoever needs it waits for, and how often it was asked for.
     public Task NodeDownload { get; set; } = Task.CompletedTask;
     public int NodeRequests;
@@ -1296,13 +1297,13 @@ internal sealed class AgentTabTestBridge : IAgentRuntimeBridge
 
     public void Emit(AgentTimelineEvent entry) => TimelineEventReceived?.Invoke(entry);
 
-    public void ReportNode(AgentNodeStatus status)
+    public void ReportNode(RuntimeComponentStatus status)
     {
         NodeStatus = status;
         NodeStatusChanged?.Invoke();
     }
 
-    public Task PrepareAsync(CancellationToken cancellationToken = default)
+    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref NodeRequests);
         return NodeDownload.WaitAsync(cancellationToken);

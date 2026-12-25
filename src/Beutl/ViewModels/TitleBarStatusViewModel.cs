@@ -9,6 +9,8 @@ using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Logging;
 using Beutl.Models;
+using Beutl.Pages;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Utilities;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,9 +26,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private readonly ILogger _logger = Log.CreateLogger<TitleBarStatusViewModel>();
     private readonly CompositeDisposable _disposables = [];
     private readonly RunningOutputRows _runningOutputs = new();
+    private readonly ObservableCollection<RuntimeInstallationViewModel> _installations = [];
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly Action? _openAppUpdate;
+    private readonly Func<SettingsDialogViewModel>? _createSettings;
     private DispatcherTimer? _refreshTimer;
     private bool _graphicsRequested;
     private bool _isSamplingFrameCache;
@@ -39,11 +43,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
         IObservable<AppUpdateStatus>? appUpdateStatus = null,
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
-        IObservable<HtmlRendererStatus>? htmlRendererStatus = null)
+        RuntimeComponentManager? components = null,
+        Func<SettingsDialogViewModel>? createSettings = null)
     {
         _openAppUpdate = openAppUpdate;
+        _createSettings = createSettings;
         _editorService = editorService;
         _agentHostEndpoint = agentHostEndpoint;
+        Installations = new(_installations);
 
         // The sources publish from background threads, so every one is moved to the UI thread here.
         IsRunningStartupTasks = isRunningStartupTasks
@@ -85,13 +92,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim(AppUpdateStatus.Idle)
             .DisposeWith(_disposables);
 
-        HtmlRenderer = (htmlRendererStatus ?? Observable.Return(HtmlRendererStatus.Idle))
-            .ObserveOnUIDispatcher()
-            .ToReadOnlyReactivePropertySlim(HtmlRendererStatus.Idle)
+        ReadOnlyReactivePropertySlim<Installation[]> installations =
+            (components is null ? Observable.Never<Installation[]>() : ObserveInstallations(components))
+            .ToReadOnlyReactivePropertySlim([])
             .DisposeWith(_disposables);
+        installations.Subscribe(ShowInstallations).DisposeWith(_disposables);
 
         Activities = IsRunningStartupTasks
-            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, ListActivities)
+            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, installations, ListActivities)
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
@@ -106,14 +114,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
-        // The same for the download of the browser that draws HTML clips.
-        RendererProgress = HtmlRenderer
-            .Select(renderer => renderer.IsBusy ? renderer.Progress : null)
+        // The mean of those that download something of known size.
+        InstallProgress = installations
+            .Select(all => all.Average(installation => installation.Status.Progress.Fraction))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
 
         ToolTip = IsRunningStartupTasks
-            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, HtmlRenderer, BuildToolTip)
+            .CombineLatest(RunningAgentCount, RunningOutputCount, AppUpdate, installations, BuildToolTip)
             .ToReadOnlyReactivePropertySlim(StatusStrings.Title)
             .DisposeWith(_disposables);
 
@@ -124,6 +132,17 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
         OutputsText = RunningCountText(RunningOutputCount);
         AgentsText = RunningCountText(RunningAgentCount);
+
+        HasInstallations = installations
+            .Select(all => all.Length > 0)
+            .ToReadOnlyReactivePropertySlim()
+            .DisposeWith(_disposables);
+
+        InstallationsText = installations
+            .Select(all => all.Count(installation => installation.Status.IsBusy))
+            .Select(count => count > 0 ? string.Format(StatusStrings.RunningCount, count) : ComponentStrings.Failed)
+            .ToReadOnlyReactivePropertySlim("")
+            .DisposeWith(_disposables);
 
         HasRunningOutputs = RunningOutputCount
             .Select(count => count > 0)
@@ -143,10 +162,14 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
     public ReadOnlyReactivePropertySlim<AppUpdateStatus> AppUpdate { get; }
 
-    /// <summary>The download of the browser that draws HTML clips, which starts by itself when a page needs it.</summary>
-    public ReadOnlyReactivePropertySlim<HtmlRendererStatus> HtmlRenderer { get; }
+    // The software that is being installed or removed now, and that which could not be, in the order it was registered.
+    internal ReadOnlyObservableCollection<RuntimeInstallationViewModel> Installations { get; }
 
-    public ReadOnlyReactivePropertySlim<double?> RendererProgress { get; }
+    public ReadOnlyReactivePropertySlim<bool> HasInstallations { get; }
+
+    public ReadOnlyReactivePropertySlim<string> InstallationsText { get; }
+
+    public ReadOnlyReactivePropertySlim<double?> InstallProgress { get; }
 
     public ReadOnlyReactivePropertySlim<TitleBarActivities> Activities { get; }
 
@@ -225,11 +248,52 @@ public sealed class TitleBarStatusViewModel : IDisposable
         _openAppUpdate?.Invoke();
     }
 
+    public Task OpenComponentsAsync(Window owner)
+        => _createSettings is null
+            ? Task.CompletedTask
+            : SettingsDialog.ShowAsync(owner, _createSettings, static settings => settings.GoToComponentsSettingsPage());
+
     public void Dispose()
     {
         _refreshTimer?.Stop();
         _refreshTimer = null;
         _disposables.Dispose();
+        ShowInstallations([]);
+    }
+
+    private static IObservable<Installation[]> ObserveInstallations(RuntimeComponentManager components)
+        => Observable.FromEvent<RuntimeComponentInstaller>(
+                handler => components.StatusChanged += handler,
+                handler => components.StatusChanged -= handler)
+            .Select(_ => System.Reactive.Unit.Default)
+            .Merge(Observable.FromEvent(
+                handler => components.InstallersChanged += handler,
+                handler => components.InstallersChanged -= handler))
+            .Merge(Observable.Return(System.Reactive.Unit.Default))
+            .ObserveOnUIDispatcher()
+            .Select(_ => components.Installers
+                .Select(installer => new Installation(installer, installer.Status))
+                .Where(installation => installation.Status.IsBusy || installation.Status.Failure is not null)
+                .ToArray());
+
+    // A row stays the same for as long as its installation is shown, so that its button can be clicked while the text beside it changes.
+    private void ShowInstallations(Installation[] installations)
+    {
+        for (int i = _installations.Count - 1; i >= 0; i--)
+        {
+            RuntimeInstallationViewModel row = _installations[i];
+            if (installations.Any(installation => installation.Installer == row.Installer))
+                continue;
+
+            _installations.RemoveAt(i);
+            row.Dispose();
+        }
+
+        for (int i = 0; i < installations.Length; i++)
+        {
+            if (i == _installations.Count || _installations[i].Installer != installations[i].Installer)
+                _installations.Insert(i, new RuntimeInstallationViewModel(installations[i].Installer));
+        }
     }
 
     private void RefreshSamples()
@@ -340,7 +404,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
 
     private static string BuildToolTip(
         bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
-        HtmlRendererStatus htmlRenderer)
+        Installation[] installations)
     {
         List<string> lines = [StatusStrings.Title];
         if (runningStartupTasks)
@@ -351,15 +415,15 @@ public sealed class TitleBarStatusViewModel : IDisposable
             lines.Add($"{AgentStrings.Title}: {string.Format(StatusStrings.RunningCount, runningAgents)}");
         if (update.IsActive)
             lines.Add($"{Strings.Update}: {update.Text}");
-        if (htmlRenderer.IsActive)
-            lines.Add($"{Strings.HtmlRendererTitle}: {htmlRenderer.Text}");
+        foreach (Installation installation in installations)
+            lines.Add($"{installation.Installer.Component.DisplayName}: {RuntimeInstallationViewModel.Describe(installation.Status)}");
 
         return string.Join(Environment.NewLine, lines);
     }
 
     private static TitleBarActivities ListActivities(
         bool runningStartupTasks, int runningAgents, int runningOutputs, AppUpdateStatus update,
-        HtmlRendererStatus htmlRenderer)
+        Installation[] installations)
     {
         var activities = TitleBarActivities.None;
         if (runningStartupTasks)
@@ -370,11 +434,13 @@ public sealed class TitleBarStatusViewModel : IDisposable
             activities |= TitleBarActivities.Agent;
         if (update.IsBusy)
             activities |= TitleBarActivities.Update;
-        if (htmlRenderer.IsBusy)
-            activities |= TitleBarActivities.HtmlRenderer;
+        if (installations.Any(installation => installation.Status.IsBusy))
+            activities |= TitleBarActivities.Install;
 
         return activities;
     }
+
+    private readonly record struct Installation(RuntimeComponentInstaller Installer, RuntimeComponentStatus Status);
 
     private sealed record GraphicsStatus(
         string? Device,

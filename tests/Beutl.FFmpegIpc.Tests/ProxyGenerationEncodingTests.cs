@@ -39,7 +39,7 @@ public sealed class ProxyGenerationEncodingTests
             var decoders = new DecoderRegistry(new());
             decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
             var store = new ProxyStore(root);
-            var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders);
+            var generator = new FFmpegProxyGenerator(store, decoders);
             var job = new ProxyJob(ProxyFingerprint.FromFile(source), ProxyPreset.Half);
 
             await generator.GenerateAsync(job);
@@ -67,7 +67,7 @@ public sealed class ProxyGenerationEncodingTests
             var decoders = new DecoderRegistry(new());
             decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
             var store = new ProxyStore(root);
-            var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders);
+            var generator = new FFmpegProxyGenerator(store, decoders);
             var fingerprint = ProxyFingerprint.FromFile(source);
             var fields = new VideoDeinterlaceOptions(DeinterlaceMode.On, DeinterlaceFieldOrder.Auto,
                 DeinterlaceMethod.Bwdif, DeinterlaceFrameRateMode.Field);
@@ -187,7 +187,7 @@ public sealed class ProxyGenerationEncodingTests
             decoders.Register(new FFmpegDecoderInfo(new FFmpegDecodingSettings()));
             var store = new ProxyStore(root);
             decoders.ProxyResolver = new ProxyResolver(store);
-            var generator = new FFmpegProxyGenerator(store, new Beutl.Services.NotificationService(), decoders);
+            var generator = new FFmpegProxyGenerator(store, decoders);
             // The decoder below opens any file with this extension as 4 frames of 64x48 at 12 fps. The fingerprint
             // reads the file, so it must not be empty.
             string source = Path.Combine(root, "source" + SyntheticVideoDecoderInfo.Extension);

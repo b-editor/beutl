@@ -222,6 +222,27 @@ public class MultiElementPropertyTests
         Assert.That(shapes.Select(shape => shape.Opacity.Value), Is.EqualTo(new[] { 100f, 100f }));
     }
 
+    // The box of an enum confirms each choice it shows, also one that only follows the playhead.
+    [AvaloniaTest]
+    public async Task AnEnumThatFollowsThePlayheadIsNotWrittenToTheOthers()
+    {
+        (EditViewModel editor, Element[] elements) = await OpenElements(() => new RectShape(), () => new RectShape());
+        RectShape[] shapes = Shapes<RectShape>(elements);
+        shapes[0].BlendMode.Value = BlendMode.Multiply;
+        editor.HistoryManager.Commit("test setup");
+        using ElementPropertyTabViewModel tab = OpenTab(editor, elements);
+        var blendMode = (EnumEditorViewModel<BlendMode>)Editor(tab, Copy<RectShape>(tab).BlendMode);
+        int before = editor.HistoryManager.UndoCount;
+        int shown = Array.IndexOf(Enum.GetValues<BlendMode>(), BlendMode.Multiply);
+
+        ((IValueEditorContext<int>)blendMode).ConfirmEdit(0, shown);
+        Assert.That(shapes[1].BlendMode.Value, Is.EqualTo(BlendMode.SrcOver));
+        Assert.That(editor.HistoryManager.UndoCount, Is.EqualTo(before));
+
+        ((IValueEditorContext<int>)blendMode).ConfirmEdit(shown, Array.IndexOf(Enum.GetValues<BlendMode>(), BlendMode.Screen));
+        Assert.That(shapes.Select(shape => shape.BlendMode.Value), Is.All.EqualTo(BlendMode.Screen));
+    }
+
     [AvaloniaTest]
     public async Task ObjectsAreAddedHiddenAndRemovedOnEveryElement()
     {

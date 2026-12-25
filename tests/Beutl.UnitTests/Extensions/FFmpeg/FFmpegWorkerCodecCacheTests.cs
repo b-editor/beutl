@@ -8,7 +8,7 @@ public class FFmpegWorkerCodecCacheTests
     [Test]
     public void MissingCodecNotification_DoesNotHoldCacheLock()
     {
-        FFmpegInstallNotifier.MarkInstalled();
+        FFmpegLibraryState.MarkInstalled();
         FFmpegWorkerCodecCache.Invalidate();
 
         using var notificationEntered = new ManualResetEventSlim();
@@ -44,7 +44,7 @@ public class FFmpegWorkerCodecCacheTests
             if (nestedQuery is not null)
                 nestedQuery.Wait(TimeSpan.FromSeconds(5));
             FFmpegWorkerCodecCache.Invalidate();
-            FFmpegInstallNotifier.MarkInstalled();
+            FFmpegLibraryState.MarkInstalled();
         }
     }
 }

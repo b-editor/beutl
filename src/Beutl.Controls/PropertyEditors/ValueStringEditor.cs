@@ -45,7 +45,8 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
         set
         {
             if (SetAndRaise(ValuePropertyCore, ref _value, value)
-                && (_editSource == null || _editSource != InnerTextBox))
+                && (_editSource == null || _editSource != InnerTextBox)
+                && !IsTypingUnfinished)
             {
                 // The text is the editor's own unless an edit already holds the source.
                 using var edit = new PropertyEditorEditScope(ref _editSource, _editSource ?? this);
@@ -60,6 +61,9 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     internal override bool EditsNumbers => true;
 
     private protected abstract DirectPropertyBase<TValue> ValuePropertyCore { get; }
+
+    // Whether the text being typed is no value yet, as "-" is, which a value that follows the playhead must not replace.
+    private bool IsTypingUnfinished => InnerTextBox is { IsKeyboardFocusWithin: true } box && DataValidationErrors.GetHasErrors(box);
 
     public void Connect(IValueEditorContext<TValue> context)
     {
@@ -176,9 +180,10 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     {
         if (InnerTextBox == null) return;
         _previewed = false;
+        // The value can have followed the playhead while the box held a text that is no value.
+        _oldValue = Value;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
-            _oldValue = Value;
             using var edit = new PropertyEditorEditScope(ref _editSource, this);
             using var selection = new WholeTextSelection(InnerTextBox);
             Text = FormatFocusedValue(Value);

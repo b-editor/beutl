@@ -38,19 +38,19 @@ public sealed class TitleBarActivityIndicatorTests
     }
 
     [AvaloniaTest]
-    public void The_download_of_the_html_renderer_takes_its_turn_after_the_update_with_its_own_progress()
+    public void An_installation_takes_its_turn_after_the_update_with_its_own_progress()
     {
         var indicator = new TitleBarActivityIndicator
         {
-            Activities = TitleBarActivities.Update | TitleBarActivities.HtmlRenderer | TitleBarActivities.Agent,
+            Activities = TitleBarActivities.Update | TitleBarActivities.Install | TitleBarActivities.Agent,
             UpdateProgress = 0.9,
-            RendererProgress = 0.2,
+            InstallProgress = 0.2,
         };
 
         indicator.Advance(0);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Update));
         indicator.Advance(Turn + 0.01);
-        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.HtmlRenderer));
+        Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Install));
         indicator.Advance((2 * Turn) + 0.02);
         Assert.That(indicator.Shown, Is.EqualTo(TitleBarActivities.Agent));
     }
@@ -147,8 +147,8 @@ public sealed class TitleBarActivityIndicatorTests
             ("download of unknown size", TitleBarActivities.Update, null, false),
             ("download at 40%", TitleBarActivities.Update, 0.4, false),
             ("install", TitleBarActivities.Update, null, true),
-            ("HTML renderer download of unknown size", TitleBarActivities.HtmlRenderer, null, false),
-            ("HTML renderer download at 40%", TitleBarActivities.HtmlRenderer, 0.4, false),
+            ("installation of unknown size", TitleBarActivities.Install, null, false),
+            ("installation at 40%", TitleBarActivities.Install, 0.4, false),
         ];
         var indicators = states
             .Select(state =>
@@ -261,9 +261,9 @@ public sealed class TitleBarActivityIndicatorTests
             ("update", TitleBarActivities.Update, null, false, 0.5, 0.15),
             ("update-40", TitleBarActivities.Update, 0.4, false, 0.5, 0.2),
             ("installing", TitleBarActivities.Update, null, true, 0.5, 0.2),
-            ("renderer", TitleBarActivities.HtmlRenderer, null, false, 0.5, 0.15),
-            ("renderer-40", TitleBarActivities.HtmlRenderer, 0.4, false, 0.5, 0.2),
-            ("renderer-85", TitleBarActivities.HtmlRenderer, 0.85, false, 0.5, 0.2),
+            ("package", TitleBarActivities.Install, null, false, 0.5, 0.15),
+            ("package-40", TitleBarActivities.Install, 0.4, false, 0.5, 0.2),
+            ("package-85", TitleBarActivities.Install, 0.85, false, 0.5, 0.2),
             ("handover", TitleBarActivities.Output | TitleBarActivities.Agent, null, false, Turn - 0.1, 0.06),
         ];
         const int columns = 8;
@@ -318,7 +318,7 @@ public sealed class TitleBarActivityIndicatorTests
             Activities = activities,
             OutputProgress = progress,
             UpdateProgress = progress,
-            RendererProgress = progress,
+            InstallProgress = progress,
         };
         indicator.Bind(TitleBarActivityIndicator.AccentProperty, indicator.GetResourceObservable("AccentFillColorDefaultBrush"));
         indicator.Bind(TitleBarActivityIndicator.AccentLineProperty, indicator.GetResourceObservable("AccentTextFillColorPrimaryBrush"));

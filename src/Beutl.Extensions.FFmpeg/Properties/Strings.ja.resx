@@ -117,26 +117,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="FFmpegError" xml:space="preserve">
-    <value>FFmpegエラー</value>
+  <data name="FFmpegMissing" xml:space="preserve">
+    <value>FFmpeg がありません</value>
   </data>
-  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
-    <value>FFmpegがインストールされていることを確認してください。</value>
+  <data name="FFmpegMissing_Description" xml:space="preserve">
+    <value>一部の動画と音声を開けません。インストールすると、開いているプロジェクトにもすぐ表示されます。</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>インストール</value>
   </data>
-  <data name="Install_FFmpeg" xml:space="preserve">
-    <value>FFmpegをインストール</value>
-  </data>
-  <data name="Preparing" xml:space="preserve">
-    <value>準備中...</value>
-  </data>
-  <data name="Fetching_release_information" xml:space="preserve">
-    <value>リリース情報を取得中...</value>
-  </data>
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
-    <value>FFmpegリリースが見つかりませんでした。プラットフォームがサポートされていないか、ネットワークエラーが発生しました。</value>
+    <value>この PC 向けの FFmpeg が見つかりませんでした。</value>
   </data>
   <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
     <value>GitHub APIのレート制限に達しました。{0}以降に再試行してください。</value>
@@ -147,44 +138,17 @@
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Homebrewを使用してFFmpegをインストール中...</value>
   </data>
-  <data name="Installation_failed" xml:space="preserve">
-    <value>インストールに失敗しました: {0}</value>
-  </data>
-  <data name="Failed_to_run_Homebrew" xml:space="preserve">
-    <value>Homebrewの実行に失敗しました: {0}</value>
-  </data>
-  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
-    <value>BtbN/FFmpeg-Builds (GitHub) からFFmpeg 8.0をダウンロード</value>
-  </data>
-  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
-    <value>Homebrewを使用してFFmpeg 8.0をインストール (brew install ffmpeg@8)</value>
-  </data>
-  <data name="Unknown_method" xml:space="preserve">
-    <value>不明な方法</value>
-  </data>
-  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
-    <value>FFmpegのインストールを検証中...</value>
-  </data>
-  <data name="FFmpeg_installation_successful" xml:space="preserve">
-    <value>FFmpegは正常にインストールされました。</value>
-  </data>
   <data name="FFmpeg_verification_failed" xml:space="preserve">
-    <value>FFmpegのインストールは完了しましたが、検証に失敗しました。アプリケーションを再起動してください。</value>
+    <value>インストールした FFmpeg を読み込めませんでした。</value>
   </data>
   <data name="Installing_Homebrew" xml:space="preserve">
     <value>Homebrewをインストール中...</value>
-  </data>
-  <data name="Homebrew_not_found_installing" xml:space="preserve">
-    <value>Homebrewが見つかりません。Homebrewをインストール中...</value>
   </data>
   <data name="Homebrew_installation_failed" xml:space="preserve">
     <value>Homebrewのインストールに失敗しました: {0}</value>
   </data>
   <data name="Homebrew_not_found_after_installation" xml:space="preserve">
     <value>インストール後もHomebrewが見つかりませんでした。</value>
-  </data>
-  <data name="Failed_to_install_Homebrew" xml:space="preserve">
-    <value>Homebrewのインストールに失敗しました: {0}</value>
   </data>
   <data name="FFmpegEncoder" xml:space="preserve">
     <value>FFmpeg エンコーダー</value>

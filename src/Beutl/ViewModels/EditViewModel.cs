@@ -5,15 +5,16 @@ using Beutl.Audio;
 using Beutl.Configuration;
 using Beutl.Editor;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.MissingMediaTab;
 using Beutl.Editor.Observers;
 using Beutl.Graphics.Rendering;
 using Beutl.Helpers;
-using Beutl.Html;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Models;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
@@ -204,23 +205,27 @@ public sealed partial class EditViewModel
                 Player.QueuePreviewRender();
             })
             .DisposeWith(_disposables);
-        // The clips whose pages could not be drawn for want of the browser draw them once it is installed, which a page that needs it
-        // starts by itself. The application's service, not this editor's own registry, which holds only what it forwards.
-        if (editorService.AppServices.GetService<CefInstallService>() is { } htmlRendererInstall)
+        // What was drawn without software that is installed by now, or with media that no decoder could open before, is drawn again.
+        DecoderRegistry decoders = this.GetRequiredService<DecoderRegistry>();
+        IObservable<System.Reactive.Unit> drawAgain = Observable
+            .FromEventPattern(handler => decoders.DecodersChanged += handler, handler => decoders.DecodersChanged -= handler)
+            .Select(_ => System.Reactive.Unit.Default);
+        if (this.GetService<RuntimeComponentManager>() is { } components)
         {
-            Observable.FromEvent(
-                    handler => htmlRendererInstall.Installed += handler,
-                    handler => htmlRendererInstall.Installed -= handler)
-                .ObserveOnUIDispatcher()
-                .Subscribe(_ =>
-                {
-                    if (_disposed || FrameCacheManager.Value.IsDisposed) return;
-                    Renderer.Value.ClearAllCaches();
-                    FrameCacheManager.Value.Clear();
-                    Player.QueuePreviewRender();
-                })
-                .DisposeWith(_disposables);
+            drawAgain = drawAgain.Merge(Observable
+                .FromEvent<RuntimeComponentInstaller>(handler => components.Installed += handler, handler => components.Installed -= handler)
+                .Where(installer => installer.Component.Refresh == RuntimeComponentRefresh.Frames)
+                .Select(_ => System.Reactive.Unit.Default));
         }
+
+        drawAgain
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ =>
+            {
+                if (!_disposed && !FrameCacheManager.Value.IsDisposed)
+                    ((IMediaRepairHost)this).ClearRenderCaches();
+            })
+            .DisposeWith(_disposables);
         _fonts.Changed += OnFontsChanged;
         Disposable.Create(() => _fonts.Changed -= OnFontsChanged)
             .DisposeWith(_disposables);

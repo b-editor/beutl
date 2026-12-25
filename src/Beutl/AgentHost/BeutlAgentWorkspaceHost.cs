@@ -148,7 +148,7 @@ internal sealed partial class BeutlAgentWorkspaceHost(
         if (!request.IsContinuation)
         {
             // Before the scene is looked at, which can change during a download.
-            await runtime.PrepareAsync(cancellationToken);
+            await runtime.PrepareAsync(isAskedFor: true, cancellationToken);
             prepared = await PrepareRequestAsync(edit, projectPath, request, cancellationToken);
             servers = await GetMcpServersAsync(request.ThreadId,
                 message => callbacks.Timeline(new AgentErrorNotice(request.ThreadId, request.TurnId, DateTimeOffset.UtcNow, message,

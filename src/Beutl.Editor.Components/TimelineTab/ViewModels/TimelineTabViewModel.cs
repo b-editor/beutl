@@ -10,6 +10,7 @@ using Beutl.Editor.Models;
 using Beutl.Editor.Services;
 using Beutl.Logging;
 using Beutl.Media;
+using Beutl.Media.Decoding;
 using Beutl.ProjectSystem;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
@@ -253,6 +254,11 @@ public sealed partial class TimelineTabViewModel : IToolContext, IContextCommand
             .Skip(1).DistinctUntilChanged()
             .Where(_ => ElementViewModel.ShouldRefreshThumbnailsForDefaultPresetChange(
                 EditorContext.GetRequiredService<GlobalConfiguration>().EditorConfig.PreviewSourceMode.Value))
+            .ObserveOnUIDispatcher()
+            .Subscribe(_ => RefreshThumbnails()).AddTo(_disposables);
+        // Another decoder may be able to read what none could before.
+        DecoderRegistry decoders = EditorContext.GetRequiredService<DecoderRegistry>();
+        Observable.FromEventPattern(h => decoders.DecodersChanged += h, h => decoders.DecodersChanged -= h)
             .ObserveOnUIDispatcher()
             .Subscribe(_ => RefreshThumbnails()).AddTo(_disposables);
     }

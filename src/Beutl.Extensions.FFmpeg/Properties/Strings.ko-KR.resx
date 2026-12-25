@@ -59,26 +59,17 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="FFmpegError" xml:space="preserve">
-    <value>FFmpeg 오류</value>
+  <data name="FFmpegMissing" xml:space="preserve">
+    <value>FFmpeg가 설치되어 있지 않습니다</value>
   </data>
-  <data name="Make_sure_you_have_FFmpeg_installed" xml:space="preserve">
-    <value>FFmpeg가 설치되어 있는지 확인하세요.</value>
+  <data name="FFmpegMissing_Description" xml:space="preserve">
+    <value>일부 동영상과 오디오를 열 수 없습니다. 설치하면 열려 있는 프로젝트에도 바로 표시됩니다.</value>
   </data>
   <data name="Install" xml:space="preserve">
     <value>설치</value>
   </data>
-  <data name="Install_FFmpeg" xml:space="preserve">
-    <value>FFmpeg 설치</value>
-  </data>
-  <data name="Preparing" xml:space="preserve">
-    <value>준비 중...</value>
-  </data>
-  <data name="Fetching_release_information" xml:space="preserve">
-    <value>릴리스 정보를 가져오는 중...</value>
-  </data>
   <data name="Failed_to_find_FFmpeg_release" xml:space="preserve">
-    <value>FFmpeg 릴리스를 찾을 수 없습니다. 지원되지 않는 플랫폼 또는 네트워크 오류입니다.</value>
+    <value>이 PC에 맞는 FFmpeg를 찾을 수 없습니다.</value>
   </data>
   <data name="Failed_to_find_FFmpeg_release_rate_limited" xml:space="preserve">
     <value>GitHub가 요청을 제한하고 있습니다. {0} 이후에 다시 시도하세요.</value>
@@ -89,44 +80,17 @@
   <data name="Installing_FFmpeg_via_Homebrew" xml:space="preserve">
     <value>Homebrew를 통해 FFmpeg를 설치하는 중...</value>
   </data>
-  <data name="Installation_failed" xml:space="preserve">
-    <value>설치 실패: {0}</value>
-  </data>
-  <data name="Failed_to_run_Homebrew" xml:space="preserve">
-    <value>Homebrew 실행 실패: {0}</value>
-  </data>
-  <data name="Download_FFmpeg_from_BtbN" xml:space="preserve">
-    <value>BtbN/FFmpeg-Builds(GitHub)에서 FFmpeg 8.0 다운로드</value>
-  </data>
-  <data name="Install_FFmpeg_using_Homebrew" xml:space="preserve">
-    <value>Homebrew로 FFmpeg 8.0 설치 (brew install ffmpeg@8)</value>
-  </data>
-  <data name="Unknown_method" xml:space="preserve">
-    <value>알 수 없는 방법</value>
-  </data>
-  <data name="Verifying_FFmpeg_installation" xml:space="preserve">
-    <value>FFmpeg 설치를 확인하는 중...</value>
-  </data>
-  <data name="FFmpeg_installation_successful" xml:space="preserve">
-    <value>FFmpeg가 성공적으로 설치되었습니다.</value>
-  </data>
   <data name="FFmpeg_verification_failed" xml:space="preserve">
-    <value>FFmpeg 설치가 완료되었지만 확인에 실패했습니다. 애플리케이션을 다시 시작하세요.</value>
+    <value>설치한 FFmpeg를 불러올 수 없습니다.</value>
   </data>
   <data name="Installing_Homebrew" xml:space="preserve">
     <value>Homebrew를 설치하는 중...</value>
-  </data>
-  <data name="Homebrew_not_found_installing" xml:space="preserve">
-    <value>Homebrew를 찾을 수 없습니다. Homebrew를 설치하는 중...</value>
   </data>
   <data name="Homebrew_installation_failed" xml:space="preserve">
     <value>Homebrew 설치 실패: {0}</value>
   </data>
   <data name="Homebrew_not_found_after_installation" xml:space="preserve">
     <value>설치 후에도 Homebrew를 찾을 수 없습니다.</value>
-  </data>
-  <data name="Failed_to_install_Homebrew" xml:space="preserve">
-    <value>Homebrew 설치 실패: {0}</value>
   </data>
   <data name="FFmpegEncoder" xml:space="preserve">
     <value>FFmpeg 인코더</value>
