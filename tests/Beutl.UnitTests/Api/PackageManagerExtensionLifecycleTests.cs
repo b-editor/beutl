@@ -7,6 +7,7 @@ using Beutl.Editor.Services;
 using Beutl.Engine;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Serialization;
 using Beutl.Services;
 using Beutl.UnitTests.TestInfrastructure;
@@ -141,6 +142,27 @@ public class PackageManagerExtensionLifecycleTests
         Extension extension = manager.LoadPackageExtensions([typeof(AskingExtension)], package).Single();
 
         Assert.That(((AskingExtension)extension).PackageAtLoad, Is.SameAs(package));
+    }
+
+    [Export]
+    private sealed class SoftwareExtension : RuntimeComponentExtension
+    {
+        public override RuntimeComponent GetComponent() => throw new NotSupportedException();
+
+        public override void Load(IExtensionContext context)
+        {
+        }
+    }
+
+    // An extension that looks for the software as it loads finds it, whatever the order of the types is.
+    [Test]
+    public void The_software_of_a_package_is_loaded_before_its_other_extensions()
+    {
+        PackageManager manager = CreatePackageManager(out _, out _);
+
+        List<Extension> extensions = manager.LoadPackageExtensions([typeof(AskingExtension), typeof(SoftwareExtension)]);
+
+        Assert.That(extensions.Select(extension => extension.GetType()), Is.EqualTo(new[] { typeof(SoftwareExtension), typeof(AskingExtension) }));
     }
 
     [Test]

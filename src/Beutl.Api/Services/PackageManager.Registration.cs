@@ -252,7 +252,8 @@ public sealed partial class PackageManager
         var extensions = new List<Extension>();
         try
         {
-            foreach (Type type in extensionTypes)
+            // The software first, which another extension of the package may look for as it loads.
+            foreach (Type type in extensionTypes.OrderBy(type => !type.IsAssignableTo(typeof(RuntimeComponentExtension))))
             {
                 LoadExtension(type, package, extensions);
             }

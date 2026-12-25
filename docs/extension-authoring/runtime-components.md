@@ -71,7 +71,7 @@ if (!result.IsInstalled)
 - `EnsureInstalledAsync` installs the software if it is not there, and waits. A failure is the result, not an exception. Canceling the token stops the wait; the installation goes on.
 - `Start` does the same without waiting, for what can go on without the software for now. `Installed` is raised once it is there.
 - `InstallAsync` is for a button of your own, which the user has clicked. It tries at once, also after a failure.
-- After a failure, `EnsureInstalledAsync` and `Start` answer with the same failure for five minutes instead of trying again. Once the user has canceled the installation or uninstalled the software, they answer `Declined` until the user installs it or Beutl starts again. After an update that failed or was canceled, the version before is used.
+- After a failure, `EnsureInstalledAsync` and `Start` answer with the same failure for five minutes instead of trying again. Once the user has canceled the installation or uninstalled the software, they answer `Declined` until the user installs it or Beutl starts again. Software that is installed `AtStartup` stays away after a restart, too, once the user has uninstalled it, and `Never` always leaves it to them. After an update that failed or was canceled, the version before is used.
 - `Status` and `StatusChanged` say what is under way. The events are raised on threads of the pool.
 
 ## When it is installed
