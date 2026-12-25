@@ -121,8 +121,17 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
+                MediaTime position = context.Time - obj.Start + OffsetPosition;
+                if (context.ContinuesBefore(obj.Start))
+                {
+                    // A split does not move a brush's scene offset (#6275), so the controller frame under way at the
+                    // cut reads a negative position: hold what the scene shows at its start or its beginning.
+                    MediaTime floor = OffsetPosition < MediaTime.Zero ? OffsetPosition : MediaTime.Zero;
+                    if (position < floor) position = floor;
+                }
+
                 Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(position), context)
                     : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
