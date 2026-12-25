@@ -18,6 +18,13 @@ public class EnginePropertyAdapter<T> : IPropertyAdapter<T>, IChildObjectSource
         Property = property;
     }
 
+    // For a property that attributes of another one describe.
+    internal EnginePropertyAdapter(IProperty<T> property, CoreObject obj, Attribute[] attributes)
+        : this(property, obj)
+    {
+        _attributes = new Lazy<Attribute[]>(attributes);
+    }
+
     public CoreObject Object { get; }
 
     public IProperty<T> Property { get; }

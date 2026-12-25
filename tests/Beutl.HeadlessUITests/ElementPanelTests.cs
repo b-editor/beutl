@@ -656,6 +656,10 @@ public sealed partial class ElementPanelTests
             Assert.That(((PropertyEditorViewModel<float>)movement.End.Value!).GetEditingValue(), Is.EqualTo(60));
         });
 
+        // The end of a part is the start of the next one, which the window does not go on to when it has been played.
+        await movement.PlayAsync();
+        Assert.That((movement.Position.Value, panel.Clock.CurrentTime.Value), Is.EqualTo(("1 / 2", MediaTime.FromSeconds(1.2))));
+
         movement.GoToNext();
         Assert.That(movement.Position.Value, Is.EqualTo("2 / 2"));
         MovementKind smooth = MovementKind.All.Single(kind => kind.Easing is CubicEaseInOut);
@@ -683,6 +687,40 @@ public sealed partial class ElementPanelTests
         });
         panel.History.Undo();
         Assert.That(shape.Width.GetPropertyAnimation(), Is.SameAs(animation));
+    }
+
+    // A keyframe does not know what its value is for.
+    [AvaloniaTest]
+    public async Task The_values_of_a_movement_have_the_steps_and_the_unit_of_the_property()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape { FilterEffect = { Value = new Bloom() } });
+        IExpressionProperty<float> intensity = ((Bloom)((RectShape)panel.Object).FilterEffect.Value!).Intensity;
+        Animate(intensity, (0, 0), (1, 1));
+        ((FilterEffectEditorViewModel)panel.EffectRows[0].DataContext!).IsExpanded.Value = true;
+        HeadlessTestHelpers.Render(4);
+        PropertyEditorViewModel field = panel.Editor(intensity);
+        using var movement = new MovementViewModel(field);
+        var end = (PropertyEditorViewModel)movement.End.Value!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(end.PropertyAdapter.GetAttributes().OfType<NumberStepAttribute>().Single().SmallChange, Is.EqualTo(0.01));
+            Assert.That(end.UnitSymbol, Is.EqualTo(field.UnitSymbol));
+            Assert.That(end.HeaderWithoutUnit, Is.EqualTo(Strings.Movement_End));
+        });
+    }
+
+    [AvaloniaTest]
+    public async Task The_part_of_a_movement_follows_a_move_of_the_element()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape(), start: 1);
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (0, 10), (1, 60));
+        panel.Clock.Seek(MediaTime.FromSeconds(1.5));
+        var parts = new List<bool?>();
+        using IDisposable subscription = MovementPart.Observe(panel.Editor(shape.Width)).Subscribe(part => parts.Add(part?.HoldsPlayhead));
+        panel.Element.Start.Value = MediaTime.FromSeconds(5);
+        HeadlessTestHelpers.Settle();
+        Assert.That((parts[0], parts[^1]), Is.EqualTo(((bool?)true, (bool?)false)));
     }
 
     [AvaloniaTest]
