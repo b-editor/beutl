@@ -136,17 +136,22 @@ public sealed class OutputViewProgressTests
     }
 
     // A scene that starts between two frames is exported from the nearest frame, and the figures count that (#6258).
+    // At 30 fps the scene runs from 0.7 frames after frame 0 to 0.4 frames after frame 10, so it holds frames 1 to 9. At
+    // 59 fps, where a frame is not a whole number of flicks, it runs from frame 14.7 to 29.5 and holds frames 15 to 29.
     [AvaloniaTest]
-    public async Task The_figures_count_the_frames_exported_from_a_start_between_frames()
+    [TestCase(30, 16_464_000, 244_608_000, 1, 9)]
+    [TestCase(59, 175_802_034, 352_800_000, 15, 15)]
+    public async Task The_figures_count_the_frames_exported_from_a_start_between_frames(
+        int sceneRate, long startFlicks, long endFlicks, int firstFrame, int frames)
     {
         await TestReset.ResetShellAsync();
         TestGpu.RequireAnyDevice();
         EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("output-start");
-        // From 0.7 frames after frame 0 to 0.4 frames after frame 10: the export holds frames 1 to 9.
-        long frame = MediaTime.FromFrames(1, new Rational(30)).Flicks;
-        var start = new MediaTime(frame * 7 / 10);
+        var rate = new Rational(sceneRate);
+        var start = new MediaTime(startFlicks);
+        editor.Scene.FrameRate.Value = rate;
         editor.Scene.Start.Value = start;
-        editor.Scene.Duration.Value = new MediaTime(frame * 104 / 10) - start;
+        editor.Scene.Duration.Value = new MediaTime(endFlicks) - start;
         using var output = new OutputViewModel(editor);
         output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("output-start"), "out.mp4");
         output.SelectedEncoder.Value = new OneFileEncoder();
@@ -155,9 +160,10 @@ public sealed class OutputViewProgressTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(output.FrameProgressText.Value, Is.EqualTo("9 / 9"));
-            // The seconds of picture and of sound, from frame 1 to the end of the scene.
-            Assert.That(output.ProgressMax.Value, Is.EqualTo(new MediaTime(frame * 94 / 10).ToSeconds() * 2).Within(1e-9));
+            Assert.That(output.FrameProgressText.Value, Is.EqualTo($"{frames} / {frames}"));
+            // The seconds of picture and of sound, from the first frame to the end of the scene.
+            double seconds = (new MediaTime(endFlicks) - MediaTime.FromFrames(firstFrame, rate)).ToSeconds();
+            Assert.That(output.ProgressMax.Value, Is.EqualTo(seconds * 2).Within(1e-9));
         });
     }
 

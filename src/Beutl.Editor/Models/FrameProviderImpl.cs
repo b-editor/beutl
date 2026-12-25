@@ -55,7 +55,7 @@ public sealed class FrameProviderImpl : IFrameProvider, IDisposable
         _sdrOutputColorSpace = sdrOutputColorSpace;
         // Fixed at the start, so a range edited during the export cannot move or end the frames early.
         _range = ExportRange.From(scene);
-        _frameCount = ToFrameCount(_range.Duration, rate);
+        _frameCount = ExportRange.FrameCount(scene, _range, rate);
         _retentionCheckpoint = new RetainedRenderTargetCheckpoint(retainedRenderTargetReleaseInterval);
 
         // A buffered frame is an RgbaF16 snapshot (or 4-byte Bgra8888 for SDR GPU conversion) at the frame size.

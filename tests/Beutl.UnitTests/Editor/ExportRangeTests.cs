@@ -34,9 +34,47 @@ public sealed class ExportRangeTests
         {
             Assert.That(range.Start, Is.EqualTo(MediaTime.FromFrames(firstFrame, rate)));
             Assert.That(range.End, Is.EqualTo(scene.Start.Value + scene.Duration.Value));
-            Assert.That(FrameProviderImpl.ToFrameCount(range.Duration, rate), Is.EqualTo(frames));
+            Assert.That(ExportRange.FrameCount(scene, range, rate), Is.EqualTo(frames));
             Assert.That(playback.EndFrame - playback.StartFrame, Is.EqualTo(frames));
         });
+    }
+
+    // At the scene's rate an export holds the frames that the preview plays, from the same first one, also where a frame
+    // is not a whole number of flicks (29, 59, 2997/100). Starts and ends step through tenths of a frame.
+    [TestCase("30")]
+    [TestCase("30000/1001")]
+    [TestCase("29")]
+    [TestCase("59")]
+    [TestCase("2997/100")]
+    public void Holds_the_preview_frames_at_the_scene_rate(string rateText)
+    {
+        Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        var tenths = new Rational(rate.Numerator * 10, rate.Denominator);
+        Scene scene = CreateScene(rate, MediaTime.Zero, MediaTime.Zero);
+        var mismatches = new List<string>();
+        for (int start = 0; start < 200; start++)
+        {
+            foreach (int length in new[] { 3, 8, 15, 148, 1000 })
+            {
+                scene.Start.Value = MediaTime.FromFrames(start, tenths);
+                scene.Duration.Value = MediaTime.FromFrames(start + length, tenths) - scene.Start.Value;
+                PlaybackRange preview = PlaybackRange.From(scene.Start.Value, scene.Start.Value, scene.Duration.Value, rate);
+                // A scene with no frame in the preview keeps its own range; see A_scene_shorter_than_a_frame_keeps_a_frame.
+                if (preview.EndFrame <= preview.StartFrame)
+                    continue;
+
+                TimeRange range = ExportRange.From(scene);
+                long frames = ExportRange.FrameCount(scene, range, rate);
+                if (range.Start != MediaTime.FromFrames(preview.StartFrame, rate)
+                    || frames != preview.EndFrame - preview.StartFrame)
+                {
+                    mismatches.Add(
+                        $"{start}+{length} tenths: {frames} frames from {range.Start} for {preview.StartFrame}..{preview.EndFrame}");
+                }
+            }
+        }
+
+        Assert.That(mismatches, Is.Empty);
     }
 
     // A scene shorter than a frame can lose its only frame when its start is rounded, and then keeps its own range.
@@ -53,7 +91,7 @@ public sealed class ExportRangeTests
         {
             Assert.That(range.Start, Is.EqualTo(Frames(rangeStart, rate)));
             Assert.That(range.End, Is.EqualTo(scene.Start.Value + scene.Duration.Value));
-            Assert.That(FrameProviderImpl.ToFrameCount(range.Duration, rate), Is.EqualTo(1));
+            Assert.That(ExportRange.FrameCount(scene, range, rate), Is.EqualTo(1));
         });
     }
 
@@ -70,7 +108,7 @@ public sealed class ExportRangeTests
         Assert.Multiple(() =>
         {
             Assert.That(range.Start, Is.EqualTo(frame));
-            Assert.That(FrameProviderImpl.ToFrameCount(range.Duration, rate), Is.EqualTo(200));
+            Assert.That(ExportRange.FrameCount(scene, range, rate), Is.EqualTo(200));
         });
     }
 
@@ -86,7 +124,7 @@ public sealed class ExportRangeTests
         {
             // Rounded at the export's 60 fps, the start would be its frame 199, half a scene frame early.
             Assert.That(range.Start, Is.EqualTo(MediaTime.FromFrames(100, rate)));
-            Assert.That(FrameProviderImpl.ToFrameCount(range.Duration, new Rational(60)), Is.EqualTo(400));
+            Assert.That(ExportRange.FrameCount(scene, range, new Rational(60)), Is.EqualTo(400));
         });
     }
 

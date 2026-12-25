@@ -452,12 +452,12 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
         bool videoEnabled = controller.IsVideoEnabled;
         bool audioEnabled = controller.IsAudioEnabled;
         VideoEncoderSettings videoSettings = controller.VideoSettings;
-        MediaTime duration = ExportRange.From(scene).Duration;
-        ProgressMax.Value = duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
+        TimeRange range = ExportRange.From(scene);
+        ProgressMax.Value = range.Duration.ToSeconds() * ((videoEnabled ? 1 : 0) + (audioEnabled ? 1 : 0));
 
         double frameRate = videoSettings.FrameRate.Value.ToDouble();
         if (!double.IsFinite(frameRate) || frameRate <= 0) frameRate = 30;
-        long totalFrames = videoEnabled ? FrameProviderImpl.ToFrameCount(duration, videoSettings.FrameRate.Value) : 0;
+        long totalFrames = videoEnabled ? ExportRange.FrameCount(scene, range, videoSettings.FrameRate.Value) : 0;
         _totalFrames = totalFrames;
         FrameProgressText.Value = $"0 / {totalFrames}";
 

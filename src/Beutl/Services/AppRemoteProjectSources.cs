@@ -527,7 +527,7 @@ internal sealed class AppRemoteProjectSources
         string outputPath = Path.Combine(directory, fileName);
         var entry = new ExportEntry(exportId, projectId, ownerAccount, scene, outputPath, fileName)
         {
-            TotalFrames = Math.Max(0, (int)ExportRange.From(scene).Duration.ToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero))
+            TotalFrames = (int)ExportRange.FrameCount(scene, ExportRange.From(scene), scene.GetFrameRate())
         };
         lock (_exportsGate)
         {
