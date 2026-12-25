@@ -2,12 +2,14 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.NUnit;
 using Avalonia.VisualTree;
+using Beutl.Audio;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.ElementPropertyTab.Views;
 using Beutl.Editor.Components.PropertyEditors;
 using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Components.PropertyEditors.Views;
+using Beutl.Editor.Components.SoundPannerProperties.ViewModels;
 using Beutl.Editor.PropertyEditors;
 using Beutl.Extensibility;
 using Beutl.Graphics;
@@ -15,6 +17,7 @@ using Beutl.Graphics.Effects;
 using Beutl.Graphics.Shapes;
 using Beutl.Graphics.Transformation;
 using Beutl.IO;
+using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
 using Beutl.Testing.Headless;
@@ -153,7 +156,7 @@ public sealed partial class ElementPanelTests
         ((SourceImage)panel.Elements[1].Objects[0]).Source.Value = sources[2];
         panel.Tab.MultipleElements.Value!.Refresh();
         HeadlessTestHelpers.Render(2);
-        Assert.That(PropertyFieldPanel.GetMixedText(panel.Field(((SourceImage)panel.Object).Source)), Is.EqualTo(Beutl.Language.Strings.PropertyPanel_Mixed));
+        Assert.That(PropertyFieldPanel.GetMixedText(panel.Field(((SourceImage)panel.Object).Source)), Is.EqualTo(Strings.PropertyPanel_Mixed));
 
         panel.Elements[0].AddObject(new RectShape());
         panel.Tab.MultipleElements.Value!.Refresh();
@@ -161,6 +164,14 @@ public sealed partial class ElementPanelTests
         Assert.That(panel.View.GetVisualDescendants().OfType<ObjectFieldsView>().Count(view => ((Control)view.Content!).IsEffectivelyVisible), Is.EqualTo(1));
 
         static string FilePath(string name) => Path.Combine(Path.GetTempPath(), name);
+    }
+
+    [AvaloniaTest]
+    public async Task A_search_finds_a_property_in_an_editor_of_several()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new SourceSound());
+        EngineObjectPropertyViewModel item = panel.Tab.Items[0];
+        Assert.That(item.FindRows(AudioStrings.Sound_SurroundPan), Is.EqualTo(new[] { item.Properties.OfType<SoundPannerViewModel>().Single() }));
     }
 
     private static T Read<T>(string path)

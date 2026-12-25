@@ -9,7 +9,9 @@ namespace Beutl.Editor.Components.PropertyEditors.Services;
 // type, the nearest base class, interfaces, and CoreObject; later-loaded extensions first.
 internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtension> extensions, INotificationService? notifications)
 {
-    internal sealed record ResolvedEditor(PropertyEditorRegistration Registration, INotificationService? Notifications);
+    // Properties are those the editor edits.
+    internal sealed record ResolvedEditor(
+        PropertyEditorRegistration Registration, INotificationService? Notifications, IReadOnlyList<IPropertyAdapter> Properties);
 
     private sealed class ExtensionIndex
     {
@@ -313,7 +315,7 @@ internal sealed class PropertyEditorResolver(IReadOnlyList<PropertyEditorExtensi
         IPropertyEditorContext? context = ExtensionGuard.Call(registration.Owner, notifications, () => registration.CreateContext(properties));
         if (context is null) return null;
 
-        s_registrations.AddOrUpdate(context, new(registration, notifications));
+        s_registrations.AddOrUpdate(context, new(registration, notifications, properties));
         if (context is PropertyEditorViewModel { Extension: null } viewModel)
             viewModel.Extension = registration.Owner;
 
