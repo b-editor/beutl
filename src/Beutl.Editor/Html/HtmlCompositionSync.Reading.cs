@@ -421,6 +421,8 @@ internal sealed partial class HtmlCompositionSync
             Dictionary<string, DirtyKinds> dirty = touched.Length == 0
                 ? new Dictionary<string, DirtyKinds>(StringComparer.Ordinal)
                 : FoldDirty(touched, FindFollowingElements(plan, tied));
+            // What an element that takes a clip over has of its own does, as it is still to be written.
+            AddTakeovers(placement, plan, tied, dirty);
 
             // With nothing remembered of the file there is nothing to compare the lanes with, and the page element may have been moved
             // since they were written, so an element that the scene has keeps the layer it was saved on.
@@ -494,7 +496,8 @@ internal sealed partial class HtmlCompositionSync
                     updated.Add(item.Role == HtmlElementRole.Page ? Path.GetFileNameWithoutExtension(path) : item.ClipId);
                 }
 
-                if (pending.HasFlag(DirtyKinds.Media) && item.Clip is { } held && RawChanged(placement, existing.Element, held, layerOnly: false))
+                if (comparesLayers && pending.HasFlag(DirtyKinds.Media) && item.Clip is { } held
+                    && RawChanged(placement, existing.Element, held, layerOnly: false))
                 {
                     // What a person is changing of the media is written first, and what the file says of it is read after that.
                     Defer(item.ClipId, existing.Element);
@@ -683,6 +686,7 @@ internal sealed partial class HtmlCompositionSync
                 placement.Followed = [.. matched.Select(element => element.Id.Value)];
             }
 
+            RememberPlaces(placement, plan, unsettled: dirty.Keys);
             RememberReading(placement);
         }
         finally
@@ -739,9 +743,10 @@ internal sealed partial class HtmlCompositionSync
     }
 
     // Which of two elements that stand for the same clip follows the file is not for the order of the scene to say, which is not the same
-    // each time the scene is read from its files. The one that followed the file last time goes on doing it. What is known only in
+    // each time the scene is read from its files. The one that followed the file first goes on doing it, also where undo brings it back
+    // beside a copy that has taken its clip over since, and then the one that did the last time. What is known only in
     // memory is gone when the scene is opened again, and then it is the one whose time is the file's (a copy that was moved or trimmed
-    // is not), and then the one that is named for the clip, and then the same one each time.
+    // is not), and then the one that is named for the clip, and then the first one on the timeline, and then the same one each time.
     private List<HtmlCompositionElements.TiedElement> InOrderOfFollowing(
         Placement placement, HtmlCompositionPlan plan, List<HtmlCompositionElements.TiedElement> tied)
     {
@@ -758,18 +763,31 @@ internal sealed partial class HtmlCompositionSync
 
         string pageName = Path.GetFileNameWithoutExtension(placement.Path);
         ILookup<string, HtmlPlannedElement> planned = plan.Elements.ToLookup(item => item.ClipId, StringComparer.Ordinal);
-        return
+        HtmlCompositionElements.TiedElement[] ordered =
         [
             .. tied
-                .OrderBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
+                .OrderBy(t => _followers.GetValueOrDefault((t.ClipId, t.Element.Id.Value))?.Order ?? int.MaxValue)
+                .ThenBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
                 .ThenBy(t => AgreesWithFile(t, planned) ? 0 : 1)
                 .ThenBy(t => IsNamedForClip(t, pageName) ? 0 : 1)
+                .ThenBy(t => t.Element.Start.Value.Flicks)
                 .ThenBy(t => t.Element.Id.Value),
         ];
+
+        // Each piece of a video has a sound of its own, and the one that follows the file is the one of the picture that does.
+        var pictures = new Dictionary<string, MediaTime>(StringComparer.Ordinal);
+        foreach (HtmlCompositionElements.TiedElement t in ordered.Where(t => t.Content != HtmlElementContent.Sound))
+        {
+            pictures.TryAdd(t.ClipId, t.Element.Start.Value);
+        }
+
+        bool IsOfAnotherPiece(HtmlCompositionElements.TiedElement t)
+            => t.Content == HtmlElementContent.Sound
+               && pictures.TryGetValue(t.ClipId, out MediaTime start) && !SameTime(t.Element.Start.Value, start);
+        return [.. ordered.OrderBy(t => IsOfAnotherPiece(t) ? 1 : 0)];
     }
 
-    // Whether the element is where the file puts its clip: it starts there, and lasts as long as the file says (a length that is only a
-    // guess says nothing, and any length agrees with it). The page element is the person's once it is made, and its time says nothing.
+    // Whether the element is where the file puts its clip. The page element is the person's once it is made, and its time says nothing.
     private static bool AgreesWithFile(HtmlCompositionElements.TiedElement tied, ILookup<string, HtmlPlannedElement> planned)
     {
         if (tied.Content == HtmlElementContent.Page)
@@ -778,9 +796,7 @@ internal sealed partial class HtmlCompositionSync
         }
 
         HtmlPlannedElement? item = planned[tied.ClipId].FirstOrDefault(i => Fits(tied, i));
-        return item is not null
-            && SameTime(tied.Element.Start.Value, item.Start)
-            && (item.LengthIsGuess || SameTime(tied.Element.Length.Value, item.Length));
+        return item is not null && IsAt(tied.Element, item);
     }
 
     // What the scene remembers an element of a clip by: the id of the clip, and for a sound one of its own, so that the sound of a video

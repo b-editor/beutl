@@ -258,6 +258,33 @@ internal static class HtmlCompositionWriter
         patches.ReplaceInValue(style, style.ValueStart + last, style.ValueStart + last, addition);
     }
 
+    /// <summary>Reads the start tag of each clip, by the id of the clip.</summary>
+    public static Dictionary<string, string> ReadTags(string html)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        HtmlDocument document = HtmlDocument.Parse(html);
+        return FindClipElements(document, HtmlCompositionReader.FindRoot(document))
+            .ToDictionary(clip => clip.Key, clip => html[clip.Value.Start..clip.Value.StartTagEnd], StringComparer.Ordinal);
+    }
+
+    /// <summary>Gives clips other start tags, by the ids of the clips.</summary>
+    public static string ReplaceTags(string html, IReadOnlyDictionary<string, string> tags)
+    {
+        ArgumentNullException.ThrowIfNull(html);
+        ArgumentNullException.ThrowIfNull(tags);
+        HtmlDocument document = HtmlDocument.Parse(html);
+        var patches = new PatchSet(html);
+        foreach ((string id, HtmlElement element) in FindClipElements(document, HtmlCompositionReader.FindRoot(document)))
+        {
+            if (tags.TryGetValue(id, out string? tag))
+            {
+                patches.Replace(element.Start, element.StartTagEnd, tag);
+            }
+        }
+
+        return patches.Apply();
+    }
+
     private static Dictionary<string, HtmlElement> FindClipElements(HtmlDocument document, HtmlElement? root)
     {
         var elements = new Dictionary<string, HtmlElement>(StringComparer.Ordinal);
