@@ -48,7 +48,7 @@ internal abstract partial class VectorValues
         if (string.IsNullOrWhiteSpace(text)) return null;
 
         bool isDecimalComma = CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator == ",";
-        text = isDecimalComma ? text.Trim() : ThousandsComma().Replace(text.Trim(), "$1");
+        text = isDecimalComma ? text.Trim() : Thousands().Replace(text.Trim(), number => number.Value.Replace(",", ""));
         string[] parts = (isDecimalComma ? ListWithDecimalCommas() : List()).Split(text);
         if (parts.Length > 1 && !(isDecimalComma && isNumber(text)))
             return AreNumbers(parts) ? parts : null;
@@ -69,10 +69,10 @@ internal abstract partial class VectorValues
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
 
-    // One digit before the comma, as in "1,920", or a zero after it, as in "10,000". Anything else, such as "640,360", is more
-    // likely a place or a size than hundreds of thousands.
-    [GeneratedRegex(@"(?<![\d.,])(\d|\d{2,3}(?=,0)),(?=\d{3}(?!\d|,\d))")]
-    private static partial Regex ThousandsComma();
+    // One number with commas after its thousands: with one digit before the only one, as in "1,920", or with a zero after one, as
+    // in "10,000". Anything else, such as "640,360", is more likely a place or a size than hundreds of thousands.
+    [GeneratedRegex(@"(?<![\d.,])(?:\d,\d{3}|\d{1,3}(?:,\d{3})*,0\d{2}(?:,\d{3})*)(?!\d|,\d)")]
+    private static partial Regex Thousands();
 
     // The component that the first of several numbers goes to.
     protected static int FirstOf(int index) => Math.Max(index, 0);
@@ -91,14 +91,14 @@ internal abstract partial class VectorValues
 
     protected const int PointComponents = 0b11;
 
-    // Gives the components that a longer list has filled what they had before it. Returns those that change, by their bits.
-    protected static int TakeBack<T>(T[] values, T[] before)
+    // Gives the components that a list has filled what they had before it. Returns those that change, by their bits.
+    protected static int TakeBack<T>(T[] values, T[] before, int filled)
         where T : INumber<T>
     {
         int changed = 0;
         for (int i = 0; i < values.Length; i++)
         {
-            if (values[i] == before[i]) continue;
+            if ((filled & (1 << i)) == 0 || values[i] == before[i]) continue;
 
             values[i] = before[i];
             changed |= 1 << i;
@@ -150,9 +150,9 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     private readonly TElement[] _values;
     private readonly TElement[] _oldValues;
     private bool _hasUnderlyingComponentEdit;
-    // The values before a list in the box being edited went on into others, which get them back when the text becomes a shorter
-    // list or one number, as every key that is typed edits them.
-    private TElement[]? _beforeList;
+    // The values before a list in the box being edited went on into others, and the components that the last one filled. These get
+    // their value back when the text becomes a shorter list or one number, as every key that is typed edits them.
+    private (TElement[] Before, int Filled)? _list;
 
     // createEventArgs builds the event's tuple from the new and the old values.
     public NumberVectorValues(
@@ -221,7 +221,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     public override void Snapshot()
     {
         _hasUnderlyingComponentEdit = false;
-        _beforeList = null;
+        _list = null;
         _values.CopyTo(_oldValues, 0);
     }
 
@@ -229,7 +229,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     {
         bool editedUnderlyingComponent = _hasUnderlyingComponentEdit;
         _hasUnderlyingComponentEdit = false;
-        _beforeList = null;
+        _list = null;
         for (int i = 0; i < _values.Length; i++)
         {
             if (editedUnderlyingComponent || _editor.HasUnconfirmedEdit || _values[i] != _oldValues[i])
@@ -251,17 +251,20 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
     {
         TElement[]? focused = ReadFocusedValues?.Invoke();
         TElement[] newValues = [.. focused ?? _values];
-        _beforeList ??= [.. newValues];
-        int edited = TakeBack(newValues, _beforeList);
+        (TElement[] before, int filled) = _list ?? ([.. newValues], 0);
+        int edited = TakeBack(newValues, before, filled);
+        filled = 0;
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
             if (component >= newValues.Length || !NumberEditorHelper.TryParse(number, out TElement? value) || value is null) break;
 
             newValues[component] = value;
-            edited |= 1 << component;
+            filled |= 1 << component;
         }
 
+        _list = (before, filled);
+        edited |= filled;
         TElement[] oldValues = [.. _values];
         if (focused is null)
         {
@@ -281,7 +284,7 @@ internal sealed class NumberVectorValues<TElement> : VectorValues
             return;
         }
 
-        if (_beforeList is not null && !_editor.IsUniformValue && IsNumber(newText))
+        if (_list is not null && !_editor.IsUniformValue && IsNumber(newText))
         {
             EditSeveral(index, [newText!]);
             return;
@@ -422,7 +425,7 @@ internal sealed class RelativeVectorValues : VectorValues
     private RelativeUnit _unit;
     private RelativeUnit _oldUnit;
     // As in NumberVectorValues.
-    private float[]? _beforeList;
+    private (float[] Before, int Filled)? _list;
 
     // createEventArgs builds the event's value from the new values and unit and the old ones.
     public RelativeVectorValues(
@@ -503,14 +506,14 @@ internal sealed class RelativeVectorValues : VectorValues
 
     public override void Snapshot()
     {
-        _beforeList = null;
+        _list = null;
         _values.CopyTo(_oldValues, 0);
         _oldUnit = _unit;
     }
 
     public override void RaiseConfirmedIfChanged()
     {
-        _beforeList = null;
+        _list = null;
         bool changed = _editor.HasUnconfirmedEdit || _unit != _oldUnit;
         for (int i = 0; i < _values.Length && !changed; i++)
             changed = _values[i] != _oldValues[i];
@@ -544,8 +547,9 @@ internal sealed class RelativeVectorValues : VectorValues
         (float[] Values, RelativeUnit Unit)? focused = ReadFocusedValues?.Invoke();
         float[] newValues = [.. focused?.Values ?? _values];
         RelativeUnit unit = focused?.Unit ?? _unit;
-        _beforeList ??= [.. newValues];
-        int edited = TakeBack(newValues, _beforeList);
+        (float[] before, int filled) = _list ?? ([.. newValues], 0);
+        int edited = TakeBack(newValues, before, filled);
+        filled = 0;
         foreach ((int i, string number) in numbers.Index())
         {
             int component = FirstOf(index) + i;
@@ -553,9 +557,11 @@ internal sealed class RelativeVectorValues : VectorValues
 
             unit = partUnit;
             newValues[component] = value;
-            edited |= 1 << component;
+            filled |= 1 << component;
         }
 
+        _list = (before, filled);
+        edited |= filled;
         float[] oldValues = [.. _values];
         RelativeUnit oldUnit = _unit;
         if (focused is null)
@@ -578,7 +584,7 @@ internal sealed class RelativeVectorValues : VectorValues
             return;
         }
 
-        if (_beforeList is not null && !_editor.IsUniformValue && IsNumber(newText))
+        if (_list is not null && !_editor.IsUniformValue && IsNumber(newText))
         {
             EditSeveral(index, [newText!]);
             return;
