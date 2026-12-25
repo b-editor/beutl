@@ -5198,6 +5198,48 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((2d, 4d)));
     }
 
+    // Nothing says that the sound has followed the file with the picture: it is where the file puts the clip.
+    [Test]
+    public void The_sound_of_a_video_goes_on_following_the_file_after_opening_where_a_lock_keeps_its_picture_from_it()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        SaveAndReload();
+        sync = Follow();
+
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((0d, 4d), (3d, 4d))));
+    }
+
+    // The front sound starts where the back picture has been moved to, but it was the front picture's.
+    [Test]
+    public void The_sound_of_a_deleted_picture_is_not_taken_for_the_sound_of_a_piece_that_comes_to_play_at_its_time()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        _scene.RemoveChild(front[0]);
+        sync.Flush();
+        _scene.RemoveChild(back[1]);
+        sync.Flush();
+
+        back[0].Start.Value = MediaTime.Zero;
+        sync.Flush();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), Timing(0, 2), Timing(1, 2)));
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(back[0]), Is.EqualTo((1d, 2d)));
+            Assert.That((TimeOf(front[1]), OffsetOf(front[1])), Is.EqualTo(((0d, 2d), 1d)));
+        }
+    }
+
     // What the file says of such a sound is newer than the sound, which has not taken it.
     [Test]
     public void A_sound_that_a_lock_keeps_from_the_file_takes_nothing_over_when_its_picture_is_deleted([Values] bool isOpenedAgain)
