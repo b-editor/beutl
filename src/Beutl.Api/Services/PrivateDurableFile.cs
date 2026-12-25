@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Beutl.Api.Services;
 
-internal static class PrivateDurableFile
+internal static partial class PrivateDurableFile
 {
     public static bool IsFileLocked(string path)
     {
@@ -54,6 +54,17 @@ internal static class PrivateDurableFile
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MoveFileEx(string existingFileName, string newFileName, uint flags);
+
+    public static void MoveOverOpenFile(string temporary, string destination)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            File.Move(temporary, destination, overwrite: true);
+            return;
+        }
+
+        MoveOverOpenFileOnWindows(temporary, destination);
+    }
 
     /// <summary>
     /// Unix directory fsync closes the rename durability window. Windows has
