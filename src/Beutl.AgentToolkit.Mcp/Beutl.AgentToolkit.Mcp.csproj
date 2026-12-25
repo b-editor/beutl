@@ -42,7 +42,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(_CefWorkerOutput)"
           DestinationFolder="$(OutDir)"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
   <Target Name="CopyFFmpegWorkerForMcp" AfterTargets="Build">
@@ -54,7 +55,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(_FFmpegWorkerOutput)"
           DestinationFiles="@(_FFmpegWorkerOutput->'$(OutDir)FFmpegWorker\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
 </Project>

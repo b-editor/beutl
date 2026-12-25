@@ -26,7 +26,7 @@ Most projects under `tests/` are NUnit (+ Moq where needed); the exception is th
 
 `tests/Beutl.FFmpegWorker.Tests/` covers the GPL worker's direct in-process FFmpeg-calling types (e.g. `FFmpegEncodingController`). Because the worker is GPL-3.0 and MIT projects must not `ProjectReference` it, this project reaches those types by **source-linking** them (`<Compile Include>` under `BEUTL_FFMPEG_WORKER`) — never a `ProjectReference`. It is `IsPackable=false` (never distributed), and its native tests self-skip (`Assert.Ignore`) when the FFmpeg shared libraries are not available.
 
-CI's `other` suite, which runs `Beutl.FFmpegWorker.Tests` and `Beutl.FFmpegIpc.Tests`, installs the FFmpeg 8 shared libraries and sets `BEUTL_REQUIRE_FFMPEG=1`. `.github/scripts/ci_tests.py` then fails the suite when a test skips because FFmpeg is missing. It recognizes such a skip by its reason: "FFmpeg native…", "FFmpeg natives", "FFmpeg shared libraries" or "FFmpeg worker…", followed later by "unavailable", "not available" or "not present", as in "FFmpeg native libraries are not available.". Keep that wording for new FFmpeg-backed tests, and word other reasons, such as a missing encoder, differently. A test that starts the FFmpeg worker as a process, for example to encode through `FFmpegEncodingControllerProxy` or to generate a proxy, goes in `Beutl.FFmpegIpc.Tests`: it is the project that copies the worker into its output, and `Beutl.UnitTests` runs in a shard without FFmpeg.
+CI's `other` shard, which runs `Beutl.FFmpegWorker.Tests` and `Beutl.FFmpegIpc.Tests`, installs the FFmpeg 8 shared libraries and sets `BEUTL_REQUIRE_FFMPEG=1`. `.github/scripts/ci_tests.py` then fails the shard when a test skips because FFmpeg is missing. It recognizes such a skip by its reason: "FFmpeg native…", "FFmpeg natives", "FFmpeg shared libraries" or "FFmpeg worker…", followed later by "unavailable", "not available" or "not present", as in "FFmpeg native libraries are not available.". Keep that wording for new FFmpeg-backed tests, and word other reasons, such as a missing encoder, differently. A test that starts the FFmpeg worker as a process, for example to encode through `FFmpegEncodingControllerProxy` or to generate a proxy, goes in `Beutl.FFmpegIpc.Tests`: it is the project that copies the worker into its output, and `Beutl.UnitTests` runs in a shard without FFmpeg.
 
 `tests/Beutl.Html.Tests/` has two kinds of tests. Those of the worker's request filter, file serving, command line, download and launcher links, and of the host library, run anywhere. Those that draw real pages start `Beutl.CefWorker` and need CEF: they run when CEF is installed (the folder `BEUTL_CEF_DIR` names, or the one the app installs it in) and skip otherwise with the reason "The HTML renderer's CEF is not installed on this machine". That wording is unlike the FFmpeg skips on purpose, so that `BEUTL_REQUIRE_FFMPEG` does not take it for a missing FFmpeg. CI does not install CEF, so those tests are skipped there; run them locally with `BEUTL_CEF_DIR=<folder> dotnet test tests/Beutl.Html.Tests`. A job that does install CEF can set `BEUTL_REQUIRE_CEF=1`, which turns that skip into a failure. The explicit `CefInstallFromServerTests` installs the pinned build from the real server for such a job (`BEUTL_CEF_INSTALL_HOME` names the folder). The tests that draw an HTML clip in a scene (`HtmlClipCefTests`, `HtmlClipReviewTests`, `HtmlSharedTextureTests`) also need a GPU, through `tests/TestGpu.cs`, and check for CEF first, so a job without CEF skips them with the CEF reason. What the clip does with a page, a failing page and variables is tested without CEF in `tests/Beutl.UnitTests/Engine/Html/`, with a fake browser (`FakeHtmlPageProvider`) that draws a picture whose red channel says the time; the frames that are textures of the GPU (macOS: `HtmlTextureFrameTests`, with IOSurfaces that the test makes) are tested there as well, and `HtmlSharedTextureTests` checks against real CEF (on macOS and Windows, where the worker hands textures over) that such a frame draws the pixels of the same frame from memory and that a texture that fails falls back to pixels; `tests/Beutl.AgentToolkit.Tests/Rendering/HtmlClipStillTests.cs` covers what a render tells an agent about a failed page.
 
@@ -34,7 +34,7 @@ CI's `other` suite, which runs `Beutl.FFmpegWorker.Tests` and `Beutl.FFmpegIpc.T
 
 GPU-backed tests go through `tests/TestGpu.cs`, which each GPU test project links. A test calls `TestGpu.RequireAnyDevice()` when any Vulkan device will do, SwiftShader included; `VulkanTestEnvironment.EnsureAvailable()` and `GpuTestEnvironment.EnsureAvailable()` call it. Without a device the test skips with a reason that starts with "No GPU device:". An expectation that holds only on a hardware GPU calls `TestGpu.RequireHardwareGpu(...)` instead, which skips on SwiftShader or another CPU implementation with a reason that starts with "Needs a hardware GPU:". CI's test shards and its Linux ARM64 job provide SwiftShader and set `BEUTL_REQUIRE_GPU=1`, so `ci_tests.py` fails them when a test skipped with "No GPU device:". Hardware-only skips do not fail them: no CI job has a hardware GPU. Only `ci_tests.py` reads `BEUTL_REQUIRE_GPU`; a plain `dotnet test` reports the skips and passes.
 
-For each shard and assembly, `ci_tests.py` prints how many tests were not executed, grouped by reason, to the log and to the job summary. `--check-results <directory>` does the same for the TRX files of `dotnet test` runs that did not go through the script, and like a shard it fails a run that found no tests. Skips for a reason other than a capability the job declares are only counted.
+For each test host, `ci_tests.py` prints how many tests were not executed, grouped by reason, to the log and to the job summary. `--check-results <directory>` does the same for the TRX files of `dotnet test` runs that did not go through the script, and like a shard it fails a run that found no tests. Skips for a reason other than a capability the job declares are only counted.
 
 `samples/PackageSample` is a sample app, not a test harness.
 
@@ -46,10 +46,8 @@ and its `GpuTestEnvironment` twin read `VulkanValidationErrorLog.Shared` before 
 render-thread invocation and fail the test that reported an error, so API misuse the driver is not required
 to diagnose — a nested render pass instance, a handle from another device — cannot pass as green.
 
-CI builds the solution once and shares its binaries with parallel test jobs in `.github/workflows/dotnet.yml`.
-The unit and headless UI suites use exhaustive, disjoint filters in `.github/scripts/ci_tests.py`; a catch-all
-shard covers new namespaces. Every `Beutl.UnitTests` and `Beutl.Graphics3DTests` test also runs in a separate
-Vulkan validation job with the layer installed. Neither pass filters by category: a category has to be
+Every `Beutl.UnitTests` and `Beutl.Graphics3DTests` test runs twice in CI: once normally, and once in a
+validation shard with the layer installed. Neither pass filters by category: a category has to be
 remembered, and a GPU test that forgets one is exactly the test the gate would then not cover. Locally:
 
 ```bash
@@ -134,6 +132,25 @@ Update mode fails instead of writing a picture when more than 0.5% of its pixels
 1.0, since clipping hides lighting changes; lower the scene's light intensities first. A pull request
 that changes a picture on purpose commits the regenerated PNG and shows the before and after pictures
 in the description.
+
+## CI shards
+
+CI builds the solution once and shares its binaries with parallel test shards in `.github/workflows/dotnet.yml`. Each
+shard is one runner, and `.github/scripts/ci_tests.py` starts four test hosts on it. A host gets a share of one test
+assembly; the assemblies without shards of their own run whole in `other`. The shares take about equally long, by the
+measured seconds in `.github/scripts/test_seconds.json`. Every test belongs to exactly one host, also a new one that the
+file does not list, so the file only has to be renewed when the shards have become uneven. Take two or three runs, the
+newest last, because some runners are half as fast again as others:
+
+```bash
+gh run download <run id> --pattern 'TestDiagnostics-*' --dir <directory>    # for each run
+python3 .github/scripts/ci_tests.py --measure <directory> <directory>
+```
+
+`FAMILIES` in `ci_tests.py` says how many runners an assembly gets; the workflow takes its jobs from there.
+
+A test therefore shares its machine with three other test processes. It must not use a fixed port or a fixed path that it
+writes to, and it has to wait for what it needs instead of for a time in which that usually happens.
 
 ## NUnit conventions
 

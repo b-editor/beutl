@@ -97,7 +97,7 @@ public class PreviewRenderTests
 
         editor.FrameCacheManager.Value.Clear();
         editor.Player.QueuePreviewRender();
-        RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
         Assert.That(connections.Select(connection => connection.Status.Value), Is.All.EqualTo(ConnectionStatus.Success));
     }

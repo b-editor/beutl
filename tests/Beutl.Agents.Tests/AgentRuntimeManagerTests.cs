@@ -391,13 +391,16 @@ public sealed class AgentRuntimeManagerTests
             Assert.That((bridge.Closed.Count, runtime.GetPredictedMessage(thread.Id)), Is.EqualTo((1, "After two")));
 
             // Another session would end the commands that this one has in the background.
-            void Work(params AgentBackgroundCall[] running)
-                => bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
-            Work(new AgentBackgroundCall(previous, "render"));
+            Task WorkAsync(params AgentBackgroundCall[] running)
+            {
+                bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+                return SettleAsync();
+            }
+            await WorkAsync(new AgentBackgroundCall(previous, "render"));
             runtime.PredictsNextMessages = true;
             await RunTurnAsync(runtime, project, thread.Id, provider, "three", []);
             Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.False);
-            Work();
+            await WorkAsync();
             await RunTurnAsync(runtime, project, thread.Id, provider, "four", []);
             Assert.That(bridge.LastOpen!.PredictsNextMessage, Is.True);
 
@@ -448,13 +451,17 @@ public sealed class AgentRuntimeManagerTests
             Assert.That(bridge.LastOpen!.ExternalSessionId, Is.EqualTo("saved-id"));
 
             // Another session would end the commands that this one has in the background.
-            void Work(params AgentBackgroundCall[] running)
-                => bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
-            Work(new AgentBackgroundCall(Guid.NewGuid(), "render"));
+            Task WorkAsync(params AgentBackgroundCall[] running)
+            {
+                bridge.Emit(new AgentBackgroundWorkChanged(thread.Id, null, DateTimeOffset.UtcNow, running, WaitsForTurn: false));
+                // What is recorded goes the way of the events, after those that came before it.
+                return runtime.RecordNoticeAsync(project, new AgentErrorNotice(thread.Id, null, DateTimeOffset.UtcNow, "Settled"));
+            }
+            await WorkAsync(new AgentBackgroundCall(Guid.NewGuid(), "render"));
             Write("CLAUDE.md", "@AGENTS.md");
             await RunTurnAsync(runtime, project, thread.Id, provider, "four", []);
             Assert.That(bridge.Closed, Has.Count.EqualTo(1));
-            Work();
+            await WorkAsync();
             await RunTurnAsync(runtime, project, thread.Id, provider, "five", []);
             Assert.That(bridge.Closed, Has.Count.EqualTo(2));
             await RunTurnAsync(runtime, project, thread.Id, provider, "six", []);

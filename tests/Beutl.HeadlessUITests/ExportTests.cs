@@ -201,6 +201,19 @@ public class ExportTests
         Assert.That(clearing.Exception, Is.Null);
     }
 
+    // The clearing takes the open tabs first, so one of them can close before its turn comes.
+    [AvaloniaTest]
+    public async Task Clearing_the_caches_for_an_export_passes_over_an_editor_that_has_closed()
+    {
+        await TestReset.ResetShellAsync();
+        EditViewModel editor = await OpenEditorWithRectangle("export-cache-closed");
+        using var output = new OutputViewModel(editor);
+
+        editor.Renderer.Value.Dispose();
+
+        Assert.DoesNotThrow(output.ClearEditViewModelCaches);
+    }
+
     [AvaloniaTest]
     public async Task OutputViewModel_constructs_with_sane_defaults()
     {

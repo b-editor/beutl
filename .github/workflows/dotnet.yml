@@ -16,6 +16,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The compiler and the test hosts live for minutes. Collecting profiles for better machine code took a quarter of a
+  # full build, and they end before it pays off.
+  DOTNET_TieredPGO: "0"
+  # A fetch that stalls ends after half a minute, and the checkout tries again. Without this it hung for up to 13 minutes.
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   compile:
     permissions:
@@ -24,8 +32,22 @@ jobs:
     timeout-minutes: 10
     outputs:
       dotnet-version: ${{ steps.dotnet-sdk.outputs.version }}
+      shards: ${{ steps.shards.outputs.matrix }}
 
     steps:
+      # The packages are the largest part of this job, so unpacking them begins before anything else does.
+      # The newest cache of main serves: dotnet restore gets the packages that it lacks from nuget.org.
+      - name: Restore NuGet packages
+        id: nuget-cache
+        background: true
+        if: github.ref != 'refs/heads/main'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: dotnet-nuget-v2-${{ runner.os }}-
+          restore-keys: |
+            dotnet-nuget-v2-${{ runner.os }}-
+
       # Some runner images have little free disk space; others have over 80 GB.
       # Keep the low-disk safeguard without spending minutes deleting unused tools
       # when the runner already has enough room for restore, build and its archive.
@@ -53,39 +75,74 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Resolve .NET SDK version
+        id: dotnet-sdk
+        run: echo "version=$(dotnet --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Plan the test shards
+        id: shards
+        run: echo "matrix=$(python3 .github/scripts/ci_tests.py --matrix)" >> "$GITHUB_OUTPUT"
+
+      # These checks need nothing from the build, so they run beside it. The job waits for them at its end.
       - name: Verify bundled libSkiaSharp
+        id: verify-skia
+        background: true
         run: |
           python3 -m unittest discover -s native/SkiaSharp -p 'test_*.py'
           python3 native/SkiaSharp/verify.py
 
       - name: Verify the CEF sandbox helpers
+        id: verify-cef
+        background: true
         run: |
           python3 -m unittest discover -s native/cef-host -p 'test_*.py'
           python3 native/cef-host/verify.py
 
       - name: Test the build checks
+        id: build-checks
+        background: true
         run: python3 -m unittest discover -s build -p 'test_*.py'
 
-      - name: Resolve .NET SDK version
-        id: dotnet-sdk
-        run: echo "version=$(dotnet --version)" >> "$GITHUB_OUTPUT"
-
       - name: Verify test sharding
+        id: verify-sharding
+        background: true
         run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       # A pin outside the branch .gitmodules declares stays fetchable only while another branch holds
       # it, and `git submodule update --remote` or Dependabot would replace it with that branch's head.
       - name: Verify submodule pins are on their declared branches
+        id: verify-submodules
+        background: true
         run: python3 .github/scripts/check_submodules.py
 
-      - name: Restore NuGet cache
-        id: nuget-cache
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: ~/.nuget/packages
-          key: dotnet-nuget-v1-${{ runner.os }}-${{ steps.dotnet-sdk.outputs.version }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', '!**/obj/**', '!**/bin/**') }}
-          restore-keys: |
-            dotnet-nuget-v1-${{ runner.os }}-${{ steps.dotnet-sdk.outputs.version }}-
+      # The shards measure the coverage with it. Its version is that of the collector of local test runs.
+      - name: Get coverlet
+        id: coverlet
+        background: true
+        run: |
+          version=$(python3 -c 'import xml.etree.ElementTree as ET; print(next(p.attrib["Version"] for p in ET.parse("Directory.Packages.props").iter("PackageVersion") if p.attrib.get("Include") == "coverlet.collector"))')
+          dotnet tool install coverlet.console --version "$version" --tool-path "$RUNNER_TEMP/tools"
+          mkdir -p .ci-tools
+          cp -a "$RUNNER_TEMP"/tools/.store/coverlet.console/*/coverlet.console/*/tools/net10.0/any .ci-tools/coverlet
+
+      # For the validation shards. Here a slow mirror holds up nothing for as long as the build takes.
+      - name: Get the Vulkan validation layers
+        id: validation-layers
+        background: true
+        run: |
+          # Some ubuntu-26.04 runners start with no Ubuntu apt sources (#5517).
+          sudo python3 .github/scripts/repair_apt_sources.py
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            apt_sources=$(mktemp -d)
+            trap "rm -rf $apt_sources" EXIT
+            ln -s /etc/apt/sources.list.d/ubuntu.sources "$apt_sources/ubuntu.sources"
+            sudo apt-get update -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$apt_sources"
+          else
+            sudo apt-get update -o Dir::Etc::sourceparts=-
+          fi
+          mkdir -p .ci-tools
+          cd .ci-tools
+          apt-get download vulkan-validationlayers
 
       - name: Restore .NET build cache
         id: build-cache
@@ -144,13 +201,20 @@ jobs:
             done < <(git diff --name-only -z --diff-filter=ACMRTUXB "$CACHED_SHA" HEAD --)
           fi
 
-      # The shards run the Linux binaries only. windows-publish still compiles the
-      # Windows target, so the test build does not need it too.
-      - name: Restore dependencies
-        run: dotnet restore Beutl.slnx -p:BeutlWindowsTargets=false
+      # main takes only its own cache: with those of older versions it would grow with every update.
+      - name: Restore NuGet packages on main
+        id: nuget-cache-main
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: dotnet-nuget-v2-${{ runner.os }}-${{ steps.dotnet-sdk.outputs.version }}-${{ hashFiles('Directory.Packages.props') }}
 
-      - name: Check third-party notices for shipped packages
-        run: python3 build/check_third_party_notices.py
+      - name: Wait for the NuGet packages
+        wait: nuget-cache
+
+      - name: Restore dependencies
+        run: dotnet restore Beutl.slnx -p:BeutlTestBuild=true
 
       - name: Setup Node.js for the agent bridge build
         uses: actions/setup-node@v7.2.0
@@ -159,9 +223,11 @@ jobs:
           package-manager-cache: false
 
       - name: Build
-        run: dotnet build Beutl.slnx --no-restore -p:BeutlWindowsTargets=false
+        run: dotnet build Beutl.slnx --no-restore -p:BeutlTestBuild=true
 
       - name: Save .NET build cache
+        id: save-build-cache
+        background: true
         if: steps.build-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
@@ -172,30 +238,48 @@ jobs:
             src/Beutl.Agents.NodeBridge/dist
           key: dotnet-obj-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.dotnet-sdk.outputs.version }}-${{ hashFiles('global.json') }}-${{ github.sha }}
 
-      - name: Save NuGet cache
-        if: steps.nuget-cache.outputs.cache-hit != 'true'
+      # Only main saves the packages. A copy for every pull request, of 4 GB each, pushed the build
+      # caches of main out of the 10 GB that the repository has.
+      - name: Leave out the packed packages
+        if: github.ref == 'refs/heads/main' && steps.nuget-cache-main.outputs.cache-hit != 'true'
+        # NuGet does not read them again once they are unpacked, and they are more than half of the cache.
+        run: find ~/.nuget/packages -name '*.nupkg' -delete
+
+      - name: Save NuGet packages
+        id: save-nuget-cache
+        background: true
+        if: github.ref == 'refs/heads/main' && steps.nuget-cache-main.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6.1.0
         with:
           path: ~/.nuget/packages
-          key: dotnet-nuget-v1-${{ runner.os }}-${{ steps.dotnet-sdk.outputs.version }}-${{ hashFiles('**/*.csproj', '**/*.props', '**/*.targets', 'global.json', '!**/obj/**', '!**/bin/**') }}
+          key: dotnet-nuget-v2-${{ runner.os }}-${{ steps.dotnet-sdk.outputs.version }}-${{ hashFiles('Directory.Packages.props') }}
+
+      - name: Wait for the tools of the shards
+        wait: [coverlet, validation-layers]
 
       # Each shard downloads only its test projects, including their copied worker and host-compatible
       # runtime assets. tar preserves executable bits; upload the already compressed files without ZIP.
+      # The build links equal files to each other, which the shards must get as files of their own:
+      # coverlet writes into some of them.
       - name: Archive test binaries
         shell: bash
         run: |
-          coverlet_version=$(python3 -c 'import xml.etree.ElementTree as ET; print(next(p.attrib["Version"] for p in ET.parse("Directory.Packages.props").iter("PackageVersion") if p.attrib.get("Include") == "coverlet.collector"))')
-          mkdir -p .ci-tools
-          cp -a "$HOME/.nuget/packages/coverlet.collector/$coverlet_version/build/net10.0" .ci-tools/coverlet
           runtime_graph="$DOTNET_ROOT/sdk/$(dotnet --version)/PortableRuntimeIdentifierGraph.json"
-          for group in unit ui graphics3d other other-ffmpeg; do
-            python3 .github/scripts/archive_ci.py list --group "$group" --rid linux-x64 \
-              --runtime-graph "$runtime_graph" \
-              | tar --null -T - -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/TestBinaries-$group.tar.zst"
+          pids=()
+          for group in unit ui graphics3d toolkit other; do
+            (
+              set -o pipefail
+              python3 .github/scripts/archive_ci.py --group "$group" --rid linux-x64 --runtime-graph "$runtime_graph" \
+                | tar --null -T - --hard-dereference -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/TestBinaries-$group.tar.zst"
+            ) &
+            pids+=($!)
           done
+          for pid in "${pids[@]}"; do wait "$pid"; done
           du -h "$RUNNER_TEMP"/TestBinaries-*.tar.zst
 
       - name: Share unit test binaries
+        id: share-unit
+        background: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-unit.tar.zst
@@ -204,6 +288,8 @@ jobs:
           retention-days: 1
 
       - name: Share UI test binaries
+        id: share-ui
+        background: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-ui.tar.zst
@@ -212,6 +298,8 @@ jobs:
           retention-days: 1
 
       - name: Share Graphics3D test binaries
+        id: share-graphics3d
+        background: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-graphics3d.tar.zst
@@ -219,7 +307,19 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Share agent toolkit test binaries
+        id: share-toolkit
+        background: true
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: ${{ runner.temp }}/TestBinaries-toolkit.tar.zst
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Share other test binaries
+        id: share-other
+        background: true
         uses: actions/upload-artifact@v7.0.2
         with:
           path: ${{ runner.temp }}/TestBinaries-other.tar.zst
@@ -227,38 +327,70 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Share FFmpeg test binaries
-        uses: actions/upload-artifact@v7.0.2
+      - name: Wait for the checks, the cache and the uploads
+        wait-all:
+
+  # Every test shard waits for the test build, so that leaves out what the tests do not need: the
+  # analyzers, which take a third of the compiler's time, and the Windows target. This job builds the
+  # solution as developers do.
+  full-build:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
         with:
-          path: ${{ runner.temp }}/TestBinaries-other-ffmpeg.tar.zst
-          archive: false
-          if-no-files-found: error
-          retention-days: 1
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Setup Node.js for the agent bridge build
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Restore dependencies
+        run: dotnet restore Beutl.slnx
+
+      - name: Check third-party notices for shipped packages
+        run: python3 build/check_third_party_notices.py
+
+      - name: Build
+        run: dotnet build Beutl.slnx --no-restore
 
   test:
     needs: compile
     permissions:
       contents: read
+    name: test (${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix:
-        suite: [unit-particles, unit-rendering, unit-audio, unit-engine-graphics, unit-engine, unit-git, unit-other, ui-a-c, ui-d-i, ui-j-pe, ui-player-s, ui-p-rest, ui-other, graphics3d-a, graphics3d-b, other, other-ffmpeg]
-        validation: [false]
-        # Every unit and Graphics3D test still runs both normally and under Vulkan
-        # validation. Namespace partitions are exhaustive, including untagged GPU
-        # tests; unrelated test assemblies run in the "other" catch-all suite, and
-        # FFmpeg-backed assemblies run in "other-ffmpeg".
-        include:
-          - suite: validation-core
-            validation: true
-          - suite: validation-rendering
-            validation: true
-          - suite: validation-graphics
-            validation: true
+      # .github/scripts/ci_tests.py plans the shards. Every unit and Graphics3D test runs both normally
+      # and under Vulkan validation, and the assemblies without shards of their own run in "other".
+      matrix: ${{ fromJSON(needs.compile.outputs.shards) }}
 
     steps:
+      # Takes seconds. One download in a thousand stalled for up to 12 minutes, so start such a one again.
+      - name: Download test binaries
+        id: test-binaries
+        background: true
+        timeout-minutes: 1
+        continue-on-error: true
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: TestBinaries-${{ matrix.binaries }}.tar.zst
+          path: ${{ runner.temp }}/test-binaries
+
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
@@ -269,50 +401,30 @@ jobs:
         with:
           dotnet-version: ${{ needs.compile.outputs.dotnet-version }}
 
-      - name: Select test binaries
-        id: test-binaries
-        env:
-          TEST_SUITE: ${{ matrix.suite }}
-        run: |
-          pattern=$(python3 .github/scripts/archive_ci.py pattern "$TEST_SUITE")
-          echo "pattern=$pattern" >> "$GITHUB_OUTPUT"
+      - name: Wait for the test binaries
+        wait: test-binaries
 
-      - name: Download test binaries
+      - name: Download test binaries again
+        if: steps.test-binaries.outcome != 'success'
         uses: actions/download-artifact@v8.0.2
         with:
-          pattern: ${{ steps.test-binaries.outputs.pattern }}
+          name: TestBinaries-${{ matrix.binaries }}.tar.zst
           path: ${{ runner.temp }}/test-binaries
-          merge-multiple: true
 
       - name: Extract test binaries
-        run: |
-          for archive in "$RUNNER_TEMP"/test-binaries/*.tar.zst; do
-            tar --zstd -xf "$archive"
-          done
+        run: tar --zstd -xf "$RUNNER_TEMP/test-binaries/TestBinaries-${{ matrix.binaries }}.tar.zst"
 
       - name: Install Vulkan validation layers
         if: matrix.validation
-        run: |
-          # Some ubuntu-26.04 runners start with no Ubuntu apt sources (#5517).
-          sudo python3 .github/scripts/repair_apt_sources.py
-          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
-            apt_sources=$(mktemp -d)
-            trap "rm -rf $apt_sources" EXIT
-            ln -s /etc/apt/sources.list.d/ubuntu.sources "$apt_sources/ubuntu.sources"
-            sudo apt-get update -o Dir::Etc::sourcelist=/dev/null -o Dir::Etc::sourceparts="$apt_sources"
-          else
-            sudo apt-get update -o Dir::Etc::sourceparts=-
-          fi
-          sudo apt-get install -y --no-install-recommends vulkan-validationlayers
+        run: sudo dpkg --install .ci-tools/vulkan-validationlayers_*.deb
 
-      # The "other-ffmpeg" suite holds the FFmpeg worker and IPC tests, which skip themselves
-      # without the FFmpeg 8 libraries. The remaining "other" assemblies may also probe FFmpeg,
-      # so both groups get the install. Use the BtbN build the app's own installer offers. It is
-      # pinned to a month-end autobuild because BtbN keeps those for about two years.
-      # BEUTL_REQUIRE_FFMPEG below makes ci_tests.py fail a suite if a test still skips because
-      # FFmpeg is missing, including a test that should have moved to "other-ffmpeg".
+      # The FFmpeg worker and IPC tests skip themselves without the FFmpeg 8 libraries, and the other
+      # assemblies of these shards may start the worker too. Use the BtbN build the app's own installer
+      # offers. It is pinned to a month-end autobuild because BtbN keeps those for about two years.
+      # BEUTL_REQUIRE_FFMPEG below makes ci_tests.py fail a shard if a test still skips because
+      # FFmpeg is missing.
       - name: Install FFmpeg 8
-        if: matrix.suite == 'other' || matrix.suite == 'other-ffmpeg'
+        if: matrix.ffmpeg
         env:
           FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n8.1.3-9-g29e619e767-linux64-gpl-shared-8.1.tar.xz
           # The same file through the API, which kept serving it while the download page above answered 504.
@@ -333,11 +445,11 @@ jobs:
           echo "LD_LIBRARY_PATH=$RUNNER_TEMP/ffmpeg/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
 
       - name: Test
-        run: python3 .github/scripts/ci_tests.py "$TEST_SUITE" ${{ matrix.validation && '--validation' || '' }}
+        run: python3 .github/scripts/ci_tests.py "$TEST_SUITE"
         env:
           TEST_SUITE: ${{ matrix.suite }}
           BEUTL_REQUIRE_GPU: "1"
-          BEUTL_REQUIRE_FFMPEG: ${{ (matrix.suite == 'other' || matrix.suite == 'other-ffmpeg') && '1' || '0' }}
+          BEUTL_REQUIRE_FFMPEG: ${{ matrix.ffmpeg && '1' || '0' }}
           BEUTL_VULKAN_VALIDATION: ${{ matrix.validation && '1' || '0' }}
 
       - name: Capture runner diagnostics after failure
@@ -353,7 +465,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: TestDiagnostics-${{ matrix.suite }}-${{ matrix.validation && 'validation' || 'coverage' }}
+          name: TestDiagnostics-${{ matrix.suite }}
           path: |
             TestResults/**/*.trx
             TestResults/**/Sequence_*.xml
@@ -367,9 +479,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: Coverage-${{ matrix.suite }}
-          path: |
-            TestResults/**/coverage.cobertura.xml
-            !TestResults/**/In/**
+          path: TestResults/**/coverage.cobertura.xml
           if-no-files-found: error
           retention-days: 1
 
@@ -379,7 +489,7 @@ jobs:
   # Finalize coverage only after the build and test results have passed this gate.
   build:
     if: always()
-    needs: [compile, test, linux-arm64-tests, macos-tests, mediafoundation-tests, sdk-package, windows-publish]
+    needs: [compile, full-build, test, linux-arm64-tests, macos-tests, mediafoundation-tests, webview2-tests, sdk-package, windows-publish]
     permissions:
       contents: read
       id-token: write
@@ -393,31 +503,36 @@ jobs:
           echo "$JOB_RESULTS" | jq -e 'length > 0 and all(.[]; .result == "success")'
 
       # Publish coverage for PRs and main, not the queue's temporary merge commits.
+      - name: Download coverage reports
+        id: coverage
+        background: true
+        if: github.event_name != 'merge_group'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: Coverage-*
+          path: ${{ runner.temp }}/coverage
+
       - name: Checkout
         if: github.event_name != 'merge_group'
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - name: Download coverage reports
-        if: github.event_name != 'merge_group'
-        uses: actions/download-artifact@v8.0.2
-        with:
-          pattern: Coverage-*
-          path: coverage-shards
+      - name: Wait for the coverage reports
+        wait: coverage
 
       - name: Resolve WebView2 coverage paths
         if: github.event_name != 'merge_group'
         run: |
           # Match the Windows shard's source directories to this Linux checkout.
-          find coverage-shards/Coverage-webview2 -name coverage.cobertura.xml -exec \
+          find "$RUNNER_TEMP/coverage/Coverage-webview2" -name coverage.cobertura.xml -exec \
             sed -i -E "s#<source>[A-Za-z]:/[^<]*/src/#<source>$GITHUB_WORKSPACE/src/#g" {} +
 
       - name: List coverage reports
         id: coverage-reports
         if: github.event_name != 'merge_group'
         run: |
-          files=$(find coverage-shards -name coverage.cobertura.xml | sort | paste -sd, -)
+          files=$(find "$RUNNER_TEMP/coverage" -name coverage.cobertura.xml | sort | paste -sd, -)
           if [ -z "$files" ]; then
             echo "::error::No coverage reports were downloaded."
             exit 1
@@ -442,7 +557,7 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
@@ -458,32 +573,30 @@ jobs:
 
       - name: Build
         run: |
-          dotnet build tests/Beutl.UnitTests/Beutl.UnitTests.csproj -f net11.0
-          dotnet build tests/Beutl.Graphics3DTests/Beutl.Graphics3DTests.csproj -f net11.0
+          dotnet build tests/Beutl.UnitTests/Beutl.UnitTests.csproj -f net11.0 -p:BeutlTestBuild=true
+          dotnet build tests/Beutl.Graphics3DTests/Beutl.Graphics3DTests.csproj -f net11.0 -p:BeutlTestBuild=true
 
       - name: Test native dependencies on Linux ARM64
-        timeout-minutes: 45
         run: |
           status=0
-          for project in Beutl.UnitTests Beutl.Graphics3DTests; do
-            dotnet test "tests/$project/$project.csproj" --no-build -f net11.0 --filter "$NATIVE_TEST_FILTER" \
-              --logger trx --results-directory TestResults/linux-arm64 \
-              --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini \
-              --blame-crash --blame-crash-dump-type mini || status=1
-          done
+          dotnet test tests/Beutl.UnitTests/Beutl.UnitTests.csproj --no-build -f net11.0 --filter "$NATIVE_TEST_FILTER" \
+            --logger trx --results-directory TestResults/linux-arm64 \
+            --blame-hang --blame-hang-timeout 5m --blame-hang-dump-type mini \
+            --blame-crash --blame-crash-dump-type mini || status=1
           # Counts the skips by reason. With the declaration below, a skip for want of a GPU fails the step.
           python3 .github/scripts/ci_tests.py --check-results TestResults/linux-arm64 || status=1
+          # The full Graphics3D suite, for Shaderc compilation and Vulkan rendering/resource checks.
+          python3 .github/scripts/ci_tests.py linux-arm64 \
+            --assembly tests/Beutl.Graphics3DTests/bin/Debug/net11.0/Beutl.Graphics3DTests.dll || status=1
           exit $status
         env:
           # Skia/FreeType rasterization, HarfBuzz shaping, bundled SwiftShader lifecycle and Assimp import.
-          # Keep the full Graphics3D suite for Shaderc compilation and Vulkan rendering/resource checks.
           NATIVE_TEST_FILTER: >-
             FullyQualifiedName~Beutl.UnitTests.Engine.Media.TextRasterizationTests.
             |FullyQualifiedName~Beutl.UnitTests.Engine.FormattedTextFallbackTests.MissingGlyphs_MatchExplicitUIRunsAndPreserveSelectedFont
             |FullyQualifiedName~Beutl.UnitTests.Engine.FormattedTextFallbackTests.CombiningSequence_WithoutStandaloneMark_KeepsTheSelectedFont
             |FullyQualifiedName~Beutl.UnitTests.Engine.Graphics.Backend.SwiftShaderLifetimeTests.
             |FullyQualifiedName~Beutl.UnitTests.Engine.Graphics3D.ModelImportTests.
-            |FullyQualifiedName~Beutl.Graphics3DTests.
           # Fail instead of skipping when the bundled ARM64 SwiftShader ICD does not load.
           BEUTL_REQUIRE_GPU: "1"
 
@@ -525,10 +638,16 @@ jobs:
           node-version: '24'
           package-manager-cache: false
 
+      # Together, so that the projects without a common reference compile side by side.
+      - name: Build
+        run: >-
+          dotnet build Beutl.slnx --configuration Release -graph -p:BeutlTestBuild=true
+          -t:"Tests\Beutl_HeadlessUITests;Tests\Beutl_UnitTests;Tests\Beutl_E2ETests;Tests\Beutl_Extensions_AVFoundation_Tests"
+
       - name: Test shortcut fonts and emoji on macOS
         run: >-
           dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj
-          --configuration Release -f net11.0
+          --configuration Release -f net11.0 --no-build
           --filter "FullyQualifiedName~UIFontResourceTests|FullyQualifiedName~CommandPaletteViewLayoutTests.Shortcut_font"
           --logger trx --results-directory TestResults/macos-fonts
 
@@ -549,21 +668,21 @@ jobs:
       - name: Test HDR swapchain resizing on macOS
         run: >-
           dotnet test tests/Beutl.UnitTests/Beutl.UnitTests.csproj
-          --configuration Release -f net11.0
+          --configuration Release -f net11.0 --no-build
           --filter FullyQualifiedName~VulkanSwapchainRendererTests.RebuildsAfterPresentsLeaveTheLayerAtTheSwapchainsSize
           --logger "console;verbosity=normal" --logger trx --results-directory TestResults/macos-hdr/swapchain
 
       - name: Test shared font configuration on macOS
         run: >-
           dotnet test tests/Beutl.E2ETests/Beutl.E2ETests.csproj
-          --configuration Release -f net11.0 --filter FullyQualifiedName~Controls.UiFontsTests
+          --configuration Release -f net11.0 --no-build --filter FullyQualifiedName~Controls.UiFontsTests
           --logger trx --results-directory TestResults/macos-fonts
 
       # The AVFoundation fixtures are [Platform("MacOSX")], so the Linux shards skip them.
       - name: Test AVFoundation on macOS
         run: >-
           dotnet test tests/Beutl.Extensions.AVFoundation.Tests/Beutl.Extensions.AVFoundation.Tests.csproj
-          --configuration Release -f net11.0
+          --configuration Release -f net11.0 --no-build
           --logger trx --results-directory TestResults/macos-avfoundation
           --blame-hang --blame-hang-timeout 2m --blame-hang-dump-type mini
           --blame-crash --blame-crash-dump-type mini
@@ -586,6 +705,9 @@ jobs:
       contents: read
     runs-on: windows-latest
     timeout-minutes: 15
+    env:
+      # Next to the checkout instead of on the slower system drive, where the build cannot link to the packages either.
+      NUGET_PACKAGES: ${{ github.workspace }}\..\nuget
 
     steps:
       - name: Checkout
@@ -602,7 +724,7 @@ jobs:
       - name: Test Media Foundation on Windows x64
         run: >-
           dotnet test tests/Beutl.Extensions.MediaFoundation.Tests/Beutl.Extensions.MediaFoundation.Tests.csproj
-          --configuration Release -f net11.0 -p:PlatformTarget=x64
+          --configuration Release -f net11.0 -p:PlatformTarget=x64 -p:BeutlTestBuild=true
           --logger trx --results-directory TestResults/mediafoundation
           --blame-hang --blame-hang-timeout 2m --blame-hang-dump-type mini
           --blame-crash --blame-crash-dump-type mini
@@ -616,6 +738,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  webview2-tests:
+    permissions:
+      contents: read
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # As in mediafoundation-tests.
+      NUGET_PACKAGES: ${{ github.workspace }}\..\nuget
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
       - name: Setup Node.js for the agent bridge build
         uses: actions/setup-node@v7.2.0
         with:
@@ -623,10 +766,15 @@ jobs:
           package-manager-cache: false
 
       # Match the Linux coverage build so both reports use the same lines and branches.
+      - name: Build
+        run: |
+          dotnet build tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj -f net11.0 -p:BeutlTestBuild=true
+          dotnet build tests/Beutl.RemoteControl.Tests/Beutl.RemoteControl.Tests.csproj -f net11.0 -p:BeutlTestBuild=true
+
       - name: Test new-tab referrers on WebView2
         run: >-
           dotnet test tests/Beutl.HeadlessUITests/Beutl.HeadlessUITests.csproj
-          --configuration Debug -f net11.0
+          --configuration Debug -f net11.0 --no-build
           --filter "FullyQualifiedName~BrowserNewTabReferrerTests|FullyQualifiedName~NativeBrowserFrameTests"
           --collect "XPlat Code Coverage" --results-directory TestResults/webview2
           -- "DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Include=[Beutl.Editor.Components]Beutl.Editor.Components.WebBrowserTab*"
@@ -641,7 +789,7 @@ jobs:
       - name: Test remote device storage and approval on Windows
         run: >-
           dotnet test tests/Beutl.RemoteControl.Tests/Beutl.RemoteControl.Tests.csproj
-          --configuration Debug -f net11.0
+          --configuration Debug -f net11.0 --no-build
           --filter "FullyQualifiedName~RemoteDeviceStoreTests|FullyQualifiedName~RemoteDesktopHostTests"
 
       - name: Save WebView2 coverage

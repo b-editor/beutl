@@ -15,6 +15,7 @@ using Beutl.Graphics3D.Meshes;
 using Beutl.Language;
 using Beutl.ProjectSystem;
 using Beutl.Utilities;
+using Beutl.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Reactive.Bindings;
 using Reactive.Bindings.Extensions;
@@ -1365,7 +1366,7 @@ public partial class PlayerViewModel
                     : Renderer3D.ComputeSelectionPivot(sceneResource.Objects, topmost);
 
                 return new RenderSelectionSnapshot(pivot, gizmoOrientation, items);
-            }, TimeSpan.FromSeconds(5));
+            }, PlayerView.RenderThreadWait);
 
             if (result is not null)
             {
@@ -1429,7 +1430,7 @@ public partial class PlayerViewModel
                 return Renderer3D.TryComputeWorldBounds(sceneResource.Objects, targetResources, out BoundingBox box)
                     ? box
                     : (BoundingBox?)null;
-            }, TimeSpan.FromSeconds(5));
+            }, PlayerView.RenderThreadWait);
 
             if (computed is { } result)
             {

@@ -18,6 +18,8 @@ public class ShaderMatrixUniformTests
     private const int Width = 200;
     private const int Height = 200;
 
+    private const int SquareSize = 96;
+
     // Chosen so the shifted rect stays fully inside the frame and no probe lands on an antialiased edge.
     private const int TranslationX = 60;
 
@@ -33,11 +35,14 @@ public class ShaderMatrixUniformTests
             using Bitmap unshifted = Render(identity);
             using Bitmap shifted = Render(translated);
 
-            (int dx, int dy, double error) = BestIntegerShift(unshifted, shifted, 96);
+            float[] unshiftedSamples = ReadSamples(unshifted);
+            float[] shiftedSamples = ReadSamples(shifted);
+            (int dx, int dy, double error) = BestIntegerShift(unshiftedSamples, shiftedSamples, 96);
             TestContext.WriteLine(
                 $"identity coverage={ImageMetrics.CountCoveredPixels(unshifted)} "
                 + $"shifted coverage={ImageMetrics.CountCoveredPixels(shifted)} "
-                + $"best shift=({dx},{dy}) error={error:F6} error@0={ShiftedMeanAbsoluteError(unshifted, shifted, 0, 0):F6}");
+                + $"best shift=({dx},{dy}) error={error:F6} "
+                + $"error@0={ShiftedMeanAbsoluteError(unshiftedSamples, shiftedSamples, 0, 0):F6}");
 
             Assert.Multiple(() =>
             {
@@ -104,21 +109,36 @@ public class ShaderMatrixUniformTests
         return target.Snapshot();
     }
 
+    // The search reads every row thousands of times, and Bitmap.GetRow asks Skia for the pixels at each call.
+    private static float[] ReadSamples(Bitmap bitmap)
+    {
+        var samples = new float[Width * Height * 4];
+        for (int y = 0; y < Height; y++)
+        {
+            ReadOnlySpan<Half> row = bitmap.GetRow<Half>(y);
+            for (int x = 0; x < Width * 4; x++)
+                samples[(y * Width * 4) + x] = (float)row[x];
+        }
+
+        return samples;
+    }
+
     /// <summary>
     /// Returns the integer shift within <paramref name="radius"/> that best aligns <paramref name="shifted"/>
     /// onto <paramref name="reference"/>, together with the mean absolute error at that shift.
     /// </summary>
-    private static (int Dx, int Dy, double Error) BestIntegerShift(Bitmap reference, Bitmap shifted, int radius)
+    private static (int Dx, int Dy, double Error) BestIntegerShift(float[] reference, float[] shifted, int radius)
     {
         int bestDx = 0;
         int bestDy = 0;
         double bestError = double.PositiveInfinity;
 
-        for (int dy = -radius; dy <= radius; dy++)
+        // The small shifts first: once a good one is found, the others soon turn out to be worse.
+        foreach (int dy in Enumerable.Range(-radius, (2 * radius) + 1).OrderBy(Math.Abs))
         {
             for (int dx = -radius; dx <= radius; dx++)
             {
-                double error = ShiftedMeanAbsoluteError(reference, shifted, dx, dy);
+                double error = ShiftedMeanAbsoluteError(reference, shifted, dx, dy, bestError);
                 if (error < bestError)
                 {
                     bestError = error;
@@ -133,31 +153,37 @@ public class ShaderMatrixUniformTests
 
     // Every output pixel contributes, with out-of-frame reference samples read as transparent. Averaging over
     // the overlap instead would make a large shift with a near-empty overlap the cheapest match.
-    private static double ShiftedMeanAbsoluteError(Bitmap reference, Bitmap shifted, int dx, int dy)
+    // An error above limit comes back as infinity, without the rest of the picture.
+    private static double ShiftedMeanAbsoluteError(
+        float[] reference, float[] shifted, int dx, int dy, double limit = double.PositiveInfinity)
     {
+        const double Samples = (double)Width * Height * 4;
         double sum = 0;
-        for (int y = 0; y < Height; y++)
+        for (int row = 0; row < Height; row++)
         {
+            if (sum > limit * Samples)
+                return double.PositiveInfinity;
+
+            // From the middle of the drawn square, where a wrong shift shows at once.
+            int y = (row + (SquareSize / 2)) % Height;
             int sourceY = y - dy;
             bool rowInRange = sourceY >= 0 && sourceY < Height;
-            ReadOnlySpan<ushort> referenceRow = rowInRange ? reference.GetRow<ushort>(sourceY) : default;
-            ReadOnlySpan<ushort> shiftedRow = shifted.GetRow<ushort>(y);
+            int referenceRow = sourceY * Width * 4;
+            int shiftedRow = y * Width * 4;
             for (int x = 0; x < Width; x++)
             {
                 int sourceX = x - dx;
                 bool inRange = rowInRange && sourceX >= 0 && sourceX < Width;
                 for (int channel = 0; channel < 4; channel++)
                 {
-                    float a = inRange
-                        ? (float)BitConverter.UInt16BitsToHalf(referenceRow[(sourceX * 4) + channel])
-                        : 0f;
-                    float b = (float)BitConverter.UInt16BitsToHalf(shiftedRow[(x * 4) + channel]);
+                    float a = inRange ? reference[referenceRow + (sourceX * 4) + channel] : 0f;
+                    float b = shifted[shiftedRow + (x * 4) + channel];
                     sum += Math.Abs(a - b);
                 }
             }
         }
 
-        return sum / ((double)Width * Height * 4);
+        return sum / Samples;
     }
 
     // Samples the upstream source through a float3x3 uniform. The bounds contract keeps the full frame so a
@@ -198,8 +224,8 @@ public class ShaderMatrixUniformTests
         {
             _geometry = new RectGeometry
             {
-                Width = { Value = 96 },
-                Height = { Value = 96 },
+                Width = { Value = SquareSize },
+                Height = { Value = SquareSize },
             };
             _geometryResource = _geometry.ToResource(CompositionContext.Default);
             _fillResource = new SolidColorBrush(new Color(255, 220, 120, 40))

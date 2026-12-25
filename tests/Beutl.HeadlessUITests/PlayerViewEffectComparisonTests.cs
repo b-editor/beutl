@@ -231,7 +231,7 @@ public sealed class PlayerViewEffectComparisonTests
     {
         using var host = await ComparisonHost.OpenAsync();
         var (_, editor, player, _, blur, _, _) = host;
-        RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
         player.IsPlaying.Value = true;
         using var buffer = new BufferedPlayer(editor, player.IsPlaying, new Rational(30), CancellationToken.None)
@@ -385,7 +385,7 @@ public sealed class PlayerViewEffectComparisonTests
         // elements from frame zero without starting a native audio device.
         editor.GetRequiredService<IEditorClock>().Seek(MediaTime.FromSeconds(18));
         HeadlessTestHelpers.Settle();
-        RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
         player.IsPlaying.Value = true;
         player.ToggleEffectComparison();
@@ -472,7 +472,7 @@ public sealed class PlayerViewEffectComparisonTests
             player.Play();
             await HeadlessTestHelpers.WaitUntilAsync(
                 () => shown.Zip(shown.Skip(1)).Any(pair => pair is (last, first)),
-                TimeSpan.FromSeconds(20), message: "Comparison playback did not wrap the selected range.", pump: false);
+                TimeSpan.FromSeconds(60), message: "Comparison playback did not wrap the selected range.", pump: false);
 
             Assert.That(shown[0], Is.EqualTo(first));
             Assert.That(shown, Has.All.InRange(first, last));

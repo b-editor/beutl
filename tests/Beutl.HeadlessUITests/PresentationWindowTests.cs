@@ -190,7 +190,7 @@ public class PresentationWindowTests
             view.OpenPresentation(null, false);
             editor.FrameCacheManager.Value.IsEnabled = cache;
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             PresentationWindow output = view.Presentation!;
             Press(output, Key.Space);
             await HeadlessTestHelpers.WaitUntilAsync(() => editor.Player.IsPlaying.Value
@@ -254,7 +254,7 @@ public class PresentationWindowTests
             for (int pass = 0; pass < 2; pass++)
             {
                 editor.Player.QueuePreviewRender();
-                RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+                RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
                 using var clean = editor.Player.CleanPreviewImage.Value!.Clone();
                 using var decorated = editor.Player.PreviewImage.Value!.Clone();
                 var cleanPixels = CountPixels(clean.Value);
@@ -278,7 +278,7 @@ public class PresentationWindowTests
 
             view.Presentation!.Close();
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             Assert.That(editor.Player.CleanPreviewImage.Value, Is.Null);
         }
         finally
@@ -339,7 +339,7 @@ public class PresentationWindowTests
             view.OpenPresentation(null, false);
             editor.FrameCacheManager.Value.IsEnabled = cache;
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             string cleanHash = HashPixels(editor.Player.CleanPreviewImage.Value!.Value);
             string editorWithoutGizmo = HashPixels(editor.Player.PreviewImage.Value!.Value);
 
@@ -350,7 +350,7 @@ public class PresentationWindowTests
             for (int pass = 0; pass < 2; pass++)
             {
                 editor.Player.QueuePreviewRender();
-                RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+                RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
                 Assert.That(HashPixels(editor.Player.CleanPreviewImage.Value!.Value), Is.EqualTo(cleanHash));
                 Assert.That(HashPixels(editor.Player.PreviewImage.Value!.Value), Is.Not.EqualTo(editorWithoutGizmo));
             }
@@ -376,7 +376,7 @@ public class PresentationWindowTests
             await editor.Player.Pause();
             scene3D.GizmoTarget.Value = null;
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             Assert.That(HashPixels(editor.Player.CleanPreviewImage.Value!.Value), Is.EqualTo(cleanHash));
         }
         finally

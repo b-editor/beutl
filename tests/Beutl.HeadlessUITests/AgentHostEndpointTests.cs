@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
@@ -254,16 +255,23 @@ public sealed class AgentHostEndpointTests
     public async Task Endpoint_binds_default_loopback_port_accepts_only_its_bearer_token_and_stops_cleanly()
     {
         await TestReset.ResetShellAsync();
-        if (!CanBindLoopbackPort(AgentHostEndpoint.DefaultPort))
-        {
-            Assert.Inconclusive($"Default port {AgentHostEndpoint.DefaultPort} is already in use.");
-        }
+        static AgentHostEndpoint Create() => new(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions));
 
-        var endpoint = new AgentHostEndpoint(new ProjectService(TestShell.Configuration.ViewConfig, TestShell.FontManager, TestShell.Notifications, TestShell.Sessions), new EditorService(new ExtensionProvider(TestShell.Configuration.ExtensionConfig), TestShell.MainViewModel.AppServices, TestShell.Sessions));
-
+        AgentHostEndpoint endpoint = Create();
         try
         {
             await endpoint.StartAsync();
+            // Another test process on this machine can hold the default port for a moment, and the endpoint then takes the next one.
+            var waited = Stopwatch.StartNew();
+            while (endpoint.EndpointUri!.Port != AgentHostEndpoint.DefaultPort)
+            {
+                await endpoint.StopAsync();
+                if (waited.Elapsed > TimeSpan.FromSeconds(10))
+                    Assert.Inconclusive($"Default port {AgentHostEndpoint.DefaultPort} is already in use.");
+                await Task.Delay(100);
+                endpoint = Create();
+                await endpoint.StartAsync();
+            }
 
             Assert.Multiple(() =>
             {

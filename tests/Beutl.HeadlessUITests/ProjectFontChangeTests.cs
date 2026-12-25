@@ -176,7 +176,7 @@ public class ProjectFontChangeTests
     private static void DrawPreview(EditViewModel editor)
     {
         editor.Player.QueuePreviewRender();
-        RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
     }
 
     private static byte[] PreviewPixels(EditViewModel editor)

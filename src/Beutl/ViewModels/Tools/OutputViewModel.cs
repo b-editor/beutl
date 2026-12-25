@@ -665,7 +665,14 @@ public sealed class OutputViewModel : IOutputContext, ISupportOutputPreset, IOut
             .ToArray());
         foreach (EditViewModel editViewModel in editors)
         {
-            editViewModel.Renderer.Value.ClearAllCaches();
+            try
+            {
+                editViewModel.Renderer.Value.ClearAllCaches();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Its tab was closed in the meantime, and its caches went with it.
+            }
         }
     }
 

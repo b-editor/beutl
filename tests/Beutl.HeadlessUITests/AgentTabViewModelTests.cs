@@ -1033,11 +1033,20 @@ public sealed class AgentTabViewModelTests
         await viewModel.PasteTextAsync("Pasted notes");
         string pasted = viewModel.Attachments.Single().Path;
         viewModel.Prompt = "Read the notes";
+        bool removed = false;
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            // The message waits for its thread from here. The disk can be quick enough for the send to go through at once.
+            if (args.PropertyName == nameof(viewModel.CanManage) && !viewModel.CanManage && !removed)
+            {
+                removed = true;
+                viewModel.Attachments.Single().Remove();
+            }
+        };
 
-        Task send = viewModel.SendAsync();
-        viewModel.Attachments.Single().Remove();
-        await send;
+        await viewModel.SendAsync();
 
+        Assert.That(removed, Is.True);
         Assert.That(File.Exists(pasted), Is.True);
     }
 

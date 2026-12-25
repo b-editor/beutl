@@ -372,7 +372,7 @@ public class FormattedTextFallbackTests
     [TestCase(2f)]
     public void TextObject_RendersFallbackEmojiIdenticallyWhenSplit(float scale)
     {
-        Dictionary<int, SKColor> Render(bool split)
+        List<(int, SKColor)> Render(bool split)
         {
             var block = new TextBlock
             {
@@ -402,8 +402,8 @@ public class FormattedTextFallbackTests
             return ColorPixels(raster.Bitmap!.SKBitmap);
         }
 
-        Dictionary<int, SKColor> grouped = Render(false);
-        Dictionary<int, SKColor> split = Render(true);
+        List<(int, SKColor)> grouped = Render(false);
+        List<(int, SKColor)> split = Render(true);
         Assert.Multiple(() =>
         {
             Assert.That(grouped.Count, Is.GreaterThan(100));
@@ -539,15 +539,17 @@ public class FormattedTextFallbackTests
         return bounds;
     }
 
-    private static Dictionary<int, SKColor> ColorPixels(SKBitmap bitmap)
+    // In the order of the picture, which NUnit compares one by one. It looks for each key of a dictionary among all others,
+    // which took minutes for a large picture.
+    private static List<(int, SKColor)> ColorPixels(SKBitmap bitmap)
     {
-        var pixels = new Dictionary<int, SKColor>();
+        var pixels = new List<(int, SKColor)>();
         for (int y = 0; y < bitmap.Height; y++)
             for (int x = 0; x < bitmap.Width; x++)
             {
                 SKColor pixel = bitmap.GetPixel(x, y);
                 if (pixel.Alpha > 0 && (pixel.Red != pixel.Green || pixel.Green != pixel.Blue))
-                    pixels.Add(y * bitmap.Width + x, pixel);
+                    pixels.Add((y * bitmap.Width + x, pixel));
             }
         return pixels;
     }
