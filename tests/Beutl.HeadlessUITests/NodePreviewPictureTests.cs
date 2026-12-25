@@ -206,7 +206,7 @@ public class NodePreviewPictureTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void Closing_the_graph_releases_the_view_models_copy_and_takes_no_new_picture(bool closeWindowFirst)
+    public async Task Closing_the_graph_releases_the_view_models_copy_and_takes_no_new_picture(bool closeWindowFirst)
     {
         var (graph, monitor) = CreatePreviewGraph();
         using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
@@ -219,10 +219,30 @@ public class NodePreviewPictureTests
         {
             AssertShows(window, SKColors.Red, 64, 32);
             Ref<BtlBitmap> copy = monitorViewModel.DisplayBitmap!;
+            BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
 
             if (closeWindowFirst)
+            {
                 window.Close();
+                await HeadlessTestHelpers.WaitUntilAsync(
+                    () =>
+                    {
+                        HeadlessTestHelpers.Render();
+                        return picture.RefCount == 2;
+                    },
+                    message: "The view still holds the picture after the window closes.");
+                Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
+            }
+
             viewModel.Dispose();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return picture.RefCount == 1;
+                },
+                message: "The view still holds the picture after the graph closes.");
+            Assert.That(picture.RefCount, Is.EqualTo(1), "Only the node's.");
 
             Assert.Multiple(() =>
             {
@@ -235,6 +255,73 @@ public class NodePreviewPictureTests
                 HeadlessTestHelpers.Render(3);
             }, Throws.Nothing);
             Assert.That(later.RefCount, Is.EqualTo(1), "A closed graph takes no new picture.");
+            GC.KeepAlive(view);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Clearing_the_graph_views_data_context_releases_the_views_picture()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
+            var graphView = (NodeGraphView)window.Content!;
+
+            graphView.DataContext = null;
+
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return picture.RefCount == 2;
+                },
+                message: "The cleared graph view still holds the picture.");
+            Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
+            GC.KeepAlive(view);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Taking_the_graph_view_out_of_the_window_releases_the_views_picture_and_putting_it_back_shows_it_again()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
+            var graphView = (NodeGraphView)window.Content!;
+
+            window.Content = null;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return picture.RefCount == 2;
+                },
+                message: "The graph view still holds the picture while it is out of the window.");
+            Assert.That(picture.RefCount, Is.EqualTo(2), "The node's and the view model's.");
+
+            window.Content = graphView;
+            AssertShows(window, SKColors.Red, 64, 32);
+            GC.KeepAlive(view);
         }
         finally
         {
