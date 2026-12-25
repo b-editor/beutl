@@ -11,12 +11,31 @@ public partial class BeutlApiApplication
 {
     private static string UserFilePath => Path.Combine(Helper.AppRoot, UserFileName);
 
+    // Signing out deletes user.json, which every Beutl process of this home shares. A session that has read or saved the
+    // file and finds it gone was signed out by another process: it ends too, as writing the file again would undo that
+    // sign-out. Callers hold user.json.lock. Without it, the file can be missing for a moment while another process
+    // replaces it.
+    private bool EndIfSignedOutElsewhere(AuthenticatedUser user)
+    {
+        if (!user.HasSavedFile || File.Exists(UserFilePath))
+            return false;
+
+        // Set first: a restore that fails on the ended session reads it.
+        user.SignedOutElsewhere = true;
+        SignOutIfCurrent(user);
+        return true;
+    }
+
     private void SaveUser(AuthenticatedUser user)
     {
         lock (_authenticationGate)
         {
             if (_disposed || !ReferenceEquals(_authenticatedUser.Value, user))
                 return;
+
+            // The exchange with the server can take seconds, and SignOut does not take user.json.lock.
+            if (EndIfSignedOutElsewhere(user))
+                throw new AuthenticationRequiredException();
 
             _persistAuthenticatedUser(user);
         }
@@ -35,6 +54,9 @@ public partial class BeutlApiApplication
         lock (_authenticationGate)
         {
             if (_disposed || !ReferenceEquals(_authenticatedUser.Value, user))
+                return;
+
+            if (EndIfSignedOutElsewhere(user))
                 return;
 
             if (savedTime != writeTime)
@@ -95,6 +117,7 @@ public partial class BeutlApiApplication
         }
 
         user.SetWriteTime(File.GetLastWriteTimeUtc(fileName));
+        user.HasSavedFile = true;
     }
 
     public async Task RestoreUserAsync(Activity? activity, CancellationToken cancellationToken)
@@ -119,6 +142,11 @@ public partial class BeutlApiApplication
                     await user.Profile.RefreshAsync(token, self: true);
                     token.ThrowIfCancellationRequested();
                     await SaveRestoredUserAsync(user, token);
+                }
+                // Signed out by another process while this one started: as at a start after that sign-out, nobody is
+                // signed in and nothing has failed. Any exception, as Refit wraps the cancellation of a request.
+                catch when (user.SignedOutElsewhere)
+                {
                 }
                 catch
                 {
@@ -178,7 +206,10 @@ public partial class BeutlApiApplication
                             DpopPrivateKey = privateKey,
                         },
                         this,
-                        lastWriteTime);
+                        lastWriteTime)
+                    {
+                        HasSavedFile = true,
+                    };
                 }
             }
         }

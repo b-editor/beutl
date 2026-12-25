@@ -303,6 +303,7 @@ public partial class BeutlApiApplication
                 if (fileUser?.Profile.Id == user.Profile.Id)
                 {
                     (response, writeTime) = fileUser.GetAuthenticationState();
+                    user.HasSavedFile = true;
                 }
                 else if (fileUser is not null)
                 {
@@ -347,6 +348,10 @@ public partial class BeutlApiApplication
             .ConfigureAwait(false);
         (response, writeTime) = await ReconcileWithUserFileAsync(user, response, writeTime, token)
             .ConfigureAwait(false);
+        // Only here: the reconcile before the lock can find the file missing while another process replaces it.
+        if (EndIfSignedOutElsewhere(user))
+            throw new AuthenticationRequiredException();
+
         if (!force && response.Expiration >= DateTime.UtcNow)
         {
             CommitRefreshedState(user, authenticationGeneration, response, writeTime, token);
