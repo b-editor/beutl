@@ -37,8 +37,9 @@ internal sealed class AgentStartViewModel : IDisposable
     private readonly ProjectTemplateLibrary _templates;
     private readonly IReadOnlyList<ProjectFormatChoice> _builtInFormats;
 
+    // draftFolder is Beutl's own folder or one in it, where no project's settings of the agents have a say. It need not exist.
     public AgentStartViewModel(
-        IAgentWorkspaceHost host, string beutlHome, ProjectService projects, EditorService editors,
+        IAgentWorkspaceHost host, string draftFolder, ProjectService projects, EditorService editors,
         IProjectVersionControlInitializer versionControl, GlobalConfiguration configuration, ProjectTemplateLibrary templates)
     {
         _host = host;
@@ -46,8 +47,8 @@ internal sealed class AgentStartViewModel : IDisposable
         _configuration = configuration;
         _creator = new NewProjectCreator(projects, versionControl);
         _templates = templates;
-        // Beutl's own folder, where no project's settings of the agents have a say.
-        Composer = new AgentTabViewModel(host, beutlHome, StartProjectAsync);
+        DraftFolder = draftFolder;
+        Composer = new AgentTabViewModel(host, draftFolder, StartProjectAsync);
 
         _builtInFormats = [new ProjectFormatChoice(), .. Group(ProjectTemplateItem.CreateBuiltIn(), Strings.BuiltIn)];
         Formats.Value = _builtInFormats;
@@ -55,6 +56,8 @@ internal sealed class AgentStartViewModel : IDisposable
     }
 
     public AgentTabViewModel Composer { get; }
+
+    public string DraftFolder { get; }
 
     // Whether the start screen has the composer. What the last look at this PC found holds until another one has ended, so
     // the screen does not change its layout at each launch.

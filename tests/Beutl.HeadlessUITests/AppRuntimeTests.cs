@@ -84,9 +84,37 @@ public sealed class AppRuntimeTests
         finally { await DisposeAsync(first, second); }
     }
 
-    private static AppRuntime CreateRuntime()
+    [AvaloniaTest]
+    public async Task The_next_launch_finds_what_each_window_had_on_its_start_screen()
     {
-        var app = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ => { });
+        await TestReset.ResetShellAsync();
+        await WriteAsync("First", "Second");
+        Assert.That(await WriteAsync(null, null), Is.EqualTo(new[] { "First", "Second" }));
+
+        // Opens two windows, and returns what is on their start screens before it writes there.
+        static async Task<string?[]> WriteAsync(params string?[] prompts)
+        {
+            AppRuntime app = CreateRuntime(offersAgentStart: true);
+            MainViewModel[] windows = [new(app), new(app)];
+            try
+            {
+                foreach (MainViewModel window in windows)
+                    await window.AgentStart!.Composer.InitializeAsync();
+                string?[] found = [.. windows.Select(window => window.AgentStart!.Composer.Prompt)];
+                foreach ((MainViewModel window, string? prompt) in windows.Zip(prompts))
+                    window.AgentStart!.Composer.Prompt = prompt;
+                return found;
+            }
+            finally { await DisposeAsync(windows); }
+        }
+    }
+
+    private static AppRuntime CreateRuntime(bool offersAgentStart = false)
+    {
+        var app = new AppRuntime(TestShell.MainViewModel.AppServices, TestShell.MainViewModel.SessionId, static _ => { })
+        {
+            OffersAgentStart = offersAgentStart
+        };
         app.ExtensionProvider.AddExtensions(0, LoadPrimitiveExtensionTask.PrimitiveExtensions);
         return app;
     }

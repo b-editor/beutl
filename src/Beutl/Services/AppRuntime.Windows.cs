@@ -99,6 +99,16 @@ internal sealed partial class AppRuntime
             AttachProjectPalettes(window);
     }
 
+    // Where a window that opens keeps what is written on its start screen: in a folder that no other open window uses. It
+    // takes the first of them, so the windows of the next launch go on with what those of this one left.
+    public string FindStartDraftFolder(string beutlHome)
+    {
+        string folder = beutlHome;
+        for (int number = 2; _windows.Exists(window => window.AgentStart?.DraftFolder == folder); number++)
+            folder = Path.Combine(beutlHome, $"window{number}");
+        return folder;
+    }
+
     // The user is in window, or in one that belongs to it. Leaving Beutl changes nothing. Nor does a click on a window that
     // is still on the screen although its close was accepted.
     public void MarkUsed(MainViewModel window)

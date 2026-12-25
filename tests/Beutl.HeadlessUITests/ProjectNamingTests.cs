@@ -10,6 +10,7 @@ public class ProjectNamingTests
     [TestCase("# Summer teaser\n\nShow the fireworks last.", "Summer teaser")]
     [TestCase("Compare A/B: which one? The first.", "Compare A_B_ which one")]
     [TestCase("Make a calm explainer about how the new night buses run through the old town", "Make a calm explainer about how the new")]
+    [TestCase("Aux. Show the conference logo.", "_Aux")]
     [TestCase("hello", null)]
     public void A_project_is_named_after_the_first_sentence(string text, string? expected)
         => Assert.That(ProjectNaming.FromText(text), Is.EqualTo(expected));

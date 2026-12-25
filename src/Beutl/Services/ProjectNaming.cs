@@ -47,6 +47,7 @@ internal static class ProjectNaming
                 title = title[..space];
         }
 
-        return SharedMediaFolderNaming.SanitizeName(title.TrimEnd('…').Trim());
+        string name = SharedMediaFolderNaming.SanitizeName(title.TrimEnd('…').Trim());
+        return PortableFileName.IsWindowsReservedName(name) ? $"_{name}" : name;
     }
 }

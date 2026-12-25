@@ -164,8 +164,8 @@ public sealed partial class MainViewModel : BasePageViewModel
         _editorService.IsProjectListExpanded = ProjectList.IsExpanded;
         if (app.OffersAgentStart)
         {
-            AgentStart = new AgentStartViewModel(agentWorkspaceHost, beutlHome, _projectService, _editorService,
-                _versionControl, Configuration, ProjectTemplateLibrary.CreateDefault());
+            AgentStart = new AgentStartViewModel(agentWorkspaceHost, app.FindStartDraftFolder(beutlHome), _projectService,
+                _editorService, _versionControl, Configuration, ProjectTemplateLibrary.CreateDefault());
         }
 
         app.AddWindow(this);
