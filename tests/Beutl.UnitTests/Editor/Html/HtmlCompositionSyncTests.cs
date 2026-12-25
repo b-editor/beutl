@@ -4763,6 +4763,477 @@ public sealed class HtmlCompositionSyncTests
         Assert.That(new[] { front[1], back[1] }.Select(sound => (TimeOf(sound), OffsetOf(sound))), Is.EqualTo(new[] { ((0d, 2d), 1d), ((2d, 2d), 3d) }));
     }
 
+    // ---------------------------------------------------------------- a video's sound without its picture, and the sounds of its pieces
+
+    // What MediaComposition says of when the video and the logo play.
+    private const string DemoTimes = "data-start=\"0\" data-duration=\"4\"";
+    private const string LogoTimes = "data-start=\"1\" data-duration=\"3\"";
+
+    private static string Timing(double start, double length)
+        => FormattableString.Invariant($"data-start=\"{start}\" data-duration=\"{length}\"");
+
+    // An edit of another clip writes the file, which is read back at once.
+    private void MoveLogo()
+    {
+        At("logo").Start.Value = MediaTime.FromSeconds(2);
+        _sync!.Flush();
+    }
+
+    private static string LogoMoved(string composition) => Edit(composition, LogoTimes, Timing(2, 3));
+
+    private (HtmlCompositionSync Sync, Element Sound) PlaceSoundAlone()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Delete("demo");
+        sync.Flush();
+        return (sync, sound);
+    }
+
+    [Test]
+    public void The_sound_that_is_left_of_a_video_is_written_where_it_is_moved([Values] bool isDeletionWritten)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Delete("demo");
+        if (isDeletionWritten)
+        {
+            sync.Flush();
+        }
+
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+        MoveLogo();
+
+        string written = LogoMoved(Edit(MediaComposition, DemoTimes, Timing(3, 4)));
+        AssertKept();
+        sync.Reconcile(_media);
+        OpenAgain();
+        AssertKept();
+
+        void AssertKept()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(TimeOf(sound), Is.EqualTo((3d, 4d)));
+                Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
+                Assert.That(Names(), Does.Not.Contain("demo"), "the deleted picture stays deleted");
+            }
+        }
+    }
+
+    [Test]
+    public void The_sound_that_is_left_of_a_video_is_trimmed_in_the_file_as_its_picture_would_be([Values] bool isStartTrimmed)
+    {
+        (HtmlCompositionSync sync, Element sound) = PlaceSoundAlone();
+        if (isStartTrimmed)
+        {
+            sound.Start.Value = MediaTime.FromSeconds(1);
+            SetOffset(sound, 2);
+        }
+
+        sound.Length.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        string written = isStartTrimmed
+            ? Edit(Edit(MediaComposition, DemoTimes, Timing(1, 3)), "data-media-start=\"1\"", "data-media-start=\"2\"")
+            : Edit(MediaComposition, DemoTimes, Timing(0, 3));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
+        sync.Reconcile(_media);
+        OpenAgain();
+        Assert.That((TimeOf(sound), OffsetOf(sound)), Is.EqualTo(isStartTrimmed ? ((1d, 3d), 2d) : ((0d, 3d), 1d)));
+    }
+
+    [Test]
+    public void The_gain_the_offset_and_the_speed_of_the_sound_that_is_left_of_a_video_are_written()
+    {
+        (HtmlCompositionSync sync, Element sound) = PlaceSoundAlone();
+        SourceSound source = sound.Objects.OfType<SourceSound>().Single();
+
+        source.Gain.Value = 20;
+        source.OffsetPosition.Value = MediaTime.FromSeconds(2);
+        source.Speed.Value = 150;
+        sync.Flush();
+
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(
+            Edit(Edit(MediaComposition, "data-media-start=\"1\"", "data-media-start=\"2\""), "data-volume=\"0.5\"", "data-volume=\"0.2\""),
+            "data-track-index=\"1\">",
+            "data-track-index=\"1\" data-playback-rate=\"1.5\">")));
+        sync.Reconcile(_media);
+        OpenAgain();
+        Assert.That((source.Gain.Value, OffsetOf(sound), source.Speed.Value), Is.EqualTo((20f, 2d, 150f)));
+    }
+
+    [Test]
+    public void The_layer_of_the_sound_that_is_left_of_a_video_is_not_written()
+    {
+        (HtmlCompositionSync sync, Element sound) = PlaceSoundAlone();
+        int layer = At("logo").ZIndex.Value + 1;
+        sound.ZIndex.Value = layer;
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+
+        // Moved off the logo in time and back over it, where a picture on that layer would be given a z-index.
+        sound.Start.Value = MediaTime.FromSeconds(5);
+        sync.Flush();
+        sound.Start.Value = MediaTime.FromSeconds(2);
+        sync.Flush();
+        MoveLogo();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(LogoMoved(Edit(MediaComposition, DemoTimes, Timing(2, 4)))));
+            Assert.That(sound.ZIndex.Value, Is.EqualTo(layer));
+        }
+    }
+
+    [Test]
+    public void A_clip_that_follows_a_video_goes_along_when_its_sound_is_moved_without_the_picture()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        string composition = Gain(MediaComposition, """<section id="after" class="clip" data-start="demo + 0.5" data-duration="2" data-track-index="3">After</section>""");
+        File.WriteAllText(_media, composition);
+        HtmlCompositionSync sync = Place(file: _media);
+        Element sound = At("demo (audio)");
+        Delete("demo");
+        sync.Flush();
+
+        sound.Start.Value = MediaTime.FromSeconds(3);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(Edit(composition, DemoTimes, Timing(3, 4))));
+            Assert.That(TimeOf(At("after")), Is.EqualTo((7.5, 2d)));
+        }
+    }
+
+    [Test]
+    public void The_sound_that_is_left_of_a_video_stays_where_it_is_cut_and_pasted([Values] bool isCutWritten)
+    {
+        (HtmlCompositionSync sync, Element sound) = PlaceSoundAlone();
+        _scene.RemoveChild(sound);
+        if (isCutWritten)
+        {
+            sync.Flush();
+        }
+
+        Element pasted = Paste(sound, 6);
+        sync.Flush();
+        MoveLogo();
+        sync.Reconcile(_media);
+        OpenAgain();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(pasted), Is.EqualTo((6d, 4d)));
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(LogoMoved(Edit(MediaComposition, DemoTimes, Timing(6, 4)))));
+        }
+    }
+
+    [Test]
+    public void The_back_piece_of_the_sound_that_is_left_of_a_video_stays_where_it_is_when_the_front_piece_is_deleted()
+    {
+        (HtmlCompositionSync sync, Element sound) = PlaceSoundAlone();
+        Element back = Split(sound, 2);
+        SetOffset(back, 3);
+        sync.Flush();
+
+        _scene.RemoveChild(sound);
+        sync.Flush();
+        MoveLogo();
+        sync.Reconcile(_media);
+        OpenAgain();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((TimeOf(back), OffsetOf(back)), Is.EqualTo(((2d, 2d), 3d)));
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(
+                LogoMoved(Edit(Edit(MediaComposition, DemoTimes, Timing(2, 2)), "data-media-start=\"1\"", "data-media-start=\"3\""))));
+        }
+    }
+
+    // The sound has followed the file all along, so it takes nothing over, and keeps nothing of its own over what the file says now.
+    [Test]
+    public void The_sound_that_is_left_of_a_video_takes_the_volume_that_somebody_else_gives_the_file([Values] bool isDeletionWritten)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+        Delete("demo");
+        if (isDeletionWritten)
+        {
+            sync.Flush();
+        }
+
+        string louder = Edit(MediaComposition, "data-volume=\"0.5\"", "data-volume=\"0.8\"");
+        File.WriteAllText(_media, louder);
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(louder));
+            Assert.That(sound.Objects.OfType<SourceSound>().Single().Gain.Value, Is.EqualTo(80f).Within(0.01));
+        }
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_the_sound_that_is_left_of_a_video_is_moved()
+    {
+        PlaceMedia();
+        Element sound = At("demo (audio)");
+        List<string> places = AssertEachPlaceInTheHistory(() => Delete("demo"), () => sound.Start.Value = MediaTime.FromSeconds(3));
+        Assert.That(places[^1], Does.Contain(Timing(3, 4)));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_the_sound_that_is_left_of_a_video_is_cut_and_pasted()
+    {
+        PlaceMedia();
+        Element sound = At("demo (audio)");
+        List<string> places = AssertEachPlaceInTheHistory(() => Delete("demo"), () => _scene.RemoveChild(sound), () => Paste(sound, 6));
+        Assert.That(places[^1], Does.Contain(Timing(6, 4)));
+    }
+
+    // Undo brings the front piece back beside the back piece, which has taken the clip over: the front one takes it again.
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_the_front_piece_of_the_sound_that_is_left_of_a_video_is_deleted()
+    {
+        PlaceMedia();
+        Element sound = At("demo (audio)");
+        List<string> places = AssertEachPlaceInTheHistory(
+            () => Delete("demo"), () => SetOffset(Split(sound, 2), 3), () => _scene.RemoveChild(sound));
+        Assert.That(places[^1], Does.Contain(Timing(2, 2)).And.Contain("data-media-start=\"3\""));
+    }
+
+    private (HtmlCompositionSync Sync, Element[] Front, Element[] Back) SplitVideoAndDeleteTheFrontSound()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        _scene.RemoveChild(front[1]);
+        sync.Flush();
+        return (sync, front, back);
+    }
+
+    // Issue #6269: the sound of the back piece was taken for the sound of the front one, and was given its time.
+    [Test]
+    public void The_sound_of_the_back_piece_of_a_video_is_not_taken_for_the_sound_of_its_front_piece([Values] bool isSplitWritten)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        if (isSplitWritten)
+        {
+            sync.Flush();
+        }
+
+        _scene.RemoveChild(front[1]);
+        sync.Flush();
+        MoveLogo();
+
+        string written = LogoMoved(Edit(MediaComposition, DemoTimes, Timing(0, 2)));
+        AssertPieces(written);
+
+        string changed = Edit(written, "<html>", "<html lang=\"en\">");
+        File.WriteAllText(_media, changed);
+        sync.Reconcile(_media);
+        AssertPieces(changed);
+
+        OpenAgain();
+        AssertPieces(changed);
+
+        void AssertPieces(string text)
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(back.Select(piece => (TimeOf(piece), OffsetOf(piece))), Has.All.EqualTo(((2d, 2d), 3d)));
+                Assert.That((TimeOf(front[0]), OffsetOf(front[0])), Is.EqualTo(((0d, 2d), 1d)));
+                Assert.That(_scene.Children.Where(e => e.Objects.Any(obj => obj is Sound)), Is.EqualTo(new[] { back[1] }), "the deleted sound is not made again");
+                Assert.That(File.ReadAllText(_media), Is.EqualTo(text));
+            }
+        }
+    }
+
+    [Test]
+    public void The_front_piece_of_a_video_takes_nothing_from_the_sound_of_the_back_piece([Values] bool isSpeed)
+    {
+        (HtmlCompositionSync sync, Element[] front, Element[] back) = SplitVideoAndDeleteTheFrontSound();
+        if (isSpeed)
+        {
+            front[0].Objects.OfType<SourceVideo>().Single().Speed.Value = 200;
+        }
+        else
+        {
+            SetOffset(front[0], 2);
+        }
+
+        sync.Flush();
+
+        string written = Edit(MediaComposition, DemoTimes, Timing(0, 2));
+        written = isSpeed
+            ? Edit(written, "data-track-index=\"1\">", "data-track-index=\"1\" data-playback-rate=\"2\">")
+            : Edit(written, "data-media-start=\"1\"", "data-media-start=\"2\"");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(written));
+            Assert.That(OffsetOf(front[0]), Is.EqualTo(isSpeed ? 1d : 2d));
+            Assert.That((OffsetOf(back[1]), back[1].Objects.OfType<SourceSound>().Single().Speed.Value), Is.EqualTo((3d, 100f)), "the back sound keeps its own");
+        }
+    }
+
+    [Test]
+    public void The_sound_of_the_back_piece_of_a_video_stays_where_it_is_moved_away_from_its_picture()
+    {
+        (HtmlCompositionSync sync, _, Element[] back) = SplitVideoAndDeleteTheFrontSound();
+        back[1].Start.Value = MediaTime.FromSeconds(6);
+        sync.Flush();
+        MoveLogo();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(back[1]), OffsetOf(back[1])), Is.EqualTo(((6d, 2d), 3d)));
+    }
+
+    [Test]
+    public void The_sound_of_the_back_piece_of_a_video_stays_where_it_is_when_its_picture_is_deleted_after_the_front_sound()
+    {
+        (HtmlCompositionSync sync, _, Element[] back) = SplitVideoAndDeleteTheFrontSound();
+        _scene.RemoveChild(back[0]);
+        sync.Flush();
+        MoveLogo();
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        Assert.That((TimeOf(back[1]), OffsetOf(back[1])), Is.EqualTo(((2d, 2d), 3d)));
+    }
+
+    [Test]
+    public void The_sound_of_the_back_piece_of_a_video_follows_its_picture_when_that_takes_the_clip_over()
+    {
+        (HtmlCompositionSync sync, Element[] front, Element[] back) = SplitVideoAndDeleteTheFrontSound();
+        _scene.RemoveChild(front[0]);
+        sync.Flush();
+        SetOffset(back[0], 4);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(File.ReadAllText(_media), Is.EqualTo(
+                Edit(Edit(MediaComposition, DemoTimes, Timing(2, 2)), "data-media-start=\"1\"", "data-media-start=\"4\"")));
+            Assert.That(back.Select(piece => (TimeOf(piece), OffsetOf(piece))), Has.All.EqualTo(((2d, 2d), 4d)));
+        }
+    }
+
+    [Test]
+    public void The_sound_of_the_front_piece_of_a_video_follows_its_picture_again_when_undo_brings_it_back()
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        Element[] back = SplitVideo(front);
+        history.History.Commit();
+        _scene.RemoveChild(front[1]);
+        history.History.Commit();
+
+        history.History.Undo();
+        Assert.That(_scene.Children, Does.Contain(front[1]));
+        Assert.That((TimeOf(front[1]), OffsetOf(front[1])), Is.EqualTo(((0d, 2d), 1d)));
+
+        front[0].Start.Value = MediaTime.FromSeconds(5);
+        history.History.Commit();
+
+        Assert.That(TimeOf(front[1]), Is.EqualTo((5d, 2d)));
+        Assert.That(back.Select(TimeOf), Has.All.EqualTo((2d, 2d)));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_the_sound_of_the_front_piece_of_a_video_is_deleted()
+    {
+        PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        List<string> places = AssertEachPlaceInTheHistory(() => SplitVideo(front), () => _scene.RemoveChild(front[1]));
+        Assert.That(places[^1], Does.Contain("data-media-start=\"1\"").And.Contain(Timing(0, 2)));
+    }
+
+    [Test]
+    public void The_sound_of_a_video_that_the_file_makes_an_audio_clip_and_a_video_again_follows_the_new_picture()
+    {
+        const string Video = """<video id="demo" src="a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-media-start="1" data-volume="0.5" data-track-index="1"></video>""";
+        const string Audio = """<audio id="demo" src="a.mp4" data-start="0" data-duration="4" data-media-start="1" data-volume="0.5" data-track-index="1"></audio>""";
+        HtmlCompositionSync sync = PlaceMedia();
+        Element sound = At("demo (audio)");
+
+        foreach (string text in new[] { Edit(MediaComposition, Video, Audio), MediaComposition, Edit(MediaComposition, DemoTimes, Timing(2, 4)) })
+        {
+            File.WriteAllText(_media, text);
+            sync.Reconcile(_media);
+        }
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(_scene.Children.Where(e => e.Objects.Any(obj => obj is Sound)), Is.EqualTo(new[] { sound }));
+            Assert.That((TimeOf(At("demo")), TimeOf(sound)), Is.EqualTo(((2d, 4d), (2d, 4d))));
+        }
+    }
+
+    [Test]
+    public void A_locked_sound_of_a_video_takes_the_time_of_the_file_when_it_is_unlocked_after_the_scene_was_opened_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo (audio)").IsLocked.Value = true;
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+        sync.Reconcile(_media);
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((2d, 4d), (0d, 4d))));
+
+        SaveAndReload();
+        sync = Follow();
+        At("demo (audio)").IsLocked.Value = false;
+        sync.Reconcile(_media);
+
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((2d, 4d)));
+    }
+
+    // What the file says of such a sound is newer than the sound, which has not taken it.
+    [Test]
+    public void A_sound_that_a_lock_keeps_from_the_file_takes_nothing_over_when_its_picture_is_deleted([Values] bool isOpenedAgain)
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        At("demo (audio)").IsLocked.Value = true;
+        string moved = Edit(MediaComposition, DemoTimes, Timing(2, 4));
+        File.WriteAllText(_media, moved);
+        sync.Reconcile(_media);
+        if (isOpenedAgain)
+        {
+            SaveAndReload();
+            sync = Follow();
+        }
+
+        At("demo (audio)").IsLocked.Value = false;
+        Delete("demo");
+        sync.Flush();
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(moved));
+
+        sync.Reconcile(_media);
+        Assert.That(TimeOf(At("demo (audio)")), Is.EqualTo((2d, 4d)));
+    }
+
+    [Test]
+    public void The_picture_and_the_sound_of_a_video_follow_the_file_that_was_changed_while_the_scene_was_closed()
+    {
+        PlaceMedia();
+        SaveAndReload();
+        File.WriteAllText(_media, Edit(MediaComposition, DemoTimes, Timing(2, 4)));
+
+        Follow();
+
+        Assert.That((TimeOf(At("demo")), TimeOf(At("demo (audio)"))), Is.EqualTo(((2d, 4d), (2d, 4d))));
+    }
+
     [Test]
     public void Each_place_in_the_history_is_as_it_was_where_a_copy_of_an_audio_clip_takes_the_clip_over()
     {
