@@ -253,7 +253,7 @@ public partial class ParticleEmitter : Drawable
 
             double oldTime = _time;
             _time = (context.Time - obj.TimeRange.Value.Start).ToSeconds();
-            if (_time >= 0)
+            if (_time >= 0 || context.ContinuesBefore(obj))
             {
                 // Keep the original composition clock for animated properties and the particle drawable.
                 _time += Math.Max(0, _settings.PrewarmDuration.ToSeconds());

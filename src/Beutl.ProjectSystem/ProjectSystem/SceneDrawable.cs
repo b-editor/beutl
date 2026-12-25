@@ -38,6 +38,15 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
     internal static SceneEvaluationGuard.Scope ResumeScenePath(SceneEvaluationGuard.Node? path)
         => Resource.s_evaluatingScenes.Resume(path);
 
+    // A split moves the offset of a scene directly in an element or inside groups and decorators, but not in a brush.
+    private static bool SplitMovesOffset(SceneDrawable scene)
+    {
+        IHierarchical? parent = scene.HierarchicalParent;
+        while (parent is DrawableGroup or DrawableDecorator)
+            parent = parent.HierarchicalParent;
+        return parent is Element;
+    }
+
     private readonly record struct SceneBitmapParameters(Resource Resource, float OutputScale);
 
     private readonly struct CapturedCompositionFrame(CompositionFrame frame)
@@ -124,6 +133,19 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 Frame = scene != null
                     ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
                     : null;
+
+                // A split moves the offset of a scene directly in an element or in a group or decorator, but not of one
+                // in a brush (#6275), in a 3D container (#6271) or in the drawable of a particle. Before its start, such
+                // a scene can have nothing to draw, and then holds the picture of its start. A scene that draws
+                // something is left as it is, since its offset may already count from the cut, and so is one whose
+                // offset an expression gives. The hold is needed until a split moves all of those offsets.
+                if (scene != null && context.ContinuesBefore(obj) && !SplitMovesOffset(obj)
+                    && !obj.OffsetPosition.HasExpression
+                    && Frame?.Objects.Any(static item => item is Drawable.Resource) != true)
+                {
+                    Frame = _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(OffsetPosition), context);
+                }
+
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
                 if (oldFrame.HasValue && Frame.HasValue)

@@ -8,7 +8,9 @@ using Beutl.Engine;
 using Beutl.Engine.Expressions;
 using Beutl.Graphics;
 using Beutl.Graphics.Effects;
+using Beutl.Graphics.Particles;
 using Beutl.Graphics.Shapes;
+using Beutl.Graphics3D;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -980,6 +982,138 @@ public sealed class ElementSplitSpeedTests
             OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
         };
 
+    private static ParticleEmitter CreateEmitter(MediaTime prewarm)
+        => new()
+        {
+            Seed = { Value = 2112 },
+            EmissionRate = { Value = 60f },
+            Lifetime = { Value = 2f },
+            PrewarmDuration = { Value = prewarm },
+        };
+
+    private static MediaTime[] FramesFrom(MediaTime start, int firstFrame, int endFrame, Rational rate)
+        => [.. Enumerable.Range(firstFrame, endFrame - firstFrame)
+            .Select(frame => start + MediaTime.FromFrames(frame, rate))];
+
+    private int[] ParticleCounts(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
+                frame.Objects.OfType<Drawable.Resource>().Single());
+            return emitter.GetAliveParticles().Length;
+        })];
+    }
+
+    private int SampledParticleCount(MediaTime time)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        CompositionFrame frame = compositor.EvaluateGraphics(time);
+        var drawable = frame.Objects.OfType<Drawable.Resource>().Single();
+        var stepped = (SteppedMotion.Resource)drawable.FilterEffect!;
+        return SingleResource<ParticleEmitter.Resource>(stepped.Sample!.Resource!).GetAliveParticles().Length;
+    }
+
+    private Scene CreateInnerScene(MediaTime start, MediaTime elementStart)
+    {
+        var scene = new Scene(100, 100, "inner")
+        {
+            Uri = new Uri(Path.Combine(_harness.BasePath, "inner.scene")),
+            Start = { Value = start },
+            Duration = { Value = MediaTime.FromSeconds(10) },
+        };
+        var element = new Element
+        {
+            Start = { Value = elementStart },
+            Length = { Value = MediaTime.FromSeconds(10) },
+            Uri = new Uri(Path.Combine(_harness.BasePath, $"{Guid.NewGuid():N}.inner.belm")),
+        };
+        element.AddObject(new RectShape());
+        scene.Children.Add(element);
+        return scene;
+    }
+
+    private RectShape CreateBrushShape(Scene inner, MediaTime? offset = null)
+    {
+        var scene = new SceneDrawable();
+        if (offset is { } value)
+            scene.OffsetPosition.Value = value;
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        return new RectShape { Fill = { Value = new DrawableBrush(scene) } };
+    }
+
+    private static SceneDrawable.Resource BrushScene(CompositionFrame frame)
+    {
+        DrawableBrush.Resource brush = SingleResource<DrawableBrush.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
+        return (SceneDrawable.Resource)brush.Drawable!;
+    }
+
+    private double[] SceneFrameStarts(MediaTime[] times, bool inBrush)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            SceneDrawable.Resource scene = inBrush
+                ? BrushScene(frame)
+                : SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<Drawable.Resource>().Single());
+            return scene.Frame!.Value.Time.Start.ToSeconds();
+        })];
+    }
+
+    private (double Time, bool HasObjects)[] SceneFrames(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            SceneDrawable.Resource scene = SingleResource<SceneDrawable.Resource>(
+                frame.Objects.OfType<Drawable.Resource>().Single());
+            CompositionFrame? shown = scene.Frame;
+            return (shown is { } present ? present.Time.Start.ToSeconds() : double.NaN,
+                shown is { } inner && inner.Objects.Length > 0);
+        })];
+    }
+
+    private static T SingleResource<T>(EngineObject.Resource resource) where T : EngineObject.Resource
+        => Descendants(resource).OfType<T>().Single();
+
+    private static IEnumerable<EngineObject.Resource> Descendants(EngineObject.Resource resource)
+    {
+        yield return resource;
+        switch (resource)
+        {
+            case DrawableTimeController.Resource controller when controller.Target is { } target:
+                foreach (EngineObject.Resource child in Descendants(target))
+                    yield return child;
+                break;
+            case DrawableGroup.Resource group:
+                foreach (Drawable.Resource item in group.Children)
+                    foreach (EngineObject.Resource child in Descendants(item))
+                        yield return child;
+                break;
+            case DrawableDecorator.Resource decorator:
+                foreach (Drawable.Resource item in decorator.Children)
+                    foreach (EngineObject.Resource child in Descendants(item))
+                        yield return child;
+                break;
+            case Shape.Resource shape when shape.Fill is { } fill:
+                foreach (EngineObject.Resource child in Descendants(fill))
+                    yield return child;
+                break;
+            case DrawableBrush.Resource brush when brush.Drawable is { } drawable:
+                foreach (EngineObject.Resource child in Descendants(drawable))
+                    yield return child;
+                break;
+            case DrawablePresenter.Resource presenter when presenter.Target is { } presented:
+                foreach (EngineObject.Resource child in Descendants(presented))
+                    yield return child;
+                break;
+        }
+    }
+
     private static SourceVideo ChildVideo(Drawable container) => container switch
     {
         DrawableGroup group => (SourceVideo)group.Children.Single(),
@@ -1151,6 +1285,775 @@ public sealed class ElementSplitSpeedTests
         _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
 
         Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    // The Issue's case: the controller frame under way at the cut keeps its prewarmed particles after the split (#6276).
+    [Test]
+    public void Split_GroupUnderAFrameRateController_KeepsPrewarmedParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int steady = ParticleCounts(times).Min();
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        int[] after = ParticleCounts(times);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.GreaterThan(MediaTime.Zero));
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(after, Is.All.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    // The video before the group is consumed as a flow input; the controller still drives the group and its emitter.
+    [Test]
+    public void Split_FlowVideoAndPrewarmedEmitterUnderAFrameRateController_KeepsParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), CreateGroupedVideo(), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int steady = ParticleCounts(times).Min();
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        SourceVideo backVideo = BackObject<SourceVideo>(back);
+        DrawableGroup backGroup = BackObject<DrawableGroup>(back);
+        var backEmitter = (ParticleEmitter)backGroup.Children.Single();
+        int[] after = ParticleCounts(times);
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        var controller = (DrawableTimeController.Resource)compositor.EvaluateGraphics(MediaTime.FromFrames(31, rate))
+            .Objects.OfType<Drawable.Resource>().Single();
+        var target = (DrawableGroup.Resource)controller.Target!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.GreaterThan(MediaTime.Zero));
+            Assert.That(target.Children.OfType<SourceVideo.Resource>().Single().RequireOriginal(), Is.SameAs(backVideo));
+            Assert.That(target.Children.OfType<ParticleEmitter.Resource>().Single().RequireOriginal(), Is.SameAs(backEmitter));
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(after, Is.All.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    [Test]
+    public void Split_LaterElementUnderAFrameRate10Controller_KeepsPrewarmedParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        MediaTime start = MediaTime.FromSeconds(5);
+        Element element = AddElement(start, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 10f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(start, 31, 120, rate);
+        int steady = ParticleCounts(times).Min();
+
+        _service.Split(_harness.Scene, [element], start + MediaTime.FromFrames(31, rate));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        int[] after = ParticleCounts(times);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackObject<DrawableTimeController>(back).GridOffset.Value, Is.GreaterThan(MediaTime.Zero));
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(after, Is.All.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    [Test]
+    public void Split_PrewarmZeroEmitterUnderAFrameRateController_StaysEmptyBeforeTheStart()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.Zero);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        int[] beforeStart = ParticleCounts(times[..7]);
+        int[] afterStart = ParticleCounts(times[7..]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(beforeStart, Is.All.EqualTo(0));
+            Assert.That(afterStart, Is.All.GreaterThan(0));
+        });
+    }
+
+    // A child keeping its own later start is not the drawable the controller mapped before its start.
+    [Test]
+    public void Split_AnchoredEmitterAfterTheCut_StaysEmptyUntilItsOwnStart()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        emitter.IsTimeAnchor.Value = true;
+        emitter.TimeRange.Value = new TimeRange(MediaTime.FromSeconds(2), MediaTime.FromSeconds(2));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] beforeOwnStart = FramesFrom(MediaTime.Zero, 31, 60, rate);
+        MediaTime[] fromOwnStart = FramesFrom(MediaTime.Zero, 60, 120, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ParticleCounts(beforeOwnStart), Is.All.EqualTo(0));
+            Assert.That(ParticleCounts(fromOwnStart), Is.All.GreaterThan(0));
+        });
+    }
+
+    // A child anchored in time keeps its own start through the cut, also when that start is the cut.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_EmitterKeepingItsStartAtTheCut_StaysEmptyUntilThatStart(bool inAnAnchoredGroup)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        Drawable anchored = inAnAnchoredGroup ? new DrawableGroup { Children = { emitter } } : emitter;
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), anchored } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] uncut = ParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            // The controller samples second 1 until frame 38, before the start the emitter keeps.
+            Assert.That(uncut[..7], Is.All.EqualTo(0));
+            Assert.That(ParticleCounts(times), Is.EqualTo(uncut));
+        });
+    }
+
+    [Test]
+    public void UnsplitEmitterShiftedBackByAFrameRateController_StaysEmptyBeforeTheStart()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
+            FrameRate = { Value = 4f },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, rate);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ParticleCounts(times[..60]), Is.All.EqualTo(0));
+            Assert.That(ParticleCounts(times[60..]), Is.All.GreaterThan(0));
+        });
+    }
+
+    // Stepped Motion holds a sample from before the back piece's start; the sampled emitter keeps its prewarmed particles.
+    [Test]
+    public void Split_GroupUnderSteppedMotion_KeepsSampledPrewarmedParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup
+        {
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+            Children = { CreateGroupedVideo(), emitter },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        var rate = new Rational(30);
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int steady = SampledParticleCount(sampleTime);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(SampledParticleCount(sampleTime), Is.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    // The element anchors the drawable Stepped Motion samples, and moves it with the cut.
+    [Test]
+    public void Split_PrewarmedEmitterUnderItsOwnSteppedMotion_KeepsSampledParticlesAlive()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        emitter.FilterEffect.Value = new SteppedMotion { FrameRate = { Value = 2f } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), emitter);
+        var rate = new Rational(30);
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int steady = SampledParticleCount(sampleTime);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(steady, Is.GreaterThan(0));
+            Assert.That(SampledParticleCount(sampleTime), Is.GreaterThanOrEqualTo(steady));
+        });
+    }
+
+    [Test]
+    public void Split_SteppedMotionOverAnEmitterKeepingItsStartAtTheCut_SamplesItEmpty()
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        emitter.IsTimeAnchor.Value = true;
+        emitter.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup
+        {
+            FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } },
+            Children = { CreateGroupedVideo(), emitter },
+        };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        // Held at second 1, before the start the emitter keeps.
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int uncut = SampledParticleCount(sampleTime);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut, Is.Zero);
+            Assert.That(SampledParticleCount(sampleTime), Is.Zero);
+        });
+    }
+
+    [Test]
+    public void Split_Undo_ReturnsTheParticleCountsFromBeforeTheSplit()
+    {
+        PutSceneInAProject();
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), emitter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] before = ParticleCounts(times);
+        _harness.History.Commit("Setup");
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+        _ = ParticleCounts(times);
+        _harness.History.Undo();
+
+        Assert.That(ParticleCounts(times), Is.EqualTo(before));
+    }
+
+    // A scene in a brush keeps its frame content from the cut on, through the controller frame that began before it.
+    [Test]
+    public void Split_BrushSceneUnderAFrameRateController_ShowsItsContentFromTheCut()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame?.Objects, Is.Not.Null.And.Not.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    [Test]
+    public void Split_BrushSceneWithANonZeroStart_ShowsItsContentFromTheCut()
+    {
+        MediaTime start = MediaTime.FromSeconds(5);
+        Scene inner = CreateInnerScene(start, start);
+        RectShape shape = CreateBrushShape(inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame?.Objects, Is.Not.Null.And.Not.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    [Test]
+    public void Split_BrushSceneWithANegativeOffset_ShowsWhatItShowsAtItsStartBeforeTheBackStarts()
+    {
+        MediaTime offset = MediaTime.FromSeconds(-1);
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner, offset);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        double atStart = (inner.Start.Value + offset).ToSeconds();
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(atStart).Within(1e-4),
+                    $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    // The offset trims the head of the scene, so nothing before it may play.
+    [Test]
+    public void Split_BrushSceneWithAPositiveOffset_ShowsWhatItShowsAtItsStartBeforeTheBackStarts()
+    {
+        MediaTime offset = MediaTime.FromSeconds(2);
+        Scene inner = CreateInnerScene(MediaTime.Zero, offset);
+        RectShape shape = CreateBrushShape(inner, offset);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(offset.ToSeconds()).Within(1e-4),
+                    $"At {time.ToSeconds()}s.");
+                Assert.That(scene.Frame!.Value.Objects, Is.Not.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    // An expression gives an offset that already counts from the cut, or one that depends on the time it is read at.
+    [TestCase("TimeSpan.FromSeconds(Start)")]
+    [TestCase("TimeSpan.FromSeconds(Time + 2 * Start)")]
+    public void Split_BrushSceneWithAnExpressionThatCountsFromTheCut_ShowsTheFramesTheUncutElementShowed(string expression)
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var scene = (SceneDrawable)((DrawableBrush)shape.Fill.Value!).Drawable.Value!;
+        scene.OffsetPosition.Expression = Expression.Create<MediaTime>(expression);
+        AssertSplitKeepsBrushSceneFrames(shape, frameRate: 2f, cutFrame: 40);
+    }
+
+    // The marker lies on the cut, or partway into the controller frame under way at it, so the scene begins there.
+    [TestCase(31.0)]
+    [TestCase(30.5)]
+    public void Split_BrushSceneStartingAtAMarker_ShowsTheFramesTheUncutElementShowed(double markerFrame)
+    {
+        _harness.Scene.Markers.Add(new SceneMarker(MediaTime.FromSeconds(markerFrame / 30), "hit"));
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var scene = (SceneDrawable)((DrawableBrush)shape.Fill.Value!).Drawable.Value!;
+        scene.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(-Marker(\"hit\"))");
+        AssertSplitKeepsBrushSceneFrames(shape, frameRate: 4f, cutFrame: 31);
+    }
+
+    // While #6275 is open, moving the back piece's offset by hand is how a fill goes on as before the cut.
+    [Test]
+    public void Split_BrushSceneWithAnOffsetMovedByHand_ShowsTheFramesTheUncutElementShowed()
+    {
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(40, rate);
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 2f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 40, 120, rate);
+        var uncut = ReadSceneFrames(times, BrushScene);
+
+        _service.Split(_harness.Scene, [element], cut);
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        RectShape backShape = BackObject<DrawableGroup>(back).Children.OfType<RectShape>().Single();
+        var backScene = (SceneDrawable)((DrawableBrush)backShape.Fill.Value!).Drawable.Value!;
+        backScene.OffsetPosition.Value = cut;
+
+        var after = ReadSceneFrames(times, BrushScene);
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6));
+            Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn));
+        });
+    }
+
+    // A presenter shows what another element holds, which this element's cut did not move.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_PresenterOfAnotherElementsEmitter_StaysEmptyUntilThatElementStarts(bool inABrush)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(emitter);
+        var presenter = new DrawablePresenter();
+        presenter.Target.Expression = Expression.CreateReference<Drawable>(emitter.Id.Value);
+        Drawable shown = inABrush ? new RectShape { Fill = { Value = new DrawableBrush(presenter) } } : presenter;
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shown } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] uncut = ShownParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            // The controller samples second 1 until frame 38, before the other element starts.
+            Assert.That(uncut[..7], Is.All.EqualTo(0));
+            Assert.That(uncut[7..], Is.All.GreaterThan(0));
+            Assert.That(ShownParticleCounts(times), Is.EqualTo(uncut));
+        });
+    }
+
+    [Test]
+    public void Split_PresenterOfAnotherElementsBrushScene_ShowsTheFramesTheUncutElementShowed()
+    {
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(shape);
+        var presenter = new DrawablePresenter();
+        presenter.Target.Expression = Expression.CreateReference<Drawable>(shape.Id.Value);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), presenter } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        static SceneDrawable.Resource PresentedScene(CompositionFrame frame)
+            => SingleResource<SceneDrawable.Resource>(frame.Objects.OfType<DrawableTimeController.Resource>().Single());
+        var uncut = ReadSceneFrames(times, PresentedScene);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        var after = ReadSceneFrames(times, PresentedScene);
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut.Drawn[..7], Is.All.False);
+            Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6));
+            Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn));
+        });
+    }
+
+    [Test]
+    public void Split_SteppedMotionOverAPresenterOfAnotherElementsEmitter_SamplesItEmpty()
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(emitter);
+        var presenter = new DrawablePresenter { FilterEffect = { Value = new SteppedMotion { FrameRate = { Value = 2f } } } };
+        presenter.Target.Expression = Expression.CreateReference<Drawable>(emitter.Id.Value);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), presenter);
+        // Held at second 1, before the other element starts.
+        MediaTime sampleTime = MediaTime.FromSeconds(1.1);
+        int SampledCount()
+        {
+            using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+            var drawable = compositor.EvaluateGraphics(sampleTime).Objects.OfType<DrawablePresenter.Resource>().Single();
+            var stepped = (SteppedMotion.Resource)drawable.FilterEffect!;
+            return SingleResource<ParticleEmitter.Resource>(stepped.Sample!.Resource!).GetAliveParticles().Length;
+        }
+
+        int uncut = SampledCount();
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(uncut, Is.Zero);
+            Assert.That(SampledCount(), Is.Zero);
+        });
+    }
+
+    // A split moves neither the offset of a particle's drawable nor that of a scene in a 3D container (#6271).
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_SceneTheCutDoesNotMove_ShowsItsContentFromTheCut(bool inA3DContainer)
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var scene = new SceneDrawable();
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        Drawable holder = inA3DContainer
+            ? new Scene3D { Objects = { new DrawableObject3D { Children = { scene } } } }
+            : new ParticleEmitter { ParticleDrawable = { Value = scene } };
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), holder } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        var shown = ReadSceneFrames(times, frame =>
+        {
+            var controller = frame.Objects.OfType<DrawableTimeController.Resource>().Single();
+            var resources = Descendants(controller).ToArray();
+            return inA3DContainer
+                ? (SceneDrawable.Resource)((DrawableObject3D.Resource)resources.OfType<Scene3D.Resource>().Single().Objects[0]).Children[0]
+                : (SceneDrawable.Resource)resources.OfType<ParticleEmitter.Resource>().Single().ParticleDrawable!;
+        });
+        Assert.That(shown.Drawn, Is.All.True);
+    }
+
+    private void AssertSplitKeepsBrushSceneFrames(RectShape shape, float frameRate, int cutFrame)
+    {
+        var rate = new Rational(30);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = frameRate } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        var uncut = ReadSceneFrames(times, BrushScene);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        var after = ReadSceneFrames(times, BrushScene);
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Starts, Is.EqualTo(uncut.Starts).Within(1e-6));
+            Assert.That(after.Drawn, Is.EqualTo(uncut.Drawn));
+        });
+    }
+
+    private (double[] Starts, bool[] Drawn) ReadSceneFrames(
+        MediaTime[] times, Func<CompositionFrame, SceneDrawable.Resource> find)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        CompositionFrame?[] frames = [.. times.Select(time => find(compositor.EvaluateGraphics(time)).Frame)];
+        return ([.. frames.Select(frame => frame?.Time.Start.ToSeconds() ?? double.NaN)],
+            [.. frames.Select(frame => frame is { Objects.Length: > 0 })]);
+    }
+
+    // The counts of the emitter that the split element's controller shows, not of the other element's own.
+    private int[] ShownParticleCounts(MediaTime[] times)
+    {
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        return [.. times.Select(time =>
+        {
+            CompositionFrame frame = compositor.EvaluateGraphics(time);
+            ParticleEmitter.Resource emitter = SingleResource<ParticleEmitter.Resource>(
+                frame.Objects.OfType<DrawableTimeController.Resource>().Single());
+            return emitter.GetAliveParticles().Length;
+        })];
+    }
+
+    // An inner controller that counts from its target's start shows another element's content on that element's clock,
+    // which the cut did not move. One that counts from its own start counts from the back piece's.
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Split_NestedControllerOfAnotherElementsEmitter_ShowsTheParticlesTheUncutElementShowed(bool adjustTimeRange)
+    {
+        PutSceneInAProject();
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        var emitter = CreateEmitter(MediaTime.FromSeconds(3));
+        _harness.AddElement(cut, MediaTime.FromSeconds(3), zIndex: 1).AddObject(emitter);
+        var inner = new DrawableTimeController { AdjustTimeRange = { Value = adjustTimeRange } };
+        inner.Target.Expression = Expression.CreateReference<Drawable>(emitter.Id.Value);
+        var shape = new RectShape { Fill = { Value = new DrawableBrush(inner) } };
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        int[] uncut = ShownParticleCounts(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.Multiple(() =>
+        {
+            // The controller samples second 1 until frame 38, before the other element starts.
+            Assert.That(uncut[..7].All(count => count == 0), Is.EqualTo(adjustTimeRange));
+            Assert.That(ShownParticleCounts(times), Is.EqualTo(uncut));
+        });
+    }
+
+    [Test]
+    public void Split_BrushSceneInAShapeKeepingItsStartAtTheCut_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        MediaTime cut = MediaTime.FromFrames(31, rate);
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        shape.IsTimeAnchor.Value = true;
+        shape.TimeRange.Value = new TimeRange(cut, MediaTime.FromSeconds(2));
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        var uncut = SceneFrames(times);
+
+        _service.Split(_harness.Scene, [element], cut);
+
+        Assert.That(SceneFrames(times), Is.EqualTo(uncut));
+    }
+
+    // An expression's offset is not held. This one reads the local time, which is negative before the back starts.
+    [Test]
+    public void Split_BrushSceneWithAnOffsetExpression_IsReadAsWrittenBeforeTheBackStarts()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var scene = new SceneDrawable();
+        scene.OffsetPosition.Expression = Expression.Create<MediaTime>("TimeSpan.FromSeconds(Time)");
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        var shape = new RectShape { Fill = { Value = new DrawableBrush(scene) } };
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        // The controller samples second 1, a thirtieth before the back piece, and the expression reads that time.
+        double sampled = -2.0 / 30;
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource resource = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(resource.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(sampled).Within(1e-4),
+                    $"At {time.ToSeconds()}s.");
+                Assert.That(resource.Frame!.Value.Objects, Is.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
+    [Test]
+    public void Split_GroupedSceneDrawable_ShowsTheSameTimesAsBeforeTheSplit()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var sceneDrawable = new SceneDrawable();
+        sceneDrawable.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), sceneDrawable } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 120, rate);
+        double[] uncut = SceneFrameStarts(times, inBrush: false);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.That(SceneFrameStarts(times, inBrush: false), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_SceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(static scene => scene, MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_GroupedSceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(
+            static scene => new DrawableGroup { Children = { scene } },
+            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_DecoratedGroupedSceneDrawableWithNegativeOffset_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(
+            static scene => new DrawableGroup { Children = { new DrawableDecorator { Children = { scene } } } },
+            MediaTime.FromFrames(-31, rate), 4f, 31, rate);
+    }
+
+    [Test]
+    public void Split_SceneDrawableWithNegativeOffsetNotEndingAtTheCut_ShowsTheSameFramesAsTheUncutElement()
+    {
+        var rate = new Rational(30);
+        AssertSplitKeepsSceneFrames(static scene => scene, MediaTime.FromFrames(-40, rate), 2f, 31, rate);
+    }
+
+    private void AssertSplitKeepsSceneFrames(
+        Func<SceneDrawable, EngineObject> arrange, MediaTime offset, float frameRate, int cutFrame, Rational rate)
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        var scene = new SceneDrawable { OffsetPosition = { Value = offset } };
+        scene.ReferencedScene.Expression = SceneReferenceTestHelper.Create(_harness.Scene, inner);
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), arrange(scene));
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = frameRate } });
+        MediaTime[] times = FramesFrom(MediaTime.Zero, cutFrame, 120, rate);
+        var uncut = SceneFrames(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(cutFrame, rate));
+
+        Assert.That(SceneFrames(times), Is.EqualTo(uncut));
+    }
+
+    [Test]
+    public void UnsplitBrushSceneShiftedBackByAFrameRateController_HasNothingBeforeTheStart()
+    {
+        Scene inner = CreateInnerScene(MediaTime.Zero, MediaTime.Zero);
+        RectShape shape = CreateBrushShape(inner);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController
+        {
+            OffsetPosition = { Value = MediaTime.FromSeconds(-2) },
+            FrameRate = { Value = 4f },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 0, 120, rate);
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times[..60])
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame?.Objects, Is.Null.Or.Empty, $"At {time.ToSeconds()}s.");
+            }
+            SceneDrawable.Resource started = BrushScene(compositor.EvaluateGraphics(times[60]));
+            Assert.That(started.Frame?.Objects, Is.Not.Null.And.Not.Empty, $"At {times[60].ToSeconds()}s.");
+        });
     }
 
     [Test]
