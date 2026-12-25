@@ -8,8 +8,8 @@ using Beutl.Engine;
 using Beutl.Graphics;
 using Beutl.IO;
 using Beutl.Language;
+using Beutl.Media.Decoding;
 using Beutl.Media.Source;
-using Beutl.Media.Wave;
 using Beutl.Testing.Headless;
 using SkiaSharp;
 
@@ -50,21 +50,89 @@ public sealed partial class ElementPanelTests
     }
 
     [AvaloniaTest]
+    public async Task A_drawing_is_shown_and_a_picture_that_cannot_be_read_leaves_the_plain_field()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
+        try
+        {
+            string drawing = Path.Combine(folder.FullName, "drawing.svg");
+            File.WriteAllText(drawing, "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>");
+            string broken = Path.Combine(folder.FullName, "broken.png");
+            File.WriteAllText(broken, "This is no picture.");
+
+            using Panel_ panel = await Panel_.OpenAsync(() => new SourceImage { Source = { Value = Read<ImageSource>(drawing) } });
+            IProperty<ImageSource?> source = ((SourceImage)panel.Object).Source;
+            var field = (StorageFileEditor)panel.Field(source);
+            await HeadlessTestHelpers.WaitUntilAsync(() => field.Details is not null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(DetailsOf(field), Is.EqualTo("40 × 20"));
+                Assert.That((field.Preview as Avalonia.Controls.Image)?.Source, Is.Not.Null);
+            });
+
+            source.Value = Read<ImageSource>(broken);
+            await HeadlessTestHelpers.WaitUntilAsync(() => field.Preview is null);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Several_elements_with_different_files_have_no_picture()
+    {
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
+        try
+        {
+            string[] paths = [Path.Combine(folder.FullName, "a.png"), Path.Combine(folder.FullName, "b.png")];
+            using (var bitmap = new SKBitmap(40, 20))
+            using (SKData data = bitmap.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                foreach (string path in paths)
+                    File.WriteAllBytes(path, data.ToArray());
+            }
+
+            using Panel_ panel = await Panel_.OpenAsync(
+                () => new SourceImage { Source = { Value = Read<ImageSource>(paths[0]) } },
+                () => new SourceImage { Source = { Value = Read<ImageSource>(paths[1]) } });
+            var field = (StorageFileEditor)panel.Field(((SourceImage)panel.Object).Source);
+            Assert.That((field.Preview, PropertyFieldPanel.GetMixedText(field)), Is.EqualTo(((object?)null, Strings.PropertyPanel_Mixed)));
+
+            ((SourceImage)panel.Elements[1].Objects[0]).Source.Value = Read<ImageSource>(paths[0]);
+            panel.Tab.MultipleElements.Value!.Refresh();
+            await HeadlessTestHelpers.WaitUntilAsync(() => ((StorageFileEditor)panel.Field(((SourceImage)panel.Object).Source)).Preview is not null);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [AvaloniaTest]
     public async Task A_sound_says_how_much_of_it_its_element_uses()
     {
         DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
-        var decoder = new WaveDecoderInfo();
-        TestShell.Decoders.Register(decoder);
+        var decoder = new LateDecoder();
         try
         {
-            string path = Path.Combine(folder.FullName, "sound.wav");
+            string path = Path.Combine(folder.FullName, "sound" + LateDecoder.Extension);
             WriteWave(path, seconds: 4);
             // The element is two seconds long.
             using Panel_ panel = await Panel_.OpenAsync(() => new SourceSound { Source = { Value = Read<SoundSource>(path) } });
             var sound = (SourceSound)panel.Object;
             var field = (StorageFileEditor)panel.Field(sound.Source);
+            await HeadlessTestHelpers.WaitUntilAsync(() => field.Preview is null);
+
+            // As when FFmpeg is installed while the element is selected.
+            TestShell.Decoders.Register(decoder);
             await HeadlessTestHelpers.WaitUntilAsync(() => field.Details is not null);
             Assert.That(DetailsOf(field), Is.EqualTo(Used("2")));
+
+            sound.OffsetPosition.Value = MediaTime.FromSeconds(3);
+            HeadlessTestHelpers.Render(2);
+            Assert.That(DetailsOf(field), Is.EqualTo(Used("1")), "Of the last second there is nothing more to use.");
+            sound.OffsetPosition.Value = MediaTime.Zero;
 
             sound.Speed.Value = 50;
             HeadlessTestHelpers.Render(2);
@@ -90,12 +158,18 @@ public sealed partial class ElementPanelTests
             ? details.Text
             : null;
 
-    private static T Read<T>(string path)
-        where T : IFileSource, new()
+    // Reads sounds of a type that nothing else in the tests reads, as FFmpeg does once it is installed.
+    private sealed class LateDecoder : IDecoderInfo
     {
-        var source = new T();
-        source.ReadFrom(new Uri(path));
-        return source;
+        public const string Extension = ".mp3";
+
+        public string Name => "Late";
+
+        public MediaReader? Open(string file, MediaOptions options) => BuiltInDecoders.Wave.Open(file, options);
+
+        public IEnumerable<string> VideoExtensions() => [];
+
+        public IEnumerable<string> AudioExtensions() => [Extension];
     }
 
     // Silence in 8000 samples a second, of 16 bits each.

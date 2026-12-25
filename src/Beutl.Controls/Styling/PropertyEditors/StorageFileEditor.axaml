@@ -327,7 +327,7 @@
                         <Grid Height="48"
                               Background="Transparent"
                               ColumnDefinitions="Auto,*,Auto,Auto"
-                              ToolTip.Tip="{TemplateBinding Text}">
+                              ToolTip.Tip="{TemplateBinding HeaderTooltip}">
                             <Border Width="85"
                                     Background="{DynamicResource PropertyFieldBackground}"
                                     ClipToBounds="True"
@@ -371,7 +371,7 @@
             <Style Selector="^:preview.sound">
                 <Setter Property="Template">
                     <ControlTemplate>
-                        <StackPanel Background="Transparent" Spacing="6" ToolTip.Tip="{TemplateBinding Text}">
+                        <StackPanel Background="Transparent" Spacing="6" ToolTip.Tip="{TemplateBinding HeaderTooltip}">
                             <Border Height="56"
                                     ClipToBounds="True"
                                     CornerRadius="{DynamicResource ControlCornerRadius}">

@@ -4,9 +4,12 @@ using Avalonia.Media.Imaging;
 using Beutl.Editor.Services;
 using Beutl.Graphics;
 using Beutl.Logging;
+using Beutl.Media;
 using Beutl.Media.Decoding;
+using Beutl.Media.Source;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
+using Bitmap = Avalonia.Media.Imaging.Bitmap;
 
 namespace Beutl.Editor.Components.FileBrowserTab.Services;
 
@@ -32,21 +35,31 @@ public sealed class FileThumbnailService : IDisposable
         Decoders = decoders;
         Templates = templates;
         _pruneTimer = new Timer(_ => PruneCaches(), null, s_pruneInterval, s_pruneInterval);
+        decoders.DecodersChanged += OnDecodersChanged;
     }
 
     internal DecoderRegistry Decoders { get; }
 
     internal ObjectTemplateService Templates { get; }
 
-    public void Dispose() => _pruneTimer.Dispose();
+    public void Dispose()
+    {
+        Decoders.DecodersChanged -= OnDecodersChanged;
+        _pruneTimer.Dispose();
+    }
+
+    // A file that nothing could read was cached with its size on the disk alone.
+    private void OnDecodersChanged(object? sender, EventArgs e) => _mediaInfoCache.Clear();
 
     public int ThumbnailSize { get; } = 64;
 
     public Task<Bitmap?> GetThumbnailAsync(string filePath, CancellationToken cancellationToken = default)
         => GetThumbnailAsync(filePath, ThumbnailSize, cancellationToken);
 
-    // A thumbnail that fits in a square of size pixels.
-    internal async Task<Bitmap?> GetThumbnailAsync(string filePath, int size, CancellationToken cancellationToken = default)
+    // A thumbnail that fits in a square of size pixels. kind is for a caller that knows what the file is, which its extension
+    // does not always tell: ".ts" is also the one of source code.
+    internal async Task<Bitmap?> GetThumbnailAsync(
+        string filePath, int size, CancellationToken cancellationToken = default, MediaFileKind? kind = null)
     {
         DateTime lastWriteUtc = GetLastWriteTimeOrDefault(filePath);
 
@@ -65,7 +78,7 @@ public sealed class FileThumbnailService : IDisposable
                 return cached;
             }
 
-            Bitmap? thumbnail = Decoders.FileExtensions.Classify(filePath) switch
+            Bitmap? thumbnail = (kind ?? Decoders.FileExtensions.Classify(filePath)) switch
             {
                 MediaFileKind.Image => await GenerateImageThumbnailAsync(filePath, size, cancellationToken),
                 MediaFileKind.Video => await GenerateVideoThumbnailAsync(filePath, size, cancellationToken),
@@ -97,7 +110,10 @@ public sealed class FileThumbnailService : IDisposable
         }
     }
 
-    public async Task<MediaFileInfo?> GetMediaInfoAsync(string filePath, CancellationToken cancellationToken = default)
+    public Task<MediaFileInfo?> GetMediaInfoAsync(string filePath, CancellationToken cancellationToken = default)
+        => GetMediaInfoAsync(filePath, Decoders.FileExtensions.Classify(filePath), cancellationToken);
+
+    internal async Task<MediaFileInfo?> GetMediaInfoAsync(string filePath, MediaFileKind kind, CancellationToken cancellationToken)
     {
         // A file listed while it was still being copied was probed partway, so a cached result holds
         // only while the file is unchanged.
@@ -105,7 +121,6 @@ public sealed class FileThumbnailService : IDisposable
         if (TryGetCachedMediaInfo(filePath, file, out MediaFileInfo? cached))
             return cached;
 
-        MediaFileKind kind = Decoders.FileExtensions.Classify(filePath);
         if (kind is not (MediaFileKind.Video or MediaFileKind.Audio))
             return null;
 
@@ -286,6 +301,9 @@ public sealed class FileThumbnailService : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            if (LoadedImage.IsSvg(new Uri(filePath)))
+                return DrawThumbnail(filePath, size, cancellationToken);
+
             using var stream = File.OpenRead(filePath);
             using var original = SKBitmap.Decode(stream);
             if (original == null)
@@ -294,6 +312,18 @@ public sealed class FileThumbnailService : IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             return ToThumbnail(original, size, cancellationToken);
         }, cancellationToken);
+    }
+
+    // An SVG has no pixels, so it is drawn at the size it gets here.
+    private static Bitmap? DrawThumbnail(string filePath, int size, CancellationToken cancellationToken)
+    {
+        using LoadedImage drawing = LoadedImage.Open(new Uri(filePath));
+        float scale = Math.Min((float)size / drawing.Size.Width, (float)size / drawing.Size.Height);
+        var fitted = new PixelSize(
+            Math.Max(1, (int)(drawing.Size.Width * scale)), Math.Max(1, (int)(drawing.Size.Height * scale)));
+        using Media.Bitmap? drawn = drawing.RasterizePicture(
+            fitted, BitmapColorType.Bgra8888, BitmapAlphaType.Premul, BitmapColorSpace.Srgb);
+        return drawn is null ? null : ToThumbnail(drawn.SKBitmap, size, cancellationToken);
     }
 
     // Every path funnels through here so nothing keeps a full-resolution bitmap alive: a directory
@@ -305,8 +335,10 @@ public sealed class FileThumbnailService : IDisposable
         int newWidth = Math.Max(1, (int)(source.Width * scale));
         int newHeight = Math.Max(1, (int)(source.Height * scale));
 
+        // The color space makes this convert a frame that is in another one, such as that of an HDR video.
         using var resized = source.Resize(
-            new SKImageInfo(newWidth, newHeight), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+            new SKImageInfo(newWidth, newHeight, SKImageInfo.PlatformColorType, SKAlphaType.Premul, SKColorSpace.CreateSrgb()),
+            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
         if (resized == null)
             return null;
 

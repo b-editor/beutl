@@ -94,7 +94,7 @@ internal sealed class LoadedImage : IDisposable
         _svg?.Dispose();
     }
 
-    private static bool IsSvg(Uri uri)
+    internal static bool IsSvg(Uri uri)
     {
         return uri.Scheme == "data"
             ? uri.OriginalString.StartsWith("data:image/svg+xml", StringComparison.OrdinalIgnoreCase)
