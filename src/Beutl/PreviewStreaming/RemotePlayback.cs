@@ -81,8 +81,8 @@ internal sealed class RemotePlayback : IAsyncDisposable
 
     internal Scene Scene { get { lock (_gate) return _scene.Scene; } }
 
-    // A frame was rendered and published at this time from the scene's start, at this size; for tests.
-    internal event Action<MediaTime, int, int>? FrameRendered;
+    // A frame was rendered and published at this time from the scene's start; for tests.
+    internal event Action<MediaTime, Bitmap>? FrameRendered;
 
     // An audio block was composed at this time from the scene's start; for tests.
     internal event Action<AudioFrameSnapshot>? AudioPublished;
@@ -586,10 +586,9 @@ internal sealed class RemotePlayback : IAsyncDisposable
             _renderer.Render(_renderer.Compositor.EvaluateGraphics(scene.Scene.Start.Value + time));
             return _renderer.Snapshot();
         }, ct: token).ConfigureAwait(false);
-        int width = bitmap.Width, height = bitmap.Height;
-        using (var image = Ref<Bitmap>.Create(bitmap))
-            server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
-        FrameRendered?.Invoke(time, width, height);
+        using var image = Ref<Bitmap>.Create(bitmap);
+        server.Publish(image, scene.ToneMapping, 0, playing, time.ToSeconds(), playbackId);
+        FrameRendered?.Invoke(time, bitmap);
     }
 
     private async Task RunAudioAsync()
