@@ -64,9 +64,9 @@ internal sealed class MovementButton : Button
         base.OnDetachedFromVisualTree(e);
     }
 
+    // Raises no click of its own, which a field that is a button itself, as that of a color, would take for one on it.
     protected override void OnClick()
     {
-        base.OnClick();
         if (_viewModel.IsDisposed || _window is not null) return;
 
         var viewModel = new MovementViewModel(_viewModel);
