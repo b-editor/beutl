@@ -24,7 +24,8 @@ internal sealed partial class HtmlCompositionSync
     /// <summary>An element that has followed the file for a clip.</summary>
     /// <param name="Order">Its place in the order in which the elements came to follow the file.</param>
     /// <param name="Takeover">What the file was before it was first written for the element; null when the element was made from the file.</param>
-    private sealed record Follower(int Order, Takeover? Takeover = null);
+    /// <param name="Picture">The picture that the sound of a video last followed the file with, by its id; null for any other element.</param>
+    private sealed record Follower(int Order, Takeover? Takeover = null, Guid? Picture = null);
 
     /// <summary>A write for an element that took a clip over, which undo takes back with the element.</summary>
     /// <param name="PlaceBefore">Where the clip was before it.</param>
@@ -144,12 +145,16 @@ internal sealed partial class HtmlCompositionSync
         int pageLayer = FindPageLayer(placement, tied);
         Dictionary<string, ClipPlace>? before = _places.GetValueOrDefault(placement.Path);
         var places = new Dictionary<string, ClipPlace>(StringComparer.Ordinal);
+        Element? clipElement = null;
         foreach ((HtmlPlannedElement item, Element? element) in Match(plan, tied))
         {
             bool agrees = element is not null && !unsettled.Contains(item.ClipId) && IsAt(element, item);
             if (agrees)
             {
-                _followers.TryAdd((item.ClipId, element!.Id.Value), new Follower(_followers.Count));
+                (string ClipId, Guid Element) key = (item.ClipId, element!.Id.Value);
+                Follower follower = _followers.GetValueOrDefault(key) ?? new Follower(_followers.Count);
+                // The plan has the sound of a video right after its picture.
+                _followers[key] = item.Role == HtmlElementRole.Audio ? follower with { Picture = clipElement?.Id.Value } : follower;
             }
 
             if (item.Role != HtmlElementRole.Clip)
@@ -157,6 +162,7 @@ internal sealed partial class HtmlCompositionSync
                 continue;
             }
 
+            clipElement = element;
             ClipPlace? last = before?.GetValueOrDefault(item.ClipId);
             if (agrees)
             {

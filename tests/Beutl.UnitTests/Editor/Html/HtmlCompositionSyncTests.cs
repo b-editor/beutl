@@ -4725,6 +4725,32 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    // The sound has followed the file before there was a picture.
+    [Test]
+    public void The_sound_of_an_audio_clip_that_became_a_video_stays_with_the_picture_beside_a_copy()
+    {
+        const string Video = """<video id="demo" src="a.mp4" data-start="0" data-duration="4" data-has-audio="true" data-media-start="1" data-volume="0.5" data-track-index="1"></video>""";
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, Edit(MediaComposition, Video, """<audio id="demo" src="m.mp3" data-start="0" data-duration="4" data-track-index="1"></audio>"""));
+        HtmlCompositionSync sync = Place(file: _media);
+        File.WriteAllText(_media, MediaComposition);
+        sync.Reconcile(_media);
+        Element[] original = [.. _scene.Children.Where(e => e.Objects.Any(obj => obj is SourceVideo or Sound))];
+        Assert.That(original, Has.Length.EqualTo(2));
+        Element[] copy = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+
+        File.WriteAllText(_media, Edit(MediaComposition, "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(original.Select(TimeOf), Has.All.EqualTo((0d, 4d)));
+            Assert.That(copy.Select(TimeOf), Has.All.EqualTo((5d, 4d)));
+        }
+    }
+
     [Test]
     public void The_sound_of_the_front_piece_of_a_video_stays_where_it_is_when_only_its_picture_is_deleted()
     {
