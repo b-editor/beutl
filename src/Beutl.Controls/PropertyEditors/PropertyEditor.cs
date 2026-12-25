@@ -8,6 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Beutl.Extensibility;
@@ -21,6 +22,11 @@ public enum PropertyEditorStyle
     Compact,
     ListItem,
     Settings,
+
+    /// <summary>
+    /// A box with the name inside it, at its start, and the value at its end, so that two of them fit in a row of a panel.
+    /// </summary>
+    Field,
 }
 
 internal interface IPropertyEditorDragSession
@@ -30,7 +36,7 @@ internal interface IPropertyEditorDragSession
     void Confirm();
 }
 
-[PseudoClasses(":compact", ":list-item", ":settings", ":visible-left-button", ":visible-right-button")]
+[PseudoClasses(":compact", ":list-item", ":settings", ":field", ":has-keyframes", ":visible-left-button", ":visible-right-button")]
 [TemplatePart("PART_LeftButton", typeof(Button))]
 [TemplatePart("PART_RightButton", typeof(Button))]
 [TemplatePart("PART_DeleteButton", typeof(Button))]
@@ -55,6 +61,12 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     private const double AutoCompactMaxWidth = 224;
     private readonly CompositeDisposable _eventRevokers = new(3);
     private readonly SerialDisposable _connection = new();
+    // The usual SharedValueWidth of a number with its unit and keyframe button, and of a choice with its arrow.
+    private protected const double NumberWidth = 64;
+    private protected const double ChoiceWidth = 86;
+    // Of two numbers that follow each other.
+    private protected const double PairWidth = 101;
+
     private (Control Owner, IPointer Pointer, Action Stop)? _valueDrag;
     private IPropertyEditorDragSession? _dragSession;
     private string? _headerTooltip;
@@ -62,6 +74,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     static PropertyEditor()
     {
         MarginProperty.OverrideDefaultValue<PropertyEditor>(new(4, 0));
+        ContextRequestedEvent.AddClassHandler<PropertyEditor>((editor, e) => editor.KeepTextMenu(e), RoutingStrategies.Tunnel);
     }
 
     [GeneratedStyledProperty]
@@ -74,6 +87,10 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     public partial string? HoverInfo { get; set; }
 
     public string? HeaderTooltip => _headerTooltip;
+
+    // The unit of the value, which the field style shows right after it. The other styles have it in the header.
+    [GeneratedStyledProperty]
+    public partial string? UnitSymbol { get; set; }
 
     [GeneratedStyledProperty(AddOwnerFrom = typeof(TextBox))]
     public partial bool IsReadOnly { get; set; }
@@ -115,6 +132,29 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         add => AddHandler(ValueConfirmedEvent, value);
         remove => RemoveHandler(ValueConfirmedEvent, value);
     }
+
+    // Whether the field style had no room for the whole name, which the tooltip then starts with.
+    internal bool IsNameCut
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+
+            field = value;
+            UpdateHeaderTooltip();
+        }
+    }
+
+    // The room that the field style needs beside its name to share a row of a panel with another field: that of a value of
+    // the usual length and what follows it. Null for an editor that needs the whole row, as a line of text does.
+    internal virtual double? SharedValueWidth => null;
+
+    // The name that the field style shows, or null for one whose value says enough.
+    internal virtual string? FieldName => Header;
+
+    // Whether the value is made of numbers, which people set in motion most.
+    internal virtual bool EditsNumbers => false;
 
     public virtual void Visit(IPropertyEditorContext context)
     {
@@ -235,6 +275,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         PseudoClasses.Remove(":compact");
         PseudoClasses.Remove(":list-item");
         PseudoClasses.Remove(":settings");
+        PseudoClasses.Remove(":field");
         switch (EditorStyle)
         {
             case PropertyEditorStyle.Compact:
@@ -248,12 +289,17 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
             case PropertyEditorStyle.Settings:
                 PseudoClasses.Add(":settings");
                 break;
+
+            case PropertyEditorStyle.Field:
+                PseudoClasses.Add(":field");
+                break;
         }
     }
 
     private protected void UpdateAutoCompact(Size availableSize)
     {
-        if (!double.IsInfinity(availableSize.Width))
+        // A field has its name inside the box, so there is nothing to put above it.
+        if (!double.IsInfinity(availableSize.Width) && EditorStyle != PropertyEditorStyle.Field)
         {
             if (availableSize.Width <= AutoCompactMaxWidth)
             {
@@ -294,10 +340,45 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         {
             UpdateKeyFrameProperty();
         }
-        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty)
+        else if (change.Property == DescriptionProperty || change.Property == HoverInfoProperty
+            || change.Property == HeaderProperty && IsNameCut)
         {
-            SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, HoverInfo ?? Description);
+            UpdateHeaderTooltip();
         }
+    }
+
+    // The text of a field has a menu only while it is edited, and that menu takes the focus. The box keeps it until it closes, as
+    // a box without a menu drops its selection with the focus.
+    private void KeepTextMenu(ContextRequestedEventArgs e)
+    {
+        if (EditorStyle != PropertyEditorStyle.Field
+            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } menu } box)
+        {
+            return;
+        }
+
+        box.ContextFlyout = menu;
+        menu.Closed += Release;
+        // Something else can have taken the request.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!menu.IsOpen) Release(null, EventArgs.Empty);
+        });
+
+        void Release(object? sender, EventArgs args)
+        {
+            menu.Closed -= Release;
+            box.ClearValue(ContextFlyoutProperty);
+        }
+    }
+
+    // What the tooltip ends with, for a value that the field style does not show whole.
+    private protected virtual string? ValueTooltip => null;
+
+    private protected void UpdateHeaderTooltip()
+    {
+        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
@@ -349,6 +430,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     {
         PseudoClasses.Remove(":visible-left-button");
         PseudoClasses.Remove(":visible-right-button");
+        PseudoClasses.Set(":has-keyframes", KeyFrameCount > 0);
 
         if (0 < KeyFrameIndex)
         {

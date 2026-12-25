@@ -644,6 +644,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Imposta tutti gli elementi su questo valore</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>Allinea in alto</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>Allinea al centro in verticale</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>Allinea in basso</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>File di progetto</value>
   </data>

@@ -593,6 +593,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>Aplicar este valor a todos los elementos</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>Alinear arriba</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>Alinear en el medio</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>Alinear abajo</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>Archivo de proyecto</value>
   </data>

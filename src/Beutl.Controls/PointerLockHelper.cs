@@ -7,6 +7,7 @@ namespace Beutl.Controls;
 internal class PointerLockHelper
 {
     public static readonly Cursor SizeWestEast = new(StandardCursorType.SizeWestEast);
+    public static readonly Cursor SizeAll = new(StandardCursorType.SizeAll);
 
     // macOS state
     private static uint s_macDisplay;

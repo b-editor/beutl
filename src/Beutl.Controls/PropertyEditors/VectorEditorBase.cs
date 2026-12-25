@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -41,6 +42,10 @@ public abstract class VectorEditorBase : PropertyEditor
     private readonly TextBox?[] _textBoxes;
     private readonly TextBlock?[] _componentHeaders;
     private Border? _backgroundBorder;
+    private Border? _fieldBorder;
+    private VectorFieldPanel? _fieldPanel;
+    private VectorLetters? _letters;
+    private TextBlock? _header;
     private readonly NumberBoxDrag _boxDrag;
     private readonly NumberBoxDrag _headerDrag;
     private Control? _editSource;
@@ -73,21 +78,120 @@ public abstract class VectorEditorBase : PropertyEditor
             },
             // A press on a box being edited, or on a value that does not parse, goes to the text box.
             canArm: box => !box.IsKeyboardFocusWithin && !DataValidationErrors.GetHasErrors(this),
-            left: () => IsPointerOverChanged(false));
+            left: () => IsPointerOverChanged(false),
+            origin: this);
         _headerDrag = new NumberBoxDrag(
             this,
             began: () => Values!.Snapshot(),
             scrub: ScrubFromHeader,
             ended: () => Values!.RaiseConfirmedIfChanged(),
             canArm: _ => !DataValidationErrors.GetHasErrors(this),
+            left: () => IsPointerOverChanged(false),
+            origin: this,
             beginOnPress: true);
     }
+
+    internal override bool EditsNumbers => true;
+
+    // One number can stand for all of them, and two fit beside a short name.
+    internal override double? SharedValueWidth => IsUniformValue ? NumberWidth : _textBoxes.Length == 2 ? PairWidth : null;
+
+    // What each number is called, or null until the theme or the context names it.
+    internal string?[] Letters
+        => [.. new[]
+        {
+            Vector4Editor.FirstHeaderProperty, Vector4Editor.SecondHeaderProperty,
+            Vector4Editor.ThirdHeaderProperty, Vector4Editor.FourthHeaderProperty,
+        }.Take(_textBoxes.Length).Select(GetValue)];
 
     private protected VectorValues? Values { get; init; }
 
     internal bool IsUniformValue => GetValue(_isUniformProperty);
 
     internal ITuple? HapticReferenceValues { get; set; }
+
+    // Whether the numbers are a place, so that a drag of a field's name moves it in two dimensions. That of any other name
+    // changes all of the numbers alike.
+    internal bool IsPoint
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateHeaderCursor();
+        }
+    }
+
+    // Whether the numbers are the corners of a box, for which a table has marks in place of letters.
+    internal bool MarksCorners { get; set; }
+
+    // The numbers that differ between the things the editor stands for, by their bits.
+    internal int MixedNumbers
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+
+            field = value;
+            _fieldPanel?.UpdateNumbers();
+        }
+    }
+
+    // The numbers of a field that a press or a drag would change where the pointer is, by their bits.
+    internal int LitNumbers { get; private set; }
+
+    // The number of a field whose text is being edited, or -1.
+    internal int EditedNumber => Array.FindIndex(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true);
+
+    // What the numbers of a field that light up are called, which nothing says at rest.
+    internal string? LitNames
+    {
+        get
+        {
+            int numbers = EditedNumber is >= 0 and int edited ? 1 << edited : LitNumbers;
+            return numbers == 0 ? null : string.Join(' ', Letters.Where((_, i) => (numbers & (1 << i)) != 0));
+        }
+    }
+
+    // A field takes a list of numbers in any of its boxes.
+    internal bool TakesSeveralNumbers => EditorStyle == PropertyEditorStyle.Field;
+
+    // The decimals of a field's numbers at rest, which they give up while they do not fit.
+    internal int DecimalsAtRest
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+
+            field = value;
+            if (EditorStyle != PropertyEditorStyle.Field) return;
+
+            for (int i = 0; i < _textBoxes.Length; i++)
+            {
+                // What is being typed stays, although other text in it leaves the rest more or less room.
+                if (!IsTextBoxFocused(i)) Values?.FormatText(i, focused: false);
+            }
+        }
+    } = NumberEditorHelper.ShortDecimals;
+
+    private int NumbersOfHeader => IsPoint && !IsUniformValue ? 0b11 : (1 << _textBoxes.Length) - 1;
+
+    internal string TextAtRest(int index, int decimals) => Values?.TextAtRest(index, decimals) ?? _texts[index];
+
+    // Where the numbers of a field with three or four stand, which its letters stand above.
+    internal TableRow? FieldRow
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+
+            field = value;
+            _letters?.InvalidateVisual();
+        }
+    }
 
     internal string GetText(int index) => _texts[index];
 
@@ -137,6 +241,15 @@ public abstract class VectorEditorBase : PropertyEditor
             _componentHeaders[i] = e.NameScope.Find<TextBlock>(s_headerNames[i]);
 
         _backgroundBorder = e.NameScope.Find<Border>("PART_BackgroundBorder");
+        _fieldBorder = e.NameScope.Find<Border>("FieldBorder");
+        _fieldPanel = e.NameScope.Find<VectorFieldPanel>("PART_FieldPanel");
+        _letters = e.NameScope.Find<VectorLetters>("PART_Letters");
+        FieldRow = null;
+        DecimalsAtRest = NumberEditorHelper.ShortDecimals;
+        _header = e.NameScope.Find<TextBlock>("PART_HeaderTextBlock");
+        LitNumbers = 0;
+        UpdateJoins();
+        UpdateNumberNames();
 
         foreach (TextBox? textBox in _textBoxes)
         {
@@ -181,9 +294,12 @@ public abstract class VectorEditorBase : PropertyEditor
         foreach (TextBlock? header in _componentHeaders)
             _headerDrag.SubscribeHeader(header, _disposables, headerRoutes);
 
-        _headerDrag.SubscribeHeader(e.NameScope.Find<TextBlock>("PART_HeaderTextBlock"), _disposables, headerRoutes);
+        _headerDrag.SubscribeHeader(_header, _disposables, headerRoutes);
+        UpdateHeaderCursor();
+        if (_fieldPanel is not null)
+            _header?.GetObservable(IsPointerOverProperty).Subscribe(_ => UpdateLitNumbers()).DisposeWith(_disposables);
 
-        if (EditorStyle == PropertyEditorStyle.Normal)
+        if (EditorStyle is PropertyEditorStyle.Normal or PropertyEditorStyle.Field)
             SubscribeBoxes();
 
         UpdateErrors();
@@ -244,6 +360,66 @@ public abstract class VectorEditorBase : PropertyEditor
         {
             PseudoClasses.Set(Uniform, change.GetNewValue<bool>());
         }
+        else if (change.Property == VectorFieldPanel.TableRowProperty)
+        {
+            UpdateJoins();
+        }
+        else if (change.Property == HeaderProperty || change.Property == Vector4Editor.FirstHeaderProperty
+            || change.Property == Vector4Editor.SecondHeaderProperty || change.Property == Vector4Editor.ThirdHeaderProperty
+            || change.Property == Vector4Editor.FourthHeaderProperty)
+        {
+            UpdateNumberNames();
+        }
+    }
+
+    // The rows of a table meet with corners that are hardly round.
+    private void UpdateJoins()
+    {
+        if (_fieldBorder is not { } border) return;
+
+        const double joined = 3;
+        border.ClearValue(Border.CornerRadiusProperty);
+        if (VectorFieldPanel.GetTableRow(this) is not { } row || (!row.JoinsAbove && !row.JoinsBelow)) return;
+
+        CornerRadius own = border.CornerRadius;
+        double top = row.JoinsAbove ? joined : own.TopLeft;
+        double bottom = row.JoinsBelow ? joined : own.BottomLeft;
+        border.CornerRadius = new CornerRadius(top, top, bottom, bottom);
+    }
+
+    // Says to a screen reader what the boxes of a field are, as nothing beside them does.
+    private void UpdateNumberNames()
+    {
+        if (_fieldPanel is null) return;
+
+        string?[] letters = Letters;
+        for (int i = 0; i < _textBoxes.Length; i++)
+        {
+            if (_textBoxes[i] is { } box)
+                AutomationProperties.SetName(box, $"{Header} {letters[i]}".Trim());
+        }
+
+        _fieldPanel.UpdateNumbers();
+    }
+
+    private void UpdateHeaderCursor()
+    {
+        if (_fieldPanel is not null && _header is not null)
+            _header.Cursor = IsPoint ? PointerLockHelper.SizeAll : PointerLockHelper.SizeWestEast;
+    }
+
+    private void UpdateLitNumbers()
+    {
+        if (_fieldPanel is null) return;
+
+        // While a box or the name is held, it keeps the light that it had under the pointer.
+        if (!_headerDrag.IsHeld && !_boxDrag.IsHeld)
+        {
+            int over = Array.FindIndex(_textBoxes, textBox => textBox?.IsPointerOver == true);
+            LitNumbers = over >= 0 ? 1 << over : _header?.IsPointerOver == true && !IsReadOnly ? NumbersOfHeader : 0;
+        }
+
+        _fieldPanel.UpdateNumbers();
     }
 
     private protected void UpdateFocusState()
@@ -256,6 +432,7 @@ public abstract class VectorEditorBase : PropertyEditor
             PseudoClasses.Add(s_focusPseudoClasses[focused]);
 
         PseudoClasses.Set(FocusAnyTextBox, focused >= 0);
+        UpdateLitNumbers();
     }
 
     private void IsPointerOverChanged(bool obj)
@@ -267,6 +444,7 @@ public abstract class VectorEditorBase : PropertyEditor
             || Array.Exists(_textBoxes, textBox => textBox?.IsPointerOver == true)
             || Array.Exists(_componentHeaders, header => header?.IsPointerOver == true);
         PseudoClasses.Set(BorderPointerOver, isPointerOver);
+        UpdateLitNumbers();
     }
 
     private void OnInnerTextBoxFocusChanged(object? sender, RoutedEventArgs e)
@@ -319,6 +497,7 @@ public abstract class VectorEditorBase : PropertyEditor
         {
             using var edit = new PropertyEditorEditScope(ref _editSource, sender);
             Values!.Edit(Array.IndexOf(_textBoxes, sender), newValue, oldValue);
+            _fieldPanel?.UpdateNumbers();
         }
 
         UpdateErrors();
@@ -394,18 +573,27 @@ public abstract class VectorEditorBase : PropertyEditor
 
     // Scrubs the component of box, or every component while they are one value.
     private void ScrubBoxComponent(ref HeaderScrubGesture gesture, Control box, PointerEventArgs e)
-        => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, box, e);
+        => ScrubComponent(IsUniformValue ? -1 : Array.IndexOf(_textBoxes, box as TextBox), ref gesture, e);
 
-    private void ScrubComponent(int index, ref HeaderScrubGesture gesture, Control part, PointerEventArgs e)
+    private void ScrubComponent(int index, ref HeaderScrubGesture gesture, PointerEventArgs e)
     {
-        Values!.Scrub(index, ref gesture, part, e);
+        Values!.Scrub(index, ref gesture, e);
         UpdateErrors();
     }
 
-    // The editor's own header is not among the component headers, so it scrubs every component.
+    // The editor's own header is not among the component headers, so it scrubs every component, or moves the point that they are.
     private void ScrubFromHeader(ref HeaderScrubGesture gesture, Control header, PointerEventArgs e)
     {
-        if (!Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true))
-            ScrubComponent(Array.IndexOf(_componentHeaders, header as TextBlock), ref gesture, header, e);
+        if (Array.Exists(_textBoxes, textBox => textBox?.IsKeyboardFocusWithin == true)) return;
+
+        int component = Array.IndexOf(_componentHeaders, header as TextBlock);
+        if (component < 0 && IsPoint && !IsUniformValue && _fieldPanel is not null)
+        {
+            Values!.ScrubPoint(ref gesture, e);
+            UpdateErrors();
+            return;
+        }
+
+        ScrubComponent(component, ref gesture, e);
     }
 }

@@ -15,6 +15,7 @@ namespace Beutl.Controls.PropertyEditors;
 
 // The text box and theme that StringEditor, the value editors that parse text and StorageFileEditor share.
 [TemplatePart("PART_InnerTextBox", typeof(TextBox))]
+[PseudoClasses(TextFocused)]
 public abstract class StringEditorBase : PropertyEditor
 {
     public static readonly DirectProperty<StringEditorBase, string> TextProperty =
@@ -23,6 +24,9 @@ public abstract class StringEditorBase : PropertyEditor
             o => o.Text,
             (o, v) => o.Text = v,
             defaultBindingMode: BindingMode.TwoWay);
+
+    // While the text is being edited; the field style outlines the whole box then, not the text box alone.
+    private const string TextFocused = ":text-focused";
 
     private readonly CompositeDisposable _disposables = [];
     private string _text = string.Empty;
@@ -43,8 +47,12 @@ public abstract class StringEditorBase : PropertyEditor
         _disposables.Clear();
         base.OnApplyTemplate(e);
         InnerTextBox = e.NameScope.Find<TextBox>("PART_InnerTextBox");
+        PseudoClasses.Set(TextFocused, false);
         if (InnerTextBox != null)
         {
+            InnerTextBox.GetObservable(IsKeyboardFocusWithinProperty)
+                .Subscribe(focused => PseudoClasses.Set(TextFocused, focused))
+                .DisposeWith(_disposables);
             InnerTextBox.AddDisposableHandler(GotFocusEvent, (_, e) => OnTextBoxGotFocus(e))
                 .DisposeWith(_disposables);
             InnerTextBox.AddDisposableHandler(LostFocusEvent, (_, e) => OnTextBoxLostFocus(e))

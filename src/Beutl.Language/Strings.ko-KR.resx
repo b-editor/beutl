@@ -593,6 +593,15 @@
   <data name="MultipleElements_ApplyValueToAll" xml:space="preserve">
     <value>모든 요소를 이 값으로 설정</value>
   </data>
+  <data name="AlignTop" xml:space="preserve">
+    <value>위쪽 맞춤</value>
+  </data>
+  <data name="AlignMiddle" xml:space="preserve">
+    <value>세로 가운데 맞춤</value>
+  </data>
+  <data name="AlignBottom" xml:space="preserve">
+    <value>아래쪽 맞춤</value>
+  </data>
   <data name="ProjectFile" xml:space="preserve">
     <value>프로젝트 파일</value>
   </data>
