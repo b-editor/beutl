@@ -1,4 +1,5 @@
-﻿using Beutl.Editor;
+﻿using System.Globalization;
+using Beutl.Editor;
 using Beutl.Editor.Services;
 using Beutl.Language;
 using Beutl.ProjectSystem;
@@ -201,4 +202,95 @@ public class SceneTimeRangeServiceTests
             Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(initialEnd));
         });
     }
+
+    // Shuttle playback leaves the playhead between frames, and a start there would export another frame than the
+    // preview shows (#6258).
+    [TestCase("30", 99.7, 100)]
+    [TestCase("30", 99.4, 99)]
+    [TestCase("30", 99.5, 100)]
+    [TestCase("30000/1001", 99.7, 100)]
+    [TestCase("30000/1001", 99.4, 99)]
+    [TestCase("30000/1001", 99.5, 100)]
+    public void SetStart_BetweenFrames_GoesToTheNearestFrame(string rateText, double frames, int expected)
+    {
+        Rational rate = UseRate(rateText);
+        _scene.Duration.Value = MediaTime.FromFrames(300, rate) - _scene.Start.Value;
+
+        _service.SetStart(_scene, Frames(frames, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(expected, rate)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(MediaTime.FromFrames(300, rate)));
+        });
+    }
+
+    // end and newStart are counted in frames; the end is between two.
+    [TestCase(150.4, 200, 150, 201)]
+    [TestCase(150.6, 200, 151, 201)]
+    [TestCase(150.4, 150.7, 150, 152)]
+    [TestCase(150.4, 150.4, 149, 150.4)]
+    [TestCase(150.4, 150, 149, 150.4)]
+    [TestCase(150.6, 150.2, 150, 151)]
+    [TestCase(0.4, 0, 0, 1)]
+    public void SetStart_AtTheEndOfASceneEndingBetweenFrames_StoresAFrameAndKeepsOne(
+        double end, double newStart, int start, double newEnd)
+    {
+        Rational rate = UseRate("30");
+        _scene.Start.Value = MediaTime.Zero;
+        _scene.Duration.Value = Frames(end, rate);
+
+        _service.SetStart(_scene, Frames(newStart, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(start, rate)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(Frames(newEnd, rate)));
+        });
+    }
+
+    // The scene starts at frame 30; an end before that moves the start to the frame before the new end.
+    [TestCase(10.4, 9)]
+    [TestCase(10.6, 10)]
+    [TestCase(0.3, 0)]
+    public void SetEnd_BeforeSceneStart_AtATimeBetweenFrames_StartsOnAFrame(double newEnd, int start)
+    {
+        Rational rate = UseRate("30");
+
+        _service.SetEnd(_scene, Frames(newEnd, rate));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(start, rate)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(MediaTime.FromFrames(30, rate)));
+        });
+    }
+
+    [TestCase(180.4, 179)]
+    [TestCase(180.6, 180)]
+    public void UpdateStartDrag_PastAnEndBetweenFrames_StopsOnAFrame(double end, int start)
+    {
+        Rational rate = UseRate("30");
+        MediaTime initialStart = _scene.Start.Value;
+        MediaTime initialDuration = Frames(end, rate) - initialStart;
+        _scene.Duration.Value = initialDuration;
+
+        _service.UpdateStartDrag(_scene, MediaTime.FromSeconds(100), initialStart, initialDuration);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_scene.Start.Value, Is.EqualTo(MediaTime.FromFrames(start, rate)));
+            Assert.That(_scene.Start.Value + _scene.Duration.Value, Is.EqualTo(Frames(end, rate)));
+        });
+    }
+
+    private Rational UseRate(string rateText)
+    {
+        Rational rate = Rational.Parse(rateText, CultureInfo.InvariantCulture);
+        _scene.FrameRate.Value = rate;
+        return rate;
+    }
+
+    private static MediaTime Frames(double frames, Rational rate)
+        => new((long)Math.Round(MediaTime.FromFrames(1, rate).Flicks * frames));
 }

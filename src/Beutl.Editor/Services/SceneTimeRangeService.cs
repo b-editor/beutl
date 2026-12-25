@@ -45,34 +45,41 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
     internal static MediaTime SnapToFrame(Scene scene, MediaTime time)
         => MediaTimeJsonConverter.SnapToFrame(time, scene.GetFrameRate());
 
+    // The frame of the scene nearest time, where the preview and an export take it to be.
+    private static MediaTime NearestFrame(Scene scene, MediaTime time)
+        => time.RoundToFrame(scene.GetFrameRate(), MidpointRounding.AwayFromZero);
+
+    // The last start that keeps a frame before end, or zero when there is none.
+    private static MediaTime LastStart(Scene scene, MediaTime end)
+    {
+        Rational rate = scene.GetFrameRate();
+        long frame = end.ToFrame(rate, MidpointRounding.AwayFromZero) - 1;
+        return MediaTime.FromFrames(Math.Max(0, frame), rate);
+    }
+
     /// <summary>
-    /// One-shot start update (keyboard / menu path). Setting start past the
-    /// current end shifts the end forward one frame and snaps start to the old
-    /// end.
+    /// One-shot start update (keyboard / menu path). The start goes to the nearest
+    /// frame. Setting start past the current end shifts the end forward one frame
+    /// and snaps start to the old end.
     /// </summary>
     private static void ApplyStart(Scene scene, MediaTime newStart)
     {
         MediaTime frame = GetFrameDuration(scene);
         MediaTime sceneEnd = scene.FromWindowTime(scene.Duration.Value);
-        MediaTime gridEnd = SnapToFrame(scene, sceneEnd);
+        MediaTime gridEnd = NearestFrame(scene, sceneEnd);
+        newStart = NearestFrame(scene, newStart);
 
         if (newStart > gridEnd)
         {
-            // Start past end: shift end forward one frame, snap start to old end.
-            MediaTime shift = newStart - sceneEnd + frame;
-            scene.Duration.Value = shift;
-            scene.Start.Value = sceneEnd;
+            // Start past end: the end goes one frame past the new start, and the start to the old end.
+            scene.Duration.Value = newStart + frame - gridEnd;
+            scene.Start.Value = gridEnd;
             return;
         }
 
-        if (newStart < MediaTime.Zero)
-        {
-            newStart = MediaTime.Zero;
-        }
-        else if (newStart > gridEnd - frame)
-        {
-            newStart = gridEnd - frame;
-        }
+        MediaTime lastStart = LastStart(scene, gridEnd);
+        if (newStart > lastStart) newStart = lastStart;
+        if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
 
         MediaTime newDuration = sceneEnd - newStart > frame ? sceneEnd - newStart : frame;
         scene.Duration.Value = newDuration;
@@ -89,8 +96,8 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
 
         if (newEnd < scene.Start.Value)
         {
-            // End dragged before the start: shift both back one frame.
-            MediaTime shifted = newEnd - frame;
+            // End dragged before the start: shift both back one frame, the start onto a frame.
+            MediaTime shifted = NearestFrame(scene, newEnd - frame);
             if (shifted < MediaTime.Zero) shifted = MediaTime.Zero;
             scene.Duration.Value = scene.Start.Value - shifted;
             scene.Start.Value = shifted;
@@ -103,18 +110,19 @@ internal sealed class SceneTimeRangeService : ISceneTimeRangeService
     }
 
     /// <summary>
-    /// Drag-phase start update. Clamps start to <c>[0, initialEnd - 1 frame]</c>
-    /// against the end captured at drag-press, pinning the scene end. Unlike
-    /// <see cref="ApplyStart"/> it never shifts the end forward (drag past end
-    /// clamps to the end).
+    /// Drag-phase start update. Clamps start to <c>[0, initialEnd - 1 frame]</c>,
+    /// with the end taken to the nearest frame, against the end captured at
+    /// drag-press, pinning the scene end. Unlike <see cref="ApplyStart"/> it never
+    /// shifts the end forward (drag past end clamps to the end).
     /// </summary>
     private static void ApplyStartDrag(Scene scene, MediaTime newStart, MediaTime initialStart, MediaTime initialDuration)
     {
-        MediaTime frame = GetFrameDuration(scene);
         MediaTime sceneEnd = initialStart + initialDuration;
+        MediaTime lastStart = LastStart(scene, sceneEnd);
 
+        // The pointer is on a frame (the views round it), and so is the last start.
+        if (newStart > lastStart) newStart = lastStart;
         if (newStart < MediaTime.Zero) newStart = MediaTime.Zero;
-        if (newStart > sceneEnd - frame) newStart = sceneEnd - frame;
 
         scene.Start.Value = newStart;
         scene.Duration.Value = sceneEnd - newStart;

@@ -52,7 +52,7 @@ public sealed partial class SceneSettingsTabExtension
             Validate = SceneSettingsTabViewModel.StartValidator
         });
         if (input is not null
-            && TimeText.TryParse(input, shown, scene.GetFrameRate(), out MediaTime start))
+            && TimeText.TryParseStart(input, shown, scene.GetFrameRate(), out MediaTime start))
             await ApplyAsync(editorContext, scene, interaction.CancellationToken, start: start);
     }
 

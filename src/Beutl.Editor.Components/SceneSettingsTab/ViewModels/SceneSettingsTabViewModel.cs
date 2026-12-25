@@ -125,6 +125,8 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
                     SampleRate.Value,
                     ChannelLayout.Value,
                     MasterVolume.Value));
+            // A typed start that rounds to the stored one leaves Scene.Start unchanged, and the box would keep it.
+            StartInput.Value = TimeText.Format(_scene.Start.Value);
 
             _optionsProvider.Options.Value = _optionsProvider.Options.Value with
             {
@@ -233,7 +235,7 @@ public sealed class SceneSettingsTabViewModel : IToolContext, IPropertyLinkSelec
         bool hasValidRate = parsedRate is { Numerator: > 0, Denominator: > 0 };
         frameRate = hasValidRate ? parsedRate!.Value : default;
         Rational effectiveRate = hasValidRate ? frameRate : _scene.GetFrameRate();
-        bool hasStart = TimeText.TryParse(StartInput.Value, _scene.Start.Value, effectiveRate, out start);
+        bool hasStart = TimeText.TryParseStart(StartInput.Value, _scene.Start.Value, effectiveRate, out start);
         bool hasDuration = TimeText.TryParse(DurationInput.Value, _scene.Duration.Value, effectiveRate, out duration);
         return Width.Value > 0
             && Height.Value > 0
