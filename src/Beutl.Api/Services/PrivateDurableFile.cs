@@ -56,14 +56,20 @@ internal static class PrivateDurableFile
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MoveFileEx(string existingFileName, string newFileName, uint flags);
 
-    // File.Move cannot replace a file on Windows while anything has it open, even a reader that shares deletion, and
-    // every Beutl process of a home reads the saved sign-in. A rename with POSIX semantics can.
+    // On Windows, File.Move cannot replace a file that is open, even by a reader that shares deletion, and every Beutl
+    // process of a home reads the saved sign-in. A rename with POSIX semantics can replace such a file, but it comes
+    // second: after many of them in a row the destination can refuse every later replacement until it is deleted.
     public static void MoveOverOpenFile(string temporary, string destination)
     {
-        if (OperatingSystem.IsWindows() && TryRenameWithPosixSemantics(temporary, Path.GetFullPath(destination)))
-            return;
-
-        File.Move(temporary, destination, overwrite: true);
+        try
+        {
+            File.Move(temporary, destination, overwrite: true);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            if (!TryRenameWithPosixSemantics(temporary, Path.GetFullPath(destination)))
+                throw;
+        }
     }
 
     private static unsafe bool TryRenameWithPosixSemantics(string source, string destination)

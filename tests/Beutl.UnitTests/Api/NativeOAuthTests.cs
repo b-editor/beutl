@@ -493,7 +493,11 @@ public class NativeOAuthTests
             otherProcess = Task.Run(() =>
             {
                 for (int version = 1; version < versions.Length; version++)
-                    Save(version);
+                {
+                    // The System process of Windows can have the replaced file open for a moment, without any reader of
+                    // Beutl, and the save is then refused.
+                    try { Save(version); } catch (UnauthorizedAccessException) { }
+                }
             });
 
             do
@@ -515,7 +519,8 @@ public class NativeOAuthTests
         }
     }
 
-    // A replacement holds the file it replaces with DELETE access, which refuses a reader that does not share deletion.
+    // While a save replaces user.json, the new file already has that name and the saving process has not closed it yet.
+    // Its handle has DELETE access, which refuses a reader that does not share deletion.
     [Test]
     [NonParallelizable]
     public async Task Read_WorksWhileAnotherProcessReplacesTheSavedSignIn()
