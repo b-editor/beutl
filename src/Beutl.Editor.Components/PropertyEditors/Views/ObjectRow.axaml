@@ -79,9 +79,14 @@
                             Classes="size-24x24"
                             Click="ResetClick"
                             IsEnabled="{Binding CanEditProperty.Value}"
-                            IsVisible="{Binding IsExpanded.Value}"
                             Theme="{StaticResource TransparentButton}"
                             ToolTip.Tip="{x:Static lang:Strings.Reset}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="IsExpanded.Value" />
+                                <Binding FallbackValue="False" Path="CanResetProperties.Value" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <icons:FluentIcon FontSize="16" Icon="ArrowReset" />
                     </Button>
                     <Button x:Name="deleteButton"

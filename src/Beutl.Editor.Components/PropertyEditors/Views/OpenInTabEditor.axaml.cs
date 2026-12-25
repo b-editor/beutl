@@ -39,7 +39,9 @@ public partial class OpenInTabEditor : UserControl, IFieldView
         row.IsVisible = false;
         field.IsVisible = true;
         Margin = default;
-        new PropertyEditorMenu { IsField = true, DataContext = DataContext }.OpenFrom(this);
+        var menu = new PropertyEditorMenu { IsField = true };
+        menuHost.Content = menu;
+        menu.OpenFrom(this);
     }
 
     private void OnButtonClick(object? sender, RoutedEventArgs e)

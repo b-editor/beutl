@@ -242,7 +242,9 @@ internal sealed partial class VectorFieldPanel : Panel
 
         _places = places;
         _firstNumber = places[0].Start;
-        if (!row.IsNarrow && _letters is null) return;
+        // In a wide table they are in the line above it.
+        if (_letters is not null) _letters.IsVisible = row.IsNarrow;
+        if (!row.IsNarrow) return;
 
         _letters ??= Add(new VectorLetters
         {
@@ -296,7 +298,8 @@ internal sealed partial class VectorFieldPanel : Panel
         while (decimals > 0 && !fits(cells))
             cells = Cells(--decimals);
 
-        if ((width, editor.EditedNumber) != _fitted)
+        // A width is rounded between the two passes of the layout.
+        if (Math.Abs(width - _fitted.Width) >= 1 || editor.EditedNumber != _fitted.EditedNumber)
         {
             _fitted = (width, editor.EditedNumber);
             _held = _natural = (cells, decimals);

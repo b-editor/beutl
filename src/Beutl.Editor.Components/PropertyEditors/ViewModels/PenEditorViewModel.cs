@@ -125,14 +125,15 @@ public sealed class PenEditorViewModel : PropertyEditorViewModel, IObjectEditorC
 
     public ReadOnlyReactiveProperty<Pen?> Value { get; }
 
-    // How thick the stroke is, for the field that stands for it; null without a stroke. Made for the first field.
+    // How thick the stroke is at the playhead, for the field that stands for it; null without a stroke. Made for the first field.
     internal IReadOnlyReactiveProperty<string?> ThicknessText => _thicknessText ??= Value
         .Select(pen => pen is null
             ? Observable.Return<string?>(null)
             : Observable.FromEventPattern(h => pen.Edited += h, h => pen.Edited -= h)
                 .Select(_ => 0)
                 .StartWith(0)
-                .Select(string? (_) => pen.Thickness.Value.ToString("0.##", CultureInfo.InvariantCulture)))
+                .CombineLatest(CurrentTime, string? (_, time) => pen.Thickness.Evaluate(new EvaluationContext(time))
+                    .ToString("0.##", CultureInfo.InvariantCulture)))
         .Switch()
         .ToReadOnlyReactivePropertySlim()
         .DisposeWith(Disposables);

@@ -66,7 +66,9 @@ public sealed partial class PropertyFieldPanel : Panel
         needed += ValueNeeds - Children[^1].DesiredSize.Width;
         if (needed <= availableSize.Width + NameMarginSlack || Children.Count == 1)
         {
-            TellNameCut(false);
+            // Without a limit it is not known yet how much room the name gets, as in the first pass of a field with several
+            // numbers, where the name is all there is in here.
+            if (double.IsFinite(availableSize.Width)) TellNameCut(needed > availableSize.Width + NameMarginSlack);
             return new Size(start + Math.Min(needed, availableSize.Width), height);
         }
 

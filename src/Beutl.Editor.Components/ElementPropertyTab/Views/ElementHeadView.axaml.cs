@@ -11,6 +11,7 @@ using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
 using Beutl.Editor.Components.Helpers;
 using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Editor.Services;
+using Beutl.Engine;
 using Beutl.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -36,6 +37,8 @@ internal sealed partial class ElementHeadView : UserControl
     // The tab that shows the element, whose list of all properties the menu opens.
     private ElementPropertyTabViewModel? Tab
         => this.FindLogicalAncestorOfType<ElementPropertyTabView>()?.DataContext as ElementPropertyTabViewModel;
+
+    private EngineObject? MainObject => ViewModel is { } viewModel ? ElementKind.FindMainObject(viewModel.Element) : null;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -137,7 +140,7 @@ internal sealed partial class ElementHeadView : UserControl
 
     private void SaveAsTemplateClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab is not { } tab || ViewModel?.Element.Objects.FirstOrDefault() is not { } obj) return;
+        if (Tab is not { } tab || MainObject is not { } obj) return;
 
         var templates = tab.GetRequiredService<ObjectTemplateService>();
         TemplateSaving.ShowSaveFlyout(tab.GetRequiredService<INotificationService>(),
@@ -147,7 +150,7 @@ internal sealed partial class ElementHeadView : UserControl
 
     private async void SendToAgentClick(object? sender, RoutedEventArgs e)
     {
-        if (Tab?.GetService<IEditorContext>() is { } editor && ViewModel?.Element.Objects.FirstOrDefault() is { } obj)
+        if (Tab?.GetService<IEditorContext>() is { } editor && MainObject is { } obj)
             await AgentComposerLauncher.SendObjectAsync(editor, obj);
     }
 }

@@ -15,7 +15,7 @@ namespace Beutl.Editor.Components.CompressorProperties.ViewModels;
 
 // The compressor's rows with its transfer curve above them. The curve edits the same number editors
 // the rows show, so ranges, keyframes and one-drag-one-undo follow the number boxes.
-public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, IServiceProvider
+public sealed class CompressorPropertiesViewModel : IPropertyEditorContext, ISharedEditorViewModel, IServiceProvider
 {
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private readonly CompositeDisposable _subscriptions = [];

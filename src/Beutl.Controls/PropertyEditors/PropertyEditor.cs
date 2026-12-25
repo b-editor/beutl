@@ -8,6 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Beutl.Extensibility;
@@ -73,6 +74,7 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
     static PropertyEditor()
     {
         MarginProperty.OverrideDefaultValue<PropertyEditor>(new(4, 0));
+        ContextRequestedEvent.AddClassHandler<PropertyEditor>((editor, e) => editor.KeepTextMenu(e), RoutingStrategies.Tunnel);
     }
 
     [GeneratedStyledProperty]
@@ -352,13 +354,38 @@ public partial class PropertyEditor : TemplatedControl, IPropertyEditorContextVi
         }
     }
 
-    private void UpdateHeaderTooltip()
+    // The text of a field has a menu only while it is edited, and that menu takes the focus. The box keeps it until it closes, as
+    // a box without a menu drops its selection with the focus.
+    private void KeepTextMenu(ContextRequestedEventArgs e)
     {
-        string? tooltip = HoverInfo ?? Description;
-        if (IsNameCut)
-            tooltip = string.IsNullOrEmpty(tooltip) ? Header : $"{Header}\n{tooltip}";
+        if (EditorStyle != PropertyEditorStyle.Field
+            || (e.Source as Visual)?.FindAncestorOfType<TextBox>(includeSelf: true) is not { IsFocused: true, ContextFlyout: { } menu } box)
+        {
+            return;
+        }
 
-        SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, tooltip);
+        box.ContextFlyout = menu;
+        menu.Closed += Release;
+        // Something else can have taken the request.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!menu.IsOpen) Release(null, EventArgs.Empty);
+        });
+
+        void Release(object? sender, EventArgs args)
+        {
+            menu.Closed -= Release;
+            box.ClearValue(ContextFlyoutProperty);
+        }
+    }
+
+    // What the tooltip ends with, for a value that the field style does not show whole.
+    private protected virtual string? ValueTooltip => null;
+
+    private protected void UpdateHeaderTooltip()
+    {
+        string[] lines = [.. new[] { IsNameCut ? Header : null, HoverInfo ?? Description, ValueTooltip }.OfType<string>().Where(line => line.Length > 0)];
+        SetAndRaise(HeaderTooltipProperty, ref _headerTooltip, lines.Length > 0 ? string.Join('\n', lines) : null);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)

@@ -1,5 +1,6 @@
 ﻿using System.Text.Json.Nodes;
 using Beutl.Editor.Components.Helpers;
+using Beutl.Editor.Components.PropertyEditors.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Graphics.Effects;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,7 +8,7 @@ using Reactive.Bindings;
 
 namespace Beutl.Editor.Components.ColorGradingProperties.ViewModels;
 
-public class ColorGradingPropertiesViewModel : IPropertyEditorContext, IServiceProvider
+public class ColorGradingPropertiesViewModel : IPropertyEditorContext, ISharedEditorViewModel, IServiceProvider
 {
     private readonly IReadOnlyList<IPropertyAdapter> _props;
     private IServiceProvider? _parentServices;

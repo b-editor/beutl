@@ -57,7 +57,7 @@ public sealed class ElementPropertyTabViewModel : IPinnableToolContext, IPropert
             .DisposeWith(_disposables);
         IsNothingFound = SearchText
             .CombineLatest(Items.CollectionChangedAsObservable().Select(_ => 0).StartWith(0), (text, _) => text)
-            .Select(text => text.Length > 0 && !Items.Any(item => item.HasProperty(text)))
+            .Select(text => text.Length > 0 && Items.All(item => item.FindRows(text).Count == 0))
             .ToReadOnlyReactivePropertySlim()
             .DisposeWith(_disposables);
         // A pin keeps one element, so there is nothing to pin while the tab shows several.
