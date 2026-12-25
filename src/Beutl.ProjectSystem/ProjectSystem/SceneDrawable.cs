@@ -130,20 +130,22 @@ public sealed partial class SceneDrawable : Drawable, ITimeMappedSource
                 CapturedCompositionFrame? oldFrame = Frame != null ? new CapturedCompositionFrame(Frame.Value) : null;
                 // The embed plays the referenced scene's own window from the offset and element-local time, matching
                 // the standalone renderer's FromWindowTime evaluation (#3603).
-                MediaTime position = context.Time - obj.Start + OffsetPosition;
-                if (context.ContinuesBefore(obj) && !SplitMovesOffset(obj))
+                Frame = scene != null
+                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(context.Time - obj.Start + OffsetPosition), context)
+                    : null;
+
+                // A split moves the offset of a scene directly in an element or in a group or decorator, but not of one
+                // in a brush (#6275), in a 3D container (#6271) or in the drawable of a particle. Before its start, such
+                // a scene can have nothing to draw, and then holds the picture of its start. A scene that draws
+                // something is left as it is, since its offset may already count from the cut, and so is one whose
+                // offset an expression gives. The hold is needed until a split moves all of those offsets.
+                if (scene != null && context.ContinuesBefore(obj) && !SplitMovesOffset(obj)
+                    && !obj.OffsetPosition.HasExpression
+                    && Frame?.Objects.Any(static item => item is Drawable.Resource) != true)
                 {
-                    // A split moves the offset of a scene directly in an element or in a group or decorator, so its
-                    // position already matches the uncut scene and is left alone. Any other scene holds the picture of
-                    // its start, not what lies before its offset. Remove this hold once a split moves the offset of a
-                    // scene in a brush too (#6275).
-                    // The offset is read as at the start: before it, an expression sees a negative local time.
-                    position = context.WithTime(obj.Start).Get(obj.OffsetPosition);
+                    Frame = _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(OffsetPosition), context);
                 }
 
-                Frame = scene != null
-                    ? _compositor?.EvaluateGraphicsWithContext(scene.FromWindowTime(position), context)
-                    : null;
                 context.ContainsScene3D |= Frame?.ContainsScene3D == true;
 
                 if (oldFrame.HasValue && Frame.HasValue)

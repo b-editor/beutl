@@ -19,7 +19,7 @@ internal sealed record FlowNode(EngineObject Object, IReadOnlyList<FlowNode> Inp
                 || range == target.TimeRange.Value && ReferenceEquals(GetClipOwner(Object), GetClipOwner(target)));
     }
 
-    private static IHierarchical GetClipOwner(EngineObject obj)
+    internal static IHierarchical GetClipOwner(EngineObject obj)
     {
         // Nested drawables inherit their range through their engine-object parents; the outer parent
         // owns the timeline clip. Keep unattached objects distinct rather than sharing a null owner.
