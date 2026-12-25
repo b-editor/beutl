@@ -92,6 +92,7 @@ public partial class BitmapView : Avalonia.Controls.Control
         Ref<BtlBitmap>? cloneForDrawOp = _clonedSource?.TryClone();
         if (cloneForDrawOp == null) return;
 
+        BitmapDrawOperation? drawOperation = null;
         try
         {
             var viewPort = new Rect(Bounds.Size);
@@ -111,18 +112,33 @@ public partial class BitmapView : Avalonia.Controls.Control
                 (float)destRect.X, (float)destRect.Y,
                 (float)destRect.Width, (float)destRect.Height);
 
-            context.Custom(new BitmapDrawOperation(
+            drawOperation = new BitmapDrawOperation(
                 new Rect(Bounds.Size),
                 cloneForDrawOp,
                 skSourceRect,
                 skDestRect,
                 InterpolationMode,
                 ToneMapping,
-                ToneMappingExposure));
+                ToneMappingExposure);
+            context.Custom(drawOperation);
+            // RenderTargetBitmap draws the operation at once and never disposes it; the compositor records it to
+            // draw later and disposes it then, so only release it here when its Render has already run.
+            if (drawOperation.IsRendered)
+            {
+                drawOperation.Dispose();
+                drawOperation = null;
+            }
         }
         catch
         {
-            cloneForDrawOp.Dispose();
+            if (drawOperation != null)
+            {
+                drawOperation.Dispose();
+            }
+            else
+            {
+                cloneForDrawOp.Dispose();
+            }
         }
     }
 
@@ -148,6 +164,12 @@ public partial class BitmapView : Avalonia.Controls.Control
     {
         public Rect Bounds { get; } = bounds;
 
+        // Why the flag exists: an operation drawn at once must be disposed by BitmapView.Render; one kept by the
+        // compositor is drawn and disposed later.
+        private bool _rendered;
+
+        public bool IsRendered => _rendered;
+
         public void Dispose()
         {
             bitmap.Dispose();
@@ -162,15 +184,22 @@ public partial class BitmapView : Avalonia.Controls.Control
 
         public void Render(ImmediateDrawingContext context)
         {
-            var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
-            if (leaseFeature == null)
-                return;
+            try
+            {
+                var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
+                if (leaseFeature == null)
+                    return;
 
-            using var lease = leaseFeature.Lease();
-            var canvas = lease.SkCanvas;
+                using var lease = leaseFeature.Lease();
+                var canvas = lease.SkCanvas;
 
-            PreviewFrameRenderer.Draw(canvas, bitmap.Value, sourceRect, destRect,
-                interpolationMode, tmOperator, tmExposure);
+                PreviewFrameRenderer.Draw(canvas, bitmap.Value, sourceRect, destRect,
+                    interpolationMode, tmOperator, tmExposure);
+            }
+            finally
+            {
+                _rendered = true;
+            }
         }
     }
 }

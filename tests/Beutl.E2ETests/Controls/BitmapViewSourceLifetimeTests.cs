@@ -1,10 +1,12 @@
 ﻿using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Beutl.Controls;
 using Beutl.Media.Source;
 using Beutl.Testing.Headless;
@@ -97,6 +99,40 @@ public class BitmapViewSourceLifetimeTests
     }
 
     [AvaloniaTest]
+    public async Task Drawing_a_shown_view_into_a_render_target_bitmap_takes_no_extra_reference()
+    {
+        using var source = CreateFrame(SKColors.Red, 32, 16);
+        var view = new BitmapView { Source = source, Stretch = Stretch.Fill };
+        var host = new ControlHost(new Window { Content = view, Width = 64, Height = 32, Background = Brushes.Black });
+        Window window = host.Window;
+        try
+        {
+            AssertCenterPixel(window, red: true);
+            int held = source.RefCount;
+
+            using var picture = new RenderTargetBitmap(new PixelSize(64, 32));
+            picture.Render(view);
+            Assert.That(ReadCenterPixel(picture), Is.EqualTo((255, 0, 0)), "The still picture has the view's color.");
+
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return source.RefCount == held;
+                },
+                message: "Drawing the view into a picture left its clone behind.");
+            Assert.That(source.RefCount, Is.EqualTo(held), "The view's reference count is unchanged.");
+            AssertCenterPixel(window, red: true);
+            GC.KeepAlive(view);
+        }
+        finally
+        {
+            view.Source = null;
+            host.Dispose();
+        }
+    }
+
+    [AvaloniaTest]
     public void Sdr_expired_frame_does_not_collapse_the_displayed_image_size()
     {
         var view = new BitmapView();
@@ -168,6 +204,28 @@ public class BitmapViewSourceLifetimeTests
 
     private static (int R, int G, int B) ReadCenterPixel(Avalonia.Media.Imaging.WriteableBitmap frame)
         => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint(frame.PixelSize.Width / 2, frame.PixelSize.Height / 2));
+
+    private static (int R, int G, int B) ReadCenterPixel(RenderTargetBitmap picture)
+    {
+        int width = picture.PixelSize.Width;
+        int height = picture.PixelSize.Height;
+        int stride = width * 4;
+        var pixels = new byte[stride * height];
+        GCHandle handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            picture.CopyPixels(new PixelRect(picture.PixelSize), handle.AddrOfPinnedObject(), pixels.Length, stride);
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        int offset = (height / 2) * stride + (width / 2) * 4;
+        return SKImageInfo.PlatformColorType == SKColorType.Rgba8888
+            ? (pixels[offset], pixels[offset + 1], pixels[offset + 2])
+            : (pixels[offset + 2], pixels[offset + 1], pixels[offset]);
+    }
 
     private sealed class FrameSource : INotifyPropertyChanged
     {

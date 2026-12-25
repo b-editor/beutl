@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -321,6 +322,44 @@ public class NodePreviewPictureTests
 
             window.Content = graphView;
             AssertShows(window, SKColors.Red, 64, 32);
+            GC.KeepAlive(view);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTest]
+    public async Task Drawing_the_graph_view_into_a_render_target_bitmap_releases_the_views_picture_when_the_graph_closes()
+    {
+        var (graph, monitor) = CreatePreviewGraph();
+        using Ref<BtlBitmap> picture = CreatePicture(SKColors.Red, 64, 32);
+        monitor.Value = picture;
+        using NodeGraphViewModel viewModel = OpenGraph(graph);
+        Window window = ShowGraph(viewModel);
+        try
+        {
+            AssertShows(window, SKColors.Red, 64, 32);
+            BitmapView view = window.GetVisualDescendants().OfType<BitmapView>().Single();
+            var graphView = (NodeGraphView)window.Content!;
+            int held = picture.RefCount;
+
+            using var target = new RenderTargetBitmap(Avalonia.PixelSize.FromSize(graphView.Bounds.Size, 1));
+            target.Render(graphView);
+            target.Render(graphView);
+            Assert.That(picture.RefCount, Is.EqualTo(held), "Drawing the graph view into a render target left a clone behind.");
+
+            window.Close();
+            viewModel.Dispose();
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return picture.RefCount == 1;
+                },
+                message: "The picture drawn into a render target still holds the preview picture.");
+            Assert.That(picture.RefCount, Is.EqualTo(1), "Only the node's.");
             GC.KeepAlive(view);
         }
         finally
