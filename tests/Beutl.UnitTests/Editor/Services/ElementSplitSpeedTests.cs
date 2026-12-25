@@ -446,14 +446,34 @@ public sealed class ElementSplitSpeedTests
             Is.EqualTo(uncut.ToSeconds()).Within(0.01));
     }
 
+    private static SourceVideo.Resource AsVideo(EngineObject.Resource resource)
+    {
+        while (true)
+        {
+            switch (resource)
+            {
+                case DrawableTimeController.Resource controller:
+                    resource = controller.Target!;
+                    break;
+                case DrawableGroup.Resource group:
+                    resource = group.Children.Single();
+                    break;
+                case DrawableDecorator.Resource decorator:
+                    resource = decorator.Children.Single();
+                    break;
+                case SourceVideo.Resource video:
+                    return video;
+                default:
+                    throw new InvalidOperationException($"Unexpected resource {resource.GetType().Name}.");
+            }
+        }
+    }
+
     // Where the compositor plays the video, through any time controllers.
     private MediaTime ComposedPosition(MediaTime time)
     {
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
-        EngineObject.Resource resource = compositor.EvaluateGraphics(time).Objects.Single();
-        while (resource is DrawableTimeController.Resource controller)
-            resource = controller.Target!;
-        var video = (SourceVideo.Resource)resource;
+        var video = AsVideo(compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
         return video.RequestedPosition + video.OffsetPosition;
     }
 
@@ -835,10 +855,7 @@ public sealed class ElementSplitSpeedTests
         using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
         return [.. times.Select(time =>
         {
-            EngineObject.Resource resource = compositor.EvaluateGraphics(time).Objects.Single();
-            while (resource is DrawableTimeController.Resource controller)
-                resource = controller.Target!;
-            var video = (SourceVideo.Resource)resource;
+            var video = AsVideo(compositor.EvaluateGraphics(time).Objects.OfType<Drawable.Resource>().Single());
             return (video.RequestedPosition + video.OffsetPosition).ToSeconds();
         })];
     }
@@ -954,6 +971,326 @@ public sealed class ElementSplitSpeedTests
                 Is.EqualTo(MediaTime.FromSeconds(0.5)));
         });
     }
+
+    private static SourceVideo CreateGroupedVideo(float speed = 100f, double offset = 0)
+        => new()
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(60) },
+            Speed = { Value = speed },
+            OffsetPosition = { Value = MediaTime.FromSeconds(offset) },
+        };
+
+    private static SourceVideo ChildVideo(Drawable container) => container switch
+    {
+        DrawableGroup group => (SourceVideo)group.Children.Single(),
+        DrawableDecorator decorator => (SourceVideo)decorator.Children.Single(),
+        _ => throw new InvalidOperationException($"Unexpected container {container.GetType().Name}."),
+    };
+
+    private void PutSceneInAProject()
+    {
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(_harness.Scene);
+    }
+
+    private static SourceVideo BackVideo(Element back)
+    {
+        Drawable container = back.Objects.OfType<DrawableGroup>().SingleOrDefault()
+                             ?? (Drawable?)back.Objects.OfType<DrawableDecorator>().SingleOrDefault()
+                             ?? throw new InvalidOperationException("No grouped drawable.");
+        return ChildVideo(container);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Split_GroupedOrDecoratedVideo_ContinuesAtTheCut(bool decorator)
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        Drawable container = decorator
+            ? new DrawableDecorator { Children = { video } }
+            : new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), container);
+        MediaTime[] times = [.. new[] { 31, 45, 60, 90, 119 }
+            .Select(frame => MediaTime.FromFrames(frame, new Rational(30)))];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Drawable backContainer = decorator
+            ? BackObject<DrawableDecorator>(back)
+            : BackObject<DrawableGroup>(back);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+            Assert.That(ChildVideo(backContainer).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedVideoOnALaterElement_ContinuesAtTheCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.FromSeconds(5), MediaTime.FromSeconds(4), group);
+        MediaTime[] times = [MediaTime.FromSeconds(6.5), MediaTime.FromSeconds(7), MediaTime.FromSeconds(8)];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(6));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackVideo(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedVideoWithOffsetAndSpeed_ContinuesAtTheCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(speed: 200f, offset: 1);
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        MediaTime[] times = [MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackVideo(back).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(3)));
+            Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedVideoWithLocalSpeedKeys_ContinuesAtTheCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        video.Speed.SetKeyFrameAnimation(TrimTestMedia.CreateSpeedRamp(useGlobalClock: false));
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        MediaTime[] times = [MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackVideo(back).OffsetPosition.Value.ToSeconds(), Is.EqualTo(1.05).Within(0.005));
+            Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_VideoDeeplyNestedInGroups_ContinuesAtTheCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(speed: 200f);
+        var inner = new DrawableGroup { Children = { video } };
+        var decorator = new DrawableDecorator { Children = { inner } };
+        var outer = new DrawableGroup { Children = { decorator } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), outer);
+        MediaTime[] times = [MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var backOuter = BackObject<DrawableGroup>(back);
+        var backInner = (DrawableGroup)((DrawableDecorator)backOuter.Children.Single()).Children.Single();
+        var backVideo = (SourceVideo)backInner.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(backVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_GroupUnderATimeController_ContinuesAtTheCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f } });
+        MediaTime[] times = [MediaTime.FromSeconds(1.5), MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_GroupUnderAFrameRateController_ShowsTheFramesTheUncutClipShowed()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo();
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController
+        {
+            Speed = { Value = 200f },
+            FrameRate = { Value = 10f },
+        });
+        var rate = new Rational(30);
+        MediaTime[] times = [.. new[] { 31, 32, 35, 40, 45, 60, 90, 119 }
+            .Select(frame => MediaTime.FromFrames(frame, rate))];
+        double[] uncut = ComposedPositions(times);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        Assert.That(ComposedPositions(times), Is.EqualTo(uncut).Within(1e-6));
+    }
+
+    [Test]
+    public void Split_GroupedVideosWithDifferentSpeeds_EachContinuesAtItsOwnRate()
+    {
+        PutSceneInAProject();
+        var fast = CreateGroupedVideo(speed: 200f);
+        var slow = CreateGroupedVideo(speed: 50f);
+        var group = new DrawableGroup { Children = { fast, slow } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(2), group);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var backChildren = (DrawableGroup)back.Objects.OfType<DrawableGroup>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SourceVideo)backChildren.Children[0]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(((SourceVideo)backChildren.Children[1]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(0.5)));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedAnchoredVideo_KeepsItsOffsetAndRange()
+    {
+        PutSceneInAProject();
+        var anchored = CreateGroupedVideo(offset: 1);
+        anchored.IsTimeAnchor.Value = true;
+        anchored.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4));
+        var following = CreateGroupedVideo();
+        var group = new DrawableGroup { Children = { anchored, following } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var backChildren = (DrawableGroup)back.Objects.OfType<DrawableGroup>().Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(((SourceVideo)backChildren.Children[0]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(((SourceVideo)backChildren.Children[0]).TimeRange.Value,
+                Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4))));
+            Assert.That(((SourceVideo)backChildren.Children[1]).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(((SourceVideo)backChildren.Children[1]).TimeRange.Value,
+                Is.EqualTo(new TimeRange(MediaTime.FromSeconds(1), MediaTime.FromSeconds(3))));
+        });
+    }
+
+    [Test]
+    public void Split_VideoInAnAnchoredGroup_KeepsItsOffset()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(offset: 1);
+        var inner = new DrawableGroup { Children = { video } };
+        inner.IsTimeAnchor.Value = true;
+        inner.TimeRange.Value = new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4));
+        var outer = new DrawableGroup { Children = { inner } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), outer);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var backOuter = (DrawableGroup)back.Objects.OfType<DrawableGroup>().Single();
+        var backInner = (DrawableGroup)backOuter.Children.Single();
+        var backVideo = (SourceVideo)backInner.Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(backVideo.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+            Assert.That(backInner.TimeRange.Value, Is.EqualTo(new TimeRange(MediaTime.Zero, MediaTime.FromSeconds(4))));
+            Assert.That(backVideo.TimeRange.Value, Is.EqualTo(backInner.TimeRange.Value));
+        });
+    }
+
+    [Test]
+    public void Split_VideoBeforeGroupAndVideoInsideGroup_EachContinuesOnce()
+    {
+        PutSceneInAProject();
+        var flowVideo = CreateGroupedVideo(speed: 200f);
+        var groupedVideo = CreateGroupedVideo(speed: 200f);
+        var group = new DrawableGroup { Children = { groupedVideo } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), flowVideo, group);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        var backFlow = (SourceVideo)back.Objects.OfType<SourceVideo>().Single();
+        var backGrouped = (SourceVideo)((DrawableGroup)back.Objects.OfType<DrawableGroup>().Single()).Children.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(backFlow.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+            Assert.That(backGrouped.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(2)));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedVideoBackPieceAgain_ContinuesAtTheSecondCut()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(speed: 200f);
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+        Element back = _harness.Scene.Children.Single(child => child != element);
+
+        _service.Split(_harness.Scene, [back], MediaTime.FromSeconds(2));
+
+        Element second = _harness.Scene.Children.Single(child => child != element && child != back);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BackVideo(second).OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
+            Assert.That(ComposedPositions([MediaTime.FromSeconds(2.5), MediaTime.FromSeconds(3.5)]),
+                Is.EqualTo(new[] { 5.0, 7.0 }).Within(1e-6));
+        });
+    }
+
+    [Test]
+    public void Split_GroupedVideoUndoAndRedo_RestoreAndRepeatOffsets()
+    {
+        PutSceneInAProject();
+        var video = CreateGroupedVideo(speed: 200f, offset: 1);
+        var group = new DrawableGroup { Children = { video } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        _harness.History.Commit("Setup");
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromSeconds(1));
+
+        Element back = _harness.Scene.Children.Single(child => child != element);
+        MediaTime offset = BackVideo(back).OffsetPosition.Value;
+        Assert.That(offset, Is.EqualTo(MediaTime.FromSeconds(3)));
+        _harness.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(_harness.Scene.Children, Is.EqualTo(new[] { element }));
+            Assert.That(element.Length.Value, Is.EqualTo(MediaTime.FromSeconds(4)));
+            Assert.That(video.OffsetPosition.Value, Is.EqualTo(MediaTime.FromSeconds(1)));
+        });
+        _harness.History.Redo();
+        Element redone = _harness.Scene.Children.Single(child => child != element);
+        Assert.That(BackVideo(redone).OffsetPosition.Value, Is.EqualTo(offset));
+    }
 }
 
 // Stands in for an extension's source: Sound supplies the offset and speed, and the type adds only its length.
@@ -967,4 +1304,9 @@ public sealed partial class ContractOnlySound : Sound, ITimeMappedSource
     {
         public override SoundSource.Resource? GetSoundSource() => null;
     }
+}
+
+public sealed partial class ContractOnlyVideo : SourceVideo
+{
+    public ContractOnlyVideo() => ScanProperties<ContractOnlyVideo>();
 }

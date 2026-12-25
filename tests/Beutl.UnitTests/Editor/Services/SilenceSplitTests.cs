@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Specialized;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Beutl.Animation;
 using Beutl.Audio;
@@ -6,6 +7,8 @@ using Beutl.Audio.Composing;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Editor.Services;
 using Beutl.Engine;
+using Beutl.Engine.Expressions;
+using Beutl.Graphics;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
@@ -635,6 +638,213 @@ public class SilenceSplitTests
                 Assert.That(part.Objects.OfType<SourceSound>().Single().OffsetPosition.Value, Is.EqualTo(part.Start.Value));
             h.History.Undo();
         }
+    }
+
+    private static SourceVideo CreateGroupedVideo(float speed = 200f, double offset = 0)
+        => new()
+        {
+            Source = { Value = TrimTestMedia.CreateVideoSource(60) },
+            Speed = { Value = speed },
+            OffsetPosition = { Value = Seconds(offset) },
+        };
+
+    private static List<SourceVideo> Videos(IEnumerable<Element> elements)
+        => [.. elements.SelectMany(Videos)];
+
+    private static List<SourceVideo> Videos(Element element)
+    {
+        var result = new List<SourceVideo>();
+        foreach (EngineObject obj in element.Objects) Add(obj);
+        return result;
+
+        void Add(EngineObject obj)
+        {
+            switch (obj)
+            {
+                case SourceVideo video:
+                    result.Add(video);
+                    break;
+                case DrawableGroup group:
+                    foreach (Drawable child in group.Children) Add(child);
+                    break;
+                case DrawableDecorator decorator:
+                    foreach (Drawable child in decorator.Children) Add(child);
+                    break;
+            }
+        }
+    }
+
+    private static Element PopulateGroupedVideo(SceneHistoryHarness h, string scenario)
+    {
+        h.Scene.SampleRate.Value = 48000;
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(h.Scene);
+        Element element = h.AddElement(Seconds(5), Seconds(10));
+        Drawable root;
+        switch (scenario)
+        {
+            case "plain":
+                root = new DrawableGroup { Children = { CreateGroupedVideo(offset: 1) } };
+                break;
+            case "nested":
+                var video = CreateGroupedVideo(offset: 1);
+                root = new DrawableGroup
+                {
+                    Children =
+                    {
+                        new DrawableDecorator
+                        {
+                            Children = { new DrawableGroup { Children = { video } } },
+                        },
+                    },
+                };
+                break;
+            case "controller":
+                root = new DrawableGroup { Children = { CreateGroupedVideo(offset: 1) } };
+                break;
+            case "anchored":
+                var anchored = CreateGroupedVideo(offset: 1);
+                anchored.IsTimeAnchor.Value = true;
+                anchored.TimeRange.Value = new TimeRange(Seconds(5), Seconds(10));
+                root = new DrawableGroup { Children = { anchored, CreateGroupedVideo() } };
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "Unknown grouped video scenario.");
+        }
+
+        // Add directly rather than through AddObject: a paired portal keeps the silence split on its Razor path.
+        element.Objects.Add(root);
+        if (scenario == "controller")
+            element.Objects.Add(new DrawableTimeController { Speed = { Value = 200f } });
+        h.History.Commit("Setup");
+        return element;
+    }
+
+    [TestCase("plain", SilenceSplitMode.SplitOnly)]
+    [TestCase("plain", SilenceSplitMode.RippleDelete)]
+    [TestCase("nested", SilenceSplitMode.SplitOnly)]
+    [TestCase("nested", SilenceSplitMode.RippleDelete)]
+    [TestCase("controller", SilenceSplitMode.SplitOnly)]
+    [TestCase("controller", SilenceSplitMode.RippleDelete)]
+    [TestCase("anchored", SilenceSplitMode.SplitOnly)]
+    [TestCase("anchored", SilenceSplitMode.RippleDelete)]
+    public async Task SilenceSplit_GroupedVideo_MatchesRazorAndUndoes(string scenario, SilenceSplitMode mode)
+    {
+        using var batch = new SceneHistoryHarness("silence-grouped-batch", duration: Seconds(60));
+        using var razor = new SceneHistoryHarness("silence-grouped-razor", duration: Seconds(60));
+        Element batchElement = PopulateGroupedVideo(batch, scenario);
+        Element razorElement = PopulateGroupedVideo(razor, scenario);
+        var originalVideos = Videos(batchElement).Select(video => (video.OffsetPosition.Value, video.TimeRange.Value)).ToArray();
+        TimeRange[] ranges = [Range(7, 8), Range(10, 12)];
+        MediaTime[] cuts = [.. ranges.SelectMany(r => new[] { r.Start, r.End }).OrderDescending()];
+
+        int addEvents = 0;
+        int addedCount = 0;
+        NotifyCollectionChangedEventHandler onChanged = (_, e) =>
+        {
+            if (e.Action != NotifyCollectionChangedAction.Add) return;
+            addEvents++;
+            addedCount += e.NewItems?.Count ?? 0;
+        };
+        batch.Scene.Children.CollectionChanged += onChanged;
+        await new SilenceSplitService(batch.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders)
+            .ApplyAsync(batch.Scene, batchElement, ranges, mode, false);
+        batch.Scene.Children.CollectionChanged -= onChanged;
+
+        foreach (MediaTime at in cuts)
+            new ElementStructureService(razor.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders)
+                .Split(razor.Scene, [razorElement], at);
+
+        Element[] batchPieces = [.. batch.Scene.Children.OrderBy(e => e.Start.Value)];
+        Element[] razorPieces = [.. razor.Scene.Children.OrderBy(e => e.Start.Value)];
+        Element[] survivors = [.. razorPieces.Where(piece => mode != SilenceSplitMode.RippleDelete
+            || !ranges.Any(range => piece.Start.Value >= range.Start && piece.Range.End <= range.End))];
+
+        Assert.That(addEvents, Is.EqualTo(1), "the batch path publishes every generated piece in one notification");
+        Assert.That(addedCount, Is.EqualTo(survivors.Length - 1));
+        Assert.That(batchPieces, Has.Length.EqualTo(survivors.Length));
+        double[] expectedOffsets = scenario switch
+        {
+            "plain" or "nested" => mode == SilenceSplitMode.SplitOnly
+                ? [1.0, 5, 7, 11, 15]
+                : [1.0, 7, 15],
+            "controller" => mode == SilenceSplitMode.SplitOnly
+                ? [1.0, 9, 13, 21, 29]
+                : [1.0, 13, 29],
+            "anchored" => mode == SilenceSplitMode.SplitOnly
+                ? [1.0, 0, 1, 4, 1, 6, 1, 10, 1, 14]
+                : [1.0, 0, 1, 6, 1, 14],
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+        };
+        Assert.That(Videos(batchPieces).Select(video => video.OffsetPosition.Value.ToSeconds()),
+            Is.EqualTo(expectedOffsets).Within(1e-6));
+        for (int i = 0; i < batchPieces.Length; i++)
+        {
+            Assert.That(batchPieces[i].Length.Value, Is.EqualTo(survivors[i].Length.Value));
+            List<SourceVideo> actualVideos = Videos(batchPieces[i]);
+            List<SourceVideo> expectedVideos = Videos(survivors[i]);
+            Assert.That(actualVideos, Has.Count.EqualTo(expectedVideos.Count));
+            for (int j = 0; j < actualVideos.Count; j++)
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(actualVideos[j].OffsetPosition.Value, Is.GreaterThanOrEqualTo(MediaTime.Zero));
+                    Assert.That(actualVideos[j].OffsetPosition.Value, Is.EqualTo(expectedVideos[j].OffsetPosition.Value));
+                    if (mode == SilenceSplitMode.SplitOnly || actualVideos[j].IsTimeAnchor.Value)
+                        Assert.That(actualVideos[j].TimeRange.Value, Is.EqualTo(expectedVideos[j].TimeRange.Value));
+                    else
+                        Assert.That(actualVideos[j].TimeRange.Value, Is.EqualTo(batchPieces[i].Range));
+                });
+            }
+        }
+
+        var appliedVideos = Videos(batchPieces);
+        batch.History.Undo();
+        Assert.Multiple(() =>
+        {
+            Assert.That(batch.Scene.Children, Is.EqualTo(new[] { batchElement }));
+            Assert.That(batchElement.Length.Value, Is.EqualTo(Seconds(10)));
+            Assert.That(Videos(batchElement).Select(video => (video.OffsetPosition.Value, video.TimeRange.Value)),
+                Is.EqualTo(originalVideos));
+        });
+        batch.History.Redo();
+        Element[] redonePieces = [.. batch.Scene.Children.OrderBy(e => e.Start.Value)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(redonePieces, Has.Length.EqualTo(batchPieces.Length));
+            Assert.That(Videos(redonePieces), Has.Count.EqualTo(appliedVideos.Count));
+            Assert.That(Videos(redonePieces).Select(video => video.OffsetPosition.Value),
+                Is.EqualTo(appliedVideos.Select(video => video.OffsetPosition.Value)));
+        });
+    }
+
+    [TestCase(false, false, 1)]
+    [TestCase(true, false, 4)]
+    [TestCase(false, true, 4)]
+    public async Task SilenceSplit_GroupedVideo_SelectsThePathByItsMedia(bool expression, bool extension, int addEvents)
+    {
+        using var h = new SceneHistoryHarness("silence-group-condition", duration: Seconds(60));
+        var project = new Project();
+        new TestHierarchicalRoot().HierarchicalChildren.Add(project);
+        project.Items.Add(h.Scene);
+        Element element = h.AddElement(Seconds(5), Seconds(10));
+        SourceVideo video = extension ? new ContractOnlyVideo() : CreateGroupedVideo();
+        video.Source.Value ??= TrimTestMedia.CreateVideoSource(60);
+        video.Speed.Value = 200;
+        if (expression) video.Speed.Expression = Expression.Create<float>("200");
+        element.Objects.Add(new DrawableGroup { Children = { video } });
+        h.History.Commit("Setup");
+        int adds = 0;
+        h.Scene.Children.CollectionChanged += (_, e) =>
+        {
+            if (e.Action == NotifyCollectionChangedAction.Add) adds++;
+        };
+
+        await new SilenceSplitService(h.History, new Beutl.Configuration.EditorConfig(), decoders: _decoders)
+            .ApplyAsync(h.Scene, element, [Range(7, 8), Range(10, 12)], SilenceSplitMode.SplitOnly, false);
+
+        Assert.That(adds, Is.EqualTo(addEvents));
     }
 
     [Test]

@@ -95,9 +95,10 @@ internal sealed class ElementStructureService : IElementStructureService
         backward.Start.Value = at;
         backward.Length.Value = backwardDuration;
         backward.EnterTransition.Value = null;
-        // Detached group children subscribe to inherited timing only when published.
+        // Detached group children (sound or drawable) subscribe to inherited timing only when published.
         // Establish that timing before calculating the new fragment's source positions.
-        foreach (SoundGroup group in backward.Objects.OfType<SoundGroup>()) RestoreGroupTiming(group);
+        foreach (EngineObject group in backward.Objects.Where(o => o is SoundGroup or DrawableGroup or DrawableDecorator))
+            RestoreGroupTiming(group);
 
         ShiftLocalKeyFrames(backward, -forwardDuration);
         SplitMarkers(target, backward, forwardDuration);
@@ -291,18 +292,31 @@ internal sealed class ElementStructureService : IElementStructureService
         return shifted;
     }
 
-    private static void RestoreGroupTiming(SoundGroup group)
+    private static void RestoreGroupTiming(EngineObject group)
     {
-        foreach (Sound child in group.Children)
+        IEnumerable<EngineObject> children = group switch
+        {
+            SoundGroup sound => sound.Children,
+            Drawable drawable => DrawableChildren(drawable),
+            _ => [],
+        };
+        foreach (EngineObject child in children)
         {
             if (!child.IsTimeAnchor.Value)
             {
                 child.TimeRange.Value = group.TimeRange.Value;
                 child.ZIndex.Value = group.ZIndex.Value;
             }
-            if (child is SoundGroup nested) RestoreGroupTiming(nested);
+            if (child is SoundGroup or DrawableGroup or DrawableDecorator) RestoreGroupTiming(child);
         }
     }
+
+    private static IEnumerable<Drawable> DrawableChildren(Drawable drawable) => drawable switch
+    {
+        DrawableGroup group => group.Children,
+        DrawableDecorator decorator => decorator.Children,
+        _ => [],
+    };
 
     // Group children share their clip's clock, but each source needs its own speed-aware
     // offset. Stop at scene references: their contents belong to the referenced scene.
@@ -319,22 +333,16 @@ internal sealed class ElementStructureService : IElementStructureService
             if (obj is SoundGroup group)
                 foreach (Sound child in group.Children) Add(child);
             if (obj is Drawable drawable)
-                AddEffects(drawable);
+                AddDrawable(drawable);
         }
 
         // An effect counting from its drawable's start continues across the cut, unless the drawable keeps its own start (#4913).
-        void AddEffects(Drawable drawable)
+        void AddDrawable(Drawable drawable)
         {
             AddEffect(drawable.FilterEffect.Value);
-            IEnumerable<Drawable> children = drawable switch
+            foreach (Drawable child in DrawableChildren(drawable))
             {
-                DrawableGroup group => group.Children,
-                DrawableDecorator decorator => decorator.Children,
-                _ => [],
-            };
-            foreach (Drawable child in children)
-            {
-                if (!child.IsTimeAnchor.Value) AddEffects(child);
+                if (!child.IsTimeAnchor.Value) Add(child);
             }
         }
 
