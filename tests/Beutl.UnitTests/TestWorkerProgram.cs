@@ -7,6 +7,7 @@ internal static class TestWorkerProgram
 {
     public const string PackageInstallWorkerArgument = "--package-install-worker";
     public const string BitmapSaveWorkerArgument = "--bitmap-save-worker";
+    public const string BitmapImageReleaseWorkerArgument = "--bitmap-image-release-worker";
     public const string ProjectFontWorkerArgument = "--project-font-worker";
     public const string XAudioLifetimeWorkerArgument = "--xaudio-lifetime-worker";
     public const string FFmpegLifetimeWorkerArgument = "--ffmpeg-lifetime-worker";
@@ -39,6 +40,9 @@ internal static class TestWorkerProgram
                     break;
                 case [BitmapSaveWorkerArgument, var linear]:
                     Engine.BitmapTests.RunSaveFailureWorker(bool.Parse(linear));
+                    break;
+                case [BitmapImageReleaseWorkerArgument]:
+                    Engine.BitmapTests.RunImageReleaseFailureWorker();
                     break;
                 case [ProjectFontWorkerArgument, var package, var destination]:
                     await Editor.ProjectPackageFontTests.RunImportWorker(package, destination);

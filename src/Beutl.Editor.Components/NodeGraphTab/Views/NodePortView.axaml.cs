@@ -476,7 +476,11 @@ public partial class NodePortView : UserControl
         }
 
         monitorObj.ImageInvalidated += OnImageInvalidated;
-        Disposable.Create(() => monitorObj.ImageInvalidated -= OnImageInvalidated)
+        Disposable.Create(() =>
+            {
+                monitorObj.ImageInvalidated -= OnImageInvalidated;
+                bitmapView.Source = null;
+            })
             .DisposeWith(_disposables);
 
         return bitmapView;

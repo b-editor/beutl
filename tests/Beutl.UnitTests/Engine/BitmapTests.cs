@@ -1,4 +1,5 @@
 ﻿using Beutl.Media;
+using Beutl.Media.Source;
 using SkiaSharp;
 
 namespace Beutl.UnitTests.Engine;
@@ -235,5 +236,66 @@ public class BitmapTests
         using var converted = bitmap.Convert(BitmapColorType.Rgba8888);
         Assert.That(converted.ColorType, Is.EqualTo(BitmapColorType.Rgba8888));
         Assert.That(converted.Width, Is.EqualTo(bitmap.Width));
+    }
+
+    // An image from CreateImageHoldingReference holds a reference of its own to the pixels (#6206). Without such an
+    // image, the call must keep none.
+    [Test]
+    public void CreateImageHoldingReference_OfADisposedReference_ReturnsNull()
+    {
+        var source = Ref<Bitmap>.Create(new Bitmap(4, 4));
+        source.Dispose();
+
+        Assert.That(Bitmap.CreateImageHoldingReference(source), Is.Null);
+        Assert.That(source.RefCount, Is.Zero);
+    }
+
+    [Test]
+    public void CreateImageHoldingReference_OfADisposedBitmap_ThrowsAndKeepsNoReference()
+    {
+        // The test keeps the pixels, so that a missing check fails here instead of reading freed memory.
+        using var pixels = new SKBitmap(4, 4);
+        var bitmap = Bitmap.FromFixedLayout(pixels, ownsData: false);
+        using var source = Ref<Bitmap>.Create(bitmap);
+        bitmap.Dispose();
+
+        Assert.That(() => Bitmap.CreateImageHoldingReference(source), Throws.InstanceOf<ObjectDisposedException>());
+        Assert.That(source.RefCount, Is.EqualTo(1));
+    }
+
+    // Skia makes no image over a zero-sized bitmap's pixels, and a default SKBitmap has no pixels to peek at.
+    [TestCase(false)]
+    [TestCase(true)]
+    public void CreateImageHoldingReference_WhenSkiaMakesNoImage_ReturnsNullAndKeepsNoReference(bool zeroSized)
+    {
+        using var source = Ref<Bitmap>.Create(zeroSized ? new Bitmap(0, 0) : new Bitmap(new SKBitmap()));
+
+        Assert.That(Bitmap.CreateImageHoldingReference(source), Is.Null);
+        Assert.That(source.RefCount, Is.EqualTo(1));
+    }
+
+    // Skia calls the release from native code, where an escaping exception can end the process, so a worker runs it.
+    [Test]
+    public async Task CreateImageHoldingReference_AFailingReleaseDoesNotTerminateTheProcess()
+    {
+        await TestWorkerProgram.RunAsync(TestWorkerProgram.BitmapImageReleaseWorkerArgument);
+    }
+
+    internal static void RunImageReleaseFailureWorker()
+    {
+        bool released = false;
+        var source = Ref<Bitmap>.Create(new Bitmap(4, 4), () =>
+        {
+            released = true;
+            throw new InvalidOperationException("release failed");
+        });
+        using (SKImage? image = Bitmap.CreateImageHoldingReference(source))
+        {
+            Assert.That(image, Is.Not.Null);
+            source.Dispose();
+            Assert.That(released, Is.False, "The image keeps the pixels.");
+        }
+
+        Assert.That(released, Is.True, "Disposing the image releases them.");
     }
 }

@@ -111,14 +111,21 @@ public partial class BitmapView : Avalonia.Controls.Control
                 (float)destRect.X, (float)destRect.Y,
                 (float)destRect.Width, (float)destRect.Height);
 
-            context.Custom(new BitmapDrawOperation(
+            var drawOperation = new BitmapDrawOperation(
                 new Rect(Bounds.Size),
                 cloneForDrawOp,
                 skSourceRect,
                 skDestRect,
                 InterpolationMode,
                 ToneMapping,
-                ToneMappingExposure));
+                ToneMappingExposure);
+            context.Custom(drawOperation);
+            // RenderTargetBitmap draws the operation at once and never disposes it; the compositor records it to
+            // draw later and disposes it then, so only release it here when its Render has already run.
+            if (drawOperation.IsRendered)
+            {
+                drawOperation.Dispose();
+            }
         }
         catch
         {
@@ -148,6 +155,10 @@ public partial class BitmapView : Avalonia.Controls.Control
     {
         public Rect Bounds { get; } = bounds;
 
+        private bool _rendered;
+
+        public bool IsRendered => _rendered;
+
         public void Dispose()
         {
             bitmap.Dispose();
@@ -162,15 +173,24 @@ public partial class BitmapView : Avalonia.Controls.Control
 
         public void Render(ImmediateDrawingContext context)
         {
-            var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
-            if (leaseFeature == null)
-                return;
+            try
+            {
+                var leaseFeature = context.TryGetFeature<ISkiaSharpApiLeaseFeature>();
+                if (leaseFeature == null)
+                    return;
 
-            using var lease = leaseFeature.Lease();
-            var canvas = lease.SkCanvas;
+                using var lease = leaseFeature.Lease();
+                var canvas = lease.SkCanvas;
 
-            PreviewFrameRenderer.Draw(canvas, bitmap.Value, sourceRect, destRect,
-                interpolationMode, tmOperator, tmExposure);
+                // A recording canvas, such as that of the HDR overlay's copy, reads the pixels after this returns.
+                using SKImage? image = BtlBitmap.CreateImageHoldingReference(bitmap);
+                PreviewFrameRenderer.Draw(canvas, image, sourceRect, destRect,
+                    interpolationMode, tmOperator, tmExposure);
+            }
+            finally
+            {
+                _rendered = true;
+            }
         }
     }
 }
