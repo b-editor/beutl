@@ -640,19 +640,28 @@ public class NativeOAuthTests
         }
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
+    // Null stands for an empty file.
+    [TestCase("utf-8")]
+    [TestCase("utf-16")]
+    [TestCase("utf-32")]
+    [TestCase(null)]
     [NonParallelizable]
-    public async Task Read_TakesAByteOrderMarkAndRefusesAnEmptyFile(bool empty)
+    public async Task Read_TakesAByteOrderMarkAndRefusesAnEmptyFile(string? encodingName)
     {
         using var transport = new HttpClient(new CallbackHandler(_ => Task.FromResult(ProfileResponse())));
         await using var app = CreateApp(transport);
-        byte[] marked = [.. Encoding.UTF8.Preamble, .. Encoding.UTF8.GetBytes(SavedUser("saved", NativeProofKey.Create()).ToJsonString())];
+        byte[] content = [];
+        if (encodingName is not null)
+        {
+            var encoding = Encoding.GetEncoding(encodingName);
+            content = [.. encoding.Preamble, .. encoding.GetBytes(SavedUser("saved", NativeProofKey.Create()).ToJsonString())];
+        }
+
         try
         {
-            File.WriteAllBytes(UserFile, empty ? [] : marked);
+            File.WriteAllBytes(UserFile, content);
 
-            if (empty)
+            if (encodingName is null)
             {
                 await Assert.CatchAsync<JsonException>(async () => await app.ReadUserAsync(CancellationToken.None));
             }

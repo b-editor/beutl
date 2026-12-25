@@ -142,10 +142,11 @@ public partial class BeutlApiApplication
             DateTime lastWriteTime = File.GetLastWriteTimeUtc(fileName);
             JsonNode? node;
             // Share delete too: without it, Windows refuses this read during a save, and the save while this reads.
-            using (var stream = new FileStream(fileName, FileMode.Open, FileAccess.Read,
-                       FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous))
+            // Read as text, which follows a byte order mark: from the stream, the parser takes UTF-8 only.
+            using (var reader = new StreamReader(new FileStream(fileName, FileMode.Open, FileAccess.Read,
+                       FileShare.Read | FileShare.Delete, bufferSize: 4096, FileOptions.Asynchronous)))
             {
-                node = await JsonNode.ParseAsync(stream, cancellationToken: token);
+                node = JsonNode.Parse(await reader.ReadToEndAsync(token));
             }
 
             token.ThrowIfCancellationRequested();
