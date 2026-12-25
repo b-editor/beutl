@@ -1,5 +1,4 @@
 ﻿using System.ComponentModel.DataAnnotations;
-using System.Reactive.Subjects;
 using Beutl.Animation;
 using Beutl.Animation.Easings;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -66,11 +65,14 @@ internal readonly record struct MovementPart(int Index, IKeyFrame Start, IKeyFra
 internal sealed class MovementViewModel : IDisposable
 {
     private readonly CompositeDisposable _disposables = [];
-    private readonly AsyncSubject<int> _closed = new();
+    private readonly TaskCompletionSource _closed = new();
     private readonly PropertyEditorViewModel _editor;
     private readonly IEditorClock? _clock;
     private readonly IPreviewPlayer? _player;
     private MovementPart? _part;
+    // Where the playhead was before a part was played, and how often one was started.
+    private MediaTime? _playedFrom;
+    private int _plays;
 
     public MovementViewModel(PropertyEditorViewModel editor)
     {
@@ -117,7 +119,7 @@ internal sealed class MovementViewModel : IDisposable
     public void GoToNext() => GoTo(1);
 
     // Plays from the start of this part to its end, and goes back to where the playhead was, so that the window stays at this
-    // part, whose end already belongs to the next one. It ends with the window.
+    // part, whose end already belongs to the next one. It ends with the window, and begins again when asked for on the way.
     public async Task PlayAsync()
     {
         if (_part is not { } part || _clock is null || _player is null || ToScene(part.Start) is not { } from
@@ -126,28 +128,30 @@ internal sealed class MovementViewModel : IDisposable
             return;
         }
 
-        if (_editor.GetService<Scene>() is { } scene)
-        {
-            // Nothing is shown at the end of the scene itself.
-            Rational rate = scene.GetFrameRate();
-            long end = (scene.Start.Value + scene.Duration.Value).ToFrame(rate, MidpointRounding.ToPositiveInfinity);
-            var last = MediaTime.FromFrames(end - 1, rate);
-            if (last < to) to = last;
-        }
+        // The frame of the last keyframe is shown, too.
+        if (_editor.GetService<Scene>()?.GetFrameRate() is { } rate)
+            to = MediaTime.FromFrames(to.ToFrame(rate, MidpointRounding.AwayFromZero) + 1, rate);
 
-        MediaTime before = _clock.CurrentTime.Value;
+        MediaTime before = _playedFrom ??= _clock.CurrentTime.Value;
+        int play = ++_plays;
         await _player.Pause();
-        if (_disposables.IsDisposed) return;
+        if (play != _plays || _closed.Task.IsCompleted) return;
 
         _clock.Seek(from);
-        _player.PlayOnce();
-        await _clock.CurrentTime.Where(time => time >= to).Select(_ => 0)
-            .Merge(_player.IsPlaying.SkipWhile(playing => !playing).Where(playing => !playing).Select(_ => 0))
-            .Merge(_closed)
-            .Take(1);
-        bool goesBack = _disposables.IsDisposed || _clock.CurrentTime.Value >= to;
-        if (_player.IsPlaying.Value) await _player.Pause();
-        if (goesBack) _clock.Seek(before);
+        Task<bool> playing = _player.PlayUntilAsync(to);
+        await Task.WhenAny(playing, _closed.Task);
+        if (play != _plays) return;
+
+        // After a pause on the way the playhead stays where it is.
+        if (_closed.Task.IsCompleted || await playing)
+        {
+            await _player.Pause();
+            if (play != _plays) return;
+
+            _clock.Seek(before);
+        }
+
+        _playedFrom = null;
     }
 
     public void Remove()
@@ -160,8 +164,7 @@ internal sealed class MovementViewModel : IDisposable
         _disposables.Dispose();
         (Start.Value as IDisposable)?.Dispose();
         (End.Value as IDisposable)?.Dispose();
-        _closed.OnNext(0);
-        _closed.OnCompleted();
+        _closed.TrySetResult();
     }
 
     private void Show(MovementPart? part)

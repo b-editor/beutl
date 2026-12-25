@@ -781,6 +781,32 @@ public sealed partial class ElementPanelTests
         });
     }
 
+    // The frame at the end of the scene is not shown, and one before it can be left out by a slow render.
+    [AvaloniaTest]
+    public async Task A_movement_at_the_end_of_the_scene_goes_back_to_where_the_playhead_was()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(2);
+        Animate(shape.Width, (1.6, 10), (2, 60));
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That((panel.EditorContext.Player.IsPlaying.Value, panel.Clock.CurrentTime.Value), Is.EqualTo((false, MediaTime.Zero)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_movement_that_is_played_again_on_the_way_goes_back_to_where_the_playhead_was_at_first()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.8, 60));
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        Task first = movement.PlayAsync();
+        await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That((first.IsCompletedSuccessfully, panel.Clock.CurrentTime.Value), Is.EqualTo((true, MediaTime.Zero)));
+    }
+
     [AvaloniaTest]
     public async Task The_part_of_a_movement_follows_a_move_of_the_element()
     {

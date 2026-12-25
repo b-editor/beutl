@@ -233,7 +233,7 @@ public partial class PlayerViewModel
             if (_isPausing || playbackToken.IsCancellationRequested || !_sessionGuard.Owns(generation))
                 return ((AudioBuffer?)null, MediaTime.Zero);
 
-            MediaTime sceneEnd = scene.Start.Value + scene.Duration.Value;
+            MediaTime sceneEnd = GetPlaybackEnd(scene);
             SceneComposer composer = EditViewModel.Composer.Value;
             AudioBuffer? audio = composer.ComposePlayback(new TimeRange(time, s_second), sceneEnd, generation);
             if (audio is not null)
