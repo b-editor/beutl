@@ -1,8 +1,10 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Beutl.Graphics;
 using Beutl.IO;
+using Beutl.Media.Source;
 
 using SkiaSharp;
 
@@ -137,6 +139,51 @@ public sealed class Bitmap : ICloneable, IDisposable
 
         using SKPixmap? pixmap = _skBitmap.PeekPixels();
         return pixmap is not null ? SKImage.FromPixels(pixmap) : SKImage.FromBitmap(_skBitmap);
+    }
+
+    // CreateImageWithoutCopy for a canvas that may read the image after the draw call returns, as a recording canvas
+    // does: the image holds a reference of its own, so the pixels live until the image and every recording of it are
+    // gone. Null once the given reference is disposed.
+    internal static SKImage? CreateImageHoldingReference(Ref<Bitmap> source)
+    {
+        Ref<Bitmap>? held = source.TryClone();
+        if (held is null)
+            return null;
+
+        SKImage? image = null;
+        try
+        {
+            Bitmap bitmap = held.Value;
+            bitmap.ThrowIfDisposed();
+            using SKPixmap? pixmap = bitmap._skBitmap.PeekPixels();
+            // An image that copies the pixels needs no reference.
+            if (pixmap is null)
+                return SKImage.FromBitmap(bitmap._skBitmap);
+
+            image = SKImage.FromPixels(
+                pixmap, static (_, context) => ReleaseImageReference((Ref<Bitmap>)context), held);
+            return image;
+        }
+        finally
+        {
+            // Without an image over the pixels, nothing else releases the reference: Skia does not call the callback
+            // when it returns none.
+            if (image is null)
+                held.Dispose();
+        }
+    }
+
+    // Skia calls this on whichever thread lets go of the image, from native code that no exception may leave.
+    private static void ReleaseImageReference(Ref<Bitmap> held)
+    {
+        try
+        {
+            held.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"Failed to release the pixels of an image.{Environment.NewLine}{ex}");
+        }
     }
 
     public BitmapInfo Info => new(Width, Height, ByteCount, BytesPerPixel, ColorType, AlphaType, _colorSpace);

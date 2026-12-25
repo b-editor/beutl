@@ -9,12 +9,15 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.VisualTree;
+using Beutl.Configuration;
 using Beutl.Controls;
 using Beutl.Editor.Components.PathEditorTab.ViewModels;
 using Beutl.Editor.Components.PathEditorTab.Views;
+using Beutl.Media.Source;
 using Beutl.Testing.Headless;
 using FluentAvalonia.UI.Controls;
 using SkiaSharp;
+using BtlBitmap = Beutl.Media.Bitmap;
 using BtlPoint = Beutl.Graphics.Point;
 
 namespace Beutl.HeadlessUITests;
@@ -82,6 +85,11 @@ public sealed class HdrOverlayTests
     private static SKBitmap Draw(Viewport viewport)
     {
         using SKPicture picture = viewport.Overlay.Record(new Size(200, 200), viewport.View.FrameRegion, 1);
+        return Play(picture);
+    }
+
+    private static SKBitmap Play(SKPicture picture)
+    {
         var bitmap = new SKBitmap(new SKImageInfo(200, 200, SKColorType.Bgra8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.Transparent);
@@ -572,6 +580,92 @@ public sealed class HdrOverlayTests
             viewport.Overlay.Dispose();
             viewport.Window.Close();
         }
+    }
+
+    // The display thread plays the copy after the call that recorded it has returned, and may play it twice, so the
+    // copy keeps the pixels of a picture in it until it is disposed (#6206). A tone mapping operator draws a linear
+    // picture through a shader.
+    [AvaloniaTest]
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task The_copy_keeps_the_pixels_of_a_picture_over_the_frame_until_it_is_disposed(bool toneMapped)
+    {
+        Viewport viewport = Open();
+        using Ref<BtlBitmap> source = CreatePicture(SKColors.Fuchsia, linear: toneMapped);
+        var bitmapView = new BitmapView
+        {
+            Source = source,
+            ToneMapping = toneMapped ? UIToneMappingOperator.Reinhard : UIToneMappingOperator.None,
+            Width = 20,
+            Height = 20,
+            Margin = new Thickness(80, 80, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top
+        };
+        SKPicture? recording = null;
+        try
+        {
+            viewport.FramePanel.Children.Add(bitmapView);
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return source.RefCount == 3;
+                },
+                message: "The window did not draw the picture: expected the test's, the view's and the window's.");
+
+            recording = viewport.Overlay.Record(new Size(200, 200), viewport.View.FrameRegion, 1);
+            int held = source.RefCount;
+
+            // The view lets go at once, and the window when it draws again.
+            bitmapView.Source = null;
+            await HeadlessTestHelpers.WaitUntilAsync(
+                () =>
+                {
+                    HeadlessTestHelpers.Render();
+                    return source.RefCount <= held - 2;
+                },
+                message: "The view or the window still holds the picture.");
+            source.Dispose();
+            // Checked before anything plays the copy: pixels freed under it would end the process there.
+            Assert.That(source.RefCount, Is.EqualTo(1), "The copy's.");
+
+            using (SKBitmap copy = Play(recording))
+            {
+                // Reinhard takes linear 1 to 0.5, which sRGB writes as 188.
+                byte level = toneMapped ? (byte)188 : (byte)255;
+                SKColor shown = copy.GetPixel(90, 90);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(shown.Red, Is.EqualTo(level).Within(1));
+                    Assert.That(shown.Green, Is.Zero);
+                    Assert.That(shown.Blue, Is.EqualTo(level).Within(1));
+                    Assert.That(shown.Alpha, Is.EqualTo(255));
+                });
+            }
+
+            recording.Dispose();
+            Assert.That(source.RefCount, Is.Zero, "Nothing holds the pixels once the copy is gone.");
+            GC.KeepAlive(bitmapView);
+        }
+        finally
+        {
+            recording?.Dispose();
+            bitmapView.Source = null;
+            viewport.Overlay.Dispose();
+            viewport.Window.Close();
+        }
+    }
+
+    // A 20 x 20 picture of one color, in 8-bit sRGB or in the linear half float of the engine's frames.
+    private static Ref<BtlBitmap> CreatePicture(SKColor color, bool linear)
+    {
+        SKImageInfo info = linear
+            ? new SKImageInfo(20, 20, SKColorType.RgbaF16, SKAlphaType.Premul, SKColorSpace.CreateSrgbLinear())
+            : new SKImageInfo(20, 20, SKColorType.Bgra8888, SKAlphaType.Premul);
+        var bitmap = new SKBitmap(info);
+        bitmap.Erase(color);
+        return Ref<BtlBitmap>.Create(new BtlBitmap(bitmap));
     }
 
     // FluentAvalonia takes a dialog out of its window 200 ms after hiding it, and throws then for one that never showed.

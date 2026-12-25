@@ -92,7 +92,6 @@ public partial class BitmapView : Avalonia.Controls.Control
         Ref<BtlBitmap>? cloneForDrawOp = _clonedSource?.TryClone();
         if (cloneForDrawOp == null) return;
 
-        BitmapDrawOperation? drawOperation = null;
         try
         {
             var viewPort = new Rect(Bounds.Size);
@@ -112,7 +111,7 @@ public partial class BitmapView : Avalonia.Controls.Control
                 (float)destRect.X, (float)destRect.Y,
                 (float)destRect.Width, (float)destRect.Height);
 
-            drawOperation = new BitmapDrawOperation(
+            var drawOperation = new BitmapDrawOperation(
                 new Rect(Bounds.Size),
                 cloneForDrawOp,
                 skSourceRect,
@@ -126,19 +125,11 @@ public partial class BitmapView : Avalonia.Controls.Control
             if (drawOperation.IsRendered)
             {
                 drawOperation.Dispose();
-                drawOperation = null;
             }
         }
         catch
         {
-            if (drawOperation != null)
-            {
-                drawOperation.Dispose();
-            }
-            else
-            {
-                cloneForDrawOp.Dispose();
-            }
+            cloneForDrawOp.Dispose();
         }
     }
 
@@ -164,8 +155,6 @@ public partial class BitmapView : Avalonia.Controls.Control
     {
         public Rect Bounds { get; } = bounds;
 
-        // Why the flag exists: an operation drawn at once must be disposed by BitmapView.Render; one kept by the
-        // compositor is drawn and disposed later.
         private bool _rendered;
 
         public bool IsRendered => _rendered;
@@ -193,7 +182,9 @@ public partial class BitmapView : Avalonia.Controls.Control
                 using var lease = leaseFeature.Lease();
                 var canvas = lease.SkCanvas;
 
-                PreviewFrameRenderer.Draw(canvas, bitmap.Value, sourceRect, destRect,
+                // A recording canvas, such as that of the HDR overlay's copy, reads the pixels after this returns.
+                using SKImage? image = BtlBitmap.CreateImageHoldingReference(bitmap);
+                PreviewFrameRenderer.Draw(canvas, image, sourceRect, destRect,
                     interpolationMode, tmOperator, tmExposure);
             }
             finally
