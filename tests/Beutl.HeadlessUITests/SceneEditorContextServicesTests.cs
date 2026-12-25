@@ -3,6 +3,7 @@ using Avalonia.Headless.NUnit;
 using Beutl.Api.Services;
 using Beutl.Extensibility;
 using Beutl.ProjectSystem;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.Testing.Headless;
@@ -50,6 +51,20 @@ public class SceneEditorContextServicesTests
             Assert.That(services.TryGetService<string>(out string? missing), Is.False);
             Assert.That(missing, Is.Null);
         });
+    }
+
+    // A tool that is called while no editor is open has no other way to the software that its extension has Beutl install.
+    [Test]
+    public void EditorContextServices_TryGetService_resolves_the_software_of_extensions()
+    {
+        RuntimeComponentManager components = TestShell.Components;
+        var extensionProvider = new ExtensionProvider(TestShell.Configuration.ExtensionConfig);
+        var editorService = new EditorService(
+            extensionProvider, TestShell.CreateEditorServices().Add(() => components), TestShell.Sessions);
+        IEditorContextServices services = new EditorContextServices(editorService, extensionProvider);
+
+        Assert.That(services.TryGetService(out RuntimeComponentManager? resolved), Is.True);
+        Assert.That(resolved, Is.SameAs(components));
     }
 
     [AvaloniaTest]

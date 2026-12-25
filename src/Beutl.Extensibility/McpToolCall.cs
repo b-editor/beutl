@@ -44,9 +44,10 @@ public sealed class McpToolCall
     public IEditorContext? EditorContext { get; }
 
     /// <summary>
-    /// The host services of the call. In the editor they are the editor's. In the headless server they offer
-    /// only <see cref="IEditorContextServices.ExtensionProvider"/>, and
-    /// <see cref="IEditorContextServices.TryGetService{T}"/> resolves <see cref="IExtensionProvider"/> and nothing else.
+    /// The host services of the call. In both hosts, <see cref="IEditorContextServices.TryGetService{T}"/> resolves
+    /// <see cref="IExtensionProvider"/>, and <see cref="Beutl.RuntimeComponents.RuntimeComponentManager"/> for the
+    /// software that a <see cref="RuntimeComponentExtension"/> has Beutl install, also while no editor is open. The
+    /// headless server offers nothing else.
     /// </summary>
     public IEditorContextServices Services { get; }
 }
