@@ -26,7 +26,7 @@
                           HorizontalAlignment="Right"
                           FontSize="16"
                           IsChecked="{Binding IsEnabled.Value}"
-                          IsEnabled="{Binding CanEditProperty.Value}"
+                          IsEnabled="{Binding CanTurnGroupOn.Value, FallbackValue=False}"
                           IsVisible="{Binding IsGroupOff.Value, FallbackValue=False}"
                           Theme="{StaticResource VisibilityToggleButtonStyle}" />
             <Button x:Name="addButton"
