@@ -313,6 +313,23 @@ public sealed class RuntimeComponentInstallerTests
     }
 
     [Test]
+    public async Task What_is_left_to_the_user_is_not_installed_because_something_needs_it([Values] bool takesAWhile)
+    {
+        var component = new FakeComponent(Path.Combine(_home, "fake")) { When = RuntimeComponentAutoInstall.Never };
+        if (takesAWhile)
+            component.Looking = Task.Delay(20);
+        using RuntimeComponentManager manager = Manager();
+        RuntimeComponentInstaller installer = manager.Register(component);
+
+        RuntimeComponentResult needed = await installer.EnsureInstalledAsync(_timeout.Token);
+
+        Assert.That((needed.Failure?.Kind, installer.Status), Is.EqualTo((RuntimeComponentFailureKind.Declined, RuntimeComponentStatus.Idle)));
+        Assert.That(component.Installations, Is.Zero);
+        Assert.That((await installer.InstallAsync(reinstall: false, _timeout.Token)).IsInstalled, Is.True);
+        Assert.That((await installer.EnsureInstalledAsync(_timeout.Token)).IsInstalled, Is.True, "What is there is used.");
+    }
+
+    [Test]
     public async Task What_is_not_offered_here_is_never_tried()
     {
         var obstacle = new RuntimeComponentFailure(RuntimeComponentFailureKind.Unsupported, "Not here.");
