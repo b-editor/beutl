@@ -85,6 +85,11 @@
     <Style Selector="md|MarkdownTextBlock.task-bullet, md|MarkdownRenderer md|MarkdownListItem">
         <Setter Property="ClipToBounds" Value="False" />
     </Style>
+    <!-- A bullet's or number's glyphs are moved down onto the baseline of the item's text, past the foot of
+         their marker, so the marker must not clip them to its bounds. -->
+    <Style Selector="md|MarkdownRenderer md|MarkdownListMarker">
+        <Setter Property="ClipToBounds" Value="False" />
+    </Style>
     <!-- LiveMarkdown's default code fonts are quoted names Avalonia does not match, which falls back to the
          proportional UI font on macOS. Code uses the composer's fixed-pitch fonts. -->
     <Style Selector="md|MarkdownRenderer md|CodeBlock">

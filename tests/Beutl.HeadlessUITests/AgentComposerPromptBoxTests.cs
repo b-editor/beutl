@@ -560,6 +560,49 @@ public sealed class AgentComposerPromptBoxTests
     }
 
     [AvaloniaTest]
+    public void A_bullet_or_number_moved_past_its_marker_is_drawn_whole()
+    {
+        var renderer = new AgentMarkdownRenderer { StaticMarkdown = "- one\n\n1. first" };
+        var window = new Window { Width = 390, Height = 300 };
+        window.Styles.Add(new StyleInclude((Uri?)null)
+        {
+            Source = new Uri("avares://Beutl.Editor.Components/AgentTab/Views/AgentMarkdownStyles.axaml"),
+        });
+        // Tall lines move the glyphs far down, whatever the fonts of the machine.
+        window.Styles.Add(new Style(selector => selector.OfType<MarkdownTextBlock>())
+        {
+            Setters = { new Setter(TextBlock.LineHeightProperty, 60d) },
+        });
+        window.Content = renderer;
+        try
+        {
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            MarkdownListMarker[] markers = renderer.GetVisualDescendants().OfType<MarkdownListMarker>().ToArray();
+            Assert.That(markers.Select(marker => Glyphs(marker).Text), Is.EqualTo(new[] { "●", "1." }));
+            foreach (MarkdownListMarker marker in markers)
+            {
+                TextBlock glyph = Glyphs(marker);
+                Rect DrawnIn(Visual visual) => new(glyph.TranslatePoint(default, visual)!.Value, glyph.Bounds.Size);
+                Assert.That(DrawnIn(marker).Bottom, Is.GreaterThan(marker.Bounds.Height), "the glyph is moved past its marker");
+                foreach (Visual ancestor in glyph.GetVisualAncestors().TakeWhile(visual => visual != renderer).Append(renderer))
+                {
+                    if (ancestor.ClipToBounds)
+                    {
+                        Assert.That(new Rect(ancestor.Bounds.Size).Contains(DrawnIn(ancestor)), Is.True,
+                            $"'{glyph.Text}' is not cut off by its {ancestor.GetType().Name}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            window.Close();
+            HeadlessTestHelpers.Settle();
+        }
+    }
+
+    [AvaloniaTest]
     public void A_list_is_lined_up_on_its_first_layout()
     {
         var renderer = new AgentMarkdownRenderer { StaticMarkdown = "- one\n\n1. first" };
