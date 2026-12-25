@@ -478,6 +478,14 @@ internal sealed partial class HtmlCompositionSync
                 }
 
                 DirtyKinds pending = dirty.GetValueOrDefault(item.ClipId);
+                // A picture that takes the clip back from its sound, which undo asks for, leaves the sound where it was put while it stood for the clip.
+                if (item.Role == HtmlElementRole.Audio && pictures.TryGetValue(item.ClipId, out Element? holder)
+                    && _places.GetValueOrDefault(path)?.GetValueOrDefault(item.ClipId) is { } place
+                    && place.Element == existing.Element.Id.Value && place.Picture == holder.Id.Value)
+                {
+                    pending |= DirtyKinds.Timing;
+                }
+
                 // A layer is read from the file when what the file says of it has changed, and not because of what the other clips have
                 // made of it.
                 bool relayered = comparesLayers && !pending.HasFlag(DirtyKinds.Layer) && item.Clip is { } clip
@@ -786,9 +794,9 @@ internal sealed partial class HtmlCompositionSync
         bool IsOfVideo(HtmlCompositionElements.TiedElement t)
             => t.Content == HtmlElementContent.Sound && planned[t.ClipId].Any(item => item.Role == HtmlElementRole.Audio);
 
-        // Each piece of a video has a sound of its own. The one that has followed the file with the picture that does so now comes first, and one that has done
-        // it with another picture last. Where no picture is left, the sound that did it the last time goes on doing it, but leaves it to one that it took the
-        // clip over from and that undo has brought back.
+        // Each piece of a video has a sound of its own. The one that has followed the file with the picture that does so now comes first, or with the one that
+        // did it last where none is left. Of the others, the order above says which, as it does of pictures.
+        Dictionary<string, ClipPlace>? places = _places.GetValueOrDefault(placement.Path);
         int RankOfSound(HtmlCompositionElements.TiedElement t)
         {
             if (!IsOfVideo(t))
@@ -796,13 +804,8 @@ internal sealed partial class HtmlCompositionSync
                 return 0;
             }
 
-            if (!pictures.TryGetValue(t.ClipId, out Element? picture))
-            {
-                Guid? from = FollowerOf(t)?.Takeover?.PlaceBefore.Element;
-                return followed.Contains(t.Element.Id.Value) && !tied.Any(other => other.Element.Id.Value == from) ? 0 : 1;
-            }
-
-            return FollowerOf(t)?.Picture is { } own ? (own == picture.Id.Value ? 0 : 2) : 1;
+            Guid? holder = pictures.TryGetValue(t.ClipId, out Element? picture) ? picture.Id.Value : places?.GetValueOrDefault(t.ClipId)?.Picture;
+            return FollowerOf(t)?.Picture is { } own && own == holder ? 0 : 1;
         }
 
         // A sound belongs to the picture that it last followed the file with, also where that one has gone. One that nothing is remembered of belongs to the

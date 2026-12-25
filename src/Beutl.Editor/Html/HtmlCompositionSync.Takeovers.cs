@@ -19,7 +19,8 @@ internal sealed partial class HtmlCompositionSync
     /// <param name="Start">Where the clip started.</param>
     /// <param name="Length">How long it lasted.</param>
     /// <param name="Lane">How far its layer was over the one of the page; null where that says nothing any more.</param>
-    private sealed record ClipPlace(Guid Element, MediaTime Start, MediaTime Length, int? Lane);
+    /// <param name="Picture">The element that the clip had of its own the last time, such as the picture of a video, also where a sound stands for it since.</param>
+    private sealed record ClipPlace(Guid Element, MediaTime Start, MediaTime Length, int? Lane, Guid Picture);
 
     /// <summary>An element that has followed the file for a clip.</summary>
     /// <param name="Order">Its place in the order in which the elements came to follow the file.</param>
@@ -83,17 +84,21 @@ internal sealed partial class HtmlCompositionSync
         int pageLayer = FindPageLayer(placement, tied);
         foreach ((HtmlPlannedElement item, Element? own) in Match(plan, tied))
         {
-            // The sound of a video stands for the clip where the picture was deleted.
+            // The sound of a video stands for the clip where the picture was deleted. One that a lock keeps from the file has not taken it yet, and has nothing
+            // to give it.
             if (item is not { Role: HtmlElementRole.Clip, Clip: { } clip }
                 || !places.TryGetValue(item.ClipId, out ClipPlace? last)
                 || (own ?? FindSound(clip, tied)) is not { } element
                 || last.Element == element.Id.Value
-                || (own is null && !TakesOver(item.ClipId, element, last)))
+                || (own is null && placement.Deferred.ContainsKey(element.Id.Value)))
             {
                 continue;
             }
 
-            DirtyKinds kinds = clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
+            // A sound whose own picture was deleted has followed the file beside it, so only where it has been put since is the file's: its offset, speed
+            // and volume would replace what somebody else has made of the file.
+            bool isLeftByItsPicture = own is null && _followers.GetValueOrDefault((item.ClipId, element.Id.Value))?.Picture == last.Element;
+            DirtyKinds kinds = !isLeftByItsPicture && clip.Kind is HtmlClipKind.Video or HtmlClipKind.Audio ? DirtyKinds.Media : DirtyKinds.None;
             if (!SameTime(element.Start.Value, last.Start))
             {
                 kinds |= DirtyKinds.Start;
@@ -125,18 +130,6 @@ internal sealed partial class HtmlCompositionSync
         => clip.HasAudio
             ? tied.FirstOrDefault(t => t.ClipId == clip.Id && t.Content == HtmlElementContent.Sound && !t.IsOfAnotherPiece)?.Element
             : null;
-
-    // Whether a sound that stands for its video now takes the clip over, as a picture does. One that has followed the file beside its picture takes nothing
-    // over when that is deleted: its volume and offset would replace what somebody else has made of the file since. It does take back what another sound has
-    // taken over from it, which undo asks for, and a clip that was left with no element.
-    private bool TakesOver(string clipId, Element sound, ClipPlace last)
-    {
-        Guid? picture = _followers.GetValueOrDefault((clipId, sound.Id.Value))?.Picture;
-        return picture != last.Element
-            && (picture is null
-                || last.Element == Guid.Empty
-                || _followers.GetValueOrDefault((clipId, last.Element))?.Takeover?.PlaceBefore.Element == sound.Id.Value);
-    }
 
     // Remembers what the file said of the clips before it was written for the elements that have taken them over. An element that comes back has taken its
     // clip over before, and what the file said before that is what undo goes back to.
@@ -173,9 +166,7 @@ internal sealed partial class HtmlCompositionSync
             if (element is not null)
             {
                 (string ClipId, Guid Element) key = (item.ClipId, element.Id.Value);
-                // A sound that a lock keeps from the file is its picture's all the same.
-                bool isHeldSound = item.Role == HtmlElementRole.Audio && clipElement is not null && placement.Deferred.ContainsKey(element.Id.Value);
-                if (Agrees(element, item) || isHeldSound)
+                if (Agrees(element, item))
                 {
                     Follower follower = _followers.GetValueOrDefault(key) ?? new Follower(_followers.Count);
                     // The plan has the sound of a video right after its picture. One whose picture was deleted goes on being the sound of that one.
@@ -200,22 +191,23 @@ internal sealed partial class HtmlCompositionSync
             // The sound of a video stands for the clip where the picture was deleted.
             Element? standing = element ?? FindSound(item.Clip!, tied);
             ClipPlace? last = before?.GetValueOrDefault(item.ClipId);
-            // A sound has no layer of the clip's, and leaves the one that the clip had.
+            // A sound has no layer of the clip's, and leaves the lane and the picture that the clip had.
             int lane = element is not null ? element.ZIndex.Value - pageLayer : last?.Lane ?? item.Layer;
+            Guid picture = element?.Id.Value ?? last?.Picture ?? Guid.Empty;
             if (standing is not null && Agrees(standing, item))
             {
-                places[item.ClipId] = new ClipPlace(standing.Id.Value, standing.Start.Value, standing.Length.Value, lane);
+                places[item.ClipId] = new ClipPlace(standing.Id.Value, standing.Start.Value, standing.Length.Value, lane, picture);
             }
             else if (standing is null || last is null)
             {
                 // The clip can be moved in the file while it has no element, or one that a lock keeps where it is, and the next element takes it over from
                 // there. Its layer is not the one of its lane where something else is in the way, so the layer stays the one that it had.
                 MediaTime length = item.LengthIsGuess && last is not null ? last.Length : item.Length;
-                places[item.ClipId] = new ClipPlace(standing?.Id.Value ?? Guid.Empty, item.Start, length, lane);
+                places[item.ClipId] = new ClipPlace(standing?.Id.Value ?? Guid.Empty, item.Start, length, lane, picture);
             }
             else
             {
-                places[item.ClipId] = last;
+                places[item.ClipId] = last with { Picture = picture };
             }
         }
 
