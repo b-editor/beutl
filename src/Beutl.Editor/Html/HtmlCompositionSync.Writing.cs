@@ -123,9 +123,16 @@ internal sealed partial class HtmlCompositionSync
     {
         ThrowIfDisposed();
         Placement[] placements;
+        Placement[] undone;
         lock (_gate)
         {
             placements = [.. _placements.Values.Where(p => p.Dirty.Count > 0 || p.DirtyVariables.Count > 0 || p.HasChangedElements)];
+            undone = [.. _retired.Select(retired => retired.Placement).Where(p => FindUndoneTakeovers(p).Length > 0)];
+        }
+
+        foreach (Placement placement in undone)
+        {
+            FlushUndone(placement, isReported: !betweenSteps);
         }
 
         foreach (Placement placement in placements)
@@ -135,6 +142,38 @@ internal sealed partial class HtmlCompositionSync
             {
                 FlushPlacement(placement, isReported: !betweenSteps);
             }
+        }
+    }
+
+    // Undo can take the last elements of a composition out of the scene, which is not followed any longer then. What was written for them is put back all the
+    // same, so that its clips are where they were when it is added again.
+    private void FlushUndone(Placement placement, bool isReported)
+    {
+        if (!TryReadText(placement, out string text))
+        {
+            return;
+        }
+
+        (string before, IReadOnlyCollection<string> putBack) = PutTagsBack(placement, text);
+        if (putBack.Count > 0)
+        {
+            if (!TryWriteText(placement, before, isReported))
+            {
+                return;
+            }
+
+            // Undo and redo can go on with it for the elements that they bring back.
+            HtmlComposition composition = HtmlCompositionReader.Read(before, src => GetMediaLength(placement, src));
+            UpdateRaw(placement, composition, putBack.ToDictionary(id => id, _ => DirtyKinds.Layer | DirtyKinds.Media, StringComparer.Ordinal));
+            if (placement.LastText is { } known)
+            {
+                placement.LastText = PutTagsBack(placement, known).Text;
+            }
+        }
+
+        lock (_gate)
+        {
+            placement.Undone.Clear();
         }
     }
 
@@ -154,22 +193,9 @@ internal sealed partial class HtmlCompositionSync
         }
 
         WrittenEdits written = WriteEdits(placement, text, touched, variables);
-        if (!string.Equals(written.Text, text, StringComparison.Ordinal))
+        if (!string.Equals(written.Text, text, StringComparison.Ordinal) && !TryWriteText(placement, written.Text, isReported))
         {
-            try
-            {
-                WriteText(placement, written.Text);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
-                if (isReported)
-                {
-                    _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
-                }
-
-                return;
-            }
+            return;
         }
 
         RememberTakeovers(placement, written);
@@ -619,6 +645,25 @@ internal sealed partial class HtmlCompositionSync
         }
 
         return (new UTF8Encoding(false).GetString(bytes), new UTF8Encoding(false));
+    }
+
+    private bool TryWriteText(Placement placement, string text, bool isReported)
+    {
+        try
+        {
+            WriteText(placement, text);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            s_logger.LogWarning(ex, "The composition {Path} could not be written.", placement.Path);
+            if (isReported)
+            {
+                _host.Report(new HtmlCompositionReport(placement.Path, HtmlCompositionReportKind.WriteFailed, [], ex.Message));
+            }
+
+            return false;
+        }
     }
 
     // The new text goes in as a file that replaces the old one at once, so that a reader never sees half of it; a file that is a link is

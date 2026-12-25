@@ -763,10 +763,12 @@ internal sealed partial class HtmlCompositionSync
 
         string pageName = Path.GetFileNameWithoutExtension(placement.Path);
         ILookup<string, HtmlPlannedElement> planned = plan.Elements.ToLookup(item => item.ClipId, StringComparer.Ordinal);
+        int OrderOf(HtmlCompositionElements.TiedElement t)
+            => _followers.GetValueOrDefault((t.ClipId, t.Element.Id.Value))?.Order ?? int.MaxValue;
         HtmlCompositionElements.TiedElement[] ordered =
         [
             .. tied
-                .OrderBy(t => _followers.GetValueOrDefault((t.ClipId, t.Element.Id.Value))?.Order ?? int.MaxValue)
+                .OrderBy(OrderOf)
                 .ThenBy(t => followed.Contains(t.Element.Id.Value) ? 0 : 1)
                 .ThenBy(t => AgreesWithFile(t, planned) ? 0 : 1)
                 .ThenBy(t => IsNamedForClip(t, pageName) ? 0 : 1)
@@ -774,17 +776,16 @@ internal sealed partial class HtmlCompositionSync
                 .ThenBy(t => t.Element.Id.Value),
         ];
 
-        // Each piece of a video has a sound of its own, and the one that follows the file is the one of the picture that does.
-        var pictures = new Dictionary<string, MediaTime>(StringComparer.Ordinal);
+        // Each piece of a video has a sound of its own. One that has followed the file for longer than the picture is left over from the piece before it.
+        var pictures = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (HtmlCompositionElements.TiedElement t in ordered.Where(t => t.Content != HtmlElementContent.Sound))
         {
-            pictures.TryAdd(t.ClipId, t.Element.Start.Value);
+            pictures.TryAdd(t.ClipId, OrderOf(t));
         }
 
-        bool IsOfAnotherPiece(HtmlCompositionElements.TiedElement t)
-            => t.Content == HtmlElementContent.Sound
-               && pictures.TryGetValue(t.ClipId, out MediaTime start) && !SameTime(t.Element.Start.Value, start);
-        return [.. ordered.OrderBy(t => IsOfAnotherPiece(t) ? 1 : 0)];
+        bool IsLeftOver(HtmlCompositionElements.TiedElement t)
+            => t.Content == HtmlElementContent.Sound && pictures.TryGetValue(t.ClipId, out int order) && OrderOf(t) < order;
+        return [.. ordered.OrderBy(t => IsLeftOver(t) ? 1 : 0)];
     }
 
     // Whether the element is where the file puts its clip. The page element is the person's once it is made, and its time says nothing.

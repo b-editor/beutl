@@ -162,14 +162,15 @@ internal sealed partial class HtmlCompositionSync
             {
                 places[item.ClipId] = new ClipPlace(element!.Id.Value, element.Start.Value, element.Length.Value, element.ZIndex.Value - pageLayer);
             }
-            else if (element is null)
+            else if (element is null || last is null)
             {
-                // The clip can be moved in the file while it has no element, and the next one takes it over from there. Its layer is not the one of its lane
-                // where something else is in the way, so the layer stays the one that it had.
+                // The clip can be moved in the file while it has no element, or one that a lock keeps where it is, and the next element takes it over from
+                // there. Its layer is not the one of its lane where something else is in the way, so the layer stays the one that it had.
                 MediaTime length = item.LengthIsGuess && last is not null ? last.Length : item.Length;
-                places[item.ClipId] = new ClipPlace(Guid.Empty, item.Start, length, last?.Lane ?? item.Layer);
+                int lane = element is not null ? element.ZIndex.Value - pageLayer : last?.Lane ?? item.Layer;
+                places[item.ClipId] = new ClipPlace(element?.Id.Value ?? Guid.Empty, item.Start, length, lane);
             }
-            else if (last is not null)
+            else
             {
                 places[item.ClipId] = last;
             }
@@ -178,23 +179,26 @@ internal sealed partial class HtmlCompositionSync
         _places[placement.Path] = places;
     }
 
-    // Puts back the start tags that were written for elements which took clips over and which undo has taken out of the scene again. A tag that somebody else
-    // has changed since is left as it is. Returns the text, and the ids of the clips whose tags were put back.
-    private (string Text, IReadOnlyCollection<string> ClipIds) PutTagsBack(Placement placement, string text)
+    // The writes for elements which took clips over and which undo has taken out of the scene again, with the last one first.
+    private (string ClipId, Takeover Takeover)[] FindUndoneTakeovers(Placement placement)
     {
-        Guid[] undone;
         lock (_gate)
         {
-            undone = [.. placement.Undone];
+            return
+            [
+                .. _followers
+                    .Where(follower => follower.Value.Takeover is not null && placement.Undone.Contains(follower.Key.Element))
+                    .OrderByDescending(follower => follower.Value.Order)
+                    .Select(follower => (follower.Key.ClipId, follower.Value.Takeover!)),
+            ];
         }
+    }
 
-        (string ClipId, Takeover Takeover)[] takeovers =
-        [
-            .. _followers
-                .Where(follower => follower.Value.Takeover is not null && undone.Contains(follower.Key.Element))
-                .OrderByDescending(follower => follower.Value.Order)
-                .Select(follower => (follower.Key.ClipId, follower.Value.Takeover!)),
-        ];
+    // Puts back the start tags that those writes changed. A tag that somebody else has changed since is left as it is. Returns the text, and the ids of the
+    // clips whose tags were put back.
+    private (string Text, IReadOnlyCollection<string> ClipIds) PutTagsBack(Placement placement, string text)
+    {
+        (string ClipId, Takeover Takeover)[] takeovers = FindUndoneTakeovers(placement);
         if (takeovers.Length == 0)
         {
             return (text, []);

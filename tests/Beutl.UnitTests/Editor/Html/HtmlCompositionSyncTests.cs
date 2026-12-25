@@ -4446,6 +4446,7 @@ public sealed class HtmlCompositionSyncTests
         history.History.Undo();
         sync.Flush();
         Assert.That(_scene.Children, Is.Empty);
+        Assert.That(Text, Is.EqualTo(Composition), "the clips are where they were when the composition is added again");
         AssertRedone();
         for (int i = 0; i < 2; i++)
         {
@@ -4529,6 +4530,30 @@ public sealed class HtmlCompositionSyncTests
         => HtmlCompositionImporter.Add(
             _scene, HtmlCompositionImporter.Prepare(_media, InPlaceBrowser.Services), _host.GetElementUri, autoAdjustDuration: true);
 
+    // Undo brings the back piece of the split first, which does not follow the file.
+    [Test]
+    public void Undo_takes_back_a_split_before_all_of_the_composition_was_cut_and_pasted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        using HistoryHarness history = WriteBetweenSteps(new HistoryHarness(_scene));
+        _host.History = history.History;
+        string[] Times() => [.. _scene.Children.Select(e => $"{e.Name.Value}: {TimeOf(e)}").Order(StringComparer.Ordinal)];
+        string[] before = Times();
+        SplitVideo([At("demo"), At("demo (audio)")]);
+        history.History.Commit();
+        Element[] cut = RemoveAll();
+        history.History.Commit();
+        Array.ForEach(cut, element => Paste(element, element.Start.Value.ToSeconds() + 1));
+        history.History.Commit();
+        sync.ReadAdded();
+        sync.Flush();
+
+        UndoAll(history);
+
+        Assert.That(Times(), Is.EqualTo(before));
+        Assert.That(File.ReadAllText(_media), Is.EqualTo(MediaComposition));
+    }
+
     [Test]
     public void A_clip_that_was_cut_when_the_scene_was_opened_stays_where_it_is_pasted()
     {
@@ -4568,12 +4593,18 @@ public sealed class HtmlCompositionSyncTests
     }
 
     [Test]
-    public void A_clip_that_was_locked_when_the_scene_was_opened_stays_where_it_is_pasted()
+    public void A_clip_that_was_locked_when_the_scene_was_opened_stays_where_it_is_pasted([Values] bool isMovedInTheFile)
     {
         Place();
         Element title = At("title");
         LockLayer(title.ZIndex.Value);
+        if (isMovedInTheFile)
+        {
+            File.WriteAllText(_file, Edit(Composition, "data-start=\"1\"", "data-start=\"3\""));
+        }
+
         OpenAgain();
+        Assert.That(TimeOf(title), Is.EqualTo((1d, 4d)));
         _scene.Layers.Clear();
         _scene.RemoveChild(title);
         Element pasted = Paste(title, 6);
@@ -4670,6 +4701,27 @@ public sealed class HtmlCompositionSyncTests
                 .Replace("data-media-start=\"1\"", "data-media-start=\"3\"")));
             Assert.That(back.Select(TimeOf), Has.All.EqualTo((2d, 2d)));
             Assert.That(back.Select(OffsetOf), Has.All.EqualTo(3d));
+        }
+    }
+
+    // As where only the picture is moved, onto a copy of the video.
+    [Test]
+    public void The_sound_of_a_video_goes_on_following_its_picture_where_a_copy_of_the_video_is()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        Element[] copy = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+        original[0].Start.Value = MediaTime.FromSeconds(5);
+        sync.Flush();
+
+        SetOffset(original[0], 2);
+        sync.Flush();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That((TimeOf(original[1]), OffsetOf(original[1])), Is.EqualTo(((5d, 4d), 2d)));
+            Assert.That(copy.Select(OffsetOf), Has.All.EqualTo(1d));
         }
     }
 
