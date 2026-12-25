@@ -775,17 +775,30 @@ internal sealed partial class HtmlCompositionSync
                 .ThenBy(t => t.Element.Id.Value),
         ];
 
-        // Each piece of a video has a sound of its own. One that has followed the file with another picture is the sound of that one.
         var pictures = new Dictionary<string, Guid>(StringComparer.Ordinal);
         foreach (HtmlCompositionElements.TiedElement t in ordered.Where(t => t.Content != HtmlElementContent.Sound))
         {
             pictures.TryAdd(t.ClipId, t.Element.Id.Value);
         }
 
-        bool IsOfAnotherPicture(HtmlCompositionElements.TiedElement t)
-            => t.Content == HtmlElementContent.Sound
-               && pictures.TryGetValue(t.ClipId, out Guid picture) && FollowerOf(t)?.Picture is { } own && own != picture;
-        return [.. ordered.OrderBy(t => IsOfAnotherPicture(t) ? 1 : 0)];
+        // Each piece of a video has a sound of its own. The one that has followed the file with the picture that does so now comes first, and one that has done
+        // it with another picture last. Where no picture is left, the sound that did it the last time goes on doing it.
+        int RankOfSound(HtmlCompositionElements.TiedElement t)
+        {
+            if (t.Content != HtmlElementContent.Sound || !planned[t.ClipId].Any(item => item.Role == HtmlElementRole.Audio))
+            {
+                return 0;
+            }
+
+            if (!pictures.TryGetValue(t.ClipId, out Guid picture))
+            {
+                return followed.Contains(t.Element.Id.Value) ? 0 : 1;
+            }
+
+            return FollowerOf(t)?.Picture is { } own ? (own == picture ? 0 : 2) : 1;
+        }
+
+        return [.. ordered.OrderBy(RankOfSound)];
     }
 
     // Whether the element is where the file puts its clip. The page element is the person's once it is made, and its time says nothing.

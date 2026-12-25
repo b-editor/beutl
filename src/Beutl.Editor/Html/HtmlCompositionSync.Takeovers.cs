@@ -153,8 +153,10 @@ internal sealed partial class HtmlCompositionSync
             {
                 (string ClipId, Guid Element) key = (item.ClipId, element!.Id.Value);
                 Follower follower = _followers.GetValueOrDefault(key) ?? new Follower(_followers.Count);
-                // The plan has the sound of a video right after its picture.
-                _followers[key] = item.Role == HtmlElementRole.Audio ? follower with { Picture = clipElement?.Id.Value } : follower;
+                // The plan has the sound of a video right after its picture. One whose picture was deleted goes on being the sound of that one.
+                _followers[key] = item.Role == HtmlElementRole.Audio && clipElement is not null
+                    ? follower with { Picture = clipElement.Id.Value }
+                    : follower;
             }
 
             if (item.Role != HtmlElementRole.Clip)

@@ -4725,6 +4725,59 @@ public sealed class HtmlCompositionSyncTests
         }
     }
 
+    [Test]
+    public void The_sound_that_is_left_of_a_video_stays_where_it_is_when_the_video_is_pasted_again()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] original = [At("demo"), At("demo (audio)")];
+        _scene.RemoveChild(original[0]);
+        sync.Flush();
+
+        Element[] pasted = [.. original.Select(element => Paste(element, 5))];
+        sync.Flush();
+        sync.Reconcile(_media);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(TimeOf(original[1]), Is.EqualTo((0d, 4d)));
+            Assert.That(pasted.Select(TimeOf), Has.All.EqualTo((5d, 4d)));
+        }
+    }
+
+    [Test]
+    public void The_sounds_of_the_pieces_of_a_video_stay_where_they_are_when_their_pictures_are_deleted()
+    {
+        HtmlCompositionSync sync = PlaceMedia();
+        Element[] front = [At("demo"), At("demo (audio)")];
+        Element[] back = SplitVideo(front);
+        sync.Flush();
+        foreach (Element picture in new[] { front[0], back[0] })
+        {
+            _scene.RemoveChild(picture);
+            sync.Flush();
+        }
+
+        File.WriteAllText(_media, Edit(File.ReadAllText(_media), "<html>", "<html lang=\"en\">"));
+        sync.Reconcile(_media);
+
+        Assert.That(new[] { front[1], back[1] }.Select(sound => (TimeOf(sound), OffsetOf(sound))), Is.EqualTo(new[] { ((0d, 2d), 1d), ((2d, 2d), 3d) }));
+    }
+
+    [Test]
+    public void Each_place_in_the_history_is_as_it_was_where_a_copy_of_an_audio_clip_takes_the_clip_over()
+    {
+        WriteMediaFiles();
+        _media = Path.Combine(_folder, "media.html");
+        File.WriteAllText(_media, Edit(
+            MediaComposition,
+            """<img id="logo" src="a.png" data-start="1" data-duration="3" data-track-index="2">""",
+            """<audio id="music" src="m.mp3" data-start="1" data-duration="3" data-track-index="2"></audio>"""));
+        Place(file: _media);
+        Element music = At("music");
+        List<string> places = AssertEachPlaceInTheHistory(() => Paste(music, 6), () => _scene.RemoveChild(music));
+        Assert.That(places[^1], Does.Contain("""src="m.mp3" data-start="6" """));
+    }
+
     // The sound has followed the file before there was a picture.
     [Test]
     public void The_sound_of_an_audio_clip_that_became_a_video_stays_with_the_picture_beside_a_copy()
