@@ -7,12 +7,15 @@ using Beutl.Audio;
 using Beutl.Audio.Effects;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.FileBrowserTab.Services;
+using Beutl.Editor.Components.PropertyEditors.Views;
 using Beutl.Engine;
+using Beutl.Extensibility;
 using Beutl.Graphics;
 using Beutl.IO;
 using Beutl.Language;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using SkiaSharp;
 
@@ -58,7 +61,8 @@ public sealed partial class ElementPanelTests
         DirectoryInfo folder = Directory.CreateTempSubdirectory("beutl-panel-");
         try
         {
-            string drawing = Path.Combine(folder.FullName, "drawing.svg");
+            // A name that would be another one as an address.
+            string drawing = Path.Combine(folder.FullName, "50%20off.svg");
             File.WriteAllText(drawing, "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'><rect width='40' height='20' fill='red'/></svg>");
             string broken = Path.Combine(folder.FullName, "broken.png");
             File.WriteAllText(broken, "This is no picture.");
@@ -190,6 +194,31 @@ public sealed partial class ElementPanelTests
         static string Seconds(string seconds) => string.Format(Strings.PropertyPanel_Seconds, seconds);
 
         static string Used(string seconds) => string.Format(Strings.PropertyPanel_UsedLength, Seconds("4"), Seconds(seconds));
+    }
+
+    [AvaloniaTest]
+    public void What_is_used_of_a_file_is_left_out_while_more_than_its_own_speed_decides_it()
+    {
+        // Two of the four seconds, but the last one lies behind the end.
+        var video = new SourceVideo { OffsetPosition = { Value = MediaTime.FromSeconds(3) } };
+        var element = new Element { Length = { Value = MediaTime.FromSeconds(2) } };
+        element.AddObject(video);
+        string whole = string.Format(Strings.PropertyPanel_Seconds, "4");
+        Assert.That(Describe(), Is.EqualTo(Used("1")));
+        video.IsLoop.Value = true;
+        Assert.That(Describe(), Is.EqualTo(Used("2")));
+
+        Animate(video.IsLoop, (0, true), (1, false));
+        Assert.That(Describe(), Is.EqualTo(whole));
+        ((IAnimatablePropertyAdapter)PropertyAdapters.PropertyAdapterFactory.CreateAdapter(video.IsLoop, video)).Animation = null;
+        Assert.That(Describe(), Is.EqualTo(Used("2")));
+
+        element.AddObject(new DrawableTimeController());
+        Assert.That(Describe(), Is.EqualTo(whole));
+
+        string Describe() => MediaFieldPreview.Describe(MediaTime.FromSeconds(4), element, video);
+
+        string Used(string seconds) => string.Format(Strings.PropertyPanel_UsedLength, whole, string.Format(Strings.PropertyPanel_Seconds, seconds));
     }
 
     // The file of a sound can be that of a video, whose size the file browser shows.

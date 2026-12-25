@@ -139,11 +139,13 @@ internal sealed class MovementViewModel : IDisposable
 
         _clock.Seek(from);
         Task<bool> playing = _player.PlayUntilAsync(to);
+        // One that is over at once was refused, as by a player that cannot play.
+        bool isRefused = playing.IsCompleted;
         await Task.WhenAny(playing, _closed.Task);
         if (play != _plays) return;
 
         // After a pause on the way the playhead stays where it is.
-        if (_closed.Task.IsCompleted || await playing)
+        if (isRefused || _closed.Task.IsCompleted || await playing)
         {
             await _player.Pause();
             if (play != _plays) return;

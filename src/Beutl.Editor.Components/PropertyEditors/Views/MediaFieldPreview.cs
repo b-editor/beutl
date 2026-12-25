@@ -19,10 +19,12 @@ using Beutl.Logging;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
 using Beutl.ProjectSystem;
+using Beutl.Serialization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Reactive.Bindings.Extensions;
 using SkiaSharp;
+using DrawableTimeController = Beutl.Graphics.DrawableTimeController;
 using PixelSize = Beutl.Media.PixelSize;
 using SourceVideo = Beutl.Graphics.SourceVideo;
 
@@ -235,8 +237,8 @@ internal sealed class MediaFieldPreview
             MediaFileInfo? known = await info;
             if (cancellationToken.IsCancellationRequested) return;
 
-            // Without a decoder a sound is drawn as silence.
-            if (kind == MediaFileKind.Audio && known?.Duration is null)
+            // Without a decoder, or in a video that has no sound, one is drawn as silence.
+            if (kind == MediaFileKind.Audio && known?.NumChannels is null)
                 ShowNothing(path);
             else if (known is not null)
                 loading.Add(ObserveDetails(known, viewModel).Subscribe(details => _field.Details = details));
@@ -254,9 +256,10 @@ internal sealed class MediaFieldPreview
     private static MediaFileInfo? ReadPictureInfo(string path)
     {
         PixelSize? size;
-        if (LoadedImage.IsSvg(new Uri(path)))
+        Uri uri = UriHelper.CreateFromPath(path);
+        if (LoadedImage.IsSvg(uri))
         {
-            using LoadedImage drawing = LoadedImage.Open(new Uri(path));
+            using LoadedImage drawing = LoadedImage.Open(uri);
             size = drawing.Size;
         }
         else
@@ -282,26 +285,28 @@ internal sealed class MediaFieldPreview
             return Observable.Return<string?>(ElementKind.FormatLength(length, ShortSeconds));
         }
 
-        return Observable.FromEventPattern(h => owner.Edited += h, h => owner.Edited -= h)
+        return Observable.FromEventPattern(h => element.Edited += h, h => element.Edited -= h)
             .Select(_ => Unit.Default)
             .StartWith(Unit.Default)
-            .CombineLatest(element.Length.GetObservable(), (_, elementLength) => Describe(length, elementLength, source))
+            .CombineLatest(element.Length.GetObservable(), (_, _) => Describe(length, element, source))
             .DistinctUntilChanged();
     }
 
-    // Of a file whose speed changes with time or by an effect, only its length.
-    private static string Describe(MediaTime fileLength, MediaTime elementLength, ITimeMappedSource source)
+    // Of a file whose speed changes with time, or by something else than its own setting, only its length.
+    internal static string Describe(MediaTime fileLength, Element element, ITimeMappedSource source)
     {
         string whole = ElementKind.FormatLength(fileLength, ShortSeconds);
         if (source.HasDynamicMapping || source.Speed is { } speed && (speed.HasExpression || AnimationSampler.IsAnimated(speed))
-            || source is Sound { Effect.Value: { IsEnabled.Value: true, ChangesSpeed: true } })
+            || source is SourceVideo { IsLoop: var isLoop } && AnimationSampler.IsAnimated(isLoop)
+            || source is Sound { Effect.Value: { IsEnabled.Value: true, ChangesSpeed: true } }
+            || element.Objects.Any(item => item is DrawableTimeController { IsEnabled.Value: true }))
         {
             return whole;
         }
 
         // A video that begins again at its end uses all of it, wherever it starts. Before the beginning of a file there is nothing.
         double start = source is SourceVideo { IsLoop.Value: true } ? 0 : source.OffsetPosition.Value.ToSeconds();
-        double end = start + elementLength.ToSeconds() * (source.Speed?.Value ?? 100) / 100;
+        double end = start + element.Length.Value.ToSeconds() * (source.Speed?.Value ?? 100) / 100;
         double used = Math.Min(end, fileLength.ToSeconds()) - Math.Max(start, 0);
         return string.Format(
             CultureInfo.CurrentCulture, Strings.PropertyPanel_UsedLength, whole,

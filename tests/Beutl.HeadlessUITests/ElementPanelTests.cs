@@ -783,11 +783,13 @@ public sealed partial class ElementPanelTests
 
     // The frame at the end of the scene is not shown, and one before it can be left out by a slow render.
     [AvaloniaTest]
-    public async Task A_movement_at_the_end_of_the_scene_goes_back_to_where_the_playhead_was()
+    [TestCase(2)]
+    [TestCase(1)]
+    public async Task A_movement_at_the_end_of_the_scene_or_behind_it_goes_back_to_where_the_playhead_was(double end)
     {
         using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
         var shape = (RectShape)panel.Object;
-        panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(2);
+        panel.EditorContext.Scene.Duration.Value = MediaTime.FromSeconds(end);
         Animate(shape.Width, (1.6, 10), (2, 60));
         using var movement = new MovementViewModel(panel.Editor(shape.Width));
         await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
@@ -805,6 +807,46 @@ public sealed partial class ElementPanelTests
         await HeadlessTestHelpers.WaitUntilAsync(() => panel.Clock.CurrentTime.Value > MediaTime.FromSeconds(1));
         await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
         Assert.That((first.IsCompletedSuccessfully, panel.Clock.CurrentTime.Value), Is.EqualTo((true, MediaTime.Zero)));
+    }
+
+    [AvaloniaTest]
+    public async Task A_player_that_does_not_play_leaves_the_playhead_where_it_was()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.8, 60));
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        panel.EditorContext.IsEnabled.Value = false;
+        await movement.PlayAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That(panel.Clock.CurrentTime.Value, Is.EqualTo(MediaTime.Zero));
+    }
+
+    [AvaloniaTest]
+    public async Task A_movement_is_seen_however_long_its_first_frame_takes()
+    {
+        using Panel_ panel = await Panel_.OpenAsync(() => new RectShape());
+        var shape = (RectShape)panel.Object;
+        Animate(shape.Width, (1, 10), (1.4, 60));
+        var gate = new GatedDrawable();
+        await TestShell.AddElementAsync(panel.EditorContext, () => gate, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        using var movement = new MovementViewModel(panel.Editor(shape.Width));
+        var shown = new List<MediaTime>();
+        using IDisposable subscription = panel.Clock.CurrentTime.Subscribe(shown.Add);
+        Task arrival = gate.Close();
+        Task playing;
+        try
+        {
+            playing = movement.PlayAsync();
+            await arrival.WaitAsync(TimeSpan.FromSeconds(20));
+            await Task.Delay(800);
+        }
+        finally
+        {
+            gate.Open();
+        }
+
+        await playing.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.That(shown, Has.Some.InRange(MediaTime.FromSeconds(1.1), MediaTime.FromSeconds(1.4)));
     }
 
     [AvaloniaTest]

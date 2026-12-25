@@ -55,6 +55,7 @@ internal sealed class BufferedPlayer : IDisposable
     private volatile bool _isDisposed;
     // The next frame to render and the end of the range; the render thread alone uses them.
     private int _frame;
+    private int _firstPosition;
     private int _endFrame;
     // Set while the producer waits with no job queued; whoever resets it to Running queues the next job.
     private int _parked;
@@ -91,13 +92,13 @@ internal sealed class BufferedPlayer : IDisposable
     public BufferedPlayer(
         EditViewModel editViewModel,
         IReactiveProperty<bool> isPlaying, Rational rate,
-        CancellationToken playbackToken, LoopPlayback? loop = null)
+        CancellationToken playbackToken, LoopPlayback? loop = null, bool signalsFirstFrame = false)
     {
         _editViewModel = editViewModel;
         _isPlaying = isPlaying;
         _rate = rate;
         _loop = loop;
-        if (loop != null) _firstFrameReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (loop != null || signalsFirstFrame) _firstFrameReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _renderWait = TimeSpan.FromSeconds(1d / rate.ToDouble());
         _playbackToken = playbackToken;
         _waitRenderGate = new(() => _isDisposed || _producerStopped || _playbackToken.IsCancellationRequested || !_isPlaying.Value);
@@ -142,7 +143,7 @@ internal sealed class BufferedPlayer : IDisposable
         {
             Volatile.Write(ref _renderFailure, null);
             _producerStopped = false;
-            _frame = _loop == null ? startFrame : 0;
+            _frame = _firstPosition = _loop == null ? startFrame : 0;
             _endFrame = endFrame;
             if (IsCanceled)
             {
@@ -228,7 +229,7 @@ internal sealed class BufferedPlayer : IDisposable
             }
 
             _waitRenderGate.Cancel();
-            if (position == 0) _firstFrameReady?.TrySetResult();
+            if (position == _firstPosition) _firstFrameReady?.TrySetResult();
             if (!ShouldStopProducing)
             {
                 if (_loop != null && position == pass.Position)

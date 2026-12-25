@@ -7,6 +7,7 @@ using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Decoding;
 using Beutl.Media.Source;
+using Beutl.Serialization;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using Bitmap = Avalonia.Media.Imaging.Bitmap;
@@ -303,7 +304,7 @@ public sealed class FileThumbnailService : IDisposable
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (LoadedImage.IsSvg(new Uri(filePath)))
+            if (LoadedImage.IsSvg(UriHelper.CreateFromPath(filePath)))
                 return DrawThumbnail(filePath, size, cancellationToken);
 
             using var stream = File.OpenRead(filePath);
@@ -319,7 +320,7 @@ public sealed class FileThumbnailService : IDisposable
     // An SVG has no pixels, so it is drawn at the size it gets here.
     private static Bitmap? DrawThumbnail(string filePath, int size, CancellationToken cancellationToken)
     {
-        using LoadedImage drawing = LoadedImage.Open(new Uri(filePath));
+        using LoadedImage drawing = LoadedImage.Open(UriHelper.CreateFromPath(filePath));
         float scale = Math.Min((float)size / drawing.Size.Width, (float)size / drawing.Size.Height);
         var fitted = new PixelSize(
             Math.Max(1, (int)(drawing.Size.Width * scale)), Math.Max(1, (int)(drawing.Size.Height * scale)));
