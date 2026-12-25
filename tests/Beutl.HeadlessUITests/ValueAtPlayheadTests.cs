@@ -1,4 +1,5 @@
-﻿using Avalonia;
+﻿using System.Numerics;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
@@ -386,9 +387,10 @@ public sealed class ValueAtPlayheadTests
         row.AssertUntouched(undoCount: 0);
     }
 
-    // Between two texts the keyframes make the next one.
+    // Between two texts the keyframes make the next one, so that is what typing changes. One of its own would show on the frames
+    // before the playhead only.
     [AvaloniaTest]
-    public void A_text_box_follows_the_playhead_and_adds_a_keyframe_only_for_what_is_typed()
+    public void A_text_box_follows_the_playhead_and_changes_the_next_keyframe_only_for_what_is_typed()
     {
         using var row = new KeyedRow<string?>(2, "a", "b", "c");
         row.Show();
@@ -408,10 +410,48 @@ public sealed class ValueAtPlayheadTests
         row.Type("x");
         row.MoveTo(4);
         row.Leave();
-        Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, "a"), (2.0, "x"), (3.0, "b"), (5.0, "c") }));
+        Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, "a"), (3.0, "x"), (5.0, "c") }));
         Assert.That(row.Box.Text, Is.EqualTo("c"), "The row follows the playhead again.");
         row.History.Undo();
         row.AssertUntouched(undoCount: 0);
+    }
+
+    [AvaloniaTest]
+    public void An_edit_between_keyframes_leaves_what_holds_holding_and_what_is_smooth_smooth()
+    {
+        foreach (Easing easing in new Easing[] { new HoldEasing(), new CubicEaseInOut() })
+        {
+            using var row = new KeyedRow<float>(2, 200, 400);
+            row.Animation.KeyFrames[1].Easing.Value = easing;
+            row.Show();
+            row.Type("320");
+            row.Leave();
+            Assert.Multiple(() =>
+            {
+                Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, 200f), (2.0, 320f), (3.0, 400f) }));
+                Assert.That(row.Animation.KeyFrames.Skip(1).Select(key => key.Easing.Value.GetType()), Is.All.EqualTo(easing.GetType()));
+            });
+        }
+    }
+
+    // As while the preview plays.
+    [AvaloniaTest]
+    public void A_minus_typed_first_stays_while_the_value_follows_the_playhead()
+    {
+        using var number = new KeyedRow<float>(2, 200, 400, 600);
+        using var point = new KeyedRow<Vector2>(2, new Vector2(200, 1), new Vector2(400, 2), new Vector2(600, 3));
+        Type(number, () => number.Model.GetEditingValue());
+        Type(point, () => point.Model.GetEditingValue().X);
+
+        static void Type<T>(KeyedRow<T> row, Func<float> read)
+        {
+            row.Show();
+            row.Type("-");
+            row.MoveTo(2.5);
+            row.Window.KeyTextInput("5");
+            Assert.That((row.Box.Text, read()), Is.EqualTo(("-5", -5f)));
+            row.Leave();
+        }
     }
 
     [AvaloniaTest]
@@ -479,7 +519,7 @@ public sealed class ValueAtPlayheadTests
     [AvaloniaTest]
     [TestCase(false)]
     [TestCase(true)]
-    public void A_dismissed_font_picker_leaves_no_keyframe(bool previews)
+    public void A_dismissed_font_picker_leaves_the_keyframes_alone(bool previews)
     {
         FontFamily[] fonts = [.. TestShell.FontManager.FontFamilies.Take(3)];
         Assume.That(fonts, Has.Length.EqualTo(3));
@@ -494,7 +534,7 @@ public sealed class ValueAtPlayheadTests
         {
             row.Window.KeyPressQwerty(PhysicalKey.ArrowDown, RawInputModifiers.None);
             HeadlessTestHelpers.Render();
-            Assert.That(row.Keys, Has.Length.EqualTo(4), "The highlighted font is previewed.");
+            Assert.That((row.Keys.Length, row.Keys[1].Item2), Is.Not.EqualTo((3, fonts[1])), "The highlighted font is previewed.");
         }
 
         row.MoveTo(4);

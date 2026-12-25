@@ -119,6 +119,9 @@ public partial class FontFamilyEditor : PropertyEditor, IValueEditorControl<Medi
             Media.FontFamily oldValue = _hasPreviewed ? _previewStart! : Value;
             if (newValue == null)
             {
+                // A picker that has previewed nothing leaves nothing to take back, and other elements keep their fonts.
+                if (!_hasPreviewed) return;
+
                 var value = Value;
                 Value = oldValue;
                 RaiseEvent(new PropertyEditorValueChangedEventArgs<Media.FontFamily>(

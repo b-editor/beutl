@@ -93,6 +93,9 @@ public abstract class VectorEditorBase : PropertyEditor
 
     internal void SetText(int index, string value)
     {
+        // A text being typed that is no number yet, such as "-", stays while the value follows the playhead.
+        if (_textBoxes[index] is { IsKeyboardFocusWithin: true } box && Values?.IsValid(box.Text) == false) return;
+
         if (_editSource == null || _editSource != _textBoxes[index])
         {
             // The text is the editor's own unless an edit already holds the source.
