@@ -1175,6 +1175,24 @@
   <data name="Group_Ungroup" xml:space="preserve">
     <value>Grubu çöz</value>
   </data>
+  <data name="Group_Make" xml:space="preserve">
+    <value>Grupla</value>
+  </data>
+  <data name="AlignTime" xml:space="preserve">
+    <value>Hizala</value>
+  </data>
+  <data name="AlignTime_Start" xml:space="preserve">
+    <value>Başlangıcı hizala</value>
+  </data>
+  <data name="AlignTime_End" xml:space="preserve">
+    <value>Bitişi hizala</value>
+  </data>
+  <data name="AlignTime_Playhead" xml:space="preserve">
+    <value>Oynatma kafasına hizala</value>
+  </data>
+  <data name="AlignTime_Sequence" xml:space="preserve">
+    <value>Art arda yerleştir</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Kabul et</value>
   </data>

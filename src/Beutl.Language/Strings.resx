@@ -1175,6 +1175,24 @@
   <data name="Group_Ungroup" xml:space="preserve">
     <value>Ungroup</value>
   </data>
+  <data name="Group_Make" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="AlignTime" xml:space="preserve">
+    <value>Align</value>
+  </data>
+  <data name="AlignTime_Start" xml:space="preserve">
+    <value>Align start</value>
+  </data>
+  <data name="AlignTime_End" xml:space="preserve">
+    <value>Align end</value>
+  </data>
+  <data name="AlignTime_Playhead" xml:space="preserve">
+    <value>Align to playhead</value>
+  </data>
+  <data name="AlignTime_Sequence" xml:space="preserve">
+    <value>Place in sequence</value>
+  </data>
   <data name="Agree" xml:space="preserve">
     <value>Agree</value>
   </data>

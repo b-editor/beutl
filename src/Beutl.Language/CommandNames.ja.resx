@@ -60,6 +60,9 @@
   <data name="FitGroupToContent" xml:space="preserve">
     <value>グループの範囲を調整</value>
   </data>
+  <data name="AlignElements" xml:space="preserve">
+    <value>要素を整列</value>
+  </data>
   <data name="LinkElements" xml:space="preserve">
     <value>要素をリンク</value>
   </data>

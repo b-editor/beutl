@@ -398,5 +398,11 @@
                                      Offset="{Binding #ContentScroll.Offset, Mode=OneWay}" />
             </Panel>
         </ScrollViewer>
+
+        <local:TimelineSelectionBar x:Name="selectionBar"
+                                    Grid.Row="1"
+                                    Grid.Column="2"
+                                    Margin="12,0,12,20"
+                                    VerticalAlignment="Bottom" />
     </Grid>
 </UserControl>
