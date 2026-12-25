@@ -44,6 +44,27 @@ public sealed class HomebrewTests
         Assert.That(new DirectoryInfo(Link).LinkTarget, Does.EndWith("8.1.4"));
     }
 
+    // Killed in the middle, it could leave packages half installed that other programs use.
+    [Test]
+    public async Task It_puts_its_files_in_order_when_it_is_canceled()
+    {
+        WriteBrew("""
+            trap 'echo "in order" > log; exit 130' INT
+            touch started
+            while true; do sleep 0.05; done
+            """);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var cancellation = new CancellationTokenSource();
+        Task installing = Homebrew.InstallFormulaAsync(Brew, "tool", "/usr/bin/false", cancellation.Token);
+        while (!File.Exists(Path.Combine(_prefix, "started")))
+            await Task.Delay(10, timeout.Token);
+
+        await cancellation.CancelAsync();
+        await Assert.CatchAsync<OperationCanceledException>(() => installing);
+
+        Assert.That(File.ReadAllLines(Path.Combine(_prefix, "log")), Is.EqualTo(new[] { "in order" }));
+    }
+
     [Test]
     public async Task What_it_says_at_the_end_is_why_it_failed()
     {
