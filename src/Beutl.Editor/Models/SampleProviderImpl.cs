@@ -14,12 +14,11 @@ namespace Beutl.Models;
 public sealed class SampleProviderImpl : ISampleProvider, IDisposable
 {
     private readonly ILogger _logger = Log.CreateLogger<SampleProviderImpl>();
-    private readonly Scene _scene;
     private readonly SceneComposer _composer;
     private readonly long _sampleRate;
     private readonly AudioChannelMatrix? _matrix;
     private readonly Subject<MediaTime> _progress;
-    private readonly MediaTime _sceneDuration;
+    private readonly TimeRange _range;
     private readonly long _sampleCount;
     private readonly Channel<AudioBuffer> _channel;
     private readonly CancellationTokenSource _cts = new();
@@ -41,14 +40,14 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputLayout.ChannelCount, nameof(outputLayout));
         ChannelLayout = outputLayout;
         _matrix = composer.ChannelLayout == outputLayout ? null : AudioChannelMatrix.Create(composer.ChannelLayout, outputLayout);
-        _scene = scene;
         _composer = composer;
         _sampleRate = sampleRate;
         _progress = progress;
         _chunkSize = (int)sampleRate;
-        // Fixed at the start, so a duration edited during the export cannot end the samples early.
-        _sceneDuration = scene.Duration.Value;
-        _sampleCount = FrameProviderImpl.ToFrameCount(_sceneDuration, new Rational(sampleRate));
+        // Fixed at the start, so a range edited during the export cannot move or end the samples early. It begins where
+        // the frames do.
+        _range = ExportRange.From(scene);
+        _sampleCount = FrameProviderImpl.ToFrameCount(_range.Duration, new Rational(sampleRate));
 
         int bufferSize = Preferences.Default.Get("Output.SampleBufferSize", 3);
         _channel = Channel.CreateBounded<AudioBuffer>(
@@ -173,10 +172,9 @@ public sealed class SampleProviderImpl : ISampleProvider, IDisposable
 
     private AudioBuffer ComposeCore(long offset, int length)
     {
-        MediaTime sceneStart = _scene.Start.Value;
         AudioBuffer buffer = _composer.ComposePlayback(
-            new TimeRange(sceneStart + MediaTime.FromSamples(offset, (int)_sampleRate), MediaTime.FromSeconds(1)),
-            sceneStart + _sceneDuration)
+            new TimeRange(_range.Start + MediaTime.FromSamples(offset, (int)_sampleRate), MediaTime.FromSeconds(1)),
+            _range.End)
                      ?? throw new InvalidOperationException("composer.Composeがnullを返しました。");
         if (_matrix != null)
         {

@@ -58,7 +58,8 @@ public class SceneLatencyAlignmentTests
     public void PreviewAndExportAlignStartBlockBoundariesSeekAndFinalTail()
     {
         const int frames = 2 * Rate + 920;
-        const int sceneStart = 312;
+        // Frame 1 at the scene's 30 fps: an export begins on a frame, so elsewhere it would not start where this does.
+        const int sceneStart = Rate / 30;
         const int seek = 2 * Rate;
         int[] impulses = [0, Rate - 1, Rate, seek - 1, seek, frames - 1];
         WithImpulseWave(frames, impulses, source =>

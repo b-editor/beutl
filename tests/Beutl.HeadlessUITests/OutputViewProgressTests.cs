@@ -135,6 +135,32 @@ public sealed class OutputViewProgressTests
         }
     }
 
+    // A scene that starts between two frames is exported from the nearest frame, and the figures count that (#6258).
+    [AvaloniaTest]
+    public async Task The_figures_count_the_frames_exported_from_a_start_between_frames()
+    {
+        await TestReset.ResetShellAsync();
+        TestGpu.RequireAnyDevice();
+        EditViewModel editor = await TestShell.OpenNewSceneEditorAsync("output-start");
+        // From 0.7 frames after frame 0 to 0.4 frames after frame 10: the export holds frames 1 to 9.
+        long frame = MediaTime.FromFrames(1, new Rational(30)).Flicks;
+        var start = new MediaTime(frame * 7 / 10);
+        editor.Scene.Start.Value = start;
+        editor.Scene.Duration.Value = new MediaTime(frame * 104 / 10) - start;
+        using var output = new OutputViewModel(editor);
+        output.DestinationFile.Value = Path.Combine(TestShell.NewWorkspace("output-start"), "out.mp4");
+        output.SelectedEncoder.Value = new OneFileEncoder();
+
+        await output.RunAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(output.FrameProgressText.Value, Is.EqualTo("9 / 9"));
+            // The seconds of picture and of sound, from frame 1 to the end of the scene.
+            Assert.That(output.ProgressMax.Value, Is.EqualTo(new MediaTime(frame * 94 / 10).ToSeconds() * 2).Within(1e-9));
+        });
+    }
+
     // Cancel has to appear under the pointer that has just pressed Export, whatever the figures do below it.
     [AvaloniaTest]
     public async Task Starting_an_export_leaves_the_button_under_the_pointer()

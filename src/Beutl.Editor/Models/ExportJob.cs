@@ -62,7 +62,7 @@ internal sealed class ExportJob(Scene scene, FontManager fonts, DecoderRegistry 
             // The pages of HTML clips are not left empty for want of their browser: the export waits for it here, off the render thread,
             // and not on the first frame, which would hold up the preview that draws there.
             await HtmlOutputPreparation.PrepareAsync(
-                Scene, new TimeRange(Scene.Start.Value, Scene.Duration.Value), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
+                Scene, ExportRange.From(Scene), FrameRate, decoders, cancellationToken).ConfigureAwait(false);
         }
 
         using var providers = ExportMediaProviders.Create(
