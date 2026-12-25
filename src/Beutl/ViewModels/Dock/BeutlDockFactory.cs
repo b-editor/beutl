@@ -180,9 +180,8 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             bottomDock);
 
         // The empty right dock shares nothing with the agent and the preview column while it is collapsed.
-        double agentShare = BuiltInDockLayouts.GetAgentShare(
-            ((IEditorWindowHost)editViewModel).Window?.ClientSize.Width ?? 0,
-            editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.ProjectListWidth.Value);
+        double windowWidth = ((IEditorWindowHost)editViewModel).Window?.ClientSize.Width ?? 0;
+        double agentShare = BuiltInDockLayouts.GetAgentShare(windowWidth, GetProjectListWidth(windowWidth));
         leftDock.Proportion = agentShare;
         previewColumn.Proportion = 1 - agentShare;
 
@@ -198,6 +197,15 @@ public class BeutlDockFactory(EditViewModel editViewModel) : Factory
             rightDock);
 
         return CreateEditorRootDock(root);
+    }
+
+    // How much of the window's width the open project list takes from the editor: nothing in a narrow window, where it opens
+    // over the editor, nor in the window of a scene of its own, which has no list.
+    private double GetProjectListWidth(double windowWidth)
+    {
+        return windowWidth < ProjectListViewModel.AutoHideWidth || editViewModel.EditorService.FindDetached(editViewModel) is not null
+            ? 0
+            : editViewModel.GetRequiredService<GlobalConfiguration>().ViewConfig.ProjectListWidth.Value;
     }
 
     private IToolDock CreatePlayerDock()

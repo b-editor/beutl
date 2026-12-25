@@ -126,6 +126,20 @@ public class DefaultLayoutTests
         }
     }
 
+    // In a window this narrow the project list opens over the editor and takes none of its width.
+    [AvaloniaTest]
+    public async Task Agent_layout_halves_a_narrow_window_without_room_for_the_project_list()
+    {
+        await using ShownMainWindows windows = await ShownMainWindows.StartAsync(1);
+        windows.WindowOf(windows[0]).Width = ProjectListViewModel.AutoHideWidth - 1;
+        await TwoMainWindows.OpenProjectAsync(windows[0], TwoMainWindows.WriteProject("layout-agent-narrow"));
+        DockHostViewModel dock = TwoMainWindows.EditorOf(windows[0]).DockHost;
+
+        dock.ApplyBuiltInLayout(BuiltInDockLayout.Agent);
+
+        Assert.That(dock.Factory.GetAnchoredDock(DockAnchor.Left)!.Proportion, Is.EqualTo(0.5));
+    }
+
     // The room a dock gets from the split holding it.
     private static Rect PaneBounds(Window window, EditViewModel editor, DockAnchor anchor)
     {
