@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using Avalonia.Headless.NUnit;
 using Beutl.Agents;
@@ -192,15 +193,20 @@ public sealed class RemotePlaybackTests
                 new RemotePreviewQualityParams(id, RemotePreviewQuality.Reduced));
             Assert.That(server.Settings, Is.EqualTo(new MobilePreviewServer.StreamSettings(Relayed: true, Background: false)));
             await harness.WaitForChangeAsync(state => state.Quality == RemotePreviewQuality.Reduced);
-            Assert.That(await CountFramesAsync(() => Volatile.Read(ref rendered)), Is.InRange(1, 17), "15 frames a second");
+            var clock = Stopwatch.StartNew();
+            int earlier = Volatile.Read(ref rendered);
+            await Task.Delay(1000);
+            double rate = (Volatile.Read(ref rendered) - earlier) / clock.Elapsed.TotalSeconds;
+            Assert.That(rate, Is.GreaterThan(0).And.LessThan(18), "at most 15 frames a second");
 
             await harness.RequestAsync<JsonElement?>(RemotePlaybackMethods.SetQuality,
                 new RemotePreviewQualityParams(id, RemotePreviewQuality.Full));
             Assert.That(server.Settings.Relayed, Is.False);
             int count = audio.Count;
             await HeadlessTestHelpers.WaitUntilAsync(() => audio.Count >= count + 2, TimeSpan.FromSeconds(10), "The sound plays on.");
-            Assert.That(audio.Select(block => block.StartTime.ToSeconds()),
-                Is.EqualTo(Enumerable.Range(0, audio.Count).Select(second => (double)second)).Within(1e-6),
+            // Read once, as another block may arrive meanwhile.
+            double[] starts = [.. audio.Select(block => block.StartTime.ToSeconds())];
+            Assert.That(starts, Is.EqualTo(Enumerable.Range(0, starts.Length).Select(second => (double)second)).Within(1e-6),
                 "one block follows the other: no switch composed the sound again or left a part out");
         }
         finally

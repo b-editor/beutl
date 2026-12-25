@@ -590,8 +590,8 @@ project that is not loaded is refused with `-32017`.
   - `background` while the picture is only a blurred backdrop, such as behind the agent screen: 4 frames a second up to
     640 pixels at 250 or 400 kbps, without audio.
 
-  Each phone's stream has its own encoder. Where viewers share one (the Mobile Preview tab), all of them get the best
-  quality that any of them asks for, so a viewer that asks for less never lowers what another viewer gets.
+  Each phone's stream has its own encoder, so its quality changes nothing for other viewers, such as those of the
+  Mobile Preview tab.
 - **Lifetime:** a playback ends when the phone closes the project (`projects/close`), when its session ends, or
   when the project is no longer loaded on the host.
 
