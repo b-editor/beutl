@@ -280,9 +280,10 @@ public abstract class VectorEditorBase : PropertyEditor
     private void OnInnerTextBoxGotFocus(object? sender, FocusChangedEventArgs e)
     {
         _edited = false;
+        // The numbers can have followed the playhead while a box held a text that is none.
+        Values!.Snapshot();
         if (!DataValidationErrors.GetHasErrors(this))
         {
-            Values!.Snapshot();
             int index = Array.IndexOf(_textBoxes, sender as TextBox);
             if (index >= 0)
             {

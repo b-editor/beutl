@@ -172,9 +172,10 @@ public abstract class ValueStringEditor<TValue> : StringEditorBase, IValueEditor
     {
         if (InnerTextBox == null) return;
         _previewed = false;
+        // The value can have followed the playhead while the box held a text that is no value.
+        _oldValue = Value;
         if (!DataValidationErrors.GetHasErrors(InnerTextBox))
         {
-            _oldValue = Value;
             if (_valueContext is { } context && context.TryGetFocusedEditValue(out TValue? focusedValue))
             {
                 using var edit = new PropertyEditorEditScope(ref _editSource, this);

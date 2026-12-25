@@ -466,6 +466,24 @@ public sealed class ValueAtPlayheadTests
     }
 
     [AvaloniaTest]
+    public void An_edit_after_an_unfinished_one_starts_at_the_value_of_that_time()
+    {
+        using var row = new KeyedRow<float>(2, 200, 400, 600);
+        var confirmed = new List<(float, float)>();
+        row.Control.AddHandler(PropertyEditor.ValueConfirmedEvent, (_, e) =>
+        {
+            if (e is PropertyEditorValueChangedEventArgs<float> args) confirmed.Add((args.OldValue, args.NewValue));
+        });
+        row.Show();
+        row.Type("-");
+        row.MoveTo(4);
+        row.Leave();
+        row.Type("7");
+        row.Leave();
+        Assert.That(confirmed, Is.EqualTo(new[] { (500f, 7f) }));
+    }
+
+    [AvaloniaTest]
     public void A_clicked_check_box_adds_a_keyframe()
     {
         using var row = new KeyedRow<bool>(2, false, true, false);
