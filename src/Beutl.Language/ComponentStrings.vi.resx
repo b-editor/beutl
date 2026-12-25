@@ -4,9 +4,23 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Thành phần bổ sung</value></data>
+  <data name="Own" xml:space="preserve"><value>Phần mềm Beutl sử dụng</value></data>
+  <data name="Own_Description" xml:space="preserve"><value>Beutl tự cài đặt những gì cần dùng. Bạn cũng có thể cài đặt trước.</value></data>
+  <data name="Extensions" xml:space="preserve"><value>Phần mềm tiện ích mở rộng sử dụng</value></data>
+  <data name="InstallAll" xml:space="preserve"><value>Cài đặt tất cả</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>Cập nhật tất cả</value></data>
+  <data name="Total" xml:space="preserve"><value>Tổng: {0}</value></data>
+  <data name="DownloadSize" xml:space="preserve"><value>Tải xuống {0}</value></data>
+  <data name="Installed" xml:space="preserve"><value>Đã cài đặt</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Có bản cập nhật</value></data>
+  <data name="UpdateTo" xml:space="preserve"><value>Cập nhật lên {0}</value></data>
   <data name="Failed" xml:space="preserve"><value>Thất bại</value></data>
+  <data name="FromSystem" xml:space="preserve"><value>Đang dùng bản của hệ thống</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Không dùng được trên máy này</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>Cài đặt lại</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Đang gỡ cài đặt…</value></data>
+  <data name="Actions" xml:space="preserve"><value>Thao tác khác</value></data>
   <data name="Retry" xml:space="preserve"><value>Thử lại</value></data>
   <data name="Preparing" xml:space="preserve"><value>Đang chuẩn bị…</value></data>
   <data name="Downloading" xml:space="preserve"><value>Đang tải xuống… {0}</value></data>
@@ -26,5 +40,6 @@
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Đọc và ghi video và âm thanh</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Chạy các tác nhân AI</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Cài đặt</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>Mở thành phần bổ sung</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Đang cài đặt. Tệp sẽ được thêm khi hoàn tất.</value></data>
 </root>

@@ -18,6 +18,7 @@ internal sealed class RuntimeComponentNotifier : IDisposable
     private readonly INotificationService _notifications;
     // Without holding the installers, as that of an extension would keep the extension from being unloaded.
     private readonly ConditionalWeakTable<RuntimeComponentInstaller, History> _histories = [];
+    private int _watchers;
 
     public RuntimeComponentNotifier(RuntimeComponentManager components, INotificationService notifications)
     {
@@ -31,6 +32,13 @@ internal sealed class RuntimeComponentNotifier : IDisposable
     {
         _components.StatusChanged -= OnStatusChanged;
         _components.Installed -= OnInstalled;
+    }
+
+    /// <summary>Tells the user of nothing until the result is disposed, as the settings show the components.</summary>
+    public IDisposable Pause()
+    {
+        Interlocked.Increment(ref _watchers);
+        return Disposable.Create(() => Interlocked.Decrement(ref _watchers));
     }
 
     private void OnStatusChanged(RuntimeComponentInstaller installer)
@@ -50,7 +58,8 @@ internal sealed class RuntimeComponentNotifier : IDisposable
             return;
         }
 
-        if (status is not { State: RuntimeComponentState.Failed, Failure: { } failure } || !installer.Component.NotifiesFailure)
+        if (status is not { State: RuntimeComponentState.Failed, Failure: { } failure }
+            || !installer.Component.NotifiesFailure || Volatile.Read(ref _watchers) > 0)
             return;
 
         bool isKnown = history.ToldFailure == failure.Message;
@@ -74,7 +83,7 @@ internal sealed class RuntimeComponentNotifier : IDisposable
         if (!history.HasBegun)
             return;
         history.HasBegun = false;
-        if (installer.Component.AutoInstall == RuntimeComponentAutoInstall.AtStartup)
+        if (installer.Component.AutoInstall == RuntimeComponentAutoInstall.AtStartup && Volatile.Read(ref _watchers) == 0)
             _notifications.ShowSuccess(installer.Component.DisplayName, ComponentStrings.InstallSucceeded);
     }
 

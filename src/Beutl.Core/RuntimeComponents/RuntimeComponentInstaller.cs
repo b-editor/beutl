@@ -352,7 +352,7 @@ public sealed class RuntimeComponentInstaller
     private RuntimeComponentFailure Declined()
         => new(
             RuntimeComponentFailureKind.Declined,
-            $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. Restart Beutl to have it installed.");
+            $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. It can be installed in Beutl's settings.");
 
     private void ForgetFailure()
     {

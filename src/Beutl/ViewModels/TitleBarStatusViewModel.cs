@@ -9,6 +9,7 @@ using Beutl.Graphics.Backend;
 using Beutl.Graphics.Rendering;
 using Beutl.Logging;
 using Beutl.Models;
+using Beutl.Pages;
 using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Utilities;
@@ -29,6 +30,7 @@ public sealed class TitleBarStatusViewModel : IDisposable
     private readonly EditorService _editorService;
     private readonly AgentHostEndpoint _agentHostEndpoint;
     private readonly Action? _openAppUpdate;
+    private readonly Func<SettingsDialogViewModel>? _createSettings;
     private DispatcherTimer? _refreshTimer;
     private bool _graphicsRequested;
     private bool _isSamplingFrameCache;
@@ -41,9 +43,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
         IObservable<AppUpdateStatus>? appUpdateStatus = null,
         Action? openAppUpdate = null,
         IObservable<int>? runningAgentCount = null,
-        RuntimeComponentManager? components = null)
+        RuntimeComponentManager? components = null,
+        Func<SettingsDialogViewModel>? createSettings = null)
     {
         _openAppUpdate = openAppUpdate;
+        _createSettings = createSettings;
         _editorService = editorService;
         _agentHostEndpoint = agentHostEndpoint;
         Installations = new(_installations);
@@ -243,6 +247,11 @@ public sealed class TitleBarStatusViewModel : IDisposable
     {
         _openAppUpdate?.Invoke();
     }
+
+    public Task OpenComponentsAsync(Window owner)
+        => _createSettings is null
+            ? Task.CompletedTask
+            : SettingsDialog.ShowAsync(owner, _createSettings, static settings => settings.GoToComponentsSettingsPage());
 
     public void Dispose()
     {

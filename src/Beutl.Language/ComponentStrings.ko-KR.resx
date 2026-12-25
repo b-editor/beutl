@@ -4,9 +4,23 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>추가 구성 요소</value></data>
+  <data name="Own" xml:space="preserve"><value>Beutl이 사용하는 소프트웨어</value></data>
+  <data name="Own_Description" xml:space="preserve"><value>필요한 것은 Beutl이 자동으로 설치합니다. 미리 설치해 둘 수도 있습니다.</value></data>
+  <data name="Extensions" xml:space="preserve"><value>확장이 사용하는 소프트웨어</value></data>
+  <data name="InstallAll" xml:space="preserve"><value>모두 설치</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>모두 업데이트</value></data>
+  <data name="Total" xml:space="preserve"><value>합계 {0}</value></data>
+  <data name="DownloadSize" xml:space="preserve"><value>다운로드 {0}</value></data>
+  <data name="Installed" xml:space="preserve"><value>설치됨</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>업데이트 있음</value></data>
+  <data name="UpdateTo" xml:space="preserve"><value>{0}(으)로 업데이트</value></data>
   <data name="Failed" xml:space="preserve"><value>실패</value></data>
+  <data name="FromSystem" xml:space="preserve"><value>시스템의 것을 사용</value></data>
   <data name="Unsupported" xml:space="preserve"><value>이 PC에서는 사용할 수 없음</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>다시 설치</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>제거 중…</value></data>
+  <data name="Actions" xml:space="preserve"><value>추가 작업</value></data>
   <data name="Retry" xml:space="preserve"><value>다시 시도</value></data>
   <data name="Preparing" xml:space="preserve"><value>준비 중…</value></data>
   <data name="Downloading" xml:space="preserve"><value>다운로드 중… {0}</value></data>
@@ -26,5 +40,6 @@
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>동영상과 오디오 읽기 및 쓰기</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>AI 에이전트 실행</value></data>
   <data name="Status_Label" xml:space="preserve"><value>설치</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>추가 구성 요소 열기</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>설치하는 중입니다. 끝나면 파일을 추가합니다.</value></data>
 </root>

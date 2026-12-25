@@ -119,6 +119,7 @@ public sealed class App : Application
             .Add(() => _fonts)
             .Add(() => _decoders)
             .Add(() => _components)
+            .Add(() => _componentNotifier)
             .Add(() => _notifications)
             .Add(() => _sharedMediaFolderService)
             .Add(() => _sharedMediaRepositoryService)

@@ -4,9 +4,23 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>Componentes adicionais</value></data>
+  <data name="Own" xml:space="preserve"><value>Software usado pelo Beutl</value></data>
+  <data name="Own_Description" xml:space="preserve"><value>O Beutl instala sozinho o que precisa. Você também pode instalar com antecedência.</value></data>
+  <data name="Extensions" xml:space="preserve"><value>Software usado pelas extensões</value></data>
+  <data name="InstallAll" xml:space="preserve"><value>Instalar tudo</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>Atualizar tudo</value></data>
+  <data name="Total" xml:space="preserve"><value>Total: {0}</value></data>
+  <data name="DownloadSize" xml:space="preserve"><value>Download: {0}</value></data>
+  <data name="Installed" xml:space="preserve"><value>Instalado</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>Atualização disponível</value></data>
+  <data name="UpdateTo" xml:space="preserve"><value>Atualizar para {0}</value></data>
   <data name="Failed" xml:space="preserve"><value>Falhou</value></data>
+  <data name="FromSystem" xml:space="preserve"><value>Usa a do sistema</value></data>
   <data name="Unsupported" xml:space="preserve"><value>Não disponível neste PC</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>Reinstalar</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>Desinstalando…</value></data>
+  <data name="Actions" xml:space="preserve"><value>Mais ações</value></data>
   <data name="Retry" xml:space="preserve"><value>Tentar novamente</value></data>
   <data name="Preparing" xml:space="preserve"><value>Preparando…</value></data>
   <data name="Downloading" xml:space="preserve"><value>Baixando… {0}</value></data>
@@ -26,5 +40,6 @@
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>Lê e grava vídeo e áudio</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>Executa os agentes de IA</value></data>
   <data name="Status_Label" xml:space="preserve"><value>Instalações</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>Abrir componentes adicionais</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>Está sendo instalado. O arquivo será adicionado ao terminar.</value></data>
 </root>

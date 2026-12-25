@@ -4,9 +4,23 @@
   <resheader name="version"><value>2.0</value></resheader>
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Title" xml:space="preserve"><value>附加组件</value></data>
+  <data name="Own" xml:space="preserve"><value>Beutl 使用的软件</value></data>
+  <data name="Own_Description" xml:space="preserve"><value>Beutl 会自动安装所需的软件。您也可以提前安装。</value></data>
+  <data name="Extensions" xml:space="preserve"><value>扩展使用的软件</value></data>
+  <data name="InstallAll" xml:space="preserve"><value>全部安装</value></data>
+  <data name="UpdateAll" xml:space="preserve"><value>全部更新</value></data>
+  <data name="Total" xml:space="preserve"><value>总计 {0}</value></data>
+  <data name="DownloadSize" xml:space="preserve"><value>下载 {0}</value></data>
+  <data name="Installed" xml:space="preserve"><value>已安装</value></data>
+  <data name="UpdateAvailable" xml:space="preserve"><value>有更新</value></data>
+  <data name="UpdateTo" xml:space="preserve"><value>更新到 {0}</value></data>
   <data name="Failed" xml:space="preserve"><value>失败</value></data>
+  <data name="FromSystem" xml:space="preserve"><value>使用系统自带版本</value></data>
   <data name="Unsupported" xml:space="preserve"><value>此电脑无法使用</value></data>
+  <data name="Reinstall" xml:space="preserve"><value>重新安装</value></data>
   <data name="Uninstalling" xml:space="preserve"><value>正在卸载…</value></data>
+  <data name="Actions" xml:space="preserve"><value>更多操作</value></data>
   <data name="Retry" xml:space="preserve"><value>重试</value></data>
   <data name="Preparing" xml:space="preserve"><value>正在准备…</value></data>
   <data name="Downloading" xml:space="preserve"><value>正在下载… {0}</value></data>
@@ -26,5 +40,6 @@
   <data name="FFmpeg_Purpose" xml:space="preserve"><value>读取和写入视频与音频</value></data>
   <data name="Node_Purpose" xml:space="preserve"><value>运行 AI 代理</value></data>
   <data name="Status_Label" xml:space="preserve"><value>安装</value></data>
+  <data name="Status_Open" xml:space="preserve"><value>打开附加组件</value></data>
   <data name="ImportWaits" xml:space="preserve"><value>正在安装。完成后将添加该文件。</value></data>
 </root>
