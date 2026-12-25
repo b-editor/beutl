@@ -7,6 +7,7 @@ using Beutl.FFmpegIpc.Protocol.Messages;
 using Beutl.Logging;
 using Beutl.Media;
 using Beutl.Media.Source;
+using Beutl.RemoteControl;
 using Microsoft.Extensions.Logging;
 using SkiaSharp;
 using Bitmap = Beutl.Media.Bitmap;
@@ -40,10 +41,14 @@ internal sealed partial class MobilePreviewServer
             || (_congestion.TryGetValue(peer.Key, out var backoff) && backoff.IsCongested(now)));
     }
 
-    // Called with _gate held. A viewer that shows the picture only as a blurred backdrop lowers the stream only while
-    // every viewer does, so it never lowers what another viewer gets.
+    // Called with _gate held. The best quality that any viewer asks for goes to all of them, so a viewer that asks for
+    // less never lowers what another viewer gets. The reduced one is the relayed stream on any path.
     private StreamSettings CurrentSettings()
-        => new(UsesRelayedSettings(), _peers.Count != 0 && _peers.Keys.All(_backgroundViewers.Contains));
+    {
+        var quality = _peers.Keys.Select(id => _qualities.GetValueOrDefault(id, RemotePreviewQuality.Full))
+            .DefaultIfEmpty(RemotePreviewQuality.Full).Min();
+        return new(quality == RemotePreviewQuality.Reduced || UsesRelayedSettings(), quality == RemotePreviewQuality.Background);
+    }
 
     // Called with _gate held; null removes the viewer.
     private void SetViewer(string id, Viewer? viewer)
@@ -59,16 +64,15 @@ internal sealed partial class MobilePreviewServer
         if (before != CurrentSettings()) _updates.Writer.TryWrite(true);
     }
 
-    // Whether the viewer shows the picture only as a blurred backdrop. It may be set before the viewer's first offer,
-    // and holds until the viewer leaves. A change starts the stream again from a key frame at the new settings.
-    internal void SetBackground(string id, bool background)
+    // The quality a viewer asks for. It may be set before the viewer's first offer, and holds until the viewer leaves.
+    // A change starts the stream again from a key frame at the new settings.
+    internal void SetQuality(string id, RemotePreviewQuality quality)
     {
         lock (_gate)
         {
             if (_stop.IsCancellationRequested) return;
             var before = CurrentSettings();
-            if (background) _backgroundViewers.Add(id);
-            else _backgroundViewers.Remove(id);
+            _qualities[id] = quality;
             if (before != CurrentSettings()) RequestKeyFrame();
         }
     }
@@ -317,8 +321,8 @@ internal sealed partial class MobilePreviewServer
         }
     }
 
-    // What the shared encoders code: the relayed settings for a TURN viewer, and a background stream while every
-    // viewer shows the picture only as a blurred backdrop.
+    // What the shared encoders code: the relayed settings for a TURN viewer or while no viewer asks for more, and a
+    // background stream while every viewer shows the picture only as a blurred backdrop.
     internal readonly record struct StreamSettings(bool Relayed, bool Background)
     {
         internal int FrameRate => PreviewEncodingFormat.FrameRate(Relayed, Background);

@@ -205,14 +205,21 @@ internal sealed class RemotePlayback : IAsyncDisposable
         lock (_gate)
         {
             if (_quality == quality) return;
+            bool hadAudio = HasAudio(_quality);
             _quality = quality;
-            _audioEpoch++;
             // The server starts again from a key frame at the new settings; a playing stream also renders at its rate.
-            _server?.SetBackground(ViewerId, quality == RemotePreviewQuality.Background);
-            if (quality == RemotePreviewQuality.Background) _server?.ClearAudio();
+            _server?.SetQuality(ViewerId, quality);
+            // A switch between two qualities with sound leaves the sound playing.
+            if (hadAudio != HasAudio(quality))
+            {
+                _audioEpoch++;
+                if (hadAudio) _server?.ClearAudio();
+            }
         }
         Changed();
     }
+
+    private static bool HasAudio(RemotePreviewQuality quality) => quality != RemotePreviewQuality.Background;
 
     // Starts the stream on the first offer; a later offer replaces the peer connection.
     internal async Task OfferAsync(RemotePreviewOfferParams offer, CancellationToken cancellationToken)
@@ -277,7 +284,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     {
                         _server = server;
                         _audioEpoch++;
-                        server.SetBackground(ViewerId, _quality == RemotePreviewQuality.Background);
+                        server.SetQuality(ViewerId, _quality);
                         if (_playing) server.SetPlaybackClock(_playbackId, PositionLocked().ToSeconds());
                     }
                 }
@@ -604,7 +611,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                     server = _server;
                     scene = _scene;
                     active = !_disposed && server is not null && server.HasViewer
-                        && _playing && _quality == RemotePreviewQuality.Full;
+                        && _playing && HasAudio(_quality);
                     _audioActive = active;
                     position = _playing ? PlayedLocked() : PositionLocked();
                     anchor = _anchor;
@@ -683,7 +690,7 @@ internal sealed class RemotePlayback : IAsyncDisposable
                 lock (_gate)
                 {
                     if (!_disposed && server is not null && ReferenceEquals(_server, server) && _playing
-                        && _quality == RemotePreviewQuality.Full && _playbackId == playbackId
+                        && HasAudio(_quality) && _playbackId == playbackId
                         && _audioEpoch == audioEpoch)
                     {
                         server.PublishAudio(snapshot);

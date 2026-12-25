@@ -20,6 +20,7 @@ using Beutl.Media;
 using Beutl.Media.Pixel;
 using Beutl.Media.Source;
 using Beutl.PreviewStreaming;
+using Beutl.RemoteControl;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 using Beutl.Views;
@@ -260,7 +261,7 @@ public sealed class MobilePreviewTests
     }
 
     [Test]
-    public async Task A_background_viewer_never_lowers_what_another_viewer_gets()
+    public async Task A_viewer_that_asks_for_less_never_lowers_what_another_viewer_gets()
     {
         await using var host = await RelayHost.StartAsync();
         await using var server = await MobilePreviewServer.StartAsync(host.Session);
@@ -282,27 +283,55 @@ public sealed class MobilePreviewTests
         Assert.That(server.Settings, Is.EqualTo(direct));
 
         // With nothing published, a key frame request stays pending, so it shows when a switch asks for one.
-        keyFrame.SetValue(server, 0);
-        server.SetBackground("one", true);
-        Assert.That(server.Settings, Is.EqualTo(direct), "the other viewer still shows the preview");
-        Assert.That((int)keyFrame.GetValue(server)!, Is.Zero, "nothing the viewers get changed");
+        bool SwitchStartsAgain(string id, RemotePreviewQuality quality)
+        {
+            keyFrame.SetValue(server, 0);
+            server.SetQuality(id, quality);
+            return (int)keyFrame.GetValue(server)! == 1;
+        }
 
-        server.SetBackground("two", true);
+        foreach (var less in new[] { RemotePreviewQuality.Reduced, RemotePreviewQuality.Background })
+        {
+            Assert.That(SwitchStartsAgain("one", less), Is.False, "nothing the viewers get changed");
+            Assert.That(server.Settings, Is.EqualTo(direct), "the other viewer still shows the preview");
+        }
+
+        Assert.That(SwitchStartsAgain("two", RemotePreviewQuality.Reduced), Is.True, "the lower settings start from a key frame");
+        Assert.That(server.Settings, Is.EqualTo(direct with { Relayed = true }), "the best that a viewer asks for");
+        Assert.That(SwitchStartsAgain("two", RemotePreviewQuality.Background), Is.True);
         Assert.That(server.Settings, Is.EqualTo(direct with { Background = true }));
-        Assert.That((int)keyFrame.GetValue(server)!, Is.EqualTo(1), "the lower settings start from a key frame");
+
+        Assert.That(SwitchStartsAgain("one", RemotePreviewQuality.Full), Is.True);
+        Assert.That(server.Settings, Is.EqualTo(direct), "one viewer back on the preview restores the full settings");
+    }
+
+    [TestCase(RemotePreviewQuality.Full, false, 30, 1920, 8_000_000, 12_000_000)]
+    [TestCase(RemotePreviewQuality.Full, true, 15, 1280, 2_000_000, 4_000_000)]
+    [TestCase(RemotePreviewQuality.Reduced, false, 15, 1280, 2_000_000, 4_000_000)]
+    [TestCase(RemotePreviewQuality.Reduced, true, 15, 1280, 2_000_000, 4_000_000)]
+    [TestCase(RemotePreviewQuality.Background, false, 4, 640, 250_000, 400_000)]
+    [TestCase(RemotePreviewQuality.Background, true, 4, 640, 250_000, 400_000)]
+    public async Task Each_quality_picks_its_settings_on_a_direct_and_on_a_relayed_path(RemotePreviewQuality quality, bool relayOnly,
+        int frameRate, int width, int bitRate, int hdrBitRate)
+    {
+        await using var server = MobilePreviewServer.StartDirect("phone", (_, _) => { });
+        server.SetQuality("phone", quality);
+        await server.SignalAsync("phone", JsonSerializer.SerializeToElement(new
+        {
+            type = "offer",
+            connectionId = "one",
+            sdp = PreviewTransportTests.Offer,
+            relayOnly
+        }), CancellationToken.None);
+        var settings = server.Settings;
+        using var bitmap = new Bitmap(2560, 1440);
         Assert.Multiple(() =>
         {
-            Assert.That(server.Settings.FrameRate, Is.EqualTo(4));
-            Assert.That(server.Settings.VideoBitRate(hdr: false), Is.EqualTo(250_000));
-            Assert.That(server.Settings.VideoBitRate(hdr: true), Is.EqualTo(400_000));
-            Assert.That(direct.FrameRate, Is.EqualTo(30));
-            Assert.That(direct.VideoBitRate(hdr: false), Is.EqualTo(8_000_000));
+            Assert.That(settings.FrameRate, Is.EqualTo(frameRate));
+            Assert.That(MobilePreviewServer.FrameSize(bitmap, settings.Relayed, settings.Background).Width, Is.EqualTo(width));
+            Assert.That(settings.VideoBitRate(hdr: false), Is.EqualTo(bitRate));
+            Assert.That(settings.VideoBitRate(hdr: true), Is.EqualTo(hdrBitRate));
         });
-
-        keyFrame.SetValue(server, 0);
-        server.SetBackground("one", false);
-        Assert.That(server.Settings, Is.EqualTo(direct), "one viewer back on the preview restores the full settings");
-        Assert.That((int)keyFrame.GetValue(server)!, Is.EqualTo(1));
     }
 
     [Test]
@@ -992,8 +1021,9 @@ public sealed class MobilePreviewTests
         Assert.That(Relayed(), Is.True);
     }
 
-    [Test]
-    public async Task A_paused_frame_is_sent_again_at_the_direct_settings_when_a_hold_ends()
+    [TestCase(RemotePreviewQuality.Full)]
+    [TestCase(RemotePreviewQuality.Reduced)]
+    public async Task A_paused_frame_is_sent_again_when_the_end_of_a_hold_brings_better_settings(RemotePreviewQuality quality)
     {
         await using var host = await RelayHost.StartAsync();
         await using var server = await MobilePreviewServer.StartAsync(host.Session);
@@ -1017,6 +1047,7 @@ public sealed class MobilePreviewTests
         var onKeyFrameRequested = typeof(MobilePreviewServer).GetMethod("OnKeyFrameRequested", flags)!;
         bool Relayed() { lock (gate) return (bool)usesRelayedSettings.Invoke(server, null)!; }
 
+        server.SetQuality("one", quality);
         // A viewer that connected long enough ago, with a short hold.
         var backoff = new MobilePreviewServer.CongestionBackoff(TimeSpan.FromSeconds(1));
         backoff.Connected(-MobilePreviewServer.CongestionBackoff.Settling);
@@ -1025,6 +1056,13 @@ public sealed class MobilePreviewTests
         keyFrame.SetValue(server, 0);
         for (int i = 0; i < MobilePreviewServer.CongestionBackoff.Requests; i++) onKeyFrameRequested.Invoke(server, ["one"]);
         Assert.That(Relayed(), Is.True);
+        if (quality == RemotePreviewQuality.Reduced)
+        {
+            await WaitUntil(() => !Relayed());
+            await Task.Delay(300);
+            Assert.That((int)keyFrame.GetValue(server)!, Is.Zero, "The reduced quality has the same settings without the hold.");
+            return;
+        }
         await WaitUntil(() => (int)keyFrame.GetValue(server)! == 1);
         Assert.That(Relayed(), Is.False, "The frame is asked for again once the hold has ended, not before.");
     }

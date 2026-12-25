@@ -2,7 +2,7 @@
 
 // Dedicated, bounded real-time encoder. Raw pixels/samples use shared memory; only compressed
 // packets cross the control pipe. This keeps native FFmpeg in the existing worker process.
-// Relayed: whether the video reaches a viewer through a TURN relay (see PreviewEncodingFormat).
+// Relayed: the video keeps to what a viewer gets through a TURN relay (see PreviewEncodingFormat).
 // Background: every viewer shows the picture only as a blurred backdrop, which needs few frames and bits.
 public sealed record PreviewEncoderStart(string SharedMemoryName, int Capacity, int Width, int Height, bool Hdr, bool Audio, bool Relayed,
     bool Background = false);
@@ -18,7 +18,8 @@ public static class PreviewEncodingFormat
     public const int AudioPacketSamples = 960;
 
     // A TURN relay is paid for by the byte, so video that any viewer receives through one keeps to a
-    // small picture and rate. A direct LAN or STUN path costs nothing to relay and gets more of both.
+    // small picture and rate. A direct LAN or STUN path costs nothing to relay and gets more of both, unless it loses
+    // packets or its viewer asks for the reduced quality.
     // A background stream only has to keep a blurred backdrop moving, wherever it goes.
     public static int FrameRate(bool relayed, bool background = false) => background ? 4 : relayed ? 15 : 30;
 
