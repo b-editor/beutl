@@ -1633,6 +1633,34 @@ public sealed class ElementSplitSpeedTests
         });
     }
 
+    // The offset trims the head of the scene, so nothing before it may play.
+    [Test]
+    public void Split_BrushSceneWithAPositiveOffset_ShowsWhatItShowsAtItsStartBeforeTheBackStarts()
+    {
+        MediaTime offset = MediaTime.FromSeconds(2);
+        Scene inner = CreateInnerScene(MediaTime.Zero, offset);
+        RectShape shape = CreateBrushShape(inner, offset);
+        var group = new DrawableGroup { Children = { CreateGroupedVideo(), shape } };
+        Element element = AddElement(MediaTime.Zero, MediaTime.FromSeconds(4), group);
+        element.Objects.Add(new DrawableTimeController { FrameRate = { Value = 4f } });
+        var rate = new Rational(30);
+        MediaTime[] times = FramesFrom(MediaTime.Zero, 31, 38, rate);
+
+        _service.Split(_harness.Scene, [element], MediaTime.FromFrames(31, rate));
+
+        using SceneCompositor compositor = TrimTestMedia.CreateCompositor(_harness.Scene);
+        Assert.Multiple(() =>
+        {
+            foreach (MediaTime time in times)
+            {
+                SceneDrawable.Resource scene = BrushScene(compositor.EvaluateGraphics(time));
+                Assert.That(scene.Frame!.Value.Time.Start.ToSeconds(), Is.EqualTo(offset.ToSeconds()).Within(1e-4),
+                    $"At {time.ToSeconds()}s.");
+                Assert.That(scene.Frame!.Value.Objects, Is.Not.Empty, $"At {time.ToSeconds()}s.");
+            }
+        });
+    }
+
     [Test]
     public void Split_BrushSceneInAShapeKeepingItsStartAtTheCut_ShowsTheSameFramesAsTheUncutElement()
     {
