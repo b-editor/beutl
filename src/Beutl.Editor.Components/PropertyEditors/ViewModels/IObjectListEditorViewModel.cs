@@ -22,6 +22,9 @@ internal interface IObjectListEditorViewModel : IObjectEditorCommands
     // Whether the group it holds is off, and so are all objects in it.
     IReadOnlyReactiveProperty<bool> IsGroupOff { get; }
 
+    // Whether neither the element of the property nor the one that holds the group, which an expression can give, is locked.
+    IReadOnlyReactiveProperty<bool> CanTurnGroupOn { get; }
+
     // Whether what the property holds could not be loaded, so that it can only be replaced or cleared.
     bool NeedsRepair { get; }
 
