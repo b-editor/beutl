@@ -30,6 +30,7 @@
         </Grid>
 
         <ItemsControl x:Name="fields"
+                      IsEnabled="{Binding CanEditFields.Value}"
                       ItemTemplate="{x:Static editorConverters:PropertyEditorContextToViewConverter.Field}"
                       ItemsSource="{Binding Fields}">
             <ItemsControl.ItemsPanel>
@@ -82,6 +83,7 @@
         <!--  Every transform, in the order they apply, once they are more than the fields above show.  -->
         <StackPanel x:Name="stack"
                     Margin="0,8,0,0"
+                    IsEnabled="{Binding CanEditFields.Value}"
                     IsVisible="{Binding ShowsStack.Value}">
             <pev:ObjectRowList DataContext="{Binding Transform.Group.Value}" IsVisible="{Binding Converter={x:Static ObjectConverters.IsNotNull}}" />
             <Panel x:Name="ownRow" />

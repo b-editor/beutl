@@ -22,6 +22,7 @@ using Beutl.IO;
 using Beutl.Language;
 using Beutl.Media;
 using Beutl.Media.Source;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 
 namespace Beutl.HeadlessUITests;
@@ -176,7 +177,9 @@ public sealed partial class ElementPanelTests
         panel.Tab.SearchInput.Value = GraphicsStrings.Opacity;
         HeadlessTestHelpers.Render(2);
         EngineObjectPropertyView list = panel.View.GetVisualDescendants().OfType<EngineObjectPropertyView>().Single();
-        Assert.That(VisibleRows(), Is.EqualTo(1));
+        Assert.That(panel.Tab.Reveal(panel.Object, nameof(RectShape.Opacity)), Is.True);
+        HeadlessTestHelpers.Render(2);
+        Assert.That(VisibleRows(), Is.EqualTo(1), "The search stays while it finds what is asked for.");
 
         Assert.That(panel.Tab.Reveal(panel.Object, nameof(RectShape.Width)), Is.True);
         HeadlessTestHelpers.Render(2);
@@ -193,6 +196,7 @@ public sealed partial class ElementPanelTests
         var followed = new TranslateTransform(30, 40);
         await TestShell.AddElementAsync(
             panel.EditorContext, () => new RectShape { Transform = { Value = followed } }, MediaTime.Zero, MediaTime.FromSeconds(2), 1);
+        Element other = panel.EditorContext.Scene.Children.Single(element => element != panel.Element);
         Transform[] own = [.. panel.Transforms];
         Assert.That(Shown(), Is.EquivalentTo(own));
 
@@ -203,9 +207,19 @@ public sealed partial class ElementPanelTests
         panel.Type((PropertyEditorViewModel)panel.Placement.Fields[0], "55");
         Assert.That((followed.X.Value, own.OfType<TranslateTransform>().Single().X.Value), Is.EqualTo((55f, 0f)));
 
+        foreach (Element element in new[] { other, panel.Element })
+        {
+            element.IsLocked.Value = true;
+            Assert.That(CanEdit(), Is.False);
+            element.IsLocked.Value = false;
+            Assert.That(CanEdit(), Is.True);
+        }
+
         transform.Expression = null;
         HeadlessTestHelpers.Render(2);
         Assert.That(Shown(), Is.EquivalentTo(own));
+
+        bool CanEdit() => panel.Placement.CanEditFields.Value && ((PropertyEditorViewModel)panel.Placement.Fields[0]).CanEdit.Value;
 
         IEnumerable<CoreObject?> Shown()
             => panel.Placement.Fields.Cast<PropertyEditorViewModel>().SelectMany(field => field.EngineProperties).Select(property => property.GetOwnerObject()).Distinct();
