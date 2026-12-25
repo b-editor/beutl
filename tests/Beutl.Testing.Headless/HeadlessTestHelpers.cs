@@ -27,7 +27,7 @@ public static class HeadlessTestHelpers
     }
 
     // Waits until the condition holds, settling the dispatcher between checks unless pump is false (off the UI
-    // thread), and throws a TimeoutException if it still does not hold after the timeout (10 seconds unless given).
+    // thread), and throws a TimeoutException if it still does not hold after the timeout (30 seconds unless given).
     // With settleAfterDelay it settles after each delay instead of before it, so every check follows a settle.
     public static async Task WaitUntilAsync(
         Func<bool> condition,
@@ -37,7 +37,7 @@ public static class HeadlessTestHelpers
         bool settleAfterDelay = false)
     {
         var elapsed = Stopwatch.StartNew();
-        TimeSpan limit = timeout ?? TimeSpan.FromSeconds(10);
+        TimeSpan limit = timeout ?? TimeSpan.FromSeconds(30);
         while (!condition())
         {
             if (elapsed.Elapsed >= limit)

@@ -85,7 +85,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(ProxyTestWorkerFiles)"
           DestinationFiles="@(ProxyTestWorkerFiles->'$(OutDir)FFmpegWorker\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
 </Project>

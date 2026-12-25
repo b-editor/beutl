@@ -141,6 +141,8 @@ public sealed class RenderJobManagerLifetimeTests
             Assert.That(manager.Cancel(jobId), Is.True);
             release.TrySetResult();
             await lease.Released.WaitAsync(TimeSpan.FromSeconds(5));
+            // The job releases its lease before it says how it ended.
+            Assert.That(SpinWait.SpinUntil(() => !manager.HasRunningJobs, 5000), Is.True);
 
             RenderJobSnapshot? snapshot = manager.Get(jobId);
             Assert.Multiple(() =>

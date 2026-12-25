@@ -1,80 +1,139 @@
-"""Run exhaustive, disjoint CI shards against the shared Debug build."""
+"""Run exhaustive, disjoint CI shards against the shared Debug build.
+
+A shard is one runner. It starts HOSTS test hosts side by side, and each host takes a share of one test assembly.
+plan() makes the shares about equally long, by the seconds that test_seconds.json holds for the names of the tests.
+"""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
 import re
 import shlex
+from statistics import mean
 import subprocess
+import sys
 import threading
+import time
+from typing import NamedTuple
 import xml.etree.ElementTree as ET
 
-
-def partition(groups, suffix=""):
-    """Each group excludes earlier groups; the final group catches every new test."""
-    filters = {}
-    previous = []
-    for name, prefixes in groups:
-        patterns = ["^" + re.escape(prefix) + suffix for prefix in prefixes]
-        include = " or ".join(f"class =~ '{pattern}'" for pattern in patterns)
-        exclude = " and ".join(f"class !~ '{pattern}'" for pattern in previous)
-        filters[name] = " and ".join(part for part in (f"({include})" if include else "", exclude) if part)
-        previous.extend(patterns)
-    return filters
-
-
-UNIT_FILTERS = partition([
-    ("unit-particles", ["Beutl.UnitTests.Engine.Graphics.Particles."]),
-    # Golden is inside Rendering; it is too small to pay a shard of its own.
-    ("unit-rendering", ["Beutl.UnitTests.Engine.Graphics.Rendering."]),
-    ("unit-audio", ["Beutl.UnitTests.Engine.Audio."]),
-    ("unit-engine-graphics", ["Beutl.UnitTests.Engine.Graphics."]),
-    ("unit-engine", ["Beutl.UnitTests.Engine."]),
-    ("unit-git", ["Beutl.UnitTests.Editor.VersionControl."]),
-    ("unit-other", []),
-])
-# A prefix matching AssemblySetUp selects its entire subtree in NUnit. Matching
-# test fixture names keeps that namespace-wide SetUpFixture out of the partition.
-# The ranges follow the measured test time, not the number of letters: P alone
-# holds a quarter of the UI suite, so it is split around Player and Pa-Pe, S
-# joins Player, and the rest of P shares a range with R and U-W.
-UI_FILTERS = partition([
-    ("ui-a-c", [f"Beutl.HeadlessUITests.{letter}" for letter in "ABC"]),
-    ("ui-d-i", [f"Beutl.HeadlessUITests.{letter}" for letter in "DEFGHI"]),
-    ("ui-j-pe", [f"Beutl.HeadlessUITests.{letter}" for letter in "JKLMNO"]
-                + [f"Beutl.HeadlessUITests.P{letter}" for letter in "abcde"]),
-    ("ui-player-s", ["Beutl.HeadlessUITests.Player", "Beutl.HeadlessUITests.S"]),
-    ("ui-p-rest", ["Beutl.HeadlessUITests.P", "Beutl.HeadlessUITests.R",
-                   "Beutl.HeadlessUITests.U", "Beutl.HeadlessUITests.V",
-                   "Beutl.HeadlessUITests.W"]),
-    ("ui-other", []),
-], suffix=".*Tests$")
-# The largest Graphics3D fixtures lead A; every other fixture, including new
-# ones, lands in B. The validation job runs the same pair in parallel.
-GRAPHICS3D_FILTERS = partition([
-    ("graphics3d-a", ["Beutl.Graphics3DTests.Renderer3D",
-                      "Beutl.Graphics3DTests.ShaderGraphPartialImage",
-                      "Beutl.Graphics3DTests.ShaderGraphReview",
-                      "Beutl.Graphics3DTests.ShaderGraphOptimization"]),
-    ("graphics3d-b", []),
-], suffix=".*Tests$")
-FILTERS = UNIT_FILTERS | UI_FILTERS | GRAPHICS3D_FILTERS
-# These validation-only groups run every unit and Graphics3D suite a second time
-# with Vulkan validation. Grouping keeps the extra runners down while still
-# executing every test in both modes.
-QUICK_VALIDATION = "unit-quick-validation"
-FILTERS[QUICK_VALIDATION] = f"({UNIT_FILTERS['unit-particles']}) or ({UNIT_FILTERS['unit-audio']})"
-VALIDATION_GROUPS = {
-    "validation-core": ["unit-rendering", "unit-engine", "unit-other"],
-    "validation-rendering": [QUICK_VALIDATION, "unit-git", "unit-engine-graphics"],
-    "validation-graphics": ["graphics3d-a", "graphics3d-b"],
+# A standard runner has four cores, and a test mostly keeps one of them busy.
+HOSTS = 4
+# The test assemblies that are shared between hosts, and the runners each gets.
+FAMILIES = {
+    "unit": ("Beutl.UnitTests", 4),
+    "ui": ("Beutl.HeadlessUITests", 7),
+    "graphics3d": ("Beutl.Graphics3DTests", 2),
+    "toolkit": ("Beutl.AgentToolkit.Tests", 1),
 }
-SHARDED_PROJECTS = {"Beutl.UnitTests", "Beutl.HeadlessUITests", "Beutl.Graphics3DTests"}
-# FFmpeg-backed assemblies need the FFmpeg 8 libraries; keep them in their own
-# shard so the catch-all "other" suite does not pay for the install.
-OTHER_FFMPEG = ("Beutl.FFmpegIpc.Tests", "Beutl.FFmpegWorker.Tests")
+# Every unit and Graphics3D test runs a second time under Vulkan validation, without coverage.
+VALIDATION_RUNNERS = {"unit": 2, "graphics3d": 2}
+# Written by --measure. A stale file only makes the shards less even: a name that it does not list goes to the
+# host that has the longest listed beginning of it.
+SECONDS_FILE = Path(__file__).with_name("test_seconds.json")
+# The job that runs the Graphics3D tests on an ARM64 runner of its own, with its own build.
+LINUX_ARM64 = "linux-arm64"
+SHARD_NAME = re.compile(rf"((?:validation-)?(?:{'|'.join(FAMILIES)}))-\d+")
+
+
+class Shard(NamedTuple):
+    family: str
+    # The archive of the compile job that holds the assemblies.
+    binaries: str
+    # None for the shard of every assembly without a family.
+    assembly: str | None
+    index: int = 0
+    runners: int = 1
+    validation: bool = False
+
+
+def shards():
+    """Returns the shards by name."""
+    result = {}
+    for binaries, (assembly, runners) in FAMILIES.items():
+        for index in range(runners):
+            result[f"{binaries}-{index + 1}"] = Shard(binaries, binaries, assembly, index, runners)
+    result["other"] = Shard("other", "other", None)
+    for binaries, runners in VALIDATION_RUNNERS.items():
+        for index in range(runners):
+            family = f"validation-{binaries}"
+            result[f"{family}-{index + 1}"] = Shard(
+                family, binaries, FAMILIES[binaries][0], index, runners, validation=True)
+    result[LINUX_ARM64] = Shard("graphics3d", "graphics3d", FAMILIES["graphics3d"][0])
+    return result
+
+
+def matrix():
+    """Returns the shards that share the build of the compile job. The workflow has no list of its own to forget one in."""
+    return {"include": [{"suite": name, "binaries": shard.binaries, "validation": shard.validation,
+                         # These assemblies may start the FFmpeg worker, which needs the FFmpeg 8 libraries.
+                         "ffmpeg": shard.family in {"toolkit", "other"}}
+                        for name, shard in shards().items() if name != LINUX_ARM64]}
+
+
+def listed_seconds(family):
+    """Returns the seconds of the names that test_seconds.json lists for a family.
+
+    Whatever the file holds, they include the empty beginning of a class, and that of a method in each class that is cut
+    into methods. Those catch the tests that the file does not know.
+    """
+    table = json.loads(SECONDS_FILE.read_text(encoding="utf-8")).get(family, {})
+    return {"": 0} | {name.partition("::")[0] + "::": 0 for name in table if "::" in name} | table
+
+
+def balance(seconds, parts):
+    """Deals the names out to parts, longest first, each to the part with the least work so far."""
+    result = [{} for _ in range(parts)]
+    for name in sorted(seconds, key=lambda name: (-seconds[name], name)):
+        # The floor spreads names without a time of their own, where new tests will land.
+        min(result, key=lambda part: sum(part.values()))[name] = max(seconds[name], 0.5)
+    return result
+
+
+def plan(seconds, runners):
+    """Returns the names of each host of each runner. "Class::Method" stands for a part of a long class."""
+    return [[sorted(host) for host in balance(runner, HOSTS) if host] for runner in balance(seconds, runners)]
+
+
+def literal(text):
+    # Without backslashes, which NUnit's filter language would take for its own escapes.
+    return re.sub(r"\W", lambda match: f"[{match[0]}]", text)
+
+
+def name_pattern(owned, listed):
+    """Returns a regex for the names whose longest beginning in listed is one of owned."""
+    alternatives = []
+    for start in sorted(owned):
+        others = [name for name in listed if name not in owned and name.startswith(start)]
+        # The shortest of them also rule out the longer ones.
+        others = [name for name in others if not any(name != other and name.startswith(other) for other in others)]
+        ends = "|".join(literal(name[len(start):]) for name in sorted(others))
+        alternatives.append(literal(start) + (f"(?!{ends})" if ends else ""))
+    return f"(?:{'|'.join(alternatives)})"
+
+
+def where(names, listed):
+    """Returns the NUnit filter that selects the tests of a host's names and leaves the other listed names out."""
+    long_classes = {name.partition("::")[0] for name in listed if "::" in name}
+    classes = {name for name in listed if "::" not in name} | long_classes
+
+    def in_class(owned):
+        # NUnit selects a whole namespace when the filter matches its SetUpFixture. All of ours have this name.
+        return f"class =~ '^(?!.*[.]AssemblySetUp$){name_pattern(owned, classes)}'"
+
+    owned = {name for name in names if "::" not in name}
+    terms = [in_class(owned)] if owned else []
+    for long_class in sorted(long_classes):
+        methods, owned = ({name.partition("::")[2] for name in group if name.startswith(long_class + "::")}
+                          for group in (listed, names))
+        if owned:
+            terms.append(f"({in_class({long_class})} and method =~ '^{name_pattern(owned, methods)}')")
+    return " or ".join(terms)
+
+
 # The skip reasons FFmpeg-backed tests give when the FFmpeg 8 libraries or the worker are missing,
 # for example "FFmpeg native libraries are not available." or "FFmpeg natives unavailable (...)".
 FFMPEG_MISSING = re.compile(
@@ -101,7 +160,7 @@ REASON_GROUPS = [
     ("FFmpeg is missing", FFMPEG_MISSING),
 ]
 REASON_LENGTH = 160
-# Validation groups run suites in parallel threads; each suite's report is written in one piece.
+# The hosts of a shard finish on their own threads; the output and the report of each are written in one piece.
 REPORT_LOCK = threading.Lock()
 
 
@@ -114,55 +173,59 @@ def test_projects(root):
             yield project
 
 
-def assemblies(root, suite):
-    if suite in UNIT_FILTERS or suite == QUICK_VALIDATION:
-        names = ["Beutl.UnitTests"]
-    elif suite in UI_FILTERS:
-        names = ["Beutl.HeadlessUITests"]
-    elif suite in GRAPHICS3D_FILTERS:
-        names = ["Beutl.Graphics3DTests"]
-    elif suite == "other-ffmpeg":
-        names = list(OTHER_FFMPEG)
-    else:
-        names = [project.stem for project in test_projects(root)
-                 if project.stem not in SHARDED_PROJECTS and project.stem not in OTHER_FFMPEG]
-    return [root / "tests" / name / "bin" / "Debug" / "net11.0" / f"{name}.dll"
-            for name in names]
+def assemblies(root, shard):
+    names = [shard.assembly] if shard.assembly else [
+        project.stem for project in test_projects(root)
+        if project.stem not in {assembly for assembly, _ in FAMILIES.values()}]
+    return [root / "tests" / name / "bin" / "Debug" / "net11.0" / f"{name}.dll" for name in names]
 
 
-def test_command(root, assembly, suite, validation):
-    adapter_path = str(assembly.parent)
-    if not validation:
-        # Project-based runs add this NuGet path through Coverlet's MSBuild target.
-        # DLL-based runs must supply the bundled collector explicitly.
-        adapter_path += ";" + str(root / ".ci-tools" / "coverlet")
+def host_command(assembly, results, expression):
     command = [
-        "dotnet", "test", str(assembly), "--test-adapter-path", adapter_path,
-        "--logger", "trx", "--results-directory", str(root / "TestResults" / suite / assembly.stem),
+        "dotnet", "test", str(assembly), "--test-adapter-path", str(assembly.parent),
+        "--logger", "trx", "--results-directory", str(results),
         "--blame-hang", "--blame-hang-timeout", "5m", "--blame-hang-dump-type", "mini",
         "--blame-crash", "--blame-crash-dump-type", "mini",
     ]
-    if not validation:
-        command.extend(["--collect", "XPlat Code Coverage", "--settings", str(root / "coverlet.runsettings")])
-    if suite in FILTERS:
+    if expression:
         # DLL execution can pass discovery's selected tests back as a VSTest list.
         # Disable the adapter's 2,000-case cutoff on that list as well, so large
-        # shards stay filtered. Explicit/manual capture fixtures stay excluded.
+        # shares stay filtered. Explicit/manual capture fixtures stay excluded.
         command.extend([
-            "--", "NUnit.Where=" + FILTERS[suite], "NUnit.ExplicitMode=None",
+            "--", "NUnit.Where=" + expression, "NUnit.ExplicitMode=None",
             "NUnit.AssemblySelectLimit=2147483647",
         ])
+    return command
+
+
+def coverage_command(root, assembly, report, target):
+    """Returns the command that instruments the assemblies next to assembly once and runs target against them.
+
+    The collector of "dotnet test" would do both for each host, in a copy of the output directory of its own.
+    """
+    # coverlet.console reads no settings file; keep the one that local runs use as the only place for the settings.
+    settings = {item.tag: (item.text or "").strip()
+                for item in ET.parse(root / "coverlet.runsettings").find(".//DataCollector/Configuration")}
+    command = [
+        "dotnet", "exec", "--roll-forward", "Major", str(root / ".ci-tools" / "coverlet" / "coverlet.console.dll"),
+        str(assembly),
+        "--format", "cobertura", "--output", str(report), "--verbosity", "minimal",
+        "--target", target[0], "--targetargs", subprocess.list2cmdline(target[1:]),
+    ]
+    for option, flag in {"IncludeTestAssembly": "--include-test-assembly", "SingleHit": "--single-hit"}.items():
+        if settings.pop(option, "false").lower() == "true":
+            command.append(flag)
+    for pattern in settings.pop("ExcludeByFile", "").split(","):
+        if pattern:
+            command.extend(["--exclude-by-file", pattern])
+    if settings:
+        raise ValueError(f"coverlet.runsettings has settings that this script does not pass on: {', '.join(settings)}")
     return command
 
 
 def test_count(path):
     counters = ET.parse(path).find(".//{*}Counters")
     return 0 if counters is None else int(counters.attrib["total"])
-
-
-def has_test_results(directory):
-    # VSTest can return success for a filter matching no tests. A shard must actually discover tests.
-    return any(test_count(path) > 0 for path in directory.glob("*.trx"))
 
 
 def not_executed(paths):
@@ -259,57 +322,172 @@ def check_results(directory):
     return 1 if failed else 0
 
 
-def run(root, suite, validation):
-    failed = False
-    selected = assemblies(root, suite)
+def leave_out_methods(report):
+    """Drops the lines that a coverage report lists by method. It lists the same ones by class, which is what Codecov reads."""
+    text = report.read_text(encoding="utf-8")
+    report.write_text(re.sub(r"\s*<methods>.*?</methods>", "", text, flags=re.DOTALL), encoding="utf-8")
+
+
+def run_host(root, label, command, results):
+    """Runs one test host and reports it in one piece. Returns how many tests it found, or None when it failed."""
+    results.mkdir(parents=True, exist_ok=True)
+    log = results / "host.log"
+    started = time.monotonic()
+    with open(log, "wb") as output:
+        returncode = subprocess.run(command, cwd=root, stdout=output, stderr=subprocess.STDOUT, check=False).returncode
+    with REPORT_LOCK:
+        print(f"::group::{label}: {time.monotonic() - started:.0f} s, exit code {returncode}", flush=True)
+        print(shlex.join(command))
+        print(log.read_text(encoding="utf-8", errors="replace"))
+        print("::endgroup::", flush=True)
+    paths = sorted(results.glob("*.trx"))
+    passed = report_skips(label, paths) and returncode == 0
+    if returncode != 0:
+        print(f"::error::{label} failed", flush=True)
+    return sum(map(test_count, paths)) if passed else None
+
+
+def run_hosts(root, name, assembly):
+    """Runs the shard's tests of one assembly, each host in its own process, Beutl home and GPU context."""
+    shard = shards()[name]
+    seconds = listed_seconds(shard.family)
+    shares = plan(seconds, shard.runners)[shard.index]
+
+    def run_share(number):
+        label = f"{name}/{assembly.stem}" + (f" host {number + 1}" if len(shares) > 1 else "")
+        results = root / "TestResults" / name / assembly.stem / str(number + 1)
+        expression = where(shares[number], seconds) if len(seconds) > 1 else None
+        return run_host(root, label, host_command(assembly, results, expression), results)
+
+    with ThreadPoolExecutor(max_workers=HOSTS) as executor:
+        counts = list(executor.map(run_share, range(len(shares))))
+    if None in counts:
+        return 1
+    # VSTest can return success for a filter matching no tests. A renamed class may leave one host without any,
+    # but a shard must actually discover tests.
+    if sum(counts) == 0:
+        print(f"::error::No tests ran for {name}: {assembly.stem}", flush=True)
+        return 1
+    return 0
+
+
+def run(root, name):
+    shard = shards()[name]
+    selected = assemblies(root, shard)
     if not selected:
-        raise RuntimeError(f"No test assemblies for {suite}")
+        raise RuntimeError(f"No test assemblies for {name}")
     for assembly in selected:
         if not assembly.is_file():
             raise FileNotFoundError(f"Shared build is missing {assembly}")
-        command = test_command(root, assembly, suite, validation)
-        print(shlex.join(command), flush=True)
-        result = subprocess.run(command, cwd=root, check=False)
-        results = root / "TestResults" / suite / assembly.stem
-        if result.returncode != 0:
-            failed = True
-        elif not has_test_results(results):
-            print(f"::error::No tests ran for {suite}: {assembly.stem}", flush=True)
-            failed = True
-        if not report_skips(f"{suite}/{assembly.stem}", sorted(results.glob("*.trx"))):
-            failed = True
-    return 1 if failed else 0
-
-
-def run_validation_group(root, suites):
     # The first .NET CLI invocation migrates NuGet state under a named mutex.
     # Initialize it once before child processes race to create its shared memory.
     subprocess.run(["dotnet", "help"], cwd=root, check=True, stdout=subprocess.DEVNULL)
-    # No coverage instrumentation: each child reads the shared DLLs and keeps
-    # its Beutl home, GPU context and test results isolated from the other children.
-    with ThreadPoolExecutor(max_workers=3) as executor:
-        results = list(executor.map(lambda suite: run(root, suite, True), suites))
+
+    def run_assembly(assembly):
+        if shard.validation:
+            return run_hosts(root, name, assembly)
+        report = root / "TestResults" / name / assembly.stem / "coverage.cobertura.xml"
+        command = coverage_command(root, assembly, report, [sys.executable, __file__, name, "--assembly", str(assembly)])
+        # The hosts write their coverage when they exit, which VSTest allows 100 ms for by default.
+        environment = os.environ | {"VSTEST_TESTHOST_SHUTDOWN_TIMEOUT": "60000"}
+        returncode = subprocess.run(command, cwd=root, env=environment, check=False).returncode
+        if report.is_file():
+            leave_out_methods(report)
+        return returncode
+
+    with ThreadPoolExecutor(max_workers=HOSTS) as executor:
+        results = list(executor.map(run_assembly, selected))
     return 1 if any(results) else 0
 
 
+def beginnings(seconds, grain, start=""):
+    """Cuts names into groups with a common beginning that take about grain seconds at most."""
+    if len(seconds) == 1:
+        return dict(seconds)
+    if sum(seconds.values()) <= grain:
+        return {start: sum(seconds.values())}
+    first, last = min(seconds), max(seconds)
+    common = next(index for index, pair in enumerate(zip(first + "\0", last)) if pair[0] != pair[1])
+    groups = defaultdict(dict)
+    for name, value in seconds.items():
+        groups[name[:common + 1]][name] = value
+    result = {start: 0.0}
+    for beginning, group in sorted(groups.items(), key=lambda item: sum(item[1].values())):
+        # Leave the smallest groups together, which keeps the list short.
+        if result[start] + sum(group.values()) <= grain / 2:
+            result[start] += sum(group.values())
+        else:
+            result |= beginnings(group, grain, beginning)
+    return result
+
+
+def measured(directory):
+    """Returns how many seconds each test method of one workflow run took, by family, class and name."""
+    result = defaultdict(float)
+    for path in sorted(directory.rglob("*.trx")):
+        family = next((match[1] for part in path.parts if (match := SHARD_NAME.fullmatch(part))), None)
+        if family is None:
+            continue
+        run_file = ET.parse(path)
+        tests = {test.attrib["id"]: test.find("{*}TestMethod").attrib for test in run_file.iterfind(".//{*}UnitTest")}
+        for test_result in run_file.iterfind(".//{*}UnitTestResult"):
+            hours, minutes, seconds = test_result.attrib.get("duration", "0:0:0").split(":")
+            test = tests[test_result.attrib["testId"]]
+            result[family, test["className"], test["name"].partition("(")[0]] += (
+                int(hours) * 3600 + int(minutes) * 60 + float(seconds))
+    return result
+
+
+def measure(directories):
+    """Writes test_seconds.json from the TestDiagnostics artifacts of workflow runs, the newest run last.
+
+    Some runners take half as long again as others for the same tests, which the mean of a few runs evens out.
+    """
+    runs = [measured(directory) for directory in directories]
+    families = defaultdict(lambda: defaultdict(dict))
+    # The tests that are left in the newest run.
+    for test in runs[-1]:
+        family, class_name, method = test
+        families[family][class_name][method] = mean(run[test] for run in runs if test in run)
+    table = {}
+    for family, classes in sorted(families.items()):
+        runners = next(shard.runners for shard in shards().values() if shard.family == family)
+        totals = {name: sum(methods.values()) for name, methods in classes.items()}
+        grain = sum(totals.values()) / (runners * HOSTS) / 4
+        names = {}
+        for name, seconds in beginnings(totals, grain).items():
+            if name in classes and seconds > grain * 1.5:
+                names |= {f"{name}::{method}": value
+                          for method, value in beginnings(classes[name], grain).items()}
+            else:
+                names[name] = seconds
+        table[family] = {name: round(seconds, 1) for name, seconds in sorted(names.items())}
+        for number, hosts in enumerate(plan(table[family], runners), 1):
+            print(f"{family}-{number}: " + ", ".join(
+                f"{sum(table[family][name] for name in host):.0f} s" for host in hosts))
+    SECONDS_FILE.write_text(json.dumps(table, indent=1) + "\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", nargs="?", choices=[*FILTERS, *VALIDATION_GROUPS, "other", "other-ffmpeg"])
-    parser.add_argument("--validation", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("shard", nargs="?", choices=[*shards()])
+    parser.add_argument("--assembly", type=Path, help="run only the hosts of this assembly, without coverage")
+    parser.add_argument("--matrix", action="store_true", help="print the shards as a workflow matrix")
+    parser.add_argument("--measure", type=Path, nargs="+", metavar="DIRECTORY",
+                        help="write test_seconds.json from the downloaded TestDiagnostics artifacts of runs, newest last")
     parser.add_argument("--check-results", type=Path, metavar="DIRECTORY",
                         help="report and check the TRX files of test runs made without this script")
     arguments = parser.parse_args()
-    if arguments.check_results is not None:
-        if arguments.suite is not None or arguments.validation:
-            parser.error("--check-results runs no suite")
+    modes = [arguments.shard, arguments.matrix or None, arguments.measure, arguments.check_results]
+    if sum(mode is not None for mode in modes) != 1:
+        parser.error("give a shard, --matrix, --measure or --check-results")
+    if arguments.matrix:
+        print(json.dumps(matrix()))
+    elif arguments.measure is not None:
+        measure(arguments.measure)
+    elif arguments.check_results is not None:
         raise SystemExit(check_results(arguments.check_results))
-    if arguments.suite is None:
-        parser.error("a suite is required")
-    if arguments.validation and arguments.suite not in {*UNIT_FILTERS, QUICK_VALIDATION, *VALIDATION_GROUPS, *GRAPHICS3D_FILTERS}:
-        parser.error("Vulkan validation only applies to the unit and Graphics3D suites")
-    if not arguments.validation and arguments.suite in {QUICK_VALIDATION, *VALIDATION_GROUPS}:
-        parser.error("Combined suites are only used for Vulkan validation")
-    root = Path(__file__).resolve().parents[2]
-    if arguments.suite in VALIDATION_GROUPS:
-        raise SystemExit(run_validation_group(root, VALIDATION_GROUPS[arguments.suite]))
-    raise SystemExit(run(root, arguments.suite, arguments.validation))
+    else:
+        repository = Path(__file__).resolve().parents[2]
+        raise SystemExit(run_hosts(repository, arguments.shard, arguments.assembly) if arguments.assembly
+                         else run(repository, arguments.shard))

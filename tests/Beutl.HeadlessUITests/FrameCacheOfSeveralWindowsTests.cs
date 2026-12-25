@@ -41,7 +41,7 @@ public sealed class FrameCacheOfSeveralWindowsTests
     }
 
     // A preview render still waiting on the render thread would put a frame back after the export's clear.
-    private static void WaitForPreviewRenders() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+    private static void WaitForPreviewRenders() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
     private static bool Contains(FrameCacheManager manager, int frame)
     {

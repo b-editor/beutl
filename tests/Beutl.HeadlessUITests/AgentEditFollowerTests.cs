@@ -65,13 +65,8 @@ public sealed class AgentEditFollowerTests
                     Is.True, "The edited property's row flashes.");
             });
 
-            HeadlessTestHelpers.Render(60);
-            TimelineOptions options = fixture.Timeline.Options.Value;
-            Assert.Multiple(() =>
-            {
-                Assert.That(options.Offset.X, Is.GreaterThan(0), "The timeline scrolls to the element.");
-                Assert.That(options.Offset.Y, Is.GreaterThan(0), "The timeline scrolls to the element's layer.");
-            });
+            await fixture.WaitForScrollAsync();
+            Assert.That(fixture.Timeline.Options.Value.Offset.Y, Is.GreaterThan(0), "The timeline scrolls to the element's layer.");
         }
         finally
         {
@@ -234,6 +229,7 @@ public sealed class AgentEditFollowerTests
             // The element is selected by now, which must not bring the tab back either.
             Success(await client.CallToolAsync("apply_edit", Patch(fixture, new JsonObject { ["Width"] = 300 })));
             HeadlessTestHelpers.Render(60);
+            await fixture.WaitForScrollAsync();
 
             Assert.Multiple(() =>
             {
@@ -243,7 +239,6 @@ public sealed class AgentEditFollowerTests
                 Assert.That(reveals, Is.Zero);
                 Assert.That(fixture.Selection.Value, Is.SameAs(fixture.Far));
                 Assert.That(fixture.Clock.Value, Is.EqualTo(fixture.Far.Start.Value));
-                Assert.That(fixture.Timeline.Options.Value.Offset.X, Is.GreaterThan(0), "The timeline scrolls to the element.");
             });
             if (!closed)
                 Assert.That(properties.Element.Value, Is.SameAs(fixture.Far), "The tab shows the selection once the user brings it forward.");
@@ -311,13 +306,8 @@ public sealed class AgentEditFollowerTests
                 Assert.That(File.Exists(output), Is.True);
             }
 
-            HeadlessTestHelpers.Render(60);
-
-            Assert.Multiple(() =>
-            {
-                Assert.That(fixture.Clock.Value, Is.EqualTo(MediaTime.FromSeconds(13.25).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero)));
-                Assert.That(fixture.Timeline.Options.Value.Offset.X, Is.GreaterThan(0));
-            });
+            await fixture.WaitForScrollAsync();
+            Assert.That(fixture.Clock.Value, Is.EqualTo(MediaTime.FromSeconds(13.25).RoundToFrame(new Rational(30), MidpointRounding.AwayFromZero)));
         }
         finally
         {
@@ -439,6 +429,10 @@ public sealed class AgentEditFollowerTests
         public void Seek(MediaTime time) => Editor.GetRequiredService<IEditorClock>().Seek(time);
 
         public TimelineTabViewModel Timeline => Editor.FindToolTab<TimelineTabViewModel>()!;
+
+        // An animation scrolls the timeline to the element. It goes by the time that passes, however many frames are drawn.
+        public Task WaitForScrollAsync()
+            => HeadlessTestHelpers.WaitUntilAsync(() => Timeline.Options.Value.Offset.X > 0, message: "The timeline did not scroll to the element.");
 
         public ElementPropertyTabViewModel[] PropertyTabs
             => [.. Editor.DockHost.Factory.EnumerateTools().Select(tool => tool.ToolContext).OfType<ElementPropertyTabViewModel>()];

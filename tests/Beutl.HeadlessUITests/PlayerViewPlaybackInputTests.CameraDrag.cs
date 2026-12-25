@@ -62,7 +62,7 @@ public partial class PlayerViewPlaybackInputTests
             editor.Player.SelectPreviewTool(PreviewTool.Camera3D);
             point = PreviewCenter(view, window);
             window.MouseDown(point, MouseButton.Right);
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(5));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             editor.Player.PreviewInvalidated += OnPreviewInvalidated;
 
             Vector3 originalTarget = camera.Target.Value;

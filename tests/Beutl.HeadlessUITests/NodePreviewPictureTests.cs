@@ -311,7 +311,7 @@ public class NodePreviewPictureTests
         {
             editor.FrameCacheManager.Value.Clear();
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
 
             AssertShows(window, SKColors.Lime, 200, 150);
         }

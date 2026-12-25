@@ -763,7 +763,7 @@ public sealed class MobilePreviewTests
             AssertPage("DetailsPage");
             Assert.That(View().FindControl<Button>("DetailsButton")!.IsEffectivelyVisible, Is.False);
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             using var cleanFrame = editor.Player.GetCleanPreviewFrame().Image!;
             using var clean = SdrBitmap(cleanFrame.Value, UIToneMappingOperator.None, 0);
             Assert.That(clean.Pixels.Count(p => p.Red > 200 && p.Green < 60 && p.Blue < 60), Is.GreaterThan(0));

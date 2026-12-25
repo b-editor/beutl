@@ -88,7 +88,7 @@ public sealed class PathFigurePreviewLifetimeTests
         return property.Object;
     }
 
-    private static void DrainPreviewUpdates() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(5), DispatchPriority.Low);
+    private static void DrainPreviewUpdates() => RenderThreadDrain.Drain(TimeSpan.FromSeconds(60), DispatchPriority.Low);
 
     private sealed class CountingPointExpression : IExpression<Point>
     {

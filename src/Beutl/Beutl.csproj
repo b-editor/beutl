@@ -135,7 +135,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(_FFmpegWorkerOutput)"
           DestinationFiles="@(_FFmpegWorkerOutput->'$(OutDir)FFmpegWorker\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
   <!-- The HTML renderer is MIT and built from the assemblies this app carries, so only its own files are added, next to
@@ -151,7 +152,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(_CefWorkerOutput)"
           DestinationFolder="$(OutDir)"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
   <Target Name="CopyAgentWorkerForApp"
@@ -172,7 +174,8 @@
     </ItemGroup>
     <Copy SourceFiles="@(_AgentWorkerOutput)"
           DestinationFiles="@(_AgentWorkerOutput->'$(OutDir)Beutl.Agents.Worker\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="true"
+          UseHardlinksIfPossible="$(BeutlLinkOutputs)" />
   </Target>
 
   <ItemGroup Condition="'$(MFBuildIn)'=='True'">

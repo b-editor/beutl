@@ -26,7 +26,7 @@ public class PreviewRenderErrorTests
         // The scene-open preview render is dispatched asynchronously to the render thread;
         // when it succeeds it queues a clear of PreviewRenderError. Drain it (and the queued
         // clear) so a manual error set below is guaranteed to be the latest update.
-        RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
         return editor;
     }
 
@@ -339,7 +339,7 @@ public class PreviewRenderErrorTests
 
             // A preview render that succeeds clears the error.
             editor.Player.QueuePreviewRender();
-            RenderThreadDrain.Drain(TimeSpan.FromSeconds(10));
+            RenderThreadDrain.Drain(TimeSpan.FromSeconds(60));
             HeadlessTestHelpers.Render();
 
             Assert.That(RevealMotion.GetIsShown(overlay), Is.False);

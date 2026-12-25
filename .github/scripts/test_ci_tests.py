@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import re
 from pathlib import Path
@@ -15,11 +16,11 @@ import ci_tests
 import archive_ci
 
 
-def matches(expression, name):
-    # These filters use only parenthesized OR groups and AND exclusions.
-    return all(any((re.search(value, name) is None if operator == "!~" else re.search(value, name) is not None)
-                   for operator, value in re.findall(r"class (=~|!~) '([^']+)'", group))
-               for group in expression.split(" and "))
+def selects(expression, class_name, method):
+    # A host's filter joins terms on the class, some of which also look at the method, with "or".
+    patterns = re.findall(r"class =~ '([^']+)'(?: and method =~ '([^']+)')?", expression)
+    return any(re.search(in_class, class_name) and (not in_method or re.search(in_method, method))
+               for in_class, in_method in patterns)
 
 
 class CiTestsTests(unittest.TestCase):
@@ -36,30 +37,112 @@ class CiTestsTests(unittest.TestCase):
         redirect.__enter__()
         self.addCleanup(redirect.__exit__, None, None, None)
 
-    def test_validation_children_overlap_and_a_failure_is_not_hidden(self):
-        barrier = threading.Barrier(3)
-        started = set()
+    def test_hosts_overlap_and_a_failure_is_not_hidden(self):
+        barrier = threading.Barrier(ci_tests.HOSTS)
+        labels = []
 
-        def child(root, suite, validation):
-            self.assertTrue(validation)
-            started.add(suite)
+        def host(root, label, command, results):
+            labels.append(label)
             barrier.wait(timeout=2)
-            return 1 if suite == "failing" else 0
+            return None if label.endswith("host 2") else 3
 
-        with patch.object(ci_tests, "run", side_effect=child), \
-                patch.object(ci_tests.subprocess, "run") as initialize:
-            self.assertEqual(ci_tests.run_validation_group(Path("/repo"), ["first", "failing", "third"]), 1)
-            initialize.assert_called_once_with(["dotnet", "help"], cwd=Path("/repo"), check=True, stdout=ci_tests.subprocess.DEVNULL)
-        self.assertEqual(started, {"first", "failing", "third"})
+        with patch.object(ci_tests, "run_host", side_effect=host):
+            self.assertEqual(ci_tests.run_hosts(Path("/repo"), "ui-1", Path("Beutl.HeadlessUITests.dll")), 1)
+        self.assertEqual(sorted(labels), [f"ui-1/Beutl.HeadlessUITests host {number}"
+                                          for number in range(1, ci_tests.HOSTS + 1)])
 
-    def test_same_assembly_has_separate_results_for_concurrent_suites(self):
-        root = Path("/repo")
-        assembly = root / "Beutl.UnitTests.dll"
-        first = ci_tests.test_command(root, assembly, "unit-rendering", True)
-        second = ci_tests.test_command(root, assembly, "unit-engine", True)
-        self.assertNotEqual(first[first.index("--results-directory") + 1], second[second.index("--results-directory") + 1])
-        self.assertNotIn("--collect", first)
-        self.assertNotIn("--collect", second)
+    def test_a_host_may_be_empty_but_a_shard_may_not(self):
+        for counts, expected in [([0, 5, 0, 0], 0), ([0, 0, 0, 0], 1)]:
+            with self.subTest(counts=counts), patch.object(ci_tests, "run_host", side_effect=counts):
+                self.assertEqual(ci_tests.run_hosts(Path("/repo"), "unit-1", Path("Beutl.UnitTests.dll")), expected)
+
+    def test_every_test_belongs_to_exactly_one_host(self):
+        tables = json.loads(ci_tests.SECONDS_FILE.read_text(encoding="utf-8"))
+        families = {shard.family: shard for name, shard in ci_tests.shards().items()
+                    if shard.assembly and name != ci_tests.LINUX_ARM64}
+        self.assertEqual(set(tables), set(families))
+        for family, shard in families.items():
+            listed = ci_tests.listed_seconds(family)
+            filters = [ci_tests.where(host, listed)
+                       for runner in ci_tests.plan(listed, shard.runners) for host in runner]
+            names = {(f"{shard.assembly}.NewTests", "New"), (f"{shard.assembly}.Some.New.Namespace.Tests", "New"),
+                     (f"{shard.assembly}.ProjectSetUp", "New"), ("Outside.Tests", "New")}
+            for name in listed:
+                class_name, _, method = name.partition("::")
+                # What the name itself selects, longer names that begin like it but were never measured, and a method
+                # of the same class that begins like none.
+                names |= {(class_name + end, start) for end in ("", "Zz9Tests", "+Nested", ".Zz9Tests")
+                          for start in (method + "X", "Zz9_new")}
+            for class_name, method in names:
+                with self.subTest(family=family, name=class_name, method=method):
+                    self.assertEqual(sum(selects(filter_, class_name, method) for filter_ in filters), 1)
+            # NUnit selects the whole namespace of a SetUpFixture that a filter matches.
+            self.assertFalse(any(selects(filter_, f"{shard.assembly}.AssemblySetUp", "") for filter_ in filters))
+            self.assertFalse(any("\\" in filter_ for filter_ in filters))
+
+    def test_tests_that_the_file_does_not_know_are_caught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "test_seconds.json"
+            path.write_text('{"ui": {"N.Long::Do": 5.0}}', encoding="utf-8")
+            with patch.object(ci_tests, "SECONDS_FILE", path):
+                self.assertEqual(ci_tests.listed_seconds("ui"), {"": 0, "N.Long::": 0, "N.Long::Do": 5.0})
+                self.assertEqual(ci_tests.listed_seconds("unit"), {"": 0})
+
+    def test_the_longest_listed_beginning_decides(self):
+        listed = ["", "N.A", "N.AbTests", "N.Long::", "N.Long::Do"]
+        self.assertEqual(ci_tests.where(["N.A", "N.Long::Do"], listed),
+                         "class =~ '^(?!.*[.]AssemblySetUp$)(?:N[.]A(?!bTests))' or "
+                         "(class =~ '^(?!.*[.]AssemblySetUp$)(?:N[.]Long)' and method =~ '^(?:Do)')")
+        self.assertEqual(ci_tests.where([""], listed), "class =~ '^(?!.*[.]AssemblySetUp$)(?:(?!N[.]A|N[.]Long))'")
+        self.assertTrue(selects(ci_tests.where(["N.Long::"], listed), "N.Long", "Other"))
+        self.assertFalse(selects(ci_tests.where(["N.Long::"], listed), "N.Long", "Do_it"))
+
+    def test_hosts_get_about_the_same_work(self):
+        for shard in ci_tests.shards().values():
+            if shard.assembly:
+                listed = ci_tests.listed_seconds(shard.family)
+                hosts = [sum(listed[name] for name in host)
+                         for runner in ci_tests.plan(listed, shard.runners) for host in runner]
+                with self.subTest(family=shard.family):
+                    self.assertEqual(len(hosts), shard.runners * ci_tests.HOSTS)
+                    self.assertLess(max(hosts), sum(hosts) / len(hosts) * 1.25)
+
+    def test_measured_seconds_become_beginnings_of_names(self):
+        seconds = {"N.AaTests": 1.0, "N.AbTests": 1.0, "N.B.CTests": 30.0, "N.B.DTests": 2.0, "N.E.FTests": 12.0}
+        listed = ci_tests.beginnings(seconds, grain=10)
+        self.assertEqual(sum(listed.values()), sum(seconds.values()))
+        self.assertEqual(listed, {"": 2.0, "N.B": 2.0, "N.B.CTests": 30.0, "N.E.FTests": 12.0})
+
+    def test_measuring_takes_the_mean_of_the_runs_that_have_a_test(self):
+        def write(directory, seconds):
+            results = directory / "TestDiagnostics-ui-1" / "ui-1" / "Beutl.HeadlessUITests" / "1"
+            results.mkdir(parents=True)
+            (results / "host.trx").write_text("<TestRun>" + "".join(
+                f'<UnitTest id="{name}"><TestMethod className="N.{name}Tests" name="Works(1)" /></UnitTest>'
+                f'<UnitTestResult testId="{name}" duration="00:00:{value}.5" />'
+                for name, value in seconds.items()) + "</TestRun>", encoding="utf-8")
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write(root / "older", {"Kept": 10, "Deleted": 30})
+            write(root / "newer", {"Kept": 20, "Added": 15})
+            with patch.object(ci_tests, "SECONDS_FILE", root / "test_seconds.json"):
+                ci_tests.measure([root / "older", root / "newer"])
+                table = json.loads(ci_tests.SECONDS_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(table, {"ui": {"": 0.0, "N.AddedTests::Works": 15.5, "N.KeptTests::Works": 15.5}})
+
+    def test_the_workflow_runs_every_shard_with_the_binaries_it_needs(self):
+        entries = {entry["suite"]: entry for entry in ci_tests.matrix()["include"]}
+        self.assertEqual(set(entries), set(ci_tests.shards()) - {ci_tests.LINUX_ARM64})
+        archives = {*ci_tests.FAMILIES, "other"}
+        self.assertEqual({entry["binaries"] for entry in entries.values()}, archives)
+        for family, runners in ci_tests.VALIDATION_RUNNERS.items():
+            self.assertEqual([name for name in entries if name.startswith(f"validation-{family}-")],
+                             [f"validation-{family}-{number}" for number in range(1, runners + 1)])
+        workflow = (Path(__file__).resolve().parents[1] / "workflows/dotnet.yml").read_text(encoding="utf-8")
+        self.assertIn("matrix: ${{ fromJSON(needs.compile.outputs.shards) }}", workflow)
+        for archive in archives:
+            self.assertIn(f"path: ${{{{ runner.temp }}}}/TestBinaries-{archive}.tar.zst", workflow)
 
     def test_runtime_graph_keeps_all_compatible_fallbacks(self):
         graph = {
@@ -88,38 +171,24 @@ class CiTestsTests(unittest.TestCase):
             for subdir in ["runtimes", "FFmpegWorker/runtimes"]:
                 self.assertEqual({path.name for path in (output / subdir).iterdir()}, {"linux-x64", "unix"})
 
-    def test_archive_groups_supply_every_suite_without_unrelated_outputs(self):
+    def test_archives_hold_the_outputs_of_every_shard_and_no_others(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             tools = root / ".ci-tools"
             tools.mkdir()
-            names = ["Beutl.UnitTests", "Beutl.HeadlessUITests", "Beutl.Graphics3DTests",
-                     "Beutl.FFmpegIpc.Tests", "Beutl.FFmpegWorker.Tests", "NewTests"]
-            for name in names:
-                project = root / "tests" / name / f"{name}.csproj"
-                output = project.parent / "bin" / "Debug" / "net11.0"
-                output.mkdir(parents=True)
-                project.write_text("<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></Project>")
-                (output / f"{name}.dll").touch()
-            projects = "".join(f'<Project Path="tests/{name}/{name}.csproj" />' for name in names)
-            (root / "Beutl.slnx").write_text(f"<Solution>{projects}</Solution>")
-            groups = {group: set(archive_ci.prepare_outputs(root, {"linux-x64"}, group))
-                      for group in ["unit", "ui", "graphics3d", "other", "other-ffmpeg"]}
-            for suite in [*ci_tests.FILTERS, *ci_tests.VALIDATION_GROUPS, "other", "other-ffmpeg"]:
-                with self.subTest(suite=suite):
-                    pattern = archive_ci.artifact_pattern(root, suite)
-                    selected = pattern.removeprefix("TestBinaries-").removesuffix(".tar.zst").strip("{}").split(",")
-                    downloaded = set().union(*(groups[group] for group in selected))
-                    needed = {assembly.parent for child in ci_tests.VALIDATION_GROUPS.get(suite, [suite])
-                              for assembly in ci_tests.assemblies(root, child)}
-                    self.assertEqual(downloaded, needed | {tools})
-            self.assertEqual(archive_ci.artifact_pattern(root, "validation-rendering"),
-                             "TestBinaries-unit.tar.zst")
-            self.assertEqual(archive_ci.artifact_pattern(root, "validation-graphics"),
-                             "TestBinaries-graphics3d.tar.zst")
-            self.assertEqual(groups["other"], {tools, root / "tests/NewTests/bin/Debug/net11.0"})
-            self.assertEqual(groups["other-ffmpeg"], {tools, root / "tests/Beutl.FFmpegIpc.Tests/bin/Debug/net11.0",
-                                                      root / "tests/Beutl.FFmpegWorker.Tests/bin/Debug/net11.0"})
+            names = [*(assembly for assembly, _ in ci_tests.FAMILIES.values()), "NewTests", "SourceGeneratorTest"]
+            projects = {name: root / "tests" / name / f"{name}.csproj" for name in [*names, "Benchmarks"]}
+            for name, project in projects.items():
+                (project.parent / "bin/Debug/net11.0").mkdir(parents=True)
+                project.write_text(f"<Project><PropertyGroup><IsTestProject>{name in names}</IsTestProject></PropertyGroup></Project>")
+            paths = "".join(f'<Project Path="tests\\{name}\\{name}.csproj" />' for name in projects)
+            (root / "Beutl.slnx").write_text(f"<Solution>{paths}</Solution>")
+            for name, shard in ci_tests.shards().items():
+                with self.subTest(shard=name):
+                    self.assertEqual(set(archive_ci.prepare_outputs(root, {"linux-x64"}, shard.binaries)),
+                                     {tools, *(assembly.parent for assembly in ci_tests.assemblies(root, shard))})
+            self.assertEqual([path.stem for path in ci_tests.assemblies(root, ci_tests.shards()["other"])],
+                             ["NewTests", "SourceGeneratorTest"])
 
     def test_archive_fails_when_a_selected_output_is_missing(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -132,106 +201,81 @@ class CiTestsTests(unittest.TestCase):
                 with self.assertRaises(FileNotFoundError):
                     archive_ci.prepare_outputs(root, {"linux-x64"}, "unit")
 
-    def test_artifact_selection_fails_when_the_suite_has_no_assemblies(self):
-        with patch.object(archive_ci, "assemblies", return_value=[]):
-            with self.assertRaises(ValueError):
-                archive_ci.artifact_pattern(Path("/repo"), "other")
-
-    def test_unit_shards_cover_each_test_once_including_new_namespaces(self):
-        names = [
-            "Beutl.UnitTests.Engine.Graphics.Particles.Fixture.Test",
-            "Beutl.UnitTests.Engine.Graphics.Rendering.Golden.Fixture.Test",
-            "Beutl.UnitTests.Engine.Audio.Fixture.Test",
-            "Beutl.UnitTests.Engine.Graphics.Fixture.Test",
-            "Beutl.UnitTests.Engine.Graphics3D.Fixture.Test",
-            "Beutl.UnitTests.Engine.Media.Fixture.Test",
-            "Beutl.UnitTests.Engine.NewNamespace.Fixture.Test",
-            "Beutl.UnitTests.Editor.VersionControl.Fixture.Test",
-            "Beutl.UnitTests.Api.Fixture.Test",
-            "NewNamespace.Fixture.Test",
-            "Beutl.UnitTests.Api.Fixture.Test(Beutl.UnitTests.Engine.Graphics.Particles.Type)",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assertEqual(sum(matches(filter_, name) for filter_ in ci_tests.UNIT_FILTERS.values()), 1)
-
-    def test_ui_shards_cover_each_initial_once_and_catch_unknown_names(self):
-        for initial in "ABCDEFGHIJKLMNOPQRSTUVWXYZ_é":
-            name = f"Beutl.HeadlessUITests.{initial}Fixture.Test"
-            with self.subTest(name=name):
-                self.assertEqual(sum(matches(filter_, name) for filter_ in ci_tests.UI_FILTERS.values()), 1)
-        # P is split around Player and Pa-Pe, S joins Player, and T is the
-        # catch-all. Pin the buckets so a balance regression fails loudly.
-        expected = {
-            "Beutl.HeadlessUITests.PackageTests": "ui-j-pe",
-            "Beutl.HeadlessUITests.PlayerTests": "ui-player-s",
-            "Beutl.HeadlessUITests.ProjectTests": "ui-p-rest",
-            "Beutl.HeadlessUITests.SettingsTests": "ui-player-s",
-            "Beutl.HeadlessUITests.TimelineTests": "ui-other",
-        }
-        for name, suite in expected.items():
-            with self.subTest(name=name):
-                selected = {group for group, filter_ in ci_tests.UI_FILTERS.items()
-                            if matches(filter_, name)}
-                self.assertEqual(selected, {suite})
-        for suite in ci_tests.UI_FILTERS.keys() - {"ui-other"}:
-            self.assertFalse(matches(ci_tests.UI_FILTERS[suite], "Beutl.HeadlessUITests.AssemblySetUp"))
-
-    def test_graphics3d_shards_cover_each_fixture_once(self):
-        names = [
-            "Beutl.Graphics3DTests.Renderer3DTests",
-            "Beutl.Graphics3DTests.ShaderGraphPartialImageTests",
-            "Beutl.Graphics3DTests.ShaderGraphReviewTests",
-            "Beutl.Graphics3DTests.ShaderGraphOptimizationTests",
-            "Beutl.Graphics3DTests.LightRaysTests",
-            "Beutl.Graphics3DTests.NewFixtureTests",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assertEqual(sum(matches(filter_, name) for filter_ in ci_tests.GRAPHICS3D_FILTERS.values()), 1)
-
-    def test_other_suite_follows_solution_and_excludes_helpers_and_sharded_projects(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            names = ["NewTests", "SourceGeneratorTest", "Beutl.UnitTests", "Benchmarks",
-                     "Beutl.FFmpegIpc.Tests", "Beutl.FFmpegWorker.Tests"]
-            for name in names:
-                project = root / "tests" / name / f"{name}.csproj"
-                project.parent.mkdir(parents=True)
-                is_test = name != "Benchmarks"
-                project.write_text(f"<Project><PropertyGroup><IsTestProject>{str(is_test).lower()}</IsTestProject></PropertyGroup></Project>")
-            projects = "".join(f'<Project Path="tests\\{name}\\{name}.csproj" />' for name in names)
-            (root / "Beutl.slnx").write_text(f"<Solution>{projects}</Solution>")
-            self.assertEqual([path.stem for path in ci_tests.assemblies(root, "other")], ["NewTests", "SourceGeneratorTest"])
-            self.assertEqual([path.stem for path in ci_tests.assemblies(root, "other-ffmpeg")],
-                             ["Beutl.FFmpegIpc.Tests", "Beutl.FFmpegWorker.Tests"])
-
-    def test_validation_reuses_filters_without_collecting_coverage(self):
-        root = Path("/repo")
+    def test_coverage_instruments_once_around_the_hosts(self):
+        root = Path(__file__).resolve().parents[2]
         assembly = root / "tests/Beutl.UnitTests/bin/Debug/net11.0/Beutl.UnitTests.dll"
-        normal = ci_tests.test_command(root, assembly, "unit-engine", False)
-        validation = ci_tests.test_command(root, assembly, "unit-engine", True)
-        self.assertEqual(normal[-3:], validation[-3:])
-        self.assertTrue(normal[-3].startswith("NUnit.Where="))
-        self.assertEqual(normal[-2], "NUnit.ExplicitMode=None")
-        self.assertEqual(normal[-1], "NUnit.AssemblySelectLimit=2147483647")
-        self.assertNotIn("--filter", normal)
-        self.assertIn("--collect", normal)
-        self.assertNotIn("--collect", validation)
-        self.assertIn("/repo/.ci-tools/coverlet", normal[normal.index("--test-adapter-path") + 1])
-        self.assertNotIn("coverlet", validation[validation.index("--test-adapter-path") + 1])
-        self.assertNotIn("--no-build", normal)  # A DLL runs directly; no project/restore is involved.
-        self.assertIn("--blame-hang", validation)
+        with patch.object(ci_tests, "assemblies", return_value=[assembly]), \
+                patch.object(Path, "is_file", return_value=True), \
+                patch.object(ci_tests, "leave_out_methods") as leave_out_methods, \
+                patch.object(ci_tests.subprocess, "run", return_value=subprocess_result(0)) as process:
+            self.assertEqual(ci_tests.run(root, "unit-2"), 0)
+            leave_out_methods.assert_called_once_with(root / "TestResults/unit-2/Beutl.UnitTests/coverage.cobertura.xml")
+            command = process.call_args_list[-1].args[0]
+            self.assertEqual(process.call_args_list[-1].kwargs["env"]["VSTEST_TESTHOST_SHUTDOWN_TIMEOUT"], "60000")
+        self.assertIn(str(root / ".ci-tools/coverlet/coverlet.console.dll"), command)
+        self.assertEqual(command[command.index("--target") + 1], sys.executable)
+        self.assertEqual(command[command.index("--targetargs") + 1],
+                         f"{ci_tests.__file__} unit-2 --assembly {assembly}")
+        # The settings that a local run with coverlet.runsettings uses.
+        self.assertIn("--single-hit", command)
+        self.assertIn("--include-test-assembly", command)
+        self.assertIn("**/tests/**/*.cs", command)
 
-    def test_empty_or_missing_results_do_not_pass(self):
+    def test_a_report_keeps_the_lines_of_each_class_once(self):
+        line = '<line number="8" hits="1" branch="False" />'
         with tempfile.TemporaryDirectory() as temporary:
-            directory = Path(temporary)
-            self.assertFalse(ci_tests.has_test_results(directory))
-            results = directory / "test.trx"
-            results.write_text('<TestRun xmlns="urn:trx"><ResultSummary><Counters total="0" /></ResultSummary></TestRun>')
-            self.assertFalse(ci_tests.has_test_results(directory))
-            results.write_text('<TestRun xmlns="urn:trx"><ResultSummary><Counters total="1" /></ResultSummary></TestRun>')
-            self.assertTrue(ci_tests.has_test_results(directory))
+            report = Path(temporary) / "coverage.cobertura.xml"
+            report.write_text(f"""<classes>
+  <class name="A">
+    <methods>
+      <method name="M"><lines>{line}</lines></method>
+    </methods>
+    <lines>{line}</lines>
+  </class>
+  <class name="B">
+    <methods />
+    <lines>{line}</lines>
+  </class>
+</classes>""")
+            ci_tests.leave_out_methods(report)
+            self.assertEqual(report.read_text(), f"""<classes>
+  <class name="A">
+    <lines>{line}</lines>
+  </class>
+  <class name="B">
+    <methods />
+    <lines>{line}</lines>
+  </class>
+</classes>""")
+
+    def test_validation_hosts_run_without_coverage(self):
+        assembly = Path("/repo/tests/Beutl.UnitTests/bin/Debug/net11.0/Beutl.UnitTests.dll")
+        with patch.object(ci_tests, "assemblies", return_value=[assembly]), \
+                patch.object(Path, "is_file", return_value=True), \
+                patch.object(ci_tests.subprocess, "run") as process, \
+                patch.object(ci_tests, "run_hosts", return_value=0) as hosts:
+            self.assertEqual(ci_tests.run(Path("/repo"), "validation-unit-1"), 0)
+        self.assertEqual([call.args[0] for call in process.call_args_list], [["dotnet", "help"]])
+        hosts.assert_called_once_with(Path("/repo"), "validation-unit-1", assembly)
+
+    def test_host_command_runs_the_assembly_directly(self):
+        command = ci_tests.host_command(Path("/repo/Beutl.UnitTests.dll"), Path("/results"), "class =~ 'X'")
+        self.assertEqual(command[:3], ["dotnet", "test", str(Path("/repo/Beutl.UnitTests.dll"))])
+        self.assertEqual(command[-3:], ["NUnit.Where=class =~ 'X'", "NUnit.ExplicitMode=None",
+                                        "NUnit.AssemblySelectLimit=2147483647"])
+        self.assertIn("--blame-hang", command)
+        self.assertNotIn("--", ci_tests.host_command(Path("X.dll"), Path("/results"), None))
+
+    def test_a_host_reports_how_many_tests_it_found(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            results = Path(temporary) / "results"
+            for total, returncode, expected in [(None, 0, 0), (0, 0, 0), (2, 0, 2), (2, 1, None)]:
+                with self.subTest(total=total, returncode=returncode), \
+                        patch.object(ci_tests.subprocess, "run", return_value=subprocess_result(returncode)):
+                    if total is not None:
+                        results.mkdir(exist_ok=True)
+                        (results / "test.trx").write_text(trx([("Test", "Passed", "")] * total))
+                    self.assertEqual(ci_tests.run_host(results, "unit-1", ["dotnet"], results), expected)
 
     def test_other_assemblies_still_run_after_one_fails(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -240,11 +284,11 @@ class CiTestsTests(unittest.TestCase):
             for path in paths:
                 path.touch()
             with patch.object(ci_tests, "assemblies", return_value=paths), \
-                    patch.object(ci_tests.subprocess, "run") as process, \
-                    patch.object(ci_tests, "has_test_results", return_value=True):
-                process.side_effect = [subprocess_result(1), subprocess_result(0)]
-                self.assertEqual(ci_tests.run(root, "other", False), 1)
-                self.assertEqual(process.call_count, 2)
+                    patch.object(ci_tests, "coverage_command", side_effect=lambda root, assembly, *_: [assembly.stem]), \
+                    patch.object(ci_tests.subprocess, "run",
+                                 side_effect=lambda command, **_: subprocess_result(int(command[0] == "FirstTests"))) as process:
+                self.assertEqual(ci_tests.run(root, "other"), 1)
+            self.assertEqual({call.args[0][0] for call in process.call_args_list}, {"dotnet", "FirstTests", "SecondTests"})
 
     def test_skips_are_counted_by_reason(self):
         results = [
@@ -334,10 +378,6 @@ class CiTestsTests(unittest.TestCase):
     def test_a_skip_fails_only_for_a_capability_the_job_declares(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            assembly = root / "Beutl.FFmpegWorker.Tests.dll"
-            assembly.touch()
-            results = root / "TestResults" / "other" / assembly.stem
-            results.mkdir(parents=True)
             cases = [
                 ("FFmpeg native libraries are not available.", "BEUTL_REQUIRE_FFMPEG", [("1", 1), ("true", 1), ("0", 0), ("", 0)]),
                 ("No GPU device: GraphicsContextFactory.GetOrCreateShared returned null.", "BEUTL_REQUIRE_GPU",
@@ -349,13 +389,13 @@ class CiTestsTests(unittest.TestCase):
                 ("FFmpeg native libraries are not available.", "BEUTL_REQUIRE_GPU", [("1", 0)]),
             ]
             for message, variable, values in cases:
-                (results / "test.trx").write_text(trx([("Skipped", "NotExecuted", message), ("Ran", "Passed", "")]))
+                (root / "test.trx").write_text(trx([("Skipped", "NotExecuted", message), ("Ran", "Passed", "")]))
                 for value, expected in values:
                     with self.subTest(message=message, **{variable: value}), \
                             patch.dict(os.environ, {variable: value}), \
-                            patch.object(ci_tests, "assemblies", return_value=[assembly]), \
                             patch.object(ci_tests.subprocess, "run", return_value=subprocess_result(0)):
-                        self.assertEqual(ci_tests.run(root, "other", False), expected)
+                        count = ci_tests.run_host(root, "other/Example", ["dotnet"], root)
+                        self.assertEqual(count, None if expected else 2)
 
     def test_results_of_a_run_without_the_script_are_checked_per_assembly(self):
         with tempfile.TemporaryDirectory() as temporary:

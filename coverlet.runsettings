@@ -6,6 +6,8 @@
         <Configuration>
           <!-- Include production sources linked into test assemblies, while excluding test code. -->
           <IncludeTestAssembly>true</IncludeTestAssembly>
+          <!-- Only note that a line ran. Counting how often made the audio analysis tests five times slower. -->
+          <SingleHit>true</SingleHit>
           <ExcludeByFile>**/*Exception.cs,**/*EventArgs.cs,**/tests/**/*.cs</ExcludeByFile>
         </Configuration>
       </DataCollector>

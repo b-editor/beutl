@@ -173,7 +173,10 @@ public sealed class AgentHostInstanceTests
             try
             {
                 Assert.That(await changes.WaitAsync(TimeSpan.FromSeconds(10)), Is.True, "A starting editor must announce its tools.");
-                Assert.That((await server.Client.ListToolsAsync()).Select(tool => tool.Name), Does.Contain("list_scenes"));
+                // A list leaves out an editor that is too busy to answer, as a starting one can be. The next list asks it again.
+                var listing = Stopwatch.StartNew();
+                while ((await server.Client.ListToolsAsync()).All(tool => tool.Name != "list_scenes"))
+                    Assert.That(listing.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "The tools of the editor are not listed.");
                 JsonObject scenes = Payload(await server.Client.CallToolAsync("list_scenes",
                     new Dictionary<string, object?> { ["instanceId"] = worker.InstanceId }));
                 Assert.That(scenes["value"]!["scenes"]!.AsArray().Single()!["sceneId"]!.GetValue<string>(), Is.EqualTo(worker.SceneId));
