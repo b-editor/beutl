@@ -689,6 +689,9 @@
   <data name="PropertyPanel_Seconds" xml:space="preserve">
     <value>{0} sn</value>
   </data>
+  <data name="PropertyPanel_UsedLength" xml:space="preserve">
+    <value>{0} içinden {1} kullanılıyor</value>
+  </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
     <value>{0} öğe seçildi</value>
   </data>

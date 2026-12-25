@@ -15,6 +15,8 @@ public sealed partial class AudioEffectGroup : AudioEffect
 
     public IListProperty<AudioEffect> Children { get; } = Property.CreateList<AudioEffect>();
 
+    internal override bool ChangesSpeed => Children.Any(item => item.IsEnabled.Value && item.ChangesSpeed);
+
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
         return Children.Where(item => item.IsEnabled.Value)

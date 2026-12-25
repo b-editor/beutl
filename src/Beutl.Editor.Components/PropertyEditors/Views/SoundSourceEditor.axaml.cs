@@ -14,6 +14,7 @@ public partial class SoundSourceEditor : UserControl
         InitializeComponent();
         UpdateFileTypes();
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
+        MediaFieldPreview.Attach(FileEditor);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

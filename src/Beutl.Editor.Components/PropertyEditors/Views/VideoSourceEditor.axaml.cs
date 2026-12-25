@@ -14,6 +14,7 @@ public partial class VideoSourceEditor : UserControl
         InitializeComponent();
         UpdateFileTypes();
         FileEditor.ValueConfirmed += FileEditorOnValueConfirmed;
+        MediaFieldPreview.Attach(FileEditor);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)

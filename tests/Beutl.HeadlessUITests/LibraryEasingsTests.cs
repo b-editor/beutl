@@ -1,5 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.NUnit;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Beutl.Animation.Easings;
 using Beutl.Controls;
@@ -88,6 +92,31 @@ public sealed class LibraryEasingsTests
             HeadlessTestHelpers.Render(2);
             Assert.That(easingsView.GetVisualDescendants().OfType<EasingGraph>().Select(graph => graph.Easing?.GetType()),
                 Is.EqualTo(expected));
+        }
+    }
+
+    // Its end is below its highest point then, instead of the part above the end being folded back.
+    [AvaloniaTest]
+    public void A_graph_gives_a_curve_that_overshoots_the_room_for_it()
+    {
+        Assert.That(Heights(new LinearEasing()), Is.EqualTo((97, 97)).Within(3));
+        (int highest, int end) = Heights(new BackEaseOut());
+        Assert.That((highest, end), Is.EqualTo((97, 70)).Within(8));
+
+        // Of the highest point of the curve and of its end, from the bottom.
+        static (int Highest, int End) Heights(Easing easing)
+        {
+            var graph = new EasingGraph { Width = 100, Height = 100, StrokeThickness = 2, BorderBrush = Brushes.White, Easing = easing };
+            var window = new Window { Content = graph, Background = Brushes.Black, Width = 120, Height = 120 };
+            window.Show();
+            HeadlessTestHelpers.Render(2);
+            Point origin = graph.TranslatePoint(default, window)!.Value;
+            using WriteableBitmap frame = window.CaptureRenderedFrame()!;
+            int[] heights = [.. Enumerable.Range(1, 98).Select(x => Enumerable.Range(0, 100)
+                .First(y => HeadlessTestHelpers.ReadPixel(frame, new PixelPoint((int)origin.X + x, (int)origin.Y + y)).R > 100))
+                .Select(top => 100 - top)];
+            window.Close();
+            return (heights.Max(), heights[^1]);
         }
     }
 

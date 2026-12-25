@@ -314,6 +314,98 @@
                 <Style Selector="^ /template/ TextBlock#FileName">
                     <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
                 </Style>
+                <Style Selector="^ /template/ TextBlock#Details">
+                    <Setter Property="IsVisible" Value="True" />
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                    <Setter Property="Text" Value="{x:Static lang:MessageStrings.FileDoesNotExist}" />
+                </Style>
+            </Style>
+
+            <Style Selector="^:preview">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Grid Height="48"
+                              Background="Transparent"
+                              ColumnDefinitions="Auto,*,Auto,Auto"
+                              ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                            <Border Width="85"
+                                    Background="{DynamicResource PropertyFieldBackground}"
+                                    ClipToBounds="True"
+                                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                                <ContentPresenter Content="{TemplateBinding Preview}" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1"
+                                        Margin="8,0"
+                                        VerticalAlignment="Center"
+                                        Spacing="2">
+                                <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Name="Details"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                           IsVisible="{TemplateBinding Details,
+                                                                       Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Text="{TemplateBinding Details}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <Button Name="PART_Button"
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Content="{x:Static lang:MissingMediaStrings.Replace}"
+                                    IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}" />
+
+                            <ContentPresenter Name="PART_MenuContentPresenter"
+                                              Grid.Column="3"
+                                              Margin="8,0,1,0"
+                                              VerticalAlignment="Center"
+                                              Content="{TemplateBinding MenuContent}"
+                                              ContentTemplate="{TemplateBinding MenuContentTemplate}"
+                                              IsVisible="{Binding Content.IsVisible, RelativeSource={RelativeSource Self}, FallbackValue=False}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+
+            <!--  A sound is as wide as the panel, above its name.  -->
+            <Style Selector="^:preview.sound">
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <StackPanel Background="Transparent" Spacing="6" ToolTip.Tip="{TemplateBinding HeaderTooltip}">
+                            <Border Height="56"
+                                    ClipToBounds="True"
+                                    CornerRadius="{DynamicResource ControlCornerRadius}">
+                                <ContentPresenter Content="{TemplateBinding Preview}" />
+                            </Border>
+                            <Grid ColumnDefinitions="*,Auto,Auto">
+                                <StackPanel VerticalAlignment="Center"
+                                            Spacing="2">
+                                    <TextBlock Text="{Binding Value.Name, RelativeSource={RelativeSource TemplatedParent}}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Name="Details"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                               IsVisible="{TemplateBinding Details,
+                                                                           Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                               Text="{TemplateBinding Details}"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                                <Button Name="PART_Button"
+                                        Grid.Column="1"
+                                        Margin="10,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Content="{x:Static lang:MissingMediaStrings.Replace}"
+                                        IsEnabled="{TemplateBinding IsReadOnly, Converter={x:Static BoolConverters.Not}}" />
+                                <ContentPresenter Name="PART_MenuContentPresenter"
+                                                  Grid.Column="2"
+                                                  Margin="8,0,1,0"
+                                                  VerticalAlignment="Center"
+                                                  Content="{TemplateBinding MenuContent}"
+                                                  ContentTemplate="{TemplateBinding MenuContentTemplate}"
+                                                  IsVisible="{Binding Content.IsVisible, RelativeSource={RelativeSource Self}, FallbackValue=False}" />
+                            </Grid>
+                        </StackPanel>
+                    </ControlTemplate>
+                </Setter>
             </Style>
         </Style>
 

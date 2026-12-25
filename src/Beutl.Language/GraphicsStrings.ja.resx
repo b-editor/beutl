@@ -1013,7 +1013,7 @@
     <value>BT.709（撮影基準）</value>
   </data>
   <data name="SourceVideo_OffsetPosition" xml:space="preserve">
-    <value>オフセット位置</value>
+    <value>開始位置</value>
   </data>
   <data name="SplitEffect" xml:space="preserve">
     <value>均等に分割</value>
@@ -1931,7 +1931,7 @@
     <value>ソース</value>
   </data>
   <data name="Speed" xml:space="preserve">
-    <value>スピード</value>
+    <value>速さ</value>
   </data>
   <data name="Strength" xml:space="preserve">
     <value>強さ</value>

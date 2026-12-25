@@ -17,6 +17,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
     public SourceVideo()
     {
         ScanProperties<SourceVideo>();
+        ReorderProperties(Source, Speed, IsLoop, OffsetPosition);
         HideProperties(TransferInterpretation, DeinterlaceMode, DeinterlaceFieldOrder, DeinterlaceMethod, DeinterlaceFrameRateMode);
     }
 
@@ -25,6 +26,7 @@ public partial class SourceVideo : Drawable, IOriginalDurationProvider, ITimeMap
 
     [Display(Name = nameof(GraphicsStrings.Speed), ResourceType = typeof(GraphicsStrings))]
     [Range(0, float.MaxValue)]
+    [Unit(PropertyUnit.Percent)]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(100f);
 
     [Display(Name = nameof(GraphicsStrings.Source), ResourceType = typeof(GraphicsStrings))]

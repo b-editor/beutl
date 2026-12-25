@@ -37,11 +37,11 @@ internal static class ElementKind
     };
 
     // Seconds for what lasts less than a minute, and minutes and hours above that.
-    public static string FormatLength(MediaTime length)
+    public static string FormatLength(MediaTime length, string secondsFormat = "0.00")
     {
         double seconds = length.ToSeconds();
         if (seconds < 60)
-            return string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_Seconds, seconds.ToString("0.00", CultureInfo.InvariantCulture));
+            return string.Format(CultureInfo.CurrentCulture, Strings.PropertyPanel_Seconds, seconds.ToString(secondsFormat, CultureInfo.InvariantCulture));
 
         TimeSpan time = TimeSpan.FromSeconds(Math.Round(seconds));
         return time.ToString(time.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);

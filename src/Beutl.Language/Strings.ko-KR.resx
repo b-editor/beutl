@@ -638,6 +638,9 @@
   <data name="PropertyPanel_Seconds" xml:space="preserve">
     <value>{0}초</value>
   </data>
+  <data name="PropertyPanel_UsedLength" xml:space="preserve">
+    <value>{0} 중 {1} 사용</value>
+  </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
     <value>{0}개 선택됨</value>
   </data>

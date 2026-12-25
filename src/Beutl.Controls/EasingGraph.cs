@@ -36,15 +36,22 @@ public sealed partial class EasingGraph : TemplatedControl
 
         if (easing is null) return;
 
-        for (int i = 0; i < 100; i++)
+        const int steps = 100;
+        Span<double> values = stackalloc double[steps + 1];
+        // The curve goes from the bottom to the top. One that overshoots gets the room for it.
+        double least = 0;
+        double most = 1;
+        for (int i = 0; i <= steps; i++)
         {
-            double value = Math.Abs(easing.Ease(i / 100f) - 1);
-            double after = Math.Abs(easing.Ease((i + 1) / 100f) - 1);
-
-            context.DrawLine(
-                _pen,
-                new Point(i / 100d * size.Width, value * size.Height),
-                new Point((i + 1) / 100d * size.Width, after * size.Height));
+            values[i] = easing.Ease(i / (float)steps);
+            least = Math.Min(least, values[i]);
+            most = Math.Max(most, values[i]);
         }
+
+        for (int i = 0; i < steps; i++)
+            context.DrawLine(_pen, PointAt(values, i), PointAt(values, i + 1));
+
+        Point PointAt(ReadOnlySpan<double> values, int i)
+            => new(i / (double)steps * size.Width, (most - values[i]) / (most - least) * size.Height);
     }
 }

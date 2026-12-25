@@ -689,6 +689,9 @@
   <data name="PropertyPanel_Seconds" xml:space="preserve">
     <value>{0} s</value>
   </data>
+  <data name="PropertyPanel_UsedLength" xml:space="preserve">
+    <value>Usando {1} de {0}</value>
+  </data>
   <data name="PropertyPanel_SelectedCount" xml:space="preserve">
     <value>{0} selecionados</value>
   </data>

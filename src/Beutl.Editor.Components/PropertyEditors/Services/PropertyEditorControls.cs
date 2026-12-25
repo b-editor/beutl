@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Beutl.Animation;
 using Beutl.Api.Services;
 using Beutl.Controls.PropertyEditors;
 using Beutl.Editor.Components.ElementPropertyTab.ViewModels;
@@ -233,7 +234,8 @@ internal sealed class PropertyEditorControls : IPropertyEditorHost
         field.GetObservable(InputElement.IsPointerOverProperty)
             .Skip(1)
             .Subscribe(isOver => viewModel.GetService<ElementTimeLineViewModel>()?.Point(viewModel, isOver));
-        field.NameContent = new MovementButton(viewModel);
+        // What has nothing in between, such as a choice, does not move in one way or another.
+        if (AnimatorRegistry.HasAnimator(viewModel.PropertyAdapter.PropertyType)) field.NameContent = new MovementButton(viewModel);
     }
 
     // Most sizes start as one number while theirs are the same. A field shows all of its numbers once they are not, but never

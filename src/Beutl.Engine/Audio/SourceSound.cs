@@ -13,6 +13,7 @@ public sealed partial class SourceSound : Sound, IOriginalDurationProvider, ITim
     public SourceSound()
     {
         ScanProperties<SourceSound>();
+        MovePropertyAfter(ChannelMap, LfeLevel);
     }
 
     [Display(Name = nameof(AudioStrings.SourceSound_Source), ResourceType = typeof(AudioStrings))]

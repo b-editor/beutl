@@ -22,6 +22,8 @@ public sealed partial class TimeStretchEffect : AudioEffect
     [SuppressResourceClassGeneration]
     public IExpressionProperty<float> Speed { get; } = Property.CreateAnimatable(DefaultSpeed);
 
+    internal override bool ChangesSpeed => true;
+
     public override AudioNode CreateNode(AudioContext context, AudioNode inputNode)
     {
         var node = context.CreateNode(

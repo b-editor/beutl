@@ -763,7 +763,10 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
         {
             BufferedPlayer playerImpl = null!;
             if (!_sessionGuard.TryApply(generation, () =>
-                    playerImpl = new BufferedPlayer(EditViewModel, IsPlaying, rate, playbackToken, loop)))
+                    playerImpl = new BufferedPlayer(
+                        EditViewModel, IsPlaying, rate, playbackToken, loop,
+                        // A part behind the end of the scene has no frame to wait for.
+                        signalsFirstFrame: _part != null && range.StartFrame < range.EndFrame)))
                 return false;
             using var playerLifetime = playerImpl;
             if (!_sessionGuard.TryApply(generation, () => playerImpl.Start(range)))
@@ -772,10 +775,11 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                 _editViewModel.SceneId, rate, range.StartFrame, range.EndFrame);
 
             bool firstFrameShown = false;
-            if (loop != null)
+            if (loop != null || _part != null)
             {
                 // A cold render may take longer than a frame. Show the initial frame before the
-                // audio clock starts so the selected range begins with its picture and sound together.
+                // audio clock starts so the selected range begins with its picture and sound together,
+                // and a part is not over before anything of it is seen.
                 try
                 {
                     await playerImpl.FirstFrameReady.WaitAsync(playbackToken);
@@ -785,7 +789,7 @@ public sealed partial class PlayerViewModel : IAsyncDisposable, IPreviewPlayer, 
                     return false;
                 }
 
-                if (playerImpl.TryDequeue(0, out BufferedPlayer.Frame first))
+                if (loop != null && playerImpl.TryDequeue(0, out BufferedPlayer.Frame first))
                 {
                     using (first)
                     {
