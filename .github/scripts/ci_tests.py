@@ -32,7 +32,7 @@ FAMILIES = {
 # Every unit and Graphics3D test runs a second time under Vulkan validation, without coverage.
 VALIDATION_RUNNERS = {"unit": 2, "graphics3d": 2}
 # Written by --measure. A stale file only makes the shards less even: a name that it does not list goes to the
-# host that has the longest listed beginning of it, and the empty beginning catches the rest.
+# host that has the longest listed beginning of it.
 SECONDS_FILE = Path(__file__).with_name("test_seconds.json")
 # The job that runs the Graphics3D tests on an ARM64 runner of its own, with its own build.
 LINUX_ARM64 = "linux-arm64"
@@ -74,6 +74,16 @@ def matrix():
                         for name, shard in shards().items() if name != LINUX_ARM64]}
 
 
+def listed_seconds(family):
+    """Returns the seconds of the names that test_seconds.json lists for a family.
+
+    Whatever the file holds, they include the empty beginning of a class, and that of a method in each class that is cut
+    into methods. Those catch the tests that the file does not know.
+    """
+    table = json.loads(SECONDS_FILE.read_text(encoding="utf-8")).get(family, {})
+    return {"": 0} | {name.partition("::")[0] + "::": 0 for name in table if "::" in name} | table
+
+
 def balance(seconds, parts):
     """Deals the names out to parts, longest first, each to the part with the least work so far."""
     result = [{} for _ in range(parts)]
@@ -111,8 +121,8 @@ def where(names, listed):
     classes = {name for name in listed if "::" not in name} | long_classes
 
     def in_class(owned):
-        # NUnit selects a whole namespace when the filter matches its SetUpFixture.
-        return f"class =~ '^(?!.*SetUp$){name_pattern(owned, classes)}'"
+        # NUnit selects a whole namespace when the filter matches its SetUpFixture. All of ours have this name.
+        return f"class =~ '^(?!.*[.]AssemblySetUp$){name_pattern(owned, classes)}'"
 
     owned = {name for name in names if "::" not in name}
     terms = [in_class(owned)] if owned else []
@@ -340,7 +350,7 @@ def run_host(root, label, command, results):
 def run_hosts(root, name, assembly):
     """Runs the shard's tests of one assembly, each host in its own process, Beutl home and GPU context."""
     shard = shards()[name]
-    seconds = json.loads(SECONDS_FILE.read_text(encoding="utf-8")).get(shard.family, {"": 0})
+    seconds = listed_seconds(shard.family)
     shares = plan(seconds, shard.runners)[shard.index]
 
     def run_share(number):

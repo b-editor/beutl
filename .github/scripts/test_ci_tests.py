@@ -62,16 +62,17 @@ class CiTestsTests(unittest.TestCase):
                     if shard.assembly and name != ci_tests.LINUX_ARM64}
         self.assertEqual(set(tables), set(families))
         for family, shard in families.items():
-            listed = tables[family]
-            self.assertIn("", listed)
+            listed = ci_tests.listed_seconds(family)
             filters = [ci_tests.where(host, listed)
                        for runner in ci_tests.plan(listed, shard.runners) for host in runner]
             names = {(f"{shard.assembly}.NewTests", "New"), (f"{shard.assembly}.Some.New.Namespace.Tests", "New"),
-                     ("Outside.Tests", "New")}
+                     (f"{shard.assembly}.ProjectSetUp", "New"), ("Outside.Tests", "New")}
             for name in listed:
                 class_name, _, method = name.partition("::")
-                # What the name itself selects, and longer names that begin like it but were never measured.
-                names |= {(class_name + end, method + "X") for end in ("", "Zz9Tests", "+Nested", ".Zz9Tests")}
+                # What the name itself selects, longer names that begin like it but were never measured, and a method
+                # of the same class that begins like none.
+                names |= {(class_name + end, start) for end in ("", "Zz9Tests", "+Nested", ".Zz9Tests")
+                          for start in (method + "X", "Zz9_new")}
             for class_name, method in names:
                 with self.subTest(family=family, name=class_name, method=method):
                     self.assertEqual(sum(selects(filter_, class_name, method) for filter_ in filters), 1)
@@ -79,20 +80,27 @@ class CiTestsTests(unittest.TestCase):
             self.assertFalse(any(selects(filter_, f"{shard.assembly}.AssemblySetUp", "") for filter_ in filters))
             self.assertFalse(any("\\" in filter_ for filter_ in filters))
 
+    def test_tests_that_the_file_does_not_know_are_caught(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "test_seconds.json"
+            path.write_text('{"ui": {"N.Long::Do": 5.0}}', encoding="utf-8")
+            with patch.object(ci_tests, "SECONDS_FILE", path):
+                self.assertEqual(ci_tests.listed_seconds("ui"), {"": 0, "N.Long::": 0, "N.Long::Do": 5.0})
+                self.assertEqual(ci_tests.listed_seconds("unit"), {"": 0})
+
     def test_the_longest_listed_beginning_decides(self):
         listed = ["", "N.A", "N.AbTests", "N.Long::", "N.Long::Do"]
         self.assertEqual(ci_tests.where(["N.A", "N.Long::Do"], listed),
-                         "class =~ '^(?!.*SetUp$)(?:N[.]A(?!bTests))' or "
-                         "(class =~ '^(?!.*SetUp$)(?:N[.]Long)' and method =~ '^(?:Do)')")
-        self.assertEqual(ci_tests.where([""], listed), "class =~ '^(?!.*SetUp$)(?:(?!N[.]A|N[.]Long))'")
+                         "class =~ '^(?!.*[.]AssemblySetUp$)(?:N[.]A(?!bTests))' or "
+                         "(class =~ '^(?!.*[.]AssemblySetUp$)(?:N[.]Long)' and method =~ '^(?:Do)')")
+        self.assertEqual(ci_tests.where([""], listed), "class =~ '^(?!.*[.]AssemblySetUp$)(?:(?!N[.]A|N[.]Long))'")
         self.assertTrue(selects(ci_tests.where(["N.Long::"], listed), "N.Long", "Other"))
         self.assertFalse(selects(ci_tests.where(["N.Long::"], listed), "N.Long", "Do_it"))
 
     def test_hosts_get_about_the_same_work(self):
-        tables = json.loads(ci_tests.SECONDS_FILE.read_text(encoding="utf-8"))
         for shard in ci_tests.shards().values():
             if shard.assembly:
-                listed = tables[shard.family]
+                listed = ci_tests.listed_seconds(shard.family)
                 hosts = [sum(listed[name] for name in host)
                          for runner in ci_tests.plan(listed, shard.runners) for host in runner]
                 with self.subTest(family=shard.family):

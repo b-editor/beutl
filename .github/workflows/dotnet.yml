@@ -468,6 +468,7 @@ jobs:
           name: TestDiagnostics-${{ matrix.suite }}
           path: |
             TestResults/**/*.trx
+            TestResults/**/host.log
             TestResults/**/Sequence_*.xml
             TestResults/**/*.dmp
             TestResults/ci-diagnostics/
