@@ -2,6 +2,7 @@
 
 using Beutl.Graphics.Rendering;
 using Beutl.Models;
+using Beutl.ProjectSystem;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
 
@@ -23,13 +24,33 @@ public class BufferedPlayerFrameJobTests
     {
         TestGpu.RequireAnyDevice();
         EditViewModel editor = await OpenEditor();
+
+        // The gate starts at frame 1 so that playback draws it first: the preview draws frame 0, which playback may
+        // then take from the frame cache, and a drawable that has not changed is not drawn again.
+        var gate = new GatedDrawable();
+        var element = new Element
+        {
+            Start = { Value = MediaTime.FromFrames(1, new Rational(Rate)) },
+            Length = { Value = editor.Scene.Duration.Value },
+        };
+        element.AddObject(gate);
+        editor.Scene.Children.Add(element);
+        RenderThreadDrain.Drain(TimeSpan.FromSeconds(120));
+
         using var isPlaying = new ReactivePropertySlim<bool>(true);
         using BufferedPlayer player = CreatePlayer(editor, isPlaying);
+        Task arrival = gate.Close();
 
         try
         {
             player.Start(RangeOf(editor));
-            int queued = RenderThread.Dispatcher.Invoke(() => player.QueuedFrames, TimeSpan.FromSeconds(5));
+            await arrival.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.That(player.QueuedFrames, Is.EqualTo(1), "The producer must be held while it draws the second frame.");
+
+            // Not Invoke, which would wait for the frame that waits at the gate.
+            Task<int> job = RenderThread.Dispatcher.InvokeAsync(() => player.QueuedFrames);
+            gate.Open();
+            int queued = await job.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(queued, Is.LessThan(BudgetFrames), "The job must not wait for the read-ahead to fill.");
 
             await HeadlessTestHelpers.WaitUntilAsync(
@@ -41,6 +62,7 @@ public class BufferedPlayerFrameJobTests
         }
         finally
         {
+            gate.Open();
             isPlaying.Value = false;
             await HeadlessTestHelpers.WaitUntilAsync(() => player.ProducerStopped, TimeSpan.FromSeconds(10), pump: false);
         }
