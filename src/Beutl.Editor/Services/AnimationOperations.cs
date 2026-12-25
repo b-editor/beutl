@@ -81,8 +81,9 @@ internal static class AnimationOperations
 
         if (!AnimatorRegistry.HasAnimator(animation.ValueType))
         {
+            // Up to a keyframe without a value, the one before it holds.
             (IKeyFrame? previous, IKeyFrame? next) = keyFrames.GetPreviousAndNextKeyFrame(keyTime);
-            return next ?? previous;
+            return next is { Value: not null } ? next : previous ?? next;
         }
 
         // An object with no time of its own, such as the one that holds the value of a scene's input, is there at any time.

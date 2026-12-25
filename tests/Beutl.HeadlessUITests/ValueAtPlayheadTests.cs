@@ -417,6 +417,17 @@ public sealed class ValueAtPlayheadTests
     }
 
     [AvaloniaTest]
+    public void A_text_box_shows_the_text_that_holds_up_to_a_keyframe_without_one()
+    {
+        using var row = new KeyedRow<string?>(2, "a", null);
+        row.Show();
+        Assert.That((row.Box.Text, row.Animation.Interpolate(MediaTime.FromSeconds(2))), Is.EqualTo(("a", "a")));
+        row.Type("x");
+        row.Leave();
+        Assert.That(row.Keys, Is.EqualTo(new[] { (1.0, "x"), (3.0, null) }));
+    }
+
+    [AvaloniaTest]
     public void An_edit_between_keyframes_leaves_what_holds_holding_and_what_is_smooth_smooth()
     {
         foreach (Easing easing in new Easing[] { new HoldEasing(), new CubicEaseInOut() })
