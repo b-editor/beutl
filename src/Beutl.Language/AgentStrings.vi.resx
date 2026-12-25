@@ -927,9 +927,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Không thể tải xuống môi trường chạy của tác nhân</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl không thể kết nối tới nuget.org. Hãy kiểm tra kết nối mạng.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Thử lại</value>
   </data>

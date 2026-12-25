@@ -927,9 +927,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Nie udało się pobrać środowiska agenta</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl nie może połączyć się z nuget.org. Sprawdź połączenie sieciowe.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Spróbuj ponownie</value>
   </data>

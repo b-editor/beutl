@@ -11,9 +11,9 @@ using Beutl.Editor.Components.AgentTab;
 using Beutl.Editor.Components.VersionControl.ViewModels;
 using Beutl.Editor.Services.Captions;
 using Beutl.Editor.VersionControl;
-using Beutl.Html;
 using Beutl.Logging;
 using Beutl.Media.Decoding;
+using Beutl.RuntimeComponents;
 using Beutl.Services;
 using Beutl.Services.PrimitiveImpls;
 using Beutl.ViewModels.ExtensionsPages;
@@ -152,7 +152,7 @@ public sealed partial class MainViewModel : BasePageViewModel
             AppServices.GetRequiredService<AppUpdateController>().Status,
             AppServices.GetRequiredService<AppUpdateController>().ShowDialog,
             agentWorkspaceHost.ThreadSessions.RunningCount,
-            AppServices.GetService<CefInstallService>() is { } htmlRendererInstall ? HtmlRendererStatus.Observe(htmlRendererInstall) : null);
+            AppServices.GetRequiredService<RuntimeComponentManager>());
 
         EditorHost = new EditorHostViewModel(_projectService, _editorService);
         _idleUnloader = new ProjectIdleUnloader(

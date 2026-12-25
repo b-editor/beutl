@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>Сбой</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Недоступно на этом ПК</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Удаление…</value></data>
+  <data name="Retry" xml:space="preserve"><value>Повторить</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Подготовка…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Загрузка… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Проверка…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Распаковка…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Завершение…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Не удалось подключиться к {0}. Проверьте сетевое подключение.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} возвращает ошибку {1}. Повторите попытку позже.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>Соединение с {0} прервано. Повторите попытку.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>Загруженный файл повреждён. Повторите попытку.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>На диске недостаточно свободного места.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>Файлы используются. Закройте все окна Beutl, откройте его снова и повторите попытку.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Не удалось установить. {0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Отрисовка HTML-клипов</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Запуск ИИ-агентов</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Установка</value></data>
+</root>

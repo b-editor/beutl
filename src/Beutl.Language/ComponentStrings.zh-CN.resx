@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>失败</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>此电脑无法使用</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>正在卸载…</value></data>
+  <data name="Retry" xml:space="preserve"><value>重试</value></data>
+  <data name="Preparing" xml:space="preserve"><value>正在准备…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>正在下载… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>正在验证…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>正在解压…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>正在完成…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>无法连接到 {0}。请检查网络连接。</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} 返回了错误 {1}。请稍后重试。</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>与 {0} 的连接已中断。请重试。</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>下载的文件已损坏。请重试。</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>磁盘可用空间不足。</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>文件正在使用中。请关闭所有 Beutl 窗口，重新打开后再试。</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>无法安装。{0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>绘制 HTML 片段</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>运行 AI 代理</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>安装</value></data>
+</root>

@@ -34,6 +34,7 @@
   <ItemGroup>
     <!-- The shared GPU gate: a scene renders on the GPU, so a test that renders one says what it needs. -->
     <Compile Include="..\TestGpu.cs" Link="TestGpu.cs" />
+    <Compile Include="..\Beutl.UnitTests\Core\RuntimeComponents\FakeServer.cs" Link="FakeServer.cs" />
   </ItemGroup>
 
 </Project>

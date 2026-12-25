@@ -1,4 +1,6 @@
-﻿namespace Beutl.Html;
+﻿using Beutl.RuntimeComponents;
+
+namespace Beutl.Html;
 
 /// <summary>
 /// Downloads CEF the first time a page needs it, as the headless host does, but without holding the drawing back: the editor's
@@ -7,13 +9,11 @@
 /// </summary>
 /// <remarks>
 /// A render that writes its output waits for the download instead, before it draws (<see cref="WaitForInstallAsync"/>), so that its
-/// pages are not left empty; the preview draws them when the download ends, which <see cref="CefInstallService.Installed"/> says.
+/// pages are not left empty; the preview draws them when the download ends, which <see cref="RuntimeComponentInstaller.Installed"/> says.
 /// </remarks>
-public sealed class BackgroundCefInstallPolicy(CefInstallService service) : ICefInstallPolicy
+/// <param name="installer">The installer of a <see cref="CefComponent"/>, whose download every page shares.</param>
+public sealed class BackgroundCefInstallPolicy(RuntimeComponentInstaller installer) : ICefInstallPolicy
 {
-    /// <summary>The download this policy starts, and what shows how far it has got.</summary>
-    public CefInstallService Service => service;
-
     public bool TryEnsureInstalled(CancellationToken cancellationToken, out string? failure)
     {
         CefInstallResult result = Ensure(cancellationToken);
@@ -22,10 +22,10 @@ public sealed class BackgroundCefInstallPolicy(CefInstallService service) : ICef
     }
 
     /// <summary>Starts the download, or joins the one that is under way, and says so, without waiting for it.</summary>
-    public CefInstallResult Ensure(CancellationToken cancellationToken) => service.Start();
+    public CefInstallResult Ensure(CancellationToken cancellationToken) => CefInstallResult.From(installer.Start());
 
     public async Task WaitForInstallAsync(CancellationToken cancellationToken)
-        => _ = await service.EnsureAsync(cancellationToken).ConfigureAwait(false);
+        => _ = await installer.EnsureInstalledAsync(cancellationToken).ConfigureAwait(false);
 
-    public string? TakeInstallSummary() => service.TakeSummary();
+    public string? TakeInstallSummary() => installer.TakeSummary();
 }

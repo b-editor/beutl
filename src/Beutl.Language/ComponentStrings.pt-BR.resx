@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="Failed" xml:space="preserve"><value>Falhou</value></data>
+  <data name="Unsupported" xml:space="preserve"><value>Não disponível neste PC</value></data>
+  <data name="Uninstalling" xml:space="preserve"><value>Desinstalando…</value></data>
+  <data name="Retry" xml:space="preserve"><value>Tentar novamente</value></data>
+  <data name="Preparing" xml:space="preserve"><value>Preparando…</value></data>
+  <data name="Downloading" xml:space="preserve"><value>Baixando… {0}</value></data>
+  <data name="Verifying" xml:space="preserve"><value>Verificando…</value></data>
+  <data name="Extracting" xml:space="preserve"><value>Extraindo…</value></data>
+  <data name="Finishing" xml:space="preserve"><value>Finalizando…</value></data>
+  <data name="FailureOffline" xml:space="preserve"><value>Não foi possível conectar a {0}. Verifique a conexão de rede.</value></data>
+  <data name="FailureServer" xml:space="preserve"><value>{0} respondeu com o erro {1}. Tente novamente mais tarde.</value></data>
+  <data name="FailureStalled" xml:space="preserve"><value>A conexão com {0} foi perdida. Tente novamente.</value></data>
+  <data name="FailureDamaged" xml:space="preserve"><value>O arquivo baixado está danificado. Tente novamente.</value></data>
+  <data name="FailureDiskFull" xml:space="preserve"><value>Não há espaço livre suficiente no disco.</value></data>
+  <data name="FailureInUse" xml:space="preserve"><value>Os arquivos estão em uso. Feche todas as janelas do Beutl, abra-o de novo e tente novamente.</value></data>
+  <data name="InstallFailed" xml:space="preserve"><value>Não foi possível instalar. {0}</value></data>
+  <data name="Cef" xml:space="preserve"><value>Chromium (CEF)</value></data>
+  <data name="Cef_Purpose" xml:space="preserve"><value>Desenha os clipes HTML</value></data>
+  <data name="Node_Purpose" xml:space="preserve"><value>Executa os agentes de IA</value></data>
+  <data name="Status_Label" xml:space="preserve"><value>Instalações</value></data>
+</root>

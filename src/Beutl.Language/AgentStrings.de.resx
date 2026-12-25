@@ -927,9 +927,6 @@
   <data name="NodeDownloadFailed" xml:space="preserve">
     <value>Die Agent-Laufzeit konnte nicht heruntergeladen werden</value>
   </data>
-  <data name="NodeOffline" xml:space="preserve">
-    <value>Beutl erreicht nuget.org nicht. Prüfen Sie die Netzwerkverbindung.</value>
-  </data>
   <data name="NodeRetry" xml:space="preserve">
     <value>Erneut versuchen</value>
   </data>

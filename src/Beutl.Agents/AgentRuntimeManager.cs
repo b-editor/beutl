@@ -1,6 +1,7 @@
 ﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
+using Beutl.RuntimeComponents;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -59,7 +60,7 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
     // the callbacks of the thread's turns, on the runtime's timeline thread, so a handler must not block.
     public event Action<string, AgentTimelineEvent>? BackgroundEventReceived;
 
-    // The packages leave out Node.js, which runs the adapters of the agents, so it is downloaded when the first one is asked
+    // The packages leave out Node.js, which runs the adapters of the agents, so it is installed when the first one is asked
     // for something. The event is raised on any thread.
     public event Action? NodeStatusChanged
     {
@@ -67,10 +68,11 @@ public sealed partial class AgentRuntimeManager : IAsyncDisposable
         remove => _bridge.NodeStatusChanged -= value;
     }
 
-    public AgentNodeStatus NodeStatus => _bridge.NodeStatus;
+    public RuntimeComponentStatus NodeStatus => _bridge.NodeStatus;
 
-    // Completes when the download, if there has to be one, has ended. Fails with an AgentNodeException.
-    public Task PrepareAsync(CancellationToken cancellationToken = default) => _bridge.PrepareAsync(cancellationToken);
+    // Completes when the installation, if there has to be one, has ended. Fails with an AgentNodeException.
+    public Task PrepareAsync(bool isAskedFor, CancellationToken cancellationToken = default)
+        => _bridge.PrepareAsync(isAskedFor, cancellationToken);
 
     // What goes on in the background of a thread, or null when nothing does.
     public AgentBackgroundWorkChanged? GetBackgroundWork(Guid threadId)

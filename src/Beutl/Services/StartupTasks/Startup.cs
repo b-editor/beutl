@@ -2,6 +2,7 @@
 using Beutl.Api.Services;
 using Beutl.Api.Services.SettingsSync;
 using Beutl.Configuration;
+using Beutl.RuntimeComponents;
 using Beutl.Services.Tutorials;
 using Beutl.ViewModels.ExtensionsPages;
 using Microsoft.Extensions.DependencyInjection;
@@ -117,6 +118,7 @@ public sealed class Startup
             _appServices.GetRequiredService<ITutorialService>()));
         Register(() => new LoadSideloadExtensionTask(_apiApp.GetResource<PackageManager>(), this));
         Register(() => new LoadDevelopmentExtensionTask(_apiApp.GetResource<PackageManager>(), this));
+        Register(() => new InstallComponentsTask(this, _appServices.GetRequiredService<RuntimeComponentManager>()));
         Register(() => new AfterLoadingExtensionsTask(this));
         Register(() => new RestoreLastProjectTask(this, _projectService!, _isWindowOpen!, _openWindow!));
         Register(() => new CheckForUpdatesTask(_apiApp, _appServices));

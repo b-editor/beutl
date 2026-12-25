@@ -1,12 +1,12 @@
 # Beutl.CefWorker
 
 The process that draws HTML pages with CEF (Chromium Embedded Framework), one page per request, and hands the pixels to
-Beutl. It is MIT-licensed. CEF itself is not shipped. A caller installs the pinned build with `CefInstaller.InstallAsync`
+Beutl. It is MIT-licensed. CEF itself is not shipped. A caller has the pinned build installed (`CefComponent`)
 before it opens a page, as `HtmlWorkerClient.OpenPageAsync` only starts the worker, and the worker does not start without it
-(`HtmlRuntimeMissingException`). Both hosts do that without asking, when a page first needs it (`CefInstallService`, one download
-for every page that asks): the headless host has the page wait for it, and the editor, whose preview must go on drawing, starts it
-in the background, shows how far it got in the title bar's status, and has only the renders that write their output wait for it
-(`IHtmlPageProvider.PrepareForOutputAsync`). `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
+(`HtmlRuntimeMissingException`). Both hosts do that without asking, when a page first needs it (`RuntimeComponentInstaller`, one
+download for every page that asks): the headless host has the page wait for it, and the editor, whose preview must go on drawing,
+starts it in the background, shows how far it got in the title bar's status, and has only the renders that write their output wait
+for it (`IHtmlPageProvider.PrepareForOutputAsync`). `src/Beutl.Html/CefPin.cs` names the version, the downloads and their SHA-1 sums, in one place.
 
 ## Why a process of its own
 
@@ -246,8 +246,9 @@ permissions, downloads or context menus, and, where the operating system lets th
 
 ## The CEF folder
 
-`CefInstaller` puts the build into `<Beutl home>/cef/<version>-<platform>/` (the archive's license and credits are kept beside it;
-the platform is in the name because one home can serve builds for both processors).
+`CefComponent` puts the build into `<Beutl home>/cef/<version>-<platform>/` (the archive's license and credits are kept beside it;
+the platform is in the name because one home can serve builds for both processors). The folder of another version is deleted when no
+version of Beutl has used it for 14 days.
 On macOS that is `cefclient.app`, whose helper apps CEF starts for its renderer and GPU processes. On Windows and Linux it is
 `Release/`, with the files of the archive's `Resources/` folder moved in: CEF looks for its ICU data and pak files beside its
 library whatever `resources_dir_path` says. The processes CEF starts there are this executable again (`--type=...`), and
