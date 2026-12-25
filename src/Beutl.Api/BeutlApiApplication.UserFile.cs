@@ -144,8 +144,8 @@ public partial class BeutlApiApplication
                     await SaveRestoredUserAsync(user, token);
                 }
                 // Signed out by another process while this one started: as at a start after that sign-out, nobody is
-                // signed in and nothing has failed. Any exception, as Refit wraps the cancellation of a request.
-                catch when (user.SignedOutElsewhere)
+                // signed in and nothing has failed.
+                catch (AuthenticationRequiredException) when (user.SignedOutElsewhere)
                 {
                 }
                 catch

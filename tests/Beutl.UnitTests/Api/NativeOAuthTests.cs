@@ -1115,11 +1115,14 @@ public class NativeOAuthTests
     public async Task Restore_EndsSignedOutWithoutAnErrorWhenAnotherRefreshFindsTheSignOut()
     {
         BeutlApiApplication? restoring = null;
-        using var transport = new HttpClient(new CallbackHandler(async _ =>
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var transport = new HttpClient(new CallbackHandler(async request =>
         {
+            if (IsTokenRequest(request))
+                return TokenResponse("new");
             File.Delete(UserFile);
             await Assert.ThrowsAsync<AuthenticationRequiredException>(
-                async () => await restoring!.AuthenticatedUser.Value!.RefreshAsync(CancellationToken.None, force: true));
+                async () => await restoring!.AuthenticatedUser.Value!.RefreshAsync(timeout.Token, force: true));
             // What the transport throws for a request that is canceled.
             throw new TaskCanceledException();
         }));
@@ -1129,7 +1132,7 @@ public class NativeOAuthTests
         {
             File.WriteAllText(UserFile, SavedUser("old", NativeProofKey.Create()).ToJsonString());
 
-            await app.RestoreUserAsync(null, CancellationToken.None);
+            await app.RestoreUserAsync(null, timeout.Token);
 
             using (Assert.EnterMultipleScope())
             {
