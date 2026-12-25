@@ -143,6 +143,21 @@ public sealed class FFmpegComponentTests
         Assert.That(Directory.Exists(Installed), Is.False);
     }
 
+    // Proxies are not generated while a new one is tried out.
+    [Test]
+    public async Task An_update_that_cannot_be_downloaded_leaves_the_one_before_in_use()
+    {
+        Directory.CreateDirectory(Installed);
+        File.WriteAllText(Path.Combine(Installed, "version.txt"), "8.0");
+        byte[] archive = Archive("8.1.4");
+        RuntimeComponentInstaller installer = Installer(archive, served: [.. archive[..^1], (byte)~archive[^1]]);
+
+        RuntimeComponentResult result = await installer.InstallAsync(reinstall: true, _timeout.Token);
+
+        Assert.That(result.Failure?.Kind, Is.EqualTo(RuntimeComponentFailureKind.Damaged));
+        Assert.That((FFmpegLibraryState.IsLibrariesMissing, FFmpegLibraryState.IsVerificationInProgress), Is.EqualTo((false, false)));
+    }
+
     [Test]
     public async Task An_uninstalled_one_is_told_as_missing()
     {

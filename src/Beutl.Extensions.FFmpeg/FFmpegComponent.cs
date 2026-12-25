@@ -228,7 +228,9 @@ internal sealed partial class FFmpegComponent : RuntimeComponent
         try
         {
             FFmpegLibraryState.MarkVerificationStarted();
-            await FindInstalledAsync(CancellationToken.None).ConfigureAwait(false);
+            // A worker that starts says that it has loaded them, but not one that still runs, as after a download that failed.
+            if (await FindInstalledAsync(CancellationToken.None).ConfigureAwait(false) is not null)
+                FFmpegLibraryState.MarkInstalled();
         }
         catch (Exception ex)
         {

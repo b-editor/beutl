@@ -237,6 +237,11 @@ public sealed class RuntimeComponentInstaller
             {
                 return new Attempt(new RuntimeComponentResult(false, Failure: last.Failure), null);
             }
+            // Where it takes a while to find out whether it is there, that comes first.
+            else if (found is { IsCompleted: true } && IsLeftToUser())
+            {
+                return new Attempt(new RuntimeComponentResult(false, Failure: Declined()), null);
+            }
 
             // Started under the lock, so one that ends at once clears _running only after it was set.
             var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_manager.Shutdown);
@@ -281,7 +286,15 @@ public sealed class RuntimeComponentInstaller
         string? host = null;
         try
         {
-            if (found is null || await found.ConfigureAwait(false) is null)
+            if (found is not null && await found.ConfigureAwait(false) is not null)
+            {
+                result = new RuntimeComponentResult(true);
+            }
+            else if (request == Request.Needed && IsLeftToUser())
+            {
+                result = new RuntimeComponentResult(false, Failure: Declined());
+            }
+            else
             {
                 Report(new RuntimeComponentProgress(RuntimeComponentInstallStage.Preparing));
                 s_logger.LogInformation("Installing {Component}", Component.Id);
@@ -305,9 +318,8 @@ public sealed class RuntimeComponentInstaller
                 summary = downloaded == 0 ? null : string.Create(
                     CultureInfo.InvariantCulture,
                     $"{Component.DisplayName} was not installed, so it was downloaded ({downloaded / 1048576.0:0.#} MB) and installed in {watch.Elapsed.TotalSeconds:0} s; it is kept for later.");
+                result = new RuntimeComponentResult(true);
             }
-
-            result = new RuntimeComponentResult(true);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -324,7 +336,7 @@ public sealed class RuntimeComponentInstaller
             result = new RuntimeComponentResult(false, Failure: failure);
         }
 
-        bool isFailed = !result.IsInstalled && !token.IsCancellationRequested;
+        bool isFailed = result.Failure is { Kind: not RuntimeComponentFailureKind.Declined } && !token.IsCancellationRequested;
         lock (_lock)
         {
             _running = null;
@@ -349,10 +361,20 @@ public sealed class RuntimeComponentInstaller
             => Publish(new RuntimeComponentStatus(RuntimeComponentState.Installing, progress) { IsUserRequested = isUserRequested });
     }
 
+    // Whether it is not installed because something needs it: only the user installs it, or they uninstalled what would come by itself.
+    private bool IsLeftToUser() => Component.AutoInstall switch
+    {
+        RuntimeComponentAutoInstall.Never => true,
+        RuntimeComponentAutoInstall.AtStartup => _manager.Records.IsRemoved(Component.Id),
+        _ => false,
+    };
+
     private RuntimeComponentFailure Declined()
         => new(
             RuntimeComponentFailureKind.Declined,
-            $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. It can be installed in Beutl's settings.");
+            Component.AutoInstall == RuntimeComponentAutoInstall.Never
+                ? $"{Component.DisplayName} is not installed. It is only installed when the user asks for it."
+                : $"{Component.DisplayName} is not installed, because its installation was canceled or it was uninstalled. It can be installed in Beutl's settings.");
 
     private void ForgetFailure()
     {
