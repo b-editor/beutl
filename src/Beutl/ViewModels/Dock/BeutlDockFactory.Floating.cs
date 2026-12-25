@@ -12,17 +12,18 @@ public partial class BeutlDockFactory
 {
     private sealed class FloatingPlace
     {
-        // The dock it was in last in the layout of the main window, and the ids of the tabs there as it left, its own included.
-        // To hold the tabs themselves would keep closed ones alive.
+        // The dock it was in last in the layout of the main window.
         public IToolDock? Dock { get; set; }
-
-        public string[] Tabs { get; set; } = [];
 
         // The last window that it had to itself.
         public (double X, double Y, double Width, double Height)? Window { get; set; }
     }
 
     private readonly ConditionalWeakTable<IDockable, FloatingPlace> _floatingPlaces = new();
+
+    // The ids of the tabs of each dock there in their order, with those that have left it. The tabs themselves would be kept alive
+    // after they are closed.
+    private readonly ConditionalWeakTable<IToolDock, List<string>> _tabOrders = new();
     private bool _isDropping;
 
     // The tabs of a floating window, in all of its panes.
@@ -41,7 +42,7 @@ public partial class BeutlDockFactory
             return;
         }
 
-        int index = FindIndexToReturnTo(dockable, to, tabs);
+        int index = FindPlace(dockable.Id, _tabOrders.GetOrCreateValue(to), [.. tabs.Select(tab => tab.Id)]);
         MoveDockable(from, to, dockable, index > 0 ? tabs[index - 1] : null);
         // Dock has no way to say that it goes before all the others.
         if (tabs.IndexOf(dockable) != index)
@@ -128,14 +129,45 @@ public partial class BeutlDockFactory
 
         if (IsInMainLayout(dock))
         {
-            FloatingPlace place = _floatingPlaces.GetOrCreateValue(dockable);
-            place.Dock = dock;
-            place.Tabs = [.. tabs.Select(tab => tab.Id)];
+            _floatingPlaces.GetOrCreateValue(dockable).Dock = dock;
+            RememberOrder(dock, tabs);
         }
         else if (FindFloatingWindow(dockable) is { } window && TabsOf(window).Length == 1)
         {
             _floatingPlaces.GetOrCreateValue(dockable).Window = (window.X, window.Y, window.Width, window.Height);
         }
+    }
+
+    // The tabs that are there count in the order that they have now. Those that have left go in between as they would go back.
+    private void RememberOrder(IToolDock dock, IList<IDockable> tabs)
+    {
+        List<string> last = _tabOrders.GetOrCreateValue(dock);
+        List<string> order = [.. tabs.Select(tab => tab.Id)];
+        foreach (string id in last)
+        {
+            if (!order.Contains(id)) order.Insert(FindPlace(id, last, order), id);
+        }
+
+        _tabOrders.AddOrUpdate(dock, order);
+    }
+
+    // Where a tab goes among others, by the order that they had: behind the last one that it was behind, or else before the first one
+    // that was behind it.
+    private static int FindPlace(string id, List<string> order, List<string> tabs)
+    {
+        int index = tabs.Count;
+        int own = order.IndexOf(id);
+        for (int i = tabs.Count - 1; own >= 0 && i >= 0; i--)
+        {
+            // Negative for a tab that was opened since.
+            int at = order.IndexOf(tabs[i]);
+            if (at > own)
+                index = i;
+            else if (at >= 0)
+                return i + 1;
+        }
+
+        return index;
     }
 
     private IDockWindow? FindFloatingWindow(IDockable dockable)
@@ -152,36 +184,6 @@ public partial class BeutlDockFactory
             anchor = tool.ToolContext.Extension.DefaultAnchor;
 
         return FindAnchoredDockInLayout(anchor) as IToolDock ?? FindFirstToolDock();
-    }
-
-    // Behind the last of the tabs that it was behind, or else before the first of those that were behind it.
-    private int FindIndexToReturnTo(IDockable dockable, IToolDock dock, IList<IDockable> tabs)
-    {
-        int index = tabs.Count;
-        for (int i = tabs.Count - 1; i >= 0; i--)
-        {
-            if (WasBefore(tabs[i], dockable, dock) is not { } wasBefore) continue;
-            if (wasBefore) return i + 1;
-            index = i;
-        }
-
-        return index;
-    }
-
-    // Whether tab was before dockable in the dock: as dockable left it, or else, where tab was away by then, as tab left it.
-    // Null where neither left the other one behind.
-    private bool? WasBefore(IDockable tab, IDockable dockable, IToolDock dock)
-    {
-        foreach (IDockable left in (IDockable[])[dockable, tab])
-        {
-            if (!_floatingPlaces.TryGetValue(left, out FloatingPlace? place) || !ReferenceEquals(place.Dock, dock)) continue;
-
-            int at = Array.IndexOf(place.Tabs, tab.Id);
-            int own = Array.IndexOf(place.Tabs, dockable.Id);
-            if (at >= 0 && own >= 0) return at < own;
-        }
-
-        return null;
     }
 
     // A dock that was taken out of the layout still has its owner.

@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using Beutl.Editor.Components.DockLayoutTab;
 using Beutl.Editor.Components.LibraryTab.ViewModels;
+using Beutl.Editor.Components.SceneSettingsTab;
 using Beutl.Editor.Components.TimelineTab.ViewModels;
 using Beutl.Testing.Headless;
 using Beutl.ViewModels;
@@ -151,25 +152,65 @@ public sealed class FloatingToolWindowTests
         Assert.That(home.VisibleDockables, Is.EqualTo(tabs));
     }
 
-    // Each of them left other tabs behind.
+    // Each tab in turn floats, or goes back where it floats already. Each one leaves other tabs behind.
     [AvaloniaTest]
-    [TestCase("01", "01")]
-    [TestCase("10", "10")]
-    [TestCase("201", "120")]
-    public async Task Tabs_that_floated_one_by_one_come_back_in_their_order(string floated, string returned)
+    [TestCase("0101")]
+    [TestCase("1010")]
+    [TestCase("201120")]
+    [TestCase("010010")]
+    public async Task Tabs_that_floated_one_by_one_come_back_in_their_order(string turns)
     {
-        await using Scene scene = await Scene.CreateAsync($"floating-back-one-by-one-{floated}-{returned}");
+        await using Scene scene = await Scene.CreateAsync($"floating-back-one-by-one-{turns}");
         var home = (IToolDock)scene.Library.Owner!;
         scene.Factory.OpenNewToolTab(home);
         IDockable[] tabs = [.. home.VisibleDockables!];
         Assert.That(tabs, Has.Length.EqualTo(3));
 
-        foreach (char index in floated)
-            scene.Float(tabs[index - '0']);
-        foreach (char index in returned)
-            scene.Factory.DockBack(tabs[index - '0']);
+        foreach (IDockable tab in turns.Select(index => tabs[index - '0']))
+        {
+            if (ReferenceEquals(tab.Owner, home))
+                scene.Float(tab);
+            else
+                scene.Factory.DockBack(tab);
+        }
 
         Assert.That(home.VisibleDockables, Is.EqualTo(tabs));
+    }
+
+    [AvaloniaTest]
+    public async Task A_tab_comes_back_at_its_place_in_an_order_that_was_changed_meanwhile()
+    {
+        await using Scene scene = await Scene.CreateAsync("floating-back-reordered");
+        var home = (IToolDock)scene.Library.Owner!;
+        scene.Factory.OpenNewToolTab(home);
+        IDockable[] tabs = [.. home.VisibleDockables!];
+        Assert.That(tabs, Has.Length.EqualTo(3));
+
+        scene.Float(tabs[2]);
+        scene.Factory.MoveDockable(home, tabs[0], tabs[1]);
+        scene.Float(tabs[1]);
+        scene.Factory.DockBack(tabs[2]);
+        scene.Factory.DockBack(tabs[1]);
+
+        Assert.That(home.VisibleDockables, Is.EqualTo(new[] { tabs[1], tabs[0], tabs[2] }));
+    }
+
+    [AvaloniaTest]
+    public async Task A_tab_comes_back_behind_the_tool_that_was_picked_in_an_empty_tab_before_it()
+    {
+        await using Scene scene = await Scene.CreateAsync("floating-back-picked");
+        var home = (IToolDock)scene.Library.Owner!;
+        IDockable last = home.VisibleDockables![1];
+        NewToolTabDockable empty = scene.Factory.OpenNewToolTab(home);
+        scene.Factory.MoveDockable(home, empty, last);
+        Assert.That(home.VisibleDockables, Is.EqualTo(new IDockable[] { scene.Library, empty, last }));
+
+        scene.Float(last);
+        Assert.That(scene.Factory.ReplaceNewToolTab(empty, SceneSettingsTabExtension.Instance), Is.True);
+        IDockable picked = home.VisibleDockables[1];
+        scene.Factory.DockBack(last);
+
+        Assert.That(home.VisibleDockables, Is.EqualTo(new IDockable[] { scene.Library, picked, last }));
     }
 
     [AvaloniaTest]
