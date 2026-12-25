@@ -14,15 +14,22 @@ public sealed class CreateNewSceneViewModel : NewDocumentViewModel
     private readonly EditorService _editorService;
 
     public CreateNewSceneViewModel(ProjectService projectService, EditorService editorService)
-        : this(
-            projectService.CurrentProject.Value
-                ?? throw new InvalidOperationException("A scene can be created only in an open project."),
-            editorService)
+        : this(projectService, editorService, directoryExists: null)
     {
     }
 
-    private CreateNewSceneViewModel(Project project, EditorService editorService)
-        : base(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene")
+    internal CreateNewSceneViewModel(
+        ProjectService projectService, EditorService editorService, Func<string, bool>? directoryExists = null)
+        : this(
+            projectService.CurrentProject.Value
+                ?? throw new InvalidOperationException("A scene can be created only in an open project."),
+            editorService,
+            directoryExists)
+    {
+    }
+
+    private CreateNewSceneViewModel(Project project, EditorService editorService, Func<string, bool>? directoryExists)
+        : base(Path.GetDirectoryName(project.Uri!.LocalPath)!, "Scene", directoryExists)
     {
         _editorService = editorService;
         _proj = project;

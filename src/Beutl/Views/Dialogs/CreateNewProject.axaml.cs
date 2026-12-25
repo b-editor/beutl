@@ -41,6 +41,7 @@ public sealed partial class CreateNewProject : LargeContentDialog
                 .DisposeWith(_bindings);
             SizeEditor.Bind(Vector2Editor<int>.SecondValueProperty, viewModel.Height.ToPropertyBinding(BindingMode.TwoWay))
                 .DisposeWith(_bindings);
+            _bindings.Add(ProposedNameSelection.Keep(viewModel, NameBox));
         }
     }
 

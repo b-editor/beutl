@@ -10,6 +10,9 @@ public partial class EditViewModel
     // added, so a layout being restored or applied keeps the tabs it put in front.
     private bool _keepFrontTabs;
 
+    // While set, the selection adds no property tab, so one that is closed stays closed.
+    private bool _keepClosedTabs;
+
     // A layout change replaces the property tabs with empty ones, which show the selection only once it is
     // opened in them again.
     internal void OpenSelectionInPropertyTabs()
@@ -17,9 +20,27 @@ public partial class EditViewModel
         KeepingFrontTabs(() => OpenSelectionInPropertyTabs(_editorSelection.SelectedObject.Value));
     }
 
-    private void KeepingFrontTabs(Action action)
+    // Selects an element the user did not pick, such as one an agent edited, without covering the tool the user
+    // looks at: the element property tab comes forward only over another one, and otherwise stays behind or closed.
+    // Returns the tab that shows the element in front, if any.
+    internal ElementPropertyTabViewModel? SelectWithoutCoveringTools(Element element)
+    {
+        // The tab that takes the element, or the one a new tab for it opens beside.
+        ElementPropertyTabViewModel? open = ElementPropertyTabViewModel.FindReusable(this, element)
+                                            ?? FindToolTab<ElementPropertyTabViewModel>();
+        bool propertiesInFront = open != null && DockHost.FindFrontTool(open) is ElementPropertyTabViewModel;
+        KeepingFrontTabs(() => _editorSelection.Select(element, notifyIfSelected: true), keepClosedTabs: !propertiesInFront);
+        if (!propertiesInFront || FindToolTab<ElementPropertyTabViewModel>(tab => tab.Element.Value == element) is not { } shown)
+            return null;
+
+        OpenToolTab(shown);
+        return shown;
+    }
+
+    private void KeepingFrontTabs(Action action, bool keepClosedTabs = false)
     {
         _keepFrontTabs = true;
+        _keepClosedTabs = keepClosedTabs;
         try
         {
             action();
@@ -27,6 +48,7 @@ public partial class EditViewModel
         finally
         {
             _keepFrontTabs = false;
+            _keepClosedTabs = false;
         }
     }
 
@@ -56,6 +78,9 @@ public partial class EditViewModel
     private void OpenInPropertyTab<T>(T? reusable, Func<T> create, Action<T> show)
         where T : class, IToolContext
     {
+        if (reusable == null && _keepClosedTabs)
+            return;
+
         T tab = reusable ?? create();
         show(tab);
 
