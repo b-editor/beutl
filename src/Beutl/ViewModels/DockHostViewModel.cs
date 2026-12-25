@@ -59,6 +59,10 @@ public class DockHostViewModel : IDisposable, IJsonSerializable, IToolDockHost
     internal BeutlToolDockable? FindDockable(IToolContext tool)
         => Factory.EnumerateTools().FirstOrDefault(dockable => dockable.ToolContext == tool);
 
+    // The tool in front of the dock that holds the given one, which may be that tool itself.
+    internal IToolContext? FindFrontTool(IToolContext tool)
+        => (FindDockable(tool)?.Owner as IDock)?.ActiveDockable?.Context as IToolContext;
+
     public bool OpenToolTab(IToolContext item)
     {
         return OpenToolTab(item, target: null);
