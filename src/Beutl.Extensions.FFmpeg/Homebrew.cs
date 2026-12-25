@@ -53,9 +53,9 @@ internal static class Homebrew
         string? installed = new DirectoryInfo(link).LinkTarget;
         // Looks for a new version first and updates to it, which "reinstall" does not, but leaves the latest one as it is. This is asked for
         // when that is to be installed again, or cannot be loaded.
-        await RunAsync(brew, ["install", formula], askPass, "{0}", cancellationToken).ConfigureAwait(false);
+        await RunAsync(brew, ["install", formula], askPass, "{0}", isInterrupted: true, cancellationToken).ConfigureAwait(false);
         if (installed is not null && new DirectoryInfo(link).LinkTarget == installed)
-            await RunAsync(brew, ["reinstall", formula], askPass, "{0}", cancellationToken).ConfigureAwait(false);
+            await RunAsync(brew, ["reinstall", formula], askPass, "{0}", isInterrupted: true, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<string> InstallHomebrewAsync(
@@ -66,12 +66,14 @@ internal static class Homebrew
             new RuntimeComponentDownload("https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh"), installer, cancellationToken)
             .ConfigureAwait(false);
         context.Report(Strings.Installing_Homebrew);
-        await RunAsync("/bin/bash", [installer], askPass, Strings.Homebrew_installation_failed, cancellationToken).ConfigureAwait(false);
+        await RunAsync("/bin/bash", [installer], askPass, Strings.Homebrew_installation_failed, isInterrupted: false, cancellationToken)
+            .ConfigureAwait(false);
         return FindExecutable() ?? throw new RuntimeComponentException(Strings.Homebrew_not_found_after_installation);
     }
 
+    // Homebrew itself is interrupted and never killed, which could leave packages half installed that other programs use.
     private static async Task RunAsync(
-        string fileName, string[] arguments, string askPass, string failureFormat, CancellationToken cancellationToken)
+        string fileName, string[] arguments, string askPass, string failureFormat, bool isInterrupted, CancellationToken cancellationToken)
     {
         var info = new ProcessStartInfo(fileName, arguments)
         {
@@ -86,7 +88,7 @@ internal static class Homebrew
                 ["SUDO_ASKPASS"] = askPass,
             },
         };
-        (int exitCode, _, string error) = await RuntimeComponentProcess.RunAsync(info, cancellationToken).ConfigureAwait(false);
+        (int exitCode, _, string error) = await RuntimeComponentProcess.RunAsync(info, cancellationToken, isInterrupted).ConfigureAwait(false);
         if (exitCode == 0)
             return;
 

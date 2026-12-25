@@ -1,12 +1,18 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace Beutl.RuntimeComponents;
 
 // Runs a program that an installation needs, such as tar or a package manager, until it ends or the installation is canceled.
-internal static class RuntimeComponentProcess
+internal static partial class RuntimeComponentProcess
 {
-    public static async Task<(int ExitCode, string Output, string Error)> RunAsync(ProcessStartInfo info, CancellationToken cancellationToken)
+    private const int SigInt = 2;
+
+    // A canceled program is killed, or with isInterrupted told to end, as Ctrl+C does on Unix, and left to it however long it takes: one that
+    // changes files which other programs use puts them in order first.
+    public static async Task<(int ExitCode, string Output, string Error)> RunAsync(
+        ProcessStartInfo info, CancellationToken cancellationToken, bool isInterrupted = false)
     {
         using Process process = Start(info);
         Task<string> output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
@@ -19,7 +25,10 @@ internal static class RuntimeComponentProcess
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                if (!isInterrupted || OperatingSystem.IsWindows())
+                    process.Kill(entireProcessTree: true);
+                else if (!process.HasExited)
+                    _ = SendSignal(process.Id, SigInt);
             }
             catch (InvalidOperationException)
             {
@@ -41,6 +50,9 @@ internal static class RuntimeComponentProcess
 
         return (process.ExitCode, await output.ConfigureAwait(false), await error.ConfigureAwait(false));
     }
+
+    [LibraryImport("libc", EntryPoint = "kill")]
+    private static partial int SendSignal(int processId, int signal);
 
     private static Process Start(ProcessStartInfo info)
     {
